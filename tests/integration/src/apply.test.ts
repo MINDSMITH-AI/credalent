@@ -1621,6 +1621,21 @@ describe('Feature: A free account to apply', () => {
     expect(await written()).toEqual(before);
     web.pilot = 'off';
   });
+
+  // SAFETY: mutation check: `paused` in server/candidateApplications.ts made to answer false -> this test failed
+  it('AIV-P2-037: while their workspace is suspended their applications read as paused, as apps/web wires the list', async () => {
+    const { getMyApplications } = await import('../../../apps/web/src/server/candidateApplications.ts');
+    const paused = async () => [
+      ...new Set((await getMyApplications('0190d4a2-0000-7000-8000-00000000c601')).map((a) => a.paused)),
+    ];
+    await admin.execute(sql`update workspaces.workspace set status = 'suspended' where id = ${w1}`);
+    try {
+      expect(await paused()).toEqual([true]);
+    } finally {
+      await admin.execute(sql`update workspaces.workspace set status = 'active' where id = ${w1}`);
+    }
+    expect(await paused()).toEqual([false]);
+  });
 });
 
 // AIV-P3-017: the apply form's own server actions over the real modules, with the candidate site's clock set per

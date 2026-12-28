@@ -48,7 +48,7 @@ const urlFor = (role: string) =>
 const asOmar = <T>(fn: (ctx: WorkspaceContext) => Promise<T>) => workspaces.withWorkspace({ userId: OMAR }, gulf, fn);
 /** As the console does it (server/operator.ts): the status and the public listings in one transaction. */
 const change = (to: StatusChange, reason: string, contract = workspaces) =>
-  contract.changeStatus({ operatorId: PIA, workspaceId: gulf, change: to, reason }, (tx) =>
+  contract.changeStatus({ operatorId: PIA, workspaceId: gulf, change: to, reason, reasonForMembers: true }, (tx) =>
     jobs.pausePublicListings(tx, gulf, to === 'suspend'),
   );
 const status = async () =>

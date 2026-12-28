@@ -25,6 +25,9 @@ describe('requestSummary', () => {
         input: { workspaceId: WORKSPACE, change: 'suspend', reason: 'Unpaid invoice for 60 days' },
       }),
     ).toEqual({ what: 'suspend', subject: null, reason: 'Unpaid invoice for 60 days', workspaceId: WORKSPACE });
+    expect(
+      requestSummary({ kind: 'status', input: { change: 'suspend', reason: 'x', reasonForMembers: true } }),
+    ).toMatchObject({ membersSeeReason: true });
   });
 
   it.each([

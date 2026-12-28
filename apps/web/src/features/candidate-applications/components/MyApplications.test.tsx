@@ -79,6 +79,12 @@ describe('MyApplications (AIV-P3-012)', () => {
     cleanup();
     show([bank]);
     expect(screen.queryByText('This job is paused')).toBeNull();
+    // An application that has ended keeps its own outcome.
+    for (const stage of ['not_taken_forward', 'withdrawn'] as const) {
+      cleanup();
+      show([{ ...bank, stage, paused: true }]);
+      expect(screen.queryByText('This job is paused'), stage).toBeNull();
+    }
   });
 
   it('Scenario: Sara sees her two applications', () => {

@@ -74,6 +74,10 @@ test('Feature: Suspend and reactivate a workspace', async ({ browser, page, base
   await expect(member.page.getByText('Reason: Pilot ended on 30 Nov 2026')).toBeVisible();
   await expect(member.page.getByRole('navigation')).toHaveCount(0);
   await expectAccessible(member.page);
+  // A page whose title is read before it renders says the same, however the address is opened.
+  await member.page.goto(`/app/candidates/${crypto.randomUUID()}`);
+  await expect(member.page.getByRole('heading', { level: 1, name: PAUSED })).toBeVisible();
+  await expect(member.page.getByText('Reason: Pilot ended on 30 Nov 2026')).toBeVisible();
 
   // Scenario: Reactivating
   await page.getByRole('button', { name: 'Reactivate' }).click();

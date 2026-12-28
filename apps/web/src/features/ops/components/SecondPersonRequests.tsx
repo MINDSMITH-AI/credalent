@@ -127,7 +127,10 @@ export function SecondPersonRequests(view: SecondPersonView) {
             {open.request.reason && (
               <>
                 <dt className="text-text-2">{t('reason')}</dt>
-                <dd>{open.request.reason}</dd>
+                <dd>
+                  {open.request.reason}
+                  {open.request.membersSeeReason && <p className="text-meta text-text-2">{t('membersSeeReason')}</p>}
+                </dd>
               </>
             )}
           </dl>

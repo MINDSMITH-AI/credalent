@@ -2,7 +2,8 @@ import type { JobGrant, Role, WorkspaceStatus } from './workspace.ts';
 
 // Which roles may take each action (AIV-P0-010). A job-scoped action also needs, for a hiring owner or interviewer, a
 // job grant covering the record's job (ADR-005 point 6). Screen tickets add their actions here. `reads: true` marks an
-// action that changes nothing, so it stays open while the workspace is not active; every other action is refused then.
+// action that changes nothing, so it stays open while the workspace waits for approval or was not approved; a suspended
+// workspace refuses every action, reads too.
 export const PERMISSIONS = {
   'job.create': { scope: 'workspace', roles: ['owner', 'admin', 'recruiter'] },
   // Listing is workspace-wide; the jobs repository and row-level security narrow it to granted jobs (AIV-P1-005).
@@ -115,7 +116,7 @@ export const PERMISSIONS = {
   'assistant.ask': { scope: 'workspace', roles: ['owner', 'admin', 'recruiter'] },
   // Reading one's own name, role and workspace from a connected assistant (AIV-P1-226, the MCP tool `whoami`), and
   // listing and disconnecting one's own connected apps (AIV-P1-228). Disconnect writes (a revocation and its audit
-  // entry) yet stays open while the workspace is paused on purpose: it only takes access away.
+  // entry) yet stays open while the workspace waits for approval on purpose: it only takes access away.
   // The workspace library (AIV-P1-559): its own competencies, skills, role templates and evidence policy. It spans every
   // job, so never the job-scoped roles (ADR-005 point 6): a hiring owner granted one job cannot read it. Recruiters read
   // it and start jobs from its templates; only an admin changes it (which also needs a second factor, AIV-P1-396).
@@ -222,8 +223,8 @@ export class ForbiddenError extends Error {
 }
 
 /**
- * Refused because the workspace is not active (suspended by an operator, AIV-P2-037): reads stay open, new work does
- * not. A `ForbiddenError`, so every caller that maps a refusal to HTTP 403 maps this one too.
+ * Refused because the workspace is not active (AIV-P2-037, AIV-P2-039): a suspended one is refused everything, one
+ * waiting for approval or not approved all but reads. A `ForbiddenError`, so every caller that maps a refusal to HTTP 403 maps this one too.
  */
 export class WorkspacePausedError extends ForbiddenError {
   readonly status: WorkspaceStatus;

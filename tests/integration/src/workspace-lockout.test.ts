@@ -24,6 +24,8 @@ vi.mock('../../../apps/web/src/server/env.ts', () => ({
     OUTBOUND: 'on',
     AUTH_URL: 'https://app.credalent.example',
     ADMIN_SECOND_FACTOR: 'off',
+    OAUTH_TEST_CLIENT: 'on',
+    auth: { secret: ['local-only-not-a-secret-local-only-not-a-secret'] },
     NOTIFICATIONS_ENCRYPTION_KEY: Buffer.alloc(32, 7).toString('base64'),
   }),
 }));
@@ -36,6 +38,7 @@ vi.mock('../../../apps/web/src/server/auth.ts', () => ({
   getIdentity: () => web.identity(),
   getSessionUserId: async () => web.session,
   sessionProof: async () => null,
+  signedInRecently: async () => true,
 }));
 vi.mock('../../../apps/web/src/server/unauthorizedJson.ts', () => ({ hasSession: async () => true }));
 // No Blob store here: what matters is whether a link is ever asked for.
@@ -62,15 +65,22 @@ const PIA = '0190d4a2-0000-7000-8000-00000000a0f1'; // operator
 const REASON = 'Pilot ended on 30 Nov 2026';
 const at = (path: string) => join(import.meta.dirname, '../../../apps/web/src', path);
 const load = (path: string) => import(at(path));
-const refusal = (work: Promise<unknown>) => work.then(String, (error: { digest?: string }) => error.digest ?? error);
+/** What refused `work`; 'allowed' when nothing did, so a success is never read as a refusal. */
+const refusal = (work: Promise<unknown>) =>
+  work.then(
+    () => 'allowed',
+    (error: { digest?: string }) => error.digest ?? error,
+  );
 
 let g: GroupWeb;
 let key: string;
 let other: string;
+let ranked: unknown;
 
 const change = (to: StatusChange, reason = REASON) =>
-  g.workspaces.changeStatus({ operatorId: PIA, workspaceId: g.gulf, change: to, reason }, (tx) =>
-    g.jobs.pausePublicListings(tx, g.gulf, to === 'suspend'),
+  g.workspaces.changeStatus(
+    { operatorId: PIA, workspaceId: g.gulf, change: to, reason, reasonForMembers: true },
+    (tx) => g.jobs.pausePublicListings(tx, g.gulf, to === 'suspend'),
   );
 
 beforeAll(async () => {
@@ -90,6 +100,7 @@ beforeAll(async () => {
     })
   ).id;
   await g.workspaces.switchWorkspace({ userId: g.omar }, g.gulf);
+  ranked = await (await load('features/ranking/services/loadRanking.ts')).loadRanking(g.f1);
   await change('suspend');
 }, 600_000);
 
@@ -97,6 +108,7 @@ afterAll(() => g?.stop());
 
 describe('Feature: Suspend and reactivate a workspace: nothing of a suspended one opens', () => {
   // SAFETY: mutation check: removed the throw in server/workspace.ts `unlessPaused` -> this test failed
+  // SAFETY: mutation check: workspaceSteps ran `work` without `unlessPaused` -> this test failed
   it('a page, an action and a route are refused, to the owner and a recruiter, and nothing is written', async () => {
     const { loadRanking } = await load('features/ranking/services/loadRanking.ts');
     const { addNote } = await load('features/evidence-profile/services/notes.ts');
@@ -110,8 +122,11 @@ describe('Feature: Suspend and reactivate a workspace: nothing of a suspended on
     for (const userId of [g.omar, g.layla]) {
       web.session = userId;
       expect(await refusal(loadRanking(g.f1))).toBe('403');
+      // The steps of a model-asking use case, whose first one reads before anything is authorised.
+      const { workspaceSteps } = await load('server/workspace.ts');
+      expect(await refusal(workspaceSteps()(async () => 'read'))).toBe('403');
       expect(await refusal(addNote({ candidateId: g.tarek, jobId: g.f1, body: 'Synthetic note' }))).toBe('403');
-      expect(await refusal(openEvidenceRequest({ candidateId: g.tarek, jobId: g.f1 }))).not.toMatch(/draft/);
+      expect(await refusal(openEvidenceRequest({ candidateId: g.tarek, jobId: g.f1 }))).toBe('403');
       expect(await refusal(ranking.GET(get, jobParams))).toMatch(/403|no-access/);
       expect(await refusal(audit.GET(get, jobParams))).toMatch(/403|no-access/);
       expect(await refusal(file.GET(get, { params: Promise.resolve({ id: crypto.randomUUID() }) }))).toBe('403');
@@ -159,6 +174,31 @@ describe('Feature: Suspend and reactivate a workspace: nothing of a suspended on
     expect((await g.rows())['candidates.person']).toBe(before['candidates.person']);
   });
 
+  // SAFETY: mutation check: removed the suspended throw in decideConsent's `issue` -> this test failed
+  it('ChatGPT and Claude cannot be connected to it: no grant and no audit entry', async () => {
+    const { decideConsent } = await load('features/oauth-consent/services/decideConsent.ts');
+    const { stampStarted, TEST_CLIENT } = await load('server/oauth.ts');
+    const form = new FormData();
+    for (const [name, value] of stampStarted(
+      new URLSearchParams({
+        response_type: 'code',
+        client_id: TEST_CLIENT.id,
+        redirect_uri: TEST_CLIENT.redirect,
+        code_challenge: 'x'.repeat(43),
+        code_challenge_method: 'S256',
+        resource: 'https://app.credalent.example/api/mcp',
+        state: 'state-1',
+      }),
+    ))
+      form.set(name, value);
+    form.set('decision', 'allow');
+    form.set('grant_scope', 'write');
+    form.set('grant_workspace', g.gulf);
+    const before = await g.rows();
+    expect(await refusal(decideConsent(form))).toBe('redirect /no-access');
+    expect(await g.rows()).toEqual(before);
+  });
+
   // SAFETY: mutation check: apiKeyEndpoint ran the handler for any status -> this test failed
   it("a company's API key is refused", async () => {
     const { apiKeyEndpoint } = await load('server/apiKeyEndpoint.ts');
@@ -175,6 +215,7 @@ describe('Feature: Suspend and reactivate a workspace: nothing of a suspended on
     expect(handler).not.toHaveBeenCalled();
   });
 
+  // SAFETY: mutation check: operatorReason no longer asked for `reasonForMembers` -> this test failed
   it('the member is still told which workspace it is and why, and an older reason is never shown', async () => {
     const { currentMembership, operatorReason } = await load('server/workspace.ts');
     expect(await currentMembership()).toMatchObject({ workspaceName: 'Gulf Talent Partners', status: 'suspended' });
@@ -208,12 +249,16 @@ describe('Feature: Suspend and reactivate a workspace: nothing of a suspended on
   it('reactivated, the same page, route and key work again', async () => {
     await change('reactivate', 'Pilot extended to 31 Dec 2026');
     const { loadRanking } = await load('features/ranking/services/loadRanking.ts');
-    expect(await loadRanking(g.f1)).not.toBeNull();
+    // The same candidates, in the same order, with the same scores (AGENTS.md 1.5).
+    expect(ranked).not.toBeNull();
+    expect(await loadRanking(g.f1)).toEqual(ranked);
     const { apiKeyEndpoint } = await load('server/apiKeyEndpoint.ts');
-    const answer: Response = await apiKeyEndpoint(async () => new Response(null))(
+    const handler = vi.fn(async () => new Response(null));
+    const answer: Response = await apiKeyEndpoint(handler)(
       new Request('https://app.credalent.example/api/v1/x', { headers: { authorization: `Bearer ${key}` } }),
       {},
     );
-    expect(JSON.stringify(await answer.text())).not.toContain('workspace_unavailable');
+    expect(answer.status).toBe(200);
+    expect(handler).toHaveBeenCalledOnce();
   });
 });

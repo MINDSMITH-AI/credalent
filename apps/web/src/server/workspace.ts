@@ -215,7 +215,7 @@ export const clientName = async (ctx: WorkspaceContext, clientId: string | null)
     : null;
 
 /**
- * The signed-in member as the shell shows them, with the workspace's status (a suspended one shows its banner), or
+ * The signed-in member as the shell shows them, with the workspace's status (a suspended one shows the paused page), or
  * null when they belong to no workspace yet. Once per request.
  */
 export const currentMembership = cache(async () => {
