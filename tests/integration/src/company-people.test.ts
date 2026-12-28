@@ -418,6 +418,24 @@ describe('Scenario: Help someone sign in', () => {
     expect(await platformLog()).toEqual([]);
   });
 
+  it('a person the company paused, as its own "Pause" writes it, is listed as paused and gets no help until resumed', async () => {
+    await asOmar((ctx) => workspaces.pauseMember(ctx, LAYLA));
+    try {
+      expect((await people.listPeople(gulf))?.members).toContainEqual({
+        userId: LAYLA,
+        role: 'recruiter',
+        paused: true,
+        usesPlace: true,
+      });
+      await expect(help(LAYLA)).rejects.toEqual(new WorkspaceError('not_found'));
+      // The worker's own read agrees: a paused person is no active member, so an email queued before the pause is not sent.
+      expect(await withWorkspace(app, gulf, (tx) => recheckReads.member(tx, gulf, LAYLA, null))).toBe(false);
+    } finally {
+      await asOmar((ctx) => workspaces.resumeMember(ctx, LAYLA));
+    }
+    expect(await help(LAYLA)).toBe('sent');
+  });
+
   it('an email that cannot be queued sends nothing and records nothing', async () => {
     await expect(help(LAYLA, gulf, 'not an address')).rejects.toThrow();
     expect(await helpEmails()).toEqual([]);
