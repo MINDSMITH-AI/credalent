@@ -28,6 +28,7 @@ Every operator can do everything and is added by editing a secret. A company has
    | Reactivate a workspace                    | Yes   | Yes   | –     | –         | –       | –       | –         |
    | Switch approval mode                      | Yes   | Yes   | –     | –         | –       | –       | –         |
    | Moderate job listings                     | Yes   | Yes   | –     | –         | –       | –       | –         |
+   | Answer job requests from the website      | Yes   | Yes   | Yes   | –         | –       | –       | –         |
    | Handle deletion requests                  | Yes   | Yes   | –     | –         | –       | –       | –         |
    | Send parked events again                  | Yes   | Yes   | –     | –         | –       | –       | –         |
    | Write news for users                      | Yes   | Yes   | –     | Yes       | –       | –       | –         |

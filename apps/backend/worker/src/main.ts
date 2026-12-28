@@ -275,7 +275,7 @@ const { createRelayLoop } = await import('./relayLoop.ts');
 const { createPersonErasureHandlers } = await import('./erasure.ts');
 const { createSupportPurge, openSupportRequests, problemWorkspaces } = await import('@credalent/support/composition');
 const { operatorEmailsOf } = await import('@credalent/ops');
-const { bellEmailSweep, createApprovals, createBellSettings, operatorsInForce } =
+const { bellEmailSweep, createApprovals, createBellSettings, createRoleRequests, operatorsInForce } =
   await import('@credalent/ops/composition');
 
 // The module schemas with an outbox table, and each event type's queue (the consuming module's). A publishing module's
@@ -1094,6 +1094,11 @@ const purgeTeamImports = systemConsumer(
     now,
   }),
 );
+// Website role requests older than 180 days (AIV-P5-016), on the same daily pass.
+const purgeRoleRequests = systemConsumer(
+  'delete website role requests past retention: a platform table with no workspace, each audited by its id in the platform log',
+  () => createRoleRequests(appDb, createAudit(appDb, now), now).purge(),
+);
 const PURGE_EVERY_MS = 24 * 60 * 60_000;
 // Sent outbox rows and old inbox rows (AIV-P1-425). Unsent and parked rows are never deleted.
 const pruneOldMessages = systemConsumer(
@@ -1347,6 +1352,12 @@ while (!stop.signal.aborted) {
       log.info(await purgeSupport(), 'support requests closed and purged');
     } catch (error) {
       log.error({ 'error.type': error instanceof Error ? error.name : 'unknown' }, 'support request purge failed');
+    }
+    try {
+      // A count only.
+      log.info(await purgeRoleRequests(), 'role requests past retention deleted');
+    } catch (error) {
+      log.error({ 'error.type': error instanceof Error ? error.name : 'unknown' }, 'role request purge failed');
     }
     try {
       // Counts only, never a name or an email.

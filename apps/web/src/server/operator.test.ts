@@ -141,6 +141,13 @@ const bellRead = vi.hoisted(() => ({
   open: vi.fn(async (_userId: string, _readAt: Date | null) => ({ seenAt: null, email: true })),
   setEmail: vi.fn(async (_userId: string, _on: boolean) => {}),
 }));
+vi.mock('./roleRequests', () => ({
+  getRoleRequests: () => ({
+    list: async () => ({ counts: { open: 0, handled: 0, declined: 0 }, rows: [] }),
+    markHandled: async () => {},
+    decline: async () => {},
+  }),
+}));
 vi.mock('@credalent/ops/composition', async (actual) => ({
   readBell: (await actual<typeof import('@credalent/ops/composition')>()).readBell,
   createBellSettings: () => bellRead,
@@ -572,6 +579,9 @@ describe('each operator role reaches only its own part of the console', () => {
     ['moderationEmailsOn', 'listings.moderate', () => m.moderationEmailsOn()],
     ['moderationQueue', 'listings.moderate', () => m.moderationQueue()],
     ['decideListing', 'listings.moderate', () => m.decideListing(any)],
+    ['listRoleRequests', 'role_requests.answer', () => m.listRoleRequests('open', 1)],
+    ['handleRoleRequest', 'role_requests.answer', () => m.handleRoleRequest(DEMO)],
+    ['refuseRoleRequest', 'role_requests.answer', () => m.refuseRoleRequest(DEMO, 'Not a family we judge')],
     ['deletionRequestQueue', 'privacy.handle', () => m.deletionRequestQueue()],
     ['markDeletionRequest', 'privacy.handle', () => m.markDeletionRequest(any)],
     ['parkedEvents', 'events.requeue', () => m.parkedEvents()],

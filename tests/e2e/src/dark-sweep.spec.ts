@@ -114,6 +114,7 @@ const routes: Entry[] = [
   at('/ops/notifications', 'operator', '/ops/notifications'),
   at('/ops/notifications/new', 'operator', '/ops/notifications/new'),
   at('/ops/notifications/automatic', 'operator', '/ops/notifications/automatic'),
+  at('/ops/requests', 'operator', '/ops/requests'),
   at('/ops/support', 'operator', '/ops/support'),
   at('/ops/support/[requestId]', 'operator', `/ops/support/${NONE}`),
   at('/ops/support/problems/[problemId]', 'operator', `/ops/support/problems/${NONE}`),
