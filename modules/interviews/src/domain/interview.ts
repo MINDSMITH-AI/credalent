@@ -232,7 +232,7 @@ export class InterviewError extends Error {
 }
 
 /**
- * Refused because the person who holds the scorecard no longer reaches its job (AIV-P1-710). Only its holder is told so;
- * anyone else gets the plain `ForbiddenError`, which this also is for every caller that does not tell them apart.
+ * Refused because the member no longer reaches the job of the scorecard their own page shows (AIV-P1-710). A
+ * `ForbiddenError`, so every caller that does not tell them apart answers 403.
  */
 export class JobOutOfReachError extends ForbiddenError {}

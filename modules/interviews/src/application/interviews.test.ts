@@ -1,6 +1,6 @@
 import { ForbiddenError, type Role, type WorkspaceContext } from '@credalent/workspaces';
 import { describe, expect, it, vi } from 'vitest';
-import { InterviewError, type Interview } from '../domain/interview.ts';
+import { InterviewError, JobOutOfReachError, type Interview } from '../domain/interview.ts';
 import type { ScorecardDraft } from '../domain/scorecard.ts';
 import { interviewUseCases, type InterviewStore, type Ports } from './interviews.ts';
 
@@ -801,6 +801,20 @@ describe('scorecard draft (AIV-P2-004)', () => {
     // A scoped member's unknown id reads as a hidden record: 403, not "not found" (AIV-P1-410).
     await expect(useCases.saveScorecardDraft(me, id(99), DRAFT, LINA)).rejects.toThrow(ForbiddenError);
     expect(store.saveDraft).not.toHaveBeenCalled();
+  });
+
+  // SAFETY: mutation check: removed `shownTo === ctx.userId` from scorecardHolder, and then `scoped`, one at a time ->
+  // this test failed each time
+  it('a hidden interview is out of reach only for whom the page showed as its interviewer, on a role or a group with a job scope (AIV-P1-710)', async () => {
+    const { useCases } = setup({}, []);
+    const save = (ctx: WorkspaceContext, shownTo: string) =>
+      useCases.saveScorecardDraft(ctx, started.id, DRAFT, shownTo).catch((error: unknown) => error);
+    const inGroup = { ...ctxAs('recruiter'), reach: {} } as WorkspaceContext;
+    expect(await save(ctxAs('interviewer', LINA), LINA)).toBeInstanceOf(JobOutOfReachError);
+    expect(await save(inGroup, AYESHA)).toBeInstanceOf(JobOutOfReachError);
+    expect(await save(ctxAs('interviewer', LINA), AYESHA)).not.toBeInstanceOf(JobOutOfReachError);
+    // Nothing is hidden from a recruiter outside any group: the interview is simply not there.
+    expect(await save(ctxAs('recruiter'), AYESHA)).toMatchObject({ code: 'interview_not_found' });
   });
 
   it('the draft is read by its interviewer and admins only; a recruiter sees the interview with no draft', async () => {

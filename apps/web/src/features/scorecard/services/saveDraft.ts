@@ -12,8 +12,8 @@ import { saveDraftInput, type SaveOutcome } from '../domain/scorecard.ts';
  * assessment changes only when a scorecard is submitted (AIV-P2-006). The interviews module authorises on the stored
  * interview's job: only its interviewer, holding a grant on that job, or a workspace admin; anyone else gets the 403
  * page and nothing is stored. A malformed input, or an interview the workspace does not have, is not found.
- * 'gone' when the scorecard is still the member's but they no longer reach its job (AIV-P1-710); one that is not theirs
- * stays the plain 403, which does not say whether its job is out of reach.
+ * 'gone' when the page showed the member's own scorecard and they no longer reach its job (AIV-P1-710); one that is not
+ * theirs stays the plain 403, which does not say whether its job is out of reach.
  * 'submitted' when the interview is completed, 'closed' when it is cancelled, 'newInterviewer' when it went to someone
  * else since the page was opened (AIV-P2-213); false when the save failed otherwise:
  * the form says so and keeps the text.
