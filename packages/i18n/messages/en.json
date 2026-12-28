@@ -1503,7 +1503,6 @@
     "memberPausedTitle": "Your access is paused",
     "memberPaused": "Your access to {workspace} is paused. Ask your workspace admin.",
     "pausedTitle": "This workspace is paused.",
-    "paused": "Credalent paused it. Nothing in it can be opened until Credalent reactivates it.",
     "waitingTitle": "Waiting for approval",
     "waiting": "A Credalent operator reviews every new workspace (your company’s private space in Credalent) before it opens. You can sign out and come back once it is approved: your desk opens when you sign in.",
     "rejectedTitle": "Your workspace was not approved",
