@@ -16,7 +16,7 @@ import { createEvidence, readCheckedSinceAsSystem } from '@credalent/evidence/co
 import { createApiKeys, createIdentity } from '@credalent/identity/composition';
 import { createCandidateJobResolver, createIntake, readApplicationStageAsSystem } from '@credalent/intake/composition';
 import { createApprovedRubricReads, createJobs } from '@credalent/jobs/composition';
-import { createWorkspaces, settingsAsSystem } from '@credalent/workspaces/composition';
+import { createCompanyPeople, createWorkspaces, settingsAsSystem } from '@credalent/workspaces/composition';
 import { sql } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import {
@@ -500,6 +500,29 @@ describe('two invitations at the last seat, and a new link for an expired one (A
       done: 0,
       link: null,
     });
+    expect(await audited()).toBe(before);
+    expect(
+      await rows(sql`select count(*)::int as n from workspaces.invitation
+      where id = ${expired?.id} and token_hash = ${expired?.token_hash} and expires_at < now()`),
+    ).toBe(1);
+  });
+
+  // AIV-P2-204: an operator's "Send again" claims the same limit, in the workspace's own transaction.
+  // SAFETY: mutation check: made `membersLock` answer null without asking `featureLock` -> this test failed (the ended invitation got a new link at 2 of 2 places)
+  it('an operator cannot send an expired invitation again once its seat is taken either', async () => {
+    const { membersLock } = await load('server/features.ts');
+    const [expired] = await admin.execute<{ id: string; token_hash: string }>(
+      sql`select id, token_hash from workspaces.invitation where workspace_id = ${ws.race} and expires_at < now()`,
+    );
+    const before = await audited();
+    const sent: string[] = [];
+    const result = await createCompanyPeople(app, createAudit(app)).resendInvitation(
+      { operatorId: PIA, workspaceId: ws.race, invitationId: expired?.id ?? '' },
+      async (_tx, invitation) => void sent.push(invitation.id),
+      async (tx) => (await membersLock({ tx, workspaceId: ws.race })) !== null,
+    );
+    expect(result).toBe('places_full');
+    expect(sent).toEqual([]);
     expect(await audited()).toBe(before);
     expect(
       await rows(sql`select count(*)::int as n from workspaces.invitation

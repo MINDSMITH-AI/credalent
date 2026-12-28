@@ -59,6 +59,7 @@ export type ValueCode =
   | 'needs-you'
   | 'support-access-request'
   | 'invoice'
+  | 'sign-in-help'
   | 'candidate-email';
 
 export type SettingKey = keyof SetupSettings;
