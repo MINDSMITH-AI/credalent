@@ -2,9 +2,9 @@
 
 import {
   CatalogueError,
+  CATALOGUE_FILE_KIND,
   CatalogueImportError,
   catalogueFileSchema,
-  fileProblem,
   type CatalogueFile,
 } from '@credalent/jobs';
 import { log } from '@credalent/observability';
@@ -12,6 +12,7 @@ import { revalidatePath } from 'next/cache';
 import { unstable_rethrow } from 'next/navigation';
 import { importCatalogue, platformOperator, previewCatalogueImport } from '@/server/operator';
 import {
+  fileFault,
   importCounts,
   importReasonSchema,
   MAX_IMPORT_BYTES,
@@ -36,7 +37,11 @@ async function fileOf(form: FormData): Promise<{ file: CatalogueFile } | ({ ok: 
     return { ok: false, error: 'unreadable' };
   }
   const parsed = catalogueFileSchema.safeParse(json);
-  return parsed.success ? { file: parsed.data } : { ok: false, error: 'invalid', detail: fileProblem(parsed.error) };
+  if (parsed.success) return { file: parsed.data };
+  // The validator's own words never reach the page: only where the first mistake is.
+  return (json as { kind?: unknown } | null)?.kind === CATALOGUE_FILE_KIND
+    ? { ok: false, ...fileFault(parsed.error.issues[0]?.path ?? []) }
+    : { ok: false, error: 'notCatalogue' };
 }
 
 function refusal(error: unknown): { ok: false } & ImportRefusal {

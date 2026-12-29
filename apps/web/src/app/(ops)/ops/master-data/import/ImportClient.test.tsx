@@ -104,13 +104,38 @@ describe('Feature: Import and export the platform catalogue', () => {
   });
 
   it('a file the server cannot read, or that is not a catalogue file, says how to fix it', async () => {
-    preview.mockResolvedValueOnce({ ok: false, error: 'invalid', detail: 'families[0].label: expected string' });
+    preview.mockResolvedValueOnce({ ok: false, error: 'notCatalogue' });
     show();
     await choose();
     expect((await screen.findByRole('alert')).textContent).toBe(
-      'This is not a catalogue file (families[0].label: expected string). Export a file from master data and try again.',
+      'This is not a catalogue file. Export a file from master data and try again.',
     );
     expect(screen.queryByRole('button', { name: 'Import' })).toBeNull();
+  });
+
+  it('a catalogue file with one bad entry names the group, the entry and the field', async () => {
+    preview.mockResolvedValueOnce({ ok: false, error: 'invalid', group: 'families', number: 2, field: 'label' });
+    show();
+    await choose();
+    expect((await screen.findByRole('alert')).textContent).toBe(
+      'Nothing was read: in Job families, entry 2, the “label” field is missing or wrong. Correct the file, or export it from master data again.',
+    );
+  });
+
+  it('a field the editor will not take is named, without validator text', async () => {
+    preview.mockResolvedValueOnce({
+      ok: false,
+      error: 'refused',
+      group: 'skills',
+      entry: 'python',
+      code: 'invalid',
+      detail: 'description',
+    });
+    show();
+    await choose();
+    expect((await screen.findByRole('alert')).textContent).toBe(
+      'Nothing was imported. python in Skills: The “description” field is not accepted.',
+    );
   });
 
   it('a definition a rule refused is named with the rule, and the preview stays for another try', async () => {

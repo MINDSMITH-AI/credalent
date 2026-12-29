@@ -23,8 +23,10 @@ export const importReasonSchema = z.string().trim().min(10).max(500);
 
 /** Why a file was not previewed or imported. `entry` names the file's own definition, never a candidate's value. */
 export type ImportRefusal =
-  /** Not a catalogue file: `detail` says where it fails, e.g. "skills[3].levels.2: expected string". */
-  | { error: 'invalid'; detail: string }
+  /** A catalogue file with a mistake: where its first one is. `number` counts the group's entries from 1. */
+  | { error: 'invalid'; group: FileGroup | null; number: number | null; field: string }
+  /** Not a catalogue file at all. */
+  | { error: 'notCatalogue' }
   | { error: 'tooLarge' | 'unreadable' | 'stale' | 'no_changes' | 'reason' | 'failed' }
   /** A definition one of the catalogue's rules refused; `code` is the rule, as the editor names it. */
   | { error: 'refused'; group: FileGroup; entry: string; code: CatalogueErrorCode | 'invalid'; detail: string | null };
@@ -36,6 +38,14 @@ export type ImportResult =
   // Nothing is imported yet: a second person must agree first (AIV-P2-200).
   | { ok: true; waiting: true }
   | ({ ok: false } & ImportRefusal);
+
+/** A schema path in words the page can show: ['skills', 2, 'aliases', 0, 'alias'] is skills, entry 3, "aliases › 1 › alias". */
+export function fileFault(path: readonly PropertyKey[]): Extract<ImportRefusal, { error: 'invalid' }> {
+  const [first, index, ...rest] = path;
+  const entry = typeof index === 'number';
+  const field = (entry ? rest : path).map((part) => (typeof part === 'number' ? part + 1 : String(part))).join(' › ');
+  return { error: 'invalid', group: entry ? (first as FileGroup) : null, number: entry ? index + 1 : null, field };
+}
 
 /** "2 added, 3 changed, 1 archived": the preview's and the confirmation's counts. */
 export const importCounts = (changes: readonly Pick<CatalogueChange, 'kind'>[]) => ({
