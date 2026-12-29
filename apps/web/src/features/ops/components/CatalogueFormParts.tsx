@@ -102,7 +102,7 @@ export function FormSection({
 
 /** The two columns of an editor's cards on a wide screen, stacked below `lg`. */
 export function EditorColumns({ columns, children }: { columns: string; children: ReactNode }) {
-  return <div className={`grid items-start gap-6 ${columns}`}>{children}</div>;
+  return <div className={`grid grid-cols-[minmax(0,1fr)] items-start gap-6 ${columns}`}>{children}</div>;
 }
 
 /** An editor table's frame: the shared Card, flush, its content scrolling sideways when the table is wider. */
