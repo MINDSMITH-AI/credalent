@@ -9,7 +9,7 @@ import { FieldRow } from './FieldRow.tsx';
 /**
  * "Create workspace" on the workspaces list (AIV-P5-056), from artboard 2.1 (AWorkspaces). The artboard draws only the
  * button (deviation, also in the PR body): the fields and their preview sit in the shared preview-confirm dialog, which
- * does not say "Nothing changes until you confirm" (AGENTS.md 4). The plan and the region are stated, not chosen.
+ * does not say "Nothing changes until you confirm" (AGENTS.md 4). The plan is stated, not chosen.
  */
 export function NewWorkspace(view: NewWorkspaceView) {
   const t = useTranslations('ops.workspaces.create');
@@ -84,8 +84,6 @@ export function NewWorkspace(view: NewWorkspaceView) {
             <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-body">
               <dt className="text-text-2">{t('plan')}</dt>
               <dd>{t('trial')}</dd>
-              <dt className="text-text-2">{t('dataIn')}</dt>
-              <dd>{t('uae')}</dd>
             </dl>
           </div>
         )}

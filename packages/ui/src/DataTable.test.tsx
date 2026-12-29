@@ -555,6 +555,11 @@ describe('DataTable footer', () => {
     emptyMessage: '',
   };
 
+  it('never shrinks, so a fill table with a two-line footer does not cut its pager (AIV-P1-765)', () => {
+    render(<DataTable {...footerProps} fill footer={<p>Pager</p>} />);
+    expect(screen.getByText('Pager').parentElement?.className).toContain('shrink-0');
+  });
+
   it('keeps a rich-text footer (array of nodes) in one wrapper element', () => {
     render(
       <DataTable

@@ -41,6 +41,12 @@ type T = ReturnType<typeof useTranslations<'ops.catalogue'>>;
 type Props<Row> = { draft: DraftModel; view: EditorViewModel; list: MasterListModel<Row> };
 
 const live = (rows: readonly { status: EntryStatus }[]) => rows.filter((r) => r.status !== 'archived').length;
+/** Cut in a table narrower than its columns, so the ⋯ menu stays in the panel; the tooltip and Copy key hold it whole. */
+const cutKey = (key: string) => (
+  <span title={key} className="block md:max-w-28 md:truncate 2xl:max-w-none">
+    {keyText(key)}
+  </span>
+);
 const count = (n: number) => <span className="tabular-nums">{n}</span>;
 
 export function JobTypesList({ draft, view, list }: Props<JobTypeRow>) {
@@ -61,7 +67,7 @@ export function JobTypesList({ draft, view, list }: Props<JobTypeRow>) {
       nowrap: true,
       cell: (row) => count(row.defaults.length),
     },
-    { id: 'key', header: t('editor.fields.key'), nowrap: true, cell: (row) => keyText(row.key) },
+    { id: 'key', header: t('editor.fields.key'), nowrap: true, cell: (row) => cutKey(row.key) },
     ...statusAndActions<JobTypeRow>(t, (row) => (
       <ListRowActions
         name={row.label}
