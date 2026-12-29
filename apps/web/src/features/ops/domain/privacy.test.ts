@@ -21,14 +21,16 @@ describe('a deletion request is due 30 days after it was asked', () => {
     expect(deletionDue(asked, 'open', after(31)).overdue).toBe(true);
     expect(deletionDue(asked, 'in_progress', after(31)).overdue).toBe(true);
     expect(deletionDue(asked, 'done', after(31)).overdue).toBe(false);
+    expect(deletionDue(asked, 'closed', after(31))).toMatchObject({ overdue: false, dueSoon: false });
   });
 
-  it('counts open as not done', () => {
+  it('counts what is neither done nor closed', () => {
     expect(
       deletionCounts([
         { status: 'open', overdue: true },
         { status: 'in_progress', overdue: false },
         { status: 'done', overdue: false },
+        { status: 'closed', overdue: false },
       ]),
     ).toEqual({ open: 2, overdue: 1 });
   });
@@ -44,9 +46,11 @@ describe('the queue (AIV-P5-018): age, Due soon and progress', () => {
     accountRequestId: null,
     requestedAt: ago(days),
     status: 'in_progress',
+    closedAs: null,
     handledBy: null,
     completedAt: null,
     approved: false,
+    stuck: false,
     ...more,
   });
   const done = { status: 'done' as const, completedAt: ago(5), approved: true };
@@ -86,6 +90,32 @@ describe('the queue (AIV-P5-018): age, Due soon and progress', () => {
 
   it('an approved request has no status to change', () => {
     expect(deletionRows([item('a', 3, { approved: true })], now)[0]?.changeable).toBe(false);
+  });
+
+  it('a closed request reads closed, never done, and has nothing to do (AIV-P5-086)', () => {
+    const closed = { status: 'closed' as const, closedAs: 'withdrawn' as const, completedAt: ago(1) };
+    expect(deletionRows([item('a', 40, closed)], now)[0]).toMatchObject({
+      ...closed,
+      overdue: false,
+      changeable: false,
+      approvable: false,
+    });
+    // One workspace erased and one closed by hand: not everything was erased, so not "Done".
+    const parts = [
+      item('a', 9, { accountRequestId: 'g', ...done }),
+      item('b', 9, { accountRequestId: 'g', workspaceId: 'w2', ...closed }),
+    ];
+    expect(deletionRows(parts, now)[0]).toMatchObject({ status: 'closed', closedAs: 'withdrawn', done: 2 });
+  });
+
+  it('can be approved while any part waits, and run again while any part is stuck', () => {
+    const running = item('a', 9, { accountRequestId: 'g', approved: true });
+    const waiting = item('b', 9, { accountRequestId: 'g', workspaceId: 'w2', status: 'open' });
+    expect(deletionRows([running, waiting], now)[0]).toMatchObject({ approvable: true, stuck: false });
+    expect(deletionRows([running, { ...running, requestId: 'c', stuck: true }], now)[0]).toMatchObject({
+      approvable: false,
+      stuck: true,
+    });
   });
 
   it('Due soon starts at 25 days', () => {

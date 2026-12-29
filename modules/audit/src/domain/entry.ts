@@ -204,6 +204,8 @@ export const ACTIONS = [
   'candidate.erased',
   // AIV-P3-014: every participant has erased the person; the request id only.
   'candidate.erasure_completed',
+  // AIV-P5-085: an operator ran a stuck erasure again; the request id only.
+  'candidate.erasure_rerun',
   // AIV-P1-559: a workspace's own definitions, role templates and evidence policy; ids and enum values only.
   'library.definition_created',
   'library.definition_edited',
@@ -502,6 +504,9 @@ export const PLATFORM_ACTIONS = [
   // AIV-P1-404: an operator set where a candidate's deletion request stands (no note: the reason is in the workspace's
   // log only, where erasure removes it), or sent a parked event again (the parked reason code as note).
   'candidate.deletion_request_marked',
+  // AIV-P5-086, AIV-P5-085: an operator approved a deletion request, or ran its stuck erasure again; by the request's id.
+  'candidate.erasure_approved',
+  'candidate.erasure_rerun',
   'outbox.event_requeued',
   // AIV-P2-204: an operator opened a company's people (by the workspace's id), emailed a member the way to sign in (by
   // the member's user id) or sent an invitation's new link (by the invitation's id); the workspace's id is in `after`.
@@ -539,6 +544,8 @@ export const PLATFORM_VALUE_KEYS: readonly string[] = [
   'operatorAction',
   'dailyTokenBudget',
   'status',
+  // AIV-P5-086: how a deletion request was closed without an erasure (deleted_by_hand or withdrawn).
+  'closedAs',
   // AIV-P2-190, AIV-P2-192: a message's kind and audience size; whether a rule is on and whether its words changed.
   'notificationKind',
   'recipients',
