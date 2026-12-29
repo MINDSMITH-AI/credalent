@@ -316,8 +316,9 @@ const bestOf = (rows: readonly RankingRow[]): ScoreFigures | null => {
 };
 
 /**
- * A job's card and its Interview-bucket applications not yet chosen, in rank order: from its ranking rows of current
- * applicants only (a person merged away keeps a result but no application), its applications and its packs.
+ * A job's card and its Interview-bucket applications not yet chosen, in rank order, with when the first of them was
+ * assessed (null with none): from its ranking rows of current applicants only (a person merged away keeps a result but
+ * no application), its applications and its packs.
  */
 export function jobCard(
   job: { id: string; title: string; client: string | null },
@@ -325,19 +326,20 @@ export function jobCard(
   ranking: JobRanking | undefined,
   packs: readonly PackFacts[],
   acts: boolean,
-): { card: JobCard; toInvite: string[] } {
+): { card: JobCard; toInvite: string[]; readySince: Date | null } {
   // Someone removed from the job (AIV-P1-465) is off it: neither counted nor offered.
   const byPerson = new Map(applications.filter((a) => a.stage !== 'removed').map((a) => [a.personId, a]));
   const rows = ranking?.status === 'ranked' ? ranking.rows.filter((r) => byPerson.has(r.candidateId)) : [];
   const counts = Object.fromEntries(
     SUGGESTIONS.map((s) => [s, rows.filter((r) => suggestion(r) === s).length]),
   ) as Record<Suggestion, number>;
-  const toInvite = rows.flatMap((r) => {
+  const invite = rows.flatMap((r) => {
     const application = byPerson.get(r.candidateId);
     return application && suggestion(r) === 'interview' && !chosenOrDecided(application.stage)
-      ? [application.applicationId]
+      ? [{ id: application.applicationId, assessedAt: r.assessedAt }]
       : [];
   });
+  const toInvite = invite.map((i) => i.id);
   const ready = packs.filter((p) => p.status === 'ready');
   return {
     card: {
@@ -358,6 +360,8 @@ export function jobCard(
       }),
     },
     toInvite,
+    // shortcut: a new assessment restarts a person's wait; store when they first reached the bucket if that misleads.
+    readySince: invite.length ? new Date(Math.min(...invite.map((i) => i.assessedAt.getTime()))) : null,
   };
 }
 
