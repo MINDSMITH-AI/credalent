@@ -13480,6 +13480,8 @@
     "deleteNo": "Keep it",
     "deleting": "Deleting…",
     "deleted": "What you sent has been deleted.",
+    "nothingToDelete": "There is nothing to delete here.",
+    "factsStay": "Any practical details you gave stay on your application for {jobTitle}. They are not deleted from this page.",
     "login": {
       "title": "{n}. Prove your GitHub account",
       "note": "We save your answers before you leave. GitHub shares your public account ID and login. We don’t request access to your repositories.",

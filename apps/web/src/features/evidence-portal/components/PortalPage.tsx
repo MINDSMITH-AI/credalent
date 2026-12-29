@@ -344,13 +344,15 @@ export function PortalPage({
 
 /**
  * A link whose request was answered (AIV-P1-042): what was sent has gone to the hiring team, and the candidate may ask
- * for it to be deleted, confirmed first. Nothing of what was sent is shown again. With no answers left it was deleted.
+ * for it to be deleted, confirmed first. Nothing of what was sent is shown again. With nothing left of what a send needs
+ * (an item, a required question) it was deleted; with nothing left otherwise, nothing may have been sent (AIV-P2-233).
  */
 export function PortalSent({ page, model, branding }: { page: Page; model: SentModel; branding: BrandingView | null }) {
   const t = useTranslations('portal');
   const { phase } = model;
+  const nothingLeft = page.answers.length === 0 && page.questionAnswers.length === 0 && !page.login;
   const deleted =
-    phase === 'deleted' || (page.answers.length === 0 && page.questionAnswers.length === 0 && !page.login);
+    phase === 'deleted' || (nothingLeft && (page.items.length > 0 || page.questions.some((q) => q.required)));
   const problem = phase === 'failed' || phase === 'limited' || phase === 'gone';
   return (
     <PortalFrame header={t('header', { jobTitle: page.jobTitle })} branding={branding}>
@@ -358,7 +360,7 @@ export function PortalSent({ page, model, branding }: { page: Page; model: SentM
         <h1 className={portalTitle}>{t('sentHeading')}</h1>
         <p className="max-w-[62ch] text-lead leading-6 text-text-2">{t('sentLead', { jobTitle: page.jobTitle })}</p>
       </div>
-      {!deleted && (
+      {!deleted && !nothingLeft && (
         <Card contentClassName="flex flex-col gap-3">
           <p className="max-w-[62ch]">{t('deleteLead', { jobTitle: page.jobTitle })}</p>
           {phase === 'confirming' || phase === 'deleting' ? (
@@ -400,6 +402,11 @@ export function PortalSent({ page, model, branding }: { page: Page; model: SentM
       )}
       {/* Mounted with the page: a status region that mounts with its text already in it is often not announced. */}
       <SuccessBanner>{deleted && t('deleted')}</SuccessBanner>
+      {nothingLeft && !deleted && <p>{t('nothingToDelete')}</p>}
+      {/* The evidence module never holds them, so the page knows they were asked, not whether any were given. */}
+      {page.facts.length > 0 && (
+        <p className="max-w-[62ch] text-text-2">{t('factsStay', { jobTitle: page.jobTitle })}</p>
+      )}
     </PortalFrame>
   );
 }
