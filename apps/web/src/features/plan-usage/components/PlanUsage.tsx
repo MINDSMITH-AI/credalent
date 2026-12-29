@@ -8,6 +8,7 @@
 //   an operator may rename a feature, so its words are data;
 // - not drawn: no plan marked as default ("All features", every line without a limit), and a quota whose plan lets more
 //   checks run above it ("All used, checks still run", no price), and a quota of 0 (no "wait until" note);
+// - one line under the table says whom "Members" counts: the Team page lists more people than use a place;
 // - "Read only" sits beside the page's line, not at the right: the header's right side is for buttons;
 // - "No subscription", not "No subscription yet": an ended subscription reads the default plan too;
 // - below 768 px the table becomes cards and the columns stack; dates read "1 December 2026", the zone "Gulf time";
@@ -119,6 +120,7 @@ export function PlanUsage({ view }: { view: PlanUsageView }) {
             <p className="text-meta text-text-2">{t('usage.restarts', restarts)}</p>
           </div>
           <UsageTable rows={view.rows} />
+          <p className="text-meta text-text-2">{t('usage.membersCount')}</p>
         </section>
       </div>
       <Card as="section" title={t('ask.title')} level={2}>

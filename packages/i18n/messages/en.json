@@ -1693,6 +1693,7 @@
     },
     "usage": {
       "title": "Usage",
+      "membersCount": "“Members” counts the owner, admins and recruiters, paused ones too, and their open invitations. Hiring owners and interviewers are free and not counted.",
       "restarts": "Evidence checks start again on {at, date, fullDate}, {zone}",
       "what": "What",
       "used": "Used",
@@ -8627,7 +8628,7 @@
       "free": "Free, no place used.",
       "freeWhy": "Hiring owners and interviewers are always free.",
       "fullLead": "Not enough places.",
-      "full": "Remove someone, or ask us for more."
+      "full": "Remove someone, or ask your workspace’s owner."
     },
     "handOver": {
       "title": "Hand over the workspace",
@@ -8822,7 +8823,7 @@
         "input": "Check the addresses. Nobody was invited.",
         "onTeam": "Someone in the list is already in your team. Nobody was invited.",
         "jobsRequired": "Choose the jobs these people work on. Nobody was invited.",
-        "places": "Not enough places. Nobody was invited. Remove someone, or ask us for more.",
+        "places": "Not enough places. Nobody was invited. Remove someone, or ask your workspace’s owner.",
         "failed": "That did not go through. Nobody was invited. Try again."
       },
       "sent": "{count, plural, one {# invitation sent.} other {# invitations sent.}}",

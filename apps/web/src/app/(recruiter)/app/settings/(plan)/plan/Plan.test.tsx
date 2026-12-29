@@ -93,6 +93,8 @@ describe('Plan and usage', () => {
       'Your logo and colours',
     ]);
     expect(row('Members').textContent).toBe('Members5 of 10Within the limitObserved');
+    // The Team page lists more people than this counts.
+    expect(screen.getByText(/Hiring owners and interviewers are free and not counted/)).toBeTruthy();
     expect(row('Live jobs').textContent).toBe('Live jobs3 (unlimited)No limitObserved');
     expect(row('Evidence checks').textContent).toBe('Evidence checks480 of 500Near the limitObserved');
     expect(screen.getByText('Evidence checks start again on 1 December 2026, Gulf time')).toBeTruthy();
