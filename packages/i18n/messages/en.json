@@ -1346,7 +1346,7 @@
       "auditPreview": "Prepared in {client}, nothing changed"
     },
     "jobDraft": {
-      "limit": "Your plan’s live jobs limit is reached. Nothing was created. Ask your workspace admin.",
+      "limit": "Your plan’s live jobs limit is reached. Nothing was created. Ask your workspace’s owner.",
       "preview": "Credalent will create this job: {job}",
       "guide": "Credalent will draft the scoring guide from this description. You approve it in Credalent, not here.",
       "created": "Created: {job}",
@@ -1478,7 +1478,7 @@
       "alreadySent": "The invitation for this time was already sent."
     },
     "jobClosed": "This job is closed. Reopen it in Credalent to make changes.",
-    "featureLocked": "Your workspace’s plan does not include this ({code}: {feature}). Nothing was changed. Ask your workspace admin."
+    "featureLocked": "Your workspace’s plan does not include this ({code}: {feature}). Nothing was changed. Ask your workspace’s owner."
   },
   "access": {
     "forbiddenTitle": "You do not have access to this",
@@ -1668,10 +1668,10 @@
   "featureLock": {
     "title": "Not in your plan",
     "limitTitle": "You have reached your plan’s limit",
-    "ask": "Your workspace’s plan does not include this. Ask your workspace admin, or contact Credalent.",
-    "reason": "Not in your plan. Ask your workspace admin, or contact Credalent.",
+    "ask": "Your workspace’s plan does not include this. Ask your workspace’s owner, or contact Credalent.",
+    "reason": "Not in your plan. Ask your workspace’s owner, or contact Credalent.",
     "jobsCount": "{used} of {limit} live jobs",
-    "jobsReason": "{used} of {limit} live jobs. Ask your workspace admin, or contact Credalent.",
+    "jobsReason": "{used} of {limit} live jobs. Ask your workspace’s owner, or contact Credalent.",
     "quotaLead": "Waiting",
     "quotaBanner": "Evidence checks for this month are used up. New work waits and shows “Not inspected yet”. Nothing already assessed changes.",
     "packsBack": "Your packs"
@@ -7502,7 +7502,7 @@
       "required": "Say why the job is reopening.",
       "consequence": "The job returns to the stage it was closed from.",
       "pending": "Reopening…",
-      "limit": "Your plan’s live jobs limit is reached. The job stays closed. Ask your workspace admin."
+      "limit": "Your plan’s live jobs limit is reached. The job stays closed. Ask your workspace’s owner."
     },
     "applyLink": {
       "open": "Apply link and visibility",
@@ -8611,7 +8611,7 @@
       "sent": "Invitation emailed to {email}.",
       "copyAgain": "Copy the link again",
       "copyAgainFailed": "That did not go through.",
-      "limit": "Your plan’s member limit is reached. Nothing was changed. Ask your workspace admin."
+      "limit": "Your plan’s member limit is reached. Nothing was changed. Ask your workspace’s owner."
     },
     "section": {
       "title": "Members and roles",

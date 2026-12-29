@@ -11,6 +11,7 @@ import {
   Link,
   Note,
   LockedButton,
+  LockedMoreProvider,
   LockedState,
   Panel,
   Stepper,
@@ -91,7 +92,9 @@ export function StructureSection() {
       >
         {x.emptyBody}
       </Empty>
-      <LockedState title={x.lockedTitle}>{x.lockedBody}</LockedState>
+      <LockedMoreProvider value={<a href="#locked">{x.lockedMore}</a>}>
+        <LockedState title={x.lockedTitle}>{x.lockedBody}</LockedState>
+      </LockedMoreProvider>
       <LockedButton reason={x.lockedReason}>{x.lockedAction}</LockedButton>
       <Steps label={x.stepsLabel} steps={x.steps} current={1} doneLabel={x.done} />
       <Stepper

@@ -10,7 +10,12 @@
 //   checks run above it ("All used, checks still run", no price);
 // - "No subscription", not "No subscription yet": an ended subscription reads the default plan too;
 // - below 768 px the table becomes cards and the columns stack; dates read "1 December 2026", the zone "Gulf time";
-//   a failed load reads the house sentence, "We could not load your plan. Try again.".
+//   a failed load reads the house sentence, "We could not load your plan. Try again.", in the shared
+//   `Empty` block, not an inline note;
+// - no-access leads to My desk, which every role may open; the board's "Go back" led to Settings;
+// - the used-up note says "for this month", as the counts beside it are this month's, not the month's name;
+// - the bar sits under its figure, so the table fits beside the plan; the "Usage" heading is above the shared
+//   `DataTable`, which is its own card.
 import { useTimeZone, useTranslations, zoneLabel } from '@credalent/i18n/react';
 import {
   Breadcrumb,
@@ -23,7 +28,7 @@ import {
   ValueBasis,
   type ChipTone,
 } from '@credalent/ui';
-import { Check, CircleX, Eye, Infinity as NoLimit, Info, TriangleAlert, type LucideIcon } from 'lucide-react';
+import { Check, CircleX, Lock, Infinity as NoLimit, Info, TriangleAlert, type LucideIcon } from 'lucide-react';
 import Link from 'next/link';
 import type { ReactNode } from 'react';
 import type { PlanUsageView, UsageRow, UsageState } from '../domain/planUsage.ts';
@@ -55,7 +60,7 @@ export function PlanUsageHeader() {
       }
       title={t('planUsage.title')}
       description={t('planUsage.description')}
-      actions={<Chip icon={<Eye aria-hidden="true" />}>{t('planUsage.readOnly')}</Chip>}
+      actions={<Chip icon={<Lock aria-hidden="true" />}>{t('planUsage.readOnly')}</Chip>}
     />
   );
 }
@@ -67,7 +72,8 @@ export function PlanUsage({ view }: { view: PlanUsageView }) {
   return (
     <div className="flex flex-col gap-6">
       <PlanUsageHeader />
-      {checks?.state === 'up' && (
+      {/* At a limit of 0 next month brings nothing either: the row alone says it. */}
+      {checks?.state === 'up' && checks.limit !== 0 && (
         <Note tone="err" lead={t('usedUp.lead')} as="output">
           {t('usedUp.body', restarts)}
         </Note>

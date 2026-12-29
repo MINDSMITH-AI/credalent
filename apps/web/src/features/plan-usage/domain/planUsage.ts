@@ -41,12 +41,14 @@ const NUMBERS = new Set<string>(ROWS.map(([, key]) => key));
 const limitOf = (held: Entitlement | undefined): number | 'unlimited' =>
   !held || held.kind === 'off' ? 0 : 'value' in held ? held.value : 'unlimited';
 
+/** What is above the quota still runs, billed, even at a quota of 0 (ADR-023 point 5). */
+const sellsMore = (held: Entitlement | undefined) => !!held && 'overage' in held && !!held.overage;
+
 function row(id: UsageRow['id'], held: Entitlement | undefined, used: number | undefined): UsageRow {
   const limit = limitOf(held);
   if (used === undefined) return { id, used: null, limit: null, state: 'unavailable' };
   if (limit === 'unlimited') return { id, used, limit: null, state: 'unlimited' };
-  const sellsMore = !!held && 'overage' in held && !!held.overage;
-  const state = used >= limit ? (sellsMore ? 'over' : 'up') : used >= limit * NEAR ? 'near' : 'within';
+  const state = used >= limit ? (sellsMore(held) ? 'over' : 'up') : used >= limit * NEAR ? 'near' : 'within';
   return { id, used, limit, state };
 }
 
@@ -59,15 +61,13 @@ export function planUsageView(
     name,
     subscribed,
     includes: features
+      .filter(({ entitlement }) => entitlement.kind !== 'off' && (limitOf(entitlement) !== 0 || sellsMore(entitlement)))
       .map(({ key, label, entitlement }) => ({
         key,
         label,
         limit: NUMBERS.has(key) || 'value' in entitlement ? limitOf(entitlement) : null,
         monthly: entitlement.kind === 'quota',
-        off: entitlement.kind === 'off',
-      }))
-      .filter(({ limit, off }) => !off && limit !== 0)
-      .map(({ off: _off, ...line }) => line),
+      })),
     rows: ROWS.map(([id, key]) => row(id, held.get(key), used[key])),
     restartsAt: restartsAt.toISOString(),
     workspaceId,

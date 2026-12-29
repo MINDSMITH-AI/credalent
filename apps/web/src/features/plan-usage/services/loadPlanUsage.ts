@@ -15,9 +15,7 @@ export async function loadPlanUsage(ctx: WorkspaceContext): Promise<PlanUsageVie
   const plan = await planUsage(ctx);
   if (!plan) return null;
   const timeZone = await workspaceTimeZone(ctx);
-  const now = clock();
-  return planUsageView(plan, {
-    workspaceId: ctx.workspaceId,
-    restartsAt: zonedToUtc(nextMonth(now, timeZone), '00:00', timeZone) ?? now,
-  });
+  const restartsAt = zonedToUtc(nextMonth(clock(), timeZone), '00:00', timeZone);
+  if (!restartsAt) throw new Error('no start of the next month');
+  return planUsageView(plan, { workspaceId: ctx.workspaceId, restartsAt });
 }

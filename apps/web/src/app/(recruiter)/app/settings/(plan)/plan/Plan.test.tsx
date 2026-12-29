@@ -127,6 +127,12 @@ describe('Plan and usage', () => {
     expect(await violations(container)).toEqual([]);
   });
 
+  it('a plan with no checks promises none next month', () => {
+    page({ rows: [{ id: 'checks', used: 0, limit: 0, state: 'up' }] });
+    expect(row('Evidence checks').textContent).toContain('Used up');
+    expect(screen.queryByText(/New checks wait/)).toBeNull();
+  });
+
   it('a quota whose plan lets more run says so, and nothing waits', () => {
     page({ rows: [{ id: 'checks', used: 512, limit: 500, state: 'over' }] });
     expect(row('Evidence checks').textContent).toContain('All used, checks still run');

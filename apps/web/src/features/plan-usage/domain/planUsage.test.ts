@@ -82,6 +82,12 @@ describe('what it includes', () => {
     ]);
   });
 
+  it('keeps a quota of 0 whose plan sells the checks: the workspace has the feature', () => {
+    const sold = view({ 'evidence.checks': quota(0, true) }, { 'evidence.checks': 0 });
+    expect(sold.includes).toEqual([{ key: 'evidence.checks', label: 'L evidence.checks', limit: 0, monthly: true }]);
+    expect(checks(sold)?.state).toBe('over');
+  });
+
   it('with no plan marked as default, every feature is included with no limit', () => {
     const on: Entitlement = { kind: 'on', source: 'no-default' };
     const open = view(
