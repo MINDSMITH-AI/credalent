@@ -5,14 +5,15 @@ import {
   CATALOGUE_FILE_KIND,
   CatalogueImportError,
   catalogueFileSchema,
+  fieldPath,
   type CatalogueFile,
+  type FileGroup,
 } from '@credalent/jobs';
 import { log } from '@credalent/observability';
 import { revalidatePath } from 'next/cache';
 import { unstable_rethrow } from 'next/navigation';
 import { importCatalogue, platformOperator, previewCatalogueImport } from '@/server/operator';
 import {
-  fileFault,
   importCounts,
   importReasonSchema,
   MAX_IMPORT_BYTES,
@@ -24,6 +25,18 @@ import {
 // The catalogue import's server actions (AIV-P1-567). Operators only: anyone else gets a 403 and nothing changes. The
 // file is read in memory and never stored: the preview answers with the changes, and Confirm sends the same file again
 // with the reason, so nothing waits on the server between the two.
+
+/** Where a catalogue file's first mistake is: ['skills', 2, 'name'] is skills, entry 3, "name". */
+function fileFault(path: readonly PropertyKey[]): Extract<ImportRefusal, { error: 'invalid' }> {
+  const [first, index, ...rest] = path;
+  const entry = typeof index === 'number';
+  return {
+    error: 'invalid',
+    group: entry ? (first as FileGroup) : null,
+    number: entry ? index + 1 : null,
+    field: fieldPath(entry ? rest : path),
+  };
+}
 
 /** The file of the form, parsed, or why it is not a catalogue file. */
 async function fileOf(form: FormData): Promise<{ file: CatalogueFile } | ({ ok: false } & ImportRefusal)> {
