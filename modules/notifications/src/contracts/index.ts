@@ -5,6 +5,7 @@ import type { WorkspaceContext } from '@credalent/workspaces';
 import { z } from 'zod';
 import type { PrepareEmailInput, QueueEmailInput, RemindedTemplate } from '../application/emails.ts';
 import { TEMPLATES, type Sender, type TemplateData, type TemplateName } from '../domain/email.ts';
+import type { MessageStatus } from '../domain/email.ts';
 import type { NotificationKind, NotificationSubject } from '../domain/inbox.ts';
 import type { Choices, MemberTemplate } from '../domain/choices.ts';
 import type { Target } from '../domain/broadcast.ts';
@@ -260,3 +261,11 @@ export interface NotificationFeed {
   /** Saves all of the member's own choices; saving the same ones again changes nothing. */
   saveChoices(ctx: WorkspaceContext, choices: Choices): Promise<void>;
 }
+
+/** The send log as numbers, for the operator console's System health (AIV-P5-023). */
+/** `stuck`: how many of them were due before `dueBefore` and are still queued or sending. */
+export type EmailCount = { template: string; status: MessageStatus; count: number; stuck: number };
+export type EmailDeliveryCounts = {
+  countsFor(workspaceId: string, since: Date, dueBefore: Date): Promise<EmailCount[]>;
+  countsForCredalent(since: Date, dueBefore: Date): Promise<EmailCount[]>;
+};

@@ -50,3 +50,7 @@ The only place that sends email (AIV-P0-017). Candidates are contacted only when
 ## A candidate's notifications (AIV-P2-193)
 
 `candidate_notification` and `candidate_choice` are under the candidate account's policy. No recruiter code and no worker may read a candidate account (ADR-009), so nothing pushes rows to it: the candidate site derives them from the account's own linked applications and brings the list up to date when the candidate reads it. A row holds ids and times; its words come from the job when it is shown. `candidate_mute` is each workspace's copy of an account's switched-off email subjects, which the worker reads when an email goes, over every record merged into one person. `candidate_inbox` lists the accounts with rows, for the retention pass.
+
+## Email counts for the console (AIV-P5-023)
+
+`createEmailDeliveryCounts(db)` returns the send log since a date as counts per template and status, for one workspace or Credalent's reserved tenant. Never a recipient, subject or body.

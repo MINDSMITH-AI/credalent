@@ -4,7 +4,9 @@ import type { CustomerVat, InvoiceListRow } from '@/features/ops/domain/invoices
 import type { QualitySignals } from '@credalent/assessment';
 import { createQualitySignals } from '@credalent/assessment/composition';
 import type { AuditContract, PlatformEntry, PlatformEntryQuery } from '@credalent/audit';
+import { createEvidenceBacklog } from '@credalent/evidence/composition';
 import { createAudit } from '@credalent/audit/composition';
+import { createEmailDeliveryCounts } from '@credalent/notifications/composition';
 import { createDeletionQueue, type DeletionQueue } from '@credalent/candidates/composition';
 import { listParked, requeueParked, WORKSPACE_OUTBOXES } from '@credalent/db/retention';
 import {
@@ -228,10 +230,12 @@ import type { InvitationResult, TeamRow } from '@/features/ops/domain/team.ts';
 import type { InvitedPerson, InviteInput } from '@/features/ops/domain/teamInvite.ts';
 import { personMay, type TeamPersonFacts } from '@/features/ops/domain/teamPerson.ts';
 import { statusChangeAction } from '@/features/ops/domain/workspaces.ts';
+import { EMAIL_STUCK_MINUTES, HEALTH_DAYS, RECENT_MINUTES, type HealthReads } from '@/features/ops/domain/health.ts';
 import { getIdentity, getSessionUserId, sessionProof } from './auth';
 import { withWorkspace } from '@credalent/db/with-workspace';
 import { clock } from './clock';
 import { getDb } from './db';
+import { databaseDown } from './maintenance';
 import { env } from './env';
 import { getCatalogue, getJobs } from './jobs';
 import { getNotifications, getTestMessages, outboundOn } from './notifications';
@@ -1394,6 +1398,47 @@ export async function qualityReads(now = new Date()): Promise<WorkspaceQuality[]
   return Promise.all(
     (await allWorkspaces()).map(async ({ id, name }) => ({ id, name, counts: await signals.countsFor(id, since) })),
   );
+}
+
+/**
+ * Every workspace's waiting work and email send log as numbers, for /ops/health (AIV-P5-023), each workspace read in its
+ * own withWorkspace(<it>) as the app role (ADR-012 point 6), with its name. Never a recipient, subject, candidate or job.
+ * Checks the policy itself too.
+ */
+export async function healthReads(now = clock()): Promise<HealthReads> {
+  await platformOperator('events.requeue');
+  const backlog = createEvidenceBacklog(getDb());
+  const emails = createEmailDeliveryCounts(getDb());
+  const since = new Date(now.getTime() - HEALTH_DAYS * 86_400_000);
+  // Today in the Gulf, which has no daylight saving.
+  const dayStart = new Date(`${gulfDay(now)}T00:00:00+04:00`);
+  const window = {
+    now,
+    since,
+    recentSince: new Date(now.getTime() - RECENT_MINUTES * 60_000),
+    dayStart,
+    dayEnd: new Date(dayStart.getTime() + 86_400_000),
+  };
+  const dueBefore = new Date(now.getTime() - EMAIL_STUCK_MINUTES * 60_000);
+  const all = await allWorkspaces();
+  const workspaces: HealthReads['workspaces'] = [];
+  // 2 at a time, one query chain each: half of the web pool's 4 (POOLS.web.main), so other requests are still served.
+  // shortcut: one scoped read per workspace on every load; fine up to a few hundred (ADR-012 point 6).
+  for (let i = 0; i < all.length; i += 2)
+    workspaces.push(
+      ...(await Promise.all(
+        all.slice(i, i + 2).map(async ({ id, name, status }) => {
+          const work = await backlog.countsFor(id, window);
+          const paused = status === 'suspended';
+          return { id, name, paused, ...work, emails: await emails.countsFor(id, since, dueBefore) };
+        }),
+      )),
+    );
+  return {
+    appReady: !(await databaseDown()),
+    credalentEmails: await emails.countsForCredalent(since, dueBefore),
+    workspaces,
+  };
 }
 
 let editor: CatalogueEditor | undefined;
