@@ -39,7 +39,17 @@ export type OutlookLink = {
   importedAt: Date | null;
   lastCheckedAt: Date | null;
   problem: OutlookProblem | null;
+  /** Microsoft's change notifications for the folder (AIV-P2-175); they lapse unless renewed. */
+  subscriptionId: string | null;
+  subscriptionExpiresAt: Date | null;
 };
+
+/** Microsoft keeps a mail subscription for at most 7 days: ask for 6, and renew with a day left. */
+export const SUBSCRIPTION_MS = 6 * 24 * 60 * 60_000;
+export const RENEW_WITHIN_MS = 24 * 60 * 60_000;
+/** Whether a subscription is to be made or renewed now. */
+export const renewalDue = (expiresAt: Date | null, now: Date) =>
+  !expiresAt || expiresAt.getTime() - now.getTime() < RENEW_WITHIN_MS;
 
 /** What Microsoft Graph could not do: the kind only, as its answers hold mail (AGENTS.md 1.2). */
 export class OutlookMailError extends Error {

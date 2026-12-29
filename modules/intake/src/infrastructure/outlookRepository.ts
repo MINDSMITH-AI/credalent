@@ -86,13 +86,21 @@ export function outlookLinkStore(tx: Tx): OutlookLinkStore {
   };
 }
 
-/** The member's linked folders, deleted: their job ids. */
+/** The member's linked folders, deleted: their job and subscription ids. */
 export async function removeOutlookLinksOf(tx: Tx, workspaceId: string, userId: string) {
   const removed = await tx
     .delete(outlookLink)
     .where(and(eq(outlookLink.workspaceId, workspaceId), eq(outlookLink.userId, userId)))
-    .returning({ jobId: outlookLink.jobId });
-  return removed.map((r) => r.jobId);
+    .returning({ jobId: outlookLink.jobId, subscriptionId: outlookLink.subscriptionId });
+  return removed;
+}
+
+export async function outlookLinkedJobs(tx: Tx, workspaceId: string) {
+  const rows = await tx
+    .select({ jobId: outlookLink.jobId })
+    .from(outlookLink)
+    .where(eq(outlookLink.workspaceId, workspaceId));
+  return rows.map((r) => r.jobId);
 }
 
 export async function outlookJobsOf(tx: Tx, workspaceId: string, userId: string) {

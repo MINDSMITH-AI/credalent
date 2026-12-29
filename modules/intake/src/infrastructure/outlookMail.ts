@@ -32,14 +32,26 @@ const at = (folderId: string) => `${GRAPH}/me/mailFolders/${encodeURIComponent(f
 const inFolder = (folderId: string, messageId: string) =>
   `${at(folderId)}/messages/${encodeURIComponent(messageId)}/attachments`;
 
-async function get(token: string, url: string): Promise<Response> {
+const subscriptionSchema = z.object({ id, expirationDateTime: z.iso.datetime({ offset: true }) });
+
+async function get(
+  token: string,
+  url: string,
+  request: { method: string; body?: unknown } = { method: 'GET' },
+): Promise<Response> {
   // Graph's own links come back to us: the token goes nowhere else.
   if (!url.startsWith(`${GRAPH}/`)) throw new OutlookMailError('failed');
   let response: Response;
   try {
     response = await fetch(url, {
       // Ids that survive a move within the mailbox.
-      headers: { authorization: `Bearer ${token}`, prefer: 'IdType="ImmutableId", odata.maxpagesize=10' },
+      method: request.method,
+      headers: {
+        authorization: `Bearer ${token}`,
+        prefer: 'IdType="ImmutableId", odata.maxpagesize=10',
+        ...(request.body !== undefined && { 'content-type': 'application/json' }),
+      },
+      ...(request.body !== undefined && { body: JSON.stringify(request.body) }),
       redirect: 'error',
       cache: 'no-store',
       signal: AbortSignal.timeout(20_000),
@@ -66,8 +78,13 @@ async function get(token: string, url: string): Promise<Response> {
 const errorSchema = z.object({ error: z.object({ code: z.string() }) });
 const STALE_CODES = ['syncstatenotfound', 'resyncrequired'];
 
-async function json<T extends z.ZodType>(token: string, url: string, schema: T): Promise<z.output<T>> {
-  const response = await get(token, url);
+async function json<T extends z.ZodType>(
+  token: string,
+  url: string,
+  schema: T,
+  request?: { method: string; body?: unknown },
+): Promise<z.output<T>> {
+  const response = await get(token, url, request);
   const parsed = schema.safeParse(await response.json().catch(() => null));
   if (!parsed.success) throw new OutlookMailError('failed');
   return parsed.data;
@@ -140,6 +157,37 @@ export function createOutlookMail(): OutlookMail {
             ? 'link'
             : 'file',
       }));
+    },
+
+    async subscribe(token, folderId, { url, clientState, expiresAt }) {
+      const made = await json(token, `${GRAPH}/subscriptions`, subscriptionSchema, {
+        method: 'POST',
+        body: {
+          changeType: 'created',
+          notificationUrl: url,
+          resource: `me/mailFolders('${encodeURIComponent(folderId)}')/messages`,
+          expirationDateTime: expiresAt.toISOString(),
+          clientState,
+        },
+      });
+      return { id: made.id, expiresAt: new Date(made.expirationDateTime) };
+    },
+
+    async renew(token, subscriptionId, expiresAt) {
+      const renewed = await json(
+        token,
+        `${GRAPH}/subscriptions/${encodeURIComponent(subscriptionId)}`,
+        subscriptionSchema,
+        {
+          method: 'PATCH',
+          body: { expirationDateTime: expiresAt.toISOString() },
+        },
+      );
+      return new Date(renewed.expirationDateTime);
+    },
+
+    async unsubscribe(token, subscriptionId) {
+      await get(token, `${GRAPH}/subscriptions/${encodeURIComponent(subscriptionId)}`, { method: 'DELETE' });
     },
 
     async content(token, folderId, messageId, attachmentId, maxBytes) {

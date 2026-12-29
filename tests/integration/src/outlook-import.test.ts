@@ -11,7 +11,14 @@ import { createDb, withWorkspace, type Db } from '@credalent/db';
 import { handleWith, plainSteps } from '@credalent/db/consumer';
 import { createBlobStore, createFiles, readFileStateAsSystem } from '@credalent/files/composition';
 import { CHANNEL_DAILY_CAP, CHANNEL_WORDING_KEY, type IntakeContract } from '@credalent/intake';
-import { createIntake, createOutlook, createOutlookSyncHandler, personErasure } from '@credalent/intake/composition';
+import {
+  createIntake,
+  createOutlook,
+  createOutlookNotifications,
+  createOutlookSweep,
+  createOutlookSyncHandler,
+  personErasure,
+} from '@credalent/intake/composition';
 import { assertJobOpen, type JobsContract } from '@credalent/jobs';
 import { createJobs } from '@credalent/jobs/composition';
 import {
@@ -65,6 +72,28 @@ let requests: URL[] = [];
 let unreachable: null | { status: number; retryAfter?: string } = null;
 let onContent: () => Promise<void> = async () => {};
 const PAGE = 2;
+/** Graph's subscriptions, by id, and whether it refuses to make or renew one. */
+type Subscription = { resource: string; notificationUrl: string; clientState: string; expirationDateTime: string };
+const subscriptions = new Map<string, Subscription>();
+let refusesSubscriptions = false;
+let notifications: ReturnType<typeof createOutlookNotifications>;
+let sweep: ReturnType<typeof createOutlookSweep>;
+
+async function subscription(url: URL, init: RequestInit): Promise<Response> {
+  const id = url.pathname.split('/')[3];
+  if (init.method === 'DELETE') return new Response(null, { status: subscriptions.delete(id ?? '') ? 204 : 404 });
+  if (refusesSubscriptions) return new Response(null, { status: 403 });
+  const body = JSON.parse(String(init.body)) as Subscription;
+  if (init.method === 'PATCH') {
+    const found = subscriptions.get(id ?? '');
+    if (!found) return new Response(null, { status: 404 });
+    found.expirationDateTime = body.expirationDateTime;
+    return Response.json({ id, expirationDateTime: body.expirationDateTime });
+  }
+  const made = `sub-${++next}`;
+  subscriptions.set(made, body);
+  return Response.json({ id: made, expirationDateTime: body.expirationDateTime }, { status: 201 });
+}
 
 const cv = () => `%PDF-1.7\nsynthetic CV ${++next}\n`;
 const email = (...attachments: Omit<Attachment, 'id'>[]): Message => ({
@@ -126,6 +155,10 @@ const microsoft: typeof fetch = async (input, init) => {
   if (url.host === 'login.microsoftonline.com')
     return Response.json({ access_token: 'access-token-value', refresh_token: `refresh-token-value-${++next}` });
   if (url.host !== 'graph.microsoft.com') return realFetch(input, init);
+  if (url.pathname.startsWith('/v1.0/subscriptions')) {
+    requests.push(url);
+    return subscription(url, init ?? {});
+  }
   return graph(url);
 };
 
@@ -269,8 +302,11 @@ beforeAll(async () => {
     mayFile: async (tx, workspaceId, userId, job) =>
       (await recruitsAsSystem(tx, workspaceId, userId)) && (await canInterviewAsSystem(tx, workspaceId, userId, job)),
     settings,
+    origin: 'https://app.credalent.example',
     now: () => clock,
   });
+  notifications = createOutlookNotifications({ db: app, encryptionKey: settings.encryptionKey, now: () => clock });
+  sweep = createOutlookSweep({ db: app, workspaceIds: async () => [w1, w2], now: () => clock });
   const newWorkspace = async (name: string) =>
     (
       await workspaces.createWorkspace({
@@ -300,6 +336,7 @@ beforeEach(() => {
   vi.stubGlobal('fetch', microsoft);
   requests = [];
   unreachable = null;
+  refusesSubscriptions = false;
   onContent = async () => {};
 });
 
@@ -374,7 +411,9 @@ describe('Scenario: Only the chosen folder', () => {
     requests = [];
     await drain(jobId);
     expect(requests.length).toBeGreaterThan(0);
-    for (const url of requests) {
+    // The one request elsewhere is the subscription, which names this folder alone.
+    expect([...subscriptions.values()].at(-1)?.resource).toBe(`me/mailFolders('${folderId}')/messages`);
+    for (const url of requests.filter((u) => u.pathname !== '/v1.0/subscriptions')) {
       expect(url.pathname.startsWith(`/v1.0/me/mailFolders/${folderId}/`)).toBe(true);
       expect(url.search).not.toMatch(/body|subject|from|sender|recipient/i);
       if (!url.pathname.endsWith('$value') && !url.searchParams.has('$skiptoken'))
@@ -539,7 +578,9 @@ describe('what stops a read', () => {
 
   it('stopped while it is read: nothing is filed', async () => {
     const jobId = await linked();
-    onContent = () => as(ZAID, (ctx) => outlook.unlinkOutlookFolder(ctx, jobId));
+    onContent = async () => {
+      await as(ZAID, (ctx) => outlook.unlinkOutlookFolder(ctx, jobId));
+    };
     await drain(jobId);
     expect(await arrivals(jobId)).toEqual([]);
   });
@@ -643,6 +684,125 @@ describe("Feature: an erased person's CV is not imported again (ADR-034)", () =>
 const linksSeenFrom = (workspaceId: string) =>
   withWorkspace(app, workspaceId, (tx) => tx.execute(sql`select job_id from intake.outlook_links`));
 
+/** A linked job whose first import and subscription are done, with its folder's mail and the secret Graph echoes. */
+async function following() {
+  const jobId = await newJob();
+  const folderId = folder(email({ name: 'cv.pdf', data: cv() }));
+  await link(jobId, folderId);
+  await drain(jobId);
+  const [id, made] = [...subscriptions].at(-1) ?? [];
+  if (!id || !made) throw new Error('no subscription');
+  requests = [];
+  return { jobId, folderId, subscriptionId: id, made };
+}
+const receive = (folderId: string) => mailbox.get(folderId)?.push(email({ name: 'cv.pdf', data: cv() }));
+const later = (ms: number) => (clock = new Date(clock.getTime() + ms));
+const DAY = 24 * 60 * 60_000;
+
+describe('Scenario: New mail is imported (AIV-P2-175)', () => {
+  it('subscribes to the folder with a secret, and a notification files the new CV once', async () => {
+    const { jobId, folderId, made } = await following();
+    expect(made.notificationUrl).toBe(`https://app.credalent.example/api/webhooks/outlook/${w1}/${jobId}`);
+    expect(made.clientState).toHaveLength(43);
+    expect(new Date(made.expirationDateTime).getTime() - clock.getTime()).toBe(6 * DAY);
+    receive(folderId);
+    const before = (await queued(jobId)).length;
+    // Graph may say it twice: one read is queued.
+    for (let i = 0; i < 2; i++) expect(await notifications.notified(w1, jobId, [made.clientState])).toBe('accepted');
+    expect((await queued(jobId)).length).toBe(before + 1);
+    later(30_000);
+    await drain(jobId);
+    expect(await applications(jobId)).toEqual([
+      { held: true, source: 'outlook' },
+      { held: true, source: 'outlook' },
+    ]);
+  });
+
+  it('a missed notification is caught by the sweep, filed once', async () => {
+    const { jobId, folderId } = await following();
+    receive(folderId);
+    later(15 * 60_000);
+    await sweep();
+    await sweep();
+    await drain(jobId);
+    expect(await applications(jobId)).toHaveLength(2);
+    expect(new Set((await queued(jobId)).map((m) => JSON.stringify(m.payload)))).toEqual(
+      new Set([JSON.stringify({ jobId })]),
+    );
+  });
+
+  // SAFETY: mutation check: accepted any clientState -> this test failed
+  it('a wrong secret is refused and queues nothing', async () => {
+    const mine = await following();
+    const other = await following();
+    const before = (await queued(mine.jobId)).length;
+    for (const states of [['wrong'], [other.made.clientState], [mine.made.clientState, 'wrong'], []])
+      expect(await notifications.notified(w1, mine.jobId, states)).toBe('refused');
+    expect(await notifications.notified(w2, mine.jobId, [mine.made.clientState])).toBe('refused');
+    expect((await queued(mine.jobId)).length).toBe(before);
+  });
+
+  it('renews with a day left, and makes a new one where Microsoft forgot it', async () => {
+    const { jobId, subscriptionId, made } = await following();
+    const first = made.expirationDateTime;
+    later(5 * DAY + 60_000);
+    await sweep();
+    await drain(jobId);
+    expect(subscriptions.get(subscriptionId)?.expirationDateTime).not.toBe(first);
+    subscriptions.delete(subscriptionId);
+    later(6 * DAY);
+    await sweep();
+    await drain(jobId);
+    expect([...subscriptions.keys()].at(-1)).not.toBe(subscriptionId);
+    expect((await card(jobId)).link).toMatchObject({ problem: null });
+  });
+});
+
+describe('Scenario: Sync stops visibly (AIV-P2-175)', () => {
+  it('a lapsed subscription that cannot be remade stops the reading and says so, with the last check', async () => {
+    const { jobId, folderId } = await following();
+    const checked = (await card(jobId)).link?.lastCheckedAt;
+    refusesSubscriptions = true;
+    later(7 * DAY);
+    receive(folderId);
+    await sweep();
+    await drain(jobId);
+    expect((await card(jobId)).link).toMatchObject({ problem: 'reconnect', lastCheckedAt: checked });
+    expect(await applications(jobId)).toHaveLength(1);
+  });
+
+  it('a failed renewal that has not lapsed keeps reading', async () => {
+    const { jobId, folderId } = await following();
+    refusesSubscriptions = true;
+    later(5 * DAY + 60_000);
+    receive(folderId);
+    await sweep();
+    await drain(jobId);
+    expect((await card(jobId)).link).toMatchObject({ problem: null });
+    expect(await applications(jobId)).toHaveLength(2);
+  });
+});
+
+describe('Scenario: Turning it off (AIV-P2-175)', () => {
+  // SAFETY: mutation check: left the link in place on unlink -> this test failed
+  it('removes the subscription, and later mail is not read', async () => {
+    const { jobId, folderId, subscriptionId, made } = await following();
+    await (
+      await as(LAYLA, (ctx) => outlook.unlinkOutlookFolder(ctx, jobId))
+    )();
+    expect(subscriptions.has(subscriptionId)).toBe(false);
+    requests = [];
+    receive(folderId);
+    const before = (await queued(jobId)).length;
+    expect(await notifications.notified(w1, jobId, [made.clientState])).toBe('accepted');
+    later(15 * 60_000);
+    await sweep();
+    expect((await queued(jobId)).length).toBe(before);
+    await drain(jobId);
+    expect(requests.filter((u) => u.pathname.includes(folderId))).toEqual([]);
+  });
+});
+
 // SAFETY: mutation check: disabled row-level security in migration 0029 -> this test failed
 describe('isolation', () => {
   it('row-level security is forced, and another workspace reads no link', async () => {
@@ -674,7 +834,11 @@ describe('Scenario: Disconnect', () => {
     const jobId = await newJob();
     await link(jobId, folder(email({ name: 'cv.pdf', data: cv() })));
     await drain(jobId);
-    await as(LAYLA, (ctx) => outlook.disconnectOutlook(ctx));
+    const subscribed = [...subscriptions.keys()].at(-1) ?? '';
+    await (
+      await as(LAYLA, (ctx) => outlook.disconnectOutlook(ctx))
+    )();
+    expect(subscriptions.has(subscribed)).toBe(false);
     expect(await rows(sql`select 1 from intake.outlook_links`)).toEqual([]);
     expect(await rows(sql`select enabled from intake.channel_switches where job_id = ${jobId}`)).toEqual([
       { enabled: false },

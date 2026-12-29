@@ -1,6 +1,7 @@
 import 'server-only';
+import { defaultLocale, formatDateTime } from '@credalent/i18n';
 import { getOutlook } from '@/server/outlook';
-import { inActiveWorkspace } from '@/server/workspace';
+import { inActiveWorkspace, workspaceTimeZone } from '@/server/workspace';
 import type { JobOutlookView } from '../domain/outlook.ts';
 
 /**
@@ -9,10 +10,15 @@ import type { JobOutlookView } from '../domain/outlook.ts';
  */
 export async function loadJobOutlook(jobId: string): Promise<JobOutlookView | null> {
   if (!getOutlook().available) return null;
-  const found = await inActiveWorkspace((ctx) => getOutlook().jobOutlook(ctx, jobId));
+  const found = await inActiveWorkspace(async (ctx) => ({
+    // Intake authorises the member first.
+    ...(await getOutlook().jobOutlook(ctx, jobId)),
+    zone: await workspaceTimeZone(ctx),
+  }));
   if (!found) return null;
-  const { connection, link } = found.value;
+  const { connection, link, zone } = found.value;
   if (!link) return { connection, link: null };
-  const { mine, folderName, importing, processed, total, added, listed, problem } = link;
-  return { connection, link: { mine, folderName, importing, processed, total, added, listed, problem } };
+  const { lastCheckedAt, ...rest } = link;
+  const lastChecked = lastCheckedAt && formatDateTime(lastCheckedAt, defaultLocale, zone);
+  return { connection, link: { ...rest, lastChecked } };
 }

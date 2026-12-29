@@ -52,6 +52,9 @@ const unlink = workspaceAction('candidate.create', (ctx, { jobId }) => getOutloo
 });
 
 export async function unlinkOutlookFolder(jobId: string): Promise<void> {
-  await unlink({ jobId });
+  // After commit: Microsoft is asked to stop announcing the folder's mail.
+  await (
+    await unlink({ jobId })
+  )();
   revalidatePath(`/app/jobs/${jobId}/import`);
 }

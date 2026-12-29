@@ -18,6 +18,8 @@ import {
   fitFileName,
   OUTLOOK_FOLDER_ID,
   OutlookMailError,
+  renewalDue,
+  SUBSCRIPTION_MS,
   type OutlookLink,
   type OutlookProblem,
 } from '../domain/outlook.ts';
@@ -49,6 +51,13 @@ export type OutlookMail = {
     cursor: string | null,
   ): Promise<{ withAttachments: string[]; cursor: string; more: boolean }>;
   attachments(token: string, folderId: string, messageId: string): Promise<OutlookAttachment[]>;
+  subscribe(
+    token: string,
+    folderId: string,
+    notice: { url: string; clientState: string; expiresAt: Date },
+  ): Promise<{ id: string; expiresAt: Date }>;
+  renew(token: string, subscriptionId: string, expiresAt: Date): Promise<Date>;
+  unsubscribe(token: string, subscriptionId: string): Promise<void>;
   /** At most `maxBytes + 1` bytes, so a file over the limit is seen as one. */
   content(token: string, folderId: string, messageId: string, attachmentId: string, maxBytes: number): Promise<Buffer>;
 };
@@ -71,6 +80,9 @@ export type JobOutlook = {
   };
 };
 
+/** Work done once the transaction that asked for it committed: Microsoft is never asked inside one. */
+export type AfterCommit = () => Promise<void>;
+
 type FolderPorts = {
   linksFor(tx: Tx): OutlookLinkStore;
   authorize(ctx: WorkspaceContext, action: Action, resource?: typeof JOBS_IN_REACH): Promise<void>;
@@ -81,7 +93,9 @@ type FolderPorts = {
   access(inTx: InTx, workspaceId: string, userId: string): Promise<OutlookAccess>;
   mail: OutlookMail;
   setChannel: ChannelUseCases['setChannel'];
-  publishSync(tx: Tx, workspaceId: string, jobId: string, at: Date, notBefore?: Date): Promise<void>;
+  /** Removes the caller's own subscriptions with their own token, after commit. */
+  unsubscribe(ctx: WorkspaceContext, subscriptionIds: string[]): Promise<AfterCommit>;
+  publishSync(tx: Tx, workspaceId: string, jobId: string, at: Date): Promise<void>;
   now(): Date;
 };
 
@@ -186,6 +200,8 @@ export function outlookFolderUseCases(ports: FolderPorts) {
           importedAt: null,
           lastCheckedAt: null,
           problem: null,
+          subscriptionId: null,
+          subscriptionExpiresAt: null,
         });
         await ports.publishSync(ctx.tx, ctx.workspaceId, input.jobId, now());
         // Last: it refuses a closed job (rolling the link back) and writes the audit entry.
@@ -200,11 +216,19 @@ export function outlookFolderUseCases(ports: FolderPorts) {
       });
     },
 
-    /** "Stop importing": the link goes and the channel is off. A colleague may too; their token is not used. */
-    async unlinkOutlookFolder(ctx: WorkspaceContext, jobId: string): Promise<void> {
+    /**
+     * "Stop importing": the link goes and the channel is off. Run what it returns after commit: it removes the owner's
+     * subscription. A colleague may stop it too; the owner's token is not used, and the subscription lapses.
+     */
+    async unlinkOutlookFolder(ctx: WorkspaceContext, jobId: string): Promise<AfterCommit> {
       await ports.onJob(ctx, jobId);
-      await linksFor(ctx.tx).remove(ctx.workspaceId, jobId);
+      const store = linksFor(ctx.tx);
+      const link = await store.find(ctx.workspaceId, jobId);
+      const own = link?.userId === ctx.userId && link.subscriptionId ? [link.subscriptionId] : [];
+      const cleanup = await ports.unsubscribe(ctx, own);
+      await store.remove(ctx.workspaceId, jobId);
       await ports.setChannel(ctx, { jobId, channel: 'outlook', enabled: false });
+      return cleanup;
     },
   };
 }
@@ -219,7 +243,12 @@ export type OutlookSyncPorts = {
   intake: Pick<ChannelUseCases, 'jobChannels' | 'receiveChannelArrival'>;
   access(inTx: InTx, workspaceId: string, userId: string): Promise<OutlookAccess>;
   mail: OutlookMail;
-  publishSync(tx: Tx, workspaceId: string, jobId: string, at: Date, notBefore?: Date): Promise<void>;
+  publishSync(tx: Tx, workspaceId: string, jobId: string, at: Date, retry?: boolean): Promise<void>;
+  /** Where Graph posts what changed; undefined where Microsoft cannot reach the app, and the sweep alone reads. */
+  webhook?: {
+    url(workspaceId: string, jobId: string): string;
+    clientState(workspaceId: string, jobId: string): string;
+  };
   maxBytes: number;
   now(): Date;
 };
@@ -264,7 +293,7 @@ export async function syncOutlookFolder(
   const stop = (problem: OutlookProblem, retryAt?: Date) =>
     steps.write(async (tx) => {
       if (!(await linksFor(tx).advance(link, { problem }))) return;
-      if (retryAt) await ports.publishSync(tx, workspaceId, jobId, now(), retryAt);
+      if (retryAt) await ports.publishSync(tx, workspaceId, jobId, retryAt, true);
     });
   const later = (seconds: number) => new Date(now().getTime() + seconds * 1000);
 
@@ -273,6 +302,45 @@ export async function syncOutlookFolder(
   if (granted === 'reconnect') return stop('reconnect');
   if (granted === 'failed') return stop('unreachable', later(300));
   const { token } = granted;
+
+  /**
+   * Makes or renews the folder's subscription. False when mail is no longer announced: it lapsed and Microsoft would not
+   * make another, so the job says so rather than look as if new mail still arrives.
+   */
+  async function subscribed(): Promise<boolean> {
+    const { webhook } = ports;
+    if (!webhook || !renewalDue(link.subscriptionExpiresAt, now())) return true;
+    const expiresAt = new Date(now().getTime() + SUBSCRIPTION_MS);
+    const create = () =>
+      mail.subscribe(token, link.folderId, {
+        url: webhook.url(workspaceId, jobId),
+        clientState: webhook.clientState(workspaceId, jobId),
+        expiresAt,
+      });
+    try {
+      let made: { id: string; expiresAt: Date };
+      if (link.subscriptionId) {
+        try {
+          made = { id: link.subscriptionId, expiresAt: await mail.renew(token, link.subscriptionId, expiresAt) };
+        } catch (error) {
+          if (!(error instanceof OutlookMailError && error.kind === 'gone')) throw error;
+          made = await create();
+        }
+      } else made = await create();
+      const change = { subscriptionId: made.id, subscriptionExpiresAt: made.expiresAt };
+      const kept = await steps.read((tx) => linksFor(tx).advance(link, change));
+      // The link ended while Microsoft answered: take the subscription back.
+      if (!kept) await mail.unsubscribe(token, made.id);
+      return kept;
+    } catch (error) {
+      if (!(error instanceof OutlookMailError)) throw error;
+      if (!link.subscriptionExpiresAt || link.subscriptionExpiresAt > now()) return true;
+      await stop('reconnect');
+      return false;
+    }
+  }
+
+  if (!(await subscribed())) return;
 
   /** One arrival in a transaction of its own, only while the link is still this one. */
   const file = (arrival: { externalId: string; fileName: string; data: Buffer }) =>

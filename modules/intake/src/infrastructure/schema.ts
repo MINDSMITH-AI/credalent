@@ -417,6 +417,8 @@ export const outlookLink = intake
       importedAt: timestamp('imported_at', { withTimezone: true }),
       lastCheckedAt: timestamp('last_checked_at', { withTimezone: true }),
       problem: text({ enum: OUTLOOK_PROBLEMS }),
+      subscriptionId: text('subscription_id'),
+      subscriptionExpiresAt: timestamp('subscription_expires_at', { withTimezone: true }),
     },
     (t) => [
       primaryKey({ name: 'outlook_links_pkey', columns: [t.workspaceId, t.jobId] }),

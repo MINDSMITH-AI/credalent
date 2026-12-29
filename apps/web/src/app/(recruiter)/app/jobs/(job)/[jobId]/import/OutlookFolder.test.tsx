@@ -39,6 +39,7 @@ const linked = (over: Partial<NonNullable<JobOutlookView['link']>> = {}): JobOut
     added: 2,
     listed: 1,
     problem: null,
+    lastChecked: '30 Dec 2026, 09:00',
     ...over,
   },
 });
@@ -119,6 +120,21 @@ it.each([
   ['unreachable', 'Could not reach Outlook. Try again.'],
 ] as const)('a read that stopped says why (%s), with an icon', (problem, message) => {
   const { container } = show(linked({ problem }));
-  expect(screen.getByRole('alert').textContent).toBe(message);
+  expect(screen.getByRole('alert').textContent).toContain(message);
   expect(container.querySelector('svg')).toBeTruthy();
+});
+
+it('Scenario: Sync stops visibly: says new mail is not being imported, with the last successful check', async () => {
+  const { container } = show(linked({ problem: 'reconnect' }));
+  const alert = screen.getByRole('alert');
+  expect(alert.textContent).toContain('New mail is not being imported. Reconnect Outlook.');
+  expect(alert.textContent).toContain('Last successful check: 30 Dec 2026, 09:00');
+  expect(alert.querySelector('svg')).toBeTruthy();
+  expect(screen.getByRole('link', { name: 'Open Settings, Integrations' })).toBeTruthy();
+  await accessible(container);
+});
+
+it("the owner's lost connection says it before any read does", () => {
+  show({ ...linked(), connection: 'reconnect' });
+  expect(screen.getByRole('alert').textContent).toContain('New mail is not being imported.');
 });

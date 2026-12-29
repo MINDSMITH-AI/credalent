@@ -34,6 +34,8 @@ export type JobOutlookView = {
     added: number;
     listed: number;
     problem: 'reconnect' | 'folder_gone' | 'unreachable' | null;
+    /** When the folder was last read to the end, in the workspace's time zone. */
+    lastChecked: string | null;
   };
 };
 
