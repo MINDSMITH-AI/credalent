@@ -34,7 +34,7 @@ import {
 } from '../domain/invoice.ts';
 import { gulfDay } from '../domain/sales.ts';
 import { SubscriptionError } from '../domain/subscriptionError.ts';
-import { isIsoDay, latestOf, treatmentOn, type VatTreatmentKind } from '../domain/vat.ts';
+import { isIsoDay, treatmentOn, type VatTreatmentKind } from '../domain/vat.ts';
 import { addDays, checkReason, vatOn } from '../domain/workspaceSubscription.ts';
 import { renewalInvoice, type WorkspaceSubscriptionStore } from './subscriptions.ts';
 import type { UsageStore } from './usage.ts';
@@ -71,6 +71,8 @@ export type InvoiceDocument = InvoiceRow & {
   buyer: BillingDetails | null;
   /** Who an email about it goes to: the billing contact as it is today, who may have changed since it was issued. */
   sendTo: BillingDetails | null;
+  /** `pdf` refuses this draft: it, or its customer's country today, is reverse charge, whose wording is not there yet. */
+  pdfHeld: boolean;
   /** On a credit note: the invoice it is against. */
   credits: { id: string; number: string } | null;
   /** The credit notes against it, oldest first. */
@@ -90,7 +92,7 @@ export type InvoiceDocument = InvoiceRow & {
 /** The invoice row as stored, with what its credit notes took back. */
 export type StoredInvoice = Omit<
   InvoiceDocument,
-  'seller' | 'buyer' | 'sendTo' | 'overdueDays' | 'undoUntil' | 'credited' | 'creditedMinor'
+  'seller' | 'buyer' | 'sendTo' | 'overdueDays' | 'undoUntil' | 'pdfHeld' | 'credited' | 'creditedMinor'
 > & {
   subscriptionId: string | null;
   vatVersionId: string;
@@ -335,6 +337,14 @@ export function invoiceUseCases({ inWorkspace, render, queueEmail, cancelEmail, 
     return until > now() ? until : null;
   };
 
+  // SAFETY: a file titled "Tax invoice", with our bank details, leaves here only with its legal wording (#1363).
+  // The customer may have moved to such a country since the draft was made.
+  const pdfHeld = async ({ subscriptions }: InvoiceStore, stored: StoredInvoice) => {
+    if (stored.status !== 'draft') return false;
+    const rule = treatmentOn(await subscriptions.vatRules(), await subscriptions.country(), today());
+    return [stored.vatTreatment, rule?.treatment].includes('reverse_charge');
+  };
+
   async function documentOf(store: InvoiceStore, stored: StoredInvoice): Promise<InvoiceDocument> {
     const {
       subscriptionId: _s,
@@ -353,6 +363,7 @@ export function invoiceUseCases({ inWorkspace, render, queueEmail, cancelEmail, 
       buyer: issuedAs?.buyer ?? details,
       sendTo: details ?? issuedAs?.buyer ?? null,
       undoUntil: undoUntil(stored),
+      pdfHeld: await pdfHeld(store, stored),
     };
   }
 
@@ -378,7 +389,8 @@ export function invoiceUseCases({ inWorkspace, render, queueEmail, cancelEmail, 
       await inWorkspace(input.workspaceId, async (store) => {
         // Never between a send's check of the details and its email.
         await store.lock();
-        const country = latestOf(await store.subscriptions.vatRules(), details.countryKey);
+        // Null before the country's first rate starts: nothing could be billed there yet.
+        const country = treatmentOn(await store.subscriptions.vatRules(), details.countryKey, today());
         // A customer whose country was retired since keeps it, so its contact can still be corrected.
         if ((!country || country.retired) && (await store.details())?.countryKey !== details.countryKey)
           throw new InvoiceError('country_unknown');
@@ -694,14 +706,7 @@ export function invoiceUseCases({ inWorkspace, render, queueEmail, cancelEmail, 
       inWorkspace(workspaceId, async (store) => {
         const stored = await store.find(id);
         if (!stored) return null;
-        // SAFETY: a file titled "Tax invoice", with our bank details, leaves here only with its legal wording (#1363).
-        // The customer may have moved to such a country since the draft was made.
-        if (stored.status === 'draft') {
-          const { subscriptions } = store;
-          const rule = treatmentOn(await subscriptions.vatRules(), await subscriptions.country(), today());
-          if ([stored.vatTreatment, rule?.treatment].includes('reverse_charge'))
-            throw new InvoiceError('reverse_charge_wording');
-        }
+        if (await pdfHeld(store, stored)) throw new InvoiceError('reverse_charge_wording');
         const bytes = (await store.pdf(id)) ?? (await render(await documentOf(store, stored)));
         return { bytes, number: stored.number };
       }),

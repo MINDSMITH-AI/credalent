@@ -921,6 +921,17 @@ describe('each operator role reaches only its own part of the console', () => {
     });
   });
 
+  it('offers for billing only countries with a rate today, and the customer’s own', async () => {
+    roles.set('rania.k@example.com', 'owner');
+    invoiceCall.mockImplementation(async (name) => {
+      if (name === 'detailsOf') return { countryKey: 'qa' };
+      const lines = ['ae active', 'ae scheduled', 'om retired', 'qa retired', 'sg scheduled'];
+      const countries = lines.map((line) => line.split(' ')).map(([countryKey, status]) => ({ countryKey, status }));
+      return { countries };
+    });
+    expect((await m.getBillingDetails(DEMO))?.countries.map(({ key }) => key)).toEqual(['ae', 'qa']);
+  });
+
   it('names who published each VAT version: null for the launch data, empty for an operator who is gone', async () => {
     roles.set('rania.k@example.com', 'owner');
     invoiceCall.mockResolvedValueOnce({

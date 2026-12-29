@@ -143,11 +143,21 @@ describe('a draft', () => {
   // draft whose customer has moved back to a country with a rate.
   it('Send says why a reverse-charge draft will be refused, before and after it is', async () => {
     call.mockResolvedValue({ ok: false, error: 'reverse_charge_wording' });
-    render(page(draft({ vatTreatment: 'reverse_charge', vatRateBp: 0, vatMinor: 0 }), { first: 'send' }));
+    render(
+      page(draft({ vatTreatment: 'reverse_charge', vatRateBp: 0, vatMinor: 0, pdfHeld: true }), { first: 'send' }),
+    );
     expect(screen.queryByText('Download PDF')).toBeNull();
     expect(inDialog().getByText(/the tax adviser has not given its wording/)).toBeTruthy();
     await user.click(inDialog().getByRole('button', { name: 'Send' }));
     expect((await screen.findByRole('alert')).textContent).toContain('the tax adviser has not given its wording');
+  });
+
+  it('a standard-rate draft whose customer moved to a reverse-charge country offers no download, nor tells of one', async () => {
+    render(page(draft({ pdfHeld: true }), { first: 'send', emailsOn: false }));
+    expect(screen.queryByText(/Download/)).toBeNull();
+    expect(inDialog().getByText(/If the customer’s country has changed, press Send/)).toBeTruthy();
+    // Send works out the VAT again.
+    expect(inDialog().getByRole('button', { name: 'Send' })).toHaveProperty('disabled', false);
   });
 
   it('says a refusal in the dialog, and that email is off here', async () => {

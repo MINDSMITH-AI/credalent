@@ -729,7 +729,12 @@ const inCountry = (workspaceId: string, countryKey: string, trn: string | null =
     reason: 'From the signed order',
     details: { ...DETAILS, countryKey, trn },
   });
-const addCountry = async (countryKey: string, label: string, rateBp: number | null = null) =>
+const addCountry = async (
+  countryKey: string,
+  label: string,
+  rateBp: number | null = null,
+  effectiveFrom = now.toISOString().slice(0, 10),
+) =>
   vatMaster().addCountry({
     operatorId: PIA,
     reason: 'Synthetic country',
@@ -740,7 +745,7 @@ const addCountry = async (countryKey: string, label: string, rateBp: number | nu
       treatment: rateBp === null ? 'reverse_charge' : 'standard',
       rateBp,
       currency: 'AED',
-      effectiveFrom: now.toISOString().slice(0, 10),
+      effectiveFrom,
     },
   });
 
@@ -770,7 +775,10 @@ describe('A customer outside the UAE (AIV-P5-074)', () => {
     const issued = await sent(workspaceId);
     emails = [];
     const open = await draft(workspaceId);
+    expect(await get(workspaceId, open)).toMatchObject({ pdfHeld: false });
     await inCountry(workspaceId, 'sg');
+    // What the page goes by, before anything prices the draft again.
+    expect(await get(workspaceId, open)).toMatchObject({ vatTreatment: 'standard', pdfHeld: true });
     // SAFETY: mutation check: today's treatment left out of pdf() -> this test failed (the draft was drawn at 5%)
     expect(await code(invoices.pdf({ workspaceId, id: open }))).toBe('reverse_charge_wording');
     expect(await invoices.pdf({ workspaceId, id: issued })).not.toBeNull();
@@ -855,6 +863,12 @@ describe('A customer outside the UAE (AIV-P5-074)', () => {
     expect(await code(inCountry(late, 'my'))).toBe('country_unknown');
     expect(await code(inCountry(here, 'my', 'A-123'))).toBeNull();
     expect(await code(invoices.start({ operatorId: PIA, workspaceId: here }))).toBe('vat_missing');
+  });
+
+  // SAFETY: mutation check: saveDetails reading the country's latest rule, started or not -> this test failed (it was saved)
+  it('is not billed in a country before its first rate starts', async () => {
+    await addCountry('th', 'Thailand', 700, '2099-01-01');
+    expect(await code(inCountry(await customer(), 'th'))).toBe('country_unknown');
   });
 
   it('retiring its country leaves an invoice already sent as it was', async () => {
