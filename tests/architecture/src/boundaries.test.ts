@@ -29,7 +29,7 @@ describe('architecture boundaries (ADR-002, AGENTS.md 1.8 and 9)', () => {
   // SAFETY: mutation check: made clientDomainViolations return [] -> this test failed
   // SAFETY: mutation check: reported every domain file, reached or not -> this test failed (action, server, tested, typeOnlyClient)
   // SAFETY: mutation check: stopped the import walk after one step -> this test failed (y/domain/c.ts missing)
-  // SAFETY: mutation check: counted inline `type` names as values -> this test failed (allowed/inlineType)
+  // SAFETY: mutation check: let an inline `import { type X }` pass -> this test failed (reported/inlineType missing)
   // SAFETY: mutation check: counted `import type` as a value -> this test failed (allowed/typeImport, typeOnlyClient)
   // SAFETY: mutation check: did not stop at 'use server' -> this test failed (action.ts listed)
   it('a module value in a domain file the browser reaches is reported, with the package and the client file', () => {
@@ -38,13 +38,14 @@ describe('architecture boundaries (ADR-002, AGENTS.md 1.8 and 9)', () => {
     expect(reports.map((v) => v.file).toSorted()).toEqual([
       `${features}/x/domain/a.ts`,
       `${features}/x/domain/lazy.ts`,
+      `${features}/x/domain/reported/inlineType.ts`,
       `${features}/x/domain/reported/mixed.ts`,
       `${features}/x/domain/reported/reexport.ts`,
       `${features}/x/domain/reported/sideEffect.ts`,
       `${features}/y/domain/c.ts`,
     ]);
     expect(reports.find((v) => v.file.endsWith('/a.ts'))?.detail).toBe(
-      `@credalent/workspaces: reached by the browser from ${features}/x/hooks/useX.ts; import the type only, or pass the value from the server (AIV-P2-235)`,
+      `@credalent/workspaces: reached by the browser from ${features}/x/hooks/useX.ts; use 'import type', or pass the value from the server (AIV-P2-235)`,
     );
   });
 

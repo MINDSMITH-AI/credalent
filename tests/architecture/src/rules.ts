@@ -358,38 +358,36 @@ function chainThrough(graph: Map<string, Map<string, string>>, from: string, to:
 // AIV-P2-235: a value imported from a module by a domain file the browser reaches brings the module's whole contracts entry
 // into the bundle. Reached: by value imports from a 'use client' file; a 'use server' file is only a reference there.
 // shortcut: per file, not per name (a barrel reaches everything it re-exports), and only the app's own files (relative and
-// `@/`) are followed; use the bundler's graph if either ever reports a file the browser never gets.
+// `@/`) are followed; use the bundler's graph if either ever reports a file the browser never gets. The allow-list
+// exempts a file, not one import of it; list the imports if a listed file ever gains a second module.
 const DOMAIN_FILE = /[/\\]src[/\\]features[/\\][^/\\]+[/\\]domain[/\\]/;
 
-const hasDirective = ({ statements: [first] }: ts.SourceFile, directive: string) =>
-  !!first &&
-  ts.isExpressionStatement(first) &&
-  ts.isStringLiteral(first.expression) &&
-  first.expression.text === directive;
+/** Whether the statements open with the directive (the prologue, after any comments). */
+export function opensWith(statements: readonly ts.Statement[], directive: string): boolean {
+  for (const s of statements) {
+    if (!ts.isExpressionStatement(s) || !ts.isStringLiteral(s.expression)) return false;
+    if (s.expression.text === directive) return true;
+  }
+  return false;
+}
 
-const allTypes = (names: ts.NodeArray<ts.ImportSpecifier | ts.ExportSpecifier>) =>
-  names.length > 0 && names.every((name) => name.isTypeOnly);
-
-/** What a file imports or re-exports as a value, `import()` included: everything but the type-only forms. */
+/**
+ * What a file imports or re-exports as a value, `import()` included: everything but `import type` and `export type`. An
+ * inline `import { type X }` counts: under `verbatimModuleSyntax` it stays as `import '…'`, and Next's build ships the
+ * module (tried on a one-page app, 29 Dec 2026).
+ */
 function valueImports(source: ts.SourceFile): string[] {
   const specs: string[] = [];
-  const add = (spec?: ts.Node) => {
-    if (spec && ts.isStringLiteralLike(spec)) specs.push(spec.text);
-  };
   const visit = (node: ts.Node): void => {
-    if (ts.isImportDeclaration(node)) {
-      const clause = node.importClause;
-      const named = clause?.namedBindings;
-      const erased =
-        clause?.isTypeOnly || (!clause?.name && named && ts.isNamedImports(named) && allTypes(named.elements));
-      if (!erased) add(node.moduleSpecifier);
-    } else if (ts.isExportDeclaration(node)) {
-      const names = node.exportClause;
-      if (!node.isTypeOnly && !(names && ts.isNamedExports(names) && allTypes(names.elements)))
-        add(node.moduleSpecifier);
-    } else if (ts.isCallExpression(node) && node.expression.kind === ts.SyntaxKind.ImportKeyword) {
-      add(node.arguments[0]);
-    }
+    const spec =
+      ts.isImportDeclaration(node) && !node.importClause?.isTypeOnly
+        ? node.moduleSpecifier
+        : ts.isExportDeclaration(node) && !node.isTypeOnly
+          ? node.moduleSpecifier
+          : ts.isCallExpression(node) && node.expression.kind === ts.SyntaxKind.ImportKeyword
+            ? node.arguments[0]
+            : undefined;
+    if (spec && ts.isStringLiteralLike(spec)) specs.push(spec.text);
     ts.forEachChild(node, visit);
   };
   visit(source);
@@ -421,13 +419,13 @@ function clientDomainViolations(root: string, modules: Set<string>): Violation[]
   // Each file once, with the first client file that reaches it; the list grows while it is read.
   const reached = new Map<string, string>();
   for (const file of walk(join(root, 'apps'))) {
-    if (SOURCE.test(file) && !/\.test\.tsx?$/.test(file) && hasDirective(parse(file), 'use client'))
+    if (SOURCE.test(file) && !/\.test\.tsx?$/.test(file) && opensWith(parse(file).statements, 'use client'))
       reached.set(file, file);
   }
   const violations: Violation[] = [];
   for (const [file, client] of reached) {
     const source = parse(file);
-    if (hasDirective(source, 'use server')) continue;
+    if (opensWith(source.statements, 'use server')) continue;
     for (const spec of valueImports(source)) {
       const own = resolveOwn(file, spec);
       if (own && !reached.has(own)) reached.set(own, client);
@@ -435,7 +433,7 @@ function clientDomainViolations(root: string, modules: Set<string>): Violation[]
         violations.push({
           rule: 'client-domain-type-only',
           file: relative(root, file),
-          detail: `${spec}: reached by the browser from ${relative(root, client)}; import the type only, or pass the value from the server (AIV-P2-235)`,
+          detail: `${spec}: reached by the browser from ${relative(root, client)}; use 'import type', or pass the value from the server (AIV-P2-235)`,
         });
     }
   }

@@ -2,9 +2,9 @@
 
 import { x } from '../domain/a';
 import '../domain/allowed/exportType';
-import '../domain/allowed/inlineType';
 import '../domain/allowed/typeImport';
 import '../domain/allowed/ui';
+import '../domain/reported/inlineType';
 import '../domain/reported/mixed';
 import '../domain/reported/reexport';
 import '../domain/reported/sideEffect';
