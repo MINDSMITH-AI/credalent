@@ -37,6 +37,8 @@ import { JobPicker } from './JobPicker.tsx';
  *   "Remove the owner" and "See jobs of other groups" are replaced by what the code refuses today.
  * - "Hiring owner: Decides for one or more jobs." reads "Approves the scoring guide for their jobs.", for the same reason.
  * - Where the plan limits nothing (the pilot) the summary says nothing about places; the artboard always shows a count.
+ * - "Remove someone, or ask us for more." says to ask the workspace's owner, or contact Credalent (AIV-P5-080): only the
+ *   owner sees the plan (ADR-029 point 9), and the owner, who adds people too, needs somewhere to turn.
  * - The primary button opens the shared preview card first (who is added, and the email as it leaves); "See the email"
  *   opens that same preview and is a button, not a link to the email artboard. Nothing is sent before Confirm.
  * - Problems with an address are named under the field once it is left or sending is tried, and "Choose the jobs" under
