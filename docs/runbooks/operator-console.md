@@ -277,3 +277,17 @@ Where `OUTBOUND` is off, no email leaves: download the PDF and send it yourself.
 ## Model change log (`/ops/quality`)
 
 When a release changes how scoring behaves, an operator who may run quality work writes one entry under "Add a change": the version (`YYYY.MM`), the release day, one plain sentence for everyone and, if useful, the prompt versions it covers. "Correct" replaces a sentence with a reason; the audit log keeps the earlier one. Entries are never deleted and change no score.
+
+## System health (`/ops/health`)
+
+Owners and admins see it (the same right as parked events). Every figure is a count over the last 7 days, read per workspace and summed.
+
+| Line                          | Where it comes from                                                                                                                                | When it is not "Operational"                                                                                                                       |
+| ----------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Candidate site, Recruiter app | The app's readiness probe (`/api/ready`; one deployment serves both). While the database does not answer, the page itself is the maintenance page. | "Down" when the probe fails.                                                                                                                       |
+| CV reading and import         | CV parses asked for in the last 7 days: parsed against failed (a parse pending over 20 minutes counts as failed).                                  | "Degraded" above 10% failed; "Down" when none succeeded.                                                                                           |
+| Evidence checks               | Mapping runs against mapping failures (`failed` only, not refused or over budget).                                                                 | The same two limits.                                                                                                                               |
+| Email sending                 | The send log. "Delivered" is sent with no failure or bounce reported since.                                                                        | "Degraded: one sender" when a workspace bounced over 3%; also above 10% failed or 3% bounced overall; "Down" when nothing was sent and all failed. |
+| Payments                      | Nothing records attempted and failed payments yet.                                                                                                 | Always "Not yet available".                                                                                                                        |
+
+A line with fewer than 5 finished attempts reads "Not yet available". Waiting work: CVs not yet read, and repository, document and link reads still pending. The estimate is the waiting count at the rate of the last 15 minutes, and is left out below 5 finished in that time. Reminders are the evidence request reminders still due today (Gulf time). The worker's own probe is not reachable from the web app: a stopped worker shows as work that waits and then fails.

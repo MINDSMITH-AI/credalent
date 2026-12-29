@@ -1,0 +1,139 @@
+// "System health" in the operator console (AIV-P5-023): service states, delivery rates and waiting work from counts
+// alone. Pure: no React, no I/O (ADR-003). Never a recipient, subject, candidate or job.
+import type { EmailCount, TemplateName } from '@credalent/notifications';
+
+/** The window of the failure shares and the delivery table. */
+export const HEALTH_DAYS = 7;
+/** The window of the rate behind a time estimate. */
+export const RECENT_MINUTES = 15;
+/** Fewer finished attempts than this say nothing about a service or a rate: "Not yet available" (AGENTS.md 1.7). */
+export const MIN_SAMPLE = 5;
+/** A service is degraded above this share of failed attempts. */
+export const FAILED_LIMIT = 0.1;
+/** A sender, or all email, is degraded above this share of bounces (the ticket). */
+export const BOUNCE_LIMIT = 0.03;
+
+export type HealthWork = { waiting: number; done: number; failed: number; recent: number };
+
+/** What server/operator.ts reads: one entry per workspace, plus Credalent's own mail and the readiness probe. */
+export type HealthReads = {
+  appReady: boolean;
+  credalentEmails: EmailCount[];
+  workspaces: {
+    id: string;
+    name: string;
+    emails: EmailCount[];
+    cvs: HealthWork;
+    checks: HealthWork;
+    remindersToday: number;
+  }[];
+};
+
+export type ServiceId = 'candidateSite' | 'recruiterApp' | 'cvReading' | 'evidenceChecks' | 'email' | 'payments';
+export type ServiceState =
+  | { kind: 'operational' }
+  | { kind: 'down' }
+  | { kind: 'unavailable' }
+  | { kind: 'degraded'; reason: 'cvs' | 'checks' | 'emailsFailing' | 'emailsBouncing' }
+  | { kind: 'degraded'; reason: 'senders'; count: number };
+
+/** The state of work from what finished in the window: nothing, or too little, is never "Operational". */
+export function workState({ done, failed }: HealthWork, reason: 'cvs' | 'checks'): ServiceState {
+  const total = done + failed;
+  if (total < MIN_SAMPLE) return { kind: 'unavailable' };
+  if (done === 0) return { kind: 'down' };
+  return failed / total > FAILED_LIMIT ? { kind: 'degraded', reason } : { kind: 'operational' };
+}
+
+type Delivery = { delivered: number; bounced: number; failed: number; total: number };
+
+/**
+ * Queued, sending, cancelled and held rows are not finished deliveries. "Delivered" is sent with no failure or bounce
+ * reported since: ACS's delivery reports only move a row away from `sent`.
+ */
+export function delivery(rows: readonly EmailCount[]): Delivery {
+  const sum = (status: string) => rows.filter((r) => r.status === status).reduce((n, r) => n + r.count, 0);
+  const [delivered, bounced, failed] = [sum('sent'), sum('bounced'), sum('failed')];
+  return { delivered, bounced, failed, total: delivered + bounced + failed };
+}
+
+/** A share as a percent with one decimal: 989 of 1000 is 98.9. */
+export const percent = (part: number, total: number) => Math.round((part / total) * 1000) / 10;
+
+export type DeliveryRow = { key: string; delivered: number; bounced: number } & (
+  { kind: 'template'; template: TemplateName } | { kind: 'sender'; workspace: string }
+);
+
+const row = (d: Delivery) => ({ delivered: percent(d.delivered, d.total), bounced: percent(d.bounced, d.total) });
+
+function emailState(all: Delivery, senders: number): ServiceState {
+  if (senders > 0) return { kind: 'degraded', reason: 'senders', count: senders };
+  if (all.total < MIN_SAMPLE) return { kind: 'unavailable' };
+  if (all.delivered === 0) return { kind: 'down' };
+  if (all.failed / all.total > FAILED_LIMIT) return { kind: 'degraded', reason: 'emailsFailing' };
+  return all.bounced / all.total > BOUNCE_LIMIT
+    ? { kind: 'degraded', reason: 'emailsBouncing' }
+    : { kind: 'operational' };
+}
+
+export type Waiting = { count: number; minutes: number | null };
+
+/** How long the waiting work takes at the recent rate; null when there is nothing to wait for or too little to tell. */
+export const waitingFor = (waiting: number, recent: number): Waiting => ({
+  count: waiting,
+  minutes: waiting === 0 || recent < MIN_SAMPLE ? null : Math.ceil(waiting / (recent / RECENT_MINUTES)),
+});
+
+export type HealthView = {
+  services: { id: ServiceId; state: ServiceState }[];
+  emails: DeliveryRow[];
+  cvs: Waiting;
+  checks: Waiting;
+  remindersToday: number;
+};
+
+export function healthView({ appReady, credalentEmails, workspaces }: HealthReads): HealthView {
+  const total = (pick: (w: HealthReads['workspaces'][number]) => HealthWork): HealthWork =>
+    workspaces.reduce(
+      (sum, w) => ({
+        waiting: sum.waiting + pick(w).waiting,
+        done: sum.done + pick(w).done,
+        failed: sum.failed + pick(w).failed,
+        recent: sum.recent + pick(w).recent,
+      }),
+      { waiting: 0, done: 0, failed: 0, recent: 0 },
+    );
+  const cvs = total((w) => w.cvs);
+  const checks = total((w) => w.checks);
+  const emails = [...credalentEmails, ...workspaces.flatMap((w) => w.emails)];
+
+  const templates = [...Map.groupBy(emails, (e) => e.template)]
+    .map(([template, rows]) => ({ template: template as TemplateName, sums: delivery(rows) }))
+    .filter(({ sums }) => sums.total > 0)
+    .toSorted((a, b) => b.sums.total - a.sums.total || a.template.localeCompare(b.template))
+    .map(({ template, sums }): DeliveryRow => ({ key: template, kind: 'template', template, ...row(sums) }));
+  const senders = workspaces.flatMap(({ id, name, emails: sent }): DeliveryRow[] => {
+    const sums = delivery(sent);
+    return sums.total > 0 && sums.bounced / sums.total > BOUNCE_LIMIT
+      ? [{ key: id, kind: 'sender', workspace: name, ...row(sums) }]
+      : [];
+  });
+
+  // The candidate site and the recruiter app are one deployment with one readiness probe (`/api/ready`).
+  const web: ServiceState = { kind: appReady ? 'operational' : 'down' };
+  return {
+    services: [
+      { id: 'candidateSite', state: web },
+      { id: 'recruiterApp', state: web },
+      { id: 'cvReading', state: workState(cvs, 'cvs') },
+      { id: 'evidenceChecks', state: workState(checks, 'checks') },
+      { id: 'email', state: emailState(delivery(emails), senders.length) },
+      // No count of attempted and failed payments is recorded yet, so there is no honest signal (AIV-P4-005).
+      { id: 'payments', state: { kind: 'unavailable' } },
+    ],
+    emails: [...templates, ...senders],
+    cvs: waitingFor(cvs.waiting, cvs.recent),
+    checks: waitingFor(checks.waiting, checks.recent),
+    remindersToday: workspaces.reduce((n, w) => n + w.remindersToday, 0),
+  };
+}

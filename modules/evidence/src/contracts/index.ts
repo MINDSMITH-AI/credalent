@@ -991,3 +991,10 @@ export interface EvidenceContract {
     input: unknown,
   ): Promise<void>;
 }
+
+/** The window System health counts over (AIV-P5-023): `since` for failures, `recentSince` for the rate, today's bounds. */
+export type BacklogWindow = { now: Date; since: Date; recentSince: Date; dayStart: Date; dayEnd: Date };
+/** Work waiting, finished and failed since `since`, and finished since `recentSince`. Counts only. */
+export type WorkCounts = { waiting: number; done: number; failed: number; recent: number };
+export type BacklogCounts = { cvs: WorkCounts; checks: WorkCounts; remindersToday: number };
+export type EvidenceBacklog = { countsFor(workspaceId: string, window: BacklogWindow): Promise<BacklogCounts> };

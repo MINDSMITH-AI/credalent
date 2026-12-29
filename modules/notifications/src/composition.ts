@@ -49,6 +49,7 @@ import {
   EmailNotDeliveredV1,
   EmailQueuedV1,
   type EmailNotDelivered,
+  type EmailDeliveryCounts,
   type MessageStatus,
   type NotificationFeed,
   type NotificationsContract,
@@ -1551,3 +1552,20 @@ export const candidateMessages = async (tx: Tx, now: Date) =>
         ),
       )
   ).map((b) => ({ id: b.id, kind: b.kind, sentAt: b.sendAt, title: b.title, body: b.body }));
+
+/**
+ * Emails queued since `since` per template and status (AIV-P5-023): counts only, never a recipient, subject or body.
+ * shortcut: scans the workspace's send log; index `message (workspace_id, created_at)` if it shows.
+ */
+export function createEmailDeliveryCounts(db: Db): EmailDeliveryCounts {
+  const countsFor = (workspaceId: string, since: Date) =>
+    withWorkspace(db, workspaceId, (tx) =>
+      tx
+        .select({ template: message.template, status: message.status, count: count() })
+        .from(message)
+        .where(and(eq(message.workspaceId, workspaceId), gte(message.createdAt, since)))
+        .groupBy(message.template, message.status),
+    );
+  // Credalent's own mail (team inbox, account and operator emails) is under its reserved tenant, not a workspace.
+  return { countsFor, countsForCredalent: (since) => countsFor(CREDALENT_TENANT, since) };
+}

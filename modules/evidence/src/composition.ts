@@ -4,6 +4,7 @@ import { credentialUseCases } from './application/credentials.ts';
 import { authorshipOf } from './application/repositoryRead.ts';
 import { codeReadingUseCases, readCandidateCode, type CodeReadingPorts } from './application/codeReading.ts';
 import { codeReadingStore } from './infrastructure/codeReadingStore.ts';
+import { backlogCounts } from './infrastructure/backlog.ts';
 import { isIndependent } from './domain/corroboration.ts';
 import { classifyAuthorship, parseRepositoryUrl, provenLogin, strengthCapOf } from './domain/repository.ts';
 import { createHash, randomBytes } from 'node:crypto';
@@ -103,6 +104,7 @@ import {
   RepositoryReadRequestedV1,
   RepositoryRefreshRequestedV1,
   type EvidenceContract,
+  type EvidenceBacklog,
 } from './contracts/index.ts';
 import { cvParseStore } from './infrastructure/cvParseStore.ts';
 import { createDocumentIntelligence, type DocumentIntelligenceConfig } from './infrastructure/documentIntelligence.ts';
@@ -2233,4 +2235,11 @@ export function createCodeReadingHandlers(config: {
       },
     } satisfies Handler<{ candidateId: string; jobId: string }>,
   ];
+}
+
+/** For the operator console's System health (AIV-P5-023): each workspace in its own transaction, numbers only. */
+export function createEvidenceBacklog(db: Db): EvidenceBacklog {
+  return {
+    countsFor: (workspaceId, window) => withWorkspace(db, workspaceId, (tx) => backlogCounts(tx, workspaceId, window)),
+  };
 }

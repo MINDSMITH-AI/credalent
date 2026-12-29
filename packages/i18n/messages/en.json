@@ -3438,7 +3438,8 @@
       "business": "Business",
       "requests": "Job requests",
       "privacy": "Privacy requests",
-      "events": "Parked events"
+      "events": "Parked events",
+      "health": "System health"
     },
     "workspaces": {
       "title": "Workspaces",
@@ -7173,6 +7174,98 @@
       "error": "Search is not available right now. Try again.",
       "refused": "Search by workspace name or the end of a privacy request’s id. The console never looks people up by name or email.",
       "foundMore": "{count, plural, one {# result} other {# results}}. There are more: type more to narrow them."
+    },
+    "health": {
+      "title": "System health",
+      "lead": "Service status, email delivery and background work, last 7 days.",
+      "loading": "Loading system health…",
+      "observed": "Observed",
+      "projection": "Projection",
+      "percent": "{value, number, ::.0}%",
+      "services": {
+        "title": "Services",
+        "candidateSite": "Candidate site",
+        "recruiterApp": "Recruiter app",
+        "cvReading": "CV reading and import",
+        "evidenceChecks": "Evidence checks",
+        "email": "Email sending",
+        "payments": "Payments"
+      },
+      "state": {
+        "operational": "Operational",
+        "down": "Down",
+        "unavailable": "Not yet available",
+        "degraded": {
+          "cvs": "Degraded: CVs failing to read",
+          "checks": "Degraded: checks failing",
+          "emailsFailing": "Degraded: emails failing",
+          "emailsBouncing": "Degraded: emails bouncing",
+          "senders": "Degraded: {count, plural, one {one sender} other {# senders}}"
+        }
+      },
+      "email": {
+        "title": "Email delivery",
+        "caption": "Email delivery by template and sender, last 7 days",
+        "columns": {
+          "name": "Template or sender",
+          "delivered": "Delivered",
+          "bounced": "Bounced"
+        },
+        "allFrom": "All emails from {workspace}",
+        "sender": "More than 3% of {workspace}’s emails bounced.",
+        "empty": "No email sent in the last 7 days."
+      },
+      "work": {
+        "title": "Background work",
+        "cvs": "CVs waiting to be read",
+        "checks": "Evidence checks waiting",
+        "reminders": "Evidence request reminders still due today",
+        "estimate": "{count} · about {minutes, plural, one {# minute} other {# minutes}}",
+        "unknown": "{count} · time not yet available"
+      },
+      "templates": {
+        "application-received": "Application received",
+        "evidence-request": "Evidence request",
+        "evidence-request-reminder": "Evidence request reminder",
+        "interview-invitation": "Interview invitation",
+        "interview-scheduled": "Interview booked",
+        "interview-times": "Interview times to pick",
+        "interview-time-picked": "Interview time picked",
+        "scorecard-reminder": "Scorecard reminder",
+        "scorecard-overdue": "Scorecard overdue",
+        "member-invitation": "Member invitation",
+        "rubric-approval": "Scoring guide to approve",
+        "rubric-approved": "Scoring guide approved",
+        "rubric-returned": "Scoring guide returned",
+        "pack-shared": "Shortlist shared",
+        "pack-reminder": "Shortlist reminder",
+        "pack-results": "Shortlist results",
+        "client-responded": "Client response",
+        "evidence-request-answered": "Evidence request answered",
+        "workspace-approved": "Workspace approved",
+        "workspace-rejected": "Workspace rejected",
+        "link-code": "Account link code",
+        "deletion-code": "Deletion code",
+        "decision-advance": "Through to the next round",
+        "decision-not-advanced": "Not taken forward",
+        "recruiter-message": "Message from a recruiter",
+        "job-invitation": "Job invitation",
+        "role-family-request": "Job family request",
+        "listing-moderated": "Job listing decision",
+        "needs-you": "Something needs you",
+        "question-answered": "Question answered",
+        "plus-payment-failed": "Plus payment failed",
+        "support-access-request": "Support access request",
+        "operator-invitation": "Operator invitation",
+        "operator-role-changed": "Operator role changed",
+        "operator-waiting": "Operator: work waiting",
+        "operator-summary": "Operator summary",
+        "invoice": "Invoice",
+        "sign-in-help": "Help to sign in",
+        "owner-change": "Company owner changed",
+        "owner-change-stopped": "Company owner change stopped",
+        "places-given": "Places given"
+      }
     }
   },
   "branding": {
