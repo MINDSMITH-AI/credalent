@@ -2,6 +2,7 @@
 
 // The privacy request queue (AIV-P1-404, #1219; AIV-P5-018, #299; AIV-P5-061, #1371), ported from APrivacy.dc.html:
 // Request, From, Data held by, Status and Due, with Age. Not ported, each for a reason:
+// - Due reads days left, "Due soon" or "Overdue", as #299's queue does; the date ("Due 2 Dec") is behind the arrow.
 // - The "From" email: every row reads "Candidate · …" and three characters of the account id, or for a deletion of the
 //   request id (ADR-012 point 7).
 // - "Open" under the table: an export or correct request opens its preview from the row's icon, as a deletion does.

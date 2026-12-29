@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { deletionCounts, deletionDue, deletionRows, type DeletionItem } from './privacy.ts';
+import { dataRows, deletionCounts, deletionDue, deletionRows, type DeletionItem } from './privacy.ts';
 
 // AIV-P1-404: the due date and overdue rule, from a given clock.
 const asked = new Date('2027-01-01T09:00:00Z');
@@ -134,4 +134,24 @@ describe('the queue (AIV-P5-018): age, Due soon and progress', () => {
     expect(row).toMatchObject({ status: 'done', completedAt: ago(1), dueSoon: false, overdue: false });
     expect(deletionRows([item('c', 9, done)], now)[0]?.changeable).toBe(false);
   });
+});
+
+// AIV-P5-061: an export or correct request follows the same rule.
+it('a confirmed request 31 days old and not done is overdue; done and lapsed ones never are', () => {
+  const row = (status: 'verified' | 'done' | 'lapsed') => ({
+    requestId: status,
+    kind: 'export' as const,
+    ending: '771',
+    status,
+    requestedAt: asked,
+    dueAt: after(30),
+    workspaces: 2,
+    completedAt: null,
+  });
+  const rows = dataRows([row('verified'), row('done'), row('lapsed')], after(31));
+  expect(rows.map((r) => [r.status, r.overdue, r.total])).toEqual([
+    ['verified', true, 2],
+    ['done', false, 2],
+    ['lapsed', false, 2],
+  ]);
 });

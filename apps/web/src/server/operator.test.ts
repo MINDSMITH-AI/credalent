@@ -2331,6 +2331,7 @@ describe('listPlatformAudit (AIV-P2-054)', () => {
   // SAFETY: mutation check: `query.actorId` added to the names for every role -> this test failed
   // SAFETY: mutation check: took owner.change_stopped out of customerStep -> this test failed (the owner was named)
   // SAFETY: mutation check: took moderation.appealed out of customerStep -> this test failed (the member was named)
+  // SAFETY: mutation check: took privacy.completed out of customerStep -> this test failed (the admin was named)
   it('keeps a customer admin’s or owner’s name from a role that may not see a company’s people, filtered by their id too', async () => {
     users[RANIA_ID] = { id: RANIA_ID, email: 'rania.k@example.com', displayName: 'Rania K', createdAt: new Date(0) };
     roles.set('rania.k@example.com', 'view_only');
@@ -2340,7 +2341,9 @@ describe('listPlatformAudit (AIV-P2-054)', () => {
     const stopped = { ...entry('e2', ALEX), action: 'owner.change_stopped' };
     // A member appealed a decision on their job listing (AIV-P5-062).
     const appealed = { ...entry('e3', ALEX), action: 'moderation.appealed' };
-    for (const step of [approved, stopped, appealed]) {
+    // A workspace admin finished a candidate's correction request (AIV-P5-061).
+    const corrected = { ...entry('e4', ALEX), action: 'privacy.completed' };
+    for (const step of [approved, stopped, appealed, corrected]) {
       listPlatformEntries.mockResolvedValue({ entries: [step], nextCursor: null });
       for (const query of [{}, { actorId: ALEX }]) {
         const result = await listPlatformAudit(query);
