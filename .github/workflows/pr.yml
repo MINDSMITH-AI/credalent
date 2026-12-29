@@ -225,7 +225,7 @@ jobs:
     needs: [changes, lint, typecheck, unit]
     if: needs.changes.outputs.app == 'true'
     runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}
-    timeout-minutes: 15
+    timeout-minutes: ${{ matrix.shard == 2 && 1 || 15 }}
     strategy:
       # A failed shard lets the others finish, so one run shows every failure.
       fail-fast: false
