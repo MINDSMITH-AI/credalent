@@ -81,10 +81,13 @@ export function InvoiceActions({
   return (
     <div className="flex flex-col gap-3">
       <div className="flex flex-wrap items-start gap-2">
-        <a href={invoicePdfHref(invoice)} className={buttonClassName('secondary')}>
-          <Download aria-hidden="true" className="size-4" />
-          {t('page.download')}
-        </a>
+        {/* The server draws no PDF of an invoice whose legal wording is still a placeholder (#1363). */}
+        {!paper.placeholder && (
+          <a href={invoicePdfHref(invoice)} className={buttonClassName('secondary')}>
+            <Download aria-hidden="true" className="size-4" />
+            {t('page.download')}
+          </a>
+        )}
         {state === 'draft' && (
           <ReasonedChange
             {...dialog('send')}

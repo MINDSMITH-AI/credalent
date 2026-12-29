@@ -693,6 +693,9 @@ export function invoiceUseCases({ inWorkspace, render, queueEmail, cancelEmail, 
       inWorkspace(workspaceId, async (store) => {
         const stored = await store.find(id);
         if (!stored) return null;
+        // SAFETY: a file titled "Tax invoice", with our bank details, leaves here only with its legal wording (#1363).
+        if (stored.status === 'draft' && stored.vatTreatment === 'reverse_charge')
+          throw new InvoiceError('reverse_charge_wording');
         const bytes = (await store.pdf(id)) ?? (await render(await documentOf(store, stored)));
         return { bytes, number: stored.number };
       }),

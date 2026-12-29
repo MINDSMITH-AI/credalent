@@ -2407,6 +2407,7 @@
         "paidOn": "Paid on",
         "reference": "Bank reference",
         "remindedOn": "Last reminder",
+        "pdfHeld": "A reverse charge invoice has no PDF yet: the tax adviser has not given its wording.",
         "emailOff": "Email is off here: nothing leaves. Download the PDF and send it yourself.",
         "preview": "PDF preview, A4"
       },
@@ -5371,7 +5372,7 @@
         "title": "First invoice",
         "line": "{plan}, {period}, {count, plural, one {# member} other {# members}}",
         "extra": "Extra members ({count})",
-        "vat": "VAT at {rate, number, percent}",
+        "vat": "VAT at {rate, number, ::percent .##}",
         "total": "Total due {date, date, dayMonth}",
         "country": "Billing country",
         "vatLabel": "VAT",

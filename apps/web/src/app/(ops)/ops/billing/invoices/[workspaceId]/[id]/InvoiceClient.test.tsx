@@ -144,6 +144,7 @@ describe('a draft', () => {
   it('Send says why a reverse-charge draft will be refused, before and after it is', async () => {
     call.mockResolvedValue({ ok: false, error: 'reverse_charge_wording' });
     render(page(draft({ vatTreatment: 'reverse_charge', vatRateBp: 0, vatMinor: 0 }), { first: 'send' }));
+    expect(screen.queryByText('Download PDF')).toBeNull();
     expect(inDialog().getByText(/the tax adviser has not given its wording/)).toBeTruthy();
     await user.click(inDialog().getByRole('button', { name: 'Send' }));
     expect((await screen.findByRole('alert')).textContent).toContain('the tax adviser has not given its wording');

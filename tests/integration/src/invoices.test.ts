@@ -759,6 +759,8 @@ describe('A customer outside the UAE (AIV-P5-074)', () => {
     });
     expect(await code(send(workspaceId, id))).toBe('reverse_charge_wording');
     expect(await get(workspaceId, id)).toMatchObject({ status: 'draft', number: null });
+    // SAFETY: mutation check: the same refusal removed from pdf() -> this test failed (the draft was drawn)
+    expect(await code(invoices.pdf({ workspaceId, id }))).toBe('reverse_charge_wording');
     expect(emails).toEqual([]);
   });
 
@@ -850,6 +852,24 @@ describe('A customer outside the UAE (AIV-P5-074)', () => {
     expect(await code(inCountry(late, 'my'))).toBe('country_unknown');
     expect(await code(inCountry(here, 'my', 'A-123'))).toBeNull();
     expect(await code(invoices.start({ operatorId: PIA, workspaceId: here }))).toBe('vat_missing');
+  });
+
+  it('retiring its country leaves an invoice already sent as it was', async () => {
+    await addCountry('om', 'Oman', 500);
+    const workspaceId = await customer();
+    await inCountry(workspaceId, 'om');
+    const id = await sent(workspaceId);
+    const before = await get(workspaceId, id);
+    const pdf = await invoices.pdf({ workspaceId, id });
+    await vatMaster().retireCountry({
+      operatorId: PIA,
+      reason: 'Synthetic country retired',
+      expectedVersion: (await vatMaster().list()).version,
+      countryKey: 'om',
+    });
+    expect(before).toMatchObject({ status: 'sent', vatRateBp: 500, buyer: { countryKey: 'om' } });
+    expect(await get(workspaceId, id)).toEqual(before);
+    expect(await invoices.pdf({ workspaceId, id })).toEqual(pdf);
   });
 
   it('the database holds a UAE customer to a 15-digit TRN, whatever the app says', async () => {

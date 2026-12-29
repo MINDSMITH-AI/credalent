@@ -231,6 +231,31 @@ describe('What they get (AIV-P5-041)', () => {
     ).toBeTruthy();
   });
 
+  it('says a rate with a fraction as it is: 7.5% is never 8%', async () => {
+    previewSubscription.mockResolvedValue({
+      ok: true,
+      value: {
+        planName: 'Team',
+        members: 10,
+        period: 'monthly',
+        base: aed(100_000),
+        extra: null,
+        addOns: [],
+        net: aed(100_000),
+        country: 'Qatar',
+        vatTreatment: 'standard',
+        vatRateBp: 750,
+        vat: aed(7_500),
+        total: aed(107_500),
+        dueOn: '2026-12-31',
+      },
+    });
+    const user = await chooseWorkspace();
+    await user.type(screen.getByLabelText('Reason (required, kept in the audit log)'), 'Pilot agreement');
+    await user.click(preview());
+    expect(screen.getByText('VAT at 7.5%')).toBeTruthy();
+  });
+
   // AIV-P5-074: the server reads the VAT from the workspace's billing country.
   it('a customer in a reverse-charge country pays no VAT, and the preview says the wording is not there yet', async () => {
     previewSubscription.mockResolvedValue({

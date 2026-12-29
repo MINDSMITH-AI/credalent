@@ -141,10 +141,6 @@ export async function invoicePdf(paper: InvoicePaper, brand: string): Promise<Ui
     y = write(value, 455, y, { ...style, width: 92 }) + 5;
   }
 
-  if (paper.placeholder) {
-    room(40);
-    y = write(`${paper.placeholder.label}: ${paper.placeholder.text}`, LEFT, y + 14, { font: 'bold' });
-  }
   if (paper.pay) {
     room(80);
     y = write(paper.pay.heading, LEFT, y + 14, { font: 'bold', size: 10.5 }) + 3;

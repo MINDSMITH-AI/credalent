@@ -271,7 +271,7 @@ Where `OUTBOUND` is off, no email leaves: download the PDF and send it yourself.
 
 **Countries and VAT** (`/ops/billing/countries`, Owners, AIV-P5-074) lists each country customers are billed in, with its VAT today, any change still to come and who changed what. **Add a country**, **New rate** and **Retire** each show a preview and need a reason of at least 10 characters. Every save is a new version: nothing is edited or deleted, a new rate starts after today, and an invoice already sent keeps the rate it was sent with. The UAE at 5% is the only country at the start.
 
-**An invoice to a reverse-charge country cannot be sent yet.** The legal sentence it must carry waits for the tax adviser (#1363). The draft shows where it goes, and the server refuses to send it.
+**An invoice to a reverse-charge country cannot be sent yet.** The legal sentence it must carry waits for the tax adviser (#1363). The draft shows where it goes, and the server refuses to send it or to make its PDF.
 
 ## Model change log (`/ops/quality`)
 

@@ -1,5 +1,6 @@
-import { invoiceRefSchema } from '@/features/ops/domain/invoices.ts';
+import { InvoiceError, invoiceRefSchema } from '@/features/ops/domain/invoices.ts';
 import { getInvoicePdf, platformOperator } from '@/server/operator';
+import { defaultLocale, defaultTimeZone, getTranslations } from '@credalent/i18n';
 import { log } from '@credalent/observability';
 
 // An invoice's PDF (AIV-P5-050): the stored one of an issued invoice, or a draft drawn now. The request carries opaque ids
@@ -10,7 +11,17 @@ export async function GET(
 ): Promise<Response> {
   await platformOperator('subscription.change');
   const ref = invoiceRefSchema.safeParse(await params);
-  const found = ref.success ? await getInvoicePdf(ref.data) : null;
+  let found = null;
+  try {
+    found = ref.success ? await getInvoicePdf(ref.data) : null;
+  } catch (error) {
+    if (!(error instanceof InvoiceError) || error.code !== 'reverse_charge_wording') throw error;
+    const t = await getTranslations(defaultLocale, defaultTimeZone);
+    return new Response(t('ops.invoices.page.pdfHeld'), {
+      status: 409,
+      headers: { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'private, no-store' },
+    });
+  }
   if (!found) {
     // The opaque id only, and never text that is not an id.
     log.warn({ area: 'ops', 'invoice.id': ref.data?.id }, 'invoice pdf not found');
