@@ -335,3 +335,21 @@ describe('The form goes where the operator has to look (AIV-P2-238)', () => {
     );
   });
 });
+
+it('opens with the workspace the operator came from chosen, and still lets another be searched for', async () => {
+  const user = userEvent.setup();
+  render(
+    <IntlProvider {...intl}>
+      <SubscriptionFormClient
+        plans={[team]}
+        today="2026-11-29"
+        features={master}
+        workspace={{ id: '0190d4a2-0000-7000-8000-0000000000a2', name: 'Sample Logistics LLC' }}
+      />
+    </IntlProvider>,
+  );
+  expect(screen.getByText('Chosen: Sample Logistics LLC')).toBeTruthy();
+  await user.click(screen.getByRole('button', { name: 'Search' }));
+  await user.click(await screen.findByRole('button', { name: /^Gulf Talent Partners/ }));
+  expect(screen.getByText('Chosen: Gulf Talent Partners')).toBeTruthy();
+});

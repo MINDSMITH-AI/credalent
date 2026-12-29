@@ -26,8 +26,13 @@ import { useFocusInvalid } from './useFocusInvalid.ts';
  * subscription". A workspace's first invoice is computed by the server for the preview and again when it creates; the
  * request never carries an amount. `today` is the server's UTC day, so the form and the server agree on the default start.
  */
-export function useSubscriptionFormController(plans: Plan[], today: string, features: Feature[]): SubscriptionFormView {
-  const [values, setValues] = useState<SubscriptionFormValues>(emptyForm(plans, today));
+export function useSubscriptionFormController(
+  plans: Plan[],
+  today: string,
+  features: Feature[],
+  chosen: SubscriptionFormValues['workspace'] = null,
+): SubscriptionFormView {
+  const [values, setValues] = useState<SubscriptionFormValues>({ ...emptyForm(plans, today), workspace: chosen });
   const [errors, setErrors] = useState<FormErrors>({});
   const [step, setStep] = useState<SubscriptionFormView['step']>('edit');
   const [invoice, setInvoice] = useState<FirstInvoice | null>(null);

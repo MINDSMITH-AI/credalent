@@ -253,8 +253,10 @@ describe('End subscription', () => {
   });
 
   it('a workspace with no subscription is offered the way to start one', () => {
-    show(<AccountActions subscription={null} trialEndsOn={null} />);
-    expect(screen.getByRole('link', { name: 'Start a subscription' }).getAttribute('href')).toBe('/ops/billing/new');
+    show(<AccountActions workspaceId="0190d4a2-0000-7000-8000-0000000000a1" subscription={null} trialEndsOn={null} />);
+    expect(screen.getByRole('link', { name: 'Start a subscription' }).getAttribute('href')).toBe(
+      '/ops/billing/new?workspace=0190d4a2-0000-7000-8000-0000000000a1',
+    );
   });
 
   it('the account card says the day an ended subscription ends', () => {
@@ -268,7 +270,13 @@ describe('End subscription', () => {
       pending: null,
       basedOn: 0,
     };
-    show(<AccountActions subscription={subscription} trialEndsOn={null} />);
+    show(
+      <AccountActions
+        workspaceId="0190d4a2-0000-7000-8000-0000000000a1"
+        subscription={subscription}
+        trialEndsOn={null}
+      />,
+    );
     expect(
       screen.getByText('The subscription ends on 1 January 2027. From that day the workspace reads the default plan.'),
     ).toBeTruthy();
