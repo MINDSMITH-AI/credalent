@@ -1,16 +1,18 @@
 import type { NewPlatformEntry } from '@credalent/audit';
 import { describe, expect, it } from 'vitest';
-import { DEFAULT_APPROVAL_REQUIRED, OpsError } from '../domain/settings.ts';
+import { DEFAULT_ALERT_LINES, DEFAULT_APPROVAL_REQUIRED, OpsError, type AlertLines } from '../domain/settings.ts';
 import { settingsUseCases, type SettingsStore } from './settings.ts';
 
 // AIV-P2-039: the approval switch, against a faked store that logs each write in order. Synthetic ids.
 const THEO = '0190d4a2-0000-7000-8000-00000000a002';
 
-function setup(stored: boolean | null) {
+function setup(stored: boolean | null, lines: AlertLines | null = null) {
   const writes: string[] = [];
   const store: SettingsStore = {
     approvalRequired: async () => stored,
     setApprovalRequired: async (required) => void writes.push(`set ${required}`),
+    alertLines: async () => lines,
+    setAlertLines: async (next) => void writes.push(`set ${JSON.stringify(next)}`),
     recordPlatform: async (entry: NewPlatformEntry) =>
       void writes.push(
         `audit ${entry.action} ${JSON.stringify(entry.before)}→${JSON.stringify(entry.after)}: ${entry.note}`,
@@ -43,6 +45,35 @@ describe('the approval switch', () => {
     await expect(settings.setApprovalRequired({ operatorId: THEO, required, reason })).rejects.toEqual(
       new OpsError(code),
     );
+    expect(writes).toEqual([]);
+  });
+});
+
+describe('the alert lines (AIV-P5-024)', () => {
+  const thirty = { ...DEFAULT_ALERT_LINES, overridesMax: 30 };
+  const reason = 'Pilot customers still tuning rubrics';
+
+  it('start at 70% agreement, 25% overrides and 2 disputes', async () => {
+    expect(await setup(null).settings.alertLines()).toEqual({ agreementMin: 70, overridesMax: 25, disputesMax: 2 });
+  });
+
+  it('Scenario: Change an alert line: the lines, then the audit entry with before, after and the reason, last', async () => {
+    const { writes, settings } = setup(null);
+    await settings.setAlertLines({ operatorId: THEO, lines: thirty, reason: ` ${reason} ` });
+    expect(writes).toEqual([
+      `set ${JSON.stringify(thirty)}`,
+      `audit ops.alert_lines_changed ${JSON.stringify(DEFAULT_ALERT_LINES)}→${JSON.stringify(thirty)}: ${reason}`,
+    ]);
+  });
+
+  it.each([
+    ['a reason under 10 characters', thirty, 'too short'],
+    ['the lines it already has', DEFAULT_ALERT_LINES, reason],
+    ['a percent over 100', { ...thirty, agreementMin: 101 }, reason],
+    ['half a dispute', { ...thirty, disputesMax: 1.5 }, reason],
+  ])('refuses %s and writes nothing', async (_label, lines, why) => {
+    const { writes, settings } = setup(null);
+    await expect(settings.setAlertLines({ operatorId: THEO, lines, reason: why })).rejects.toThrow();
     expect(writes).toEqual([]);
   });
 });

@@ -1,6 +1,6 @@
 // "Scoring quality" in the operator console (AIV-P1-127, ADR-012): AI feedback and interview outcomes, counted per
 // workspace and summed. Pure: no React, no I/O (ADR-003). Counts and rates only; never a candidate, recruiter, job,
-// question or competency. The types mirror the assessment module's `QualityCounts`: console code imports no other
+// question or competency. The types mirror the assessment and decisions modules' counts: console code imports no other
 // module (architecture rule `ops-metadata-contracts-only`); server/operator.ts hands them over.
 
 /** The window the page counts: the last 30 days. */
@@ -38,6 +38,38 @@ export type QualityCounts = {
 };
 
 export type WorkspaceQuality = { id: string; name: string; counts: QualityCounts };
+
+/** One Gulf month's calibration views, from the assessment module (`agreement`: views that say "Agree"). */
+export type MonthAgreement = { month: string; views: number; agreed: number };
+/** One Gulf month's recorded decisions, from the decisions module (`overridden`: advances against the ranking). */
+export type MonthOverrides = { month: string; decisions: number; overridden: number };
+export type AlertLines = { agreementMin: number; overridesMax: number; disputesMax: number };
+
+/** What server/operator.ts reads of one workspace for the ranking figures: counts per month only (AIV-P5-024). */
+export type WorkspaceRanking = { id: string; agreement: MonthAgreement[]; overrides: MonthOverrides[] };
+
+/** The chart's six Gulf months, oldest first and ending at this one, and the instant the first of them began. */
+export function qualityMonths(now: Date): { keys: string[]; since: Date } {
+  // Asia/Dubai is UTC+4 all year, so a fixed offset is exact.
+  const gulf = 4 * 3_600_000;
+  const local = new Date(now.getTime() + gulf);
+  const first = (back: number) => Date.UTC(local.getUTCFullYear(), local.getUTCMonth() - back, 1);
+  const keys = [5, 4, 3, 2, 1, 0].map((back) => new Date(first(back)).toISOString().slice(0, 7));
+  return { keys, since: new Date(first(5) - gulf) };
+}
+
+/** This month against last month, in points of agreement. */
+export type Change = { kind: 'none' } | { kind: 'few' } | { kind: 'points'; value: number };
+/** "below": a line is crossed. "few" and "none": nothing measured, which never counts as crossed or as normal. */
+export type LineStatus = 'below' | 'normal' | 'few' | 'none';
+export type RankingFigures = { agreement: Rate; overridden: Rate; change: Change; status: LineStatus };
+export type RankingView = {
+  /** This month over every workspace. */
+  agreement: Rate;
+  overridden: Rate;
+  months: { month: string; agreement: Rate }[];
+  byWorkspace: Record<string, RankingFigures>;
+};
 
 /** A rate as a cell shows it: nothing counted yet, too few to show, or a whole percent. */
 export type Rate = { kind: 'none' } | { kind: 'few' } | { kind: 'percent'; value: number };
@@ -150,5 +182,66 @@ export function qualityView(all: readonly WorkspaceQuality[]): QualityView {
         confirming: confirming(counts.outcomes),
       };
     }),
+  };
+}
+
+const agreementIn = (rows: readonly MonthAgreement[], month: string): Rate => {
+  const of = rows.filter((r) => r.month === month);
+  return rate(
+    of.reduce((n, r) => n + r.agreed, 0),
+    of.reduce((n, r) => n + r.views, 0),
+  );
+};
+const overriddenIn = (rows: readonly MonthOverrides[], month: string): Rate => {
+  const of = rows.filter((r) => r.month === month);
+  return rate(
+    of.reduce((n, r) => n + r.overridden, 0),
+    of.reduce((n, r) => n + r.decisions, 0),
+  );
+};
+
+/** Whether a line is crossed. The shown whole percent is what is compared, so "70%" is never "below 70%". */
+// SAFETY: a figure that is not shown (too few, or none) never flags a workspace.
+export function lineStatus(agreement: Rate, overridden: Rate, lines: AlertLines): LineStatus {
+  if (agreement.kind === 'percent' && agreement.value < lines.agreementMin) return 'below';
+  if (overridden.kind === 'percent' && overridden.value > lines.overridesMax) return 'below';
+  const kinds = [agreement.kind, overridden.kind];
+  return kinds.includes('percent') ? 'normal' : kinds.includes('few') ? 'few' : 'none';
+}
+
+const changeOf = (now: Rate, before: Rate): Change =>
+  now.kind === 'percent' && before.kind === 'percent'
+    ? { kind: 'points', value: now.value - before.value }
+    : now.kind === 'few' || before.kind === 'few'
+      ? { kind: 'few' }
+      : { kind: 'none' };
+
+/** The ranking figures: this month's tiles, the six months of agreement, and each workspace's row (AIV-P5-024). */
+export function rankingView(all: readonly WorkspaceRanking[], months: string[], lines: AlertLines): RankingView {
+  const agreement = all.flatMap((w) => w.agreement);
+  const month = months.at(-1) ?? '';
+  const previous = months.at(-2) ?? '';
+  return {
+    agreement: agreementIn(agreement, month),
+    overridden: overriddenIn(
+      all.flatMap((w) => w.overrides),
+      month,
+    ),
+    months: months.map((m) => ({ month: m, agreement: agreementIn(agreement, m) })),
+    byWorkspace: Object.fromEntries(
+      all.map((w) => {
+        const now = agreementIn(w.agreement, month);
+        const overridden = overriddenIn(w.overrides, month);
+        return [
+          w.id,
+          {
+            agreement: now,
+            overridden,
+            change: changeOf(now, agreementIn(w.agreement, previous)),
+            status: lineStatus(now, overridden, lines),
+          },
+        ];
+      }),
+    ),
   };
 }

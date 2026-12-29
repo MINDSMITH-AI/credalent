@@ -20,12 +20,13 @@ import { enqueue, newEnvelope } from '@credalent/db/outbox';
 import { uuidv7 } from '@credalent/db/uuidv7';
 import type { JobsContract } from '@credalent/jobs';
 import { log } from '@credalent/observability';
-import { and, desc, eq, sql } from 'drizzle-orm';
+import { and, desc, eq, gte, inArray, sql } from 'drizzle-orm';
 import type { WorkspacesContract } from '@credalent/workspaces';
 import { packUseCases, type Ports } from './application/packs.ts';
 import { clientShareUseCases, remindDue, shareUseCases, type ReminderPorts } from './application/shares.ts';
 import { workspacePacksUseCases } from './application/workspacePacks.ts';
 import { summarisePack, type SummaryPorts } from './application/summaries.ts';
+import { overriddenByMonth } from './domain/override.ts';
 import {
   DecisionChangedV1,
   DecisionsRecordedV1,
@@ -34,11 +35,12 @@ import {
   PackReadyV1,
   type ClientShares,
   type DecisionsContract,
+  type OverrideReads,
 } from './contracts/index.ts';
 import { packStore, shareStore } from './infrastructure/repository.ts';
 import { hashToken, newToken } from './infrastructure/token.ts';
 import { listWorkspacePacks } from './infrastructure/workspacePacks.ts';
-import { decision, inbox, outbox, pack as packTable, packShare } from './infrastructure/schema.ts';
+import { decision, inbox, outbox, pack as packTable, packMember, packShare } from './infrastructure/schema.ts';
 
 export { decisionsErasure as personErasure } from './infrastructure/erasure.ts';
 
@@ -350,6 +352,43 @@ export function createClientShares(config: {
       ),
     now,
   });
+}
+
+/**
+ * The operator console's "Ranking overridden" (AIV-P5-024, ADR-012 point 6), for `/ops` only: each call runs inside
+ * `withWorkspace(workspaceId)` and returns counts per month, never a pack, candidate or score. The console checks its
+ * operator policy first. Reads the packs with a decision recorded at or after `since`; an earlier month among them is
+ * then incomplete, so ask for whole months and read no month before `since`.
+ */
+export function createOverrideReads(db: Db): OverrideReads {
+  return {
+    overridesFor: (workspaceId, since) =>
+      withWorkspace(db, workspaceId, async (tx) => {
+        const recent = tx
+          .select({ packId: decision.packId })
+          .from(decision)
+          .where(and(eq(decision.workspaceId, workspaceId), gte(decision.decidedAt, since)));
+        const rows = await tx
+          .select({
+            packId: decision.packId,
+            decision: decision.decision,
+            backedScore: packMember.backedScore,
+            upperBound: packMember.upperBound,
+            decidedAt: decision.decidedAt,
+          })
+          .from(decision)
+          .innerJoin(
+            packMember,
+            and(
+              eq(packMember.workspaceId, decision.workspaceId),
+              eq(packMember.packId, decision.packId),
+              eq(packMember.candidateId, decision.candidateId),
+            ),
+          )
+          .where(and(eq(decision.workspaceId, workspaceId), inArray(decision.packId, recent)));
+        return overriddenByMonth(rows);
+      }),
+  };
 }
 
 /**

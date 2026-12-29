@@ -1,0 +1,4 @@
+ALTER TABLE "ops"."platform_setting" ADD COLUMN "agreement_min" integer DEFAULT 70 NOT NULL;--> statement-breakpoint
+ALTER TABLE "ops"."platform_setting" ADD COLUMN "overrides_max" integer DEFAULT 25 NOT NULL;--> statement-breakpoint
+ALTER TABLE "ops"."platform_setting" ADD COLUMN "disputes_max" integer DEFAULT 2 NOT NULL;--> statement-breakpoint
+ALTER TABLE "ops"."platform_setting" ADD CONSTRAINT "platform_setting_alert_lines_check" CHECK ("ops"."platform_setting"."agreement_min" between 0 and 100 and "ops"."platform_setting"."overrides_max" between 0 and 100 and "ops"."platform_setting"."disputes_max" between 0 and 1000);

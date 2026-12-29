@@ -1,5 +1,14 @@
 import { describe, expect, it } from 'vitest';
-import { qualitySince, qualityView, rate, type QualityCounts, type WorkspaceQuality } from './quality.ts';
+import {
+  qualitySince,
+  qualityView,
+  rate,
+  type QualityCounts,
+  type WorkspaceQuality,
+  lineStatus,
+  qualityMonths,
+  rankingView,
+} from './quality.ts';
 
 // AIV-P1-127: the Scoring quality page from per-workspace counts. Synthetic workspaces from personas.md.
 const QUESTIONS = 'assessment.suggestQuestions@1';
@@ -97,5 +106,66 @@ describe('qualityView', () => {
 
   it('counts the last 30 days', () => {
     expect(qualitySince(new Date('2026-12-31T00:00:00Z')).toISOString()).toBe('2026-12-01T00:00:00.000Z');
+  });
+});
+
+const pct = (value: number) => ({ kind: 'percent', value }) as const;
+const counted = (m: string, views: number, agreed: number) => ({ month: m, views, agreed });
+
+describe('scoring quality by month (AIV-P5-024)', () => {
+  const lines = { agreementMin: 70, overridesMax: 25, disputesMax: 2 };
+  const few = { kind: 'few' } as const;
+  const none = { kind: 'none' } as const;
+
+  it('takes six Gulf months ending at this one, from the first instant of the oldest', () => {
+    expect(qualityMonths(new Date('2026-11-30T21:00:00Z'))).toEqual({
+      keys: ['2026-07', '2026-08', '2026-09', '2026-10', '2026-11', '2026-12'],
+      since: new Date('2026-06-30T20:00:00Z'),
+    });
+  });
+
+  it.each([
+    ['agreement under the line', pct(69), pct(0), 'below'],
+    ['agreement on the line', pct(70), pct(25), 'normal'],
+    ['overrides over the line', pct(90), pct(26), 'below'],
+    ['one measured figure, fine', none, pct(5), 'normal'],
+    ['one measured figure, crossed, the other too few', few, pct(90), 'below'],
+    ['too few for both', few, few, 'few'],
+    ['too few for one, none for the other', none, few, 'few'],
+    ['nothing at all', none, none, 'none'],
+  ] as const)('%s reads %s %s as %s', (_label, agreement, overridden, status) => {
+    expect(lineStatus(agreement, overridden, lines)).toBe(status);
+  });
+
+  // SAFETY: mutation check: rate() given a MIN_CELL of 0 -> this test failed ("below" for 4 views and 4 decisions)
+  it('never flags a workspace on fewer than 5 views or decisions', () => {
+    const view = rankingView(
+      [
+        {
+          id: 'w',
+          agreement: [{ month: '2026-12', views: 4, agreed: 0 }],
+          overrides: [{ month: '2026-12', decisions: 4, overridden: 4 }],
+        },
+      ],
+      ['2026-11', '2026-12'],
+      lines,
+    );
+    expect(view.byWorkspace['w']).toMatchObject({ agreement: few, overridden: few, status: 'few' });
+  });
+
+  it('sums every workspace for the tiles and months, and gives the change in points', () => {
+    const view = rankingView(
+      [
+        { id: 'a', agreement: [counted('2026-11', 10, 9), counted('2026-12', 10, 8)], overrides: [] },
+        { id: 'b', agreement: [counted('2026-12', 10, 6)], overrides: [] },
+      ],
+      ['2026-11', '2026-12'],
+      lines,
+    );
+    expect(view.agreement).toEqual(pct(70));
+    expect(view.overridden).toEqual(none);
+    expect(view.months.map((m) => m.agreement)).toEqual([pct(90), pct(70)]);
+    expect(view.byWorkspace['a']?.change).toEqual({ kind: 'points', value: -10 });
+    expect(view.byWorkspace['b']?.change).toEqual({ kind: 'none' });
   });
 });

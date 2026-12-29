@@ -50,6 +50,23 @@ function PickingBars({ onPick, ...props }: PeriodBarsProps & { onPick: (key: str
   return <PeriodBars {...props} {...usePicked(onPick)} />;
 }
 
+it("a bar with no value says its own reason, else the chart's (AIV-P5-024)", () => {
+  render(
+    <PeriodBars
+      label="Agreement"
+      bars={[
+        { key: 'a', label: 'Jan', value: null, missing: 'Too few to show' },
+        { key: 'b', label: 'Feb', value: null },
+      ]}
+      format={format}
+      missing="Not yet available"
+    />,
+  );
+  const chart = screen.getByRole('group', { name: 'Agreement' });
+  expect(chart.textContent).toContain('Jan: Too few to show');
+  expect(chart.textContent).toContain('Feb: Not yet available');
+});
+
 describe('LineChart', () => {
   it('draws a gap for null, a dashed series, markers that differ by shape and round axis labels', () => {
     const { container } = render(<LineChart {...line} />);

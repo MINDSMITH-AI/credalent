@@ -271,8 +271,8 @@ export function LineChart({
 
 export type PeriodBarsProps = {
   label: string;
-  /** Below zero, a bar hangs under the zero line. Null draws no bar and reads as `missing`. */
-  bars: (Period & { value: number | null })[];
+  /** Below zero, a bar hangs under the zero line. Null draws no bar and reads as its own `missing`, else the chart's. */
+  bars: (Period & { value: number | null; missing?: string | undefined })[];
   format: Format;
   /** What a period with no value says ("Not yet available"). */
   missing: string;
@@ -284,7 +284,7 @@ export function PeriodBars({ label, bars, format, missing, selected, onSelect }:
   const pick = selected === undefined ? undefined : onSelect;
   const { top } = scale(bars.map((bar) => bar.value ?? 0));
   const zero = top(0);
-  const say = (value: number | null) => (value === null ? missing : format(value));
+  const say = (value: number | null, own = missing) => (value === null ? own : format(value));
   // Six columns have room for their own figure; more would overlap, so one line below reads the chosen or latest period.
   const roomy = bars.length <= 6;
   const read = bars.find((bar) => bar.key === selected) ?? bars.at(-1);
@@ -306,7 +306,7 @@ export function PeriodBars({ label, bars, format, missing, selected, onSelect }:
                 name={name}
                 checked={selected === bar.key}
                 onSelect={pick && (() => pick(bar.key))}
-                text={`${bar.label}: ${say(bar.value)}`}
+                text={`${bar.label}: ${say(bar.value, bar.missing)}`}
               >
                 {/* 10 units above and below the 40-unit plot hold the figures. */}
                 <span aria-hidden="true" className="relative block h-60">
@@ -340,7 +340,7 @@ export function PeriodBars({ label, bars, format, missing, selected, onSelect }:
                         )}
                         style={{ top: `${top(bar.value ?? 0)}%` }}
                       >
-                        {say(bar.value)}
+                        {say(bar.value, bar.missing)}
                       </span>
                     )}
                   </span>
@@ -356,7 +356,7 @@ export function PeriodBars({ label, bars, format, missing, selected, onSelect }:
       {!roomy && read && (
         <p aria-hidden="true" className="text-meta text-text-2">
           {`${read.label}: `}
-          <b className="text-text tabular-nums">{say(read.value)}</b>
+          <b className="text-text tabular-nums">{say(read.value, read.missing)}</b>
         </p>
       )}
       {!roomy && bars.some((bar) => bar.value === null) && (

@@ -31,11 +31,21 @@ export const platformSetting = ops.table(
     approvalRequired: boolean('approval_required').notNull().default(true),
     // The day the owner decides whether to start charging (AIV-P2-222); null until one is set.
     decisionOn: date('decision_on', { mode: 'string' }),
+    // The scoring quality alert lines (AIV-P5-024, domain/settings.ts): percents, and disputes in a month.
+    agreementMin: integer('agreement_min').notNull().default(70),
+    overridesMax: integer('overrides_max').notNull().default(25),
+    disputesMax: integer('disputes_max').notNull().default(2),
     // The operator's identity user id (opaque, ADR-009); null until an operator first changes a setting.
     updatedBy: uuid('updated_by'),
     updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
   },
-  (t) => [check('platform_setting_single_row', sql`${t.id}`)],
+  (t) => [
+    check('platform_setting_single_row', sql`${t.id}`),
+    check(
+      'platform_setting_alert_lines_check',
+      sql`${t.agreementMin} between 0 and 100 and ${t.overridesMax} between 0 and 100 and ${t.disputesMax} between 0 and 1000`,
+    ),
+  ],
 );
 
 // The operator team (AIV-P2-198, ADR-029 point 1): one row per person with one role. Platform data with no workspace

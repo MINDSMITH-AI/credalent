@@ -312,6 +312,16 @@ describe('architecture boundaries (ADR-002, AGENTS.md 1.8 and 9)', () => {
     ]);
   });
 
+  // SAFETY: mutation check: removed 'ops' from FORBIDDEN_MODULE_IMPORTS.assessment and .decisions -> this test failed
+  it("a ranking or decision module importing the operators' settings is reported (AIV-P5-024)", () => {
+    expect(
+      findViolations(fixture('ops-not-in-ranking'))
+        .filter((v) => v.rule === 'paying-never-changes-ranking')
+        .map((v) => v.file)
+        .toSorted(),
+    ).toEqual(['modules/assessment/src/application/rank.ts', 'modules/decisions/src/x.ts']);
+  });
+
   // SAFETY: mutation check: removed the calibration-not-ranking check -> this test failed; dropped the `calibrationStore`
   // and `calibration.ts` import alternatives from CALIBRATION_VIEW -> this test failed (rank.ts not reported)
   it('a ranking or scoring file of the assessment module or the AI package naming calibration views is reported (AIV-P2-070)', () => {
