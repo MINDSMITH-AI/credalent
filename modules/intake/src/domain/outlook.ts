@@ -13,4 +13,4 @@ export type OutlookConnection = {
 
 /** Microsoft asks for the organisation's admin to approve the app first. */
 export const needsAdmin = (error: string, description = '') =>
-  error === 'consent_required' || /\bAADSTS(65001|90094)\b/.test(description);
+  error === 'consent_required' || /\bAADSTS(65001|9009[45])\b/.test(description);

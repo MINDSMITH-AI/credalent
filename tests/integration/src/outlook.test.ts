@@ -5,7 +5,7 @@ import { join } from 'node:path';
 import { PostgreSqlContainer, type StartedPostgreSqlContainer } from '@testcontainers/postgresql';
 import { createAudit } from '@credalent/audit/composition';
 import { createDb, withWorkspace, type Db } from '@credalent/db';
-import { createOutlook } from '@credalent/intake/composition';
+import { createIntake, createOutlook } from '@credalent/intake/composition';
 import {
   ForbiddenError,
   type InWorkspace,
@@ -156,6 +156,7 @@ describe('Scenario Outline: Consent does not complete', () => {
   it.each([
     ['she cancels at Microsoft', { error: 'access_denied' }, 'failed'],
     ['her organisation needs an admin', { error: 'access_denied', description: 'AADSTS90094: no' }, 'admin_consent'],
+    ['an admin has to consent', { error: 'access_denied', description: 'AADSTS90095: no' }, 'admin_consent'],
   ])('%s', async (_name, answer, outcome) => {
     const { state, verifier } = await started(ZAID);
     expect(await outlook.finishOutlookConnect(steps(ZAID), { state, verifier, ...answer })).toBe(outcome);
@@ -259,5 +260,16 @@ describe('Scenario: Disconnect', () => {
     const written = (await entries()).length;
     await as(LAYLA, w1, (ctx) => outlook.disconnectOutlook(ctx));
     expect(await entries()).toHaveLength(written);
+  });
+});
+
+describe('the demo seed reset', () => {
+  it('a purge of the synthetic workspace leaves no stored token', async () => {
+    expect(await connect(LAYLA)).toBe('connected');
+    // The purge asks only for the right to reset and whether the workspace is synthetic.
+    const intake = createIntake(workspaces, {} as never, {} as never, {} as never, createAudit(app));
+    await as(LAYLA, w1, (ctx) => intake.purgeSyntheticApplications(ctx));
+    // SAFETY: mutation check: dropped the connections delete from `deleteAll` -> this test failed
+    expect(await rows()).toEqual([]);
   });
 });

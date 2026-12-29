@@ -25,6 +25,11 @@ describe('the Teams refresh token at rest', () => {
     expect(vault.seal('refresh-token-value')).not.toBe(sealed);
   });
 
+  it('still opens what was sealed before the sealing moved to @credalent/db', () => {
+    const stored = 'v1.QJnnlmwHTJx8/MtV.kkPaD3H0z7nmYjSGwesk5w==.wdxA+4SMkJZVQJ4N+9g9tL8y8A==';
+    expect(vault.open(stored)).toBe('refresh-token-value');
+  });
+
   it.each([1, 2, 3])('a changed part %i, or another key, is refused', (part) => {
     const sealed = vault.seal('refresh-token-value');
     expect(vault.open(tampered(sealed, part))).toBeNull();
