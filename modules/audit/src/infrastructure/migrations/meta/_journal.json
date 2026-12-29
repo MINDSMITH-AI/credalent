@@ -925,6 +925,13 @@
       "when": 1798533788024,
       "tag": "0131_superb_rage",
       "breakpoints": true
+    },
+    {
+      "idx": 132,
+      "version": "7",
+      "when": 1798556194310,
+      "tag": "0132_fearless_silver_fox",
+      "breakpoints": true
     }
   ]
 }
