@@ -463,6 +463,20 @@ describe('Feature: Appeal a moderation decision', () => {
     now = NOW;
   });
 
+  // SAFETY: mutation check: setHidden left hidden_before alone -> this test failed (the job came back listed)
+  it("the recruiter's Hide after the removal is what an accepted appeal keeps", async () => {
+    const jobId = await published('Depot Supervisor', AGE);
+    const decisionId = await decide(jobId);
+    // Past its closing day, Show lists nothing, so no publish records the choice.
+    await admin.execute(sql`update jobs.job set applications_close_on = '2026-12-01' where id = ${jobId}`);
+    await as((ctx) => jobs.showJob(ctx, jobId));
+    await as((ctx) => jobs.hideJob(ctx, jobId));
+    await admin.execute(sql`update jobs.job set applications_close_on = null where id = ${jobId}`);
+    await appeal(jobId, decisionId);
+    await answer(jobId, decisionId, 'accepted');
+    expect(await rowOf(jobId)).toMatchObject({ open: true, listed: false });
+  });
+
   // SAFETY: mutation check: putBack passed no client name to autoList -> this test failed (the listing named the client)
   it("a client's job whose text now names the client is not put back (AGENTS.md 1.9)", async () => {
     const jobId = await published('Port Supervisor', AGE);

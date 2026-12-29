@@ -4828,7 +4828,7 @@
         "confirm": {
           "accepted": {
             "title": "Accept the appeal about {name}?",
-            "removed": "The listing goes back on the candidate site if its job is still open. Nothing else about the job changes.",
+            "removed": "The listing goes back on the candidate site, unless the job is closed, its text names the client, or it was decided on, hidden or taken down since. Nothing else about the job changes.",
             "fix_asked": "The listing stays published and no fix is needed."
           },
           "kept": {
@@ -8357,8 +8357,8 @@
         "heading": "The decision about {job} stays",
         "body": "{operator} at Credalent read your appeal. The decision stays, and it cannot be appealed again."
       },
-      "onSite": "The job is on the candidate site.",
-      "offSite": "The job is not on the candidate site. You can publish it again from the job’s page once it is ready.",
+      "onSite": "The job is published.",
+      "offSite": "The job is not published. You can publish it again from the job’s page once it is ready.",
       "messageLabel": "Message",
       "reasonLabel": "Reason",
       "quoted": "“{text}”",

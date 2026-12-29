@@ -79,9 +79,10 @@ export function ageLimitIn(text: string): number | null {
   return null;
 }
 
-/** Every public word of the listing the rules read. */
+/** What the rules need of a job, published or not. */
 export type PublicWords = Pick<PublicJob, 'title' | 'descriptor' | 'description' | 'competencies'>;
 
+/** Every public word of the listing the rules read. */
 export const publicWords = (job: PublicWords): string =>
   [
     job.title,

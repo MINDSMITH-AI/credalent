@@ -264,7 +264,7 @@ describe('Scenario: The owner appeals a decision (AIV-P5-062)', () => {
     );
     await userEvent.click(review);
     const dialog = screen.getByRole('dialog', { name: /^Accept the appeal about Warehouse Supervisor/ });
-    expect(dialog.textContent).toContain('The listing goes back on the candidate site if its job is still open.');
+    expect(dialog.textContent).toContain('The listing goes back on the candidate site, unless the job is closed');
     await userEvent.click(within(dialog).getByRole('button', { name: 'Confirm' }));
     expect(onConfirm).toHaveBeenCalledOnce();
   });

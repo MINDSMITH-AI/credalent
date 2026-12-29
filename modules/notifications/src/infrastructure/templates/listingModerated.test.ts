@@ -69,8 +69,8 @@ describe('listing-moderated template', () => {
   });
 
   it.each([
-    ['appeal_accepted', true, 'Your appeal was accepted', 'The job is on the candidate site.'],
-    ['appeal_accepted', false, 'Your appeal was accepted', 'The job is not on the candidate site.'],
+    ['appeal_accepted', true, 'Your appeal was accepted', 'The job is published.'],
+    ['appeal_accepted', false, 'Your appeal was accepted', 'The job is not published.'],
     ['appeal_kept', false, 'Your appeal was not accepted', 'it cannot be appealed again'],
   ] as const)(
     'AIV-P5-062: %s (published: %s) tells the outcome and the reason',

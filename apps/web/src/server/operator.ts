@@ -1203,16 +1203,24 @@ const onlyModerator = async ({ email }: PlatformOperator) =>
  */
 export async function moderationAppeals(): Promise<QueuedAppeal[]> {
   const operator = await platformOperator('listings.moderate');
-  const [alone, workspaces] = await Promise.all([onlyModerator(operator), allWorkspaces()]);
+  // One public read says which workspaces have anything waiting, so the rest open no transaction.
+  const [alone, workspaces, waiting] = await Promise.all([
+    onlyModerator(operator),
+    allWorkspaces(),
+    listingModeration().flaggedEverywhere(),
+  ]);
+  const ids = new Set(waiting.map((w) => w.workspaceId));
   const lists = await Promise.all(
-    workspaces.map(async ({ id, name }) =>
-      (await listingModeration().listAppeals(id)).map((appeal) => ({
-        ...appeal,
-        workspaceId: id,
-        workspaceName: name,
-        leaveToAnother: appeal.decidedBy === operator.userId && !alone,
-      })),
-    ),
+    workspaces
+      .filter(({ id }) => ids.has(id))
+      .map(async ({ id, name }) =>
+        (await listingModeration().listAppeals(id)).map((appeal) => ({
+          ...appeal,
+          workspaceId: id,
+          workspaceName: name,
+          leaveToAnother: appeal.decidedBy === operator.userId && !alone,
+        })),
+      ),
   );
   return lists.flat().toSorted((a, b) => a.appealedAt.getTime() - b.appealedAt.getTime());
 }
@@ -2183,12 +2191,12 @@ export async function listPlatformAudit(query: PlatformEntryQuery): Promise<{
   const { role } = await platformOperator('audit.read');
   // Prices are for the roles that see plans and prices (ADR-029 point 6), as in the pilot: others see who, what and when.
   const withhold = pilotMode() || !operatorMay(role, 'plans.manage');
-  // A company's admin answers and ends support access (AIV-P5-060), and its owner stops a change of owner
-  // (AIV-P2-205): their name is for the roles that may see a company's people (ADR-029 point 7). Everyone else reads
+  // A company's admin answers and ends support access (AIV-P5-060), its owner stops a change of owner (AIV-P2-205) and
+  // its member appeals a moderation decision (AIV-P5-062): their name is for the roles that may see a company's people (ADR-029 point 7). Everyone else reads
   // who did what from the action.
   const customerStep = (entry: PlatformEntry) =>
     !operatorMay(role, 'company.people_view') &&
-    /^(?:support_access\.(?:approved|refused|ended)|owner\.change_stopped)$/.test(entry.action);
+    /^(?:support_access\.(?:approved|refused|ended)|owner\.change_stopped|moderation\.appealed)$/.test(entry.action);
   const scanOperators = async () => {
     const ids = new Set<string>();
     let cursor: string | null = null;

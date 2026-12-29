@@ -1,5 +1,5 @@
 import 'server-only';
-import { defaultLocale, formatDate } from '@credalent/i18n';
+import { defaultLocale, formatDate, formatDateTime } from '@credalent/i18n';
 import { JobError } from '@credalent/jobs';
 import { ForbiddenError } from '@credalent/workspaces';
 import { getListingAppeals } from '@/server/jobs';
@@ -31,7 +31,7 @@ export async function loadAppeal(ids: {
       decision: d.decision,
       decidedOn: day(d.decidedAt),
       reason: d.reason,
-      until: day(d.until),
+      until: formatDateTime(d.until, defaultLocale, zone),
       passed: d.passed,
       appeal:
         d.appealedAt && d.explanation !== null
