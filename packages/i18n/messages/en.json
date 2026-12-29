@@ -7344,7 +7344,9 @@
         "sign-in-help": "Help to sign in",
         "owner-change": "Company owner changed",
         "owner-change-stopped": "Company owner change stopped",
-        "places-given": "Places given"
+        "places-given": "Places given",
+        "privacy-check": "Data request identity check",
+        "privacy-done": "Correction done"
       }
     }
   },
