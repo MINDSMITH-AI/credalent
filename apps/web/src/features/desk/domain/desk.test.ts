@@ -233,8 +233,15 @@ describe('"Things need you today" counts every action card, the kept items too (
 });
 
 /** A ranking row whose verified score is `verified`; the rest is what the desk does not read. */
-const rankingRow = (candidateId: string, backedScore: number, verified: number | null) =>
-  ({ candidateId, backedScore, verifiedScore: verified, upperBound: backedScore, skills: [] }) as unknown as RankingRow;
+const rankingRow = (candidateId: string, backedScore: number, verified: number | null, assessedAt = daysAgo(0)) =>
+  ({
+    candidateId,
+    backedScore,
+    verifiedScore: verified,
+    upperBound: backedScore,
+    skills: [],
+    assessedAt,
+  }) as unknown as RankingRow;
 
 const app = (personId: string, stage: 'new' | 'interview' = 'new') => ({
   applicationId: `a-${personId}`,
@@ -318,6 +325,19 @@ describe('A job’s card: best match, buckets and the people to invite (AIV-P1-2
   it('nobody assessed yet, or a rubric not approved: no best match, and "Add CVs"', () => {
     const { card, toInvite } = jobCard(job, [], { status: 'awaiting_rubric' }, [], true);
     expect([card.best, card.cvs, card.next, toInvite]).toEqual([null, 0, { kind: 'addCvs' }, []]);
+  });
+
+  it('the wait runs from the first person to invite who was assessed, not from anyone else’s (AIV-P1-771)', () => {
+    const rows = [
+      rankingRow('priya', 82, 82),
+      rankingRow('daniel', 80, 80, daysAgo(3)),
+      // Chosen already, and one only to verify first: neither waits on an invitation.
+      rankingRow('noor', 90, 90, daysAgo(9)),
+      rankingRow('ali', 70, 10, daysAgo(8)),
+    ];
+    const ranked = { status: 'ranked', rubricVersionId: 'v1' } as const;
+    expect(jobCard(job, applications, { ...ranked, rows }, [], true).readySince).toEqual(daysAgo(3));
+    expect(jobCard(job, applications, { ...ranked, rows: rows.slice(2) }, [], true).readySince).toBeNull();
   });
 });
 

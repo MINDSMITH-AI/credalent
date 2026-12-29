@@ -176,7 +176,7 @@ async function jobItems(
     const onJob = packs.get(job.id) ?? [];
     const inPacks = members?.get(job.id);
     const jobPacks = inPacks ? unsentPacks(onJob, new Map(inPacks.map((p) => [p.id, p.candidateIds]))) : onJob;
-    const { card, toInvite } = jobCard(
+    const { card, toInvite, readySince } = jobCard(
       { ...job, client },
       applied.get(job.id) ?? [],
       rankings[job.id],
@@ -198,16 +198,17 @@ async function jobItems(
           since: p.preparedAt,
         });
     // Choosing for interview is for admins and recruiters (`interview.schedule`), as the ranking offers it.
-    if (toInvite.length)
+    if (readySince)
       interview.push({
         kind: 'interview',
         key: `interview-${job.id}`,
         jobId: job.id,
         job: job.title,
         applicationIds: toInvite,
-        since: now,
+        since: readySince,
       });
-    const round = latestRound(interviews.get(job.id) ?? []);
+    const onRounds = interviews.get(job.id) ?? [];
+    const round = latestRound(onRounds);
     // shortcut: any decided pack counts as that round's decision (packs carry no round), so once Round 1 is decided no
     // "Record Round 2 decision" card shows; give packs their round when pilot jobs run a second scored round.
     if (round?.done && !jobPacks.some((p) => p.status === 'decided'))
@@ -217,7 +218,10 @@ async function jobItems(
         jobId: job.id,
         job: job.title,
         round: round.n,
-        since: now,
+        // The round's last interview, as the scorecard card counts from the interview's time.
+        since: new Date(
+          Math.max(...onRounds.filter((i) => i.round === round.n).map((i) => (i.scheduledAt ?? i.createdAt).getTime())),
+        ),
       });
     const ranking = rankings[job.id];
     const ranked = new Set(ranking?.status === 'ranked' ? ranking.rows.map((r) => r.candidateId) : []);

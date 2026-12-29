@@ -112,6 +112,7 @@ const row = (candidateId: string, backedScore: number, verifiedScore: number) =>
   backedScore,
   verifiedScore,
   skills: [],
+  assessedAt: at,
 });
 
 const setUp = (role: string) => {
@@ -147,11 +148,22 @@ describe('loadDesk first pass and round cards', () => {
   it('"Not yet assessed" counts the person the ranking does not list; a round with every scorecard in asks for a decision', async () => {
     setUp('recruiter');
     fake.interviews.mockImplementation(async (...args: unknown[]) =>
-      args[1] === 'completed' ? [{ jobId: 'qa', round: 1, roundName: null, status: 'completed' }] : [],
+      args[1] === 'completed'
+        ? [
+            {
+              jobId: 'qa',
+              round: 1,
+              roundName: null,
+              status: 'completed',
+              scheduledAt: new Date('2026-11-12T08:00:00Z'),
+            },
+            { jobId: 'qa', round: 1, roundName: null, status: 'completed', scheduledAt: at },
+          ]
+        : [],
     );
     const desk = await loadDesk();
     expect(desk?.you.find((i) => i.kind === 'triage')).toMatchObject({ count: 1, pending: 1 });
-    expect(desk?.you.find((i) => i.kind === 'roundDone')).toMatchObject({ jobId: 'qa', round: 1 });
+    expect(desk?.you.find((i) => i.kind === 'roundDone')).toMatchObject({ jobId: 'qa', round: 1, since: at });
   });
 
   it('counts new applications as people the Inbox lists: an archived person is out, one person on two applications is one (AIV-P1-489)', async () => {
@@ -182,7 +194,8 @@ describe('loadDesk per role', () => {
     setUp('recruiter');
     const desk = await loadDesk();
     expect(kinds(desk?.you)).toEqual(['interview', 'proof', 'pack', 'triage', 'scorecard']);
-    expect(desk?.you[0]).toMatchObject({ kind: 'interview', applicationIds: ['a-priya'] });
+    // Since the assessment, never the moment the page is opened: the Value dashboard shows the same card (AIV-P1-771).
+    expect(desk?.you[0]).toMatchObject({ kind: 'interview', applicationIds: ['a-priya'], since: at });
     expect(desk?.you[2]).toMatchObject({ kind: 'pack', client: 'Falcon Pay' });
     // X6: every open job's ranking in one assessment read; a closed job has no card.
     expect(fake.rankings).toHaveBeenCalledExactlyOnceWith(ctx, ['qa']);
