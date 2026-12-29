@@ -1,6 +1,5 @@
 // The privacy request queue's rules and rows: deletion (AIV-P1-404), export and correct (AIV-P5-061). Pure: no React, no
 // I/O (ADR-003).
-import { auditReasonSchema } from '@credalent/audit';
 import { z } from 'zod';
 
 /** A request is due 30 days after it was asked: the workspace contract's SLA. */
@@ -181,7 +180,8 @@ export const markDeletionSchema = z.object({
 });
 export type MarkDeletionRequest = z.input<typeof markDeletionSchema>;
 
-export const closeCorrectionSchema = z.strictObject({ requestId: z.uuid(), reason: auditReasonSchema });
+// The module refuses contact details in the reason, as for a deletion's.
+export const closeCorrectionSchema = markDeletionSchema.pick({ requestId: true, reason: true }).strict();
 export type CloseCorrectionRequest = z.input<typeof closeCorrectionSchema>;
 
 /** "Close request" on a correction (AIV-P5-061), as its card draws it. */
