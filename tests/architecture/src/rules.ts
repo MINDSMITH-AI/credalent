@@ -355,6 +355,90 @@ function chainThrough(graph: Map<string, Map<string, string>>, from: string, to:
   return undefined;
 }
 
+// AIV-P2-235: a value imported from a module by a domain file the browser reaches brings the module's whole contracts entry
+// into the bundle. Reached: by value imports from a 'use client' file; a 'use server' file is only a reference there.
+// shortcut: per file, not per name (a barrel reaches everything it re-exports), and only the app's own files (relative and
+// `@/`) are followed; use the bundler's graph if either ever reports a file the browser never gets. The allow-list
+// exempts a file, so a listed one can take another module unnoticed; list file and package if a script budget fails so.
+const DOMAIN_FILE = /[/\\]src[/\\]features[/\\][^/\\]+[/\\]domain[/\\]/;
+
+/** Whether the statements open with the directive (the prologue, after any comments). */
+export function opensWith(statements: readonly ts.Statement[], directive: string): boolean {
+  for (const s of statements) {
+    if (!ts.isExpressionStatement(s) || !ts.isStringLiteral(s.expression)) return false;
+    if (s.expression.text === directive) return true;
+  }
+  return false;
+}
+
+/**
+ * What a file imports or re-exports as a value, `import()` included: everything but `import type` and `export type`. An
+ * inline `import { type X }` counts: under `verbatimModuleSyntax` it stays as `import '…'`, and Next's build ships the
+ * module (tried on a one-page app, 29 Dec 2026).
+ */
+function valueImports(source: ts.SourceFile): string[] {
+  const specs: string[] = [];
+  const visit = (node: ts.Node): void => {
+    const spec =
+      ts.isImportDeclaration(node) && !node.importClause?.isTypeOnly
+        ? node.moduleSpecifier
+        : ts.isExportDeclaration(node) && !node.isTypeOnly
+          ? node.moduleSpecifier
+          : ts.isCallExpression(node) && node.expression.kind === ts.SyntaxKind.ImportKeyword
+            ? node.arguments[0]
+            : undefined;
+    if (spec && ts.isStringLiteralLike(spec)) specs.push(spec.text);
+    ts.forEachChild(node, visit);
+  };
+  visit(source);
+  return specs;
+}
+
+function clientDomainViolations(root: string, modules: Set<string>): Violation[] {
+  const parsed = new Map<string, ts.SourceFile>();
+  const parse = (file: string) => {
+    let source = parsed.get(file);
+    if (!source)
+      parsed.set(file, (source = ts.createSourceFile(file, readFileSync(file, 'utf8'), ts.ScriptTarget.Latest)));
+    return source;
+  };
+  const resolveOwn = (from: string, spec: string) => {
+    const path = spec.startsWith('@/')
+      ? join(root, unitOf(root, from) ?? '', 'src', spec.slice(2))
+      : spec.startsWith('.')
+        ? resolve(dirname(from), spec)
+        : undefined;
+    return (
+      path &&
+      ['', '.ts', '.tsx', '/index.ts', '/index.tsx']
+        .map((end) => path + end)
+        .find((candidate) => SOURCE.test(candidate) && existsSync(candidate))
+    );
+  };
+
+  // Each file once, with the first client file that reaches it; the list grows while it is read.
+  const reached = new Map<string, string>();
+  for (const file of walk(join(root, 'apps'))) {
+    if (SOURCE.test(file) && opensWith(parse(file).statements, 'use client')) reached.set(file, file);
+  }
+  const violations: Violation[] = [];
+  for (const [file, client] of reached) {
+    const source = parse(file);
+    if (opensWith(source.statements, 'use server')) continue;
+    for (const spec of valueImports(source)) {
+      const own = resolveOwn(file, spec);
+      if (own && !reached.has(own)) reached.set(own, client);
+      if (DOMAIN_FILE.test(file) && modules.has(/^@credalent\/([^/]+)/.exec(spec)?.[1] ?? ''))
+        violations.push({
+          rule: 'client-domain-type-only',
+          file: relative(root, file),
+          detail: `${spec}: reached by the browser from ${relative(root, client)}; use 'import type', or pass the value from the server (AIV-P2-235)`,
+        });
+    }
+  }
+  return violations;
+}
+
 export function findViolations(root: string): Violation[] {
   const modules = new Set(dirsIn(join(root, 'modules')));
   const apps = [
@@ -367,7 +451,7 @@ export function findViolations(root: string): Violation[] {
       return existsSync(pkg) ? [(JSON.parse(readFileSync(pkg, 'utf8')) as { name: string }).name] : [];
     }),
   );
-  const violations: Violation[] = [];
+  const violations: Violation[] = clientDomainViolations(root, modules);
 
   // AIV-P4-002: through another module or package is as good as directly; the direct import is reported with its file below.
   const graph = importGraph(root);
