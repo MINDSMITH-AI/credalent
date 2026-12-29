@@ -4916,7 +4916,7 @@
     },
     "countries": {
       "title": "Countries and VAT",
-      "loading": "Loading countries",
+      "loading": "Loading countries…",
       "caption": "Countries",
       "add": "Add a country",
       "breadcrumb": "Breadcrumb",
