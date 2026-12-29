@@ -66,6 +66,12 @@ describe('the alert lines (AIV-P5-024)', () => {
     ]);
   });
 
+  it('changes only the lines it is sent, so an older page keeps what another operator set', async () => {
+    const { writes, settings } = setup(null, { ...DEFAULT_ALERT_LINES, agreementMin: 65 });
+    await settings.setAlertLines({ operatorId: THEO, lines: { overridesMax: 30 }, reason });
+    expect(writes[0]).toBe(`set ${JSON.stringify({ agreementMin: 65, overridesMax: 30, disputesMax: 2 })}`);
+  });
+
   it.each([
     ['a reason under 10 characters', thirty, 'too short'],
     ['the lines it already has', DEFAULT_ALERT_LINES, reason],

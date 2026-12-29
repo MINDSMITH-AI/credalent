@@ -9,15 +9,15 @@ export const LINE_MAX: Record<LineKey, number> = { agreementMin: 100, overridesM
 export const lineValue = (key: LineKey, text: string): number | null =>
   /^\d{1,4}$/.test(text) && Number(text) <= LINE_MAX[key] ? Number(text) : null;
 
-/** What the form sends: every line valid and at least one changed, else null. */
-export function typedLines(current: AlertLines, typed: Record<LineKey, string>): AlertLines | null {
-  const next = { ...current };
+/** What the form sends: only the changed lines, when every field is valid and at least one differs; else null. */
+export function typedLines(current: AlertLines, typed: Record<LineKey, string>): Partial<AlertLines> | null {
+  const changes: Partial<AlertLines> = {};
   for (const key of LINE_KEYS) {
     const value = lineValue(key, typed[key]);
     if (value === null) return null;
-    next[key] = value;
+    if (value !== current[key]) changes[key] = value;
   }
-  return LINE_KEYS.some((key) => next[key] !== current[key]) ? next : null;
+  return Object.keys(changes).length > 0 ? changes : null;
 }
 
 export type AlertLinesView = {

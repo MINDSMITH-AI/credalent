@@ -47,7 +47,7 @@ describe('Alert lines', () => {
     fireEvent.click(confirm);
     await waitFor(() => expect(screen.getByText('Alert lines saved.')).toBeTruthy());
     expect(save).toHaveBeenCalledExactlyOnceWith({
-      lines: { agreementMin: 70, overridesMax: 30, disputesMax: 2 },
+      lines: { overridesMax: 30 },
       reason: 'Pilot customers still tuning rubrics',
     });
   });

@@ -3,10 +3,14 @@
 // question or competency. The types mirror the assessment and decisions modules' counts: console code imports no other
 // module (architecture rule `ops-metadata-contracts-only`); server/operator.ts hands them over.
 
+import type { AlertLines } from '@credalent/ops';
+
 /** The window the page counts: the last 30 days. */
 export const QUALITY_DAYS = 30;
 export const qualitySince = (now: Date) => new Date(now.getTime() - QUALITY_DAYS * 86_400_000);
 
+// shortcut: the same floor counts views and decisions, not people: one recruiter's six calibration views pass it, so a
+// row can be one person's agreement. Also require a number of distinct people if the owner wants that hidden.
 /** Fewer signals than this in a cell read "Too few to show", so a small workspace's one recruiter cannot be inferred. */
 // shortcut: the tiles and version totals sum every workspace, so subtracting the rows shown could approximate a hidden
 // workspace's count; suppress the complement too if the pilot grows past a handful of workspaces.
@@ -43,7 +47,6 @@ export type WorkspaceQuality = { id: string; name: string; counts: QualityCounts
 export type MonthAgreement = { month: string; views: number; agreed: number };
 /** One Gulf month's recorded decisions, from the decisions module (`overridden`: advances against the ranking). */
 export type MonthOverrides = { month: string; decisions: number; overridden: number };
-export type AlertLines = { agreementMin: number; overridesMax: number; disputesMax: number };
 
 /** What server/operator.ts reads of one workspace for the ranking figures: counts per month only (AIV-P5-024). */
 export type WorkspaceRanking = { id: string; agreement: MonthAgreement[]; overrides: MonthOverrides[] };

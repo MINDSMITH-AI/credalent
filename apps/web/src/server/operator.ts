@@ -88,6 +88,7 @@ import {
 } from '@credalent/jobs';
 import { log } from '@credalent/observability';
 import {
+  type AlertLineChanges,
   type AlertLines,
   ApprovalError,
   gulfDay,
@@ -1428,7 +1429,7 @@ export async function alertLines(): Promise<AlertLines> {
 }
 
 /** Stores new alert lines as the signed-in operator, with their reason, audited. Changes no score. */
-export async function setAlertLines(lines: AlertLines, reason: string): Promise<void> {
+export async function setAlertLines(lines: AlertLineChanges, reason: string): Promise<void> {
   const { userId } = await platformOperator('quality.run');
   await getPlatformSettings().setAlertLines({ operatorId: userId, lines, reason });
 }

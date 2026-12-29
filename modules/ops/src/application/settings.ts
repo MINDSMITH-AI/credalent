@@ -5,6 +5,7 @@ import {
   DEFAULT_APPROVAL_REQUIRED,
   MIN_REASON_LENGTH,
   OpsError,
+  type AlertLineChanges,
   type AlertLines,
 } from '../domain/settings.ts';
 
@@ -25,7 +26,8 @@ export type Ports = { inTransaction<T>(work: (store: SettingsStore) => Promise<T
 /** An operator's change, from the console: the operator's id comes from the session, never the form. */
 export type SetApprovalRequiredInput = { operatorId: string; required: boolean; reason: string };
 
-export type SetAlertLinesInput = { operatorId: string; lines: AlertLines; reason: string };
+/** `lines` holds only the lines the operator changed, so an older page never puts back another operator's change. */
+export type SetAlertLinesInput = { operatorId: string; lines: AlertLineChanges; reason: string };
 
 export function settingsUseCases({ inTransaction }: Ports) {
   return {
@@ -38,11 +40,16 @@ export function settingsUseCases({ inTransaction }: Ports) {
     },
 
     async setAlertLines({ operatorId, lines: given, reason: raw }: SetAlertLinesInput): Promise<void> {
-      const lines = alertLinesSchema.parse(given);
+      const changes = alertLinesSchema.partial().parse(given);
       const reason = raw.trim();
       if (reason.length < MIN_REASON_LENGTH) throw new OpsError('reason_required');
       await inTransaction(async (store) => {
         const before = (await store.alertLines({ lock: true })) ?? DEFAULT_ALERT_LINES;
+        const lines: AlertLines = {
+          agreementMin: changes.agreementMin ?? before.agreementMin,
+          overridesMax: changes.overridesMax ?? before.overridesMax,
+          disputesMax: changes.disputesMax ?? before.disputesMax,
+        };
         const same = (Object.keys(lines) as (keyof AlertLines)[]).every((key) => before[key] === lines[key]);
         if (same) throw new OpsError('unchanged');
         await store.setAlertLines(lines, operatorId);

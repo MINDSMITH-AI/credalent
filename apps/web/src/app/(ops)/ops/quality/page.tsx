@@ -19,8 +19,9 @@ export async function generateMetadata(): Promise<Metadata> {
 }
 
 // Scoring quality (AIV-P1-127, ADR-012): AI feedback and interview outcomes counted per workspace and summed, counts and
-// rates only; with calibration agreement, overridden decisions and the alert lines (AIV-P5-024). Below, the AI eval set's committed summary (AIV-P1-741). Loading and error: loading.tsx and error.tsx beside
-// this page. Last, the model change log an operator writes (AIV-P5-073).
+// rates only, with calibration agreement, overridden decisions and the alert lines (AIV-P5-024). Below, the AI eval
+// set's committed summary (AIV-P1-741). Loading and error: loading.tsx and error.tsx beside this page. Last, the model
+// change log an operator writes (AIV-P5-073).
 export default async function QualityPage() {
   const { role } = await platformOperator('quality.view');
   const now = new Date();
@@ -31,9 +32,9 @@ export default async function QualityPage() {
     alertLines(),
   ]);
   const canRun = operatorMay(role, 'quality.run');
-  // The newest log entry that names the scoring prompt as it is sent today says when it was released.
+  // The log is newest first: the oldest entry naming the scoring prompt as sent today says when it was released.
   const sent = RELEASED_TEMPLATE_VERSIONS.find((v) => v.startsWith(`${MAP_TO_COMPETENCY_VERSION}+`));
-  const released = changes.find((c) => sent && c.templateVersions.includes(sent))?.releasedOn ?? null;
+  const released = changes.findLast((c) => sent && c.templateVersions.includes(sent))?.releasedOn ?? null;
   return (
     <>
       <PageHeader title={t('ops.quality.title')} />

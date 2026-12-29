@@ -29,8 +29,8 @@ export type { NewRoleRequest, RoleRequestRecord, RoleRequestStatus } from '../do
 export { OpsError } from '../domain/settings.ts';
 export type { OpsErrorCode } from '../domain/settings.ts';
 export type { SetAlertLinesInput, SetApprovalRequiredInput } from '../application/settings.ts';
-export { alertLinesSchema, DEFAULT_ALERT_LINES } from '../domain/settings.ts';
-export type { AlertLines } from '../domain/settings.ts';
+export { alertLinesSchema } from '../domain/settings.ts';
+export type { AlertLineChanges, AlertLines } from '../domain/settings.ts';
 export { ApprovalError } from '../domain/approvals.ts';
 export type { ApprovalErrorCode, ApprovalRequest } from '../domain/approvals.ts';
 export type { AgreeInput, AskInput, RefuseInput, WithdrawInput } from '../application/approvals.ts';
@@ -128,7 +128,7 @@ export interface OpsSettingsContract {
   /** The scoring quality alert lines (AIV-P5-024); the defaults until an operator changes them. */
   alertLines(): Promise<AlertLines>;
   /**
-   * Stores new alert lines with the operator's reason, audited last in the platform log (`ops.alert_lines_changed`,
+   * Stores the changed alert lines with the operator's reason, audited last in the platform log (`ops.alert_lines_changed`,
    * before and after) in the same transaction. Changes no score, rubric or ranking. Throws `OpsError`
    * (`reason_required`, `unchanged`) or a `ZodError` for a line out of range.
    */

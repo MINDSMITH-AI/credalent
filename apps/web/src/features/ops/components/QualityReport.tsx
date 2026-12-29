@@ -30,6 +30,8 @@ import { useReleaseDay } from './ModelChangeLog.tsx';
 // - the model change log is its own card below (AIV-P5-073);
 // - an "AI quality signals" section (three tiles and "By prompt version"), which the artboard does not draw
 //   (AIV-P1-127); a figure from under 5 signals, views or decisions reads "Too few to show";
+// - a "Ranking this month" heading above the four tiles, and under "Alert lines" a "Change alert lines" button and a
+//   line saying the dispute line is not checked, none of which the artboard draws;
 // - the lead under the first heading and the "By workspace" intro say what is counted; the artboard's mention fairness.
 
 type Props = {
@@ -316,7 +318,12 @@ const workspaceCells: (Omit<DataTableColumn<Row>, 'header' | 'basis'> & { id: Wo
     cell: (row) => row.ranking && <RateCell rate={row.ranking.overridden} />,
   },
   { id: 'disputes', nowrap: true, cell: () => <DisputesCell /> },
-  { id: 'change', nowrap: true, cell: (row) => row.ranking && <ChangeCell change={row.ranking.change} /> },
+  {
+    id: 'change',
+    observed: true,
+    nowrap: true,
+    cell: (row) => row.ranking && <ChangeCell change={row.ranking.change} />,
+  },
   { id: 'status', nowrap: true, cell: (row) => row.ranking && <StatusCell status={row.ranking.status} /> },
 ];
 

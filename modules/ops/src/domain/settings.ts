@@ -18,6 +18,8 @@ export const alertLinesSchema = z.strictObject({
   disputesMax: z.int().min(0).max(1000),
 });
 export type AlertLines = z.infer<typeof alertLinesSchema>;
+/** Some of the lines, as a parsed partial input gives them. */
+export type AlertLineChanges = { [K in keyof AlertLines]?: AlertLines[K] | undefined };
 export const DEFAULT_ALERT_LINES: AlertLines = { agreementMin: 70, overridesMax: 25, disputesMax: 2 };
 
 const MESSAGES = {
