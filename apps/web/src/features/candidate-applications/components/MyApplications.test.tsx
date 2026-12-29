@@ -2,6 +2,7 @@
 import type { MyApplication } from '@credalent/candidate-accounts';
 import { intlConfig } from '@credalent/i18n';
 import { IntlProvider } from '@credalent/i18n/react';
+import { doublePresses, tap } from '@credalent/ui/testing';
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { useState } from 'react';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
@@ -191,4 +192,40 @@ describe('Withdraw an application (AIV-P3-014)', () => {
     fireEvent.click(screen.getByRole('button', { name: /^Withdraw application/ }));
     expect(screen.getByRole('alert').textContent).toBe('Your application could not be withdrawn. Try again.');
   });
+});
+
+// AIV-P1-768: at 390 px the confirm button can sit where the button that opened the dialog was.
+const confirm = () => within(screen.getByRole('dialog')).getByRole('button', { name: 'Withdraw' });
+
+// SAFETY: mutation check: `onePress` taken off "Withdraw" -> both cases failed
+it.each(doublePresses)('a %s on "Withdraw application" opens the dialog and applies nothing', async (_, gesture) => {
+  onConfirm.mockClear();
+  show([bank]);
+  await gesture(
+    screen.getByRole('button', { name: 'Withdraw application: Senior Software Engineer, Banking' }),
+    confirm,
+  );
+  expect(screen.getByRole('dialog')).toBeTruthy();
+  expect(onConfirm).not.toHaveBeenCalled();
+  // A later, separate press.
+  await tap(confirm(), 'mouse');
+  expect(onConfirm).toHaveBeenCalledOnce();
+});
+
+const cancel = () => within(screen.getByRole('dialog')).getByRole('button', { name: 'Cancel' });
+
+// Withdraw's opener is wide enough to sit under "Cancel" too.
+// SAFETY: mutation check: `onePress` taken off "Cancel" -> both cases failed
+it.each(doublePresses)('a %s landing on "Cancel" leaves the dialog open', async (_, gesture) => {
+  onConfirm.mockClear();
+  show([bank]);
+  await gesture(
+    screen.getByRole('button', { name: 'Withdraw application: Senior Software Engineer, Banking' }),
+    cancel,
+  );
+  expect(screen.getByRole('dialog')).toBeTruthy();
+  // A later, separate press.
+  await tap(cancel(), 'mouse');
+  expect(screen.queryByRole('dialog')).toBeNull();
+  expect(onConfirm).not.toHaveBeenCalled();
 });
