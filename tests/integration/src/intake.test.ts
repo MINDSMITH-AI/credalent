@@ -131,6 +131,7 @@ describe('Migrations', () => {
       { name: 'inbox', owner: 'aivera_migrator', rls: true, forced: true },
       { name: 'job_invitations', owner: 'aivera_migrator', rls: true, forced: true },
       { name: 'outbox', owner: 'aivera_migrator', rls: true, forced: true },
+      { name: 'outlook_connections', owner: 'aivera_migrator', rls: true, forced: true },
       { name: 'practical_facts', owner: 'aivera_migrator', rls: true, forced: true },
       { name: 'sheet_imports', owner: 'aivera_migrator', rls: true, forced: true },
       { name: 'upload_links', owner: 'aivera_migrator', rls: true, forced: true },

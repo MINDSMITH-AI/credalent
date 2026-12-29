@@ -667,6 +667,9 @@ async function seed(
         status, sha256, file_type, size_bytes, received_at)
       values (${crypto.randomUUID()}, ${workspaceId}, ${job.id}, 'api', ${crypto.randomUUID()}, 'filed', 'x', 'pdf', 1,
         now())`);
+    // A member's Outlook connection (intake.outlook_connections, AIV-P2-173), as stored.
+    await ctx.tx.execute(sql`insert into intake.outlook_connections (workspace_id, user_id, sealed_refresh_token,
+      connected_at) values (${workspaceId}, ${ctx.userId}, 'v1.sealed', now())`);
     // An invitation to a job (intake.job_invitations, AIV-P2-023), as the module stores it.
     await ctx.tx.execute(sql`insert into intake.job_invitations (id, workspace_id, person_id, job_id, token_hash,
       created_by, created_at, expires_at) values (gen_random_uuid(), ${workspaceId}, ${personId}, ${job.id},
