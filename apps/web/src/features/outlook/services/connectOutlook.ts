@@ -11,7 +11,8 @@ import { env } from '@/server/env';
 import { getOutlook, OUTLOOK_COOKIE } from '@/server/outlook';
 import { workspaceAction } from '@/server/workspace';
 
-const start = workspaceAction('candidate.create', (ctx) => getOutlook().startOutlookConnect(ctx), {
+// The action intake's own check asks (a recruiter in a group is refused `candidate.create` with no job).
+const start = workspaceAction('application.triage', (ctx) => getOutlook().startOutlookConnect(ctx), {
   input: z.undefined(),
   resource: async () => JOBS_IN_REACH,
 });

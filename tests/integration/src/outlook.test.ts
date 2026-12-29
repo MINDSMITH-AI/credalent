@@ -229,6 +229,19 @@ describe("Scenario: A connection is its owner's", () => {
     expect(await rows()).toHaveLength(1);
   });
 
+  it('a recruiter in a group connects their own mailbox', async () => {
+    const NADIA = '0190d4a2-0000-7000-8000-00000000ba5e';
+    await withWorkspace(app, w2, (tx) =>
+      tx.execute(sql`insert into workspaces.member (workspace_id, user_id, role, status)
+        values (${w2}, ${NADIA}, 'recruiter', 'active')`),
+    );
+    await workspaces.withWorkspace({ userId: LAYLA, secondFactor: true }, w2, (ctx) =>
+      workspaces.createGroup(ctx, { name: 'Falcon Pay desk', leaderUserId: NADIA }),
+    );
+    expect(await connect(NADIA, w2)).toBe('connected');
+    await as(NADIA, w2, (ctx) => outlook.disconnectOutlook(ctx));
+  });
+
   it('a hiring owner connects and reads nothing', async () => {
     await expect(as(HANA, w1, (ctx) => outlook.startOutlookConnect(ctx))).rejects.toThrow(ForbiddenError);
     await expect(as(HANA, w1, (ctx) => outlook.getOutlookStatus(ctx))).rejects.toThrow(ForbiddenError);

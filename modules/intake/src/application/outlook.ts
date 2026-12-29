@@ -52,7 +52,10 @@ export type OutlookConnectionPorts = {
 export function outlookConnectionUseCases(ports: OutlookConnectionPorts) {
   const { connectionsFor, microsoft, audit, now } = ports;
   // SAFETY: admins and recruiters only, each for their own mailbox: every command below acts on `ctx.userId`.
-  const connecting = (ctx: WorkspaceContext) => ports.authorize(ctx, 'candidate.create', JOBS_IN_REACH);
+  // A job action asked over the jobs in reach: `candidate.create` refuses a recruiter in a group outright (it is candidate
+  // data, ADR-029 point 11), and connecting their own mailbox reads nobody's.
+  // SAFETY: mutation check: asked `candidate.create` here -> outlook.test.ts "in a group" failed
+  const connecting = (ctx: WorkspaceContext) => ports.authorize(ctx, 'application.triage', JOBS_IN_REACH);
   // The same people by a read action, so they see and can end their connection while the workspace takes no new work.
   const own = (ctx: WorkspaceContext) => ports.authorize(ctx, 'file.download', JOBS_IN_REACH);
 
