@@ -40,6 +40,24 @@ export function settingsStore(tx: Tx, audit: Pick<AuditContract, 'recordPlatform
       // No row means migration 0001 did not run: fail rather than audit a change that did not happen.
       if (changed.length === 0) throw new Error('ops.platform_setting has no row');
     },
+    async alertLines(options) {
+      const query = tx
+        .select({
+          agreementMin: platformSetting.agreementMin,
+          overridesMax: platformSetting.overridesMax,
+          disputesMax: platformSetting.disputesMax,
+        })
+        .from(platformSetting);
+      const [row] = await (options?.lock ? query.for('update') : query);
+      return row ?? null;
+    },
+    async setAlertLines(lines, operatorId) {
+      const changed = await tx
+        .update(platformSetting)
+        .set({ ...lines, updatedBy: operatorId, updatedAt: sql`now()` })
+        .returning({ id: platformSetting.id });
+      if (changed.length === 0) throw new Error('ops.platform_setting has no row');
+    },
     recordPlatform: (entry) => audit.recordPlatform(entry, tx),
   };
 }

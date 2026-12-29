@@ -1,6 +1,6 @@
 import { createHmac, hkdfSync, timingSafeEqual } from 'node:crypto';
 import type { Tx } from '@credalent/db/client';
-import { and, asc, eq, sql } from 'drizzle-orm';
+import { and, asc, eq, gte, sql } from 'drizzle-orm';
 import type { CalibrationStore, DraftSeal } from '../application/calibration.ts';
 import { calibration, calibrationView } from './schema.ts';
 
@@ -10,6 +10,13 @@ const columns = {
   rubricVersionId: calibration.rubricVersionId,
   candidateIds: calibration.candidateIds,
 };
+
+/** One workspace's calibration views recorded at or after `since`: the view and its time only (AIV-P5-024). */
+export const calibrationViewsSince = (tx: Tx, workspaceId: string, since: Date) =>
+  tx
+    .select({ view: calibrationView.view, recordedAt: calibrationView.recordedAt })
+    .from(calibrationView)
+    .where(and(eq(calibrationView.workspaceId, workspaceId), gte(calibrationView.recordedAt, since)));
 
 /** The calibration store over a workspace-scoped transaction: the `workspace_id` filter, then row-level security (ADR-005). */
 export function calibrationStore(tx: Tx): CalibrationStore {

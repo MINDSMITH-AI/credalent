@@ -7,14 +7,19 @@ import QualityPage from './page.tsx';
 const operator = vi.fn<() => Promise<{ userId: string; role: string }>>();
 const qualityReads = vi.fn(async () => []);
 const evalSummary = vi.fn(() => ({}));
+const alertLines = vi.fn(async () => ({ agreementMin: 70, overridesMax: 25, disputesMax: 2 }));
 const listModelChanges = vi.fn<() => Promise<object[]>>(async () => []);
 
 vi.mock('@/server/operator', () => ({
   platformOperator: () => operator(),
   qualityReads: () => qualityReads(),
+  alertLines: () => alertLines(),
   listModelChanges: () => listModelChanges(),
 }));
-vi.mock('@credalent/ai', () => ({ RELEASED_TEMPLATE_VERSIONS: ['jobs.detectDomain@3'] }));
+vi.mock('@credalent/ai', () => ({
+  MAP_TO_COMPETENCY_VERSION: 'evidence.mapToCompetency@8',
+  RELEASED_TEMPLATE_VERSIONS: ['jobs.detectDomain@3'],
+}));
 vi.mock('@credalent/ai/eval-summary', () => ({ evalSummary: () => evalSummary() }));
 
 beforeEach(() => {

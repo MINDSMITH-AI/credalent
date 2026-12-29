@@ -4402,6 +4402,47 @@
       "observed": "Observed",
       "notAvailable": "Not yet available",
       "tooFew": "Too few to show",
+      "ranking": {
+        "title": "Ranking this month",
+        "lead": "These numbers are watched for every workspace. They never change a score.",
+        "agreement": "Calibration agreement",
+        "agreementDetail": "“Agree” out of all calibration views",
+        "overridden": "Ranking overridden",
+        "overriddenDetail": "decisions that advanced a lower-ranked candidate, each with a recorded reason",
+        "disputes": "Authorship disputes",
+        "disputesDetail": "there is no dispute flow yet",
+        "model": "Scoring model",
+        "modelValue": "Version {version}",
+        "released": "{prompt} · released {date}",
+        "releaseUnknown": "{prompt} · release date not in the change log"
+      },
+      "chart": {
+        "title": "Agreement over six months",
+        "intro": "Share of calibration views that say “Agree”, all workspaces together. The last month is this month so far.",
+        "label": "Calibration agreement by month: {months}.",
+        "entry": "{month} {value}"
+      },
+      "lines": {
+        "title": "Alert lines",
+        "intro": "A workspace is flagged for a person to look at when its agreement or override line is crossed.",
+        "agreement": "Agreement below",
+        "overrides": "Overrides above",
+        "disputes": "Authorship disputes in a month",
+        "disputesValue": "More than {count, number}",
+        "disputesUnchecked": "The dispute line is not checked yet: there is no dispute flow.",
+        "change": "Change alert lines",
+        "confirmTitle": "Change the alert lines",
+        "body": "This changes which workspaces are flagged here. It changes no score, scoring guide or ranking.",
+        "agreementField": "Agreement below (%)",
+        "overridesField": "Overrides above (%)",
+        "disputesField": "Disputes in a month, more than",
+        "preview": "{line}: {before} → {after}",
+        "noChange": "Nothing changes yet.",
+        "range": "Use a whole number from 0 to {max, number}.",
+        "hint": "At least 10 characters. Do not name a person. Kept in the audit log.",
+        "pending": "Saving…",
+        "done": "Alert lines saved."
+      },
       "eval": {
         "title": "AI eval set",
         "intro": "Synthetic cases only. Recorded answers are scored by every change to the code. A live run asks the model and is started by hand.",
@@ -4487,16 +4528,30 @@
       },
       "workspaces": {
         "title": "By workspace",
-        "intro": "A workspace with fewer than 5 signals shows no numbers, so no single recruiter can be singled out.",
-        "caption": "AI quality signals by workspace",
+        "intro": "Agreement and overrides are for this month. A figure from fewer than 5 views, decisions or signals is not shown.",
+        "caption": "Scoring quality by workspace",
         "empty": "No workspaces yet.",
         "columns": {
           "workspace": "Workspace",
           "signals": "Signals",
           "helpful": "Helpful",
           "corrected": "Corrected",
-          "confirming": "Interviews confirming"
-        }
+          "confirming": "Interviews confirming",
+          "agreement": "Agreement",
+          "overridden": "Overridden",
+          "disputes": "Disputes",
+          "change": "Since last month",
+          "status": "Status",
+          "details": "Details"
+        },
+        "normal": "Normal",
+        "below": "Below the alert line",
+        "up": "Up {points, number}",
+        "down": "Down {points, number}",
+        "same": "No change",
+        "showDetails": "Show AI quality signals",
+        "hideDetails": "Hide AI quality signals",
+        "detailsOf": "{label} of {workspace}"
       },
       "reasonCount": "{reason}: {count}",
       "noReasons": "None",
@@ -4598,6 +4653,9 @@
         "dailyTokenBudget": "Daily AI budget",
         "status": "Status",
         "approvalRequired": "Approval required",
+        "agreementMin": "Agreement below (%)",
+        "overridesMax": "Overrides above (%)",
+        "disputesMax": "Disputes in a month, more than",
         "operatorRole": "Role",
         "operatorPaused": "Paused",
         "operatorLastDay": "Last day",
@@ -4696,7 +4754,8 @@
           "console_opened": "Console opened",
           "workspace_viewed": "Workspace opened",
           "workspace_people_viewed": "A company’s people opened",
-          "approval_mode_changed": "Approval mode changed"
+          "approval_mode_changed": "Approval mode changed",
+          "alert_lines_changed": "Scoring quality alert lines changed"
         },
         "member": {
           "sign_in_help_sent": "Sign-in help emailed to a workspace member"
