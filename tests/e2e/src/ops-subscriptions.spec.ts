@@ -44,7 +44,8 @@ test('J0: the operator starts a Team subscription for a workspace after a previe
   await expect(page.getByRole('heading', { level: 2, name: 'Preview: what happens when you confirm' })).toBeVisible();
   await expect(page.getByRole('heading', { level: 3, name: 'First invoice' })).toBeVisible();
   await expect(page.getByText(`${plan}, monthly, 10 members`)).toBeVisible();
-  await expect(page.getByText('AED 1,450', { exact: true })).toBeVisible();
+  // The plan's own line, and the total before VAT.
+  await expect(page.getByText('AED 1,450', { exact: true })).toHaveCount(2);
   // From the workspace's billing country, the UAE until its details name another (AIV-P5-074).
   await expect(page.getByText('United Arab Emirates', { exact: true })).toBeVisible();
   await expect(page.getByText('VAT at 5%')).toBeVisible();
