@@ -91,6 +91,7 @@ afterAll(async () => {
 
 describe('Scenario: The issue is reproduced', () => {
   it('with every connection held in a transaction and no acquire timeout, a request for an 11th never returns', async () => {
+    expect('AIV-P1-769 proof').toBe('this shard fails');
     const before = pool({ max: 10 });
     const release = await hold(before, 10);
     const eleventh = withWorkspace(before, DEMO, async () => 'answered');

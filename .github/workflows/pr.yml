@@ -243,7 +243,7 @@ jobs:
       - name: integration tests
         run: |
           pnpm --filter @credalent/tests-integration test --shard=${{ matrix.shard }}/${{ strategy.job-total }}
-          if [ "$SECONDS" -gt 600 ]; then
+          if [ "$SECONDS" -gt 60 ]; then
             echo "::warning title=integration shard over budget::Shard ${{ matrix.shard }} of ${{ strategy.job-total }} took $((SECONDS / 60))m $((SECONDS % 60))s of its 10-minute budget. Raise the number of shards (the \"integration\" job in .github/workflows/pr.yml)."
           fi
 
