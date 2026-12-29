@@ -3210,8 +3210,8 @@ export async function getBillingDetails(workspaceId: string): Promise<{
   const key = details?.countryKey ?? 'ae';
   const now = master.countries.find((c) => c.countryKey === key && c.status === 'active');
   const countries = new Map(
-    // A country retired since stays on the form of the customer that has it.
-    master.countries.filter((c) => c.status !== 'retired' || c.countryKey === key).map((c) => [c.countryKey, c.label]),
+    // Only where a rate applies today; the customer's own country stays on its form whatever became of it.
+    master.countries.filter((c) => c.status === 'active' || c.countryKey === key).map((c) => [c.countryKey, c.label]),
   );
   return {
     customer,

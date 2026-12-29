@@ -279,7 +279,7 @@ What a visitor sends with "Tell us the role you need" is emailed to the team inb
 Tax invoices to workspaces (AIV-P5-046 to AIV-P5-051, AIV-P5-053, AIV-P5-069, [ADR-032](../adr/ADR-032-workspace-tax-invoices.md)). Not found while `PILOT_MODE` is on.
 
 1. **Once:** fill in **Finance settings** (`/ops/billing/settings`): legal name, address, TRN, bank account and the email customers ask at. Nothing can be sent before. Real values are typed there only, never in the repository.
-2. **Per customer:** open the workspace and add its **Billing details**: who is billed, their country, their TRN or tax number and who gets the email. Only countries on the **Countries and VAT** list can be chosen.
+2. **Per customer:** open the workspace and add its **Billing details**: who is billed, their country, their TRN or tax number and who gets the email. Only countries on the **Countries and VAT** list whose first rate has started can be chosen.
 3. **Each month** the worker makes a draft when a month of the subscription starts. A month that was missed is not caught up: use **Create an invoice** and type its lines.
 4. **Check the draft and send it.** It gets its number then. **Undo** works for 30 seconds. After that, correct it with a **credit note**.
 5. **When the money arrives,** use **Mark as paid** with the day and the bank's reference. It cannot be undone.

@@ -2625,7 +2625,7 @@
         "other": "That did not go through. Try again.",
         "undo_open": "This can still be undone. Undo the send, or wait 30 seconds.",
         "name_unprintable": "The plan or an add-on on this invoice was named with a character the PDF cannot print, such as an Arabic letter, so it cannot be sent. Ask an engineer to correct the name.",
-        "country_unknown": "That country is not in Countries and VAT, or was retired. Add it there first.",
+        "country_unknown": "That country is not in Countries and VAT, was retired, or its first rate has not started.",
         "reverse_charge_wording": "A reverse charge invoice cannot be sent yet: the tax adviser has not given its wording. It stays a draft. If the customer’s country has changed, press Send to work out the VAT again."
       },
       "settings": {
@@ -5170,6 +5170,7 @@
         "rateKeeps": "Invoices dated before {date, date, fullDate} keep {before}.",
         "rateStays": "Version {version} stays in the list.",
         "retireNone": "No new subscription or invoice can use {country}.",
+        "retireDrops": "{rate} from {date, date, fullDate} is dropped too: it never starts.",
         "retireKeeps": "Invoices already sent stay as they are.",
         "audit": "It is saved in the audit log with your name.",
         "back": "Back",
