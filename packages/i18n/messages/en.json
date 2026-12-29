@@ -11914,6 +11914,7 @@
     },
     "panel": {
       "progress": "{submitted} of {of} scorecards in",
+      "itemFor": "{interviewer}: {action}",
       "add": "Add interviewer",
       "addFor": "Add interviewer to the round with {name}",
       "withdraw": "Not taking part",
@@ -12289,7 +12290,6 @@
         "joinOn": "Join on {tool}",
         "fill": "Fill in scorecard",
         "guide": "Interview guide",
-        "more": "More actions",
         "invite": "Send invitation",
         "inviteFor": "Send invitation to {name}",
         "newWindow": "(opens in a new window)",
@@ -14235,12 +14235,7 @@
     "useVariant": "Use this variant",
     "makeAnother": "Make another",
     "useOriginal": "Use the original",
-    "short": {
-      "saveToLibrary": "Library",
-      "makeVariant": "Variant",
-      "makeAnother": "Another",
-      "useOriginal": "Original"
-    },
+    "moreActions": "More actions",
     "variantNote": "Same competency, AI-use policy and suggested time.",
     "aiAllowedNote": "AI use allowed for this task. Using it is not a mark against the candidate.",
     "trailTitle": "AI helper · {count, plural, =0 {no prompts yet} one {# prompt} other {# prompts}}",

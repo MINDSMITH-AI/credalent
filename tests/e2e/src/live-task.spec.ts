@@ -313,7 +313,8 @@ test('Scenario: A variant is previewed before it is revealed', async ({ page, co
   await hydrated(button);
   await button.click();
   const card = panel.getByRole('region', { name: 'What the candidate will see' });
-  await card.getByRole('button', { name: 'Make a variant for this candidate' }).click();
+  await card.getByRole('button', { name: 'More actions' }).click();
+  await card.getByRole('menuitem', { name: 'Make a variant for this candidate' }).click();
   const original = card.getByRole('region', { name: 'Original' });
   const variant = card.getByRole('region', { name: 'Variant for this candidate' });
   await expect(original).toContainText(SCENARIO);
