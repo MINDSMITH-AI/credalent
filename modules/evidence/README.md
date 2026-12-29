@@ -68,3 +68,7 @@ Evidence rows carry no job and no row-level security narrows them by person, so 
 ## Asking by skill (AIV-P1-564, AIV-P2-119)
 
 A request item may carry `skills`: the required skills it asks to be shown, in the approved rubric's words (the required level's description, else the competency's "Evidence expected"). `createDraftRequests` drafts one confirmed preview's requests, one per candidate, and sends nothing. A skill already sent to a candidate (`listSkillAsks`: requested, submitted or declined) is never drafted again. A draft also asks about every uncovered mandatory competency, open claims or not.
+
+## Work counts for the console (AIV-P5-023)
+
+`createEvidenceBacklog(db).countsFor(workspaceId, window)` in the composition returns one workspace's waiting, finished and failed CV reads and evidence checks and the reminders due today, as numbers only, for the operator console's System health (ADR-012).

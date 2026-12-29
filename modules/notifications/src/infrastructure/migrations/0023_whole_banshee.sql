@@ -1,0 +1,1 @@
+CREATE INDEX "message_unsent_idx" ON "notifications"."message" USING btree ("workspace_id") WHERE "notifications"."message"."status" in ('queued', 'sending');

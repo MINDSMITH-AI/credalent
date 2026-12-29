@@ -451,6 +451,7 @@ describe('architecture boundaries (ADR-002, AGENTS.md 1.8 and 9)', () => {
   // SAFETY: mutation check: removed the OPERATOR_NEVER check -> this test failed (server/operator.ts missing)
   // SAFETY: mutation check: DELETION_QUEUE_IMPORT matched any named import holding createDeletionQueue -> this test failed (the createCandidates line missing)
   // SAFETY: mutation check: imported @credalent/candidates/composition in server/operator.ts -> 'the repository has no violations' failed
+  // SAFETY: mutation check: AIV-P5-023: BACKLOG_COUNTS_IMPORT matched any named import holding createEvidenceBacklog -> this test failed (the createEvidence line missing)
   it('console code importing a candidate-bearing module, a composition root, the pool or app server code other than operator.ts is reported', () => {
     expect(
       findViolations(fixture('ops-reads'))
@@ -465,6 +466,8 @@ describe('architecture boundaries (ADR-002, AGENTS.md 1.8 and 9)', () => {
       'apps/web/src/server/operator.ts @credalent/candidates',
       // AIV-P1-404: only the deletion queue's named import passes; the one with createCandidates beside it does not.
       'apps/web/src/server/operator.ts @credalent/candidates/composition',
+      // AIV-P5-023: the work counts' named import passes; the one with createEvidence beside it does not.
+      'apps/web/src/server/operator.ts @credalent/evidence/composition',
       'apps/web/src/server/opsReads.ts @credalent/db/client',
       'apps/web/src/server/opsReads.ts @credalent/workspaces/composition',
     ]);

@@ -732,6 +732,7 @@ describe('each operator role reaches only its own part of the console', () => {
     ['closePrivacyRequest', 'privacy.handle', () => m.closePrivacyRequest({ requestId: DEMO, reason: 'x' })],
     ['parkedEvents', 'events.requeue', () => m.parkedEvents()],
     ['requeueParkedEvent', 'events.requeue', () => m.requeueParkedEvent(any)],
+    ['healthReads', 'events.requeue', () => m.healthReads()],
     ['qualityReads', 'quality.view', () => m.qualityReads()],
     ['catalogueDraftEval', 'quality.view', () => m.catalogueDraftEval()],
     ['catalogueEvalRuns', 'quality.view', () => m.catalogueEvalRuns()],

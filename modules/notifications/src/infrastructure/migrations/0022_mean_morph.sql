@@ -1,0 +1,1 @@
+CREATE INDEX "message_workspace_created_idx" ON "notifications"."message" USING btree ("workspace_id","created_at");
