@@ -1,7 +1,7 @@
 'use client';
 
 import { useTranslations } from '@credalent/i18n/react';
-import { Button, Dialog, DialogFooter } from '@credalent/ui';
+import { Button, Dialog, DialogFooter, onePress } from '@credalent/ui';
 import type { RemoveView } from '../domain/policy.ts';
 
 /** "Remove X?": a destructive action asks a second time (DESIGN.md Forms); a rule that refuses it says why. */
@@ -25,7 +25,7 @@ export function RemoveDialog({ view }: { view: RemoveView }) {
           </p>
         )}
         <Button onClick={onCancel}>{t('cancel')}</Button>
-        <Button variant="destructive" disabled={pending} onClick={() => void view.onConfirm()}>
+        <Button variant="destructive" disabled={pending} {...onePress(() => void view.onConfirm())}>
           {pending ? t('removing') : t('confirm')}
         </Button>
       </DialogFooter>
