@@ -13,7 +13,7 @@ import { companyPeopleUseCases } from './application/companyPeople.ts';
 import { confirmationsUseCases } from './application/confirmations.ts';
 import { directoryUseCases } from './application/directory.ts';
 import { groupsUseCases } from './application/groups.ts';
-import { handOverUseCases } from './application/handOver.ts';
+import { handOverUseCases, tellingHandOver, type HandOverHooks } from './application/handOver.ts';
 import { ownerChangeUseCases } from './application/ownerChange.ts';
 import { settingsUseCases } from './application/settings.ts';
 import { operatorCreateUseCases } from './application/operatorCreate.ts';
@@ -83,6 +83,7 @@ const newId = () => uuidv7();
  * `jobOpen` (AIV-P1-517): the jobs contract's `assertJobOpen` over `getJob`, which "Copy the link again" on a job's
  * hiring-owner invitation calls; the app passes it, as this module cannot read jobs. `visibleJobs` (AIV-P2-215):
  * the jobs the caller can see, asked for a recruiter in a group (a job's invitations, and the clients they list).
+ * `handOver` (AIV-P2-233): the bell's half of a hand-over's request; a root that passes none tells nobody.
  */
 export function createWorkspaces(
   db: Db,
@@ -90,10 +91,11 @@ export function createWorkspaces(
   now: () => Date = () => new Date(),
   jobOpen?: InvitationPorts<Tx>['jobOpen'],
   visibleJobs?: InvitationPorts<Tx>['visibleJobs'],
+  handOver: HandOverHooks = {},
 ): WorkspacesContract {
+  const storeFor = (tx: Tx) => tellingHandOver(workspaceStore(tx, audit), tx, handOver);
   const inWorkspace: ContextPorts<Tx>['inWorkspace'] = (workspaceId, work) =>
-    withWorkspace(db, workspaceId, (tx) => work(workspaceStore(tx, audit), tx));
-  const storeFor = (tx: Tx) => workspaceStore(tx, audit);
+    withWorkspace(db, workspaceId, (tx) => work(storeFor(tx), tx));
   // Read in the request's own transaction, so a revoked grant stops working on the next request.
   const grants: JobGrants<Tx> = {
     covers: async (ctx, resource) =>
@@ -248,8 +250,10 @@ export function createOwnerChangeSweep(config: {
   audit: AuditContract;
   workspaceIds(): Promise<string[]>;
   now?: () => Date;
+  /** The applied change ends the old owner's open request: its bell row closes with it (AIV-P2-233). */
+  handOver?: HandOverHooks;
 }) {
-  const workspaces = createWorkspaces(config.db, config.audit, config.now);
+  const workspaces = createWorkspaces(config.db, config.audit, config.now, undefined, undefined, config.handOver);
   return async () => {
     const swept: { applied: number; cancelled: number; failed: number; errorType?: string } = {
       applied: 0,

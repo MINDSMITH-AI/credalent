@@ -12,6 +12,8 @@ import {
   type WorkspaceContext,
   type WorkspacesContract,
 } from '@credalent/workspaces';
+import type { NotificationFeed } from '@credalent/notifications';
+import { createNotificationFeed, handOverBell, pathOf } from '@credalent/notifications/composition';
 import { createWorkspaces } from '@credalent/workspaces/composition';
 import { sql } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -27,6 +29,7 @@ let container: StartedPostgreSqlContainer;
 let admin: Db;
 let app: Db;
 let workspaces: WorkspacesContract;
+let feed: NotificationFeed;
 let now = new Date('2026-12-01T10:00:00Z');
 
 const urlFor = (role: string) =>
@@ -42,7 +45,18 @@ beforeAll(async () => {
     app,
     createAudit(app, () => now),
     () => now,
+    undefined,
+    undefined,
+    handOverBell(() => now),
   );
+  // A hand-over's row names no job, proof, guide or interview, so the bell asks none of these.
+  feed = createNotificationFeed({
+    workspaces,
+    jobs: {} as never,
+    evidence: {} as never,
+    interviews: {} as never,
+    now: () => now,
+  });
 });
 
 afterAll(async () => {
@@ -709,5 +723,158 @@ describe('Scenario: What counts, and only the workspace’s own people count', (
     await ask(id);
     await accept(id);
     expect(await used(id)).toBe(4);
+  });
+});
+
+const waitingFor = (workspaceId: string, userId = YARA) => as(userId, workspaceId, (ctx) => feed.count(ctx));
+const lastAudit = async (workspaceId: string) =>
+  (
+    await admin.execute<{ action: string }>(
+      sql`select action from audit.entry where workspace_id = ${workspaceId} order by seq desc limit 1`,
+    )
+  )[0]?.action;
+
+// AIV-P2-233: the asked admin hears of the request in the bell, and of nothing once there is nothing left to answer.
+describe('Feature: Tell the asked Admin that the Owner wants to hand over the workspace', () => {
+  type Told = { user_id: string; kind: string; group_key: string; ref_id: string; job_id: null; candidate_id: null };
+  /** Every stored notification of the workspace, oldest first, as the database holds it. */
+  const told = async (workspaceId: string) =>
+    [
+      ...(await admin.execute<Told & { seen: boolean; closed: boolean }>(
+        sql`select user_id, kind, group_key, ref_id, job_id, candidate_id, seen_at is not null as seen,
+          closed_at is not null as closed
+          from notifications.notification where workspace_id = ${workspaceId} order by id`,
+      )),
+    ].map((row) => ({ ...row }));
+  it('Scenario: The asked Admin is told, by ids only, and opening it changes no role', async () => {
+    const id = await company('Bell told');
+    expect(await waitingFor(id)).toBe(0);
+    await ask(id);
+    expect(await waitingFor(id)).toBe(1);
+    // Scenario: No personal data. The row holds the member, the workspace and nothing else.
+    expect(await told(id)).toEqual([
+      {
+        user_id: YARA,
+        kind: 'needs_you',
+        group_key: `owner_hand_over:${id}`,
+        ref_id: id,
+        job_id: null,
+        candidate_id: null,
+        seen: false,
+        closed: false,
+      },
+    ]);
+    // The notification is stored before the audit entry, which stays the transaction's last (AGENTS.md 3.6).
+    expect(await lastAudit(id)).toBe('owner.hand_over_asked');
+    const [row] = (await as(YARA, id, (ctx) => feed.list(ctx))).rows;
+    expect(row).toMatchObject({ subject: 'owner_hand_over', seenAt: null });
+    expect(row && pathOf(row)).toBe('/app/settings/members/roles');
+    await as(YARA, id, (ctx) => feed.markSeen(ctx, row?.id ?? ''));
+    expect(await roles(id)).toEqual(START);
+    expect(await request(id)).toMatchObject({ status: 'asked', to_user_id: YARA });
+    expect((await view(id, YARA)).canAccept).toBe(true);
+  });
+
+  // SAFETY: mutation check: `asked` told every active admin, not `toUserId` alone -> this test failed (Omar had a row)
+  it('Scenario: Nobody else is told, here or in another workspace', async () => {
+    const [id, other] = [await company('Bell nobody else'), await company('Bell another workspace')];
+    await addMember(id, HUDA, 'hiring_owner');
+    await addMember(id, LINA, 'interviewer');
+    await ask(id);
+    expect((await told(id)).map((row) => row.user_id)).toEqual([YARA]);
+    for (const userId of [AYESHA, OMAR, RANA, HUDA, LINA]) expect(await waitingFor(id, userId), userId).toBe(0);
+    // The same people are members of the other workspace: nothing is stored there and Yara's bell there is empty.
+    expect(await told(other)).toEqual([]);
+    expect(await waitingFor(other)).toBe(0);
+  });
+
+  // SAFETY: mutation check: removed `hooks.closed` from the store's `writeHandOver` -> the accepted, asked-instead,
+  // demoted, paused and removed rows failed (the row stayed open and Yara's bell still counted it)
+  // SAFETY: mutation check: removed `hooks.closed` from the store's `deleteHandOver` -> the declined and taken-back rows
+  // failed, and company-owner-change's "the old owner's open hand-over request ends with the change"
+  // SAFETY: mutation check: told the admin on every write, not only an `asked` one -> the accepted, demoted, paused and
+  // removed rows failed (a new row opened as the old one closed)
+  it.each<[string, string, (id: string) => Promise<unknown>]>([
+    ['Yara chooses "Become the owner"', 'owner.handed_over', (id) => accept(id)],
+    [
+      'Yara chooses "No, stay an admin"',
+      'owner.hand_over_ended',
+      (id) => as(YARA, id, (ctx) => workspaces.endHandOver(ctx)),
+    ],
+    [
+      'the owner chooses "Take the request back"',
+      'owner.hand_over_ended',
+      (id) => as(AYESHA, id, (ctx) => workspaces.endHandOver(ctx)),
+    ],
+    ['the owner asks Omar instead', 'owner.hand_over_asked', (id) => ask(id, OMAR)],
+    [
+      'another admin makes Yara a recruiter',
+      'member.role_changed',
+      (id) => workspaces.changeRole({ workspaceId: id, actorUserId: OMAR, targetUserId: YARA, role: 'recruiter' }),
+    ],
+    [
+      'another admin pauses Yara, who is resumed later',
+      'member.resumed',
+      async (id) => {
+        await as(OMAR, id, (ctx) => workspaces.pauseMember(ctx, YARA));
+        expect(await lastAudit(id)).toBe('member.paused');
+        expect((await told(id))[0]?.closed).toBe(true);
+        await as(OMAR, id, (ctx) => workspaces.resumeMember(ctx, YARA));
+      },
+    ],
+    ['another admin removes Yara', 'member.removed', (id) => as(OMAR, id, (ctx) => workspaces.removeMember(ctx, YARA))],
+  ])('Scenario Outline: the notification goes when %s', async (what, audited, happens) => {
+    const id = await company(`Bell goes: ${what}`);
+    await ask(id);
+    expect(await waitingFor(id)).toBe(1);
+    await happens(id);
+    expect((await told(id))[0]).toMatchObject({ user_id: YARA, closed: true });
+    // A removed member has no bell to count; everyone else's no longer counts it.
+    if (audited !== 'member.removed') expect(await waitingFor(id)).toBe(0);
+    // The close ran before the change's own audit entry.
+    expect(await lastAudit(id)).toBe(audited);
+    // Asking someone else tells them, and only them.
+    const open = (await told(id)).filter((row) => !row.closed).map((row) => row.user_id);
+    expect(open).toEqual(what.includes('Omar') ? [OMAR] : []);
+  });
+
+  it('Scenario: Asked again, she has exactly one open notification, unread', async () => {
+    const id = await company('Bell asked again');
+    await ask(id);
+    const [first] = (await as(YARA, id, (ctx) => feed.list(ctx))).rows;
+    await as(YARA, id, (ctx) => feed.markSeen(ctx, first?.id ?? ''));
+    await as(YARA, id, (ctx) => workspaces.endHandOver(ctx));
+    await ask(id);
+    // Pressed twice: the second ask replaces the first and its row.
+    await ask(id);
+    const open = (await told(id)).filter((row) => !row.closed);
+    expect(open).toMatchObject([{ user_id: YARA, seen: false }]);
+    expect(await waitingFor(id)).toBe(1);
+  });
+
+  it('Scenario: A refused or failed request tells nobody', async () => {
+    const id = await company('Bell refused');
+    for (const caller of [RANA, OMAR])
+      await expect(as(caller, id, (ctx) => workspaces.askHandOver(ctx, YARA))).rejects.toThrow(ForbiddenError);
+    // The owner asks a recruiter: refused under the lock, before anything is stored.
+    await expect(ask(id, RANA)).rejects.toThrow(ForbiddenError);
+    // The change is rolled back after the request and its notification were written.
+    await expect(
+      as(AYESHA, id, async (ctx) => {
+        await workspaces.askHandOver(ctx, YARA);
+        throw new Error('rolled back');
+      }),
+    ).rejects.toThrow('rolled back');
+    expect(await told(id)).toEqual([]);
+    expect(await request(id)).toBeNull();
+  });
+
+  it('Scenario: Her choices hold: "approvals" off in the app shows nothing new, and the card still asks her', async () => {
+    const id = await company('Bell choices');
+    await as(YARA, id, async (ctx) => feed.saveChoices(ctx, { ...(await feed.choices(ctx)), appOff: ['approvals'] }));
+    await ask(id);
+    expect(await waitingFor(id)).toBe(0);
+    expect((await as(YARA, id, (ctx) => feed.list(ctx))).rows).toEqual([]);
+    expect((await view(id, YARA)).canAccept).toBe(true);
   });
 });

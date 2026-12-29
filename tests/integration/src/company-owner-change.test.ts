@@ -10,6 +10,7 @@ import {
   type WorkspaceContext,
   type WorkspacesContract,
 } from '@credalent/workspaces';
+import { handOverBell } from '@credalent/notifications/composition';
 import { createOwnerChangeSweep, createWorkspaces } from '@credalent/workspaces/composition';
 import { sql } from 'drizzle-orm';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
@@ -43,6 +44,9 @@ beforeAll(async () => {
     app,
     createAudit(app, () => now),
     () => now,
+    undefined,
+    undefined,
+    handOverBell(() => now),
   );
 });
 
@@ -258,6 +262,12 @@ describe('Scenario: Change the owner', () => {
     expect(await job(id)).toBe('applied');
     expect([...(await admin.execute(sql`select 1 from workspaces.hand_over where workspace_id = ${id}`))]).toEqual([]);
     expect((await logs(id)).platform.at(-1)?.after).toMatchObject({ handOverEnded: true });
+    // Omar's bell row for the request goes with it (AIV-P2-233).
+    expect([
+      ...(await admin.execute(
+        sql`select user_id, closed_at is not null as closed from notifications.notification where workspace_id = ${id}`,
+      )),
+    ]).toEqual([{ user_id: OMAR, closed: true }]);
   });
 });
 

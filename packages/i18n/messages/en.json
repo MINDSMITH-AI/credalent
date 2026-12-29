@@ -8330,7 +8330,8 @@
         "support_reply": "Support replied to you",
         "operator_message": "A message from Credalent",
         "problem_fixed": "A problem you follow was fixed",
-        "support_access": "Credalent support asks to look at your workspace"
+        "support_access": "Credalent support asks to look at your workspace",
+        "owner_hand_over": "The owner asks you to become the owner of the workspace"
       }
     },
     "operatorInvitation": {
@@ -14847,6 +14848,11 @@
       "support_access": {
         "title": "Credalent support asks to look at your workspace",
         "line": "A person at Credalent asks for 24 hours, read-only. Only an admin can allow it.",
+        "action": "Answer"
+      },
+      "owner_hand_over": {
+        "title": "The owner asks you to become the owner",
+        "line": "Nothing changes until you answer. You can say yes or no.",
         "action": "Answer"
       }
     },

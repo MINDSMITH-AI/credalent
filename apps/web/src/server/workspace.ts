@@ -16,6 +16,7 @@ import {
   type WorkspacesContract,
 } from '@credalent/workspaces';
 import { annotateSpan, withSpan } from '@credalent/observability';
+import { handOverBell } from '@credalent/notifications/composition';
 import { createWorkspaces } from '@credalent/workspaces/composition';
 import { revalidatePath } from 'next/cache';
 import type { Route } from 'next';
@@ -45,6 +46,7 @@ export const getWorkspaces = (): WorkspacesContract =>
     clock,
     async (ctx, jobId) => assertJobOpen(await getJobs().getJob(ctx, jobId)),
     async (ctx) => (await getJobs().listJobs(ctx)).map((job) => ({ jobId: job.id, clientId: job.clientId })),
+    handOverBell(clock),
   ));
 
 // A second factor counts for admin actions for 12 hours after it was proven (AIV-P1-396), however long the session.
