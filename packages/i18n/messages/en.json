@@ -4228,6 +4228,7 @@
           "optional": "(optional)",
           "keyHelp": "Lower case letters, digits and underscores. Left empty, it is made from the name. Fixed once saved.",
           "keyFixed": "Fixed once saved",
+          "madeKeyTaken": "This name makes a key that is already in master data. Change the name or type another key.",
           "duplicateReason": "This looks like {name}. Say why it is a different family",
           "cancel": "Cancel",
           "add": "Add family"

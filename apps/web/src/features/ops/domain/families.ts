@@ -34,6 +34,8 @@ export type MoveForm = { jobTypeKey: string; family: string };
 export type FamiliesView = {
   model: FamiliesModel;
   form: FamilyForm | null;
+  /** The dialog's form, for going to the field a refusal names. */
+  formRef: { current: HTMLFormElement | null };
   error: Refusal | null;
   move: MoveForm;
   moveError: Refusal | null;

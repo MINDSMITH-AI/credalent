@@ -8,7 +8,7 @@ import {
   type DraftHintInput,
   type EntryStateInput,
 } from '../domain/catalogue-draft.ts';
-import { catalogueFile, type CatalogueFile, type FileGroup } from '../domain/catalogue-file.ts';
+import { catalogueFile, fieldPath, type CatalogueFile, type FileGroup } from '../domain/catalogue-file.ts';
 import type { catalogueEditor } from './catalogue-editor.ts';
 
 // Import a catalogue file (AIV-P1-567): each definition in the file goes through the editor's own save, in the open
@@ -105,7 +105,7 @@ export async function applyCatalogueFile(
         throw new CatalogueImportError(group, entry, error.code, error.field ?? null);
       // The field only, never the validator's words: the page shows it to the operator.
       if (error instanceof z.ZodError)
-        throw new CatalogueImportError(group, entry, 'invalid', error.issues[0]?.path.join(' › ') || null);
+        throw new CatalogueImportError(group, entry, 'invalid', fieldPath(error.issues[0]?.path ?? []) || null);
       throw error;
     }
   };

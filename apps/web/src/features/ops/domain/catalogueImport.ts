@@ -39,14 +39,6 @@ export type ImportResult =
   | { ok: true; waiting: true }
   | ({ ok: false } & ImportRefusal);
 
-/** A schema path in words the page can show: ['skills', 2, 'aliases', 0, 'alias'] is skills, entry 3, "aliases › 1 › alias". */
-export function fileFault(path: readonly PropertyKey[]): Extract<ImportRefusal, { error: 'invalid' }> {
-  const [first, index, ...rest] = path;
-  const entry = typeof index === 'number';
-  const field = (entry ? rest : path).map((part) => (typeof part === 'number' ? part + 1 : String(part))).join(' › ');
-  return { error: 'invalid', group: entry ? (first as FileGroup) : null, number: entry ? index + 1 : null, field };
-}
-
 /** "2 added, 3 changed, 1 archived": the preview's and the confirmation's counts. */
 export const importCounts = (changes: readonly Pick<CatalogueChange, 'kind'>[]) => ({
   added: changes.filter((c) => c.kind === 'added').length,

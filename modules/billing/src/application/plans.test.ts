@@ -122,7 +122,7 @@ describe('plans', () => {
     );
   });
 
-  // SAFETY: mutation check: removed the checkFeatures call from checkPlan -> this test failed (the plan with 'unknown.key' was saved and audited)
+  // SAFETY: mutation check: removed the featureProblems call from planProblems -> this test failed (the plan with 'unknown.key' was saved and audited)
   it('saves and audits nothing for a feature that is not in the master', async () => {
     const { uc, log } = setup();
     const features = { ...workspaceFields.features, 'unknown.key': { kind: 'on' as const } };

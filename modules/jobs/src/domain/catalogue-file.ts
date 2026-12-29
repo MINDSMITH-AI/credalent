@@ -153,3 +153,7 @@ export function catalogueFile(source: Source, scope: FileScope): CatalogueFile {
     ...(scope === 'all' ? all : { [scope]: all[scope] }),
   });
 }
+
+/** A schema path as the operator counts it, from 1: ['aliases', 0, 'alias'] is "aliases › 1 › alias". */
+export const fieldPath = (path: readonly PropertyKey[]) =>
+  path.map((part) => (typeof part === 'number' ? part + 1 : String(part))).join(' › ');
