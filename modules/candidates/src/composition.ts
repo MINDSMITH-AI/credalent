@@ -24,8 +24,8 @@ import {
 import { PersonCreatedV1, type CandidatesContract } from './contracts/index.ts';
 import { isEmailOnFile, UNNAMED_APPLICANT } from './domain/person.ts';
 import { checkCode, deletionCodeHash, issued, onOpen } from './domain/deletionCode.ts';
-import { candidateStore, deletionStore, noteStore } from './infrastructure/repository.ts';
-import { approveErasure, readErasureProgress } from './infrastructure/erasure.ts';
+import { candidateStore, deletionStore, noteStore, notWithdrawn } from './infrastructure/repository.ts';
+import { approveErasure, erasureStuck, readErasureProgress, rerunErasure } from './infrastructure/erasure.ts';
 import { deletionRequest, outbox, person as personTable } from './infrastructure/schema.ts';
 
 export { approveErasure, candidatesErasure as personErasure, createErasureHandlers } from './infrastructure/erasure.ts';
@@ -233,7 +233,7 @@ export const readPersonAsSystem = async (tx: Tx, workspaceId: string, personId: 
 
 /**
  * Whether a person may still be emailed, as the system reads it for a scheduled email's send-time check (AIV-P2-075):
- * still on file, and no request to delete their data (AIV-P2-090; erasure itself is AIV-P3-014). Not authorised itself.
+ * still on file, and no request to delete their data they have not withdrawn (AIV-P2-090, AIV-P5-086). Not authorised itself.
  */
 export async function contactableAsSystem(tx: Tx, workspaceId: string, personId: string): Promise<boolean> {
   const [onFile] = await tx
@@ -243,7 +243,7 @@ export async function contactableAsSystem(tx: Tx, workspaceId: string, personId:
   const [asked] = await tx
     .select({ id: deletionRequest.id })
     .from(deletionRequest)
-    .where(and(eq(deletionRequest.workspaceId, workspaceId), eq(deletionRequest.candidateId, personId)));
+    .where(and(eq(deletionRequest.workspaceId, workspaceId), eq(deletionRequest.candidateId, personId), notWithdrawn));
   return !!onFile && !asked;
 }
 
@@ -347,7 +347,7 @@ export const workspaceNamesAsSystem = async (tx: Tx, workspaceId: string) =>
 /**
  * The candidate's own request to delete their data, through the signed link in an email (AIV-P2-090), in a transaction
  * scoped to the link's workspace (`withWorkspace`): one per candidate, audited as `candidate.deletion_requested` by the
- * candidate, last. `already` records nothing more. The caller has verified the link's signature.
+ * candidate, last. `already` records nothing more; a closed request (AIV-P5-086) is replaced by the new one. The caller has verified the link's signature.
  */
 export async function recordDeletionRequest(
   tx: Tx,
@@ -441,21 +441,37 @@ export type QueuedDeletion = {
   accountRequestId: string | null;
   requestedAt: Date;
   status: (typeof deletionRequest.status.enumValues)[number];
+  /** How a `closed` request ended without an erasure (AIV-P5-086); null otherwise. */
+  closedAs: ClosedAs | null;
   handledBy: string | null;
-  /** When the erasure finished, or an operator marked it done. */
+  /** When the erasure finished, or an operator closed the request. */
   completedAt: Date | null;
   /** A person approved its erasure (AIV-P1-406): an operator can no longer mark it. */
   approved: boolean;
+  /** Approved, and still not finished an hour after it last started (AIV-P5-085): an operator may run it again. */
+  stuck: boolean;
 };
 
-const markDeletionSchema = z.strictObject({
-  operatorId: z.uuid(),
-  workspaceId: z.uuid(),
-  requestId: z.uuid(),
-  status: z.enum(deletionRequest.status.enumValues),
+type ClosedAs = (typeof deletionRequest.closedAs.enumValues)[number];
+const operatedRequestSchema = z.strictObject({ operatorId: z.uuid(), workspaceId: z.uuid(), requestId: z.uuid() });
+export type OperatedRequest = z.input<typeof operatedRequestSchema>;
+const markDeletionSchema = operatedRequestSchema.extend({
+  status: z.enum(['open', 'in_progress', 'done']),
   reason: auditReasonSchema,
 });
 export type MarkDeletionInput = z.input<typeof markDeletionSchema>;
+const closeDeletionSchema = operatedRequestSchema.extend({
+  as: z.enum(deletionRequest.closedAs.enumValues),
+  reason: auditReasonSchema,
+});
+export type CloseDeletionInput = z.input<typeof closeDeletionSchema>;
+
+const oneRequest = (workspaceId: string, requestId: string) =>
+  and(eq(deletionRequest.workspaceId, workspaceId), eq(deletionRequest.id, requestId));
+/** The request under a row lock, so two operators act on it one after the other. */
+const lockedRequest = async (tx: Tx, workspaceId: string, requestId: string) =>
+  (await tx.select().from(deletionRequest).where(oneRequest(workspaceId, requestId)).for('update'))[0];
+const requestSubject = (requestId: string) => ({ type: 'deletion_request', id: requestId });
 
 /**
  * The operator console's deletion request queue (AIV-P1-404), each workspace read and written in its own
@@ -467,6 +483,32 @@ export function createDeletionQueue(
   audit: Pick<AuditContract, 'record' | 'recordPlatform'>,
   now: () => Date = () => new Date(),
 ) {
+  /** Both logs' entries for a request a person set a status on, the workspace's last with the reason as its note. */
+  async function auditMark(
+    tx: Tx,
+    { operatorId, workspaceId, requestId, reason }: OperatedRequest & { reason: string },
+    request: typeof deletionRequest.$inferSelect,
+    after: { status: string; closedAs?: ClosedAs },
+  ) {
+    const action = 'candidate.deletion_request_marked';
+    const before = { status: request.status };
+    // No note: this log is append-only, and the operator's words can name the person (ADR-025).
+    await audit.recordPlatform(
+      { actorId: operatorId, action, subject: requestSubject(requestId), before, after: { ...after, workspaceId } },
+      tx,
+    );
+    await audit.record(
+      { tx, workspaceId, actor: { type: 'operator', id: operatorId } },
+      {
+        action,
+        subject: { type: 'candidate', id: request.candidateId },
+        note: reason,
+        before,
+        after: { ...after, requestId },
+      },
+    );
+  }
+
   return {
     listDeletionRequests: (workspaceId: string): Promise<QueuedDeletion[]> =>
       withWorkspace(db, workspaceId, async (tx) => {
@@ -476,61 +518,113 @@ export function createDeletionQueue(
             accountRequestId: deletionRequest.accountRequestId,
             requestedAt: deletionRequest.requestedAt,
             status: deletionRequest.status,
+            closedAs: deletionRequest.closedAs,
             handledBy: deletionRequest.handledBy,
             handledAt: deletionRequest.handledAt,
             approvedAt: deletionRequest.approvedAt,
             erasedAt: deletionRequest.erasedAt,
+            erasureRerunAt: deletionRequest.erasureRerunAt,
           })
           .from(deletionRequest)
           .where(eq(deletionRequest.workspaceId, workspaceId));
-        return rows.map(({ handledAt, approvedAt, erasedAt, ...row }) => {
-          // Approved means the erasure is running, whatever an operator said before.
-          const status = erasedAt ? 'done' : approvedAt ? 'in_progress' : row.status;
+        return rows.map(({ handledAt, approvedAt, erasedAt, erasureRerunAt, ...row }) => {
+          // Approved means the erasure is running, whatever an operator said before. Marked done with nothing erased
+          // (possible before AIV-P5-086) is still open: only the erasure's own report reads done.
+          const unapproved = row.status === 'done' ? 'open' : row.status;
+          const status = erasedAt ? 'done' : approvedAt ? 'in_progress' : unapproved;
           return {
             ...row,
             status,
-            completedAt: erasedAt ?? (status === 'done' ? handledAt : null),
+            completedAt: erasedAt ?? (status === 'closed' ? handledAt : null),
             approved: approvedAt !== null,
+            stuck: erasureStuck({ approvedAt, erasedAt, erasureRerunAt }, now()),
           };
         });
       }),
 
     /**
-     * Sets where a request stands, audited in both logs in the same transaction, the workspace's entry last. `erasing`,
-     * with nothing written: an approved request is done only when the erasure says so.
+     * A person approves the request from the console (AIV-P5-086): the platform entry, then `approveErasure`, whose
+     * workspace entry stays last. `already` approved or `closed` writes nothing.
      */
-    async markDeletionRequest(input: MarkDeletionInput): Promise<'marked' | 'erasing'> {
-      const { operatorId, workspaceId, requestId, status, reason } = markDeletionSchema.parse(input);
+    async approveDeletionRequest(input: OperatedRequest): Promise<'approved' | 'already' | 'closed'> {
+      const { operatorId, workspaceId, requestId } = operatedRequestSchema.parse(input);
       return withWorkspace(db, workspaceId, async (tx) => {
-        const one = and(eq(deletionRequest.workspaceId, workspaceId), eq(deletionRequest.id, requestId));
-        const [request] = await tx.select().from(deletionRequest).where(one).for('update');
-        // Gone, or already erased: there is nothing left to say about it.
-        if (!request || request.erasedAt) throw new Error('deletion request not open to change');
-        if (request.approvedAt) return 'erasing';
-        await tx.update(deletionRequest).set({ status, handledBy: operatorId, handledAt: now(), reason }).where(one);
-        const action = 'candidate.deletion_request_marked';
-        const before = { status: request.status };
+        const request = await lockedRequest(tx, workspaceId, requestId);
+        if (!request || request.status === 'closed') return 'closed';
+        if (request.approvedAt) return 'already';
         await audit.recordPlatform(
           {
             actorId: operatorId,
-            action,
-            subject: { type: 'deletion_request', id: requestId },
-            // No note: this log is append-only, and the operator's words can name the person (ADR-025).
-            before,
-            after: { status, workspaceId },
+            action: 'candidate.erasure_approved',
+            subject: requestSubject(requestId),
+            after: { workspaceId },
           },
           tx,
         );
-        await audit.record(
-          { tx, workspaceId, actor: { type: 'operator', id: operatorId } },
+        await approveErasure(tx, workspaceId, request.candidateId, { type: 'operator', id: operatorId }, audit, now());
+        return 'approved';
+      });
+    },
+
+    /** Runs a stuck erasure again (AIV-P5-085), audited in both logs; `running` writes nothing. */
+    async rerunErasure(input: OperatedRequest): Promise<'started' | 'running'> {
+      const { operatorId, workspaceId, requestId } = operatedRequestSchema.parse(input);
+      return withWorkspace(db, workspaceId, async (tx) => {
+        const request = await lockedRequest(tx, workspaceId, requestId);
+        if (!request || !erasureStuck(request, now())) return 'running';
+        await audit.recordPlatform(
           {
-            action,
-            subject: { type: 'candidate', id: request.candidateId },
-            note: reason,
-            before,
-            after: { status, requestId },
+            actorId: operatorId,
+            action: 'candidate.erasure_rerun',
+            subject: requestSubject(requestId),
+            after: { workspaceId },
           },
+          tx,
         );
+        await rerunErasure(tx, request, { type: 'operator', id: operatorId }, audit, now());
+        return 'started';
+      });
+    },
+
+    /**
+     * Closes an unapproved request that needs no erasure from here (AIV-P5-086). The reason is kept in the workspace's
+     * deletable note only, never on the request.
+     */
+    async closeDeletionRequest(input: CloseDeletionInput): Promise<void> {
+      const { as, ...by } = closeDeletionSchema.parse(input);
+      const { operatorId, workspaceId, requestId } = by;
+      await withWorkspace(db, workspaceId, async (tx) => {
+        const request = await lockedRequest(tx, workspaceId, requestId);
+        if (!request || request.approvedAt || request.status === 'closed')
+          throw new Error('deletion request not open to change');
+        await tx
+          .update(deletionRequest)
+          .set({ status: 'closed', closedAs: as, handledBy: operatorId, handledAt: now(), reason: null })
+          .where(oneRequest(workspaceId, requestId));
+        await auditMark(tx, by, request, { status: 'closed', closedAs: as });
+      });
+    },
+
+    /**
+     * Sets where an unapproved request stands, audited in both logs in the same transaction. Nothing is written for
+     * `erasing` (an approved request is done only when the erasure says so) and for `not_erased` ("done" here would hide
+     * that all of the person's data is still there).
+     */
+    async markDeletionRequest(input: MarkDeletionInput): Promise<'marked' | 'erasing' | 'not_erased'> {
+      const { status, ...by } = markDeletionSchema.parse(input);
+      const { operatorId, workspaceId, requestId, reason } = by;
+      return withWorkspace(db, workspaceId, async (tx) => {
+        const request = await lockedRequest(tx, workspaceId, requestId);
+        // Gone, erased or closed: there is nothing left to say about it.
+        if (!request || request.erasedAt || request.status === 'closed')
+          throw new Error('deletion request not open to change');
+        if (request.approvedAt) return 'erasing';
+        if (status === 'done') return 'not_erased';
+        await tx
+          .update(deletionRequest)
+          .set({ status, handledBy: operatorId, handledAt: now(), reason })
+          .where(oneRequest(workspaceId, requestId));
+        await auditMark(tx, by, request, { status });
         return 'marked';
       });
     },
