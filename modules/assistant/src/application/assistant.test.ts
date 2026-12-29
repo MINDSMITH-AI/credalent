@@ -83,6 +83,7 @@ function setup(overrides: Partial<Reads> = {}, interviews: InterviewRead[] = [])
     people: async () => persons,
     person: async (_c, id) => persons.find((p) => p.id === id) ?? null,
     redactionNames: async () => [...persons.map((p) => p.name), 'Mariam Saleh'],
+    cvNames: async () => [],
     interviews: async (_c, of) => interviews.filter((i) => !of || i.candidateId === of.candidateId),
     interview: async () => null,
     pack: async () => null,
@@ -418,6 +419,16 @@ describe("a recruiter in a group: the whole workspace's names are redacted", () 
     // Not in their list, so not redacted: as before.
     expect(request(t)).toContain('Compare C1 with Mariam Saleh');
   });
+});
+
+// AIV-P1-758: the record holds one of the two names a bilingual CV gives.
+// SAFETY: mutation check: `cvNames` left out of `out.others` in gather -> this test failed (the prompt held "سارة")
+it("the other name a person's CV gives them is redacted too", async () => {
+  const cvNames = vi.fn(async () => ['Sara Al Qahtani', 'سارة القحطاني']);
+  const t = setup({ cvNames });
+  await t.use(answer({})).ask(ctx, asked('Is Sara Al Qahtani the سارة القحطاني in this CV?', { page: 'desk' }));
+  expect(cvNames).toHaveBeenCalledExactlyOnceWith(ctx, [SARA]);
+  expect(request(t)).not.toMatch(/سارة|قحطاني|Sara|Qahtani/);
 });
 
 describe('Scenario: An uncited claim is not shown', () => {

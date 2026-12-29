@@ -3,7 +3,7 @@ import type { AssessmentContract } from '@credalent/assessment';
 import { createAssessment, readAssessmentAsSystem } from '@credalent/assessment/composition';
 import { createAudit } from '@credalent/audit/composition';
 import { readPersonAsSystem } from '@credalent/candidates/composition';
-import { readEvidenceForJobAsSystem, readJobEvidenceAsSystem } from '@credalent/evidence/composition';
+import { cvNamesAsSystem, readEvidenceForJobAsSystem, readJobEvidenceAsSystem } from '@credalent/evidence/composition';
 import { createApprovedRubricReads } from '@credalent/jobs/composition';
 import { createApplicationReads, createCandidateJobResolver } from '@credalent/intake/composition';
 import type { WorkspaceContext } from '@credalent/workspaces';
@@ -23,7 +23,14 @@ const identifiersOf = async (ctx: WorkspaceContext, candidateId: string) => {
   const person = await readPersonAsSystem(ctx.tx, ctx.workspaceId, candidateId);
   // The intake placeholder is no name: redacting it would hide nothing. No person: no identifiers, the call fails closed.
   return person
-    ? { names: person.unnamed ? [] : [person.displayName], emails: person.emails, phones: person.phones }
+    ? {
+        names: [
+          ...(person.unnamed ? [] : [person.displayName]),
+          ...(await cvNamesAsSystem(ctx.tx, ctx.workspaceId, candidateId)),
+        ],
+        emails: person.emails,
+        phones: person.phones,
+      }
     : undefined;
 };
 

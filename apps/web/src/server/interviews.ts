@@ -10,6 +10,7 @@ import {
   slotId,
 } from '@credalent/interviews/composition';
 import { readPersonAsSystem } from '@credalent/candidates/composition';
+import { cvNamesAsSystem } from '@credalent/evidence/composition';
 import { applicationStages, findApplication } from '@credalent/intake/composition';
 import { readJobAsSystem } from '@credalent/jobs/composition';
 import { canInterviewAsSystem, timeZoneAsSystem, workspaceActiveAsSystem } from '@credalent/workspaces/composition';
@@ -34,7 +35,14 @@ import { getWorkspaces } from './workspace';
 const identifiersOf = async (tx: Tx, workspaceId: string, candidateId: string) => {
   const person = await readPersonAsSystem(tx, workspaceId, candidateId);
   return person
-    ? { names: person.unnamed ? [] : [person.displayName], emails: person.emails, phones: person.phones }
+    ? {
+        names: [
+          ...(person.unnamed ? [] : [person.displayName]),
+          ...(await cvNamesAsSystem(tx, workspaceId, candidateId)),
+        ],
+        emails: person.emails,
+        phones: person.phones,
+      }
     : undefined;
 };
 

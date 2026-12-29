@@ -16,9 +16,22 @@ import { setTimeout as sleep } from 'node:timers/promises';
 import { docx as wordFile, pdf } from '@credalent/documents/fixtures';
 import { createDb, withWorkspace, type Db, type Envelope } from '@credalent/db';
 import { MODEL_RETRY_MS, createConsumer, MAX_DELIVERIES, type Delivery, limiter } from '@credalent/db/consumer';
+import { newEnvelope } from '@credalent/db/outbox';
 import { createRelay } from '@credalent/db/relay';
-import { CvParseRequestedV1, type EvidenceContract } from '@credalent/evidence';
-import { createFileReadHandlers, createEvidence, EVIDENCE_QUEUE, personErasure } from '@credalent/evidence/composition';
+import {
+  CvParseRequestedV1,
+  EvidenceMappingRequestedV1,
+  EvidenceRecordedV1,
+  type EvidenceContract,
+} from '@credalent/evidence';
+import {
+  createEvidenceMappingHandlers,
+  createEvidenceSearchHandler,
+  createFileReadHandlers,
+  createEvidence,
+  EVIDENCE_QUEUE,
+  personErasure,
+} from '@credalent/evidence/composition';
 import { FileCleanV1, FileRejectedV1, type FilesContract } from '@credalent/files';
 import {
   createCleanFileReader,
@@ -37,6 +50,7 @@ import type { MockLanguageModelV4 } from 'ai/test';
 import { sql } from 'drizzle-orm';
 import { http, HttpResponse } from 'msw';
 import { setupServer } from 'msw/node';
+import { identifiersOf } from '../../../apps/backend/worker/src/identifiers.ts';
 import { failUnmocked } from './unmocked.ts';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -2241,6 +2255,135 @@ describe('Feature: Read a CV written in Arabic (AIV-P1-755)', () => {
     const cv = await parse('Sara Al Qahtani', [['Sara Al Qahtani', order]], answer({ statements: [order] }));
     expect(cv.view?.notes.map((n) => [n.reason, n.excerpt])).toEqual([['instruction', order]]);
     expect(cv.items).toEqual([]);
+  });
+});
+
+describe("Feature: Hide a candidate's name in both scripts (AIV-P1-758)", () => {
+  const ARABIC = 'سارة القحطاني';
+  const LED = 'قادت سارة القحطاني فريقا من خمسة أشخاص';
+  const COMPETENCY = '0190d4a2-0000-7000-8000-0000000c0e01';
+
+  /** Everything the mapping and the search index send to a model for the candidate. */
+  async function sentAfterParse(candidateId: string, itemIds: string[], sourceId: string) {
+    const sent: string[] = [];
+    const deliver = async (handlers: Parameters<typeof createConsumer>[0]['handlers'], body: Envelope) => {
+      const settled: string[] = [];
+      await createConsumer({ slots: limiter(3), db: app, queue: EVIDENCE_QUEUE, handlers, now: () => NOW }).handle({
+        body,
+        deliveryCount: 1,
+        complete: async () => void settled.push('complete'),
+        abandon: async () => void settled.push('abandon'),
+        deadLetter: async (reason) => void settled.push(`deadLetter: ${reason}`),
+      });
+      return settled;
+    };
+    const fake = fakeProvider({ completion: JSON.stringify({ links: [], changes: [], notes: [] }) });
+    const mappingSettled = await deliver(
+      createEvidenceMappingHandlers({
+        jobOpen: async () => true,
+        applicationOf: async () => null,
+        ai: createAiClient({
+          provider: {
+            ...fake,
+            languageModel: (d) => {
+              const model = fake.languageModel(d) as MockLanguageModelV4;
+              const generate = model.doGenerate.bind(model);
+              return Object.assign(model, {
+                doGenerate: (options: Parameters<typeof generate>[0]) => {
+                  sent.push(JSON.stringify(options.prompt));
+                  return generate(options);
+                },
+              });
+            },
+          },
+          budget: createAiTokenBudget(app),
+          sleep: async () => {},
+        }),
+        approvedRubric: async () => ({
+          id: '0190d4a2-0000-7000-8000-0000000a0001',
+          competencies: [{ id: COMPETENCY, name: 'Leadership', evidenceExpected: 'Led a team.', weightPercent: 100 }],
+        }),
+        applications: { jobsForCandidate: async () => [JOB], candidatesForJob: async () => [candidateId] },
+        readPerson: readPersonAsSystem,
+        scheduler,
+        now: () => NOW,
+      }),
+      newEnvelope(EvidenceMappingRequestedV1, {
+        workspaceId: w1,
+        payload: { candidateId, jobId: JOB },
+        occurredAt: NOW,
+      }),
+    );
+    expect(mappingSettled).toEqual(['complete']);
+    const mapped = sent.length;
+    await deliver(
+      [
+        createEvidenceSearchHandler({
+          db: app,
+          ai: {
+            embed: async (input) => {
+              sent.push(JSON.stringify(input));
+              throw new Error('the request is all this test reads');
+            },
+          },
+          readPerson: readPersonAsSystem,
+          now: () => NOW,
+        }),
+      ],
+      newEnvelope(EvidenceRecordedV1, {
+        workspaceId: w1,
+        payload: { candidateId, sourceId, itemIds },
+        occurredAt: NOW,
+      }),
+    );
+    return { mapping: sent.slice(0, mapped).join(), search: sent.slice(mapped).join() };
+  }
+
+  // SAFETY: mutation check: cvNamesAsSystem returning [] -> this test failed (the mapping prompt held the Arabic name)
+  // SAFETY: mutation check: the search handler's identifiers without cvNamesAsSystem -> this test failed the same way
+  it('Scenario: the mapping, the search index and every other AI call hide both names', async () => {
+    const candidateId = await person('Sara Al Qahtani', 'sara.bilingual@example.com');
+    const lines = ['Sara Al Qahtani', ARABIC, 'الخبرة العملية', LED];
+    const cv = await parse('unused', [lines], answer({ statements: [] }), { candidateId });
+    expect(cv.view?.status).toBe('parsed');
+    // A claim's excerpt is stored with the name cut off; another source quotes it whole.
+    await as(w1, (ctx) =>
+      evidence.recordEvidence(ctx, {
+        candidateId,
+        source: {
+          kind: 'document',
+          label: 'Project report',
+          url: null,
+          blobFileId: null,
+          capturedAt: NOW,
+          checkedAt: null,
+          checkMethod: null,
+        },
+        items: [
+          { excerpt: LED, excerptSpan: null, provenance: 'submitted', strength: 'medium', limit: 'Report text only.' },
+        ],
+        synthetic: true,
+      }),
+    );
+    const items = await as(w1, (ctx) => evidence.listEvidenceForCandidate(ctx, candidateId, JOB));
+    const report = items.find((i) => i.excerpt === LED);
+    if (!report) throw new Error('the report was not recorded');
+
+    const sent = await sentAfterParse(candidateId, [report.id], report.sourceId);
+    for (const request of [sent.mapping, sent.search]) {
+      expect(request).toContain('خمسة أشخاص');
+      expect(request).not.toMatch(/سارة|قحطاني|Sara|Qahtani/);
+    }
+    const others = await as(w1, (ctx) => identifiersOf(ctx.tx, w1, candidateId));
+    expect(others?.names).toEqual(expect.arrayContaining(['Sara Al Qahtani', ARABIC]));
+    // The other workspace's session reads none of it.
+    expect((await as(w2, (ctx) => identifiersOf(ctx.tx, w1, candidateId)))?.names ?? []).toEqual([]);
+  });
+
+  it('Scenario: a CV with one name adds no other', async () => {
+    const lina = await parse('Lina Haddad', [['Lina Haddad', 'Led a team.']], answer({ statements: ['Led a team'] }));
+    const { names } = (await as(w1, (ctx) => identifiersOf(ctx.tx, w1, lina.candidateId))) ?? {};
+    expect(new Set(names)).toEqual(new Set(['Lina Haddad']));
   });
 });
 
