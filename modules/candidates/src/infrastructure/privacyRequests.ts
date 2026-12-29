@@ -1,4 +1,6 @@
-// "Correct my data" (AIV-P5-061); "Export my data" waits for the file (AIV-P5-071). The request is one platform row (opaque ids and times), a
+// "Correct my data" (AIV-P5-061); No "Export my data": AIV-P5-071 (#1391) is closed as not planned.
+// Until it is reopened a copy is made by hand when someone asks through the Contact page.
+// The request is one platform row (opaque ids and times), a
 // correction's text one row in each workspace that holds the candidate, under its row-level security. Every write ends
 // with its audit entry. None of these check who calls: each app entry point does (AGENTS.md 1.3).
 import { auditReasonSchema, type AuditContract } from '@credalent/audit';

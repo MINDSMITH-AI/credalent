@@ -6,7 +6,7 @@ import { createCandidateQuestions } from '@credalent/support/composition';
 import { lockAccount } from './candidateMutes';
 
 /**
- * Deletes what notifications and support hold for the account (AIV-P2-193, AIV-P2-194), and its export and correct
+ * Deletes what notifications and support hold for the account (AIV-P2-193, AIV-P2-194), and its correction
  * requests with each workspace's correction task (AIV-P5-061), in the deletion's `tx`.
  */
 export async function eraseMyNotifications(tx: Tx, userId: string): Promise<void> {

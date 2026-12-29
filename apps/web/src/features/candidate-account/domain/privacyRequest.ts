@@ -5,7 +5,8 @@ import { z } from 'zod';
 /** Enough to say what is wrong; the admin reads it whole. */
 export const DESCRIPTION_MAX = 1000;
 
-// Only a correction: an export is not offered until its file can be made (AIV-P5-071).
+// Only a correction: nothing makes an export file (AIV-P5-071, #1391, is closed as not planned).
+// Until it is reopened a copy is made by hand when someone asks through the Contact page.
 // SAFETY: mutation check: let `kind` also be 'export' -> "an export sent to the action is refused" failed
 export const dataRequestInput = z.strictObject({
   kind: z.literal('correct'),

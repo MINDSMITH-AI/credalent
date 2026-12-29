@@ -46,7 +46,7 @@ export type DeletionItem = {
 };
 
 export type DeletionRow = {
-  /** A deletion row has none: an export or correct row (`DataRequestRow`) names its own. */
+  /** A deletion row has none: a correction row (`DataRequestRow`) names its own. */
   kind?: never;
   /** The one workspace's; `requestId` and it name what "Change status" changes. */
   workspaceId: string;

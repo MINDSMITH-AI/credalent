@@ -520,8 +520,8 @@ export const PLATFORM_ACTIONS = [
   // AIV-P5-086, AIV-P5-085: an operator approved a deletion request, or ran its stuck erasure again; by the request's id.
   'candidate.erasure_approved',
   'candidate.erasure_rerun',
-  // AIV-P5-061: an export or correct request, by its id: asked and confirmed by the candidate, sent to the workspaces or
-  // set to "Preparing" by an operator, completed. Never what was asked.
+  // AIV-P5-061: a correction request, by its id: asked and confirmed by the candidate, sent to the workspaces or
+  // closed by an operator, completed. Never what was asked.
   'privacy.correct_requested',
   'privacy.identity_verified',
   'privacy.sent_to_workspace',

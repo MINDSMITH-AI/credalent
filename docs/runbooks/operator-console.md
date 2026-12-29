@@ -230,7 +230,7 @@ The same queue lists **Correct my data** requests (AIV-P5-061). A candidate with
 
 Console search and the home counts cover deletion requests only.
 
-There is no **Export my data** request yet: it waits until the export file can be made (AIV-P5-071, #1391). Someone who asks for a copy of their data writes through the Contact page; answer by hand, by the legal deadline.
+There is no **Export my data** request. The export file (AIV-P5-071, #1391) is closed as not planned: until it is reopened, a copy of someone's data is made by hand when they ask through the Contact page. Answer by the legal deadline; nothing in the console tracks it.
 
 ## Deletion requests
 

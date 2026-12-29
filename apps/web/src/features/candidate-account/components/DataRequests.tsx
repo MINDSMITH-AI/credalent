@@ -3,7 +3,8 @@ import { Button, Card, Dialog, DialogFooter, Field, Textarea } from '@credalent/
 import { PenLine } from 'lucide-react';
 import { DESCRIPTION_MAX, type DataRequestsModel } from '../domain/privacyRequest.ts';
 
-// AIV-P5-061: "Correct my data" (no export button until AIV-P5-071 can make the file), beside "Delete my account and data" under My applications. No
+// AIV-P5-061: "Correct my data" (no export button: nothing makes the file, AIV-P5-071, #1391, is closed as not planned, and until it is reopened a copy is
+// made by hand when someone asks through the Contact page), beside "Delete my account and data" under My applications. No
 // artboard draws it (CDash has no settings): a level-2 card like the one below it. The ticket names "the candidate
 // site's privacy page": a signed-in candidate's deletion is here, and "Ask us to delete your data" is the page an email
 // opens for someone without an account.

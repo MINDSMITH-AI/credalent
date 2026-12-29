@@ -123,7 +123,7 @@ const GLOBAL_TABLES: Record<string, string> = {
     ]),
   ),
   'candidates.privacy_request':
-    "A candidate's export or correction request (AIV-P5-061), which spans workspaces: account, workspace and request ids, enums, times and a hash of its link's token; nothing anyone typed. What a workspace reads is candidates.correction_task, under RLS.",
+    "A candidate's correction request (AIV-P5-061), which spans workspaces: account, workspace and request ids, enums, times and a hash of its link's token; nothing anyone typed. What a workspace reads is candidates.correction_task, under RLS.",
   'notifications.candidate_inbox':
     "Which candidate accounts hold notification rows, for the retention pass (AIV-P2-193): the account's id alone.",
   'support.request_index':

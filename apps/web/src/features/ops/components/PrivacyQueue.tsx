@@ -5,8 +5,8 @@
 // - Due reads days left, "Due soon" or "Overdue", as #299's queue does; the date ("Due 2 Dec") is behind the arrow.
 // - The "From" email: every row reads "Candidate · …" and three characters of the account id, or for a deletion of the
 //   request id (ADR-012 point 7).
-// - "Open" under the table: an export or correct request opens its preview from the row's icon, as a deletion does.
-// - "Preparing", "Not confirmed in time" (14 days) and the "Finished" list are not on the artboard.
+// - "Open" under the table: a correction request opens its preview from the row's icon, as a deletion does.
+// - "Not confirmed in time" (14 days) and the "Finished" list are not on the artboard.
 // - The preview (AIV-P5-086) opens on the shared preview-confirm card from the row's icon, not from "Open" under the
 //   table, and lists what the erasure really does. Not promised, because it does not do it: the public portfolio and the
 //   Plus subscription (the candidate's own account, which only "Delete my account and data" ends), a phrase in place of
@@ -14,7 +14,9 @@
 // - "Close request" (also for a correction, AIV-P5-061), "Change status" and "Run again" (AIV-P5-085) are not on the
 //   artboard.
 // - "Data held by" names the workspace of a one-workspace deletion; one in several reads "1 of 2 workspaces", and an
-//   export or correct request its count.
+//   correction request its count.
+// - The artboard's export request, and "export" in its subtitle, are not ported until the export file exists (owner,
+//   29 Dec 2026).
 // - The request id, the date asked, the due date and who set the status are behind the row's arrow (one-line rows).
 // - The sidebar item carries no count: only Support's does. No "Synthetic demo data" chip or assistant panel: the
 //   console frame has none (AIV-P1-335); its top bar's search box is the frame's (AIV-P5-063).

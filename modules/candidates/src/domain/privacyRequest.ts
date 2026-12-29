@@ -1,4 +1,5 @@
-// "Correct my data" (AIV-P5-061): the rules. "Export my data" joins the kinds with its file (AIV-P5-071). Pure: no I/O. "Delete my data" keeps its own.
+// "Correct my data" (AIV-P5-061): the rules. No export kind: AIV-P5-071 (#1391) is closed as not
+// planned, and until it is reopened a copy is made by hand when someone asks through the Contact page. Pure: no I/O. "Delete my data" keeps its own.
 import { createHash } from 'node:crypto';
 
 export const PRIVACY_KINDS = ['correct'] as const;

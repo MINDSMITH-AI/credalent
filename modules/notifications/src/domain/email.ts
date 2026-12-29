@@ -505,7 +505,7 @@ export type NeedsYouData = z.infer<typeof needsYouData>;
 export const questionAnsweredData = z.strictObject({ link: z.url({ protocol: /^https?$/ }) });
 export type QuestionAnsweredData = z.infer<typeof questionAnsweredData>;
 
-/** "Confirm it is you" for an export or correct request (AIV-P5-061): the single-use link and nothing else. */
+/** "Confirm it is you" for a correction request (AIV-P5-061): the single-use link and nothing else. */
 export const privacyCheckData = z.strictObject({ link: z.url({ protocol: /^https?$/ }) });
 export type PrivacyCheckData = z.infer<typeof privacyCheckData>;
 

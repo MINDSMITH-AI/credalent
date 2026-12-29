@@ -2,7 +2,7 @@ import type { PrivacyCheckData, PrivacyDoneData } from '../../domain/email.ts';
 import { Button, CopyLink, EmailLayout, Heading, Text, type LayoutCopy } from './components.tsx';
 import type { TemplateContext } from './render.ts';
 
-// The two emails of an export or correct request (AIV-P5-061), HTML and plain text: "Confirm it is you" with the
+// The two emails of a correction request (AIV-P5-061), HTML and plain text: "Confirm it is you" with the
 // single-use link, and "Your correction is done". No artboard draws them; they follow the other Credalent-own emails.
 // Deviations: a fixed subject and one button, no name, workspace or job, never what the candidate wrote, and no "delete
 // my data" link, because neither is from one workspace.

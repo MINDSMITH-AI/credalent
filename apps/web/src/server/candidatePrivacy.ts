@@ -59,7 +59,8 @@ export async function requestMyData(
   email: string,
   input: { kind: 'correct'; description: string },
 ): Promise<RequestOutcome> {
-  // No export until its file can be made (AIV-P5-071), whatever a caller sends.
+  // No export, whatever a caller sends: nothing makes the file (#1391, closed as not planned). Until it is reopened a
+  // copy is made by hand when someone asks through the Contact page.
   // SAFETY: mutation check: removed this refusal -> "a request for an export sent to the server directly is refused" failed
   if ((input.kind as string) !== 'correct') throw new Error('privacy request kind not offered');
   const outbound = getNotifications();
