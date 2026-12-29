@@ -34,6 +34,8 @@ vi.mock('next/link', () => ({
 }));
 
 beforeEach(() => {
+  // A wide screen: jsdom's own is 1024 px, where the competency list gives way to the narrow steps.
+  vi.stubGlobal('matchMedia', () => ({ matches: false, addEventListener: () => {}, removeEventListener: () => {} }));
   fake.save.mockResolvedValue(true);
   fake.preview.mockResolvedValue(null);
 });
