@@ -2,8 +2,7 @@
 
 import { useTranslations } from '@credalent/i18n/react';
 import { SKILL_CATEGORIES } from '@credalent/jobs';
-import { DataTable, IconButton, type DataTableColumn } from '@credalent/ui';
-import { ArrowRightLeft } from 'lucide-react';
+import type { DataTableColumn } from '@credalent/ui';
 import type { Route } from 'next';
 import Link from 'next/link';
 import type {
@@ -11,11 +10,9 @@ import type {
   DraftModel,
   EditorViewModel,
   EntryStatus,
-  HintRow,
   JobTypeRow,
   PackRow,
   PlatformCompetencyRow,
-  RegionRow,
   SkillRow,
 } from '../domain/catalogueEditor.ts';
 import {
@@ -37,7 +34,6 @@ import { keyText, ListRowActions, MasterList, statusAndActions, strong } from '.
  * scroll sideways; cut it with its full name in a tooltip when such a name is added.
  */
 
-type T = ReturnType<typeof useTranslations<'ops.catalogue'>>;
 type Props<Row> = { draft: DraftModel; view: EditorViewModel; list: MasterListModel<Row> };
 
 const live = (rows: readonly { status: EntryStatus }[]) => rows.filter((r) => r.status !== 'archived').length;
@@ -250,78 +246,5 @@ export function KitCompetenciesList({ pack, view, list }: Omit<Props<CompetencyR
       list={list}
       getRowId={(row) => String(row.position)}
     />
-  );
-}
-
-/** The regions, each with Change state in its ⋯ menu, and below them the regional hints (AIV-P1-568). */
-export function RegionsList({ draft, view, list }: Props<RegionRow>) {
-  const t = useTranslations('ops.catalogue');
-  const columns: DataTableColumn<RegionRow>[] = [
-    { id: 'name', header: t('columns.region'), cell: (row) => strong(row.label) },
-    { id: 'key', header: t('editor.fields.key'), nowrap: true, cell: (row) => keyText(row.key) },
-    ...statusAndActions<RegionRow>(t, (row) => (
-      <ListRowActions
-        name={row.label}
-        entryKey={row.key}
-        onState={() => view.onChangeState({ entry: 'region', region: row.key }, row.label, row.status)}
-        view={view}
-      />
-    )),
-  ];
-  return (
-    <div className="flex flex-col gap-6">
-      <MasterList
-        kind="regions"
-        caption={t('lists.names.regions')}
-        columns={columns}
-        list={list}
-        getRowId={(row) => row.key}
-      />
-      <HintsTable draft={draft} view={view} t={t} />
-    </div>
-  );
-}
-
-function HintsTable({ draft, view, t }: { draft: DraftModel; view: EditorViewModel; t: T }) {
-  const tc = useTranslations('tableCards');
-  const columns: DataTableColumn<HintRow>[] = [
-    { id: 'name', header: t('columns.hint'), cell: (row) => strong(row.name) },
-    { id: 'pack', header: t('columns.pack'), cell: (row) => row.packLabel },
-    { id: 'region', header: t('columns.region'), cell: (row) => row.regionLabel },
-    ...statusAndActions<HintRow>(t, (row) => (
-      <div className="flex justify-end">
-        <IconButton
-          variant="ghost"
-          label={t('editor.state.changeNamed', { name: row.name })}
-          icon={<ArrowRightLeft aria-hidden="true" className="size-4" />}
-          onClick={() =>
-            view.onChangeState(
-              { entry: 'regionalHint', packKey: row.packKey, region: row.region, position: row.position },
-              row.name,
-              row.status,
-            )
-          }
-        />
-      </div>
-    )),
-  ];
-  return (
-    <section className="flex flex-col gap-3">
-      <h2 className="font-display text-section text-text">{t('editor.regionalHints')}</h2>
-      <DataTable
-        caption={t('editor.regionalHints')}
-        columns={columns}
-        stackBelow={{
-          title: 'name',
-          action: 'actions',
-          sortLabel: tc('sortLabel'),
-          ascendingLabel: tc('ascending'),
-          descendingLabel: tc('descending'),
-        }}
-        rows={draft.hintEntries}
-        getRowId={(row) => `${row.packKey}:${row.region}:${row.position}`}
-        emptyMessage={t('empty')}
-      />
-    </section>
   );
 }

@@ -9,6 +9,8 @@ export type PageHeaderProps = {
   description?: ReactNode;
   /** The page's buttons, at the right; one primary at most (DESIGN.md). Below the title on a phone. */
   actions?: ReactNode;
+  /** The page's tab row, under the title: it stays with the header while the page scrolls. */
+  tabs?: ReactNode;
   /** The title's element: a page uses the H1; the gallery demo sits under its own headings and uses h2. */
   as?: 'h1' | 'h2';
   /** Pin the actions to the title's top, so they stay put when the line under it wraps (job pages, AIV-P1-337). */
@@ -18,7 +20,16 @@ export type PageHeaderProps = {
 };
 
 /** The header every page starts with (AIV-P1-338): back link, H1, one line, actions. `PageContainer` spaces it. */
-export function PageHeader({ breadcrumb, title, description, actions, as = 'h1', actionsTop, step }: PageHeaderProps) {
+export function PageHeader({
+  breadcrumb,
+  title,
+  description,
+  actions,
+  tabs,
+  as = 'h1',
+  actionsTop,
+  step,
+}: PageHeaderProps) {
   const Title = step ? 'h2' : as;
   return (
     // data-page-header: in the signed-in shell the page's header stays while the page scrolls under it (styles.css).
@@ -44,6 +55,7 @@ export function PageHeader({ breadcrumb, title, description, actions, as = 'h1',
           {actions}
         </div>
       </div>
+      {tabs}
     </div>
   );
 }

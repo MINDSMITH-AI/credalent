@@ -118,7 +118,6 @@ export const ROUTE_SEGMENTS: ReadonlySet<string> = new Set([
   'ranking',
   'ready',
   'reference',
-  'regions',
   'register',
   'requests',
   'review',

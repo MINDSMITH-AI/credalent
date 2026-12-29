@@ -1,7 +1,6 @@
 import { defaultLocale, defaultTimeZone, getTranslations } from '@credalent/i18n';
 import type { Metadata } from 'next';
-import { BusinessFrame } from '@/features/ops-business/components/BusinessFrame.tsx';
-import { shownBook } from '@/features/ops-business/domain/shown.ts';
+import { onlyReal } from '@/features/ops-business/domain/book.ts';
 import { salesView } from '@/features/ops-business/domain/sales.ts';
 import { businessBook, notInPilot, platformOperator } from '@/server/operator';
 import { SalesClient } from './SalesClient.tsx';
@@ -13,13 +12,9 @@ export async function generateMetadata(): Promise<Metadata> {
   return { title: t('ops.business.tabs.sales') };
 }
 
-export default async function SalesPage({ searchParams }: PageProps<'/ops/business/sales'>) {
+export default async function SalesPage() {
   await platformOperator('business.view');
   notInPilot();
-  const { book, ...frame } = shownBook(await businessBook(), await searchParams);
-  return (
-    <BusinessFrame page="sales" {...frame}>
-      <SalesClient view={salesView(book)} />
-    </BusinessFrame>
-  );
+  const book = onlyReal(await businessBook());
+  return <SalesClient view={salesView(book)} />;
 }

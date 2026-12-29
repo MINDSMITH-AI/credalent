@@ -126,8 +126,6 @@ export type MonthFormActions = {
   draft: MonthDraft;
   /** The months that can be picked, newest first. */
   monthOptions: string[];
-  /** Whether the picked month holds the seed's invented figures. */
-  example: boolean;
   errors: MonthErrors;
   failure: NonNullable<MonthSaveResult['error']> | null;
   /** Null while editing; what saving would change while previewing. */

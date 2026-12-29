@@ -140,14 +140,4 @@ describe('Profit', () => {
     expect(await screen.findByText(/once the month has begun/)).toBeTruthy();
     expect(screen.getByLabelText<HTMLInputElement>('Bank balance').value).toBe('12400005');
   });
-
-  it('says that saving an example month makes it real, even with nothing changed', async () => {
-    const user = userEvent.setup();
-    draw([{ ...december, example: true }]);
-    await user.click(screen.getByRole('button', { name: 'Enter a month’s figures' }));
-    expect(screen.getByText(/Saving turns it into a real month/)).toBeTruthy();
-    await user.type(screen.getByLabelText('Reason for this change'), 'These are the real figures');
-    await user.click(screen.getByRole('button', { name: 'Review changes' }));
-    expect(screen.getByRole<HTMLButtonElement>('button', { name: 'Save' }).disabled).toBe(false);
-  });
 });

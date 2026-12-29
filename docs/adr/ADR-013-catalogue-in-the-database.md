@@ -149,3 +149,10 @@ Owner decision: a job that no job type fits is drafted by a general fallback fro
 - **Nothing is off-family for it** (AIV-P1-373): every competency the description states stays.
 - **Unchanged:** each drafted competency cites the description (`@credalent/ai` rejects a quote that is not in it), and the rubric is approved as any other (ADR-014). The hiring focus picker and the website's role list leave it out.
 - **Archiving it** is an operator's choice: "Draft competencies" then asks the recruiter for a job type again.
+
+## Amendment (29 Dec 2026, AIV-P1-770): countries, not regions
+
+The owner's words: "region we can remove and put country".
+
+- AIV-P1-568 had brought the Regions list and its regional hints back to change their state. They are gone again, as the amendment of 7 Dec 2026 decided, and so is the "Regions" export choice. The one list of countries is Countries and VAT, which the Master data hub links beside the feature master for an Owner outside the pilot.
+- No schema change: stored regions and hints stay in every version, in version history and in the whole-catalogue file.
