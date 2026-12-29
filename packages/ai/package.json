@@ -17,11 +17,11 @@
     "contract": "node scripts/contract.ts"
   },
   "dependencies": {
-    "@ai-sdk/azure": "4.0.138",
+    "@ai-sdk/azure": "4.0.142",
     "@azure/identity": "4.14.1",
     "@credalent/db": "workspace:*",
     "@credalent/observability": "workspace:*",
-    "ai": "7.1.1",
+    "ai": "7.1.5",
     "drizzle-orm": "0.45.4",
     "yaml": "2.9.1",
     "zod": "4.6.7"
@@ -31,9 +31,9 @@
     "@opentelemetry/api": "1.10.0",
     "@opentelemetry/context-async-hooks": "3.1.2",
     "@opentelemetry/sdk-trace": "3.1.2",
-    "@types/node": "26.6.11",
-    "oxlint": "1.97.0",
-    "tsx": "4.23.15",
+    "@types/node": "26.6.12",
+    "oxlint": "1.98.0",
+    "tsx": "4.23.16",
     "typescript": "7.0.2",
     "vitest": "5.1.2"
   }
