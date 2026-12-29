@@ -99,7 +99,7 @@ export type {
   SupportSection,
 } from '../domain/supportAccess.ts';
 export type { ChangeStatusInput, ExtendTrialInput } from '../application/status.ts';
-export type { HandOverView } from '../application/handOver.ts';
+export type { HandOverHooks, HandOverView } from '../application/handOver.ts';
 export type { OwnerReplacement, ReplaceOwnerInput } from '../application/ownerChange.ts';
 export {
   OWNER_CHANGE_WAIT_DAYS,

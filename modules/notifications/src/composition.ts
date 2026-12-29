@@ -11,6 +11,7 @@ import { log } from '@credalent/observability';
 import {
   ForbiddenError,
   type Branding,
+  type HandOverHooks,
   type JobResource,
   type WorkspaceContext,
   type WorkspacesContract,
@@ -968,6 +969,26 @@ export const closeNotifications = async (
         isNull(notification.closedAt),
       ),
     ));
+
+/**
+ * The bell's half of a hand-over's request (AIV-P2-233), for `createWorkspaces`: only the asked admin is told, by ids
+ * alone, and the row closes with whatever ends the wait. The workspace holds one request, so its id is the row's.
+ */
+export const handOverBell = (now: () => Date): HandOverHooks => ({
+  asked: (tx, workspaceId, toUserId) =>
+    storeNotification(
+      { tx, workspaceId },
+      {
+        userIds: [toUserId],
+        subject: 'owner_hand_over',
+        groupKey: `owner_hand_over:${workspaceId}`,
+        refId: workspaceId,
+        at: now(),
+      },
+    ),
+  closed: (tx, workspaceId) =>
+    closeNotifications({ tx, workspaceId }, { subject: 'owner_hand_over', refId: workspaceId, at: now() }),
+});
 
 /** The member opened what their own "Needs you" row points at (a support reply), so it no longer waits. */
 export const settleRead = async (
