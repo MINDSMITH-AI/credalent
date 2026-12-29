@@ -1,5 +1,6 @@
 import type { NewPlatformEntry, PlatformAction } from '@credalent/audit';
 import { gulfDay } from '../domain/sales.ts';
+import { VAT_COUNTRY } from '../domain/workspaceSubscription.ts';
 import {
   checkRule,
   countriesOn,
@@ -62,6 +63,14 @@ const live = (rules: VatTreatment[], countryKey: string) => {
   return latest;
 };
 
+/**
+ * SAFETY: Credalent's own country keeps a rate: every customer with no billing details, and candidate Plus, is billed in
+ * it, and a retirement can never be taken back.
+ */
+const notHome = (countryKey: string) => {
+  if (countryKey === VAT_COUNTRY) throw new VatError('home_country');
+};
+
 export function vatUseCases({ inTransaction, now }: Ports) {
   // The day an invoice carries (invoices.ts): a rate that starts "tomorrow" can never start on a day already billed.
   const today = () => gulfDay(now());
@@ -97,7 +106,7 @@ export function vatUseCases({ inTransaction, now }: Ports) {
       return { version: versionOf(rules), countries: countriesOn(rules, today()), rules };
     },
 
-    /** What an invoice for a supply on `supplyDate` (UTC `YYYY-MM-DD`) stores: null when no rule had started. */
+    /** What an invoice for a supply on `supplyDate` (a Gulf calendar day, `YYYY-MM-DD`) stores: null when no rule had started. */
     vatTreatmentFor: async (countryKey: string, supplyDate: string): Promise<VatTreatment | null> => {
       if (!isIsoDay(supplyDate)) throw new VatError('date_invalid');
       return treatmentOn(await inTransaction((store) => store.rules()), countryKey, supplyDate);
@@ -112,6 +121,7 @@ export function vatUseCases({ inTransaction, now }: Ports) {
 
     addRate: (input: AddRateInput) =>
       change('vat.rate_added', input, (rules, day) => {
+        if (input.treatment === 'reverse_charge') notHome(input.countryKey);
         const before = live(rules, input.countryKey);
         const rule = checkRule(
           { ...before, treatment: input.treatment, rateBp: input.rateBp, effectiveFrom: input.effectiveFrom },
@@ -124,6 +134,7 @@ export function vatUseCases({ inTransaction, now }: Ports) {
 
     retireCountry: (input: RetireCountryInput) =>
       change('vat.country_retired', input, (rules, day) => {
+        notHome(input.countryKey);
         const before = live(rules, input.countryKey);
         return { rule: { ...before, retired: true, effectiveFrom: day }, before };
       }),

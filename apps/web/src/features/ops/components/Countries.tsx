@@ -20,6 +20,7 @@ import Link from 'next/link';
 import type { ReactNode } from 'react';
 import {
   COUNTRIES_PAGE,
+  HOME_COUNTRY,
   ROWS_PER_PAGE,
   type CountriesView,
   type CountryChange,
@@ -44,6 +45,10 @@ const takeFocus = (heading: HTMLElement | null) => heading?.focus();
  * - A reason needs at least 10 characters, as every audited reason in the console.
  * - No "Synthetic data" chip and no "Planned for later" banner: they are about the prototype. No access is the console's
  *   shared 403 page, and loading and failure are the shared ones. The pager shows its buttons from the second page on.
+ * - The UAE has no "Retire" and no "Reverse charge": every customer with no billing details and candidate Plus are billed in
+ *   it, and a retirement cannot be taken back.
+ * - "Load the latest" goes back to the form, not the list, so what was typed is not lost.
+ * - "Saved by" is the operator's name without a role: only an Owner can save.
  * - Only an Owner may open it (ADR-029, `plans.manage`), not every "Operator Admin".
  */
 export function Countries(view: CountriesView) {
@@ -123,13 +128,17 @@ function CountryActions({ row, onOpen }: { row: ListedCountry; onOpen: Countries
           icon: <Percent aria-hidden="true" className="size-4" />,
           onClick: () => onOpen({ kind: 'rate', countryKey }),
         },
-        {
-          id: 'retire',
-          label: t('retire'),
-          name: t('retireFor', words),
-          icon: <Archive aria-hidden="true" className="size-4" />,
-          onClick: () => onOpen({ kind: 'retire', countryKey }),
-        },
+        ...(countryKey === HOME_COUNTRY
+          ? []
+          : [
+              {
+                id: 'retire',
+                label: t('retire'),
+                name: t('retireFor', words),
+                icon: <Archive aria-hidden="true" className="size-4" />,
+                onClick: () => onOpen({ kind: 'retire', countryKey }),
+              },
+            ]),
       ]}
     />
   );

@@ -264,6 +264,10 @@ describe('billing details', () => {
       contactEmail: 'finance@example.com',
     };
     expect(billingDetailsSchema.parse(details).trn).toBe('201912345-K');
+    expect(billingDetailsSchema.parse({ ...details, trn: '100 2345-6789 0003' }).trn).toBe('100 2345-6789 0003');
+    expect(billingDetailsSchema.parse({ ...details, countryKey: 'ae', trn: '100 2345-6789 0003' }).trn).toBe(
+      '100234567890003',
+    );
     expect(billingDetailsSchema.safeParse({ ...details, countryKey: 'SG' }).success).toBe(false);
   });
 });

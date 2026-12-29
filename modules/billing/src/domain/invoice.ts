@@ -150,7 +150,8 @@ export function subscriptionLines(
   usage: { units: number; amount: Money } | null,
 ): InvoiceLine[] {
   // shortcut: each unit price is rounded to the fils before VAT, so a price that includes VAT can come back a few fils
-  // apart; workspace plans are sold before VAT, so none does today.
+  // apart, and a draft keeps the price before VAT it was made with when its customer's country changes the rate; workspace
+  // plans are sold before VAT, so neither happens today. Price the lines again in `send` once a plan includes VAT.
   const net = (minor: number) =>
     first && plan.vatIncluded ? divRound(minor * 10_000, 10_000 + first.vatRateBp) : minor;
   const lines: InvoiceLine[] = [];

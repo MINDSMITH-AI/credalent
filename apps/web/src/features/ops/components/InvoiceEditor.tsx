@@ -26,6 +26,8 @@ import { InvoiceRefusalText } from './InvoiceActions.tsx';
  * - The due day shown is the one it gets if it is sent today.
  * - Payment terms are the shared Select, not three buttons, and the section titles have no numbers, as in every other
  *   console form. No "Or pay by card" link on the page it prints: payment is by bank transfer (ADR-032 point 6).
+ * - On the page it prints, a reverse-charge line's VAT reads "None", and the totals keep every invoice's words ("Subtotal",
+ *   "Total due"), not the board's "Before VAT" and "Total".
  * - Save and Cancel are in the console's bottom bar and show once something changed; Send is then not the primary.
  */
 export function InvoiceEditor({

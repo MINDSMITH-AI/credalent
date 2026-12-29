@@ -25,14 +25,21 @@ export function CountryPreview({ choice, current, name, request, ...view }: Coun
   const status = choice.kind === 'retire' ? 'retired' : request.effectiveFrom > view.today ? 'scheduled' : 'active';
   const rows: [string, ReactNode][] = [
     [t('form.country'), t('preview.country', { name: country, code: request.countryKey.toUpperCase() })],
-    [t('preview.now'), before ?? t('preview.notListed')],
-    [t('preview.after'), choice.kind === 'retire' ? t('preview.retired') : treatment(request)],
-    [t('form.effectiveFrom'), t('date', { date })],
+    ...(choice.kind === 'retire'
+      ? ([
+          [t('preview.now'), current && t(`status.${current.status}`)],
+          [t('preview.after'), t('preview.retired')],
+        ] as [string, ReactNode][])
+      : ([
+          [t('preview.now'), before ?? t('preview.notListed')],
+          [t('preview.after'), treatment(request)],
+          [t('form.effectiveFrom'), t('date', { date })],
+        ] as [string, ReactNode][])),
     [t('form.currency'), current?.currency ?? 'AED'],
     [t('preview.status'), <CountryStatus key="status" status={status} />],
     [t('preview.version'), view.nextVersion],
     [t('form.reason'), request.reason],
-    [t('preview.savedBy'), who(view.operator ?? '')],
+    [t('preview.savedBy'), view.operator || t('preview.you')],
   ];
   const lines = {
     add: [t('preview.addUses', { date, country }), t('preview.others')],
@@ -70,7 +77,7 @@ export function CountryPreview({ choice, current, name, request, ...view }: Coun
       <Card level={2} title={t('preview.what')}>
         <div className="flex flex-col gap-4">
           <ul className="flex flex-col gap-2 text-body">
-            {[...lines, t('preview.audit')].map((line) => (
+            {[...lines, ...(reverseCharge ? [t('preview.held', { country })] : []), t('preview.audit')].map((line) => (
               <li key={line} className="flex items-start gap-2">
                 <Check aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-ok-text" />
                 {line}

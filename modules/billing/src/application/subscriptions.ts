@@ -230,6 +230,8 @@ export async function renewalInvoice(
   period: SubscriptionPeriod,
   addOnKeys: readonly string[],
   on: string,
+  /** An invoice has the VAT of the day it is issued, not of its month's first day (ADR-032). */
+  vatDay = on,
 ) {
   const master = await store.master();
   const offered = addOnKeys.flatMap((key) => {
@@ -238,7 +240,7 @@ export async function renewalInvoice(
       ? [{ key, label: master.find((f) => f.key === key)?.label ?? key, price: value.price }]
       : [];
   });
-  const vat = vatOn(await store.vatRules(), await store.country(), on);
+  const vat = vatOn(await store.vatRules(), await store.country(), vatDay);
   return { vat, invoice: invoiceFor(plan, { members, period }, offered, vat, on), master };
 }
 

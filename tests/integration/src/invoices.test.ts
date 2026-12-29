@@ -148,34 +148,38 @@ const log = (action: string) =>
     sql`select actor_id, note, subject_id, after from audit.platform_entry where action = ${action} order by occurred_at, id`,
   );
 
+const subscriptions = () =>
+  createSubscriptions(
+    app,
+    audit,
+    {
+      workspaceExists: async () => true,
+      accountExists: async () => true,
+      seatsInUse: async () => 0,
+      onSubscribed: async () => {},
+    },
+    () => now,
+  );
+const subscribing = (workspaceId: string, { startsOn, members = 10 }: { startsOn: string; members?: number }) => ({
+  workspaceId,
+  planId: teamId,
+  members,
+  period: 'monthly' as const,
+  startsOn,
+  payment: 'invoice' as const,
+  addOns: [],
+  overrides: [],
+  reason: 'Pilot agreement',
+});
+
 /** A customer with its own workspace: the subscription is optional, the billing details are filled in. */
 async function customer(subscription?: { startsOn: string; members?: number }) {
   const workspaceId = key();
   if (subscription)
-    await createSubscriptions(
-      app,
-      audit,
-      {
-        workspaceExists: async () => true,
-        accountExists: async () => true,
-        seatsInUse: async () => 0,
-        onSubscribed: async () => {},
-      },
-      () => now,
-    ).createWorkspaceSubscription({
+    await subscriptions().createWorkspaceSubscription({
       operatorId: PIA,
       requestKey: key(),
-      fields: {
-        workspaceId,
-        planId: teamId,
-        members: subscription.members ?? 10,
-        period: 'monthly',
-        startsOn: subscription.startsOn,
-        payment: 'invoice',
-        addOns: [],
-        overrides: [],
-        reason: 'Pilot agreement',
-      },
+      fields: subscribing(workspaceId, subscription),
     });
   await invoices.saveDetails({ operatorId: PIA, workspaceId, reason: 'From the signed order', details: DETAILS });
   return workspaceId;
@@ -775,6 +779,45 @@ describe('A customer outside the UAE (AIV-P5-074)', () => {
       totalMinor: 105_000,
       buyer: { countryKey: 'ae' },
     });
+  });
+
+  it('back in the UAE, a draft made under reverse charge is priced again and sent with its VAT', async () => {
+    const workspaceId = await customer();
+    await inCountry(workspaceId, 'sg');
+    const id = await draft(workspaceId);
+    await inCountry(workspaceId, 'ae');
+    expect(await send(workspaceId, id)).toBe('rate_changed');
+    expect(await get(workspaceId, id)).toMatchObject({ vatTreatment: 'standard', totalMinor: 105_000 });
+    await send(workspaceId, id);
+    expect(await get(workspaceId, id)).toMatchObject({ status: 'sent', vatRateBp: 500, vatMinor: 5000 });
+  });
+
+  // SAFETY: mutation check: `await store.country()` replaced with 'ae' in `priced` -> this test failed (5% VAT)
+  it('its new subscription has its own country’s VAT, in the preview and as stored', async () => {
+    const workspaceId = key();
+    await inCountry(workspaceId, 'sg');
+    const fields = subscribing(workspaceId, { startsOn: '2026-12-01' });
+    expect(await subscriptions().previewWorkspaceSubscription(fields)).toMatchObject({
+      country: 'Singapore',
+      vatTreatment: 'reverse_charge',
+      vatRateBp: 0,
+      vat: { amountMinor: 0 },
+    });
+    await subscriptions().createWorkspaceSubscription({ operatorId: PIA, requestKey: key(), fields });
+    const [stored] = await admin.execute(sql`
+      select s.vat_rate_bp, r.country_key from billing.workspace_subscription s
+      join billing.vat_version v on v.id = s.vat_version_id join billing.vat_rule r on r.version = v.version
+      where s.workspace_id = ${workspaceId}`);
+    expect(stored).toEqual({ vat_rate_bp: 0, country_key: 'sg' });
+  });
+
+  // The month's own first day has no rule there; an invoice has the VAT of the day it is issued.
+  it('a month that began before its country was added is still drafted', async () => {
+    const workspaceId = await customer({ startsOn: '2026-12-01' });
+    now = new Date('2026-12-15T09:00:00.000Z');
+    await addReverseCharge('nz', 'New Zealand');
+    await inCountry(workspaceId, 'nz');
+    expect(await run(workspaceId)).toEqual({ drafted: 1, failed: 0 });
   });
 
   it('is billed only in a country the master has, and one retired since keeps its contact up to date', async () => {

@@ -12,6 +12,8 @@ export type CountryRow = VatRuleWords &
   Pick<VatCountry, 'countryKey' | 'label' | 'currency' | 'effectiveFrom' | 'version' | 'status'>;
 /** What the row's actions are for: a country's first line. A start still to come, and a retired country, have none. */
 export type ListedCountry = CountryRow & { changeable: boolean };
+/** Credalent's own country always has a rate: it is never retired nor reverse charge (the server refuses both). */
+export const HOME_COUNTRY = 'ae';
 export type ChangeKind = 'added' | 'rate' | 'retired';
 export type CountryChange = {
   version: number;

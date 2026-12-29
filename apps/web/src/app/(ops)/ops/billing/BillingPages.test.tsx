@@ -195,7 +195,7 @@ it('a customer in another country has a tax number, not a TRN', async () => {
   expect(screen.getByLabelText('Tax number')).toBeTruthy();
 });
 
-it('says how a customer is billed, with no country to choose', async () => {
+it('says how a customer is billed, on a card with nothing to choose', async () => {
   show(
     await BillingDetailsCard({
       workspaceId: WORKSPACE,

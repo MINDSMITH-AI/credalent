@@ -139,10 +139,14 @@ describe('a draft', () => {
     expect(inDialog().getByRole('button', { name: 'Send' })).toHaveProperty('disabled', true);
   });
 
-  it('a reverse-charge draft cannot be sent, and Send says why', async () => {
+  // The refusal is the server's (tests/integration invoices.test.ts). The button stays on: only a send prices again a
+  // draft whose customer has moved back to a country with a rate.
+  it('Send says why a reverse-charge draft will be refused, before and after it is', async () => {
+    call.mockResolvedValue({ ok: false, error: 'reverse_charge_wording' });
     render(page(draft({ vatTreatment: 'reverse_charge', vatRateBp: 0, vatMinor: 0 }), { first: 'send' }));
     expect(inDialog().getByText(/the tax adviser has not given its wording/)).toBeTruthy();
-    expect(inDialog().getByRole('button', { name: 'Send' })).toHaveProperty('disabled', true);
+    await user.click(inDialog().getByRole('button', { name: 'Send' }));
+    expect((await screen.findByRole('alert')).textContent).toContain('the tax adviser has not given its wording');
   });
 
   it('says a refusal in the dialog, and that email is off here', async () => {

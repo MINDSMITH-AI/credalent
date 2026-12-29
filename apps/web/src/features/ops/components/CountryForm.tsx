@@ -2,7 +2,7 @@
 
 import { useTranslations } from '@credalent/i18n/react';
 import { Button, Card, Field, FormFooter, Input, Note, SegmentedControl, Textarea } from '@credalent/ui';
-import type { CountriesView, CountryField } from '../domain/countries.ts';
+import { HOME_COUNTRY, type CountriesView, type CountryField } from '../domain/countries.ts';
 import { atNoon } from '../domain/invoices.ts';
 import { useTreatment } from './CountryParts.tsx';
 
@@ -64,15 +64,17 @@ export function CountryForm({
           )}
           {choice.kind !== 'retire' && (
             <>
-              <SegmentedControl
-                legend={t('treatment')}
-                value={values.treatment}
-                onValueChange={(value) => onChange('treatment', value)}
-                options={[
-                  { value: 'standard', label: t('standard') },
-                  { value: 'reverse_charge', label: t('reverse_charge') },
-                ]}
-              />
+              {current?.countryKey !== HOME_COUNTRY && (
+                <SegmentedControl
+                  legend={t('treatment')}
+                  value={values.treatment}
+                  onValueChange={(value) => onChange('treatment', value)}
+                  options={[
+                    { value: 'standard', label: t('standard') },
+                    { value: 'reverse_charge', label: t('reverse_charge') },
+                  ]}
+                />
+              )}
               <div className="grid gap-4 sm:grid-cols-2">
                 {values.treatment === 'standard' && (
                   <Field label={t('percent')} error={error('rate')}>

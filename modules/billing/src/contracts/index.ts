@@ -232,7 +232,7 @@ export interface VatMasterContract {
    */
   list(): Promise<{ version: number; countries: VatCountry[]; rules: VatRecord[] }>;
   /**
-   * The treatment in force for a supply on `supplyDate` (UTC `YYYY-MM-DD`), with the version id: an invoice stores both
+   * The treatment in force for a supply on `supplyDate` (a Gulf calendar day, `YYYY-MM-DD`), with the version id: an invoice stores both
    * when it is issued, so a later change never alters it. Null when the country has no rule started by then. It also
    * returns a retired country's rule (`retired: true`) so an issued invoice can still be read: a caller creating a NEW
    * subscription or invoice must refuse `retired`. Throws `VatError('date_invalid')` for a date that is not a real day.
@@ -241,10 +241,11 @@ export interface VatMasterContract {
   addCountry(input: AddCountryInput): Promise<void>;
   /**
    * A new treatment for a country (a standard rate, or reverse charge with none), from `effectiveFrom`, a day after today;
-   * earlier supplies keep the earlier one. A retired country is refused (`retired`).
+   * earlier supplies keep the earlier one. A retired country is refused (`retired`),
+   * and so is reverse charge in the UAE (`home_country`).
    */
   addRate(input: AddRateInput): Promise<void>;
-  /** Retire, never delete: no new subscription or invoice offers it, issued invoices still show it. Permanent: its key stays taken. */
+  /** Retire, never delete: no new subscription or invoice offers it, issued invoices still show it. Permanent: its key stays taken. The UAE is refused (`home_country`). */
   retireCountry(input: RetireCountryInput): Promise<void>;
 }
 

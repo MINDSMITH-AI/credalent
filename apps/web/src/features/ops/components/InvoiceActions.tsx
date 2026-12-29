@@ -101,9 +101,9 @@ export function InvoiceActions({
                   })
                 : t('page.noDetails'),
             )}
-            canConfirm={
-              !dirty && buyer !== null && seller !== null && invoice.lines.length > 0 && paper.placeholder === null
-            }
+            // SAFETY: the server refuses a reverse-charge invoice. A draft made under one may be the UAE's by now, and only
+            // Send prices it again, so the button is never the control.
+            canConfirm={!dirty && buyer !== null && seller !== null && invoice.lines.length > 0}
             onConfirm={view.onSend}
           >
             <p className="mt-4">{number ? t('send.bodyKept', { number }) : t('send.bodyNumber')}</p>
@@ -111,7 +111,7 @@ export function InvoiceActions({
             {dirty && <p className="mt-4 font-bold">{t('send.saveFirst')}</p>}
             {!seller && <p className="mt-4 font-bold">{t('page.noSettings')}</p>}
             {invoice.lines.length === 0 && <p className="mt-4 font-bold">{t('refusals.no_lines')}</p>}
-            {paper.placeholder && <p className="mt-4 font-bold">{t('refusals.reverse_charge_wording')}</p>}
+            {paper.placeholder && !refusal && <p className="mt-4 font-bold">{t('refusals.reverse_charge_wording')}</p>}
             {refused}
           </ReasonedChange>
         )}

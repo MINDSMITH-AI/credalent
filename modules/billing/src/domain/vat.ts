@@ -20,6 +20,7 @@ export type VatErrorCode =
   | 'date_not_after_today'
   | 'reason_required'
   | 'not_found'
+  | 'home_country'
   | 'retired'
   | 'stale';
 
@@ -32,7 +33,7 @@ export class VatError extends Error {
   }
 }
 
-/** One country's treatment from `effectiveFrom` (a UTC date, `YYYY-MM-DD`). `rateBp` is null for reverse charge. */
+/** One country's treatment from `effectiveFrom` (a Gulf calendar day, `YYYY-MM-DD`). `rateBp` is null for reverse charge. */
 export type VatRule = {
   countryKey: string;
   label: string;
@@ -87,7 +88,7 @@ export function isIsoDay(day: string): boolean {
   return !Number.isNaN(parsed.getTime()) && parsed.toISOString().slice(0, 10) === day;
 }
 
-/** Checks a rule an operator adds. `today` is the injected clock's UTC date; a rule never starts in the past. */
+/** Checks a rule an operator adds. `today` is the injected clock's Gulf day; a rule never starts in the past. */
 export function checkRule(rule: VatRule, today: string): VatRule {
   if (!COUNTRY_KEYS.has(rule.countryKey)) throw new VatError('key_invalid');
   const label = rule.label.trim();

@@ -92,6 +92,7 @@ export function SubscriptionForm(view: SubscriptionFormView) {
   const t = useTranslations('ops.subscriptions');
   const treatment = useTranslations('ops.countries.treatment');
   const placeholder = useTranslations('ops.countries.placeholder');
+  const held = useTranslations('ops.countries.preview');
   const base = useId();
   const { values, errors } = view;
   const workspace = values.kind === 'workspace';
@@ -470,7 +471,10 @@ export function SubscriptionForm(view: SubscriptionFormView) {
                     </div>
                   </dl>
                   {reverseCharge && (
-                    <ReverseChargePlaceholder label={placeholder('label')} text={placeholder('text')} />
+                    <>
+                      <ReverseChargePlaceholder label={placeholder('label')} text={placeholder('text')} />
+                      <p className="text-body text-text">{held('held', { country: invoice.country })}</p>
+                    </>
                   )}
                   <h3 className="text-card text-text">{t('next.title')}</h3>
                   <p className="text-body text-text">

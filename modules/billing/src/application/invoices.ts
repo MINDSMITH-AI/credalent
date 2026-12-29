@@ -257,13 +257,14 @@ async function draftMonth(
   const held = await subscriptions.extras(workspaceId, period.startsOn);
   const plan = held && (await subscriptions.plan(held.planId));
   if (!held || !plan) throw new SubscriptionError('plan_not_found');
-  const { invoice: priced } = await renewalInvoice(
+  const { invoice: priced, vat } = await renewalInvoice(
     subscriptions,
     plan,
     { planId: plan.id, members: held.members },
     subscription.period,
     held.addOns,
     period.startsOn,
+    gulfDay(now()),
   );
   const metered = period.usageMonth && (await store.usage.find(workspaceId, 'evidence.checks', period.usageMonth));
   const lines = subscriptionLines(
@@ -275,7 +276,6 @@ async function draftMonth(
     metered ? { units: metered.overageUnits, amount: metered.overage } : null,
   );
   if (lines.length === 0) return null;
-  const vat = vatOn(await subscriptions.vatRules(), await subscriptions.country(), gulfDay(now()));
   const rateBp = vat.rateBp ?? 0;
   const id = newId();
   const totals = totalsOf(lines, rateBp);

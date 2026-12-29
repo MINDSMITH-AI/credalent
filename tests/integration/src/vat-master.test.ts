@@ -239,6 +239,17 @@ describe('Countries and VAT master data (AIV-P5-074)', () => {
     });
   });
 
+  // SAFETY: mutation check: notHome() emptied in vat.ts -> this test failed (the UAE was retired)
+  it('never retires the UAE nor makes it reverse charge: everyone with no billing details is billed in it', async () => {
+    const before = await version();
+    const change = { operatorId: PIA, reason: REASON, expectedVersion: before, countryKey: 'ae' };
+    expect(await code(master.retireCountry(change))).toBe('home_country');
+    expect(
+      await code(master.addRate({ ...change, treatment: 'reverse_charge', rateBp: null, effectiveFrom: '2027-06-01' })),
+    ).toBe('home_country');
+    expect(await version()).toBe(before);
+  });
+
   it('retires a country, never deletes it: issued invoices still read it, new rates are refused', async () => {
     await addCountry({ countryKey: 'bh' });
     await master.retireCountry({ operatorId: PIA, reason: REASON, expectedVersion: await version(), countryKey: 'bh' });

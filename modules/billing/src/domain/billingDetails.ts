@@ -53,15 +53,16 @@ export const billingDetailsSchema = z
     /** Decides its VAT (AIV-P5-074). That the master has it is checked where it is saved. */
     countryKey: z.string().regex(/^[a-z]{2}$/),
     /** A UAE TRN, or another country's own tax number as it is written there. Null for a customer registered for neither. */
-    trn: z.union([trn, line(40)]).nullable(),
+    trn: line(40).nullable(),
     contactName: line(120),
     contactEmail: z.email().max(254),
   })
-  .refine((d) => d.countryKey !== 'ae' || !d.trn || TRN.test(d.trn), {
+  .refine((d) => d.countryKey !== 'ae' || !d.trn || trn.safeParse(d.trn).success, {
     path: ['trn'],
     // Said together with what is wrong in the other fields.
     when: ({ value }) => value instanceof Object,
-  });
+  })
+  .transform((d) => (d.countryKey === 'ae' && d.trn ? { ...d, trn: trn.parse(d.trn) } : d));
 export type BillingDetails = z.infer<typeof billingDetailsSchema>;
 
 /** The two sides of an invoice as they stood when it was issued. */

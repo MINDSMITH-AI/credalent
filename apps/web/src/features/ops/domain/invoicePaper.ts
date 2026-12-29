@@ -30,7 +30,8 @@ export const taxNumberKey = ({ countryKey }: { countryKey: string }) =>
 
 /** An IBAN and a TRN in the groups people read them in. */
 const inFours = (text: string) => text.replace(/(.{4})(?=.)/g, '$1 ');
-export const trnText = (trn: string) => trn.replace(/^(\d{3})(\d{4})(\d{4})(\d{4})$/, '$1 $2 $3 $4');
+export const trnText = (trn: string, countryKey = 'ae') =>
+  countryKey === 'ae' ? trn.replace(/^(\d{3})(\d{4})(\d{4})(\d{4})$/, '$1 $2 $3 $4') : trn;
 
 export type PaperInput = Pick<
   InvoiceDocument,
@@ -115,7 +116,7 @@ export function invoicePaper(invoice: PaperInput, t: T): InvoicePaper {
           ? [
               buyer.legalName,
               ...buyer.address.split('\n'),
-              ...(buyer.trn ? [t(taxNumberKey(buyer), { value: trnText(buyer.trn) })] : []),
+              ...(buyer.trn ? [t(taxNumberKey(buyer), { value: trnText(buyer.trn, buyer.countryKey) })] : []),
             ]
           : [t(`${k}.noDetails`)],
       },

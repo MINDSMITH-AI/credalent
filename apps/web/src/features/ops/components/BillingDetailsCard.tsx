@@ -35,7 +35,10 @@ export async function BillingDetailsCard({
             <b>{details.legalName}</b>
             <span>
               {details.trn
-                ? t(`${k}.taxLine`, { ...words, tax: t(taxNumberKey(details), { value: trnText(details.trn) }) })
+                ? t(`${k}.taxLine`, {
+                    ...words,
+                    tax: t(taxNumberKey(details), { value: trnText(details.trn, details.countryKey) }),
+                  })
                 : t(`${k}.taxLineNoTrn`, words)}
             </span>
             <span>{t(`${k}.contact`, { name: details.contactName, email: details.contactEmail })}</span>

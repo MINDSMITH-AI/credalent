@@ -29,6 +29,14 @@ const uae: ListedCountry = {
   status: 'active',
   changeable: true,
 };
+const singaporeRow: ListedCountry = {
+  ...uae,
+  countryKey: 'sg',
+  label: 'Singapore',
+  treatment: 'reverse_charge',
+  rateBp: null,
+  version: 2,
+};
 const launch: CountryChange = {
   version: 1,
   at: new Date('2026-10-01T06:00:00Z'),
@@ -86,7 +94,8 @@ it('lists each country with its treatment and status, and who changed what and w
       rows: [
         uae,
         { ...uae, rateBp: 750, effectiveFrom: '2027-02-01', version: 2, status: 'scheduled', changeable: false },
-        { ...uae, countryKey: 'sg', label: 'Singapore', version: 4, status: 'retired', changeable: false },
+        { ...singaporeRow, version: 4 },
+        { ...uae, countryKey: 'qa', label: 'Qatar', version: 6, status: 'retired', changeable: false },
       ],
       history: [
         { ...launch, version: 2, who: 'Pia Platform', kind: 'rate', at: new Date('2026-11-19T06:41:00Z') },
@@ -97,11 +106,12 @@ it('lists each country with its treatment and status, and who changed what and w
   const countries = table('Countries');
   expect(countries.getByRole('row', { name: /AE Standard, 5% AED 1 January 2018 Active 1/ })).toBeTruthy();
   expect(countries.getByRole('row', { name: /Standard, 7.5% AED 1 February 2027 Scheduled 2/ })).toBeTruthy();
-  expect(countries.getByRole('row', { name: /^Singapore ?SG .* Retired 4/ })).toBeTruthy();
-  // Only the country's own line can be changed: not a start still to come, not a retired country.
+  expect(countries.getByRole('row', { name: /^Qatar ?QA .* Retired 6/ })).toBeTruthy();
+  // Only a country's own line can be changed: not a start still to come, not a retired country. The UAE never retires.
   expect(countries.getAllByRole('button').map((b) => b.getAttribute('aria-label'))).toEqual([
     'New rate for United Arab Emirates',
-    'Retire United Arab Emirates',
+    'New rate for Singapore',
+    'Retire Singapore',
   ]);
   const history = table('History');
   expect(
@@ -161,6 +171,7 @@ it('adds a country only after its preview, and says from when it applies', async
     'Scheduled',
     'Invoices dated from 1 February 2027 for customers in Singapore use it.',
     'Reverse charge wording goes here. The tax adviser has not answered yet.',
+    'Invoices to Singapore stay drafts until the reverse charge wording is ready.',
   ])
     expect(screen.getByText(words)).toBeTruthy();
   expect(call).not.toHaveBeenCalled();
@@ -184,6 +195,8 @@ it('a new rate says what it keeps, and Back keeps what was typed', async () => {
   await user.click(button('New rate for United Arab Emirates'));
   heading('New rate for United Arab Emirates');
   expect(screen.getByText('Standard, 5%, version 1')).toBeTruthy();
+  // Everyone with no billing details is billed in the UAE, so it always has a rate.
+  expect(screen.queryByRole('radio', { name: 'Reverse charge' })).toBeNull();
   await user.type(screen.getByLabelText('Rate, %'), '7.5');
   await user.type(screen.getByLabelText('Effective from'), '2027-01-01');
   await user.type(screen.getByLabelText('Reason'), 'Synthetic rate change');
@@ -197,19 +210,20 @@ it('a new rate says what it keeps, and Back keeps what was typed', async () => {
 });
 
 it('retires a country with a reason only', async () => {
-  render(ui());
-  await user.click(button('Retire United Arab Emirates'));
+  render(ui({ rows: [uae, singaporeRow], version: 2 }));
+  await user.click(button('Retire Singapore'));
   expect(screen.queryByLabelText('Effective from')).toBeNull();
   await user.type(screen.getByLabelText('Reason'), 'No customers there any more');
   await user.click(button('Preview'));
-  expect(screen.getByText('No new subscription or invoice can use United Arab Emirates.')).toBeTruthy();
+  expect(screen.getByText('No new subscription or invoice can use Singapore.')).toBeTruthy();
+  expect(screen.getByText('Retired, from today')).toBeTruthy();
   await user.click(button('Save'));
   expect(call).toHaveBeenCalledWith('retire', {
-    expectedVersion: 1,
-    countryKey: 'ae',
+    expectedVersion: 2,
+    countryKey: 'sg',
     reason: 'No customers there any more',
   });
-  expect(await screen.findByText(/United Arab Emirates is retired\. Nothing was deleted\./)).toBeTruthy();
+  expect(await screen.findByText(/Singapore is retired\. Nothing was deleted\./)).toBeTruthy();
 });
 
 it('when someone else saved first, says who, and keeps what was typed for the latest list', async () => {
