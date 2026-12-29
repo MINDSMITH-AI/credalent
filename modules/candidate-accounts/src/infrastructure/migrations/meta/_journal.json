@@ -85,20 +85,6 @@
       "when": 1798389219327,
       "tag": "0011_outbox_retention_grants",
       "breakpoints": true
-    },
-    {
-      "idx": 12,
-      "version": "7",
-      "when": 1798556318752,
-      "tag": "0012_dashing_gertrude_yorkes",
-      "breakpoints": true
-    },
-    {
-      "idx": 13,
-      "version": "7",
-      "when": 1798556385216,
-      "tag": "0013_force_rls_privacy",
-      "breakpoints": true
     }
   ]
 }

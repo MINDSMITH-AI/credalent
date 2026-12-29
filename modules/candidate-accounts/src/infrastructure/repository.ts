@@ -1,7 +1,7 @@
 import type { Tx } from '@credalent/db/client';
 import { and, asc, desc, eq, inArray, isNotNull, isNull, or, sql } from 'drizzle-orm';
 import type { AccountStore } from '../application/accounts.ts';
-import { account, consent, dataRequest, guestApplication, linkCode, profile, workspaceLink } from './schema.ts';
+import { account, consent, guestApplication, linkCode, profile, workspaceLink } from './schema.ts';
 
 /**
  * The store over an account-scoped transaction. The `account_id` filter here is the first layer; row-level security
@@ -19,8 +19,6 @@ export function accountStore(tx: Tx): AccountStore {
     async deleteAccount(accountId) {
       // Children first: their foreign keys name the account (and a link its consent).
       await tx.delete(linkCode).where(eq(linkCode.accountId, accountId));
-      // SAFETY: mutation check: removed this delete -> "deleting the account removes its privacy requests, tasks, description and emails" failed
-      await tx.delete(dataRequest).where(eq(dataRequest.accountId, accountId));
       await tx.delete(workspaceLink).where(eq(workspaceLink.accountId, accountId));
       await tx.delete(consent).where(eq(consent.accountId, accountId));
       await tx.delete(profile).where(eq(profile.accountId, accountId));
@@ -138,21 +136,3 @@ export function accountStore(tx: Tx): AccountStore {
     },
   };
 }
-
-// A correction's description (AIV-P5-061), under the account's row-level security.
-
-export const saveCorrectionText = (tx: Tx, accountId: string, requestId: string, description: string) =>
-  tx.insert(dataRequest).values({ id: requestId, accountId, description });
-
-/** The description, deleted as it is read: it lives on in the workspaces' correction tasks only. */
-export async function takeCorrectionText(tx: Tx, accountId: string, requestId: string): Promise<string | undefined> {
-  const [row] = await tx
-    .delete(dataRequest)
-    .where(and(eq(dataRequest.accountId, accountId), eq(dataRequest.id, requestId)))
-    .returning({ description: dataRequest.description });
-  return row?.description;
-}
-
-/** Descriptions of requests that lapsed unconfirmed: a new request leaves only its own. */
-export const clearCorrectionTexts = (tx: Tx, accountId: string) =>
-  tx.delete(dataRequest).where(eq(dataRequest.accountId, accountId));

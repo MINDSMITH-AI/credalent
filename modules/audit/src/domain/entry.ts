@@ -102,6 +102,7 @@ export const ACTIONS = [
   // which can name the person, so it is kept in audit.note).
   'privacy.sent_to_workspace',
   'privacy.completed',
+  'privacy.closed',
   // AIV-P2-013: a pack shared with a client by link, the link opened by the client, or revoked; never the token.
   // AIV-P2-014: the client sent their choices through the link. One migration for the batch (AIV-P2-013 to 015).
   'pack.shared',
@@ -527,6 +528,7 @@ export const PLATFORM_ACTIONS = [
   'privacy.sent_to_workspace',
   'privacy.export_preparing',
   'privacy.completed',
+  'privacy.closed',
   'outbox.event_requeued',
   // AIV-P2-204: an operator opened a company's people (by the workspace's id), emailed a member the way to sign in (by
   // the member's user id) or sent an invitation's new link (by the invitation's id); the workspace's id is in `after`.

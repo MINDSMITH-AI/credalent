@@ -178,24 +178,5 @@ export const linkCode = candidateAccounts
   )
   .enableRLS();
 
-// A "Correct my data" description (AIV-P5-061), here only until the identity check copies it to the workspaces that hold
-// the candidate (`candidates.correction_task`); `id` is the request's. Personal data: never log a row.
-export const dataRequest = candidateAccounts
-  .table(
-    'data_request',
-    {
-      id: uuid().primaryKey(),
-      accountId: uuid('account_id')
-        .notNull()
-        .references(() => account.identityUserId),
-      description: text().notNull(),
-    },
-    (t) => [
-      index('data_request_account_idx').on(t.accountId),
-      candidateAccountPolicy('data_request_owner_isolation', t.accountId),
-    ],
-  )
-  .enableRLS();
-
 // Events written in the same transaction as the change; the relay sends them to Service Bus (AIV-P0-014).
 export const outbox = accountOutboxTable(candidateAccounts);
