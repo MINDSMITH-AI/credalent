@@ -3,16 +3,18 @@
 import type { AuditContract } from '@credalent/audit';
 import type { Db, Tx } from '@credalent/db/client';
 import { AlreadyHandled, type Handler } from '@credalent/db/consumer';
-import { enqueue } from '@credalent/db/outbox';
+import { enqueue, envelopeSchema, type Envelope } from '@credalent/db/outbox';
 import { uuidv7 } from '@credalent/db/uuidv7';
 import { withWorkspace } from '@credalent/db/with-workspace';
+import { and, eq, getTableColumns, sql } from 'drizzle-orm';
 import { brandingUseCases } from './application/branding.ts';
 import { clientsUseCases } from './application/clients.ts';
 import { companyPeopleUseCases } from './application/companyPeople.ts';
 import { confirmationsUseCases } from './application/confirmations.ts';
 import { directoryUseCases } from './application/directory.ts';
 import { groupsUseCases } from './application/groups.ts';
-import { handOverUseCases } from './application/handOver.ts';
+import { handOverUseCases, tellingHandOver, type HandOverHooks } from './application/handOver.ts';
+import { ownerChangeUseCases } from './application/ownerChange.ts';
 import { settingsUseCases } from './application/settings.ts';
 import { operatorCreateUseCases } from './application/operatorCreate.ts';
 import { invitationsUseCases, type InvitationPorts } from './application/invitations.ts';
@@ -50,7 +52,7 @@ import { withDefaults } from './domain/settings.ts';
 import { TEAM_IMPORT_KEEP_DAYS, type NotSentReason } from './domain/teamImport.ts';
 import { groupStore } from './infrastructure/groups.ts';
 import { workspacesOpenTo } from './infrastructure/join.ts';
-import { inbox, outbox } from './infrastructure/schema.ts';
+import { heldMessage, inbox, outbox } from './infrastructure/schema.ts';
 import { deleteTeamImportBefore, teamImportStore } from './infrastructure/teamImport.ts';
 import { AI_DAILY_TOKEN_BUDGET, WorkspaceError, type Role } from './domain/workspace.ts';
 import {
@@ -81,6 +83,7 @@ const newId = () => uuidv7();
  * `jobOpen` (AIV-P1-517): the jobs contract's `assertJobOpen` over `getJob`, which "Copy the link again" on a job's
  * hiring-owner invitation calls; the app passes it, as this module cannot read jobs. `visibleJobs` (AIV-P2-215):
  * the jobs the caller can see, asked for a recruiter in a group (a job's invitations, and the clients they list).
+ * `handOver` (AIV-P2-233): the bell's half of a hand-over's request; a root that passes none tells nobody.
  */
 export function createWorkspaces(
   db: Db,
@@ -88,10 +91,11 @@ export function createWorkspaces(
   now: () => Date = () => new Date(),
   jobOpen?: InvitationPorts<Tx>['jobOpen'],
   visibleJobs?: InvitationPorts<Tx>['visibleJobs'],
+  handOver: HandOverHooks = {},
 ): WorkspacesContract {
+  const storeFor = (tx: Tx) => tellingHandOver(workspaceStore(tx, audit), tx, handOver);
   const inWorkspace: ContextPorts<Tx>['inWorkspace'] = (workspaceId, work) =>
-    withWorkspace(db, workspaceId, (tx) => work(workspaceStore(tx, audit), tx));
-  const storeFor = (tx: Tx) => workspaceStore(tx, audit);
+    withWorkspace(db, workspaceId, (tx) => work(storeFor(tx), tx));
   // Read in the request's own transaction, so a revoked grant stops working on the next request.
   const grants: JobGrants<Tx> = {
     covers: async (ctx, resource) =>
@@ -122,6 +126,7 @@ export function createWorkspaces(
   return {
     ...workspacesUseCases({ inWorkspace, newId, now }),
     ...handOverUseCases({ storeFor, now, authorize: context.authorize }),
+    ...ownerChangeUseCases({ inWorkspace, storeFor, now, authorize: context.authorize }),
     ...groupsUseCases({ storeFor, newId, now, authorize: context.authorize }),
     ...context,
     ...clients,
@@ -236,6 +241,38 @@ export async function accessRequestWaitsAsSystem(
   return role !== null && isAdmin(role);
 }
 
+/**
+ * The worker's pass (AIV-P2-205): each workspace in its own transaction, so a change of owner whose 3 days have passed
+ * is applied, or cancelled, once. Counts only, and for a failure the kind of error (its name), never its text.
+ */
+export function createOwnerChangeSweep(config: {
+  db: Db;
+  audit: AuditContract;
+  workspaceIds(): Promise<string[]>;
+  now?: () => Date;
+  /** The applied change ends the old owner's open request: its bell row closes with it (AIV-P2-233). Required, so the
+   * worker cannot forget it. */
+  handOver: HandOverHooks;
+}) {
+  const workspaces = createWorkspaces(config.db, config.audit, config.now, undefined, undefined, config.handOver);
+  return async () => {
+    const swept: { applied: number; cancelled: number; failed: number; errorType?: string } = {
+      applied: 0,
+      cancelled: 0,
+      failed: 0,
+    };
+    for (const workspaceId of await config.workspaceIds())
+      await workspaces.applyOwnerChange(workspaceId).then(
+        (outcome) => outcome !== 'none' && swept[outcome]++,
+        (error: unknown) => {
+          swept.failed++;
+          swept.errorType = error instanceof Error ? error.name : 'unknown';
+        },
+      );
+    return swept;
+  };
+}
+
 export type TeamImportContract = ReturnType<typeof teamImportUseCases>;
 type TeamImportConfig = Pick<TeamImportPorts, 'workspaces' | 'emailsOf' | 'placesFree'> & { now?: () => Date };
 
@@ -295,6 +332,8 @@ export function createTeamInvitationHandler({
     event: TeamInvitationRequestedV1,
     inbox,
     consumer: 'workspaces.team-invitation',
+    // It records "paused" on the row itself (AIV-P2-211).
+    whilePaused: async () => true,
     run: async (steps, { rowId }, { workspaceId }, delivery) => {
       try {
         await steps.write((tx) => inviteOne(tx, workspaceId, rowId));
@@ -408,6 +447,17 @@ export { workspacesErasure as personErasure } from './infrastructure/erasure.ts'
 export const workspaceActiveAsSystem = async (tx: Tx, workspaceId: string) =>
   (await readStatus(tx, workspaceId))?.status === 'active';
 
+/** True while the workspace is suspended (AIV-P2-037): the candidate's own list says the job is paused. */
+export const workspaceSuspendedAsSystem = async (tx: Tx, workspaceId: string) =>
+  (await readStatus(tx, workspaceId))?.status === 'suspended';
+
+/**
+ * Whether a candidate may still answer what the workspace already asked (AIV-P2-037): when active, and while suspended,
+ * so a candidate is never penalised. Their answers are worked on after reactivation.
+ */
+export const takesAnswersAsSystem = async (tx: Tx, workspaceId: string) =>
+  ['active', 'suspended'].includes((await readStatus(tx, workspaceId))?.status ?? '');
+
 /**
  * The workspace's settings with their defaults, as the system reads them in a worker job's scoped transaction: the
  * overdue-scorecard reminders' `scorecardReminderMax` (AIV-P2-008).
@@ -507,5 +557,84 @@ export const createCompanyPeople = (
 ): CompanyPeopleConsole =>
   companyPeopleUseCases({
     inWorkspace: (workspaceId, work) => withWorkspace(db, workspaceId, (tx) => work(workspaceStore(tx, audit), tx)),
+    newId,
     now,
   });
+
+/** The worker's hold on a suspended workspace's messages (AIV-P2-037, packages/db `createConsumer`'s `pause`). */
+export function createHeldMessages(db: Db, now: () => Date) {
+  /**
+   * Puts up to `limit` of an active workspace's held messages back on their queues, oldest event first (message ids are
+   * time-ordered). No transaction or lock is open while sending: the worker has one side connection, and an operator
+   * may be suspending. A message is deleted only once sent, so a crash between the two sends it again and its inbox row
+   * skips it. And only if its row is as it was read: a suspension landing in between makes the consumer `hold` the
+   * message again, which writes the row anew (a new `xmin`, however close in time), so the delete leaves it.
+   */
+  const release = async (
+    workspaceId: string,
+    send: (queue: string, envelope: Envelope) => Promise<unknown>,
+    limit: number,
+  ) => {
+    const rows = await withWorkspace(db, workspaceId, async (tx) =>
+      (await workspaceActiveAsSystem(tx, workspaceId))
+        ? tx
+            .select({ ...getTableColumns(heldMessage), version: sql<string>`xmin::text` })
+            .from(heldMessage)
+            .where(eq(heldMessage.workspaceId, workspaceId))
+            .orderBy(heldMessage.messageId)
+            .limit(limit)
+        : ([] as (typeof heldMessage.$inferSelect & { version: string })[]),
+    );
+    const sent: typeof rows = [];
+    try {
+      for (const row of rows) {
+        await send(row.queue, envelopeSchema.parse(row.envelope));
+        sent.push(row);
+      }
+    } finally {
+      if (sent.length)
+        await withWorkspace(db, workspaceId, async (tx) => {
+          for (const row of sent)
+            await tx
+              .delete(heldMessage)
+              .where(
+                and(
+                  eq(heldMessage.queue, row.queue),
+                  eq(heldMessage.messageId, row.messageId),
+                  sql`xmin::text = ${row.version}`,
+                ),
+              );
+        });
+    }
+    return sent.length;
+  };
+  return {
+    paused: (workspaceId: string) =>
+      withWorkspace(db, workspaceId, (tx) => workspaceSuspendedAsSystem(tx, workspaceId)),
+    hold: (queue: string, envelope: Envelope) =>
+      withWorkspace(db, envelope.workspaceId, async (tx) => {
+        await tx
+          .insert(heldMessage)
+          .values({ queue, messageId: envelope.id, workspaceId: envelope.workspaceId, envelope, heldAt: now() })
+          // Never DoNothing: a release may be about to delete the row, and only a written row survives that.
+          .onConflictDoUpdate({ target: [heldMessage.queue, heldMessage.messageId], set: { heldAt: now() } });
+      }),
+    release,
+    /** `release` for each workspace; one that fails is reported and does not stop the others. */
+    async releaseAll(
+      workspaceIds: string[],
+      send: (queue: string, envelope: Envelope) => Promise<unknown>,
+      limit: number,
+      onFailed: (workspaceId: string, error: unknown) => void,
+    ): Promise<number> {
+      let released = 0;
+      for (const workspaceId of workspaceIds)
+        try {
+          released += await release(workspaceId, send, limit);
+        } catch (error) {
+          onFailed(workspaceId, error);
+        }
+      return released;
+    },
+  };
+}

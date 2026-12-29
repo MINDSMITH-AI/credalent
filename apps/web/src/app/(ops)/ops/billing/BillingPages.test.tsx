@@ -49,6 +49,10 @@ beforeEach(() => {
 });
 afterEach(cleanup);
 
+const COUNTRIES = [
+  { key: 'ae', label: 'United Arab Emirates' },
+  { key: 'sg', label: 'Singapore' },
+];
 const list = (rows: InvoiceListRow[], filter: InvoiceFilter = 'all') => (
   <InvoicesClient
     rows={rows}
@@ -93,6 +97,18 @@ it('says in words which invoices were credited, in part and in full', () => {
   );
   expect(plain(screen.getByRole('row', { name: /CR-INV-2026-0142/ }))).toContain('Partly credited');
   expect(within(screen.getByRole('row', { name: /CR-INV-2026-0130/ })).getByText('Credited')).toBeTruthy();
+});
+
+it('offers no PDF of a reverse-charge draft, which has no legal wording yet', () => {
+  show(
+    list([
+      rowFixture({ status: 'draft', number: null, vatTreatment: 'reverse_charge' }),
+      rowFixture({ id: 'issued', vatTreatment: 'reverse_charge' }),
+    ]),
+  );
+  const downloads = screen.getAllByRole('link', { name: /^Download/ }).map((link) => link.getAttribute('aria-label'));
+  expect(downloads).toHaveLength(1);
+  expect(downloads[0]).toContain('CR-INV-2026-0142');
 });
 
 it('before the first invoice there is no row and no figure', () => {
@@ -159,7 +175,10 @@ it('finance settings read "Set by finance" while empty, and a wrong TRN is said 
 it('billing details are saved for their own workspace', async () => {
   const stored = documentFixture({}).buyer;
   show(
-    <BillingFormClient form={{ kind: 'details', workspaceId: WORKSPACE, stored }} cancelHref="/ops/billing/invoices" />,
+    <BillingFormClient
+      form={{ kind: 'details', workspaceId: WORKSPACE, stored, countries: COUNTRIES }}
+      cancelHref="/ops/billing/invoices"
+    />,
   );
   await user.clear(screen.getByLabelText('Billing contact'));
   await user.type(screen.getByLabelText('Billing contact'), 'Omar Example');
@@ -173,16 +192,31 @@ it('billing details are saved for their own workspace', async () => {
   expect(await screen.findByText('Billing details saved.')).toBeTruthy();
 });
 
-it('says how a customer is billed, with no country to choose', async () => {
+it('a customer in another country has a tax number, not a TRN', async () => {
+  show(
+    <BillingFormClient
+      form={{ kind: 'details', workspaceId: WORKSPACE, stored: null, countries: COUNTRIES }}
+      cancelHref="/ops/billing/invoices"
+    />,
+  );
+  const country = screen.getByRole('combobox', { name: 'Billing country' });
+  expect(country.textContent).toContain('United Arab Emirates');
+  expect(screen.getByLabelText('TRN')).toBeTruthy();
+  await user.click(country);
+  await user.click(await screen.findByRole('option', { name: 'Singapore' }));
+  expect(screen.getByLabelText('Tax number')).toBeTruthy();
+});
+
+it('says how a customer is billed, on a card with nothing to choose', async () => {
   show(
     await BillingDetailsCard({
       workspaceId: WORKSPACE,
       details: documentFixture({}).buyer,
-      vatRateBp: 500,
+      vat: { country: 'United Arab Emirates', treatment: 'standard', rateBp: 500 },
       filled: true,
     }),
   );
-  expect(screen.getByText('UAE · TRN 100 2345 6789 0003 · AED, VAT 5%')).toBeTruthy();
+  expect(screen.getByText('United Arab Emirates · TRN 100 2345 6789 0003 · AED · VAT: Standard, 5%')).toBeTruthy();
   expect(screen.getByText('Filled from the workspace')).toBeTruthy();
   expect(screen.queryByRole('combobox')).toBeNull();
 });

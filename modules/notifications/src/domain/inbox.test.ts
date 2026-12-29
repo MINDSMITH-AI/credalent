@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { daysBefore, leftOf, noticeFor, SUBJECTS, subjectsFor, type Happened } from './inbox.ts';
+import { daysBefore, leftOf, noticeFor, pathOf, SUBJECTS, subjectsFor, type Happened } from './inbox.ts';
 
 const jobId = 'job-1';
 const sara = 'candidate-sara';
@@ -73,6 +73,15 @@ describe('notification rules (AIV-P2-179)', () => {
     expect(subjectsFor('interviewer')).not.toContain('cv_received');
     expect(subjectsFor('hiring_owner')).toContain('guide_to_approve');
     expect(subjectsFor('hiring_owner')).not.toContain('proof_answered');
+  });
+
+  it('a hand-over request needs the asked admin, and only the owner and admins ever read one (AIV-P2-233)', () => {
+    expect(SUBJECTS.owner_hand_over).toEqual({ kind: 'needs_you', roles: ['owner', 'admin'] });
+    for (const role of ['recruiter', 'hiring_owner', 'interviewer'] as const)
+      expect(subjectsFor(role)).not.toContain('owner_hand_over');
+    expect(pathOf({ subject: 'owner_hand_over', jobId: null, candidateId: null, refId: 'w1' })).toBe(
+      '/app/settings/members/roles',
+    );
   });
 
   it('says how much of its key still waits, and only for a subject that was checked', () => {

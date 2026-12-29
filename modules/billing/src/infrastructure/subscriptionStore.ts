@@ -16,6 +16,7 @@ import { featureStore, listFeatures } from './featureStore.ts';
 import { findPlan, planStore } from './planStore.ts';
 import { subscriptionStore } from './repository.ts';
 import {
+  billingDetails,
   planFeature,
   plusMember,
   subscription,
@@ -25,6 +26,7 @@ import {
   workspaceSubscription,
 } from './schema.ts';
 import { vatStore } from './vatStore.ts';
+import { VAT_COUNTRY } from '../domain/workspaceSubscription.ts';
 
 /** Workspace subscriptions over one transaction; the platform audit write joins that transaction. */
 export function workspaceSubscriptionStore(
@@ -37,6 +39,13 @@ export function workspaceSubscriptionStore(
     plan: (id) => planStore(tx, audit).find(id),
     master: () => featureStore(tx, audit).list({ share: true }),
     vatRules: () => vatStore(tx, audit).rules(),
+    async country() {
+      const [row] = await tx
+        .select({ country: billingDetails.countryKey })
+        .from(billingDetails)
+        .where(eq(billingDetails.workspaceId, scopedTo));
+      return row?.country ?? VAT_COUNTRY;
+    },
     async byRequestKey(requestKey) {
       const [row] = await tx
         .select()

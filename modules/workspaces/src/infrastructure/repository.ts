@@ -25,6 +25,7 @@ import {
   directory,
   handOver,
   invitation,
+  ownerChange,
   jobGrant,
   member,
   recruiterJob,
@@ -183,6 +184,7 @@ export function workspaceStore(tx: Tx, audit: AuditContract): WorkspaceStore {
       await tx.delete(supportAccess).where(accessOf(workspaceId));
       await tx.delete(connectorConfirmation).where(eq(connectorConfirmation.workspaceId, workspaceId));
       await tx.delete(handOver).where(eq(handOver.workspaceId, workspaceId));
+      await tx.delete(ownerChange).where(eq(ownerChange.workspaceId, workspaceId));
       await tx.delete(jobGrant).where(eq(jobGrant.workspaceId, workspaceId));
       // Groups go with their member, client and job rows (cascade); they and the choices reference members and clients.
       await tx.delete(recruiterJob).where(eq(recruiterJob.workspaceId, workspaceId));
@@ -426,6 +428,29 @@ export function workspaceStore(tx: Tx, audit: AuditContract): WorkspaceStore {
     async deleteHandOver(workspaceId) {
       await tx.delete(handOver).where(eq(handOver.workspaceId, workspaceId));
     },
+    async readOwnerChange(workspaceId) {
+      const [row] = await tx
+        .select({
+          fromUserId: ownerChange.fromUserId,
+          toUserId: ownerChange.toUserId,
+          askedBy: ownerChange.askedBy,
+          agreedBy: ownerChange.agreedBy,
+          applyAt: ownerChange.applyAt,
+        })
+        .from(ownerChange)
+        .where(eq(ownerChange.workspaceId, workspaceId));
+      return row ?? null;
+    },
+    async writeOwnerChange(workspaceId, values) {
+      await tx.insert(ownerChange).values({ workspaceId, ...values });
+    },
+    async deleteOwnerChange(workspaceId) {
+      const gone = await tx
+        .delete(ownerChange)
+        .where(eq(ownerChange.workspaceId, workspaceId))
+        .returning({ id: ownerChange.workspaceId });
+      return gone.length > 0;
+    },
     lockPerson: (workspaceId, userId) => lockInTransaction(tx, `workspaces.person:${workspaceId}:${userId}`),
     async updateMemberStatus(workspaceId, userId, status) {
       await tx
@@ -443,8 +468,12 @@ export function workspaceStore(tx: Tx, audit: AuditContract): WorkspaceStore {
     async audit(workspaceId, actorUserId, values) {
       await audit.record({ tx, workspaceId, actor: { type: 'user', id: actorUserId } }, values);
     },
-    async operatorAudit(workspaceId, operatorId, values) {
-      await audit.record({ tx, workspaceId, actor: { type: 'operator', id: operatorId } }, values);
+    async operatorAudit(workspaceId, operatorId, values, inWorkspaceOnly) {
+      // The platform log takes only its listed value keys, so `inWorkspaceOnly` stays in the workspace's entry.
+      await audit.record(
+        { tx, workspaceId, actor: { type: 'operator', id: operatorId } },
+        inWorkspaceOnly ? { ...values, after: { ...values.after, ...inWorkspaceOnly } } : values,
+      );
       const { action, subject, note, before, after } = values;
       await audit.recordPlatform(
         {
@@ -458,6 +487,7 @@ export function workspaceStore(tx: Tx, audit: AuditContract): WorkspaceStore {
         tx,
       );
     },
+    platformAudit: (entry) => audit.recordPlatform(entry, tx),
   };
 }
 

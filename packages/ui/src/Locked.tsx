@@ -1,6 +1,6 @@
 'use client';
 
-import { useId, type ReactNode } from 'react';
+import { createContext, useContext, useId, type ReactNode } from 'react';
 import { buttonClassName } from './Button.tsx';
 import { cx } from './cx.ts';
 import { Empty } from './Empty.tsx';
@@ -21,9 +21,15 @@ const LockIcon = ({ className = 'size-4' }: { className?: string }) => (
   </svg>
 );
 
+const More = createContext<ReactNode>(null);
+/** The app's link under every upgrade note, for the person who may see the plan (AIV-P5-080); nothing without it. */
+export const LockedMoreProvider = More.Provider;
+/** That link, for a note that is neither of the two below. */
+export const LockedMore = () => useContext(More);
+
 /**
  * A page whose feature the plan does not include (ADR-023 point 5): never an error page. The title says what, the text
- * what to do; no price and no upgrade link.
+ * what to do; no price.
  */
 export function LockedState({
   title,
@@ -47,7 +53,12 @@ export function LockedState({
       }
       title={title}
       level={level}
-      action={action}
+      action={
+        <>
+          {action}
+          <LockedMore />
+        </>
+      }
     >
       {children}
     </Empty>
@@ -65,7 +76,7 @@ export function LockedButton({
 }: {
   /** The action's own word. */
   children: ReactNode;
-  /** Why, in words, e.g. "10 of 10 members. Ask your workspace admin." */
+  /** Why, in words, e.g. "10 of 10 members. Ask your workspace’s owner." */
   reason: string;
   compact?: boolean;
 }) {
@@ -87,6 +98,7 @@ export function LockedButton({
       <span id={id} className="text-meta text-text-2">
         {reason}
       </span>
+      <LockedMore />
     </span>
   );
 }

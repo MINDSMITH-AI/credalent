@@ -277,7 +277,7 @@ describe('Scenario: Not enough places', () => {
     expect((screen.getByRole('button', { name: 'Send invitation' }) as HTMLButtonElement).disabled).toBe(false);
     await type(', bilal@example.com');
     expect(screen.getByText('Not enough places.')).toBeTruthy();
-    expect(screen.getByText('Remove someone, or ask us for more.')).toBeTruthy();
+    expect(screen.getByText('Remove someone, ask your workspace’s owner, or contact Credalent.')).toBeTruthy();
     expect((screen.getByRole('button', { name: 'Send 2 invitations' }) as HTMLButtonElement).disabled).toBe(true);
     expect((screen.getByRole('button', { name: 'See the email' }) as HTMLButtonElement).disabled).toBe(true);
   });
@@ -296,7 +296,7 @@ describe('Scenario: Not enough places', () => {
     const dialog = screen.getByRole('dialog');
     await userEvent.click(within(dialog).getByRole('button', { name: 'Send invitation' }));
     expect(within(dialog).getByRole('alert').textContent).toBe(
-      'Not enough places. Nobody was invited. Remove someone, or ask us for more.',
+      'Not enough places. Nobody was invited. Remove someone, ask your workspace’s owner, or contact Credalent.',
     );
     expect(screen.queryByRole('status')?.textContent ?? '').not.toContain('sent');
   });

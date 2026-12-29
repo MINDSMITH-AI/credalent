@@ -21,7 +21,7 @@ import {
   type Resolve,
 } from '@credalent/evidence/composition';
 import type { WorkspaceContext, WorkspacesContract } from '@credalent/workspaces';
-import { createAiTokenBudget, createWorkspaces, workspaceActiveAsSystem } from '@credalent/workspaces/composition';
+import { createAiTokenBudget, createWorkspaces, takesAnswersAsSystem } from '@credalent/workspaces/composition';
 import { PostgreSqlContainer, type StartedPostgreSqlContainer } from '@testcontainers/postgresql';
 import { sql } from 'drizzle-orm';
 import { http, HttpResponse } from 'msw';
@@ -203,7 +203,7 @@ beforeAll(async () => {
     readJobTitle: async () => 'Engineering Manager, Platform',
     readCompetencies: async () => competencies,
     cleanPortalFile: async () => false,
-    workspaceActive: workspaceActiveAsSystem,
+    takesAnswers: takesAnswersAsSystem,
     deletePortalFiles: async () => 0,
     audit,
     now: () => NOW,

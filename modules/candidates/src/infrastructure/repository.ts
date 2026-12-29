@@ -1,6 +1,6 @@
 import { anyOf, uuidArray } from '@credalent/db/any-of';
 import { DbQueryError, type Tx } from '@credalent/db/client';
-import { and, asc, desc, eq, getTableColumns, inArray, isNotNull, isNull, or, sql } from 'drizzle-orm';
+import { and, asc, desc, eq, getTableColumns, inArray, isNotNull, isNull, ne, or, sql } from 'drizzle-orm';
 import type { MergeStore } from '../application/merge.ts';
 import type { NoteStore } from '../application/notes.ts';
 import type { CandidateStore } from '../application/people.ts';
@@ -8,6 +8,9 @@ import { UNNAMED_APPLICANT, type IdentifierType, type Person } from '../domain/p
 import type { Note } from '../domain/note.ts';
 import type { DeletionConfirmation } from '../domain/deletionCode.ts';
 import { deletionConfirmation, deletionRequest, merge, note, person, personIdentifier } from './schema.ts';
+
+/** A deletion request that still stands for its person: one they took back (AIV-P5-086) holds nothing up. */
+export const notWithdrawn = sql`${deletionRequest.closedAs} is distinct from 'withdrawn'`;
 
 // Thrown inside a locking round's savepoint to roll it back and lock a larger set (findPeople).
 const relock = new Error('relock');
@@ -176,7 +179,20 @@ export function candidateStore(tx: Tx): CandidateStore & MergeStore {
       const inserted = await tx
         .insert(deletionRequest)
         .values(row)
-        .onConflictDoNothing({ target: [deletionRequest.workspaceId, deletionRequest.candidateId] })
+        // A closed request (AIV-P5-086) erased nothing, so asking again starts a new one in its place: new id and date.
+        .onConflictDoUpdate({
+          target: [deletionRequest.workspaceId, deletionRequest.candidateId],
+          set: {
+            id: row.id,
+            requestedAt: row.requestedAt,
+            status: 'open',
+            closedAs: null,
+            handledBy: null,
+            handledAt: null,
+            accountRequestId: null,
+          },
+          setWhere: eq(deletionRequest.status, 'closed'),
+        })
         .returning({ id: deletionRequest.id });
       return inserted.length > 0;
     },
@@ -262,7 +278,7 @@ export function candidateStore(tx: Tx): CandidateStore & MergeStore {
       const asked = await tx
         .select({ candidateId: deletionRequest.candidateId })
         .from(deletionRequest)
-        .where(eq(deletionRequest.workspaceId, workspaceId));
+        .where(and(eq(deletionRequest.workspaceId, workspaceId), notWithdrawn));
       const into = new Map(rows.map((r) => [r.id, r.mergedIntoId]));
       const rootOf = (id: string) => {
         let at = id;
@@ -554,7 +570,13 @@ export function deletionStore(tx: Tx, workspaceId: string, candidateId: string) 
       const rows = await tx
         .select({ id: deletionRequest.id })
         .from(deletionRequest)
-        .where(and(eq(deletionRequest.workspaceId, workspaceId), eq(deletionRequest.candidateId, candidateId)));
+        .where(
+          and(
+            eq(deletionRequest.workspaceId, workspaceId),
+            eq(deletionRequest.candidateId, candidateId),
+            ne(deletionRequest.status, 'closed'),
+          ),
+        );
       return rows.length > 0;
     },
   };

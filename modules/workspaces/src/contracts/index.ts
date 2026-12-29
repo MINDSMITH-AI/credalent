@@ -12,6 +12,8 @@ import type { DirectorySearch, PendingApproval } from '../application/directory.
 import type { ChangeStatusInput, ExtendTrialInput } from '../application/status.ts';
 import type { OperatorCreated, OperatorCreateInput } from '../application/operatorCreate.ts';
 import type { HandOverView } from '../application/handOver.ts';
+import type { OwnerReplacement, ReplaceOwnerInput } from '../application/ownerChange.ts';
+import type { OwnerChange, OwnerChangeFacts } from '../domain/ownerChange.ts';
 import type { CreateGroupInput, GroupTarget } from '../application/groups.ts';
 import type { Group, JobChoice, WorkKind } from '../domain/groups.ts';
 import type { Branding } from '../domain/branding.ts';
@@ -97,7 +99,14 @@ export type {
   SupportSection,
 } from '../domain/supportAccess.ts';
 export type { ChangeStatusInput, ExtendTrialInput } from '../application/status.ts';
-export type { HandOverView } from '../application/handOver.ts';
+export type { HandOverHooks, HandOverView } from '../application/handOver.ts';
+export type { OwnerReplacement, ReplaceOwnerInput } from '../application/ownerChange.ts';
+export {
+  OWNER_CHANGE_WAIT_DAYS,
+  ownerChangeRefusal,
+  type OwnerChange,
+  type OwnerChangeFacts,
+} from '../domain/ownerChange.ts';
 export type { CreateGroupInput, GroupTarget } from '../application/groups.ts';
 export { LEADER_ADDS } from '../domain/groups.ts';
 export type { Group, JobChoice, Reach, WorkKind } from '../domain/groups.ts';
@@ -326,6 +335,41 @@ export interface WorkspacesContract {
   acceptHandOver(ctx: WorkspaceContext): Promise<void>;
   /** The old owner, within `UNDO_DAYS` of the hand-over: the two swap back. `ForbiddenError` otherwise. Audited last. */
   undoHandOver(ctx: WorkspaceContext): Promise<void>;
+
+  /**
+   * For the operator console, as the system (AIV-P2-205): the workspace's owner, its active admins and a change of owner
+   * that waits, by opaque id (ADR-029 point 7). Callers check the platformOperator policy first. Null for no workspace.
+   */
+  ownerChangeFacts(workspaceId: string): Promise<OwnerChangeFacts | null>;
+  /**
+   * Two operators agreed to replace the workspace's owner, who has left, with one of its active admins (ADR-029 points
+   * 6 and 10). Not a member action: callers check the platformOperator policy and the second person's agreement, and
+   * pass both ids from the session and the request. Runs inside withWorkspace(<the workspace>) as the app role, under
+   * the members lock. Nothing changes for `OWNER_CHANGE_WAIT_DAYS`, in which the owner can stop it: `alongside` queues
+   * the owner's email in the transaction, and where none can be sent the change is refused (`owner_not_told`). Audited
+   * last in the workspace's log and the platform log, ids and roles only; the reason is the entry's note. Throws
+   * `WorkspaceError` (`reason_required`, `not_found`, `status_conflict`, `no_owner`, `not_admin`, `undo_open`,
+   * `owner_change_waiting`, `owner_not_told`) and `ForbiddenError` when one person asked and agreed.
+   */
+  replaceOwner(
+    input: ReplaceOwnerInput,
+    alongside?: (tx: Tx, replacement: OwnerReplacement) => Promise<void>,
+  ): Promise<OwnerReplacement>;
+  /** The change that would replace the caller as owner, for "Stop this change"; null for anyone else. */
+  getOwnerChange(ctx: WorkspaceContext): Promise<Pick<OwnerChange, 'toUserId' | 'applyAt'> | null>;
+  /**
+   * "Stop this change": only the owner it would replace; it is then never applied. `told` runs in the transaction with
+   * the two operators' ids. Audited last in both logs. `ForbiddenError` for anyone else or when none waits.
+   */
+  stopOwnerChange(
+    ctx: WorkspaceContext,
+    told?: (change: Pick<OwnerChange, 'askedBy' | 'agreedBy'>) => Promise<void>,
+  ): Promise<void>;
+  /**
+   * The worker's step, as the system: applies the change once its days have passed, re-checking both people and that
+   * the workspace is active, or cancels it; once either way. Audited last in both logs.
+   */
+  applyOwnerChange(workspaceId: string): Promise<'none' | 'applied' | 'cancelled'>;
 
   /** Groups of people, clients and jobs (AIV-P2-214): all for the owner and admins, a leader's own (AIV-P2-216). */
   listGroups(ctx: WorkspaceContext): Promise<Group[]>;

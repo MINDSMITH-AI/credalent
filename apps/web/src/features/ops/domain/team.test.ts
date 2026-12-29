@@ -95,6 +95,7 @@ describe("a role's lists on the add-people form and a person's page", () => {
       'news.send_many',
       'master_data.publish',
       'team.owner',
+      'company.owner',
     ]);
     expect(roleCan('owner').no).toEqual([]);
     for (const role of OPERATOR_ROLES)

@@ -193,9 +193,11 @@ const {
   canSeeJobAsSystem,
   channelContextAsSystem,
   createAiTokenBudget,
+  createOwnerChangeSweep,
   createSupportAccessSweep,
   createTeamImportPurge,
   createTeamInvitationHandler,
+  createHeldMessages,
   accessRequestWaitsAsSystem,
   createWorkspaceDirectory,
   createWorkspaces,
@@ -238,6 +240,7 @@ const {
   createOperatorBellMail,
   createNotificationPurge,
   closeNotifications,
+  handOverBell,
   createMessageSweep,
   createPreparedQueue,
   createReminderQueue,
@@ -266,6 +269,7 @@ const {
   createScheduler,
   DECISIONS_QUEUE,
   openReceiver,
+  releaseSender,
   subscribe,
   systemConsumer,
   UNHANDLED_QUEUE,
@@ -544,6 +548,8 @@ const CONSUMERS: Record<string, Parameters<typeof createConsumer>[0]['handlers']
         records: personRecordsAsSystem,
         requestWaits: async (tx, workspaceId, requestId) =>
           (await readRequestAsSystem(tx, workspaceId, requestId))?.status === 'answered',
+        requestAsks: async (tx, workspaceId, requestId) =>
+          ['sent', 'opened'].includes((await readRequestAsSystem(tx, workspaceId, requestId))?.status ?? ''),
         jobStage: async (tx, workspaceId, jobId) => (await readJobAsSystem(tx, workspaceId, jobId))?.stage ?? null,
         supportAccessWaits: (tx, workspaceId, accessId, userId) =>
           accessRequestWaitsAsSystem(tx, workspaceId, accessId, userId, now()),
@@ -1027,8 +1033,10 @@ if (decisionsQueue === DECISIONS_QUEUE)
     (h) => QUEUES[h.event.type] === DECISIONS_QUEUE,
   );
 
+// A suspended workspace's messages wait in the database (AIV-P2-037). On the side pool, as a delivery already holds one.
+const held = createHeldMessages(sideDb, now);
 const consumers = Object.entries(CONSUMERS).map(([queue, handlers]) => {
-  const consumer = createConsumer({ db: appDb, queue, handlers, now, scheduler, slots });
+  const consumer = createConsumer({ db: appDb, queue, handlers, now, scheduler, slots, pause: held });
   const receiver = openReceiver(appBus, queue);
   return { consumer, receiver, subscription: subscribe(receiver, consumer.handle) };
 });
@@ -1142,6 +1150,19 @@ const sweepSupportAccess = systemConsumer(
     closed: (tx, { id, workspaceId }) =>
       closeNotifications({ tx, workspaceId }, { subject: 'support_access', refId: id, at: now() }),
     now,
+  }),
+);
+
+// A change of a company's owner two operators agreed to (AIV-P2-205) is applied on the same pass once its 3 days have
+// passed, by the worker's clock; a suspended workspace's is cancelled there, so every workspace is swept.
+const applyOwnerChanges = systemConsumer(
+  "apply or cancel each workspace's change of owner whose 3 days have passed: every workspace in its own transaction, under its RLS and members lock",
+  createOwnerChangeSweep({
+    db: appDb,
+    audit: createAudit(appDb, now),
+    workspaceIds: async () => (await createWorkspaceDirectory(appDb).listStatuses()).map((w) => w.id),
+    now,
+    handOver: handOverBell(now),
   }),
 );
 
@@ -1289,6 +1310,23 @@ const sendMessages = systemConsumer(
     },
   }),
 );
+// Held work goes back after reactivation (AIV-P2-037), a hundred messages a workspace a minute so a long suspension does
+// not flood the queues.
+const releaseHeld = systemConsumer(
+  "put a reactivated workspace's held messages back on their queues: each active workspace in its own transaction, under its RLS",
+  async () =>
+    held.releaseAll(
+      (await createWorkspaceDirectory(appDb).listStatuses()).filter((w) => w.status === 'active').map((w) => w.id),
+      releaseSender(scheduler, now),
+      100,
+      // The opaque id and the error's name only (AGENTS.md 1.2).
+      (workspaceId, error) =>
+        log.warn(
+          { 'workspace.id': workspaceId, 'error.type': error instanceof Error ? error.name : 'unknown' },
+          'held message release failed',
+        ),
+    ),
+);
 const NOTIFY_EVERY_MS = 60_000;
 let notifiedAt = 0;
 
@@ -1403,6 +1441,20 @@ while (!stop.signal.aborted) {
       log.error({ 'error.type': error instanceof Error ? error.name : 'unknown' }, 'support access sweep failed');
     }
     try {
+      // Counts only, never a workspace or a person.
+      const { applied, cancelled, failed, errorType: kind } = await applyOwnerChanges();
+      const counts = {
+        'credalent.owner_change.applied': applied,
+        'credalent.owner_change.cancelled': cancelled,
+        'credalent.owner_change.failed': failed,
+      };
+      // A change that could not be applied stays for the next pass: said as a warning, with the kind of error only.
+      if (failed) log.warn({ ...counts, 'error.type': kind }, 'changes of owner failed in workspaces');
+      else if (applied || cancelled) log.info(counts, 'changes of owner swept');
+    } catch (error) {
+      log.error({ 'error.type': error instanceof Error ? error.name : 'unknown' }, 'owner change sweep failed');
+    }
+    try {
       // Counts only, never a customer.
       const swept = await draftInvoices();
       if (swept.failed) log.warn({ 'credalent.billing.drafts_failed': swept.failed }, 'invoice drafts failed');
@@ -1430,6 +1482,13 @@ while (!stop.signal.aborted) {
   }
   if (now().getTime() - notifiedAt >= NOTIFY_EVERY_MS) {
     notifiedAt = now().getTime();
+    try {
+      const released = await releaseHeld();
+      // A count only.
+      if (released) log.info({ 'credalent.messages.sent': released }, 'held messages released');
+    } catch (error) {
+      log.error({ 'error.type': error instanceof Error ? error.name : 'unknown' }, 'held message release failed');
+    }
     try {
       const swept = await sendMessages();
       // Counts only, never a message's words or who got it.

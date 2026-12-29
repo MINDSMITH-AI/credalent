@@ -13,7 +13,7 @@ import { createEvidence, createEvidencePortal, createRequestAnsweredHandler } fr
 import { createNotifications } from '@credalent/notifications/composition';
 import { log } from '@credalent/observability';
 import type { WorkspaceContext, WorkspacesContract } from '@credalent/workspaces';
-import { createWorkspaces, workspaceActiveAsSystem } from '@credalent/workspaces/composition';
+import { createWorkspaces, takesAnswersAsSystem } from '@credalent/workspaces/composition';
 import { PostgreSqlContainer, type StartedPostgreSqlContainer } from '@testcontainers/postgresql';
 import { sql, type SQL } from 'drizzle-orm';
 import { migrate } from 'drizzle-orm/postgres-js/migrator';
@@ -101,7 +101,7 @@ const portal = (): EvidencePortal =>
       { id: COST, name: 'Cost and reliability' },
     ],
     cleanPortalFile: async () => false,
-    workspaceActive: workspaceActiveAsSystem,
+    takesAnswers: takesAnswersAsSystem,
     deletePortalFiles: async () => 0,
     audit: createAudit(app),
     now: () => NOW,

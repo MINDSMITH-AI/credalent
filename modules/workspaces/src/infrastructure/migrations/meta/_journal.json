@@ -281,6 +281,27 @@
       "when": 1798437455383,
       "tag": "0039_owner_backfill",
       "breakpoints": true
+    },
+    {
+      "idx": 40,
+      "version": "7",
+      "when": 1798492149763,
+      "tag": "0040_held_message",
+      "breakpoints": true
+    },
+    {
+      "idx": 41,
+      "version": "7",
+      "when": 1798497707151,
+      "tag": "0041_owner_change",
+      "breakpoints": true
+    },
+    {
+      "idx": 42,
+      "version": "7",
+      "when": 1798520826678,
+      "tag": "0042_owner_backfill_again",
+      "breakpoints": true
     }
   ]
 }

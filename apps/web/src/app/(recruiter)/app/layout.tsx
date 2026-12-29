@@ -27,8 +27,15 @@ import { getIdentity, getSessionUserId } from '@/server/auth';
 import { isPlatformOperator } from '@/server/operator';
 import { getCatalogue } from '@/server/jobs';
 import { getSupportAccess } from '@/server/supportAccess';
-import { getWorkspaces, inActiveWorkspace, settingsLocked, workspaceTimeZone } from '@/server/workspace';
-import { enabledFlags } from '@/server/flags';
+import {
+  getWorkspaces,
+  inActiveWorkspace,
+  operatorReason,
+  settingsLocked,
+  workspaceTimeZone,
+} from '@/server/workspace';
+import { enabledFlags, pilotMode } from '@/server/flags';
+import { OtherWorkspaces } from '../../OtherWorkspaces.tsx';
 import { AskToJoin } from './AskToJoin.tsx';
 import { CreateWorkspace } from './CreateWorkspace.tsx';
 import { inboxOnce } from './inbox/inboxOnce.ts';
@@ -139,6 +146,25 @@ export default async function RecruiterLayout({ children }: { children: ReactNod
       </AccessMessage>
     );
   }
+  // AIV-P2-037: nothing of a suspended workspace opens (the server refuses it): why, and the way to another one.
+  if (status === 'suspended') {
+    const [t, reason, workspaces] = await Promise.all([
+      getTranslations(defaultLocale, defaultTimeZone),
+      operatorReason(),
+      switcherWorkspaces(member),
+    ]);
+    return (
+      <AccessMessage
+        title={t('access.memberSuspendedTitle')}
+        body={reason ? t('access.suspendedReason', { reason }) : t('access.suspended')}
+      >
+        <OtherWorkspaces label={t('access.switchWorkspace')} others={(workspaces ?? []).filter((w) => !w.current)} />
+        <form action={signOut} className="mt-2">
+          <Button type="submit">{t('access.signOut')}</Button>
+        </form>
+      </AccessMessage>
+    );
+  }
   // shortcut: counted when the shell renders, so it is stale until the next full load; refresh it from the action
   // that changes an interview (AIV-P2-004's scorecard submit) when one exists.
   // AIV-P2-208: "Team" opens for every member (its pages answer 403), but only the owner and admins see it listed.
@@ -156,6 +182,8 @@ export default async function RecruiterLayout({ children }: { children: ReactNod
         zone: await workspaceTimeZone(ctx),
         supportAccess: until && { until, manage: isAdmin(ctx.role) },
         banner: await loadBanner(ctx),
+        // ADR-029 point 9: the owner's alone; the page itself refuses anyone else.
+        seesPlan: ctx.role === 'owner' && !pilotMode(),
       };
     }),
     countOngoingInterviews(),
@@ -184,6 +212,7 @@ export default async function RecruiterLayout({ children }: { children: ReactNod
       workspaces={workspaces}
       supportAccess={own?.value.supportAccess ?? null}
       banner={own?.value.banner ?? null}
+      seesPlan={own?.value.seesPlan ?? false}
     >
       {children}
     </RecruiterShell>

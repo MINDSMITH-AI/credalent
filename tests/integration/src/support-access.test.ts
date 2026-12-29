@@ -299,15 +299,23 @@ describe('Feature: Ask a workspace admin for time-limited support access', () =>
     await expect(as(OMAR, (ctx) => access.member.view(ctx), { secondFactor: false })).resolves.toMatchObject({ id });
   });
 
-  it('can always be refused or ended while the workspace is suspended, but not approved', async () => {
+  // AIV-P2-037: its admins are locked out, so a grant still in force must read nothing.
+  // SAFETY: mutation check: removed the status check from `readUnderGrant` -> this test failed (it read)
+  it('reads nothing while the workspace is suspended, and nobody answers there', async () => {
     const { id } = await ask();
+    await approve(id);
     await admin.execute(sql`update workspaces.workspace set status = 'suspended' where id = ${gulf}`);
     try {
-      await expect(approve(id)).rejects.toBeInstanceOf(ForbiddenError);
-      await as(OMAR, (ctx) => access.member.refuse(ctx, id));
+      const read = vi.fn();
+      await expect(
+        access.console.readUnderGrant({ operatorId: PIA, workspaceId: gulf, section: 'jobs' }, read),
+      ).rejects.toEqual(code('not_open'));
+      expect(read).not.toHaveBeenCalled();
+      await expect(as(OMAR, (ctx) => access.member.end(ctx, id))).rejects.toBeInstanceOf(ForbiddenError);
     } finally {
       await admin.execute(sql`update workspaces.workspace set status = 'active' where id = ${gulf}`);
     }
+    await as(OMAR, (ctx) => access.member.end(ctx, id));
   });
 
   it('cannot be asked of a suspended workspace, whose admin could not approve', async () => {

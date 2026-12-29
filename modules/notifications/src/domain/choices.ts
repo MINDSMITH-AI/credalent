@@ -35,6 +35,7 @@ export const CHOICE_OF: Record<NotificationSubject, ChoiceSubject> = {
   support_reply: 'support',
   problem_fixed: 'support',
   support_access: 'support',
+  owner_hand_over: 'approvals',
   operator_message: 'news',
 };
 

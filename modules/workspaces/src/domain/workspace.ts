@@ -107,7 +107,7 @@ export const listedStatus = ({ status, trialEnded }: { status: WorkspaceStatus; 
 /**
  * The workspace a user works in (AIV-P2-060): the pointer while they are still an active member there, otherwise their
  * oldest active membership (`memberOf` is oldest first), or null when they have none. Workspace status is not weighed:
- * a suspended or pending workspace is still theirs, and the request context shows its banner or waiting page.
+ * a suspended or pending workspace is still theirs, and the web app shows its paused or waiting page.
  */
 export const pickActiveWorkspace = (current: string | null, memberOf: string[]): string | null =>
   current && memberOf.includes(current) ? current : (memberOf[0] ?? null);
@@ -171,6 +171,10 @@ const MESSAGES = {
   not_found: 'No such member in this workspace',
   last_admin: 'A workspace needs at least one admin',
   undo_open: 'This person can still undo the hand-over. They give that up first, or it ends after 7 days.',
+  not_admin: 'The new owner must be an active admin of this workspace.',
+  no_owner: 'This workspace has no owner to replace.',
+  owner_change_waiting: 'A change of owner is already waiting for this workspace.',
+  owner_not_told: 'The owner cannot be told by email here, so the owner cannot be changed.',
   not_agency: 'Only agency workspaces have clients.',
   has_clients: 'Archive every client before making this workspace an in-house team.',
   client_exists: 'A client with this name already exists.',

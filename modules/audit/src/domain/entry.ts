@@ -74,6 +74,7 @@ export const ACTIONS = [
   'evidence_request.link_reissued',
   // AIV-P1-205: an invitation's link was replaced; the old one opens nothing. Never the token or the email.
   'invitation.link_reissued',
+  'invitation.address_changed',
   // AIV-P1-206: a job closed or reopened, with the stages before and after; the reason is the note.
   'job.closed',
   'job.reopened',
@@ -203,6 +204,8 @@ export const ACTIONS = [
   'candidate.erased',
   // AIV-P3-014: every participant has erased the person; the request id only.
   'candidate.erasure_completed',
+  // AIV-P5-085: an operator ran a stuck erasure again; the request id only.
+  'candidate.erasure_rerun',
   // AIV-P1-559: a workspace's own definitions, role templates and evidence policy; ids and enum values only.
   'library.definition_created',
   'library.definition_edited',
@@ -296,6 +299,12 @@ export const ACTIONS = [
   'owner.hand_over_ended',
   'owner.handed_over',
   'owner.hand_over_undone',
+  // AIV-P2-205: an operator replaces an owner who has left (ADR-029 points 6 and 10). User ids and roles only; the
+  // operators' reason is the note of `owner.change_waiting`.
+  'owner.change_waiting',
+  'owner.change_stopped',
+  'owner.change_cancelled',
+  'owner.changed',
   // AIV-P2-214: groups of people, clients and jobs (ADR-029 point 11). The group is the subject; user, client and job
   // ids only, never a name.
   'group.created',
@@ -495,12 +504,22 @@ export const PLATFORM_ACTIONS = [
   // AIV-P1-404: an operator set where a candidate's deletion request stands (no note: the reason is in the workspace's
   // log only, where erasure removes it), or sent a parked event again (the parked reason code as note).
   'candidate.deletion_request_marked',
+  // AIV-P5-086, AIV-P5-085: an operator approved a deletion request, or ran its stuck erasure again; by the request's id.
+  'candidate.erasure_approved',
+  'candidate.erasure_rerun',
   'outbox.event_requeued',
   // AIV-P2-204: an operator opened a company's people (by the workspace's id), emailed a member the way to sign in (by
   // the member's user id) or sent an invitation's new link (by the invitation's id); the workspace's id is in `after`.
   'ops.workspace_people_viewed',
   'member.sign_in_help_sent',
   'invitation.link_reissued',
+  'invitation.address_changed',
+  // AIV-P2-205: an operator's change of a company's owner, agreed by a second one: waiting for the owner's 3 days,
+  // stopped by the owner, cancelled or applied by the worker. The workspace is the subject; user ids only.
+  'owner.change_waiting',
+  'owner.change_stopped',
+  'owner.change_cancelled',
+  'owner.changed',
 ] as const;
 export type PlatformAction = (typeof PLATFORM_ACTIONS)[number];
 
@@ -525,6 +544,8 @@ export const PLATFORM_VALUE_KEYS: readonly string[] = [
   'operatorAction',
   'dailyTokenBudget',
   'status',
+  // AIV-P5-086: how a deletion request was closed without an erasure (deleted_by_hand or withdrawn).
+  'closedAs',
   // AIV-P2-190, AIV-P2-192: a message's kind and audience size; whether a rule is on and whether its words changed.
   'notificationKind',
   'recipients',
@@ -629,11 +650,20 @@ export const PLATFORM_VALUE_KEYS: readonly string[] = [
   'section',
   // AIV-P5-056: the first admin's invitation, by id.
   'invitationId',
+  // AIV-P5-084: the invitation an address change took back.
+  'replacedInvitationId',
   // AIV-P5-047 to AIV-P5-051, AIV-P5-069: an invoice's number, status and total in minor units, and its credit note's id.
   'invoiceNumber',
   'invoiceStatus',
   'invoiceTotalMinor',
   'creditNoteId',
+  // AIV-P2-205: a company's owner before and after by opaque user id, the role the old owner got, the operator who
+  // agreed, whether a hand-over request ended with it, and why a waiting change ended (a code).
+  'ownerUserId',
+  'previousOwnerRole',
+  'agreedBy',
+  'handOverEnded',
+  'ownerChangeEnded',
 ];
 
 /** Actions where a person changes an outcome, so the reason must be written down. */
@@ -651,6 +681,7 @@ export const NOTE_REQUIRED: readonly Action[] = [
   'workspace.connector_enabled',
   'workspace.connector_disabled',
   'rubric.approved',
+  'owner.change_waiting',
 ];
 
 /** `operator` is a Credalent operator acting on a workspace from the console, by identity user id (ADR-012 point 8). */

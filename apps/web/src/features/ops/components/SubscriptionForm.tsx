@@ -28,6 +28,7 @@ import {
 import type { Plan } from '../domain/plans.ts';
 import { shortId } from '../domain/workspaces.ts';
 import { FieldRow } from './FieldRow.tsx';
+import { ReverseChargePlaceholder } from './ReverseChargePlaceholder.tsx';
 import { WhatTheyGet } from './WhatTheyGet.tsx';
 
 // shortcut: English only, as the other money on screen (decision pack, job cards); use the viewer's locale when Arabic ships.
@@ -39,7 +40,7 @@ const sellsChecksAbove = (plan: Pick<Plan, 'features'> | undefined) => {
 const dayOf = (iso: string) => new Date(`${iso}T00:00:00Z`);
 
 /**
- * "Create a subscription" at /ops/billing/new (AIV-P5-028), from artboard 2.5 (ASubNew). Deviations from it, each with
+ * "Create a subscription" at /ops/billing/new (AIV-P5-028), from artboards A-SubNew and A-SubNewRC. Deviations from it, each with
  * its reason (the same list is in the PR body):
  * - Preview lines. "The subscription starts on the date shown. Members can join at once." keeps its first sentence only
  *   ("Members can join at once": workspace entitlements, AIV-P5-042, #1356, read no subscription yet). Not drawn:
@@ -62,7 +63,9 @@ const dayOf = (iso: string) => new Date(`${iso}T00:00:00Z`);
  * - Billing period reads "Monthly" and "Yearly" without the board's "Yearly, 2 months free": a free-months claim is not
  *   stored and would be invented. Only the periods the chosen plan is sold for are offered.
  * - Payment offers "Invoice, due in 30 days" only: "Card on file" needs Stripe (AIV-P4-004, AIV-P4-005), which is not built.
- *   The VAT field reads "UAE", not "UAE, 5%": the rate is read from the master data on the server, and the preview shows it.
+ * - The VAT is not chosen: the server reads it from the workspace's billing country (AIV-P5-074), so the "VAT:" line under the
+ *   workspace says where it comes from, and the preview names the country and the treatment. It reads "Reverse charge",
+ *   not "Outside the GCC, reverse charge": the master does not say who is in the GCC.
  * - Not drawn: the discount code (no discount master exists: no ticket); "Enterprise, priced by agreement" in the plan list
  *   and "Plus, monthly, charged to their card" (#1405, AIV-P5-076; Stripe); the "Ask Credalent" panel (AIV-P5-064).
  * - The candidate is chosen by account id: the label reads "Candidate account id", not "Candidate account", and the field
@@ -87,6 +90,9 @@ const dayOf = (iso: string) => new Date(`${iso}T00:00:00Z`);
  */
 export function SubscriptionForm(view: SubscriptionFormView) {
   const t = useTranslations('ops.subscriptions');
+  const treatment = useTranslations('ops.countries.treatment');
+  const placeholder = useTranslations('ops.countries.placeholder');
+  const held = useTranslations('ops.countries.preview');
   const base = useId();
   const { values, errors } = view;
   const workspace = values.kind === 'workspace';
@@ -133,6 +139,7 @@ export function SubscriptionForm(view: SubscriptionFormView) {
 
   const previewing = view.step === 'preview';
   const { invoice } = view;
+  const reverseCharge = invoice?.vatTreatment === 'reverse_charge';
   return (
     <>
       {header}
@@ -293,13 +300,16 @@ export function SubscriptionForm(view: SubscriptionFormView) {
                     </Select>
                   )}
                 </FieldRow>
-                <FieldRow id={id('vat')} label={t('form.vat')} hint={t('form.vatHint')}>
-                  {(d) => (
-                    <Select id={id('vat')} value="ae" onChange={() => undefined} aria-describedby={d}>
-                      <option value="ae">{t('form.vatUae')}</option>
-                    </Select>
-                  )}
-                </FieldRow>
+                <div className="flex flex-col gap-1.5">
+                  <span className="text-label text-text">{t('form.vat')}</span>
+                  <span className="text-body text-text">{t('form.vatAuto')}</span>
+                  <Link
+                    href="/ops/billing/countries"
+                    className="inline-flex min-h-11 items-center self-start font-bold text-action-text underline"
+                  >
+                    {t('form.vatLink')}
+                  </Link>
+                </div>
                 <WhatTheyGet
                   {...view}
                   name={values.workspace?.name ?? null}
@@ -410,6 +420,16 @@ export function SubscriptionForm(view: SubscriptionFormView) {
                   </h3>
                   <dl aria-labelledby={`${base}-invoice`} className="flex max-w-96 flex-col gap-1.5">
                     <div className="flex justify-between gap-4">
+                      <dt className="text-meta text-text-2">{t('invoice.country')}</dt>
+                      <dd className="text-body text-text">{invoice.country}</dd>
+                    </div>
+                    <div className="flex justify-between gap-4">
+                      <dt className="text-meta text-text-2">{t('invoice.vatLabel')}</dt>
+                      <dd className="text-body text-text">
+                        {treatment(invoice.vatTreatment, { rate: invoice.vatRateBp / 10_000 })}
+                      </dd>
+                    </div>
+                    <div className="flex justify-between gap-4">
                       <dt className="text-meta text-text-2">
                         {t('invoice.line', {
                           plan: invoice.planName,
@@ -432,8 +452,14 @@ export function SubscriptionForm(view: SubscriptionFormView) {
                       </div>
                     ))}
                     <div className="flex justify-between gap-4">
+                      <dt className="text-meta text-text-2">{t('invoice.net')}</dt>
+                      <dd className="font-mono text-body text-text">{money(invoice.net)}</dd>
+                    </div>
+                    <div className="flex justify-between gap-4">
                       <dt className="text-meta text-text-2">
-                        {t('invoice.vat', { rate: invoice.vatRateBp / 10_000 })}
+                        {reverseCharge
+                          ? t('invoice.vatReverseCharge')
+                          : t('invoice.vat', { rate: invoice.vatRateBp / 10_000 })}
                       </dt>
                       <dd className="font-mono text-body text-text">{money(invoice.vat)}</dd>
                     </div>
@@ -444,6 +470,12 @@ export function SubscriptionForm(view: SubscriptionFormView) {
                       <dd className="font-mono text-body font-bold text-text">{money(invoice.total)}</dd>
                     </div>
                   </dl>
+                  {reverseCharge && (
+                    <>
+                      <ReverseChargePlaceholder label={placeholder('label')} text={placeholder('text')} />
+                      <p className="text-body text-text">{held('held', { country: invoice.country })}</p>
+                    </>
+                  )}
                   <h3 className="text-card text-text">{t('next.title')}</h3>
                   <p className="text-body text-text">
                     {[

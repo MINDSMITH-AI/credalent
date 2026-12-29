@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { mayOpen, requireScreen, switcherWorkspaces } from './request.ts';
+import { mayOpen, requireScreen, switcherWorkspaces, workspaceGate } from './request.ts';
 import { setAgentHidden } from './agentBanner.ts';
 import { setTheme } from './theme.ts';
 
@@ -17,7 +17,9 @@ vi.mock('@/server/flags', () => ({ enabledFlags: () => flags }));
 
 const membership = vi.fn();
 const listMyWorkspaces = vi.fn();
+const reason = vi.fn();
 vi.mock('@/server/workspace', () => ({
+  operatorReason: () => reason(),
   currentMembership: () => membership(),
   getWorkspaces: () => ({ listMyWorkspaces }),
 }));
@@ -116,5 +118,19 @@ describe('switcherWorkspaces (AIV-P1-055)', () => {
   it('Scenario: One workspace, no switcher', async () => {
     listMyWorkspaces.mockResolvedValueOnce([own]);
     expect(await switcherWorkspaces(member)).toBeNull();
+  });
+});
+
+// AIV-P2-037: what the 403 page says when a page's own refusal shows it in place of the paused page.
+describe('workspaceGate of a suspended workspace', () => {
+  it('says what the paused page says, with the reason when members may see one', async () => {
+    membership.mockResolvedValue({ status: 'suspended' });
+    reason.mockResolvedValueOnce('Pilot ended on 30 Nov 2026');
+    expect(await workspaceGate()).toEqual({
+      title: 'This workspace is paused by Credalent.',
+      body: 'Reason: Pilot ended on 30 Nov 2026',
+    });
+    reason.mockResolvedValueOnce(null);
+    expect((await workspaceGate())?.body).not.toMatch(/Reason:/);
   });
 });

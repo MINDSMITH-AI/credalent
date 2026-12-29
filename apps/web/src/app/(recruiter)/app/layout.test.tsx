@@ -9,6 +9,8 @@ const state = vi.hoisted(() => ({
   offers: [] as { workspaceId: string; waiting: boolean; ask: string; waitingText: string }[],
   asker: null as unknown,
   paused: [] as { id: string; name: string }[],
+  member: null as unknown,
+  reason: null as string | null,
 }));
 vi.mock('next/navigation', () => ({
   redirect: (to: string) => {
@@ -20,9 +22,17 @@ vi.mock('@/server/auth', () => ({
   getSessionUserId: async () => 'u1',
   getIdentity: () => ({ getUser: async () => ({ id: 'u1', email: 'huda@example.com', displayName: 'Huda' }) }),
 }));
-vi.mock('@/features/shell/services/request.ts', () => ({ currentMember: async () => null }));
+vi.mock('@/features/shell/services/request.ts', () => ({
+  currentMember: async () => state.member,
+  switcherWorkspaces: async () => [
+    { id: 'w1', name: 'Gulf Talent Partners', current: true },
+    { id: 'w2', name: 'Meridian Talent', current: false },
+  ],
+}));
+vi.mock('@/features/shell/services/switchWorkspace.ts', () => ({ switchWorkspace: async () => {} }));
 vi.mock('@/server/workspace', async (actual) => ({
   ...(await actual<typeof import('@/server/workspace')>()),
+  operatorReason: async () => state.reason,
   getWorkspaces: () => ({ listMyPausedWorkspaces: async (userId: string) => (userId === 'u1' ? state.paused : []) }),
 }));
 vi.mock('@/server/operator', () => ({ isPlatformOperator: async () => state.operator }));
@@ -105,5 +115,33 @@ describe('a signed-in user with no workspace', () => {
   it('goes to the console when they are a platform operator', async () => {
     state.operator = true;
     await expect(RecruiterLayout({ children: null })).rejects.toThrow('NEXT_REDIRECT;/ops');
+  });
+});
+
+const suspendedPage = async () => {
+  state.member = { workspace: { id: 'w1', status: 'suspended' } };
+  const html = renderToStaticMarkup(await RecruiterLayout({ children: 'PAGE BODY' }));
+  state.member = null;
+  return html;
+};
+
+describe('a member of a suspended workspace (AIV-P2-037)', () => {
+  // SAFETY: mutation check: removed the suspended branch from the layout -> these tests failed
+  it('sees that it is paused, the reason, their other workspace and sign out, and no page', async () => {
+    state.reason = 'Pilot ended on 30 Nov 2026';
+    const html = await suspendedPage();
+    expect(html).toContain('This workspace is paused by Credalent.');
+    expect(html).toContain('Reason: Pilot ended on 30 Nov 2026');
+    expect(html).toContain('Meridian Talent');
+    expect(html).not.toContain('Gulf Talent Partners');
+    expect(html).toContain('Sign out');
+    expect(html).not.toContain('PAGE BODY');
+  });
+
+  it('with no reason written for members, says what is so and shows none', async () => {
+    state.reason = null;
+    const html = await suspendedPage();
+    expect(html).toContain('Nothing in it can be opened until Credalent reactivates it.');
+    expect(html).not.toContain('Reason:');
   });
 });

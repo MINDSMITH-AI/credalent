@@ -16,7 +16,8 @@
 // - Agents and MCP shows the artboard's sentence and the ChatGPT and Claude switch (AIV-P1-227); the artboard's MCP
 //   address and tool chips are not drawn, as no tool list is held on this page;
 // - Data and privacy shows where data is hosted (UAE North); "Keep candidate data for" is not built, so it is not drawn;
-// - Plan and billing has nothing built (AIV-P5-013): the area says "Not yet available" and "See plans" is not drawn;
+// - Plan and billing: "See plans" is a link to Plan and usage (AIV-P5-080) for the workspace's owner; anyone else reads
+//   that it is the owner's, and the pilot "Not yet available";
 // - each section inside an area keeps its own heading and its one primary button, as they are separate forms;
 // - the Agent strip's suggestion opens "Add people" and is drawn only for an admin who may invite; no MCP tool name
 //   is drawn until the tool it names is confirmed;
@@ -35,6 +36,8 @@ import { Building2, Check, CreditCard, Palette, Plug, ShieldCheck, Users } from 
 import type { ApiKeyRow } from '@/features/settings/domain/apiKeys.ts';
 import { allowOutcomeOf } from '@/features/teams-connection/domain/teams.ts';
 import { getTeams } from '@/server/teams';
+import { pilotMode } from '@/server/flags';
+import { BillingArea } from './BillingArea.tsx';
 import { requireScreen } from '@/features/shell/services/request.ts';
 import { getApiKeys } from '@/server/apiKeys';
 import { getIdentity } from '@/server/auth';
@@ -108,6 +111,7 @@ export default async function SettingsPage({ searchParams }: PageProps<'/app/set
       // AIV-P2-208: the people are on the Team pages; Settings links to the ones this member may open.
       team: await allows(ctx, 'member.invite'),
       roles: await allows(ctx, 'team.roles'),
+      plan: await allows(ctx, 'workspace.plan'),
       leads: (await workspaces.ledGroups(ctx)).length > 0,
       clients: clients?.map((c) => ({
         id: c.id,
@@ -126,6 +130,7 @@ export default async function SettingsPage({ searchParams }: PageProps<'/app/set
     canEdit,
     team,
     roles,
+    plan,
     leads,
     clients,
     apiKeys,
@@ -217,12 +222,8 @@ export default async function SettingsPage({ searchParams }: PageProps<'/app/set
       id: 'billing',
       sections: ['billing'],
       icon: <CreditCard aria-hidden="true" className={icon} />,
-      meta: t('settings.areas.billing.meta'),
-      children: (
-        <p id="billing" className="scroll-mt-6 text-meta text-text-2">
-          {t('settings.areas.billing.body')}
-        </p>
-      ),
+      meta: t(pilotMode() ? 'settings.areas.billing.meta' : 'settings.areas.billing.metaOpen'),
+      children: <BillingArea pilot={pilotMode()} seesPlan={plan} />,
     },
   ].map((area) => ({
     ...area,

@@ -5,8 +5,17 @@ import { z } from 'zod';
 export const DELETION_SLA_DAYS = 30;
 const DAY = 24 * 60 * 60_000;
 
+/** What "Change status" offers; "Done" is refused unless the erasure reported it (AIV-P5-086). */
 export const DELETION_STATUSES = ['open', 'in_progress', 'done'] as const;
-export type DeletionStatus = (typeof DELETION_STATUSES)[number];
+export type MarkedStatus = (typeof DELETION_STATUSES)[number];
+export type DeletionStatus = MarkedStatus | 'closed';
+
+/** How a request ends without an erasure from the console (AIV-P5-086). */
+export const CLOSED_AS = ['deleted_by_hand', 'withdrawn'] as const;
+export type ClosedAs = (typeof CLOSED_AS)[number];
+
+/** Nothing is left to do: erased, or closed without an erasure. */
+export const isFinished = ({ status }: { status: DeletionStatus }) => status === 'done' || status === 'closed';
 
 /** A request this old, and not done or overdue, reads "Due soon" (AIV-P5-018). */
 export const DELETION_DUE_SOON_DAYS = 25;
@@ -20,12 +29,15 @@ export type DeletionItem = {
   accountRequestId: string | null;
   requestedAt: Date;
   status: DeletionStatus;
+  closedAs: ClosedAs | null;
   /** The operator who set the status; null while no one has. */
   handledBy: string | null;
-  /** When the erasure finished, or an operator marked it done; null until then. */
+  /** When the erasure finished, or an operator closed it; null until then. */
   completedAt: Date | null;
   /** A person approved its erasure: it can no longer be marked by hand. */
   approved: boolean;
+  /** Its approved erasure did not finish: it can be run again (AIV-P5-085). */
+  stuck: boolean;
 };
 
 export type DeletionRow = {
@@ -45,22 +57,28 @@ export type DeletionRow = {
   overdue: boolean;
   dueSoon: boolean;
   status: DeletionStatus;
+  /** How a closed request ended; null otherwise. */
+  closedAs: ClosedAs | null;
   handledBy: string | null;
   completedAt: Date | null;
-  /** One record's request that nobody approved: an operator records where it stands. */
+  /** One record's request that nobody approved or closed: an operator records where it stands, or closes it. */
   changeable: boolean;
+  /** Some of its data waits for a person's approval (AIV-P5-086). */
+  approvable: boolean;
+  stuck: boolean;
 };
 
 export function deletionDue(requestedAt: Date, status: DeletionStatus, now: Date) {
   const dueAt = new Date(requestedAt.getTime() + DELETION_SLA_DAYS * DAY);
   const left = dueAt.getTime() - now.getTime();
   const ageDays = Math.floor((now.getTime() - requestedAt.getTime()) / DAY);
-  const overdue = status !== 'done' && left < 0;
+  const finished = isFinished({ status });
+  const overdue = !finished && left < 0;
   return {
     dueAt,
     daysLeft: Math.max(0, Math.ceil(left / DAY)),
     overdue,
-    dueSoon: status !== 'done' && !overdue && ageDays >= DELETION_DUE_SOON_DAYS,
+    dueSoon: !finished && !overdue && ageDays >= DELETION_DUE_SOON_DAYS,
     ageDays,
   };
 }
@@ -75,9 +93,17 @@ export function deletionRows(items: readonly DeletionItem[], now: Date): Deletio
       const single = parts.length === 1;
       // One account can hold two person records in one workspace, so count workspaces, not records.
       const workspaces = [...Map.groupBy(parts, (p) => p.workspaceId).values()];
-      const done = workspaces.filter((w) => w.every((p) => p.status === 'done')).length;
-      const status: DeletionStatus =
-        done === workspaces.length ? 'done' : parts.some((p) => p.status !== 'open') ? 'in_progress' : 'open';
+      const done = workspaces.filter((w) => w.every(isFinished)).length;
+      const closedAs = parts.find((p) => p.closedAs)?.closedAs ?? null;
+      const finished = done === workspaces.length;
+      // "Done" says every part was erased, so one closed part makes the finished request closed.
+      const status: DeletionStatus = finished
+        ? closedAs
+          ? 'closed'
+          : 'done'
+        : parts.some((p) => p.status !== 'open')
+          ? 'in_progress'
+          : 'open';
       return [
         {
           workspaceId: first.workspaceId,
@@ -87,10 +113,12 @@ export function deletionRows(items: readonly DeletionItem[], now: Date): Deletio
           done,
           total: workspaces.length,
           status,
+          closedAs: finished ? closedAs : null,
           handledBy: single ? first.handledBy : null,
-          completedAt:
-            status === 'done' ? new Date(Math.max(...parts.map((p) => p.completedAt?.getTime() ?? 0))) : null,
-          changeable: single && !first.approved,
+          completedAt: finished ? new Date(Math.max(...parts.map((p) => p.completedAt?.getTime() ?? 0))) : null,
+          changeable: single && !first.approved && !finished,
+          approvable: parts.some((p) => !p.approved && !isFinished(p)),
+          stuck: parts.some((p) => p.stuck),
           ...deletionDue(first.requestedAt, status, now),
         },
       ];
@@ -98,9 +126,9 @@ export function deletionRows(items: readonly DeletionItem[], now: Date): Deletio
     .toSorted((a, b) => a.requestedAt.getTime() - b.requestedAt.getTime());
 }
 
-/** The console home's counts: every request not done, and those of them past their date. */
+/** The console home's counts: every request not finished, and those of them past their date. */
 export const deletionCounts = (rows: readonly { status: DeletionStatus; overdue: boolean }[]) => ({
-  open: rows.filter((r) => r.status !== 'done').length,
+  open: rows.filter((r) => !isFinished(r)).length,
   overdue: rows.filter((r) => r.overdue).length,
 });
 
@@ -112,17 +140,51 @@ export const markDeletionSchema = z.object({
 });
 export type MarkDeletionRequest = z.input<typeof markDeletionSchema>;
 
+export const closeDeletionSchema = markDeletionSchema.omit({ status: true }).extend({ as: z.enum(CLOSED_AS) });
+export type CloseDeletionRequest = z.input<typeof closeDeletionSchema>;
+
+/**
+ * What confirming an erasure did: `partly` when some of its workspaces failed, `gone` when none was waiting any more
+ * (closed, or already running, since the page was read).
+ */
+export type ErasureStart = 'started' | 'partly' | 'gone';
+
+/** "Delete my data" or "Run again" on one request, as its card draws it. */
+export type ErasureStartView = {
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  problem: Exclude<ErasureStart, 'started'> | null;
+  /** `false` keeps the card open on the problem. */
+  onConfirm: () => Promise<void | false>;
+};
+
+/** "Close request", as its card draws it. */
+export type CloseDeletionView = {
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  /** Empty until one is picked. */
+  as: ClosedAs | '';
+  onAsChange: (as: ClosedAs) => void;
+  reason: string;
+  onReasonChange: (reason: string) => void;
+  canConfirm: boolean;
+  onConfirm: () => Promise<void>;
+};
+
 /** One request's status change, as the card draws it. */
 export type DeletionStatusView = {
   open: boolean;
   onOpenChange: (open: boolean) => void;
-  status: DeletionStatus;
-  onStatusChange: (status: DeletionStatus) => void;
+  status: MarkedStatus;
+  onStatusChange: (status: MarkedStatus) => void;
   reason: string;
   onReasonChange: (reason: string) => void;
   canConfirm: boolean;
-  /** "Done" was refused: the request is approved and its erasure has not finished. */
-  refused: boolean;
+  /** Refused: its approved erasure has not finished, or it cannot be "Done" because nothing was erased. */
+  refused: 'erasing' | 'not_erased' | null;
   /** `false` keeps the card open on the refusal. */
   onConfirm: () => Promise<void | false>;
 };
+
+/** What tells a request apart on screen: "Candidate · …abc" in the queue (AIV-P1-404) and the console's search. */
+export const requestEnding = (requestId: string) => requestId.slice(-3);

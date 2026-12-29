@@ -7,7 +7,10 @@ import type { NewEntry } from '@credalent/audit';
 import { followUpDueAt, followUpStep, WAITING } from '../domain/request.ts';
 import { recordRequestOutcome, type OutcomePorts, type RequestStore } from './requests.ts';
 
+const STALE_MS = 86_400_000;
+
 export type FollowUpPorts = OutcomePorts & {
+  now(): Date;
   requestStoreFor(tx: Tx): Pick<RequestStore, 'get' | 'setStatus' | 'markFollowUp'>;
   /** Schedules slot `slot` of the request for `at` (Service Bus scheduled enqueue). */
   schedule(workspaceId: string, requestId: string, slot: number, at: Date): Promise<void>;
@@ -38,6 +41,20 @@ export async function followUpDue(ports: FollowUpPorts, tx: Tx, workspaceId: str
   if (!found?.sentAt || !WAITING.includes(found.status) || found.deliveryFailedAt) return;
   const subject = { type: 'evidence_request', id: requestId } as const;
   const step = followUpStep(found.followUpMaxCount, slot);
+  // A reminder more than a day late (held while the workspace was suspended, AIV-P2-037) is stale: none of its chain
+  // is sent, and the request reads Quiet for a person to decide.
+  if (
+    step === 'remind' &&
+    ports.now().getTime() - followUpDueAt(found.sentAt, found.followUpAfterDays, slot).getTime() > STALE_MS
+  ) {
+    await recordRequestOutcome(ports, tx, workspaceId, requestId, 'quiet');
+    return ports.audit(tx, workspaceId, {
+      action: 'evidence_request.quiet',
+      subject,
+      before: { status: found.status },
+      after: { status: 'quiet', followUpsSent: found.followUpsSent },
+    });
+  }
   if (step === 'remind') {
     // SAFETY: compare-and-set on the count, capped by the database at the policy: one reminder per slot, never a third.
     if (!(await requests.markFollowUp(workspaceId, requestId, slot))) return;

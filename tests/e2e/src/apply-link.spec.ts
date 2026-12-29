@@ -81,13 +81,14 @@ test('Scenarios: read the link, hide the job from candidates and show it again, 
     await expect(page.getByRole('switch', { name: 'Hide from candidates' })).toBeChecked();
     await expect(async () => {
       await visitor.goto('/jobs');
-      await expect(onList).toHaveCount(0);
+      // Short, so a list read just before the switch was stored is loaded again, not watched for 30 seconds.
+      await expect(onList).toHaveCount(0, { timeout: 2000 });
     }).toPass();
     expect((await visitor.goto(apply))?.status()).toBe(200);
     await page.getByRole('switch', { name: 'Hide from candidates' }).uncheck();
     await expect(async () => {
       await visitor.goto('/jobs');
-      await expect(onList.first()).toBeVisible();
+      await expect(onList.first()).toBeVisible({ timeout: 2000 });
     }).toPass();
 
     // Scenario: Setting the close day shows it on the header, in the workspace time zone.

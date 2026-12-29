@@ -17,14 +17,21 @@ export type InvoicePaper = {
   columns: [description: string, quantity: string, unit: string, vat: string, amount: string];
   rows: { title: string; detail: string | null; quantity: string; unit: string; vat: string; amount: string }[];
   totals: { label: string; value: string }[];
+  /** Where the reverse-charge wording will go; null on every other invoice. */
+  placeholder: { label: string; text: string } | null;
   pay: { heading: string; lines: string[] } | null;
   contact: string | null;
   footer: string;
 };
 
+/** Another country's tax number is not a TRN. */
+export const taxNumberKey = ({ countryKey }: { countryKey: string }) =>
+  countryKey === 'ae' ? 'ops.invoices.paper.trn' : 'ops.invoices.paper.taxNumber';
+
 /** An IBAN and a TRN in the groups people read them in. */
 const inFours = (text: string) => text.replace(/(.{4})(?=.)/g, '$1 ');
-export const trnText = (trn: string) => trn.replace(/^(\d{3})(\d{4})(\d{4})(\d{4})$/, '$1 $2 $3 $4');
+export const trnText = (trn: string, countryKey = 'ae') =>
+  countryKey === 'ae' ? trn.replace(/^(\d{3})(\d{4})(\d{4})(\d{4})$/, '$1 $2 $3 $4') : trn;
 
 export type PaperInput = Pick<
   InvoiceDocument,
@@ -37,6 +44,7 @@ export type PaperInput = Pick<
   | 'dueOn'
   | 'paidOn'
   | 'termsDays'
+  | 'vatTreatment'
   | 'vatRateBp'
   | 'subtotalMinor'
   | 'vatMinor'
@@ -48,6 +56,7 @@ export type PaperInput = Pick<
 
 export function invoicePaper(invoice: PaperInput, t: T): InvoicePaper {
   const k = 'ops.invoices.paper';
+  const reverseCharge = invoice.vatTreatment === 'reverse_charge';
   const rate = t(`${k}.rate`, { rate: invoice.vatRateBp / 10_000 });
   const period = t(`${k}.period`, { from: atNoon(invoice.periodFrom), to: atNoon(invoice.periodTo) });
   const { seller, buyer } = invoice;
@@ -107,7 +116,7 @@ export function invoicePaper(invoice: PaperInput, t: T): InvoicePaper {
           ? [
               buyer.legalName,
               ...buyer.address.split('\n'),
-              ...(buyer.trn ? [t(`${k}.trn`, { value: trnText(buyer.trn) })] : []),
+              ...(buyer.trn ? [t(taxNumberKey(buyer), { value: trnText(buyer.trn, buyer.countryKey) })] : []),
             ]
           : [t(`${k}.noDetails`)],
       },
@@ -132,14 +141,18 @@ export function invoicePaper(invoice: PaperInput, t: T): InvoicePaper {
       ...words(line),
       quantity: String(line.quantity),
       unit: aed(line.unitMinor),
-      vat: rate,
+      vat: reverseCharge ? t(`${k}.vatNone`) : rate,
       amount: aed(line.quantity * line.unitMinor),
     })),
     totals: [
       { label: t(`${k}.subtotal`), value: aed(invoice.subtotalMinor) },
-      { label: t(`${k}.vat`, { rate }), value: aed(invoice.vatMinor) },
+      { label: reverseCharge ? t(`${k}.vatReverseCharge`) : t(`${k}.vat`, { rate }), value: aed(invoice.vatMinor) },
       { label: t(note ? `${k}.totalCredited` : `${k}.totalDue`), value: aed(invoice.totalMinor) },
     ],
+    // Until the tax adviser gives the wording (AIV-P5-036): the server refuses to send this (billing `send`).
+    placeholder: reverseCharge
+      ? { label: t('ops.countries.placeholder.label'), text: t('ops.countries.placeholder.text') }
+      : null,
     pay: note
       ? null
       : {

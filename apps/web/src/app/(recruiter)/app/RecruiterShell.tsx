@@ -1,6 +1,8 @@
 'use client';
 
 import { IntlProvider } from '@credalent/i18n/react';
+import { LockedMoreProvider } from '@credalent/ui';
+import { PlanLink } from '@/features/plan-usage/components/PlanLink.tsx';
 import type { ComponentProps } from 'react';
 import { usePathname, useSearchParams } from 'next/navigation';
 import { useEffect } from 'react';
@@ -40,6 +42,8 @@ type Props = Pick<
   agentHidden: boolean;
   /** An operator's "act now" message the member has not read (AIV-P2-190). */
   banner?: BannerView | null;
+  /** Whether the member may open Plan and usage: every upgrade note then links there (AIV-P5-080). */
+  seesPlan?: boolean;
 };
 
 /** Inside the provider, so its own words are translated. */
@@ -53,7 +57,15 @@ function WithBanner({ banner, children }: { banner: BannerView | null; children:
   );
 }
 
-export function RecruiterShell({ intl, theme, agentHidden, banner = null, children, ...props }: Props) {
+export function RecruiterShell({
+  intl,
+  theme,
+  agentHidden,
+  banner = null,
+  seesPlan = false,
+  children,
+  ...props
+}: Props) {
   const agent = useAgentBanner(agentHidden);
   const controller = useShellController(theme);
   // A scorecard opened from a job or a person, and a profile opened from the Inbox, keep that section lit (AIV-P1-710).
@@ -92,7 +104,9 @@ export function RecruiterShell({ intl, theme, agentHidden, banner = null, childr
             // AIV-P2-029: admins and recruiters ask; the server refuses anyone else (assistant.ask).
             assistant={canAsk ? <AssistantPanel view={assistant} /> : null}
           >
-            <WithBanner banner={banner}>{children}</WithBanner>
+            <LockedMoreProvider value={seesPlan ? <PlanLink /> : null}>
+              <WithBanner banner={banner}>{children}</WithBanner>
+            </LockedMoreProvider>
           </AppShell>
         </AskAssistantProvider>
       </AgentBannerProvider>

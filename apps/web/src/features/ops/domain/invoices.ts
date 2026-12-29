@@ -19,6 +19,7 @@ import {
   type InvoiceRow,
   type InvoiceTerms,
   type SubscriptionErrorCode,
+  type VatTreatmentKind,
 } from '@credalent/billing';
 import { defaultLocale, formatExactMoney } from '@credalent/i18n';
 import { z } from 'zod';
@@ -34,6 +35,9 @@ export const invoiceHref = ({ workspaceId, id }: { workspaceId: string; id: stri
   `${INVOICES_PAGE}/${workspaceId}/${id}` as const;
 export const invoicePdfHref = (invoice: { workspaceId: string; id: string }) => `${invoiceHref(invoice)}/pdf` as const;
 export const billingDetailsHref = (workspaceId: string) => `/ops/billing/details/${workspaceId}` as const;
+
+/** Where a customer is billed and how VAT applies there today; the treatment is null while no rule is in force. */
+export type CustomerVat = { country: string; treatment: VatTreatmentKind | null; rateBp: number | null };
 
 /** An invoice with its customer's workspace name. */
 export type InvoiceListRow = InvoiceRow & { customer: string };
@@ -169,4 +173,4 @@ export function lineOf({ name: typed, quantity, unit }: Pick<LineDraft, 'name' |
 }
 
 export const SETTINGS_FIELDS = ['legalName', 'address', 'trn', 'accountName', 'iban', 'billingEmail'] as const;
-export const DETAILS_FIELDS = ['legalName', 'address', 'trn', 'contactName', 'contactEmail'] as const;
+export const DETAILS_FIELDS = ['legalName', 'address', 'countryKey', 'trn', 'contactName', 'contactEmail'] as const;

@@ -897,7 +897,8 @@
       "withdrawing": "Withdrawing…",
       "withdrawFailed": "Your application could not be withdrawn. Try again.",
       "cancel": "Cancel",
-      "close": "Close"
+      "close": "Close",
+      "pausedJob": "This job is paused"
     },
     "deleteAccount": {
       "title": "Your account",
@@ -1157,7 +1158,6 @@
     "account": "Your account, signed in as {name}",
     "signOut": "Sign out",
     "placeholder": "This page is not available yet.",
-    "paused": "This workspace is paused by Credalent. You can read everything. New work is paused.",
     "trialEnded": "Your trial has ended. Contact Credalent.",
     "workspaceSwitcher": {
       "open": "Switch workspace: {name}",
@@ -1319,7 +1319,7 @@
       "active": "{workspace} (active)",
       "waiting": "A Credalent operator reviews every new workspace before it opens.",
       "rejected": "Your workspace was not approved. Open Credalent to see why: {link}",
-      "paused": "New work is paused until Credalent reactivates the workspace."
+      "paused": "This workspace is paused by Credalent. Nothing in it can be read or changed until Credalent reactivates it."
     },
     "rubricStatus": {
       "draft": "Draft",
@@ -1346,7 +1346,7 @@
       "auditPreview": "Prepared in {client}, nothing changed"
     },
     "jobDraft": {
-      "limit": "Your plan’s live jobs limit is reached. Nothing was created. Ask your workspace admin.",
+      "limit": "Your plan’s live jobs limit is reached. Nothing was created. Ask your workspace’s owner.",
       "preview": "Credalent will create this job: {job}",
       "guide": "Credalent will draft the scoring guide from this description. You approve it in Credalent, not here.",
       "created": "Created: {job}",
@@ -1478,7 +1478,7 @@
       "alreadySent": "The invitation for this time was already sent."
     },
     "jobClosed": "This job is closed. Reopen it in Credalent to make changes.",
-    "featureLocked": "Your workspace’s plan does not include this ({code}: {feature}). Nothing was changed. Ask your workspace admin."
+    "featureLocked": "Your workspace’s plan does not include this ({code}: {feature}). Nothing was changed. Ask your workspace’s owner."
   },
   "access": {
     "forbiddenTitle": "You do not have access to this",
@@ -1503,7 +1503,6 @@
     "memberPausedTitle": "Your access is paused",
     "memberPaused": "Your access to {workspace} is paused. Ask your workspace admin.",
     "pausedTitle": "This workspace is paused.",
-    "paused": "You can read everything. New work is paused until Credalent reactivates the workspace.",
     "waitingTitle": "Waiting for approval",
     "waiting": "A Credalent operator reviews every new workspace (your company’s private space in Credalent) before it opens. You can sign out and come back once it is approved: your desk opens when you sign in.",
     "rejectedTitle": "Your workspace was not approved",
@@ -1560,7 +1559,10 @@
       }
     },
     "saveFailed": "We could not save your changes. Try again.",
-    "saveForbidden": "You do not have access to do this."
+    "saveForbidden": "You do not have access to do this.",
+    "memberSuspendedTitle": "This workspace is paused by Credalent.",
+    "suspendedReason": "Reason: {reason}",
+    "suspended": "Nothing in it can be opened until Credalent reactivates it. Nothing is deleted."
   },
   "errors": {
     "title": "Something went wrong on our side",
@@ -1666,13 +1668,77 @@
   "featureLock": {
     "title": "Not in your plan",
     "limitTitle": "You have reached your plan’s limit",
-    "ask": "Your workspace’s plan does not include this. Ask your workspace admin, or contact Credalent.",
-    "reason": "Not in your plan. Ask your workspace admin, or contact Credalent.",
+    "ask": "Your workspace’s plan does not include this. Ask your workspace’s owner, or contact Credalent.",
+    "reason": "Not in your plan. Ask your workspace’s owner, or contact Credalent.",
     "jobsCount": "{used} of {limit} live jobs",
-    "jobsReason": "{used} of {limit} live jobs. Ask your workspace admin, or contact Credalent.",
+    "jobsReason": "{used} of {limit} live jobs. Ask your workspace’s owner, or contact Credalent.",
     "quotaLead": "Waiting",
     "quotaBanner": "Evidence checks for this month are used up. New work waits and shows “Not inspected yet”. Nothing already assessed changes.",
     "packsBack": "Your packs"
+  },
+  "planUsage": {
+    "title": "Plan and usage",
+    "description": "What your workspace has, and how much is used. You can read it, not change it.",
+    "readOnly": "Read only",
+    "loading": "Loading your plan…",
+    "see": "See plan and usage",
+    "plan": {
+      "title": "Your plan",
+      "none": "All features",
+      "noSubscription": "No subscription",
+      "includes": "It includes",
+      "unlimited": "{feature}: no limit",
+      "upTo": "{feature}: {limit, number}",
+      "monthly": "{feature}: {limit, number} a month"
+    },
+    "usage": {
+      "title": "Usage",
+      "membersCount": "“Members” counts the owner, admins and recruiters, paused ones too, and open invitations to those roles. Hiring owners and interviewers are free and not counted.",
+      "restarts": "Evidence checks start again on {at, date, fullDate}, {zone}",
+      "what": "What",
+      "used": "Used",
+      "status": "Status",
+      "source": "Source",
+      "of": "{used, number} of {limit, number}",
+      "unlimitedUsed": "{used, number} (unlimited)",
+      "notAvailable": "Not yet available",
+      "observed": "Observed",
+      "rows": {
+        "members": "Members",
+        "jobs": "Live jobs",
+        "checks": "Evidence checks",
+        "cvs": "CVs read"
+      },
+      "states": {
+        "within": "Within the limit",
+        "near": "Near the limit",
+        "up": "Used up",
+        "over": "All used, checks still run",
+        "unlimited": "No limit"
+      }
+    },
+    "usedUp": {
+      "lead": "Evidence checks are used up for this month.",
+      "body": "New checks wait until {at, date, fullDate}, {zone}, or until your limit changes."
+    },
+    "ask": {
+      "title": "How to ask for a change",
+      "who": "The workspace’s owner asks",
+      "whoBody": "That is you. Nobody else in the workspace sees this page.",
+      "write": "Write to Credalent",
+      "help": "Help and support",
+      "say": "Say what you need",
+      "sayBody": "Add your workspace ID: <code>{id}</code>"
+    },
+    "error": {
+      "title": "We could not load your plan. Try again.",
+      "retry": "Try again",
+      "lost": "Nothing was changed."
+    },
+    "forbidden": {
+      "title": "You do not have access",
+      "body": "Plan and usage is for the workspace’s owner. Ask them."
+    }
   },
   "jobNew": {
     "title": "Add a job",
@@ -2405,6 +2471,7 @@
         "paidOn": "Paid on",
         "reference": "Bank reference",
         "remindedOn": "Last reminder",
+        "pdfHeld": "A reverse charge invoice has no PDF yet: the tax adviser has not given its wording.",
         "emailOff": "Email is off here: nothing leaves. Download the PDF and send it yourself.",
         "preview": "PDF preview, A4"
       },
@@ -2513,11 +2580,13 @@
         "reason_required": "Enter a reason of at least 10 characters.",
         "reason_has_contact": "Leave out emails and phone numbers.",
         "changed": "Someone changed this since you opened it. Reload the page.",
-        "rate_changed": "The VAT rate changed, so the total is new. Check it and send again.",
-        "vat_missing": "There is no VAT rate for the UAE. Add it first.",
+        "rate_changed": "The VAT changed. Check the invoice and send it again.",
+        "vat_missing": "This customer’s country has no VAT rule today. Add it in Countries and VAT first.",
         "other": "That did not go through. Try again.",
         "undo_open": "This can still be undone. Undo the send, or wait 30 seconds.",
-        "name_unprintable": "The plan or an add-on on this invoice was named with a character the PDF cannot print, such as an Arabic letter, so it cannot be sent. Ask an engineer to correct the name."
+        "name_unprintable": "The plan or an add-on on this invoice was named with a character the PDF cannot print, such as an Arabic letter, so it cannot be sent. Ask an engineer to correct the name.",
+        "country_unknown": "That country is not in Countries and VAT, or was retired. Add it there first.",
+        "reverse_charge_wording": "A reverse charge invoice cannot be sent yet: the tax adviser has not given its wording. It stays a draft. If the customer’s country has changed, press Send to work out the VAT again."
       },
       "settings": {
         "title": "Finance settings",
@@ -2551,9 +2620,14 @@
         "done": "Billing details saved.",
         "missing": "No billing details yet.",
         "add": "Add billing details",
-        "taxLine": "UAE · TRN {trn} · AED, VAT {rate}",
-        "taxLineNoTrn": "UAE · AED, VAT {rate}",
-        "contact": "Billing contact: {name} · {email}"
+        "taxLine": "{country} · {tax} · AED · VAT: {vat}",
+        "taxLineNoTrn": "{country} · AED · VAT: {vat}",
+        "contact": "Billing contact: {name} · {email}",
+        "country": "Billing country",
+        "countryHint": "Decides the VAT on this customer’s invoices.",
+        "taxNumber": "Tax number",
+        "taxNumberHint": "As the customer writes it. Leave empty if they have none.",
+        "vatNone": "no rule today"
       },
       "errors": {
         "required": "Fill this in.",
@@ -2562,7 +2636,8 @@
         "email": "Enter an email address.",
         "tooLong": "This is too long.",
         "reason": "Enter at least 10 characters.",
-        "letters": "This has a character the PDF cannot print, such as an Arabic letter."
+        "letters": "This has a character the PDF cannot print, such as an Arabic letter.",
+        "country": "Choose a country from Countries and VAT."
       },
       "paper": {
         "taxInvoice": "Tax invoice",
@@ -2614,7 +2689,10 @@
         "reference": "Reference: {number}",
         "contact": "Billing contact: {name} · {email}",
         "footer": "Thank you for hiring on evidence. Questions about this invoice: {email}",
-        "footerNoEmail": "Thank you for hiring on evidence."
+        "footerNoEmail": "Thank you for hiring on evidence.",
+        "taxNumber": "Tax number {value}",
+        "vatReverseCharge": "VAT, reverse charge",
+        "vatNone": "None"
       }
     },
     "billing": {
@@ -2711,6 +2789,7 @@
       "at": "{value, date, dayMonth}, {value, time, clock} {timeZone}",
       "asked": "Asked",
       "reason": "Reason",
+      "membersSeeReason": "The workspace’s members will see this reason.",
       "waiting": "Waiting for a second person",
       "unknownPerson": "Someone no longer listed",
       "unnamed": "one entry",
@@ -2738,6 +2817,8 @@
         "teamInvite": "Invite {subject} to the team as an owner",
         "teamRole": "{to, select, owner {Make {subject} an owner} other {{subject} stops being an owner}}",
         "teamRemove": "Remove the owner {subject} from the team",
+        "places": "Give the workspace {subject} {to} places",
+        "companyOwner": "Change the owner of the workspace {subject}",
         "message": "Send the message “{subject}” to more than 500 people",
         "messageChange": "Change the planned message to “{subject}”, for more than 500 people",
         "pack": "Publish master data: industry kit {subject}",
@@ -2756,10 +2837,24 @@
         "title": "What will change",
         "loading": "Reading what will change…",
         "counts": "Against the live version: {added, number} added, {edited, number} changed, {retired, number} archived.",
-        "refused": "This can no longer be applied as it was asked: master data has changed since. Refuse it, and the person can ask again.",
+        "refused": "This can no longer be applied as it was asked: what it changes has moved on since. Refuse it, and the person can ask again.",
         "problemGone": "The problem this message was chosen by no longer exists, so nobody can say who it would reach. Refuse it, and the person can ask again.",
         "messageRefused": "This message can no longer be sent as it was asked: its time has passed, nobody is left to tell, or the planned message it changes has gone. Refuse it, and the person can ask again.",
-        "failed": "We could not load what this would change. Try again."
+        "failed": "We could not load what this would change. Try again.",
+        "places": {
+          "places": "Places",
+          "fromTo": "{from, number} now, {to, number} after",
+          "used": "In use",
+          "nextInvoice": "Next invoice before VAT, {date, date, fullDate}",
+          "amounts": "{next} instead of {current}"
+        },
+        "owner": {
+          "current": "Owner now",
+          "lastActive": "Last active",
+          "never": "Never signed in",
+          "next": "New owner",
+          "then": "The owner gets an email and can stop it for {days, number} days. After that the new owner takes over and the old one becomes an admin."
+        }
       },
       "errors": {
         "failed": "That did not go through. Nothing changed. If what it changes has moved on since it was asked, refuse it and ask again.",
@@ -2864,9 +2959,96 @@
         "can": "You can",
         "see": "See names, roles and last visit",
         "helpSignIn": "Help someone sign in",
+        "givePlaces": "Give more places",
         "cannot": "You cannot",
         "candidates": "See their candidates or scores",
         "access": "Give yourself access"
+      },
+      "changeOwner": "Change owner",
+      "changeOwnerOf": "Change owner: {name}",
+      "places": {
+        "title": "Places",
+        "unavailable": "Not available for this workspace.",
+        "used": "<b>{used, number}</b> of {places, number} used",
+        "canHave": "They can have",
+        "less": "One place less",
+        "more": "One place more",
+        "reason": "Reason",
+        "reasonHelp": "At least 10 characters. Kept in the audit log. Leave contact details out.",
+        "save": "Save {count, number} places",
+        "reading": "Reading…",
+        "previewTitle": "Preview: give this workspace {count, number} places",
+        "confirm": "Give {count, number} places",
+        "ask": "Ask a second person",
+        "saving": "Saving…",
+        "cancel": "Cancel",
+        "close": "Close",
+        "consequence": "The workspace has these places from today.",
+        "consequenceTold": "The workspace has these places from today. Its owner is told by email.",
+        "consequenceAsk": "A second person must agree first. Until then the places stay as they are.",
+        "saved": "Saved.",
+        "ownerTold": "Its owner is told by email.",
+        "ownerNotTold": "Nobody is told by email here.",
+        "waitingLead": "A second person must agree.",
+        "waiting": "The places stay as they are until then. The request is on the console home.",
+        "waitingFor": "A request for {count, number} places is on the console home. The places stay as they are until then.",
+        "preview": {
+          "places": "Places",
+          "fromTo": "{from, number} now, {to, number} after",
+          "used": "In use",
+          "nextInvoice": "Next invoice before VAT, {date, date, fullDate}",
+          "amounts": "{next} instead of {current}"
+        },
+        "errors": {
+          "reason_required": "Give a reason of at least 10 characters.",
+          "reason_has_contact": "Leave contact details out of the reason.",
+          "places_not_more": "Choose more places than the workspace has now.",
+          "change_pending": "A change of plan is still to come. Change the subscription on the workspace’s page instead.",
+          "changed": "The subscription has changed. Save again to read the new preview.",
+          "seats_in_use": "Choose at least as many places as are in use.",
+          "no_subscription": "This workspace has no subscription.",
+          "already_ended": "This subscription has an end day, so its places no longer change.",
+          "members_invalid": "This plan cannot take that number of places.",
+          "vat_missing": "No VAT rule is in force today.",
+          "failed": "That did not go through. Nothing was changed. Try again."
+        }
+      },
+      "owner": {
+        "title": "Change the owner",
+        "lead": "Only when the owner has left and nobody can hand over.",
+        "newOwner": "New owner",
+        "option": "{name}, admin",
+        "someone": "an admin",
+        "reason": "Reason",
+        "reasonHelp": "At least 10 characters. The second person reads it, and it is kept in the audit log. Leave contact details out.",
+        "ask": "Ask a second person",
+        "asking": "Asking…",
+        "askedLead": "A second person must agree.",
+        "askedFor": "The request that waits would make {name} the owner.",
+        "asked": "Once they do, the owner gets an email and can stop it for {days, number} days. The request is on the console home.",
+        "waitingLead": "A change is waiting.",
+        "waiting": "{name} becomes the owner on {date, date, fullDate}, unless the owner stops it before then.",
+        "unavailableLead": "Not available.",
+        "unavailable": {
+          "owner_not_told": "No email is sent from here, so the owner could not be told. The owner cannot be changed.",
+          "not_admin": "There is no active admin who could become the owner.",
+          "no_owner": "This workspace has no owner to replace.",
+          "status_conflict": "This workspace is not active.",
+          "undo_open": "The last owner handed over less than 7 days ago and can still undo it.",
+          "owner_change_waiting": "A change of owner is already waiting.",
+          "reason_required": "Give a reason of at least 10 characters."
+        },
+        "errors": {
+          "reason_required": "Give a reason of at least 10 characters.",
+          "owner_not_told": "No email is sent from here, so the owner could not be told. Nothing was asked.",
+          "not_admin": "That person is no longer an active admin of this workspace. Nothing was asked.",
+          "no_owner": "This workspace has no owner to replace. Nothing was asked.",
+          "status_conflict": "This workspace is not active. Nothing was asked.",
+          "undo_open": "The last owner handed over less than 7 days ago and can still undo it. Nothing was asked.",
+          "owner_change_waiting": "A change of owner is already waiting. Nothing was asked.",
+          "not_found": "This workspace was not found. Nothing was asked.",
+          "failed": "That did not go through. Nothing was asked. Try again."
+        }
       }
     },
     "team": {
@@ -3245,6 +3427,7 @@
       "plans": "Plans",
       "invoices": "Invoices",
       "features": "Feature master",
+      "countries": "Countries and VAT",
       "support": "Support",
       "notifications": "Notifications",
       "business": "Business",
@@ -3358,10 +3541,12 @@
           "open": "Suspend workspace",
           "openLabel": "Suspend workspace {name}",
           "title": "Suspend {name}?",
-          "body": "Members can still read everything. New work, AI calls and emails stop.",
+          "body": "Members cannot sign in. Published jobs come off the candidate site. Candidates who applied are told the job is paused. Nothing is deleted. Nothing changes until you confirm.",
           "pending": "Suspending…",
           "done": "Workspace suspended.",
-          "hint": "At least 10 characters. Recorded in the audit logs. Members do not see it."
+          "hint": "At least 10 characters. Recorded in the audit logs and shown to the workspace’s members.",
+          "confirm": "Suspend",
+          "reason": "Reason (required, shown to the workspace’s members)"
         },
         "reactivate": {
           "open": "Reactivate",
@@ -3510,7 +3695,40 @@
         },
         "doneNoLink": "{name} is created. Email is off here and the invitation link was already given."
       },
-      "intro": "Each workspace is a separate company or agency, and their data never mixes."
+      "intro": "Each workspace is a separate company or agency, and their data never mixes.",
+      "firstAdmin": {
+        "title": "First admin’s invitation",
+        "ends": "Link ends {date, date, fullDate} ({timeZone})",
+        "ended": "Link ended {date, date, fullDate} ({timeZone})",
+        "close": "Close",
+        "cancel": "Cancel",
+        "sending": "Sending…",
+        "send": {
+          "open": "Send again",
+          "title": "Send the invitation again",
+          "preview": "A new link goes to {email}. The old link stops working.",
+          "confirm": "Send new link"
+        },
+        "change": {
+          "open": "Change address",
+          "title": "Change the admin’s address",
+          "email": "New email address",
+          "invalid": "Enter an email address.",
+          "preview": "Preview",
+          "back": "Back to edit",
+          "summary": "The invitation to {old} is withdrawn and its link stops working. A new one goes to {email}.",
+          "confirm": "Change address"
+        },
+        "done": "A new invitation is on its way.",
+        "linkLabel": "Invitation link",
+        "doneLink": "Email is off here: copy this invitation link and send it to the admin. It is shown only now.",
+        "failed": "That did not go through. Try again.",
+        "errors": {
+          "joined": "Someone has joined this workspace, so its team manages invitations now. Nothing changed.",
+          "changed": "This invitation changed since the page was opened. Nothing changed. Check it and try again.",
+          "not_active": "This workspace is not active. Nothing was sent."
+        }
+      }
     },
     "catalogue": {
       "title": "Master data",
@@ -4480,7 +4698,8 @@
           "sign_in_help_sent": "Sign-in help emailed to a workspace member"
         },
         "invitation": {
-          "link_reissued": "Workspace invitation sent again"
+          "link_reissued": "Workspace invitation sent again",
+          "address_changed": "Workspace admin’s invitation address changed"
         },
         "ai_budget": {
           "changed": "Daily AI budget changed"
@@ -4581,10 +4800,18 @@
           "changed": "Customer’s billing details changed"
         },
         "candidate": {
-          "deletion_request_marked": "Deletion request status set"
+          "deletion_request_marked": "Deletion request status set",
+          "erasure_approved": "Deletion request approved",
+          "erasure_rerun": "Deletion run again"
         },
         "outbox": {
           "event_requeued": "Parked event sent again"
+        },
+        "owner": {
+          "change_waiting": "Change of a company’s owner agreed, waiting 3 days",
+          "change_stopped": "Change of a company’s owner stopped by the owner",
+          "change_cancelled": "Change of a company’s owner cancelled",
+          "changed": "Company’s owner changed"
         }
       },
       "accountEnding": "Account ending {ending}",
@@ -4752,6 +4979,139 @@
         "unlimited": "Unlimited",
         "notSet": "Not set",
         "numbers": "Numbers are limits"
+      }
+    },
+    "countries": {
+      "title": "Countries and VAT",
+      "loading": "Loading countries…",
+      "caption": "Countries",
+      "add": "Add a country",
+      "breadcrumb": "Breadcrumb",
+      "columns": {
+        "country": "Country",
+        "treatment": "Treatment",
+        "currency": "Currency",
+        "effectiveFrom": "Effective from",
+        "status": "Status",
+        "version": "Version",
+        "actions": "Actions"
+      },
+      "date": "{date, date, fullDate}",
+      "status": {
+        "active": "Active",
+        "scheduled": "Scheduled",
+        "retired": "Retired"
+      },
+      "treatment": {
+        "standard": "Standard, {rate, number, ::percent .##}",
+        "reverse_charge": "Reverse charge"
+      },
+      "rate": "New rate",
+      "rateFor": "New rate for {country}",
+      "retire": "Retire",
+      "retireFor": "Retire {country}",
+      "empty": "No countries yet",
+      "emptyBody": "Add the first country to bill a customer.",
+      "history": {
+        "title": "History",
+        "hint": "Every change, with who and why.",
+        "when": "When",
+        "who": "Who",
+        "change": "Change",
+        "country": "Country",
+        "version": "Version",
+        "reason": "Reason",
+        "at": "{at, date, fullDate}, {at, time, clock} {zone}",
+        "system": "System",
+        "unknown": "A former operator",
+        "added": "Added",
+        "rate": "New rate",
+        "retired": "Retired"
+      },
+      "form": {
+        "add": {
+          "title": "Add a country",
+          "lead": "It starts on the date you choose."
+        },
+        "rate": {
+          "title": "New rate for {country}",
+          "lead": "The rate of today stays until the new date."
+        },
+        "retire": {
+          "title": "Retire {country}",
+          "lead": "It stays in the list, marked Retired."
+        },
+        "country": "Country",
+        "today": "Today",
+        "rule": "{treatment}, version {version}",
+        "ruleLater": "{treatment}, version {version}, from {date, date, fullDate}",
+        "code": "Country code",
+        "codeHint": "Two letters, like SG.",
+        "treatment": "Treatment",
+        "standard": "Standard, with a rate",
+        "reverse_charge": "Reverse charge",
+        "currency": "Currency",
+        "effectiveFrom": "Effective from",
+        "todayIs": "Today is {date, date, fullDate}.",
+        "reason": "Reason",
+        "reasonHint": "At least 10 characters. Kept in the history and the audit log.",
+        "cancel": "Cancel",
+        "preview": "Preview",
+        "fix": "{count, plural, one {# field to correct} other {# fields to correct}}",
+        "percent": "Rate, %"
+      },
+      "errors": {
+        "code": "Use a 2-letter country code, like SG.",
+        "unknown": "We do not know this code. Check it.",
+        "taken": "This country is already in the list.",
+        "rate": "Write a rate, like 5.",
+        "tooHigh": "The rate cannot be above 100%.",
+        "date": "Choose a date.",
+        "past": "This date is in the past. Choose today or later.",
+        "after": "Choose a date after today.",
+        "reason": "Write a reason of at least 10 characters.",
+        "failed": "That did not go through. Nothing was changed. Try again."
+      },
+      "preview": {
+        "lead": "Check it. Nothing is saved yet.",
+        "title": "Check before you save",
+        "notSaved": "Not saved yet",
+        "country": "{name} ({code})",
+        "now": "Now",
+        "notListed": "Not in the list",
+        "after": "After saving",
+        "retired": "Retired, from today",
+        "you": "You",
+        "held": "Reverse charge invoices to {country} stay drafts until their wording is ready.",
+        "version": "Version",
+        "savedBy": "Saved by",
+        "status": "Status",
+        "what": "What happens",
+        "addUses": "Invoices dated from {date, date, fullDate} for customers in {country} use it.",
+        "others": "Other countries do not change.",
+        "rateKeeps": "Invoices dated before {date, date, fullDate} keep {before}.",
+        "rateStays": "Version {version} stays in the list.",
+        "retireNone": "No new subscription or invoice can use {country}.",
+        "retireKeeps": "Invoices already sent stay as they are.",
+        "audit": "It is saved in the audit log with your name.",
+        "back": "Back",
+        "save": "Save",
+        "saving": "Saving…"
+      },
+      "placeholder": {
+        "label": "Placeholder",
+        "text": "Reverse charge wording goes here. The tax adviser has not answered yet."
+      },
+      "stale": {
+        "title": "Someone else saved first.",
+        "body": "{name} saved version {version} on {at, date, fullDate}, {at, time, clock} {zone}. Your change was not saved.",
+        "load": "Load the latest"
+      },
+      "done": {
+        "active": "Saved. {country}, version {version}, starts today.",
+        "scheduled": "Saved. {country}, version {version}, starts on {date, date, fullDate}.",
+        "retired": "Saved. {country} is retired. Nothing was deleted.",
+        "audit": "See it in the audit log"
       }
     },
     "plans": {
@@ -5048,8 +5408,6 @@
         "payment": "Payment",
         "paymentInvoice": "Invoice, due in {days} days",
         "vat": "VAT",
-        "vatUae": "UAE",
-        "vatHint": "All customers are in the UAE.",
         "accountId": "Candidate account id",
         "accountHint": "The account must already exist.",
         "candidatePlan": "Plan",
@@ -5060,7 +5418,9 @@
         "reasonHint": "Do not write the candidate’s name or email: the reason is kept in the audit log.",
         "candidateNote": "Nothing is charged, and Plus stops after the end date unless they choose to pay.",
         "planOptionAny": "{name}, any number of members",
-        "workspaceReasonHint": "Kept in the audit log of the platform and of this workspace. Do not write a person’s name or email."
+        "workspaceReasonHint": "Kept in the audit log of the platform and of this workspace. Do not write a person’s name or email.",
+        "vatAuto": "From the workspace’s billing country, shown in the preview.",
+        "vatLink": "Countries and VAT"
       },
       "preview": "Preview",
       "cancel": "Cancel",
@@ -5076,8 +5436,12 @@
         "title": "First invoice",
         "line": "{plan}, {period}, {count, plural, one {# member} other {# members}}",
         "extra": "Extra members ({count})",
-        "vat": "VAT at {rate, number, percent}",
-        "total": "Total due {date, date, dayMonth}"
+        "vat": "VAT at {rate, number, ::percent .##}",
+        "total": "Total due {date, date, dayMonth}",
+        "country": "Billing country",
+        "vatLabel": "VAT",
+        "net": "Before VAT",
+        "vatReverseCharge": "VAT, reverse charge"
       },
       "periodShort": {
         "monthly": "monthly",
@@ -5101,7 +5465,7 @@
         "period_invalid": "This plan is not sold for that period.",
         "starts_on_invalid": "Choose a start day that is today or later.",
         "payment_invalid": "Choose how it is paid.",
-        "vat_missing": "No UAE VAT rule is in force on that day. Add one in the countries and VAT master data first.",
+        "vat_missing": "No VAT rule is in force on that day for this customer’s country. Add it in Countries and VAT first.",
         "account_invalid": "Enter the account id of the candidate.",
         "account_not_found": "No account has that id.",
         "already_plus": "This account already has Plus, or a payment for it that Stripe is still trying to take.",
@@ -5120,7 +5484,9 @@
         "already_ended": "This subscription already has an end day.",
         "seats_in_use": "Choose at least as many seats as are in use.",
         "unchanged": "This is already the plan and seats.",
-        "changed": "The subscription has changed. Preview again."
+        "changed": "The subscription has changed. Preview again.",
+        "places_not_more": "Choose more places than the workspace has now.",
+        "change_pending": "A change of plan is still to come. Change the subscription instead."
       },
       "extras": {
         "title": "What they get",
@@ -6638,7 +7004,7 @@
         "heldBy": "Data held by",
         "status": "Status",
         "due": "Due",
-        "action": "Change status",
+        "action": "Actions",
         "age": "Age",
         "completed": "Completed on",
         "details": "Details"
@@ -6649,13 +7015,14 @@
       "status": {
         "open": "Open",
         "in_progress": "In progress",
-        "done": "Done"
+        "done": "Done",
+        "closed": "Closed"
       },
       "setBy": "Set by {name}",
       "dueIn": "{days, plural, =0 {Due today} one {Due in # day} other {Due in # days}}",
       "overdue": "Overdue",
       "change": {
-        "open": "Change",
+        "open": "Change status",
         "openLabel": "Change status of {request}",
         "title": "Change status of {request}",
         "body": "This records where the request stands. It does not delete anything.",
@@ -6667,7 +7034,8 @@
         "pending": "Saving…",
         "cancel": "Cancel",
         "close": "Close",
-        "failed": "That did not go through."
+        "failed": "That did not go through.",
+        "not_erased": "Nothing has been erased, so this request cannot read Done. Delete the data, or close the request."
       },
       "age": "{days, plural, one {# day} other {# days}}",
       "progress": "{done} of {total, plural, one {# workspace} other {# workspaces}}",
@@ -6687,7 +7055,52 @@
       "showFor": "Show details of {request}",
       "hideFor": "Hide details of {request}",
       "lead": "Requests from candidates to delete their data. Each has a legal deadline.",
-      "heldByName": "Data held by {name}"
+      "heldByName": "Data held by {name}",
+      "closedAs": {
+        "deleted_by_hand": "Deleted by hand",
+        "withdrawn": "Withdrawn by the candidate"
+      },
+      "closedWith": "Closed · {kind}",
+      "erase": {
+        "open": "Delete my data",
+        "openLabel": "Delete my data: {request}",
+        "title": "Delete my data: preview",
+        "body": "What will be deleted across the {total, plural, one {# workspace that holds} other {# workspaces that hold}} this candidate’s data:",
+        "deleted": {
+          "files": "Their CV and every file they uploaded.",
+          "applications": "Their applications, links, evidence and answers to evidence requests.",
+          "scores": "Their scores and match checks.",
+          "interviews": "Their interviews, with the notes and scorecards.",
+          "decisions": "Their place in decision packs, and the decisions and hires recorded for them.",
+          "person": "Their name, contact details, team notes, and the messages and reasons that name them."
+        },
+        "kept": "Kept: who did what and when in the audit log, by id only, with no name and no reason. Also their own Credalent account, portfolio and Plus subscription, if they have one: only they can delete it.",
+        "notYet": "Not deleted yet: assistant conversations and imported sheet rows that mention them, and stored copies of evidence request and interview emails.",
+        "final": "This cannot be undone.",
+        "confirm": "Delete across {total, plural, one {# workspace} other {# workspaces}}",
+        "pending": "Starting…"
+      },
+      "rerun": {
+        "open": "Run again",
+        "openLabel": "Run again: {request}",
+        "title": "Run the deletion of {request} again",
+        "body": "The deletion was approved but has not finished. The parts that did not finish run again. What is already deleted is not repeated.",
+        "confirm": "Run again",
+        "pending": "Starting…"
+      },
+      "problem": {
+        "partly": "The deletion started in some workspaces but not in all. Confirm again to start the rest.",
+        "gone": "This request has changed since you opened it. Close this and check where it stands."
+      },
+      "closing": {
+        "open": "Close request",
+        "openLabel": "Close request: {request}",
+        "title": "Close {request}",
+        "body": "Closing erases nothing. Use it when the data was deleted by hand, or the candidate took the request back. If they took it back, the workspace can email them and consider them for jobs again.",
+        "as": "How it ended (required)",
+        "confirm": "Close request",
+        "pending": "Closing…"
+      }
     },
     "events": {
       "title": "Parked events",
@@ -6708,6 +7121,24 @@
         "sendRefused": "The message service refused it",
         "noQueue": "No queue takes this event type"
       }
+    },
+    "search": {
+      "label": "Search workspaces and requests",
+      "placeholder": "Search workspaces, requests",
+      "results": "Search results",
+      "groups": {
+        "workspaces": "Workspaces",
+        "requests": "Requests"
+      },
+      "workspace": "{name} · {type}",
+      "privacy": "Deletion request · candidate ending …{ending}",
+      "listing": "Flagged listing · {title}",
+      "searching": "Searching…",
+      "found": "{count, plural, one {# result} other {# results}}",
+      "nothing": "Nothing matches “{term}”.",
+      "error": "Search is not available right now. Try again.",
+      "refused": "Search by workspace name or the end of a privacy request’s id. The console never looks people up by name or email.",
+      "foundMore": "{count, plural, one {# result} other {# results}}. There are more: type more to narrow them."
     }
   },
   "branding": {
@@ -6943,7 +7374,9 @@
       "billing": {
         "title": "Plan and billing",
         "meta": "Not yet available",
-        "body": "Plans and billing are not available yet."
+        "body": "Plans and billing are not available yet.",
+        "metaOpen": "What your workspace has, and how much is used",
+        "ownerOnly": "Only the workspace’s owner can see the plan and its usage."
       }
     },
     "supportAccess": {
@@ -7220,7 +7653,7 @@
       "required": "Say why the job is reopening.",
       "consequence": "The job returns to the stage it was closed from.",
       "pending": "Reopening…",
-      "limit": "Your plan’s live jobs limit is reached. The job stays closed. Ask your workspace admin."
+      "limit": "Your plan’s live jobs limit is reached. The job stays closed. Ask your workspace’s owner."
     },
     "applyLink": {
       "open": "Apply link and visibility",
@@ -8162,7 +8595,8 @@
         "support_reply": "Support replied to you",
         "operator_message": "A message from Credalent",
         "problem_fixed": "A problem you follow was fixed",
-        "support_access": "Credalent support asks to look at your workspace"
+        "support_access": "Credalent support asks to look at your workspace",
+        "owner_hand_over": "The owner asks you to become the owner of the workspace"
       }
     },
     "operatorInvitation": {
@@ -8220,6 +8654,33 @@
       "password": "Forgot your password? You set a new one on the page where you enter it.",
       "safe": "This email holds no password and no link that signs you in. Nobody at Credalent will ask for your password.",
       "button": "Open the sign-in page"
+    },
+    "companyChange": {
+      "sentBy": "Sent by Credalent"
+    },
+    "ownerChange": {
+      "subject": "The owner of your workspace is about to change",
+      "preheader": "If you are still here, you can stop this change.",
+      "heading": "Credalent will change the owner of {workspace}",
+      "body": "We were told that you have left {workspace} and that nobody can hand it over. Two people at Credalent agreed to make {person} the owner on {applyAt, date, fullDate}. You will then be an admin.",
+      "keeps": "Nothing changes before that day, and nothing in the workspace is removed.",
+      "stop": "<hl>Still here? Sign in, open the workspace {workspace} and choose “Stop this change” on its team page before {applyAt, date, fullDate}.</hl> The change is then not made.",
+      "otherWorkspace": "The button below opens the workspace you used last. If that is another one, switch to {workspace} first: “Stop this change” shows only there.",
+      "button": "Open your team page"
+    },
+    "ownerChangeStopped": {
+      "subject": "A change of owner was stopped",
+      "preheader": "The owner signed in and stopped it. Nothing changed.",
+      "heading": "The owner of {workspace} stopped the change",
+      "body": "The owner signed in and chose “Stop this change”. Nothing changed, and this change will not be made. To change the owner after all, ask again with a second person.",
+      "button": "Open the workspace"
+    },
+    "placesGiven": {
+      "subject": "Your workspace has more places",
+      "preheader": "Credalent added places to your workspace.",
+      "heading": "{workspace} now has {places, number} places",
+      "body": "Credalent raised the places for owners, admins and recruiters from {from, number} to {to, number}. It applies from today, on the plan you have.",
+      "button": "Open your team page"
     }
   },
   "members": {
@@ -8301,7 +8762,7 @@
       "sent": "Invitation emailed to {email}.",
       "copyAgain": "Copy the link again",
       "copyAgainFailed": "That did not go through.",
-      "limit": "Your plan’s member limit is reached. Nothing was changed. Ask your workspace admin."
+      "limit": "Your plan’s member limit is reached. Nothing was changed. Ask your workspace’s owner."
     },
     "section": {
       "title": "Members and roles",
@@ -8317,7 +8778,7 @@
       "free": "Free, no place used.",
       "freeWhy": "Hiring owners and interviewers are always free.",
       "fullLead": "Not enough places.",
-      "full": "Remove someone, or ask us for more."
+      "full": "Remove someone, ask your workspace’s owner, or contact Credalent."
     },
     "handOver": {
       "title": "Hand over the workspace",
@@ -8341,6 +8802,17 @@
       "giveUp": "I do not need to undo",
       "waitUndo": "{name} handed the workspace over to you and can undo it until {date, date, fullDate}. You can choose a new owner after that.",
       "failed": "That did not go through. Nothing was changed. Try again."
+    },
+    "ownerChange": {
+      "title": "Credalent is about to change the owner",
+      "lead": "We were told that you have left and that nobody can hand the workspace over. Two people at Credalent agreed to make {name} the owner. You would then be an admin.",
+      "someone": "an admin",
+      "until": "Still here? Stop it before {date, date, fullDate}. Nothing changes before that day.",
+      "stop": "Stop this change",
+      "stopping": "Stopping…",
+      "stoppedLead": "You stopped the change.",
+      "stopped": "You stay the owner. Nothing changes.",
+      "failed": "That did not go through. The change still waits. Try again."
     },
     "team": {
       "breadcrumb": "Breadcrumb",
@@ -8501,7 +8973,7 @@
         "input": "Check the addresses. Nobody was invited.",
         "onTeam": "Someone in the list is already in your team. Nobody was invited.",
         "jobsRequired": "Choose the jobs these people work on. Nobody was invited.",
-        "places": "Not enough places. Nobody was invited. Remove someone, or ask us for more.",
+        "places": "Not enough places. Nobody was invited. Remove someone, ask your workspace’s owner, or contact Credalent.",
         "failed": "That did not go through. Nobody was invited. Try again."
       },
       "sent": "{count, plural, one {# invitation sent.} other {# invitations sent.}}",
@@ -8673,7 +9145,8 @@
           "erasure_approved": "Approved deleting a candidate’s data",
           "erased": "Deleted a candidate’s data",
           "erasure_completed": "Finished deleting a candidate’s data",
-          "deletion_request_marked": "Changed where a deletion request stands"
+          "deletion_request_marked": "Changed where a deletion request stands",
+          "erasure_rerun": "Ran the deletion of a candidate’s data again"
         },
         "decision": {
           "recorded": "Recorded a decision"
@@ -8739,7 +9212,8 @@
         "invitation": {
           "revoked": "Took an invitation back",
           "accepted": "Joined the workspace",
-          "link_reissued": "Made a new invitation link"
+          "link_reissued": "Made a new invitation link",
+          "address_changed": "Moved an invitation to another address"
         },
         "github_login": {
           "proven": "Confirmed a GitHub account"
@@ -8931,7 +9405,11 @@
           "hand_over_asked": "Asked an admin to become the owner",
           "hand_over_ended": "Ended a request to become the owner",
           "handed_over": "Became the owner",
-          "hand_over_undone": "Undid the hand-over"
+          "hand_over_undone": "Undid the hand-over",
+          "change_waiting": "Credalent agreed to change the owner",
+          "change_stopped": "Stopped Credalent’s change of owner",
+          "change_cancelled": "Credalent’s change of owner was cancelled",
+          "changed": "Credalent changed the owner"
         },
         "group": {
           "created": "Created a group",
@@ -14637,6 +15115,11 @@
         "title": "Credalent support asks to look at your workspace",
         "line": "A person at Credalent asks for 24 hours, read-only. Only an admin can allow it.",
         "action": "Answer"
+      },
+      "owner_hand_over": {
+        "title": "The owner asks you to become the owner",
+        "line": "Nothing changes until you answer. You can say yes or no.",
+        "action": "Answer"
       }
     },
     "choices": {
@@ -14653,7 +15136,7 @@
         },
         "approvals": {
           "name": "Approvals",
-          "line": "A scoring guide is approved or sent back"
+          "line": "A scoring guide is approved or sent back, or the owner asks an admin to take over"
         },
         "interviews": {
           "name": "Interviews",

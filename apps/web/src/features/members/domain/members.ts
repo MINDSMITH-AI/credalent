@@ -179,6 +179,12 @@ export type HandOverCard = {
   undoEnds: string | null;
 };
 
+/**
+ * A change of owner two people at Credalent agreed to (AIV-P2-205), as the owner it would replace sees it: who would
+ * become the owner, by name, and the moment until which "Stop this change" works.
+ */
+export type OwnerChangeNotice = { to: string | null; applyAt: string };
+
 export const handOverSchema = z.discriminatedUnion('intent', [
   z.object({ intent: z.literal('ask'), userId: z.uuid() }),
   z.object({ intent: z.enum(['end', 'accept', 'undo']) }),

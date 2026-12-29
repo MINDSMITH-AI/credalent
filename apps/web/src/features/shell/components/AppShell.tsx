@@ -8,11 +8,12 @@
 // loses reachability; from 768 px up the bar is as before. Nothing here is recruiter-only: a later operator console is
 // composed through this frame with its own screens, search and assistant.
 // AIV-P1-335: the operator console is composed through this same frame: `operator` replaces the recruiter sections with
-// its own, and `member`, `search` and `assistant` are left out (no workspace, no search). Its menu is the groups of
+// its own, and `member` and `assistant` are left out (no workspace). Its `search` is the console's own (AIV-P5-063),
+// which under 768 px opens with the menu, on a row of its own. Its menu is the groups of
 // A-Notify.dc.html (AIV-P2-221). Deviations: pages that are not built are not listed (System health, Team, Privacy
 // requests, Competency library, Subscriptions, Payments, Invoices), so Subscription is neither grey nor marked "Later";
 // it shows only while the pilot is off. "Features" reads "Feature master", its page's name; Approvals is an extra item;
-// the support count is plain text, as the recruiter's counts. No search box or "Operator console" label in the bar; its bell
+// the support count is plain text, as the recruiter's counts. No "Operator console" label in the bar; its bell
 // is the operator's own (AIV-P2-230; its deviations are in OperatorBell.tsx).
 // Deviation (owner, 27 Dec 2026): the operator's menu items are 36 px with a mouse (44 px on touch) with no gap between
 // them, and its groups are in the order of `OPS_NAV_GROUPS`, not the artboards' (44 px; Subscription last).
@@ -374,7 +375,15 @@ export function AppShell({
           )}
         </Link>
         {search && (
-          <search className="max-md:ms-auto max-md:flex-none md:min-w-0 md:flex-1 md:basis-64 md:max-w-md">
+          <search
+            className={`md:min-w-0 md:flex-1 md:basis-64 md:max-w-md ${
+              !operator
+                ? 'max-md:ms-auto max-md:flex-none'
+                : navOpen
+                  ? 'max-md:order-last max-md:basis-full max-md:pb-2'
+                  : 'max-md:hidden'
+            }`}
+          >
             {search}
           </search>
         )}
@@ -601,8 +610,6 @@ export function AppShell({
           {/* The workspace's notices. In a box of their own, so the styles know when one sits above the page's header
               (its sticky rule then leaves the notice alone); no box while there is none. */}
           <div data-page-notices className="flex flex-col gap-6 empty:hidden">
-            {/* AIV-P2-037: the operator's reason is never shown to members; the server refuses new work on its own. */}
-            {member?.workspace.status === 'suspended' && <Note className="max-w-none">{t('paused')}</Note>}
             {supportAccess && lapsed !== accessEnds && (
               <Note tone="warn" lead={t('supportAccess.lead')} className="max-w-none">
                 {t('supportAccess.body', { until: supportAccess.until, zone })}{' '}

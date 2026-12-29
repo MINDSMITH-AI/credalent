@@ -12,6 +12,13 @@ let pathname = '/ops';
 vi.mock('next/navigation', () => ({ usePathname: () => pathname, useRouter: () => ({ push: vi.fn() }) }));
 vi.mock('@/features/shell/services/theme.ts', () => ({ setTheme: async () => {} }));
 const signOut = vi.fn(async () => {});
+vi.mock('@/features/ops/services/searchConsole.ts', () => ({
+  searchConsole: async () => ({
+    workspaces: [{ id: 'w1', name: 'Gulf Talent Partners', type: 'agency' }],
+    requests: [],
+    more: false,
+  }),
+}));
 vi.mock('@/features/sign-in/services/signOut.ts', () => ({ signOut: () => signOut() }));
 beforeEach(() => {
   // jsdom has no matchMedia; the theme switch reads it.
@@ -30,7 +37,13 @@ beforeAll(async () => {
 });
 
 const ALL = [...OPS_SECTIONS, ...BILLING_SECTIONS];
-const show = (path = '/ops', billing = false, sections: typeof ALL = ALL, supportOpen: number | null = null) => {
+const show = (
+  path = '/ops',
+  billing = false,
+  sections: typeof ALL = ALL,
+  supportOpen: number | null = null,
+  canSearch = false,
+) => {
   pathname = path;
   return render(
     <IntlProvider {...intl}>
@@ -40,6 +53,7 @@ const show = (path = '/ops', billing = false, sections: typeof ALL = ALL, suppor
         sections={sections}
         theme="light"
         supportOpen={supportOpen}
+        canSearch={canSearch}
       >
         <p>Page</p>
       </OpsShellClient>
@@ -83,7 +97,14 @@ describe('The console shell', () => {
   // Owner, 24 Dec 2026: the billing screens were built but nothing in the console led to them.
   it('with the pilot off, links the plans and the feature master after Customers, and marks the one in view', () => {
     show('/ops/billing/features', true);
-    expect(groups()[2]).toEqual(['Subscription', 'Billing', 'Invoices', 'Plans', 'Feature master']);
+    expect(groups()[2]).toEqual([
+      'Subscription',
+      'Billing',
+      'Invoices',
+      'Plans',
+      'Feature master',
+      'Countries and VAT',
+    ]);
     expect(groups().map(([name]) => name)).toEqual([
       'Platform',
       'Customers',
@@ -147,9 +168,23 @@ describe('The console shell', () => {
     expect(text.indexOf('pia.platform@example.com')).toBeLessThan(text.indexOf('Sign out'));
   });
 
-  it('has no workspace switcher, search or recruiter links, and a labelled Menu button for a phone', () => {
+  it('has the search box only for a role that may find something (AIV-P5-063)', () => {
+    show('/ops', false, ALL, null, true);
+    expect(screen.getByRole('searchbox', { name: 'Search workspaces and requests' })).toBeTruthy();
+  });
+
+  // AIV-P5-063: on a phone the opened menu would otherwise cover the page the result leads to.
+  it('closes the opened menu when a search result is chosen', async () => {
+    show('/ops', false, ALL, null, true);
+    await userEvent.click(screen.getByRole('button', { name: 'Open menu' }));
+    await userEvent.type(screen.getByRole('searchbox'), 'gulf');
+    await userEvent.click(await screen.findByRole('option'));
+    expect(screen.getByRole('button', { name: 'Open menu' }).getAttribute('aria-expanded')).toBe('false');
+  });
+
+  it('has no workspace switcher, search without it or recruiter links, and a labelled Menu button for a phone', () => {
     show();
-    expect(screen.queryByRole('search')).toBeNull();
+    expect(screen.queryByRole('searchbox')).toBeNull();
     expect(screen.queryByText('Synthetic demo data')).toBeNull();
     expect(screen.queryByRole('link', { name: /My desk|Jobs|Settings/ })).toBeNull();
     const menu = screen.getByRole('button', { name: 'Open menu' });
@@ -185,6 +220,7 @@ const again = (rerender: ReturnType<typeof show>['rerender'], path: string) => {
         sections={ALL}
         theme="light"
         supportOpen={null}
+        canSearch={false}
       >
         <p>Page</p>
       </OpsShellClient>
@@ -250,6 +286,7 @@ describe('the page frame', () => {
           sections={ALL}
           theme="light"
           supportOpen={null}
+          canSearch={false}
         >
           <p>Page</p>
         </OpsShellClient>
@@ -268,6 +305,7 @@ describe('the page frame', () => {
           sections={ALL}
           theme="light"
           supportOpen={null}
+          canSearch={false}
         >
           <p>Page</p>
         </OpsShellClient>

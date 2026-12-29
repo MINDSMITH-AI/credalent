@@ -2,9 +2,13 @@
 import type { CatalogueChange } from '@credalent/jobs';
 import type { ComposeInput } from '@credalent/notifications';
 import { z } from 'zod';
+import type { OwnerPreview, PlacesPreview } from './company.ts';
 
 /** The operator team's changes that need a second person (AIV-P2-202, AIV-P2-203): each makes or removes an Owner. */
 export const TEAM_REQUESTS = ['teamInvite', 'teamRole', 'teamRemove'] as const;
+
+/** A company's places and its owner (AIV-P2-205): the second person reads what will happen before agreeing. */
+export const COMPANY_REQUESTS = ['places', 'companyOwner'] as const;
 
 /** A message to more than 500 people (AIV-P2-226): a new one, or a planned one changed. */
 export const MESSAGE_REQUESTS = ['message', 'messageChange'] as const;
@@ -16,6 +20,7 @@ export const REQUEST_KINDS = [
   'approve',
   'reject',
   ...TEAM_REQUESTS,
+  ...COMPANY_REQUESTS,
   ...MESSAGE_REQUESTS,
   'pack',
   'competency',
@@ -31,7 +36,10 @@ export const REQUEST_KINDS = [
 ] as const;
 export type RequestKind = (typeof REQUEST_KINDS)[number];
 /** The kinds that are a master data save. */
-export const MASTER_DATA_REQUESTS = REQUEST_KINDS.slice(4 + TEAM_REQUESTS.length + MESSAGE_REQUESTS.length, -1);
+export const MASTER_DATA_REQUESTS = REQUEST_KINDS.slice(
+  4 + TEAM_REQUESTS.length + COMPANY_REQUESTS.length + MESSAGE_REQUESTS.length,
+  -1,
+);
 
 /** A request waiting for a second person, as the console home lists it. Platform data only, never a candidate. */
 export type WaitingRequest = {
@@ -45,6 +53,8 @@ export type WaitingRequest = {
   inKit?: true;
   /** The reason the person who asked gave, when the change takes one. */
   reason: string | null;
+  /** The reason will be shown to the workspace's members once agreed (AIV-P2-037). */
+  membersSeeReason?: true;
   askedByName: string | null;
   askedAt: Date;
   expiresAt: Date;
@@ -70,7 +80,7 @@ const text = (value: unknown) => (typeof value === 'string' && value.trim() ? va
 /** What a stored change says it does: its kind, the entry it names, the asker's reason, and the workspace it is about. */
 export function requestSummary(change: { kind: string; input: unknown } | null): Pick<
   WaitingRequest,
-  'what' | 'subject' | 'reason' | 'to' | 'inKit'
+  'what' | 'subject' | 'reason' | 'to' | 'inKit' | 'membersSeeReason'
 > & {
   workspaceId?: string;
   operatorId?: string;
@@ -80,7 +90,8 @@ export function requestSummary(change: { kind: string; input: unknown } | null):
   if (change?.kind === 'status') {
     const what = REQUEST_KINDS.find((kind) => kind === input['change']) ?? 'unknown';
     const workspaceId = text(input['workspaceId']);
-    return { what, subject: null, reason, ...(workspaceId && { workspaceId }) };
+    const shown = input['reasonForMembers'] === true && { membersSeeReason: true as const };
+    return { what, subject: null, reason, ...shown, ...(workspaceId && { workspaceId }) };
   }
   // A message is named by its title: the operator's own words, shown only to roles that may send to many.
   if (change?.kind === 'message') {
@@ -100,6 +111,17 @@ export function requestSummary(change: { kind: string; input: unknown } | null):
   if (what === 'teamRole' || what === 'teamRemove') {
     const [operatorId, role] = [text(input['operatorId']), text(input['role'])];
     return { what, subject: null, reason, ...(role && { to: role }), ...(operatorId && { operatorId }) };
+  }
+  // A company's places or owner: the workspace is named by the caller; the places asked for are the request's own.
+  if (what === 'places' || what === 'companyOwner') {
+    const [workspaceId, members] = [text(input['workspaceId']), input['members']];
+    return {
+      what,
+      subject: null,
+      reason,
+      ...(typeof members === 'number' && { to: String(members) }),
+      ...(workspaceId && { workspaceId }),
+    };
   }
   // The second name of a change that has two: the state an entry moves to, the family a job type moves to.
   const to = what === 'entryState' ? text(input['to']) : what === 'roleFamily' ? text(input['family']) : null;
@@ -131,7 +153,15 @@ export type MessagePreview = Omit<ComposeInput, 'problemId' | 'workspaceIds'> & 
  * live version (null for a change that is not master data), a message in full, or `refused` when it would no longer go
  * through.
  */
-export type RequestPreview = { changes: CatalogueChange[] | null; refused: boolean; message?: MessagePreview };
+export type RequestPreview = {
+  changes: CatalogueChange[] | null;
+  refused: boolean;
+  message?: MessagePreview;
+  /** More places for a company: before and after, read now. */
+  places?: PlacesPreview;
+  /** A change of a company's owner: who the owner is, when they were last active, and who would replace them. */
+  owner?: OwnerPreview;
+};
 
 /** The audience cannot be named: the known problem it was chosen by no longer exists. It can only be refused. */
 export const audienceUnnamed = (message: Pick<MessagePreview, 'scope' | 'problem'>) =>
@@ -146,6 +176,8 @@ export const mayAgree = (request: Pick<WaitingRequest, 'what'>, preview: Request
   // A message to the workspaces a problem hit, whose problem no longer exists, has no audience anyone can name.
   if (MESSAGE_REQUESTS.some((kind) => kind === request.what))
     return shown?.message !== undefined && !audienceUnnamed(shown.message);
+  // SAFETY: a company's places or owner is never agreed to before the second person can read what will happen.
+  if (COMPANY_REQUESTS.some((kind) => kind === request.what)) return !!(shown?.places ?? shown?.owner);
   return !MASTER_DATA_REQUESTS.some((kind) => kind === request.what) || (shown !== null && shown.changes !== null);
 };
 

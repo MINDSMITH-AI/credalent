@@ -6,17 +6,20 @@
 // - The "From" email: every row reads "Candidate · …" and three characters of the request id (ADR-012 point 7).
 // - "Export my data" and "Correct my data" requests, "Identity verified", "Waiting for identity check" and "With the
 //   workspace": AIV-P5-061 (#1371).
-// - "Open" with its preview and "Delete across N workspaces": nothing is erased from here (AIV-P1-406); an operator
-//   only records where a one-workspace request stands, as the runbook says.
+// - The preview (AIV-P5-086) opens on the shared preview-confirm card from the row's icon, not from "Open" under the
+//   table, and lists what the erasure really does. Not promised, because it does not do it: the public portfolio and the
+//   Plus subscription (the candidate's own account, which only "Delete my account and data" ends), a phrase in place of
+//   the scores (they are deleted), receipts (Stripe's), telling each workspace, and a confirmation to the candidate.
+// - "Close request", "Change status" and "Run again" (AIV-P5-085) are not on the artboard.
 // - "Data held by" names the workspace of a one-workspace request; a request in several reads "1 of 2 workspaces".
 // - The request id, the date asked, the due date and who set the status are behind the row's arrow (one-line rows).
-// - The sidebar item carries no count: only Support's does. No search box, "Synthetic demo data" chip or assistant
-//   panel: the console frame has none (AIV-P1-335).
+// - The sidebar item carries no count: only Support's does. No "Synthetic demo data" chip or assistant panel: the
+//   console frame has none (AIV-P1-335); its top bar's search box is the frame's (AIV-P5-063).
 import { useFormatter, useTranslations } from '@credalent/i18n/react';
 import { Card, Chip, DataTable, Empty, IconButton, Pager, type DataTableColumn } from '@credalent/ui';
-import { AlertTriangle, Check, ChevronDown, ChevronRight, CircleDot, Clock } from 'lucide-react';
+import { AlertTriangle, Check, ChevronDown, ChevronRight, CircleDot, CircleX, Clock } from 'lucide-react';
 import { useState, type ReactNode } from 'react';
-import type { DeletionRow } from '../domain/privacy.ts';
+import { isFinished, requestEnding, type DeletionRow } from '../domain/privacy.ts';
 
 export type PrivacyRow = DeletionRow & { handledByName: string | null };
 
@@ -24,9 +27,10 @@ const STATUS_LOOK = {
   open: { tone: 'info', Icon: CircleDot },
   in_progress: { tone: 'warn', Icon: Clock },
   done: { tone: 'ok', Icon: Check },
+  closed: { tone: 'neutral', Icon: CircleX },
 } as const;
 
-const ending = (row: PrivacyRow) => row.requestId.slice(-3);
+const ending = (row: PrivacyRow) => requestEnding(row.requestId);
 
 function Details({ row }: { row: PrivacyRow }) {
   const t = useTranslations('ops.privacy');
@@ -62,7 +66,7 @@ function StatusCell({ row }: { row: PrivacyRow }) {
   const { tone, Icon } = STATUS_LOOK[row.status];
   return (
     <Chip tone={tone} icon={<Icon aria-hidden="true" />}>
-      {t(`status.${row.status}`)}
+      {row.closedAs ? t('closedWith', { kind: t(`closedAs.${row.closedAs}`) }) : t(`status.${row.status}`)}
     </Chip>
   );
 }
@@ -195,11 +199,12 @@ export function PrivacyQueue({
     id: 'action',
     header: t('columns.action'),
     actions: true,
-    cell: (row) => row.changeable && renderAction(row, t('from', { ending: ending(row) })),
+    cell: (row) =>
+      (row.changeable || row.approvable || row.stuck) && renderAction(row, t('from', { ending: ending(row) })),
   };
   // Newest first: what was just completed is on the first page.
   const completed = rows
-    .filter((r) => r.status === 'done')
+    .filter(isFinished)
     .toSorted((a, b) => (b.completedAt?.getTime() ?? 0) - (a.completedAt?.getTime() ?? 0));
   return (
     <>
@@ -211,7 +216,7 @@ export function PrivacyQueue({
           { ...dueColumn, header: t('columns.due') },
           action,
         ]}
-        rows={rows.filter((r) => r.status !== 'done')}
+        rows={rows.filter((r) => !isFinished(r))}
       />
       {completed.length > 0 && (
         <section aria-labelledby="completed-requests" className="flex flex-col gap-3">
@@ -220,7 +225,7 @@ export function PrivacyQueue({
           </h2>
           <RequestTable
             caption={t('completed')}
-            columns={[...shared, { ...completedColumn, header: t('columns.completed') }, action]}
+            columns={[...shared, { ...completedColumn, header: t('columns.completed') }]}
             rows={completed}
           />
         </section>

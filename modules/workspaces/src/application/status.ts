@@ -1,6 +1,7 @@
 import type { NewEntry, PlatformAction } from '@credalent/audit';
 import { canExtend, extendedTrialEnd, type TrialExtension } from '../domain/trial.ts';
 import { MIN_REASON_LENGTH, STATUS_CHANGES, WorkspaceError, type StatusChange } from '../domain/workspace.ts';
+import { endOwnerChange } from './handOver.ts';
 import type { WorkspaceStore } from './workspaces.ts';
 
 export type StatusPorts<Tx> = {
@@ -12,7 +13,14 @@ export type StatusPorts<Tx> = {
  * An operator's change, from the console: the operator's identity user id comes from the session, never the form.
  * `reason` may be empty only for a change that needs none (approve).
  */
-export type ChangeStatusInput = { operatorId: string; workspaceId: string; change: StatusChange; reason: string };
+export type ChangeStatusInput = {
+  operatorId: string;
+  workspaceId: string;
+  change: StatusChange;
+  reason: string;
+  /** The operator was told members see this reason when they typed it; only a suspension's is ever shown. */
+  reasonForMembers?: boolean;
+};
 
 /** `expectedEndsOn` is the end day the preview showed: a second confirm, or a stale page, extends nothing. */
 export type ExtendTrialInput = {
@@ -22,6 +30,8 @@ export type ExtendTrialInput = {
   expectedEndsOn: string;
   reason: string;
 };
+
+const SHOWN_TO_MEMBERS = { reasonForMembers: true };
 
 /** Operator changes to a workspace's status (AIV-P2-037, ADR-012 points 6 to 8). Callers check the operator policy. */
 export function statusUseCases<Tx>({ inWorkspace, now = () => new Date() }: StatusPorts<Tx>) {
@@ -42,6 +52,8 @@ export function statusUseCases<Tx>({ inWorkspace, now = () => new Date() }: Stat
         // A second operator, or a stale page, may have changed it already: refuse rather than record a false "before".
         if (workspace.status !== from) throw new WorkspaceError('status_conflict');
         await store.updateStatus(workspaceId, to);
+        // SAFETY: the owner cannot stop a change of owner in a workspace that is not active (AIV-P2-205).
+        if (to !== 'active') await endOwnerChange(store, workspaceId, 'workspace_not_active');
         await alongside?.(tx);
         const entry: NewEntry & { action: PlatformAction } = {
           action,
@@ -50,7 +62,10 @@ export function statusUseCases<Tx>({ inWorkspace, now = () => new Date() }: Stat
           before: { status: from },
           after: { status: to },
         };
-        await store.operatorAudit(workspaceId, operatorId, entry);
+        // AIV-P2-037: members see this reason on the paused page. A reason typed under "Members do not see it", a waiting
+        // request's too, carries no flag and is never shown.
+        const shown = to === 'suspended' && input.reasonForMembers;
+        await store.operatorAudit(workspaceId, operatorId, entry, shown ? SHOWN_TO_MEMBERS : undefined);
       });
     },
 

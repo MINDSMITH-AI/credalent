@@ -24,5 +24,7 @@ export const recheckReads: RecheckReads = {
     accessRequestWaitsAsSystem(tx, workspaceId, accessId, userId, new Date('2026-11-21T09:12:00+04:00')),
   requestWaits: async (tx, workspaceId, requestId) =>
     (await readRequestAsSystem(tx, workspaceId, requestId))?.status === 'answered',
+  requestAsks: async (tx, workspaceId, requestId) =>
+    ['sent', 'opened'].includes((await readRequestAsSystem(tx, workspaceId, requestId))?.status ?? ''),
   jobStage: async (tx, workspaceId, jobId) => (await readJobAsSystem(tx, workspaceId, jobId))?.stage ?? null,
 };

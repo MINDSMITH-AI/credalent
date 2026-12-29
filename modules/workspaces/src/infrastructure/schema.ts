@@ -416,6 +416,31 @@ export const handOver = workspaces
   )
   .enableRLS();
 
+// The workspace's one change of owner that two operators agreed to (AIV-P2-205, ADR-029 points 6 and 10): the owner it
+// would replace, the admin who would become the owner, the two operators and when the worker may apply it. Opaque ids
+// only; the reason is the audit entry's note and the history is the audit log. The row goes when it is applied, stopped
+// or cancelled.
+export const ownerChange = workspaces
+  .table(
+    'owner_change',
+    {
+      workspaceId: uuid('workspace_id')
+        .primaryKey()
+        .references(() => workspace.id),
+      fromUserId: uuid('from_user_id').notNull(),
+      toUserId: uuid('to_user_id').notNull(),
+      askedBy: uuid('asked_by').notNull(),
+      agreedBy: uuid('agreed_by').notNull(),
+      applyAt: timestamp('apply_at', { withTimezone: true }).notNull(),
+    },
+    (t) => [
+      // The second person, in the database too: no row is stored by one operator alone.
+      check('owner_change_two_people_check', sql`${t.askedBy} <> ${t.agreedBy}`),
+      tenantPolicy('owner_change_tenant_isolation', t.workspaceId),
+    ],
+  )
+  .enableRLS();
+
 // Groups (AIV-P2-214, ADR-029 point 11): people, one leader, and an agency's clients or an in-house team's jobs. Every
 // row is keyed with the workspace, so none can name another workspace's member, client or group even though key checks
 // bypass row-level security. Job ids are opaque ids of the jobs module (no foreign key across modules, ADR-004 6).
@@ -659,6 +684,28 @@ export const teamImportRow = workspaces
       check('team_import_row_not_sent_check', sql`${t.notSent} in ('check', 'places', 'sender', 'paused', 'failed')`),
       index('team_import_row_order_idx').on(t.workspaceId, t.position),
       tenantPolicy('team_import_row_tenant_isolation', t.workspaceId),
+    ],
+  )
+  .enableRLS();
+
+/**
+ * The worker's messages for a suspended workspace (AIV-P2-037), kept until reactivation: here and not on the queue,
+ * which drops a message after 14 days. Opaque ids only, as every envelope.
+ */
+export const heldMessage = workspaces
+  .table(
+    'held_message',
+    {
+      queue: text().notNull(),
+      messageId: uuid('message_id').notNull(),
+      workspaceId: uuid('workspace_id').notNull(),
+      envelope: jsonb().notNull(),
+      heldAt: timestamp('held_at', { withTimezone: true }).notNull(),
+    },
+    (t) => [
+      primaryKey({ columns: [t.queue, t.messageId] }),
+      index('held_message_workspace_idx').on(t.workspaceId, t.messageId),
+      tenantPolicy('held_message_tenant_isolation', t.workspaceId),
     ],
   )
   .enableRLS();

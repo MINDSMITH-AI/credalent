@@ -1,9 +1,11 @@
 // The only public surface of @credalent/billing (ADR-002): whether a candidate is on Free or Plus. Recruiter-side
 // modules never import it, and assessment and ranking never read it (AGENTS.md 1.8).
+import type { Tx } from '@credalent/db/client';
 import type { AddFeatureInput, EditFeatureInput } from '../application/features.ts';
 import type { CreatePlanInput, EditDraftPlanInput, PutOnSaleInput, SetDefaultPlanInput } from '../application/plans.ts';
 import type {
   ChangePlanInput,
+  GivePlacesInput,
   EndSubscriptionFields,
   EndSubscriptionInput,
   EndSubscriptionPreview,
@@ -17,6 +19,7 @@ import type {
 import type { PlusPlan } from '../application/entitlements.ts';
 import type { plusPaymentUseCases } from '../application/plusPayments.ts';
 import type { MonthUsage } from '../application/usage.ts';
+import type { PlanInForce } from '../application/workspaceEntitlements.ts';
 import type { invoiceUseCases } from '../application/invoices.ts';
 import type { AddCountryInput, AddRateInput, RetireCountryInput } from '../application/vat.ts';
 import type { MeteredFeature } from '../domain/meter.ts';
@@ -25,7 +28,7 @@ import type { Feature } from '../domain/feature.ts';
 import type { Plan } from '../domain/plan.ts';
 import type { Entitlements } from '../domain/subscription.ts';
 import type { CompanySales, PlusSales } from '../domain/sales.ts';
-import type { VatTreatment } from '../domain/vat.ts';
+import type { VatCountry, VatRecord, VatTreatment } from '../domain/vat.ts';
 import type { FirstInvoice, WorkspaceSubscriptionFields } from '../domain/workspaceSubscription.ts';
 
 export type { Entitlements, PlusFeature } from '../domain/subscription.ts';
@@ -36,12 +39,13 @@ export type { CheckoutStart, PaymentGateway, StripeEventOutcome } from '../appli
 export type { StripeSubscription } from '../domain/subscription.ts';
 export { PlanChangedV1 } from '../domain/events.ts';
 export type { MonthUsage } from '../application/usage.ts';
+export type { PlanInForce } from '../application/workspaceEntitlements.ts';
 export type { MeteredFeature } from '../domain/meter.ts';
 export { FEATURE_GROUPS, FEATURE_KEY, FEATURE_TYPES, FeatureError, MIN_REASON_LENGTH } from '../domain/feature.ts';
 export type { Feature, FeatureErrorCode, FeatureFields, FeatureGroup, FeatureType } from '../domain/feature.ts';
 export type { AddFeatureInput, EditFeatureInput } from '../application/features.ts';
 export type { CreatePlanInput, EditDraftPlanInput, PutOnSaleInput, SetDefaultPlanInput } from '../application/plans.ts';
-export { MAX_RATE_BP, VAT_TREATMENTS, VatError } from '../domain/vat.ts';
+export { countryNames, MAX_RATE_BP, VAT_TREATMENTS, VatError } from '../domain/vat.ts';
 export {
   checkComplimentary,
   INVOICE_DUE_DAYS,
@@ -60,6 +64,7 @@ export { CHANGE_WHEN, renewalAfter } from '../domain/subscriptionChange.ts';
 export type { ChangeWhen } from '../domain/subscriptionChange.ts';
 export type {
   ChangePlanInput,
+  GivePlacesInput,
   EndSubscriptionFields,
   EndSubscriptionInput,
   EndSubscriptionPreview,
@@ -71,7 +76,7 @@ export type {
   SubscriptionExtras,
 } from '../application/subscriptions.ts';
 export type { Override, OverrideValue } from '../domain/subscriptionExtras.ts';
-export type { VatErrorCode, VatRule, VatTreatment, VatTreatmentKind } from '../domain/vat.ts';
+export type { VatCountry, VatErrorCode, VatRecord, VatRule, VatTreatment, VatTreatmentKind } from '../domain/vat.ts';
 export type { AddCountryInput, AddRateInput, RetireCountryInput } from '../application/vat.ts';
 export {
   CANDIDATE_PERIODS,
@@ -190,6 +195,11 @@ export interface WorkspaceEntitlementsContract {
   /** Every feature's value for the workspace; with the pilot on, every key on with source `pilot`. */
   entitlementsFor(workspaceId: string): Promise<WorkspaceEntitlements>;
   /**
+   * The plan the workspace reads and what it gives, for its owner's plan page (AIV-P5-080), in one read; null with the
+   * pilot on, which shows no plan. An entitlement's `overage` is a price: never send it to that page.
+   */
+  planInForce(workspaceId: string): Promise<PlanInForce | null>;
+  /**
    * `feature_not_in_plan` (403 for an API call) when the feature is off, or the master does not know the key (logged,
    * the key only). `quota_reached` (429) only when `used`, the count the caller already has of this limit or this
    * month's quota, does not fit one more; without `used` it is never answered, not even for a held limit of 0, so never
@@ -218,14 +228,18 @@ export interface UsageContract {
  * Countries and VAT (AIV-P5-074): platform master data an operator edits, versioned and audited. Each save publishes the
  * next version holding one new rule; published rows never change. Callers check the platformOperator policy first.
  * Writes throw `VatError` (`reason_required`, `stale`, `key_invalid`, `key_taken`, `label_required`, `treatment_invalid`,
- * `rate_invalid`, `currency_invalid`, `date_invalid`, `date_in_past`, `not_found`, `retired`) and audit last in the
+ * `rate_invalid`, `currency_invalid`, `date_invalid`, `date_in_past`, `date_not_after_today`, `not_found`,
+ * `retired`) and audit last in the
  * platform log (`vat.country_added`, `vat.rate_added`, `vat.country_retired`) in the same transaction.
  */
 export interface VatMasterContract {
-  /** Every rule of every version, with the latest version number the page must send back as `expectedVersion`. */
-  list(): Promise<{ version: number; rules: VatTreatment[] }>;
   /**
-   * The treatment in force for a supply on `supplyDate` (UTC `YYYY-MM-DD`), with the version id: an invoice stores both
+   * What applies today and what starts later (`countries`), every rule of every version (`rules`, the history), and the
+   * latest version number, which the page must send back as `expectedVersion`.
+   */
+  list(): Promise<{ version: number; countries: VatCountry[]; rules: VatRecord[] }>;
+  /**
+   * The treatment in force for a supply on `supplyDate` (a Gulf calendar day, `YYYY-MM-DD`), with the version id: an invoice stores both
    * when it is issued, so a later change never alters it. Null when the country has no rule started by then. It also
    * returns a retired country's rule (`retired: true`) so an issued invoice can still be read: a caller creating a NEW
    * subscription or invoice must refuse `retired`. Throws `VatError('date_invalid')` for a date that is not a real day.
@@ -233,11 +247,12 @@ export interface VatMasterContract {
   vatTreatmentFor(countryKey: string, supplyDate: string): Promise<VatTreatment | null>;
   addCountry(input: AddCountryInput): Promise<void>;
   /**
-   * A new standard rate for a country, from `effectiveFrom`; earlier supplies keep the earlier rate. A reverse-charge
-   * country becomes standard with it; a retired country is refused (`retired`).
+   * A new treatment for a country (a standard rate, or reverse charge with none), from `effectiveFrom`, a day after today;
+   * earlier supplies keep the earlier one. A retired country is refused (`retired`),
+   * and so is reverse charge in the UAE (`home_country`).
    */
   addRate(input: AddRateInput): Promise<void>;
-  /** Retire, never delete: no new subscription or invoice offers it, issued invoices still show it. Permanent: its key stays taken. */
+  /** Retire, never delete: no new subscription or invoice offers it, issued invoices still show it. Permanent: its key stays taken. The UAE is refused (`home_country`). */
   retireCountry(input: RetireCountryInput): Promise<void>;
 }
 
@@ -273,6 +288,19 @@ export interface SubscriptionConsole {
    * transaction. Nothing runs later: the change takes effect by being read against the clock. No member is removed.
    */
   changePlan(input: ChangePlanInput): Promise<void>;
+  /**
+   * Whether `givePlaces` would go through now, throwing its refusal if not (the reason's too, and `vat_missing`), so
+   * that only a change that would succeed is asked of a second person (AIV-P2-205). Writes nothing.
+   */
+  checkPlaces(input: Omit<GivePlacesInput, 'operatorId' | 'requestKey'>): Promise<void>;
+  /** What giving the workspace this many places would do (AIV-P2-205): today's plan, from today. Writes nothing. */
+  previewPlaces(workspaceId: string, members: number): Promise<PlanChangePreview>;
+  /**
+   * "Give more places" (AIV-P2-205, ADR-029 point 6): `changePlan` limited to more members on today's plan from today,
+   * with its prices, VAT, request key and audit entries. Never fewer places (`places_not_more`), never another plan, and
+   * not while another change waits (`change_pending`). `alongside` runs in the same transaction, before the entries.
+   */
+  givePlaces(input: GivePlacesInput, alongside?: (tx: Tx) => Promise<void>): Promise<void>;
   /** What ending the subscription on a day would do (AIV-P5-079): the plan read from then and what locks. Writes nothing. */
   previewEndSubscription(fields: EndSubscriptionFields): Promise<EndSubscriptionPreview>;
   /**

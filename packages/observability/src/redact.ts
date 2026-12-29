@@ -140,6 +140,9 @@ const ALLOWED = [
   'credalent.evidence.remap_failed',
   'credalent.support_access.failed',
   'credalent.billing.drafts_failed',
+  'credalent.owner_change.applied',
+  'credalent.owner_change.cancelled',
+  'credalent.owner_change.failed',
   // Emails one notification sweep queued and failed to (AIV-P2-183, AIV-P2-231): counts, never an address.
   'credalent.notifications.queued',
   'credalent.notifications.failed',
@@ -193,6 +196,8 @@ export const LISTED = {
     'content_filtered',
     'source_too_long',
   ],
+  // A message the worker did not run (AIV-P2-037).
+  'credalent.worker.outcome': ['workspace_suspended'],
   // How one CV parse or document read ended (AIV-P1-125): a fixed word, never the file or its text.
   'credalent.evidence.parse_outcome': ['ok', 'failed', 'unreadable', 'too_long'],
   // Who read a CV's text (AIV-P1-753): the free reader, Document Intelligence, or an earlier read of the same file.
@@ -279,6 +284,9 @@ export const LISTED = {
     'operator-role-changed',
     'invoice',
     'sign-in-help',
+    'owner-change',
+    'owner-change-stopped',
+    'places-given',
   ],
   // One MCP tool call from ChatGPT or Claude (AIV-P1-226, apps/web server/mcp.ts): the tool, its client and how it
   // ended, fixed words only; never its arguments or its result.

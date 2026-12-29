@@ -494,7 +494,7 @@ describe('Scenario: The connector follows its own key (AIV-P5-070)', () => {
     const result = await callTool(jobTool, 't-sana', 'whoami', { applicationId: 'app-1' });
     expect(result.isError).toBe(true);
     expect(result.content[0]?.text).toBe(
-      'Your workspace’s plan does not include this (feature_not_in_plan: api.connector). Nothing was changed. Ask your workspace admin.',
+      'Your workspace’s plan does not include this (feature_not_in_plan: api.connector). Nothing was changed. Ask your workspace’s owner.',
     );
     expect(h.workspaces.authorize).toHaveBeenCalled();
     expect(readJob).not.toHaveBeenCalled();
@@ -988,19 +988,19 @@ describe('Scenario Outline: A workspace that is not open says why', () => {
   });
 
   // SAFETY: mutation check: removed the WorkspacePausedError branch from toolCall -> this test failed (the access refusal came back)
-  it('paused: a write tool says new work is paused, and the write never runs', async () => {
+  it('paused: a tool says the workspace is paused, and nothing runs', async () => {
     h.status = 'suspended';
     expect(await callTool(writeTool, 't-hana', 'get_job')).toEqual({
       isError: true,
-      content: [{ type: 'text', text: 'New work is paused until Credalent reactivates the workspace.' }],
+      content: [
+        {
+          type: 'text',
+          text: 'This workspace is paused by Credalent. Nothing in it can be read or changed until Credalent reactivates it.',
+        },
+      ],
     });
     expect(write).not.toHaveBeenCalled();
     expect(outcome()).toBe('paused');
-  });
-
-  it('Scenario: A paused workspace still answers read tools', async () => {
-    h.status = 'suspended';
-    expect((await callTool(standIn, 't-hana', 'list_jobs')).structuredContent).toEqual({ workspace: DEMO });
   });
 });
 

@@ -1,4 +1,5 @@
 import { defaultLocale, defaultTimeZone, getTranslations, intlConfig } from '@credalent/i18n';
+import { operatorMay } from '@credalent/ops';
 import type { Metadata } from 'next';
 import type { ReactNode } from 'react';
 import { readTheme } from '@/features/shell/services/request.ts';
@@ -45,6 +46,7 @@ export default async function OpsLayout({ children }: { children: ReactNode }) {
         sections={sectionsFor(operator.role)}
         theme={theme}
         supportOpen={supportOpen}
+        canSearch={operatorMay(operator.role, 'workspaces.view')}
       >
         <ConsoleOpened />
         {children}

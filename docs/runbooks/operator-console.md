@@ -71,7 +71,17 @@ Owner, Admin and Support can also send two emails from it, where email is sent (
 - **Help to sign in:** after a preview, an active member gets one email with the address of the sign-in page and where to set a new password. It holds no password and no link that signs anyone in. One per person an hour: a second press inside the hour sends nothing and the page says so. The worker sends it only while the person is still an active member of that company. A paused person has no button.
 - **Send again** on an invitation: a new link replaces the old one, which stops working, and is emailed to the invited address, from the person who invited while they are still an active member, otherwise from the workspace. You are never shown the link. If the link had ended and the role uses a place (admin, recruiter), the company needs a place free: with none the page says "no place free" and nothing is sent, until the company frees one or gets more. The email says "the jobs you are given" or "the group you are given" in place of their names, because the console reads no job and no group.
 
-Neither is offered for a workspace that is suspended, not approved or still waiting; the page says so. Both are written to the platform audit log and to the company's own log, with you as `operator` (`member.sign_in_help_sent`, `invitation.link_reissued`), by ids only. More places and changing a company's owner are not built yet (AIV-P2-205).
+Neither is offered for a workspace that is suspended, not approved or still waiting; the page says so. Both are written to the platform audit log and to the company's own log, with you as `operator` (`member.sign_in_help_sent`, `invitation.link_reissued`), by ids only.
+
+### More places, and a company's owner who has left (AIV-P2-205)
+
+Two cards sit beside the list, each only for a role that may use it; any other role sees no card and is given none of its figures.
+
+- **Places** (Owner, and Admin with a second person): "4 of 10 used", then "One place more" up to the number the company should have. Give a reason of at least 10 characters and press "Save 12 places": a preview shows the places before and after and, for an Owner, what the next invoice becomes. An Owner's confirm gives the places from today, once, on the plan the company has, and the company's owner gets an email with the two numbers (no price) where email is sent. An Admin's confirm only asks: the card reads "A second person must agree." and the places stay as they are until an Owner or another Admin agrees on the console home, where they read the same places first. A reason with an email address or a phone number is refused before anything is asked. While that request waits the card shows it in place of the number, and saving again asks nobody again. The card never gives fewer places or another plan: that is "Change plan or seats" on the workspace's page, an Owner's alone. It reads "Not available for this workspace." while the pilot runs, and for a workspace with no subscription, with an end day, or with a change of plan still to come.
+- **Change the owner** (Owner only, always with a second person): only when the owner has left and nobody in the company can hand over. Choose one of the company's active admins, give a reason and press "Ask a second person". Nothing changes. On the console home another Owner reads who the owner is, when they last signed in and who would replace them, and agrees or refuses. On agreement the owner gets an email naming the day, 3 days on, until which they can sign in and choose "Stop this change" on their Roles page; the card shows the change as waiting. If they stop it, nothing changes, both of you get an email (where email is sent) and the audit log says so; to go on, ask and agree again. If they do not, the worker makes the chosen admin the owner and the old owner an admin within 10 minutes of that moment. The change ends at once, for good, if before then the chosen person is demoted, paused or removed, the owner hands over by themselves, or the workspace is suspended (the owner cannot stop anything in a suspended workspace, so the days must not run there): making the person an admin again, or reactivating the workspace, brings nothing back, and you ask and agree again. The email tells the owner to open that workspace by name: its link opens the workspace they used last. Nobody is emailed when it is applied or cancelled: read the audit log (`owner.changed`, `owner.change_cancelled`).
+- The card says why it is not available: where no email is sent (`OUTBOUND` off: the owner could not be told, so the pilot has no change of owner from the console), with no active admin to choose, for a workspace that is not active or has no owner yet, while a hand-over can still be undone, and while a change already waits.
+
+Every step is in the platform audit log and the company's own (`workspace.plan_changed`; `owner.change_waiting` with your reason, `owner.change_stopped`, `owner.change_cancelled`, `owner.changed`), by ids only.
 
 ## The team and its roles
 
@@ -126,16 +136,19 @@ Some actions are never done by one person (ADR-029 points 6 and 8): suspending a
 
 ## Suspending and reactivating a workspace
 
-On a workspace's detail page, "Suspend workspace" opens the preview: members can still read everything; new work, AI calls and emails stop; nothing is deleted. Give a reason of at least 10 characters (it is recorded, and members never see it), then Confirm. "Reactivate" works the same way on a suspended workspace. The "Operator actions" card lists each change with its time and reason.
+On a workspace's detail page, "Suspend workspace" opens the preview: members cannot open the workspace; published jobs come off the candidate site; candidates who applied are told the job is paused; nothing is deleted. Give a reason of at least 10 characters. It is recorded in both audit logs and **shown to the workspace's members**, so write it for them, with no name, email or internal note. Nothing is emailed. "Reactivate" works the same way on a suspended workspace. The "Operator actions" card lists each change with its time and reason.
 
-Suspending needs a second person (AIV-P2-200, below): Confirm only asks, the page reads "Waiting for a second person" and the workspace stays active until another Owner or Admin agrees on the console home. Reactivating is done alone.
+Suspending needs a second person (AIV-P2-200, below): the button only asks, the page reads "Waiting for a second person" and the workspace stays active until another Owner or Admin agrees on the console home. Reactivating is done alone.
 
 While a workspace is suspended:
 
-- Its members see a banner on every recruiter page and can open everything they could before. Anything that would start new work (adding a job, publishing, approving a rubric, every later action) is refused on the server with 403 "This workspace is paused."
+- Its members can sign in, and see only "This workspace is paused by Credalent." with the reason, sign out, and their other workspaces if they have any. Every page, action, file, export, API key and ChatGPT or Claude tool is refused on the server (403 "This workspace is paused."), reads too, for every role (owner, 17 Dec 2026). A suspension recorded before reasons were shown to members shows no reason.
+- A candidate who applied reads "This job is paused" under the application on their own page.
 - Its public jobs are hidden from the candidate site (an old link reads "no longer open") and come back on reactivation.
 - Candidates, rankings and scores are untouched: nothing is deleted, hidden or reordered (AGENTS.md 1.5, 1.8).
-- Not built yet, so nothing to stop: the worker, AI calls, outbound email and candidate evidence uploads. When they land, they go through the same check (the module README says how).
+- The worker holds its queued work: emails, AI calls, reads and scoring wait in the database and run once after reactivation, a hundred a workspace a minute. Still sent or run meanwhile: erasure, a candidate's own codes, and Credalent's own emails (invoices, account and support notices).
+- A held email goes after reactivation if its application still stands, including one a recruiter had scheduled for a day that has passed. An evidence reminder that fell due more than a day ago is not sent: the request reads Quiet. Link and reply-by dates are not extended.
+- A candidate's evidence link still takes their answer and files; files are scanned at once, nothing is read or scored until reactivation, and no member can see them before it.
 
 ## Changing a plan or seats, and extending a trial
 
@@ -145,6 +158,7 @@ On a workspace's detail page, the "Account actions" card (AIV-P5-057) shows the 
 - **Extend trial** (a workspace with a trial end day): 7 or 14 days, at most 30 in all. The days are added to the end day, or to today if the trial has ended. Confirm with a reason.
 - **When a trial ends** (the day after its end day, UTC) nothing is paused, refused, hidden or deleted. The workspace reads the default plan, like any workspace with no subscription (that reading is the entitlement check's, AIV-P5-042), and the console shows it as "Trial ended": on its page, in the workspace list (`?status=trial_ended`) and on its own dashboard tile, not under Active. The workspace's admins, and no other role, see one notice on every recruiter page: "Your trial has ended. Contact Credalent.", with no price, lock or link. Extending or starting a subscription removes the state. None of this shows while the pilot runs.
 - **Not built yet:** no email goes to the workspace admin (there is no email artboard), so tell them yourself. A trial starts when an operator chooses "Create workspace" on the Workspaces page (14 days, 3 places, an invitation to the first admin).
+- **The first admin never got in (AIV-P5-084).** While a workspace has no member, its page shows the invitation: "Send again" (a new link, the same address) and "Change address" (the old invitation is withdrawn, a new one sent). For the roles that set up workspaces (Owner, Admin, Sales). Either way the old link stops working. Where email is off the new link is shown once: copy it then. Once anyone has joined, both are gone and the company manages its own invitations.
 
 ## Approving new workspaces
 
@@ -184,6 +198,10 @@ With the pilot off, the web app enforces plans at once, but the worker reads `PI
 - at the evidence quota, rows read "Not inspected yet" while the worker is in fact running them;
 - checks the worker counts carry no overage.
 
+## The search box
+
+The box in the top bar finds workspaces by name, and, for a role that opens their pages, privacy requests (by workspace name, or the last 3 to 6 characters of the request id: the queue's "Candidate · …abc") and flagged listings (by workspace name). Type at least 2 characters. Five of each at most, open requests first; it says when there are more. An account deletion that reaches several workspaces is one result, found by any of their names, and names none. It does not list candidate accounts: each is readable only as itself (row-level security), and the console never bypasses that. An email address or a phone number is looked up nowhere, and what you type is never put in an address or a log. Marketing has no box (AIV-P5-063).
+
 ## The bell and its emails
 
 The bell in the top bar counts what needs you, by your role: workspaces to approve, requests for a second person (never your own), support requests, flagged listings and proposed skills. "Good to know" lists the last 30 days. It only opens pages. An item goes for everyone once one person handles it. "Email me what waits" at its foot is on until you turn it off (AIV-P2-230, AIV-P2-231, ADR-028 points 11 and 12).
@@ -198,12 +216,16 @@ Every operator action is written to the platform audit log `audit.platform_entry
 
 ## Deletion requests
 
-**Privacy requests** (`/ops/privacy`, Owners and Admins, AIV-P1-404) lists every workspace's deletion requests: opaque ids and times only, never a name, email or phone. Each is due 30 days after it was asked; a request not done after that reads "Overdue", and the console home counts the open and overdue ones. From 25 days it reads "Due soon". Each row shows its age and how many of its workspaces are done; a "Delete my account and data" request that reaches several records is one row. A request whose erasure is approved reads "In progress" and has no status to change. Finished requests are listed under **Completed**. Check the queue every working day.
+**Privacy requests** (`/ops/privacy`, Owners and Admins, AIV-P1-404) lists every workspace's deletion requests: opaque ids and times only, never a name, email or phone. Each is due 30 days after it was asked; a request not done after that reads "Overdue", and the console home counts the open and overdue ones. From 25 days it reads "Due soon". Each row shows its age and how many of its workspaces are done; a "Delete my account and data" request that reaches several records is one row. A request whose erasure is approved reads "In progress" and has no status to change. Finished and closed requests are listed under **Completed**. Check the queue every working day.
 
-1. For a request that has a **Change status** button, set **In progress** with a reason. A reason is written to the platform audit log and the workspace's: say what is being done, with no name, email or phone.
-2. A request made with "Delete my account and data" is already approved: the erasure runs by itself and the request reads "Done" when every module has reported. There is nothing to do unless it stays "In progress": then check the dead-lettered `PersonErasureRequested.v1` messages, finding the request's ids as below.
-3. Any other request waits for a person. **The product has no "Delete this person" screen yet**, so a workspace admin cannot run it: send the owner the workspace's name and the **Request** id from the row's details (never a name, in any ticket or chat). The owner deletes the person's rows and Blob files as below, and tells the workspace admin.
-4. Set **Done** with the reason, for example "Owner deleted the person's records by hand".
+1. For a request that nobody has approved, press **Delete my data**. The preview says what goes, what is kept and what is not deleted yet. **Delete across N workspaces** approves it in each workspace, which starts the erasure: it cannot be undone. The candidate's own Credalent account, portfolio and Plus subscription stay: only they can delete those. It works for a suspended workspace too. The approval is in the platform audit log and each workspace's, by ids only.
+2. The request then reads "In progress", and "Done" when every module has reported. Nobody can set "Done" by hand. A request made with "Delete my account and data" is already approved and does the same by itself.
+3. If it says the deletion started in some workspaces but not in all, confirm again: only the rest are started.
+4. A request still "In progress" an hour after it started shows **Run again**. Fix the cause first (the worker's log names the module that failed), then press it: the modules that reported are not repeated, and both audit logs record it. If the event is under **Parked events**, send it again there instead.
+5. If the data was deleted by hand, or the candidate took the request back, press **Close request**, pick which, and give a reason. It erases nothing and the request reads "Closed", never "Done". Put no name, email or phone in the reason: it is kept in the workspace's audit note, which only an erasure deletes. After "Withdrawn by the candidate" the workspace can email them again. A candidate whose request is closed can ask again, and it is a new request with a new due date.
+6. **Change status** only records that somebody is looking at a request. Say what is being done, with no name, email or phone.
+
+A request marked "Done" by hand before this (28 Dec 2026) with nothing erased reads "Open" again, and "Overdue" past its date: approve or close it.
 
 ### Finding a request's records (owner)
 
@@ -225,7 +247,7 @@ end $$;
 
 ### Deleting a real person's data by hand on dev (owner)
 
-Dev may hold real candidates (AIV-P1-460), so AGENTS.md 1.9 applies there. A deletion request reaches dev through the candidate's signed delete-data link and emailed code, and is recorded in `candidates.deletion_request` under the candidate's workspace with the audit entry `candidate.deletion_requested`. The console shows the request id only: read the person's opaque id with the query above, never by name in a ticket or chat. The operator queue erases nothing: the owner deletes the candidate's rows and Blob files in dev by hand and notes the date on the ticket by opaque id only (shortcut: the hand erasure is not audited; upgrade with a "Delete this person" screen). Clear the candidate in every module that holds their data (candidates, intake, evidence, assessment, files) and their Blob files. Nothing about the person is written to an issue, PR or log.
+Dev may hold real candidates (AIV-P1-460), so AGENTS.md 1.9 applies there. A deletion request reaches dev through the candidate's signed delete-data link and emailed code, and is recorded in `candidates.deletion_request` under the candidate's workspace with the audit entry `candidate.deletion_requested`. The console shows the request id only: read the person's opaque id with the query above, never by name in a ticket or chat. An operator approves it there as in any environment. What the erasure does not reach yet (assistant conversations, imported sheet rows and stored copies of evidence request and interview emails, [ADR-002](../adr/ADR-002-repository-layout.md) point 8) the owner deletes by hand, noting the date on the ticket by opaque id only (shortcut: that hand erasure is not audited; upgrade by giving those modules an erasure participant). Nothing about the person is written to an issue, PR or log.
 
 ## Job requests from the website (`/ops/requests`)
 
@@ -240,12 +262,16 @@ What a visitor sends with "Tell us the role you need" is emailed to the team inb
 Tax invoices to workspaces (AIV-P5-046 to AIV-P5-051, AIV-P5-053, AIV-P5-069, [ADR-032](../adr/ADR-032-workspace-tax-invoices.md)). Not found while `PILOT_MODE` is on.
 
 1. **Once:** fill in **Finance settings** (`/ops/billing/settings`): legal name, address, TRN, bank account and the email customers ask at. Nothing can be sent before. Real values are typed there only, never in the repository.
-2. **Per customer:** open the workspace and add its **Billing details**: who is billed, their TRN and who gets the email.
+2. **Per customer:** open the workspace and add its **Billing details**: who is billed, their country, their TRN or tax number and who gets the email. Only countries on the **Countries and VAT** list can be chosen.
 3. **Each month** the worker makes a draft when a month of the subscription starts. A month that was missed is not caught up: use **Create an invoice** and type its lines.
 4. **Check the draft and send it.** It gets its number then. **Undo** works for 30 seconds. After that, correct it with a **credit note**.
 5. **When the money arrives,** use **Mark as paid** with the day and the bank's reference. It cannot be undone.
 
 Where `OUTBOUND` is off, no email leaves: download the PDF and send it yourself. When a draft fails, the worker logs `credalent.billing.drafts_failed` with a count and tries again on its next pass; look first for a plan with no price or a missing VAT rate.
+
+**Countries and VAT** (`/ops/billing/countries`, Owners, AIV-P5-074) lists each country customers are billed in, with its VAT today, any change still to come and who changed what. **Add a country**, **New rate** and **Retire** each show a preview and need a reason of at least 10 characters. Every save is a new version: nothing is edited or deleted, a new rate starts after today, and an invoice already sent keeps the rate it was sent with. The UAE at 5% is the only country at the start.
+
+**An invoice to a reverse-charge country cannot be sent yet.** The legal sentence it must carry waits for the tax adviser (#1363). The draft shows where it goes, and the server refuses to send it or to make its PDF.
 
 ## Model change log (`/ops/quality`)
 

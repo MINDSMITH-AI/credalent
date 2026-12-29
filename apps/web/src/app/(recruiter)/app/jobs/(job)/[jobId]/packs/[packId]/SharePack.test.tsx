@@ -1,12 +1,14 @@
 // @vitest-environment jsdom
 import { intlConfig } from '@credalent/i18n';
 import { IntlProvider } from '@credalent/i18n/react';
+import { LockedMoreProvider } from '@credalent/ui';
 import { cleanup, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import type { ClientLinks } from '@/features/decision-pack/domain/pack.ts';
 import { useShareController } from '@/features/decision-pack/hooks/useShareController.ts';
 import { ClientLinksList, LinkedOnce, ShareWithClient } from '@/features/decision-pack/components/ShareWithClient.tsx';
+import { PlanLink } from '@/features/plan-usage/components/PlanLink.tsx';
 
 // AIV-P1-218: "Share pack" with 1 to 10 people, the hiring owner offered first, with its controller; the server action
 // and the router are faked. One link each, all or nothing, is proven in tests/integration/src/client-share.test.ts.
@@ -160,18 +162,21 @@ describe('Scenario: Email off in the pilot gives one link per person to copy', (
 });
 
 describe('Scenario: A plan without the client page shows "Share pack" locked, with its reason', () => {
-  it('says why, is marked disabled and opens no dialog', async () => {
+  it('says why, is marked disabled, opens no dialog and leads the owner to the plan (AIV-P5-080)', async () => {
     render(
       <IntlProvider {...intl}>
-        <Harness value={links({ locked: true })} />
+        <LockedMoreProvider value={<PlanLink />}>
+          <Harness value={links({ locked: true })} />
+        </LockedMoreProvider>
       </IntlProvider>,
     );
     const button = screen.getByRole('button', { name: 'Share pack' });
     expect(button.getAttribute('aria-disabled')).toBe('true');
     expect(document.getElementById(button.getAttribute('aria-describedby') ?? '')?.textContent).toBe(
-      'Not in your plan. Ask your workspace admin, or contact Credalent.',
+      'Not in your plan. Ask your workspace’s owner, or contact Credalent.',
     );
     await userEvent.click(button);
     expect(screen.queryByRole('dialog')).toBeNull();
+    expect(screen.getByRole('link', { name: 'See plan and usage' }).getAttribute('href')).toBe('/app/settings/plan');
   });
 });

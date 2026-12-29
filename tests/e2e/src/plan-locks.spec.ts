@@ -10,7 +10,9 @@ import { approvedWorkspace } from './workspaces.ts';
 // The guards' rules and every refusal, the audit export's too, are proven below this level
 // (tests/integration/src/feature-guards.test.ts); the locked button's keyboard behaviour is packages/ui Locked.test.tsx.
 
-test('a locked page and locked buttons with their reasons, never an error', async ({ page }) => {
+test('a locked page and locked buttons with their reasons, never an error, and the way to the plan', async ({
+  page,
+}) => {
   const stamp = Date.now();
   const email = `omar+locks-${stamp}@example.com`;
   const made = await approvedWorkspace(email, `Gulf Talent Partners ${stamp}`);
@@ -23,6 +25,16 @@ test('a locked page and locked buttons with their reasons, never an error', asyn
   const response = await page.goto(`/app/jobs/${jobId}/pack`);
   expect(response?.status()).toBe(200);
   await expect(page.getByRole('heading', { name: t('featureLock.title') })).toBeVisible();
+  await expect(page.getByText(/AED/)).toHaveCount(0);
+  await expectAccessible(page);
+
+  // AIV-P5-080: its note leads the workspace's owner to the plan. The page's states are Plan.test.tsx.
+  await page.getByRole('link', { name: t('planUsage.see') }).click();
+  await expect(page).toHaveURL(/\/app\/settings\/plan$/);
+  await expect(page.getByRole('heading', { level: 1, name: t('planUsage.title') })).toBeVisible();
+  const usage = page.getByRole('table', { name: t('planUsage.usage.title') });
+  await expect(usage.getByRole('row', { name: /^Members/ })).toContainText('1 of 1');
+  await expect(usage.getByRole('row', { name: /^Live jobs/ })).toContainText(t('planUsage.usage.states.up'));
   await expect(page.getByText(/AED/)).toHaveCount(0);
   await expectAccessible(page);
 

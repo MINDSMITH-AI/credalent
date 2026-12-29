@@ -16,14 +16,18 @@ import type { InvoiceEditorView } from '../domain/invoiceViews.ts';
 import { InvoiceRefusalText } from './InvoiceActions.tsx';
 
 /**
- * A draft's form (AIV-P5-049), the left of artboard AInvoiceNew. Deviations, each with its reason (also in the PR body):
+ * A draft's form (AIV-P5-049), the left of artboards A-InvoiceNew and A-InvoiceRC. Deviations, each with its reason (also in the PR body):
  * - No issue date field: the issue day is the day it is sent, so a tax invoice is never dated before it exists.
+ * - The customer is chosen before the draft is made (StartInvoice), and its billing country and VAT show in the billing
+ *   details card, not as a "VAT:" line under a picker.
  * - A subscription's lines and their period are not typed: they come from what the customer holds. A draft with no
  *   subscription lines has its period typed.
  * - Payment status is not a switch here: "Mark as paid" is an action on a sent invoice (AIV-P5-051).
  * - The due day shown is the one it gets if it is sent today.
  * - Payment terms are the shared Select, not three buttons, and the section titles have no numbers, as in every other
  *   console form. No "Or pay by card" link on the page it prints: payment is by bank transfer (ADR-032 point 6).
+ * - On the page it prints, a reverse-charge line's VAT reads "None", and the totals keep every invoice's words ("Subtotal",
+ *   "Total due"), not the board's "Before VAT" and "Total".
  * - Save and Cancel are in the console's bottom bar and show once something changed; Send is then not the primary.
  */
 export function InvoiceEditor({

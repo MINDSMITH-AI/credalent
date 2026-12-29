@@ -11,6 +11,7 @@ import { log } from '@credalent/observability';
 import {
   ForbiddenError,
   type Branding,
+  type HandOverHooks,
   type JobResource,
   type WorkspaceContext,
   type WorkspacesContract,
@@ -57,6 +58,7 @@ import {
 import {
   CREDALENT_OWN,
   credalentSender,
+  SENT_WHILE_PAUSED,
   TEAM_EMAILS_PER_HOUR,
   type NeedsYouData,
   type OperatorBellData,
@@ -751,6 +753,12 @@ export function createEmailHandler(config: {
     event: EmailQueuedV1,
     inbox,
     consumer: 'notifications.send',
+    // AIV-P2-037: of a suspended workspace's emails, only the listed ones go; the rest wait.
+    whilePaused: async (tx, { messageId }) => {
+      const [row] = await tx.select({ template: message.template }).from(message).where(eq(message.id, messageId));
+      // No row: there is nothing to send, or to hold.
+      return !row || SENT_WHILE_PAUSED.has(row.template);
+    },
     run: (steps, { messageId }) =>
       sendQueued(
         {
@@ -961,6 +969,26 @@ export const closeNotifications = async (
         isNull(notification.closedAt),
       ),
     ));
+
+/**
+ * The bell's half of a hand-over's request (AIV-P2-233), for `createWorkspaces`: only the asked admin is told, by ids
+ * alone, and the row closes with whatever ends the wait. The workspace holds one request, so its id is the row's.
+ */
+export const handOverBell = (now: () => Date): HandOverHooks => ({
+  asked: (tx, workspaceId, toUserId) =>
+    storeNotification(
+      { tx, workspaceId },
+      {
+        userIds: [toUserId],
+        subject: 'owner_hand_over',
+        groupKey: `owner_hand_over:${workspaceId}`,
+        refId: workspaceId,
+        at: now(),
+      },
+    ),
+  closed: (tx, workspaceId) =>
+    closeNotifications({ tx, workspaceId }, { subject: 'owner_hand_over', refId: workspaceId, at: now() }),
+});
 
 /** The member opened what their own "Needs you" row points at (a support reply), so it no longer waits. */
 export const settleRead = async (
@@ -1299,7 +1327,9 @@ export async function queueAccountEmail(
  * role changed", from the operator who caused it. In the caller's transaction, so none is sent unless the change
  * commits, and in the reserved Credalent tenant, which no workspace can read. Never to a candidate or a customer.
  */
-export async function queueOperatorEmail<T extends 'operator-invitation' | 'operator-role-changed'>(
+export async function queueOperatorEmail<
+  T extends 'operator-invitation' | 'operator-role-changed' | 'owner-change-stopped',
+>(
   notifications: Pick<NotificationsContract, 'queueEmail'>,
   tx: Tx,
   input: Pick<QueueEmailInput<T>, 'template' | 'to' | 'causedBy' | 'sender' | 'data'>,
@@ -1420,6 +1450,20 @@ export async function queueSignInHelp(
   if (recent) return false;
   await notifications.queueEmail({ tx, workspaceId }, { ...email, template: 'sign-in-help', memberId: userId });
   return true;
+}
+
+/**
+ * Queues an invitation's new email (AIV-P5-084), in the change's transaction. What still waits for the invitation it
+ * replaces is taken back first: a mistyped address must not get it after all. One already being sent cannot be.
+ */
+export async function queueReplacementInvitation(
+  notifications: Pick<NotificationsContract, 'cancelQueued' | 'queueEmail'>,
+  ctx: { tx: Tx; workspaceId: string },
+  replacedInvitationId: string,
+  email: QueueEmailInput<'member-invitation'>,
+): Promise<void> {
+  await notifications.cancelQueued(ctx, replacedInvitationId, 'member-invitation');
+  await notifications.queueEmail(ctx, email);
 }
 
 /** Deletes the emails `queueAccountEmail` queued for an account. */

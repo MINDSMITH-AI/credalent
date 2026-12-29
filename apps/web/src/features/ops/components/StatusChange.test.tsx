@@ -17,7 +17,8 @@ beforeAll(async () => {
   intl = await intlConfig('en', 'Asia/Dubai');
 });
 
-const PREVIEW_BODY = 'Members can still read everything. New work, AI calls and emails stop.';
+const PREVIEW_BODY =
+  'Members cannot sign in. Published jobs come off the candidate site. Candidates who applied are told the job is paused. Nothing is deleted. Nothing changes until you confirm.';
 
 function Card({
   onConfirm,
@@ -52,14 +53,14 @@ function Card({
 }
 
 describe('Scenario: Suspending needs a reason and a confirmation', () => {
-  it('shows the preview, and Confirm stays disabled until the reason has at least 10 characters', async () => {
+  it('shows the preview, and Suspend stays disabled until the reason has at least 10 characters', async () => {
     const onConfirm = vi.fn(async () => {});
     render(<Card onConfirm={onConfirm} />);
     await userEvent.click(screen.getByRole('button', { name: 'Suspend workspace Gulf Talent Partners' }));
     const dialog = screen.getByRole('dialog', { name: 'Suspend Gulf Talent Partners?' });
     expect(dialog.textContent).toContain(PREVIEW_BODY);
-    const confirm = within(dialog).getByRole('button', { name: 'Confirm' }) as HTMLButtonElement;
-    const reason = within(dialog).getByRole('textbox', { name: 'Reason' });
+    const confirm = within(dialog).getByRole('button', { name: 'Suspend' }) as HTMLButtonElement;
+    const reason = within(dialog).getByRole('textbox', { name: 'Reason (required, shown to the workspace’s members)' });
     await userEvent.type(reason, '  123456789 ');
     expect(confirm.disabled).toBe(true);
     await userEvent.type(reason, '0');
@@ -82,7 +83,7 @@ describe('Scenario: Ask, then agree (the person who asked)', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Suspend workspace Gulf Talent Partners' }));
     const dialog = screen.getByRole('dialog', { name: 'Suspend Gulf Talent Partners?' });
     expect(within(dialog).queryByRole('button', { name: 'Confirm' })).toBeNull();
-    await userEvent.type(within(dialog).getByRole('textbox', { name: 'Reason' }), 'Pilot ended on 30 Nov 2026');
+    await userEvent.type(within(dialog).getByRole('textbox', { name: /^Reason/ }), 'Pilot ended on 30 Nov 2026');
     await userEvent.click(within(dialog).getByRole('button', { name: 'Ask a second person to agree' }));
     expect(onConfirm).toHaveBeenCalledOnce();
   });

@@ -41,7 +41,7 @@ import {
 import type { GrantJobAccessInput } from './clients.ts';
 import { memberReach, type WorkspaceContext } from './context.ts';
 import { assertLeads, leaveGroups } from './groups.ts';
-import { assertUndoKept, endRequestTo } from './handOver.ts';
+import { assertUndoKept, endOwnerChange, endRequestTo } from './handOver.ts';
 import type { WorkspaceStore } from './workspaces.ts';
 
 /** Job ids are opaque jobs-module ids; the caller checks them against the jobs the workspace has. */
@@ -589,8 +589,11 @@ export function invitationsUseCases<Tx>(ports: InvitationPorts<Tx>) {
         // Into a group, the members first and then the invitation, as deleting that group takes them.
         // shortcut: with a yes to their request to join and a role change at the same moment (person, members, places)
         // the three can deadlock; PostgreSQL ends one, which changes nothing. Order all three if it is ever seen.
-        if ((await store.findInvitationByHash(workspaceId, hashToken(token), false))?.groupId)
-          await store.lockMembers(workspaceId);
+        const peek = await store.findInvitationByHash(workspaceId, hashToken(token), false);
+        if (peek?.groupId) await store.lockMembers(workspaceId);
+        // SAFETY: for an admin, the workspace row before the invitation, as the console's first-admin actions take them
+        // (the other order deadlocks); it also lets only one of two admins joining at once be first.
+        if (peek?.role === 'admin') await store.lockWorkspace(workspaceId);
         const invitation = await store.findInvitationByHash(workspaceId, hashToken(token), true);
         if (!invitation || invitationState(invitation, now()) !== 'open')
           throw new WorkspaceError('invitation_invalid');
@@ -604,10 +607,9 @@ export function invitationsUseCases<Tx>(ports: InvitationPorts<Tx>) {
         // A workspace with no owner and no active admin (one the owner data step found without one) gives the owner role
         // to the first admin who joins (ADR-029 point 10), as the data step would: a paused admin is not counted by
         // either, and comes back as an admin. One that has an active admin keeps them: a joiner never passes them. The
-        // workspace row is locked first, so two admins joining at once cannot both be first.
+        // workspace row is locked above, so two admins joining at once cannot both be first.
         let role: Role = invitation.role;
         if (role === 'admin') {
-          await store.lockWorkspace(workspaceId);
           const members = await store.listMembers(workspaceId);
           if (!members.some((m) => m.status === 'active' && isAdmin(m.role))) role = 'owner';
         }
@@ -692,6 +694,7 @@ export function invitationsUseCases<Tx>(ports: InvitationPorts<Tx>) {
       await store.updateMemberStatus(ctx.workspaceId, userId, 'removed');
       await store.clearActiveWorkspace(userId, ctx.workspaceId);
       await endRequestTo(store, ctx.workspaceId, ctx.userId, userId);
+      await endOwnerChange(store, ctx.workspaceId, 'people_changed', userId);
       await endJoinRequests(store, ctx.workspaceId, ctx.userId, now(), userId);
       await store.audit(ctx.workspaceId, ctx.userId, {
         action: 'member.removed',
@@ -715,6 +718,7 @@ export function invitationsUseCases<Tx>(ports: InvitationPorts<Tx>) {
       await assertUndoKept(store, ctx.workspaceId, members, userId, now());
       await store.updateMemberStatus(ctx.workspaceId, userId, 'paused');
       await endRequestTo(store, ctx.workspaceId, ctx.userId, userId);
+      await endOwnerChange(store, ctx.workspaceId, 'people_changed', userId);
       await store.audit(ctx.workspaceId, ctx.userId, {
         action: 'member.paused',
         subject: { type: 'member', id: userId },

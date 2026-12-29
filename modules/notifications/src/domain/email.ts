@@ -77,6 +77,9 @@ export const CREDALENT_OWN: ReadonlySet<TemplateName> = new Set<TemplateName>([
   'operator-summary',
   'invoice',
   'sign-in-help',
+  'owner-change',
+  'owner-change-stopped',
+  'places-given',
 ]);
 
 /**
@@ -544,6 +547,21 @@ export const operatorRoleChangedData = z.strictObject({
 });
 export type OperatorRoleChangedData = z.infer<typeof operatorRoleChangedData>;
 
+/**
+ * An operator's change of a company's owner (AIV-P2-205), to the owner it would replace: who would become the owner, by
+ * name, and the moment until which they can stop it.
+ */
+export const ownerChangeData = z.strictObject({ person: z.string().min(1), applyAt: z.date(), link: appLink });
+export type OwnerChangeData = z.infer<typeof ownerChangeData>;
+
+/** To an operator: the owner stopped the change of owner (AIV-P2-205). The link opens the workspace in the console. */
+export const ownerChangeStoppedData = z.strictObject({ link: appLink });
+export type OwnerChangeStoppedData = z.infer<typeof ownerChangeStoppedData>;
+
+/** To a company's owner: an operator gave the workspace more places (AIV-P2-205). Counts only, never a price. */
+export const placesGivenData = z.strictObject({ from: z.int().min(1), to: z.int().min(2), link: appLink });
+export type PlacesGivenData = z.infer<typeof placesGivenData>;
+
 const operatorCount = z.enum([
   'approval',
   'second_ok',
@@ -639,8 +657,30 @@ export const TEMPLATES = {
   'operator-summary': operatorBellData,
   invoice: invoiceData,
   'sign-in-help': signInHelpData,
+  'owner-change': ownerChangeData,
+  'owner-change-stopped': ownerChangeStoppedData,
+  'places-given': placesGivenData,
 } as const;
 export type TemplateName = keyof typeof TEMPLATES;
+
+/**
+ * What is still sent for a suspended workspace (AIV-P2-037): a candidate's own account emails, and Credalent's own
+ * messages to the customer and its operators. Every other email waits for reactivation.
+ */
+export const SENT_WHILE_PAUSED: ReadonlySet<string> = new Set<TemplateName>([
+  'deletion-code',
+  'link-code',
+  'plus-payment-failed',
+  'invoice',
+  'workspace-approved',
+  'workspace-rejected',
+  'support-access-request',
+  'listing-moderated',
+  'operator-invitation',
+  'operator-role-changed',
+  'operator-waiting',
+  'operator-summary',
+]);
 export type TemplateData = { [T in TemplateName]: z.infer<(typeof TEMPLATES)[T]> };
 
 /**

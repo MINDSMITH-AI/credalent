@@ -14,7 +14,7 @@ export type FirstRun = 'run' | 'no_workspace' | 'choose_workspace' | 'pending_ap
 /**
  * `activeId` is the member's active workspace (`activeWorkspace`), `mine` their active memberships, `chosen` whether
  * they answered "which workspace?" on this grant (`switch_workspace`). A suspended (paused) workspace runs: `authorize`
- * refuses its writes and keeps its reads (`WorkspacePausedError`).
+ * then refuses every tool, reads too (`WorkspacePausedError`).
  */
 export function firstRun(activeId: string | null, mine: Mine, chosen: boolean): FirstRun {
   const active = mine.find((w) => w.id === activeId);
