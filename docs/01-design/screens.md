@@ -44,6 +44,7 @@ The canvas's "Recruiter journey" page redraws the recruiter screens in Credalent
 | [`R-SignUp.dc.html`](artboards/R-SignUp.dc.html)                   | 1.2 Create workspace                                               | `/signup`                                         | 11        |
 | [`R-SignIn.dc.html`](artboards/R-SignIn.dc.html)                   | 1.3 Sign in                                                        | `/sign-in`                                        | 11        |
 | [`R-Settings.dc.html`](artboards/R-Settings.dc.html)               | 1.4 Workspace settings                                             | `/app/settings`                                   | 11        |
+| [`S-PlanUsage.dc.html`](artboards/S-PlanUsage.dc.html), 7 states   | 12.1 to 12.8 Plan and usage, the owner alone (AIV-P5-080)          | `/app/settings/plan`                              | 11        |
 | No artboard yet                                                    | 1.4 Support access (AIV-P5-060)                                    | `/app/settings/support-access`                    | 11        |
 | No artboard yet                                                    | 1.5 Workspace library (AIV-P1-559)                                 | `/app/settings/library`                           | 11        |
 | No artboard yet                                                    | 1.5 Add or edit a library definition (AIV-P1-559)                  | `/app/settings/library/definition/[id]`           | 11        |

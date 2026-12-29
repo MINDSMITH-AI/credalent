@@ -1,7 +1,7 @@
 'use client';
 
 import { useTranslations } from '@credalent/i18n/react';
-import { Note } from '@credalent/ui';
+import { LockedMore, Note } from '@credalent/ui';
 
 /**
  * The month's evidence checks are used up (ADR-023 point 5): new work waits. A banner only, nothing under it changes.
@@ -10,8 +10,11 @@ import { Note } from '@credalent/ui';
 export function QuotaBanner() {
   const t = useTranslations('featureLock');
   return (
-    <Note tone="warn" lead={t('quotaLead')} className="mb-4">
-      {t('quotaBanner')}
-    </Note>
+    <div className="mb-4">
+      <Note tone="warn" lead={t('quotaLead')}>
+        {t('quotaBanner')}
+      </Note>
+      <LockedMore />
+    </div>
   );
 }

@@ -2,7 +2,7 @@ import { cleanup, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import axe from 'axe-core';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { LockedButton, LockedState } from './Locked.tsx';
+import { LockedButton, LockedMoreProvider, LockedState } from './Locked.tsx';
 
 afterEach(cleanup);
 const violations = async (container: Element) =>
@@ -13,11 +13,25 @@ describe('LockedState', () => {
   it('has the title as its heading, what to do and a way back, and no axe violation', async () => {
     const { container } = render(
       <LockedState title="Not in your plan" level={1} action={<button type="button">Your packs</button>}>
-        Ask your workspace admin.
+        Ask your workspace’s owner.
       </LockedState>,
     );
     expect(screen.getByRole('heading', { level: 1, name: 'Not in your plan' })).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Your packs' })).toBeTruthy();
+    expect(await violations(container)).toEqual([]);
+  });
+});
+
+describe('LockedMoreProvider', () => {
+  it('puts the link to the plan under a locked page and a locked button, outside the button’s reason', async () => {
+    const { container } = render(
+      <LockedMoreProvider value={<a href="#plan">See plan and usage</a>}>
+        <LockedState title="Not in your plan">Ask your workspace’s owner.</LockedState>
+        <LockedButton reason="Not in your plan.">Send to client</LockedButton>
+      </LockedMoreProvider>,
+    );
+    expect(screen.getAllByRole('link', { name: 'See plan and usage' })).toHaveLength(2);
+    expect(screen.getByRole('button', { name: 'Send to client', description: 'Not in your plan.' })).toBeTruthy();
     expect(await violations(container)).toEqual([]);
   });
 });

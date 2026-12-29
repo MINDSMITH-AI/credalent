@@ -13,10 +13,11 @@ One check for what a workspace may use, enforced at the edges since AIV-P5-043 a
 const allowed = await getWorkspaceEntitlements().check(workspaceId, 'packs.client'); // @/server/entitlements
 ```
 
-| Call                             | Answers                                                                                    |
-| -------------------------------- | ------------------------------------------------------------------------------------------ |
-| `check(workspaceId, key, used?)` | `allowed`, `feature_not_in_plan` (API: 403) or `quota_reached` (API: 429)                  |
-| `entitlementsFor(workspaceId)`   | every key's `{ kind: 'on' \| 'off' \| 'limit' \| 'quota', value? (limit, quota), source }` |
+| Call                             | Answers                                                                                                                                                                     |
+| -------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `check(workspaceId, key, used?)` | `allowed`, `feature_not_in_plan` (API: 403) or `quota_reached` (API: 429)                                                                                                   |
+| `entitlementsFor(workspaceId)`   | every key's `{ kind: 'on' \| 'off' \| 'limit' \| 'quota', value? (limit, quota), source }`                                                                                  |
+| `planInForce(workspaceId)`       | the plan's name (null: no default marked), whether a subscription runs, and every feature's label and entitlement, for `/app/settings/plan` (AIV-P5-080); null in the pilot |
 
 - **What you pass.** `workspaceId` from the request context or the job's own record, never client input. `key` is a `FeatureKey`: an unknown one does not compile, and at run time is `feature_not_in_plan` with a log line holding the key only. A migration that seeds a feature adds its key to `FEATURE_KEYS` (`tests/architecture` compares them).
 - **Composition.** The web app uses `getWorkspaceEntitlements()` (`apps/web/src/server/entitlements.ts`, side pool): `pilot` is `pilotMode()` and `memo` is React's `cache` (one read per render); the guards also keep one read per transaction, so an action or route reads once. The worker builds its own in `main.ts` with `PILOT_MODE` (default `on`) and no memo. No shared or in-process cache exists (ADR-023 point 4).

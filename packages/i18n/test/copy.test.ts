@@ -17,6 +17,7 @@ const matching = (test: (text: string) => boolean) => messages.filter(([, text])
 
 // "Role" is right where it names a workspace member's role, never a job.
 const MEMBER_ROLE_KEYS = new Set([
+  'planUsage.usage.membersCount',
   // An operator's role on the Credalent team (AIV-P2-230).
   'ops.bell.item.role_changed',
   'emails.operatorBell.count.role_changed',

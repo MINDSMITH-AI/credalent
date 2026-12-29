@@ -1,7 +1,7 @@
 'use client';
 
 import { useTranslations } from '@credalent/i18n/react';
-import { Note } from '@credalent/ui';
+import { LockedMore, Note } from '@credalent/ui';
 import type { Branding } from '@credalent/workspaces';
 import { BrandingSection } from '@/features/branding/components/BrandingSection.tsx';
 import { useBrandingController } from '@/features/branding/hooks/useBrandingController.ts';
@@ -30,9 +30,12 @@ export function BrandingClient({
         canEdit={canEdit && !locked}
         lockedNote={
           locked ? (
-            <Note tone="warn" lead={tl('title')} className="mb-4">
-              {tl('ask')}
-            </Note>
+            <div className="mb-4">
+              <Note tone="warn" lead={tl('title')}>
+                {tl('ask')}
+              </Note>
+              <LockedMore />
+            </div>
           ) : undefined
         }
       />

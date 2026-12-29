@@ -34,7 +34,7 @@ import {
   settingsLocked,
   workspaceTimeZone,
 } from '@/server/workspace';
-import { enabledFlags } from '@/server/flags';
+import { enabledFlags, pilotMode } from '@/server/flags';
 import { OtherWorkspaces } from '../../OtherWorkspaces.tsx';
 import { AskToJoin } from './AskToJoin.tsx';
 import { CreateWorkspace } from './CreateWorkspace.tsx';
@@ -182,6 +182,8 @@ export default async function RecruiterLayout({ children }: { children: ReactNod
         zone: await workspaceTimeZone(ctx),
         supportAccess: until && { until, manage: isAdmin(ctx.role) },
         banner: await loadBanner(ctx),
+        // ADR-029 point 9: the owner's alone; the page itself refuses anyone else.
+        seesPlan: ctx.role === 'owner' && !pilotMode(),
       };
     }),
     countOngoingInterviews(),
@@ -210,6 +212,7 @@ export default async function RecruiterLayout({ children }: { children: ReactNod
       workspaces={workspaces}
       supportAccess={own?.value.supportAccess ?? null}
       banner={own?.value.banner ?? null}
+      seesPlan={own?.value.seesPlan ?? false}
     >
       {children}
     </RecruiterShell>

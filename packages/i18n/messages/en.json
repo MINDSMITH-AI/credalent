@@ -1346,7 +1346,7 @@
       "auditPreview": "Prepared in {client}, nothing changed"
     },
     "jobDraft": {
-      "limit": "Your plan’s live jobs limit is reached. Nothing was created. Ask your workspace admin.",
+      "limit": "Your plan’s live jobs limit is reached. Nothing was created. Ask your workspace’s owner.",
       "preview": "Credalent will create this job: {job}",
       "guide": "Credalent will draft the scoring guide from this description. You approve it in Credalent, not here.",
       "created": "Created: {job}",
@@ -1478,7 +1478,7 @@
       "alreadySent": "The invitation for this time was already sent."
     },
     "jobClosed": "This job is closed. Reopen it in Credalent to make changes.",
-    "featureLocked": "Your workspace’s plan does not include this ({code}: {feature}). Nothing was changed. Ask your workspace admin."
+    "featureLocked": "Your workspace’s plan does not include this ({code}: {feature}). Nothing was changed. Ask your workspace’s owner."
   },
   "access": {
     "forbiddenTitle": "You do not have access to this",
@@ -1668,13 +1668,77 @@
   "featureLock": {
     "title": "Not in your plan",
     "limitTitle": "You have reached your plan’s limit",
-    "ask": "Your workspace’s plan does not include this. Ask your workspace admin, or contact Credalent.",
-    "reason": "Not in your plan. Ask your workspace admin, or contact Credalent.",
+    "ask": "Your workspace’s plan does not include this. Ask your workspace’s owner, or contact Credalent.",
+    "reason": "Not in your plan. Ask your workspace’s owner, or contact Credalent.",
     "jobsCount": "{used} of {limit} live jobs",
-    "jobsReason": "{used} of {limit} live jobs. Ask your workspace admin, or contact Credalent.",
+    "jobsReason": "{used} of {limit} live jobs. Ask your workspace’s owner, or contact Credalent.",
     "quotaLead": "Waiting",
     "quotaBanner": "Evidence checks for this month are used up. New work waits and shows “Not inspected yet”. Nothing already assessed changes.",
     "packsBack": "Your packs"
+  },
+  "planUsage": {
+    "title": "Plan and usage",
+    "description": "What your workspace has, and how much is used. You can read it, not change it.",
+    "readOnly": "Read only",
+    "loading": "Loading your plan…",
+    "see": "See plan and usage",
+    "plan": {
+      "title": "Your plan",
+      "none": "All features",
+      "noSubscription": "No subscription",
+      "includes": "It includes",
+      "unlimited": "{feature}: no limit",
+      "upTo": "{feature}: {limit, number}",
+      "monthly": "{feature}: {limit, number} a month"
+    },
+    "usage": {
+      "title": "Usage",
+      "membersCount": "“Members” counts the owner, admins and recruiters, paused ones too, and open invitations to those roles. Hiring owners and interviewers are free and not counted.",
+      "restarts": "Evidence checks start again on {at, date, fullDate}, {zone}",
+      "what": "What",
+      "used": "Used",
+      "status": "Status",
+      "source": "Source",
+      "of": "{used, number} of {limit, number}",
+      "unlimitedUsed": "{used, number} (unlimited)",
+      "notAvailable": "Not yet available",
+      "observed": "Observed",
+      "rows": {
+        "members": "Members",
+        "jobs": "Live jobs",
+        "checks": "Evidence checks",
+        "cvs": "CVs read"
+      },
+      "states": {
+        "within": "Within the limit",
+        "near": "Near the limit",
+        "up": "Used up",
+        "over": "All used, checks still run",
+        "unlimited": "No limit"
+      }
+    },
+    "usedUp": {
+      "lead": "Evidence checks are used up for this month.",
+      "body": "New checks wait until {at, date, fullDate}, {zone}, or until your limit changes."
+    },
+    "ask": {
+      "title": "How to ask for a change",
+      "who": "The workspace’s owner asks",
+      "whoBody": "That is you. Nobody else in the workspace sees this page.",
+      "write": "Write to Credalent",
+      "help": "Help and support",
+      "say": "Say what you need",
+      "sayBody": "Add your workspace ID: <code>{id}</code>"
+    },
+    "error": {
+      "title": "We could not load your plan. Try again.",
+      "retry": "Try again",
+      "lost": "Nothing was changed."
+    },
+    "forbidden": {
+      "title": "You do not have access",
+      "body": "Plan and usage is for the workspace’s owner. Ask them."
+    }
   },
   "jobNew": {
     "title": "Add a job",
@@ -7310,7 +7374,9 @@
       "billing": {
         "title": "Plan and billing",
         "meta": "Not yet available",
-        "body": "Plans and billing are not available yet."
+        "body": "Plans and billing are not available yet.",
+        "metaOpen": "What your workspace has, and how much is used",
+        "ownerOnly": "Only the workspace’s owner can see the plan and its usage."
       }
     },
     "supportAccess": {
@@ -7587,7 +7653,7 @@
       "required": "Say why the job is reopening.",
       "consequence": "The job returns to the stage it was closed from.",
       "pending": "Reopening…",
-      "limit": "Your plan’s live jobs limit is reached. The job stays closed. Ask your workspace admin."
+      "limit": "Your plan’s live jobs limit is reached. The job stays closed. Ask your workspace’s owner."
     },
     "applyLink": {
       "open": "Apply link and visibility",
@@ -8696,7 +8762,7 @@
       "sent": "Invitation emailed to {email}.",
       "copyAgain": "Copy the link again",
       "copyAgainFailed": "That did not go through.",
-      "limit": "Your plan’s member limit is reached. Nothing was changed. Ask your workspace admin."
+      "limit": "Your plan’s member limit is reached. Nothing was changed. Ask your workspace’s owner."
     },
     "section": {
       "title": "Members and roles",
@@ -8712,7 +8778,7 @@
       "free": "Free, no place used.",
       "freeWhy": "Hiring owners and interviewers are always free.",
       "fullLead": "Not enough places.",
-      "full": "Remove someone, or ask us for more."
+      "full": "Remove someone, ask your workspace’s owner, or contact Credalent."
     },
     "handOver": {
       "title": "Hand over the workspace",
@@ -8907,7 +8973,7 @@
         "input": "Check the addresses. Nobody was invited.",
         "onTeam": "Someone in the list is already in your team. Nobody was invited.",
         "jobsRequired": "Choose the jobs these people work on. Nobody was invited.",
-        "places": "Not enough places. Nobody was invited. Remove someone, or ask us for more.",
+        "places": "Not enough places. Nobody was invited. Remove someone, ask your workspace’s owner, or contact Credalent.",
         "failed": "That did not go through. Nobody was invited. Try again."
       },
       "sent": "{count, plural, one {# invitation sent.} other {# invitations sent.}}",

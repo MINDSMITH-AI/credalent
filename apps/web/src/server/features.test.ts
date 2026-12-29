@@ -2,13 +2,14 @@ import type { Entitlement, FeatureKey } from '@credalent/billing';
 import type { WorkspaceContext } from '@credalent/workspaces';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { featureLockSchema } from '@/features/shell/domain/featureLock.ts';
-import { featureLock, featureState, lockResponse } from './features';
+import { featureLock, featureState, lockResponse, planUsage } from './features';
 
 // AIV-P5-043: the web guard's decisions. The calculation is billing's (modules/billing/src/domain/entitlements.test.ts);
 // here the read, the count and the lock are stubbed. Synthetic ids only.
 vi.mock('server-only', () => ({}));
 const h = vi.hoisted(() => ({
   entitlementsFor: vi.fn(),
+  planInForce: vi.fn(),
   usedThisMonth: vi.fn(async () => 500),
   claimLimit: vi.fn(),
   seatsUsed: vi.fn(async () => 10),
@@ -17,7 +18,7 @@ const h = vi.hoisted(() => ({
   listJobs: vi.fn(async () => [{ stage: 'closed' }, { stage: 'round_1' }]),
 }));
 vi.mock('./entitlements', () => ({
-  getWorkspaceEntitlements: () => ({ entitlementsFor: h.entitlementsFor }),
+  getWorkspaceEntitlements: () => ({ entitlementsFor: h.entitlementsFor, planInForce: h.planInForce }),
   getUsage: () => ({ usedThisMonth: h.usedThisMonth }),
 }));
 vi.mock('@credalent/billing/composition', () => ({ claimLimit: h.claimLimit }));
@@ -90,6 +91,34 @@ describe('the web guard', () => {
     await featureState(request, 'packs.client');
     await featureState(request, 'export.audit');
     expect(h.entitlementsFor).toHaveBeenCalledOnce();
+  });
+});
+
+describe('the plan page’s figures (AIV-P5-080)', () => {
+  const plan = {
+    name: 'Starter',
+    subscribed: false,
+    features: [
+      { key: 'core.members', label: 'Members', entitlement: { kind: 'limit', value: 25, source: 'default-plan' } },
+      { key: 'core.jobs', label: 'Live jobs', entitlement: { kind: 'limit', value: 'unlimited', source: 'plan' } },
+    ],
+  };
+
+  it('counts an unlimited feature too, and a running trial’s places are the members limit', async () => {
+    h.planInForce.mockResolvedValue(plan);
+    h.trialSeatLimit.mockResolvedValueOnce(3);
+    const read = await planUsage(ctx());
+    expect(read?.used).toEqual({ 'core.members': 10, 'core.jobs': 1, 'evidence.checks': 500 });
+    expect(read?.features.map((f) => f.entitlement)).toEqual([
+      { kind: 'limit', value: 3, source: 'plan' },
+      plan.features[1]?.entitlement,
+    ]);
+  });
+
+  it('is null in the pilot, and counts nothing', async () => {
+    h.planInForce.mockResolvedValue(null);
+    expect(await planUsage(ctx())).toBeNull();
+    expect(h.seatsUsed).not.toHaveBeenCalled();
   });
 });
 

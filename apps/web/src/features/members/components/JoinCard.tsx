@@ -1,7 +1,17 @@
 'use client';
 
 import { useTimeZone, useTranslations, zoneLabel } from '@credalent/i18n/react';
-import { Button, Card, Chip, DataTable, Note, Pager, PreviewConfirmCard, SuccessBanner } from '@credalent/ui';
+import {
+  Button,
+  Card,
+  Chip,
+  DataTable,
+  LockedMore,
+  Note,
+  Pager,
+  PreviewConfirmCard,
+  SuccessBanner,
+} from '@credalent/ui';
 import { History } from 'lucide-react';
 import { useEffect, useRef, type ReactNode } from 'react';
 import type { JoinFacts, JoinRow, JoinView } from '../domain/join.ts';
@@ -255,9 +265,12 @@ function AddPreview({ view }: { view: JoinView }) {
           </p>
         )}
         {full && (
-          <Note tone="warn" lead={tPlaces('fullLead')}>
-            {tPlaces('full')}
-          </Note>
+          <div>
+            <Note tone="warn" lead={tPlaces('fullLead')}>
+              {tPlaces('full')}
+            </Note>
+            <LockedMore />
+          </div>
         )}
         <Refusal error={view.error} />
       </div>
