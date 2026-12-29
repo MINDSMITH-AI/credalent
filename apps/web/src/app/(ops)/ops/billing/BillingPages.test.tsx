@@ -100,12 +100,7 @@ it('says in words which invoices were credited, in part and in full', () => {
 });
 
 it('offers no PDF of a reverse-charge draft, which has no legal wording yet', () => {
-  show(
-    list([
-      rowFixture({ status: 'draft', number: null, vatTreatment: 'reverse_charge' }),
-      rowFixture({ id: 'issued', vatTreatment: 'reverse_charge' }),
-    ]),
-  );
+  show(list([rowFixture({ status: 'draft', number: null, pdfHeld: true }), rowFixture({ id: 'issued' })]));
   const downloads = screen.getAllByRole('link', { name: /^Download/ }).map((link) => link.getAttribute('aria-label'));
   expect(downloads).toHaveLength(1);
   expect(downloads[0]).toContain('CR-INV-2026-0142');

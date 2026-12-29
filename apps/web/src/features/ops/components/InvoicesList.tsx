@@ -36,10 +36,9 @@ function Actions({ row }: { row: InvoiceListRow }) {
   const t = useTranslations('ops.invoices.row');
   const invoice = row.number ?? t('draftOf', { customer: row.customer });
   const state = stateOf(row);
-  // The server draws no PDF of a draft whose legal wording is still a placeholder (#1363).
-  const noPdf = state === 'draft' && row.vatTreatment === 'reverse_charge';
   const actions: RowAction[] = [
-    ...(noPdf
+    // The server draws no PDF of a draft whose legal wording is still a placeholder (#1363).
+    ...(row.pdfHeld
       ? []
       : [
           {
