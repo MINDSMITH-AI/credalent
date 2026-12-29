@@ -69,6 +69,7 @@ jobs:
   # The required check "web" (ruleset "Required CI on main"): green only when lint, typecheck, unit, infra and
   # integration and web-vitals all succeeded; a failed, cancelled or skipped one fails it (AIV-P0-936). Integration and
   # web-vitals may be skipped only when "changes" says the pull request touched no code.
+  # "integration" is a matrix with one combined result here: "success" only when every shard succeeded.
   web:
     needs: [changes, lint, typecheck, unit, infra, integration, web-vitals]
     if: always()
@@ -213,16 +214,23 @@ jobs:
     steps:
       - run: test "$SMOKE" = success || { test "$SMOKE" = skipped && { test "$APP" = false || test "$EVENT" = push; }; }
 
-  # The integration tests on PostgreSQL (Testcontainers on the runner's Docker), on a runner of their own so they do not
-  # share its cores with the unit tests in "unit" (AIV-P0-936). Required through "web". 30 minutes: the suite took 8 to
-  # 13 when the limit became 20 (AIV-P1-573) and takes 19 on main since epic AIV-P2-E12, so a pull request that adds
-  # tests was cancelled at 20 with no test failing (run 52387449737, AIV-P2-205).
-  # shortcut: one job runs every file, so its time grows with the suite; split it into shards before it nears 30.
+  # The integration tests on PostgreSQL (Testcontainers on the runner's Docker), on runners of their own so they do not
+  # share their cores with the unit tests in "unit" (AIV-P0-936). Split into 3 shards by Vitest's --shard, which divides
+  # the files by number, not time (AIV-P1-769); each file that needs a database starts its own, so shards share
+  # nothing. Required through "web". Budget: 10 minutes of tests a shard, warned above, never failed; to add a shard,
+  # add a number to "shard" (the command counts them). Limit 15 minutes: one job took 1,114 s of tests on main (run
+  # 52385709932), and its file times put the slowest of 3 shards near 7.5 minutes, plus about 30 s of checkout and
+  # install.
   integration:
     needs: [changes, lint, typecheck, unit]
     if: needs.changes.outputs.app == 'true'
     runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}
-    timeout-minutes: 30
+    timeout-minutes: 15
+    strategy:
+      # A failed shard lets the others finish, so one run shows every failure.
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
@@ -231,7 +239,13 @@ jobs:
           node-version-file: .nvmrc
           cache: pnpm
       - run: pnpm install --frozen-lockfile
-      - run: pnpm --filter @credalent/tests-integration test
+      # No "--" before --shard: pnpm would pass it on, and Vitest would then run every file.
+      - name: integration tests
+        run: |
+          pnpm --filter @credalent/tests-integration test --shard=${{ matrix.shard }}/${{ strategy.job-total }}
+          if [ "$SECONDS" -gt 600 ]; then
+            echo "::warning title=integration shard over budget::Shard ${{ matrix.shard }} of ${{ strategy.job-total }} took $((SECONDS / 60))m $((SECONDS % 60))s of its 10-minute budget. Raise the number of shards (the \"integration\" job in .github/workflows/pr.yml)."
+          fi
 
   # AIV-P5-006: Lighthouse CI (mobile profile) on the production build of the website home, candidate home and jobs list.
   # lighthouserc.cjs holds the budgets (LCP, CLS, TBT, JavaScript per route); a failure names the URL, the audit and the
