@@ -206,8 +206,26 @@ const sentModel = (over: Partial<SentModel> = {}): SentModel => ({
   ...over,
 });
 
+const question = (required: boolean): PortalView['questions'][number] => ({
+  id: 'q-1',
+  type: 'short_text',
+  label: 'Which payment rails have you shipped on?',
+  help: null,
+  required,
+  options: [],
+  competencyId: null,
+  competencyName: null,
+  task: null,
+  minutes: null,
+  aiPolicy: null,
+});
+
 describe('Scenario: Deletion on request (AIV-P1-042): a link already answered', () => {
-  const sent = { ...page, answered: true, answers: [{ competencyId: C1, link: null, fileId: 'f1', interview: false }] };
+  const sent: PortalView = {
+    ...page,
+    answered: true,
+    answers: [{ competencyId: C1, link: null, fileId: 'f1', interview: false }],
+  };
   const showSent = (m: SentModel, p = sent) =>
     render(
       <IntlProvider {...intl}>
@@ -280,6 +298,51 @@ describe('Scenario: Deletion on request (AIV-P1-042): a link already answered', 
     cleanup();
     showSent(sentModel(), { ...sent, answers: [] });
     expect(screen.getByRole('status').textContent).toBe('What you sent has been deleted.');
+  });
+
+  // AIV-P2-233: an empty submission is not always a deleted one.
+  const DELETED = 'What you sent has been deleted.';
+  const NOTHING = 'There is nothing to delete here.';
+  const FACTS_STAY =
+    'Any practical details you gave stay on your application for Senior AI Engineer. They are not deleted from this page.';
+  const empty: PortalView = { ...page, answered: true, items: [] };
+
+  // SAFETY: mutation check: `deleted` true whenever nothing is left, as before -> both rows failed
+  it.each<[string, Partial<PortalView>]>([
+    ['the practical facts', { facts: ['notice'] }],
+    ['optional questions, left empty', { questions: [question(false)] }],
+  ])('a sent request for only %s is not called deleted', (_, asked) => {
+    showSent(sentModel(), { ...empty, ...asked });
+    expect(screen.queryByText(DELETED)).toBeNull();
+    expect(screen.getByText(NOTHING)).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Delete what I sent' })).toBeNull();
+  });
+
+  it.each<[string, Partial<PortalView>]>([
+    ['a competency item', { items: page.items }],
+    ['a required question', { questions: [question(true)] }],
+  ])('a deleted answer to %s still reads as deleted when the link is opened again', (_, asked) => {
+    showSent(sentModel(), { ...empty, ...asked });
+    expect(screen.getByRole('status').textContent).toBe(DELETED);
+    expect(screen.queryByText(NOTHING)).toBeNull();
+    expect(screen.queryByRole('button')).toBeNull();
+  });
+
+  it.each<[string, SentModel['phase'], PortalView]>([
+    ['with nothing else asked', 'idle', { ...empty, facts: ['notice'] }],
+    ['before deleting', 'idle', { ...sent, facts: ['notice'] }],
+    ['after deleting', 'deleted', { ...sent, facts: ['notice'] }],
+    ['after a failed deletion', 'failed', { ...sent, facts: ['notice'] }],
+  ])('says the practical details stay on the application: %s', (_, phase, p) => {
+    showSent(sentModel({ phase }), p);
+    expect(screen.getByText(FACTS_STAY)).toBeTruthy();
+    expect(screen.queryByText(DELETED) !== null).toBe(phase === 'deleted');
+  });
+
+  it('a request without practical facts does not mention them', () => {
+    showSent(sentModel());
+    expect(screen.getByRole('button', { name: 'Delete what I sent' })).toBeTruthy();
+    expect(screen.queryByText(/practical details/)).toBeNull();
   });
 
   it('a failed deletion says so in words, and that nothing was changed (AIV-P1-405)', () => {

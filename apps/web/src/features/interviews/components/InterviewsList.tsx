@@ -73,7 +73,7 @@ import {
 } from 'lucide-react';
 import type { Route } from 'next';
 import Link from 'next/link';
-import { createContext, use, useState, type ReactElement, type ReactNode } from 'react';
+import { createContext, use, useState, type ContextType, type ReactElement, type ReactNode } from 'react';
 import {
   rowAction,
   startable,
@@ -455,9 +455,11 @@ type Item = MenuItem & { onSelect?: () => void };
  * actions" menu (AIV-P1-694). Schedule, start, the scorecard or the next round first; then the guide, moving the time,
  * the meeting link, the page link and the interviewers.
  */
-function useRowItems(row: InterviewRow): Item[] {
-  const t = useTranslations('interviews');
-  const { onSchedule, start, planNext, onMeetingLink, onPanel, onLink } = use(RowActions);
+function rowItems(
+  row: InterviewRow,
+  { onSchedule, start, planNext, onMeetingLink, onPanel, onLink }: ContextType<typeof RowActions>,
+  t: ReturnType<typeof useTranslations<'interviews'>>,
+): Item[] {
   const name = row.candidate ?? t('unnamed');
   const action = row.early ? null : rowAction(row, onSchedule !== null);
   const items: Item[] = [];
@@ -576,7 +578,7 @@ function useRowItems(row: InterviewRow): Item[] {
 /** The table's action cell: the row's main action as an icon button, the others in "More actions" (AIV-P1-694). */
 function ActionCell({ row }: { row: InterviewRow }) {
   const t = useTranslations('interviews');
-  const [main, ...more] = useRowItems(row);
+  const [main, ...more] = rowItems(row, use(RowActions), t);
   if (!main) return null;
   return (
     <div className="flex items-center justify-end gap-1">
@@ -617,77 +619,24 @@ function ActionCell({ row }: { row: InterviewRow }) {
   );
 }
 
+/** What the calendar's "Selected" panel offers beside itself: the rest of a row's items it already shows as buttons. */
+const SHOWN_IN_PANEL = ['schedule', 'plan', 'open', 'guide', 'move'];
+
 /**
- * An open interview's meeting link and interviewers, for admins and recruiters; with `starts`, "Start interview" too.
- * `many`: one of several interviewers' rows shown together, so each button names its interviewer.
+ * The open interviews' start, meeting link, page link and interviewers, for the calendar panel's "More actions" menu
+ * (AIV-P1-724). With several interviewers, each item names whose part it changes.
  */
-export function PanelActions({ row, starts, many }: { row: InterviewRow; starts?: boolean; many?: boolean }) {
+export function usePanelItems(rows: InterviewRow[]): MenuItem[] {
   const t = useTranslations('interviews');
-  const { start, onMeetingLink, onPanel, onLink } = use(RowActions);
-  const name = row.candidate ?? t('unnamed');
-  const verb = row.meetingUrl ? 'change' : 'add';
-  const interviewer = row.interviewer ?? t('you');
-  return (
-    <>
-      {many && <span className="w-full text-meta font-bold text-text-2">{interviewer}</span>}
-      {starts && start && (
-        <Button
-          disabled={start.pending}
-          onClick={() => start.onStart(row.id, row.from)}
-          aria-label={t('startFor', { name })}
-        >
-          <Play aria-hidden="true" className="size-4" />
-          {t('start')}
-        </Button>
-      )}
-      {onMeetingLink && (
-        <Button onClick={() => onMeetingLink(row)} aria-label={t(`meetingLink.${verb}For`, { name })}>
-          <Video aria-hidden="true" className="size-4" />
-          {t(`meetingLink.${verb}`)}
-        </Button>
-      )}
-      {/* AIV-P1-307: where Credalent sends no email, a booked interview's page link is made and copied by hand. */}
-      {onLink && row.status === 'scheduled' && (
-        <>
-          <Button
-            onClick={() => onLink(row)}
-            aria-label={t(`linkRow.${row.linkOpen ? 'renewFor' : 'createFor'}`, { name })}
-          >
-            {row.linkOpen ? (
-              <RefreshCw aria-hidden="true" className="size-4" />
-            ) : (
-              <LinkIcon aria-hidden="true" className="size-4" />
-            )}
-            {t(`linkRow.${row.linkOpen ? 'renew' : 'create'}`)}
-          </Button>
-          {row.linkOpen && <StatusBadge status="informational" label={t('linkRow.status')} />}
-        </>
-      )}
-      {/* AIV-P1-281: a scheduled round takes more interviewers; one of several may be marked not taking part. */}
-      {onPanel && row.status === 'scheduled' && (
-        <Button onClick={() => onPanel(row, 'add')} aria-label={t('panel.addFor', { name })}>
-          <UserPlus aria-hidden="true" className="size-4" />
-          {t('panel.add')}
-        </Button>
-      )}
-      {onPanel && row.panel && (
-        <Button onClick={() => onPanel(row, 'withdraw')} aria-label={t('panel.withdrawFor', { interviewer, name })}>
-          <UserMinus aria-hidden="true" className="size-4" />
-          {t('panel.withdraw')}
-        </Button>
-      )}
-      {onPanel &&
-        row.guestsWaiting?.map(({ invitationId, name: guest }) => (
-          <Button
-            key={invitationId}
-            onClick={() => onPanel(row, 'removeGuest', { invitationId, name: guest })}
-            aria-label={t('panel.removeGuest', { name: guest })}
-          >
-            <UserMinus aria-hidden="true" className="size-4" />
-            {t('panel.removeGuest', { name: guest })}
-          </Button>
-        ))}
-    </>
+  const actions = use(RowActions);
+  return rows.flatMap((row) =>
+    rowItems(row, actions, t)
+      .filter(({ id }) => !SHOWN_IN_PANEL.includes(id))
+      .map((item) => {
+        if (rows.length === 1) return item;
+        const of = (action: string) => t('panel.itemFor', { interviewer: row.interviewer ?? t('you'), action });
+        return { ...item, id: `${row.id}-${item.id}`, label: of(item.label), name: of(item.name ?? item.label) };
+      }),
   );
 }
 

@@ -1,11 +1,13 @@
 // @vitest-environment jsdom
 import { intlConfig } from '@credalent/i18n';
 import { IntlProvider } from '@credalent/i18n/react';
-import { cleanup, render, screen } from '@testing-library/react';
+import { cleanup, render, screen, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { toCalendarEntries, type CalendarEntry, type CalendarView } from '../domain/calendar.ts';
 import type { InterviewRow } from '../domain/interviews.ts';
 import type { ScheduleView } from '../domain/schedule.ts';
+import { RowActions } from './InterviewsList.tsx';
 import { SelectedInterview } from './SelectedInterview.tsx';
 import { TimeOfferActions } from './TimeOffer.tsx';
 
@@ -94,6 +96,70 @@ describe('A scorecard in before the interview time', () => {
   });
 });
 
+const entryOf = (rows: InterviewRow[]) => ({
+  id: 'i1',
+  start: '2026-12-08T10:00:00.000Z',
+  end: '2026-12-08T11:00:00.000Z',
+  day: '2026-12-08',
+  status: 'scheduled',
+  early: false,
+  rows,
+});
+
+/** Opens the panel's menu for these interviewers' rows and returns its words. */
+const openMenu = async (rows: InterviewRow[], onPanel = vi.fn()) => {
+  const selected = { ...entryOf(rows), look: 'upcoming' } as unknown as CalendarEntry;
+  const view = { selected, timeZone: 'Asia/Dubai', now: new Date('2026-12-07T08:00:00.000Z') };
+  const value = {
+    onSchedule: () => {},
+    start: { pending: false, onStart: vi.fn() },
+    planNext: null,
+    onMeetingLink: vi.fn(),
+    onPanel,
+    onLink: null,
+  };
+  render(
+    <IntlProvider {...intl}>
+      <RowActions value={value}>
+        <SelectedInterview view={view as unknown as CalendarView} schedule={schedule} />
+      </RowActions>
+    </IntlProvider>,
+  );
+  await userEvent.click(screen.getByRole('button', { name: 'More actions' }));
+  return within(screen.getByRole('menu'))
+    .getAllByRole('menuitem')
+    .map((item) => item.textContent);
+};
+
+// AIV-P1-724: the panel is narrow, so what the list also offers is in the shared menu, on the row of the main actions.
+describe('Scenario: The panel’s other actions are in one menu', () => {
+  it('holds the invitation, start, meeting link and interviewers, and nothing the row already shows', async () => {
+    expect(await openMenu([row(undefined)])).toEqual([
+      'Send invitation',
+      'Start interview',
+      'Add meeting link',
+      'Add interviewer',
+    ]);
+    expect(screen.getAllByRole('button', { name: /Reschedule/ })).toHaveLength(1);
+  });
+
+  it('removes a waiting guest from the round', async () => {
+    const onPanel = vi.fn();
+    const guest = { invitationId: 'inv-1', name: 'Daniel Reyes' };
+    await openMenu([{ ...row(undefined), guestsWaiting: [guest] }], onPanel);
+    await userEvent.click(
+      screen.getByRole('menuitem', { name: 'Remove Daniel Reyes (not accepted yet) from the round' }),
+    );
+    expect(onPanel).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ id: 'i1' }), 'removeGuest', guest);
+  });
+
+  it('with two interviewers, each item says whose part it changes', async () => {
+    const items = await openMenu([row(undefined), { ...row(undefined), id: 'i2', interviewer: 'Rami Panel' }]);
+    expect(items).toContain('You: Add meeting link');
+    expect(items).toContain('Rami Panel: Add meeting link');
+  });
+});
+
 // AIV-P1-713: "its details link to the job workspace".
 describe('Scenario: Calendar details link to the job', () => {
   it('links the selected interview to its job', () => {
@@ -175,7 +241,8 @@ describe('A round with several interviewers', () => {
 
   it('keeps "Join" in front when a colleague started before the booked time', () => {
     chosen('scheduled', new Date('2026-12-08T09:50:00.000Z'));
-    expect(screen.getByRole('link', { name: /^Join on Teams/ }).closest('details')).toBeNull();
+    // A link on the panel itself, not an item of the closed menu.
+    expect(screen.getByRole('link', { name: /^Join on Teams/ })).toBeTruthy();
     expect(screen.getByRole('link', { name: 'Open scorecard' }).getAttribute('href')).toBe('/app/interviews/i-mine');
   });
 });

@@ -11897,6 +11897,7 @@
     },
     "panel": {
       "progress": "{submitted} of {of} scorecards in",
+      "itemFor": "{interviewer}: {action}",
       "add": "Add interviewer",
       "addFor": "Add interviewer to the round with {name}",
       "withdraw": "Not taking part",
@@ -12269,10 +12270,10 @@
         "from": "{name}, {client}",
         "notTakingPart": "{name} is not taking part",
         "test": "Test in this interview",
+        "join": "Join",
         "joinOn": "Join on {tool}",
         "fill": "Fill in scorecard",
         "guide": "Interview guide",
-        "more": "More actions",
         "invite": "Send invitation",
         "inviteFor": "Send invitation to {name}",
         "newWindow": "(opens in a new window)",
@@ -13463,6 +13464,8 @@
     "deleteNo": "Keep it",
     "deleting": "Deleting…",
     "deleted": "What you sent has been deleted.",
+    "nothingToDelete": "There is nothing to delete here.",
+    "factsStay": "Any practical details you gave stay on your application for {jobTitle}. They are not deleted from this page.",
     "login": {
       "title": "{n}. Prove your GitHub account",
       "note": "We save your answers before you leave. GitHub shares your public account ID and login. We don’t request access to your repositories.",
@@ -14216,12 +14219,7 @@
     "useVariant": "Use this variant",
     "makeAnother": "Make another",
     "useOriginal": "Use the original",
-    "short": {
-      "saveToLibrary": "Library",
-      "makeVariant": "Variant",
-      "makeAnother": "Another",
-      "useOriginal": "Original"
-    },
+    "moreActions": "More actions",
     "variantNote": "Same competency, AI-use policy and suggested time.",
     "aiAllowedNote": "AI use allowed for this task. Using it is not a mark against the candidate.",
     "trailTitle": "AI helper · {count, plural, =0 {no prompts yet} one {# prompt} other {# prompts}}",

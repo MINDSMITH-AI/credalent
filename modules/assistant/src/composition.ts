@@ -12,7 +12,7 @@ import type { InterviewsContract, InterviewView } from '@credalent/interviews';
 import type { ApprovedRubricReads, JobsContract } from '@credalent/jobs';
 import type { WorkspaceContext, WorkspacesContract } from '@credalent/workspaces';
 import { assistantUseCases } from './application/assistant.ts';
-import type { EvidenceRead, InterviewRead } from './application/tools.ts';
+import type { EvidenceRead, InterviewRead, Reads } from './application/tools.ts';
 import type { AssistantContract } from './contracts/index.ts';
 import { jobCoverage } from './domain/coverage.ts';
 import { assistantStore } from './infrastructure/repository.ts';
@@ -37,6 +37,7 @@ export type AssistantDeps = {
    * to redact what is sent to the model (ADR-006 point 7).
    */
   redactionNames: (ctx: WorkspaceContext) => Promise<string[]>;
+  cvNames: Reads['cvNames'];
   /** The member's display name for the confirmation's audit note (the identity module). */
   memberName: (userId: string) => Promise<string | null>;
   /** The injected clock (AGENTS.md 3.9); tests pass a fixed one. */
@@ -130,6 +131,7 @@ export function createAssistant(deps: AssistantDeps): AssistantContract {
         return found && person(found);
       },
       redactionNames: deps.redactionNames,
+      cvNames: deps.cvNames,
       interviews: async (ctx, of) => {
         const all = of
           ? [

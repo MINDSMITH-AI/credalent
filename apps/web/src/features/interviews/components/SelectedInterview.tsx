@@ -2,22 +2,24 @@
 // AIV-P1-311: "Selected" beside the calendar (InterviewsCal.dc.html): the chosen interview, no pop-up. Deviations:
 // - its actions are outlined, not ink: "Schedule interview" is the page's one primary button (DESIGN.md);
 // - "More actions" holds what the list offers and the artboard does not draw (start, meeting link, interviewers);
-// - the "More actions" interview actions are icon buttons, their words in a tooltip and the name, as in the list (AIV-P1-319);
+// - "More actions" is the list's own menu, so the panel's actions stay on one row (AIV-P1-724);
+// - a live interview's link reads "Join", not "Join on Teams": the panel is 312 px, and the full words are its name;
 // - "Interview guide" only once a guide is stored (AGENTS.md 1.6), "Open scorecard" until then: the same page;
 // - the score is the shared ScoreWithUncertainty, "49 of 100" with "up to 60 if claims hold", under the name, not the
 //   artboard's ring (AIV-P1-328: one notation everywhere).
 import { useFormatter, useTranslations, zoneLabel } from '@credalent/i18n/react';
-import { Button, buttonClassName } from '@credalent/ui';
+import { Button, buttonClassName, IconButton, Menu, type MenuItem } from '@credalent/ui';
+import { CalendarClock, Ellipsis, Mail } from 'lucide-react';
 import type { Route } from 'next';
 import Link from 'next/link';
-import { use, useState } from 'react';
+import { use } from 'react';
 import { ConsentLines } from '@/features/interview-consent';
 import { Score } from '@/features/ranking';
 import { dayIn, isRunning, untilStart, type CalendarEntry, type CalendarView } from '../domain/calendar.ts';
-import { scorecardHref, startable, type InterviewRow } from '../domain/interviews.ts';
+import { scorecardHref, type InterviewRow } from '../domain/interviews.ts';
 import type { ScheduleView } from '../domain/schedule.ts';
-import { ArrowIcon, ClockIcon, LinkIcon, PeopleIcon, SearchIcon } from './CalendarIcons.tsx';
-import { PanelActions, RowActions } from './InterviewsList.tsx';
+import { ClockIcon, LinkIcon, PeopleIcon, SearchIcon } from './CalendarIcons.tsx';
+import { RowActions, usePanelItems } from './InterviewsList.tsx';
 import { jobHref } from './InterviewFilters.tsx';
 import { RemindMe } from './TimeOffer.tsx';
 
@@ -150,14 +152,14 @@ function When({ entry, view }: { entry: CalendarEntry; view: CalendarView }) {
   return entry.status === 'scheduled' ? when : c('selected.state', { when, state: c(`looks.${entry.look}`) });
 }
 
-/** The two or three things to do now, then the rest of what the list offers, per interviewer. */
+/** The two or three things to do now, and a menu with the rest of what the list offers, per interviewer. */
 function Actions({ entry, now, schedule }: { entry: CalendarEntry; now: Date; schedule: ScheduleView | null }) {
   const t = useTranslations('interviews');
   const c = useTranslations('interviews.calendar.selected');
-  const { start, planNext } = use(RowActions);
-  const [more, setMore] = useState(false);
+  const { planNext } = use(RowActions);
   const name = entry.rows[0]?.candidate ?? t('unnamed');
   const openRows = entry.rows.filter((r) => r.status !== 'completed' && r.status !== 'cancelled' && !r.early);
+  const panelItems = usePanelItems(openRows);
   // Yours first, also when a colleague's is started and yours is due (AIV-P1-314).
   const row = openRows.find((r) => r.interviewer === null) ?? entry.rows.find((r) => r.status === entry.status);
   if (!row || entry.status === 'cancelled') return null;
@@ -174,27 +176,69 @@ function Actions({ entry, now, schedule }: { entry: CalendarEntry; now: Date; sc
       : (entry.rows.find((r) => r.meetingUrl) ?? entry.rows.find((r) => r.meetingTool));
   const nextRound = entry.rows.find((r) => r.nextRound);
   const round = nextRound?.nextRound?.name ?? t('roundNumber', { n: nextRound?.nextRound?.round ?? 1 });
-  const join =
-    call?.meetingTool &&
-    (call.meetingUrl ? (
-      <a href={call.meetingUrl} target="_blank" rel="noopener noreferrer" className={buttonClassName('secondary')}>
-        <LinkIcon />
-        {c('joinOn', { tool: t(`meetingTool.${call.meetingTool}`) })}
-        <span className="sr-only"> {c('newWindow')}</span>
-      </a>
-    ) : (
-      <p className="w-full text-meta text-text-2">{c('linkSaved', { tool: t(`meetingTool.${call.meetingTool}`) })}</p>
-    ));
+  const tool = call?.meetingTool && t(`meetingTool.${call.meetingTool}`);
+  const joinName = `${c('joinOn', { tool: tool ?? '' })} ${c('newWindow')}`;
   const move = booked && schedule && (
     <Button onClick={() => schedule.onOpen(row)} aria-label={t('schedule.moveFor', { name })}>
       {t('schedule.move')}
     </Button>
   );
-  const starts = openRows.filter((r) => start && startable(r, schedule !== null));
+  const more: MenuItem[] = [
+    ...(!live && tool && call.meetingUrl
+      ? [
+          {
+            id: 'join',
+            label: c('joinOn', { tool }),
+            name: joinName,
+            icon: <LinkIcon />,
+            link: (
+              <a href={call.meetingUrl} target="_blank" rel="noopener noreferrer">
+                {c('joinOn', { tool })}
+              </a>
+            ),
+          },
+        ]
+      : []),
+    ...(live && booked && schedule
+      ? [
+          {
+            id: 'move',
+            label: t('schedule.move'),
+            name: t('schedule.moveFor', { name }),
+            icon: <CalendarClock aria-hidden="true" className="size-4" />,
+            onSelect: () => schedule.onOpen(row),
+          },
+        ]
+      : []),
+    ...(openRows.length > 0 && booked && schedule?.canInvite
+      ? [
+          {
+            id: 'invite',
+            label: c('invite'),
+            name: c('inviteFor', { name }),
+            icon: <Mail aria-hidden="true" className="size-4" />,
+            onSelect: () => schedule.onInvite(row),
+          },
+        ]
+      : []),
+    ...panelItems,
+  ];
   return (
     <>
       <div className="flex flex-wrap gap-2">
-        {live && join}
+        {live && tool && call.meetingUrl && (
+          <a
+            href={call.meetingUrl}
+            target="_blank"
+            rel="noopener noreferrer"
+            // A short word, the whole action as the name: beside the calendar the panel is 312 px (AIV-P1-724).
+            aria-label={joinName}
+            className={buttonClassName('secondary')}
+          >
+            <LinkIcon />
+            {c('join')}
+          </a>
+        )}
         {entry.status !== 'completed' && (
           // scorecardHref builds the path from the interview id, which typed routes cannot check.
           <Link href={scorecardHref(row.id, row.from) as Route} className={buttonClassName('secondary')}>
@@ -217,33 +261,17 @@ function Actions({ entry, now, schedule }: { entry: CalendarEntry; now: Date; sc
             {t('planNext', { round })}
           </Button>
         )}
+        {more.length > 0 && (
+          <Menu
+            trigger={<IconButton label={t('moreActions')} icon={<Ellipsis aria-hidden="true" className="size-4" />} />}
+            items={more}
+          />
+        )}
         {entry.rows.map((each) => (
           <PlanOutcome key={each.id} row={each} />
         ))}
       </div>
-      {openRows.length > 0 && (starts.length > 0 || schedule || (!live && join)) && (
-        <details className="border-t border-border pt-2" onToggle={(event) => setMore(event.currentTarget.open)}>
-          <summary className="flex min-h-11 cursor-pointer items-center text-meta font-bold text-text-2 hover:text-text">
-            {c('more')}
-            <ArrowIcon className="ms-1.5 size-3.5 -rotate-90" />
-          </summary>
-          {/* Drawn once open: buttons in a closed <details> never finish a colour transition. */}
-          {more && (
-            <div className="flex flex-wrap gap-2 pt-1">
-              {!live && join}
-              {live && move}
-              {booked && schedule?.canInvite && (
-                <Button onClick={() => schedule.onInvite(row)} aria-label={c('inviteFor', { name })}>
-                  {c('invite')}
-                </Button>
-              )}
-              {openRows.map((each) => (
-                <PanelActions key={each.id} row={each} starts={starts.includes(each)} many={openRows.length > 1} />
-              ))}
-            </div>
-          )}
-        </details>
-      )}
+      {tool && !call.meetingUrl && <p className="text-meta text-text-2">{c('linkSaved', { tool })}</p>}
     </>
   );
 }

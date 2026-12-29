@@ -138,8 +138,8 @@ test('Starting an interview from "More actions" opens its scorecard', async ({ p
   await signIn(page, { email: ayesha });
   await open(page);
   await entry(page, 'Priya Nair').click();
-  await selected(page).getByText('More actions').click();
-  await selected(page).getByRole('button', { name: 'Start interview with Priya Nair' }).click();
+  await selected(page).getByRole('button', { name: 'More actions' }).click();
+  await selected(page).getByRole('menuitem', { name: 'Start interview with Priya Nair' }).click();
   await expect(page).toHaveURL(new RegExp(`/app/interviews/${ids.priya}(\\?from=[\\w-]+)?$`));
   expect((await stored(ids.priya))?.['status']).toBe('in_progress');
 });

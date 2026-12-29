@@ -86,6 +86,8 @@ export type Reads = {
    * (ADR-029 point 11). Only to redact what is sent to the model (ADR-006 point 7): never returned, keyed or logged.
    */
   redactionNames(ctx: WorkspaceContext): Promise<string[]>;
+  /** The names these people's CVs give them, in both scripts (AIV-P1-758). Only to redact, as `redactionNames`. */
+  cvNames(ctx: WorkspaceContext, people: { id: string; name: string }[]): Promise<string[]>;
   /** Interviews the member may see: ongoing, or of one candidate on one job (any status). */
   interviews(ctx: WorkspaceContext, of?: { candidateId: string; jobId: string }): Promise<InterviewRead[]>;
   interview(ctx: WorkspaceContext, interviewId: string): Promise<InterviewRead | null>;
@@ -360,7 +362,12 @@ export async function gather(reads: Reads, ctx: WorkspaceContext, context: PageC
   // SAFETY: a recruiter in a group lists only the people they reach, yet a source on their own job, or their question,
   // may name anyone: it is redacted with every name in the workspace, as for everyone else (AIV-P2-220). Such a name
   // gets no key, so no answer can give it back; everyone else's list is already the whole workspace, read once.
-  out.others = ctx.reach ? await reads.redactionNames(ctx) : listed.map((p) => p.name);
+  // shortcut: the CV names are read for the people on the page, so a question that names someone only as their CV does
+  // ("سارة القحطاني", the record in English) sends that name; read every CV's names if recruiters type them.
+  out.others = [
+    ...(ctx.reach ? await reads.redactionNames(ctx) : listed.map((p) => p.name)),
+    ...(await reads.cvNames(ctx, out.persons)),
+  ];
   // Names in evidence text become keys too; anything missed is redacted by @credalent/ai.
   out.sources = out.sources.map((s) => ({ ...s, text: toKeys(s.text, out.people) }));
   return out;

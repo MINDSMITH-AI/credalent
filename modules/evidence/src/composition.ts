@@ -6,6 +6,7 @@ import { codeReadingUseCases, readCandidateCode, type CodeReadingPorts } from '.
 import { codeReadingStore } from './infrastructure/codeReadingStore.ts';
 import { backlogCounts } from './infrastructure/backlog.ts';
 import { isIndependent } from './domain/corroboration.ts';
+import { ownNamesFromCv } from './domain/cv.ts';
 import { classifyAuthorship, parseRepositoryUrl, provenLogin, strengthCapOf } from './domain/repository.ts';
 import { createHash, randomBytes } from 'node:crypto';
 import {
@@ -259,29 +260,52 @@ export type ReadPerson = (
 ) => Promise<{ displayName: string; unnamed: boolean; emails: string[]; phones: string[] } | null>;
 
 /**
- * The identifiers `@credalent/ai` replaces in every evidence prompt (ADR-006 point 7, AIV-P1-080), and the name it puts
- * back where model text shown to a recruiter carries the placeholder. No person means no identifiers: the call then
- * fails closed (`MissingIdentifiers`) and the delivery retries.
+ * The names the people's CVs give them, in both scripts, read from each CV's kept text (AIV-P1-758): a bilingual CV
+ * holds a name the record does not, and every AI call that sends or quotes it hides both. `name` is the record's, null
+ * for the intake placeholder. Personal data: never log it.
  */
-async function candidateOf(
+// shortcut: a CV with no kept text (last read before AIV-P1-754, or its parse did not finish) adds no name, so only the
+// record's is hidden, as before; keep the text when such a CV is read again if pilot data holds any.
+export async function cvNamesAsSystem(
+  tx: Tx,
+  workspaceId: string,
+  people: readonly { id: string; name: string | null }[],
+): Promise<string[]> {
+  const nameOf = new Map(people.map((p) => [p.id, p.name]));
+  const texts = await cvParseStore(tx).keptTexts(workspaceId, [...nameOf.keys()]);
+  return [...new Set(texts.flatMap((t) => ownNamesFromCv(t.text, nameOf.get(t.candidateId) ?? null)))];
+}
+
+/**
+ * A candidate's identifiers for the other modules' AI calls, as the system reads them (ADR-006 point 7): none when there
+ * is no such person, so the call is not made. `readPerson` is the candidates module's `readPersonAsSystem`.
+ */
+export const candidateIdentifiersAsSystem = async (
   readPerson: ReadPerson,
   tx: Tx,
   workspaceId: string,
   candidateId: string,
-  /** A name read from the CV, not yet on the record (AIV-P1-090). */
-  extraNames: string[] = [],
-) {
-  return identifiersOfPerson(await readPerson(tx, workspaceId, candidateId), extraNames);
+): Promise<Identifiers | undefined> => (await candidateOf(readPerson, tx, workspaceId, candidateId)).identifiers;
+
+/**
+ * The identifiers `@credalent/ai` replaces in every evidence prompt (ADR-006 point 7, AIV-P1-080), and the name it puts
+ * back where model text shown to a recruiter carries the placeholder. No person means no identifiers: the call then
+ * fails closed (`MissingIdentifiers`) and the delivery retries.
+ */
+async function candidateOf(readPerson: ReadPerson, tx: Tx, workspaceId: string, candidateId: string) {
+  const person = await readPerson(tx, workspaceId, candidateId);
+  const name = person && !person.unnamed ? person.displayName : null;
+  return identifiersOfPerson(person, person ? await cvNamesAsSystem(tx, workspaceId, [{ id: candidateId, name }]) : []);
 }
 
-/** `candidateOf` for a person already read, so a handler can read in one transaction and call the model outside it. */
-function identifiersOfPerson(person: Awaited<ReturnType<ReadPerson>>, extraNames: string[] = []) {
+/** `candidateOf` for a person already read; `cvNames` are the names their CVs give (AIV-P1-090, AIV-P1-758). */
+function identifiersOfPerson(person: Awaited<ReturnType<ReadPerson>>, cvNames: string[]) {
   // The intake placeholder is no name: redacting it would hide nothing (AIV-P1-090).
   // shortcut: an unnamed applicant's non-CV sources (links, documents) go out with no name to redact, since none is known
   // until a CV parse finds one; fail closed here if pilot links or documents show names.
   const identifiers: Identifiers | undefined = person
     ? {
-        names: [...(person.unnamed ? [] : [person.displayName]), ...extraNames],
+        names: [...(person.unnamed ? [] : [person.displayName]), ...cvNames],
         emails: person.emails,
         phones: person.phones,
       }
@@ -1668,7 +1692,7 @@ export function createEvidenceMappingHandlers(config: {
         // for a classifier re-read always runs, so its score change is audited with why (AIV-P1-182).
         const { newest, candidate } = await steps.read(async (tx) => ({
           newest: await mappingStore(tx).newest(envelope.workspaceId, candidateId, jobId),
-          candidate: identifiersOfPerson(await config.readPerson(tx, envelope.workspaceId, candidateId)),
+          candidate: await candidateOf(config.readPerson, tx, envelope.workspaceId, candidateId),
         }));
         // A match run waits for an answer, and unchanged sources cost no model call.
         if (
@@ -1790,9 +1814,9 @@ export function createEvidenceSearchHandler(config: {
     // indexes their earlier items once a CV names them. Re-index on naming (a backfill) if recruiters miss it.
     identifiers: async (tx: Tx, workspaceId: string, candidateId: string) => {
       const person = await config.readPerson(tx, workspaceId, candidateId);
-      return person && !person.unnamed
-        ? { names: [person.displayName], emails: person.emails, phones: person.phones }
-        : undefined;
+      if (!person || person.unnamed) return undefined;
+      const cvNames = await cvNamesAsSystem(tx, workspaceId, [{ id: candidateId, name: person.displayName }]);
+      return identifiersOfPerson(person, cvNames).identifiers;
     },
     indexDocument: index.indexDocument,
     holdItem: (tx: Tx, workspaceId: string, itemId: string) => mappingStore(tx).holdItems(workspaceId, [itemId]),

@@ -7,14 +7,14 @@
 // - the guide's tasks are listed with "Reveal task", and "Pick from library" lists the library's; either opens the
 //   shared inline preview card (PreviewBanner) with exactly what the candidate will see, where the title, the AI-use
 //   policy and the minutes can be changed; "Reveal and copy link" is its one primary button, "Save to library" (guide
-//   tasks only) a secondary one, and "Nothing is sent until you choose Reveal and copy link." its footer;
+//   tasks only) in its "More actions" menu, and "Nothing is sent until you choose Reveal and copy link." its footer;
 // - the link is copied and also shown in a read-only field, to copy by hand where the browser refuses;
 // - each revealed task reads its status in words ("Not opened yet", "Open · 3 min in", "Answered in 8 min 40 s"), in
 //   ink, with no status colour; the answer is shown in a monospace block for code, with the AI use the candidate described;
-// - AIV-P2-056: "Make a variant for this candidate" is a secondary button of the preview card; once drafted the card
+// - AIV-P2-056: "Make a variant for this candidate" is in the preview card's "More actions" menu; once drafted the card
 //   shows the original and the variant side by side (two columns from the medium breakpoint, stacked below it), the
 //   variant with its quote of the original and the evidence it probes, "Use this variant" as the one primary button and
-//   "Make another" and "Use the original" (back to the original's preview) as secondary ones;
+//   "Make another" and "Use the original" (back to the original's preview) in the menu;
 // - AIV-P2-102: on the live page the intro is the artboard's "Optional. <name> asked for extra time: challenges run 50%
 //   longer." without the name (the page names nobody), and a candidate who did not agree to live tasks, or has not
 //   answered, gets "The candidate did not agree to live tasks." in place of the controls (a task goes to the page only on a
@@ -28,8 +28,19 @@
 // - an AI-allowed task shows "AI use allowed for this task. Using it is not a mark against the candidate." and the AI
 //   helper's trail as it is sent: each prompt and reply under its time from opening, in ink, with no status colour.
 import { useTranslations } from '@credalent/i18n/react';
-import { Button, Card, Input, Label, PreviewBanner, SegmentedControl, Textarea } from '@credalent/ui';
-import { BookmarkPlus, RefreshCw, Shuffle, Undo2 } from 'lucide-react';
+import {
+  Button,
+  Card,
+  IconButton,
+  Input,
+  Label,
+  Menu,
+  PreviewBanner,
+  SegmentedControl,
+  Textarea,
+  type MenuItem,
+} from '@credalent/ui';
+import { BookmarkPlus, Ellipsis, RefreshCw, Shuffle, Undo2 } from 'lucide-react';
 import { useId } from 'react';
 import { CodeLabel, OwnCode } from './OwnCode.tsx';
 import { AI_POLICIES, MINUTES_MAX, MINUTES_MIN, TITLE_MAX } from '@credalent/interviews';
@@ -41,6 +52,8 @@ import {
   type LiveTaskModel,
   type LiveTaskView,
 } from '../domain/liveTask.ts';
+
+const icon = (Icon: typeof Shuffle) => <Icon aria-hidden="true" className="size-4" />;
 
 export function LiveTaskPanel({ model }: { model: LiveTaskModel }) {
   const t = useTranslations('liveTask');
@@ -59,6 +72,27 @@ export function LiveTaskPanel({ model }: { model: LiveTaskModel }) {
   // A task goes to the candidate's page only on a yes to live tasks (AIV-P2-102).
   const declined = send && !model.sendTo.agreed;
   const warmUp = parseOptions(model.optionsText) !== undefined;
+  const others: MenuItem[] = model.variant
+    ? [
+        { id: 'another', label: t('makeAnother'), icon: icon(RefreshCw), onSelect: () => void model.onVariant() },
+        { id: 'original', label: t('useOriginal'), icon: icon(Undo2), onSelect: model.onOriginal },
+      ]
+    : !preview || preview.code
+      ? []
+      : [
+          ...(preview.source.kind === 'guide'
+            ? [
+                {
+                  id: 'library',
+                  label: t('saveToLibrary'),
+                  icon: icon(BookmarkPlus),
+                  disabled: model.saved,
+                  onSelect: () => void model.onSaveToLibrary(),
+                },
+              ]
+            : []),
+          { id: 'variant', label: t('makeVariant'), icon: icon(Shuffle), onSelect: () => void model.onVariant() },
+        ];
   return (
     <Card>
       <section aria-labelledby={headingId} className="flex flex-col gap-4">
@@ -178,46 +212,25 @@ export function LiveTaskPanel({ model }: { model: LiveTaskModel }) {
             }
             onConfirm={model.onConfirm}
             onCancel={model.onCancel}
-            // Icon and short word, the whole action as the name: the card is a narrow column (AIV-P1-724).
+            // In a menu: the card is a narrow column, and four buttons take two rows of it (AIV-P1-724).
             secondaryAction={
-              model.variant ? (
-                <>
-                  <Button
-                    disabled={model.busy}
-                    aria-busy={model.drafting || undefined}
-                    aria-label={model.drafting ? undefined : t('makeAnother')}
-                    onClick={() => void model.onVariant()}
-                  >
-                    <RefreshCw aria-hidden="true" className="size-4" />
-                    {model.drafting ? t('variantDrafting') : t('short.makeAnother')}
-                  </Button>
-                  <Button disabled={model.busy} aria-label={t('useOriginal')} onClick={model.onOriginal}>
-                    <Undo2 aria-hidden="true" className="size-4" />
-                    {t('short.useOriginal')}
-                  </Button>
-                </>
-              ) : preview.code ? undefined : (
-                <>
-                  {preview.source.kind === 'guide' && (
-                    <Button
-                      disabled={model.saved || model.busy}
-                      aria-label={t('saveToLibrary')}
-                      onClick={() => void model.onSaveToLibrary()}
-                    >
-                      <BookmarkPlus aria-hidden="true" className="size-4" />
-                      {t('short.saveToLibrary')}
-                    </Button>
-                  )}
-                  <Button
-                    disabled={model.busy}
-                    aria-busy={model.drafting || undefined}
-                    aria-label={model.drafting ? undefined : t('makeVariant')}
-                    onClick={() => void model.onVariant()}
-                  >
-                    <Shuffle aria-hidden="true" className="size-4" />
-                    {model.drafting ? t('variantDrafting') : t('short.makeVariant')}
-                  </Button>
-                </>
+              model.drafting ? (
+                <Button disabled aria-busy>
+                  {t('variantDrafting')}
+                </Button>
+              ) : (
+                others.length > 0 && (
+                  <Menu
+                    trigger={
+                      <IconButton
+                        label={t('moreActions')}
+                        icon={<Ellipsis aria-hidden="true" className="size-4" />}
+                        disabled={model.busy}
+                      />
+                    }
+                    items={others}
+                  />
+                )
               )
             }
           >

@@ -123,6 +123,29 @@ export function namesFromCv(text: string): string[] {
 }
 
 const ARABIC = /\p{Script=Arabic}/u;
+const partsOf = (name: string) =>
+  name
+    .toLowerCase()
+    .split(/[\s.-]+/)
+    .filter((part) => part.length > 1 && !PARTICLE.test(part));
+
+/**
+ * The names of `namesFromCv` that are the person's own, for every AI call after the parse (AIV-P1-758). `namesFromCv`
+ * also takes header lines that are no name ("Risk Models"), and here a wrong one would hide that skill in all their
+ * evidence. So once the record holds a Latin name, a Latin one from the CV must share a part with it.
+ */
+// shortcut: under a record with only an Arabic name nothing tells the Latin name from such a line, so all are hidden; and
+// a Latin name with no part as the record spells it ("Sarah Kahn", "Sara Khan") is not hidden. Compare by sound, or with
+// the CV's email, if pilot CVs show either.
+export function ownNamesFromCv(text: string, recordName: string | null): string[] {
+  const names = namesFromCv(text);
+  if (!recordName || ARABIC.test(recordName)) return names;
+  const own = new Set(partsOf(recordName));
+  // Initials only ("S. Q."): nothing to compare.
+  if (own.size === 0) return names;
+  return names.filter((name) => ARABIC.test(name) || partsOf(name).some((part) => own.has(part)));
+}
+
 const STARTS_IN_ARABIC = /^\P{L}*\p{Script=Arabic}/u;
 // shortcut: under an Arabic name, a Latin one with an email or a phone after a single space, "Resume of" before it or an
 // unspaced hyphen beside it is not found, and a short lower-case line beside the Arabic name is taken for one; widen

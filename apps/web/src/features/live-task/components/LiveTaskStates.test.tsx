@@ -2,6 +2,7 @@
 import { intlConfig } from '@credalent/i18n';
 import { IntlProvider } from '@credalent/i18n/react';
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import type { ReactNode } from 'react';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import type { LiveTaskModel, TaskPage as TaskPageData, TaskPageModel } from '../domain/liveTask.ts';
@@ -135,31 +136,30 @@ describe('Scenario: The model is unavailable', () => {
 const shown = () =>
   within(screen.getByRole('region', { name: 'What the candidate will see' }))
     .getAllByRole('button')
-    .map((button) => [button.getAttribute('aria-label') ?? button.textContent, button.textContent]);
+    .map((button) => button.getAttribute('aria-label') ?? button.textContent);
+const inMenu = async () => {
+  await userEvent.click(screen.getByRole('button', { name: 'More actions' }));
+  return screen.getAllByRole('menuitem').map((item) => item.textContent);
+};
 
-describe('Scenario: The task preview’s four actions stay compact (AIV-P1-724)', () => {
-  it('the primary keeps its words; the others show a short word their full name contains', () => {
-    wrap(<LiveTaskPanel model={panel(null)} />);
-    expect(shown()).toEqual([
-      ['Reveal and copy link', 'Reveal and copy link'],
-      ['Save to library', 'Library'],
-      ['Make a variant for this candidate', 'Variant'],
-      ['Cancel', 'Cancel'],
-    ]);
+describe('Scenario: The task preview’s actions fit its narrow card (AIV-P1-724)', () => {
+  it('the primary keeps its words; the others are in the menu', async () => {
+    const onVariant = vi.fn();
+    wrap(<LiveTaskPanel model={panel(null, { onVariant })} />);
+    expect(shown()).toEqual(['Reveal and copy link', 'More actions', 'Cancel']);
+    expect(await inMenu()).toEqual(['Save to library', 'Make a variant for this candidate']);
+    await userEvent.click(screen.getByRole('menuitem', { name: 'Make a variant for this candidate' }));
+    expect(onVariant).toHaveBeenCalledOnce();
     cleanup();
     const variant = { title: 'Fix it', scenario: 'Declines rose.', quote: 'Declines rose', evidence: [] };
     wrap(<LiveTaskPanel model={panel(null, { variant })} />);
-    expect(shown()).toEqual([
-      ['Use this variant', 'Use this variant'],
-      ['Make another', 'Another'],
-      ['Use the original', 'Original'],
-      ['Cancel', 'Cancel'],
-    ]);
+    expect(shown()).toEqual(['Use this variant', 'More actions', 'Cancel']);
+    expect(await inMenu()).toEqual(['Make another', 'Use the original']);
   });
 
-  it('while a variant is drafted the button says so, in its name too', () => {
+  it('while a variant is drafted the card says so in place of the menu', () => {
     wrap(<LiveTaskPanel model={panel(null, { busy: true, drafting: true })} />);
-    expect(shown()[2]).toEqual(['Making a variant…', 'Making a variant…']);
+    expect(shown()).toEqual(['Reveal and copy link', 'Making a variant…', 'Cancel']);
   });
 });
 
@@ -268,8 +268,8 @@ describe('Explain your own code', () => {
     wrap(<LiveTaskPanel model={panel(null, { mode: 'send', preview })} />);
     expect(screen.getByRole('region', { name: 'eval/grader.py · lines 40–42' })).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Send to candidate' })).toBeTruthy();
-    for (const name of ['Save to library', 'Make a variant for this candidate'])
-      expect(screen.queryByRole('button', { name })).toBeNull();
+    // The library and the variant are the menu's only items.
+    expect(screen.queryByRole('button', { name: 'More actions' })).toBeNull();
     expect(screen.queryByRole('textbox', { name: 'Multiple-choice warm-up (optional)' })).toBeNull();
   });
 

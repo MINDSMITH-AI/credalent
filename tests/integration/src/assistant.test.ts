@@ -132,6 +132,7 @@ const assistantWith = (people?: AssistantDeps['candidates']['listPeople']): Assi
     memberName: async (userId) => (userId === ZAID ? 'Zaid Recruiter' : null),
     // Nobody here is in a group, so it is never read.
     redactionNames: unused,
+    cvNames: async () => [],
     now: () => clock,
   });
 let assistant: AssistantContract;
