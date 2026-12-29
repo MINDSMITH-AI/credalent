@@ -55,16 +55,17 @@ const OPS_SECTION_PAGES: Record<
  * The billing screens (AIV-P5-039 onward), in the artboards' "Subscription" group. Linked only while the pilot
  * is off: with it on they are not found (ADR-023 point 1), so the sidebar offers no way to them.
  */
-export const BILLING_SECTIONS = ['billing', 'invoices', 'plans', 'features'] as const;
+export const BILLING_SECTIONS = ['billing', 'invoices', 'plans', 'features', 'countries'] as const;
 export type BillingSection = (typeof BILLING_SECTIONS)[number];
 const BILLING_SECTION_PAGES: Record<
   BillingSection,
-  '/ops/billing' | '/ops/billing/invoices' | '/ops/billing/plans' | '/ops/billing/features'
+  '/ops/billing' | '/ops/billing/invoices' | '/ops/billing/plans' | '/ops/billing/features' | '/ops/billing/countries'
 > = {
   billing: '/ops/billing',
   invoices: '/ops/billing/invoices',
   plans: '/ops/billing/plans',
   features: '/ops/billing/features',
+  countries: '/ops/billing/countries',
 };
 
 export const isBillingSection = (id: string): id is BillingSection => BILLING_SECTIONS.some((b) => b === id);
@@ -79,7 +80,7 @@ export const OPS_PAGES = { home: '/ops', ...OPS_SECTION_PAGES, ...BILLING_SECTIO
 export const OPS_NAV_GROUPS = [
   { id: 'platform', items: ['home', 'business'] },
   { id: 'customers', items: ['workspaces', 'approvals', 'requests'] },
-  { id: 'subscription', items: ['billing', 'invoices', 'plans', 'features'] },
+  { id: 'subscription', items: ['billing', 'invoices', 'plans', 'features', 'countries'] },
   { id: 'messages', items: ['support', 'notifications'] },
   { id: 'trust', items: ['moderation', 'privacy'] },
   { id: 'quality', items: ['master-data', 'quality'] },
@@ -105,6 +106,7 @@ const SECTION_ACTIONS: Record<OpsSection | BillingSection, OperatorAction> = {
   invoices: 'subscription.change',
   plans: 'plans.manage',
   features: 'plans.manage',
+  countries: 'plans.manage',
 };
 
 /** The sections the role may open: the menu shows only these (AIV-P2-199). The server refuses the rest anyway. */

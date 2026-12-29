@@ -90,6 +90,7 @@ const invoice = (period: 'monthly' | 'yearly', plan = team) =>
     [uae],
     '2026-11-29',
     master,
+    'ae',
   ).invoice;
 
 describe('the next invoice with add-ons (AIV-P5-041)', () => {

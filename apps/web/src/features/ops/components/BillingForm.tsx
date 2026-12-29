@@ -1,10 +1,20 @@
 'use client';
 
 import { useTranslations } from '@credalent/i18n/react';
-import { Button, buttonClassName, Card, Field, FormFooter, Input, SuccessBanner, Textarea } from '@credalent/ui';
+import {
+  Button,
+  buttonClassName,
+  Card,
+  Field,
+  FormFooter,
+  Input,
+  Select,
+  SuccessBanner,
+  Textarea,
+} from '@credalent/ui';
 import type { Route } from 'next';
 import Link from 'next/link';
-import { fieldsOf, type BillingField } from '../domain/billingFields.ts';
+import { fieldsOf, inUae, type BillingField } from '../domain/billingFields.ts';
 import type { BillingFormView } from '../domain/invoiceViews.ts';
 import { InvoiceRefusalText } from './InvoiceActions.tsx';
 
@@ -17,7 +27,8 @@ const MAX: Partial<Record<BillingField, number>> = {
 
 /**
  * Finance settings and a customer's billing details (AIV-P5-046). No artboard draws either (the ticket's own deviation):
- * the fields are what AInvoiceNew prints as From, Pay by bank transfer and Bill to. Cancel and Save in the bottom bar,
+ * the fields are what A-InvoiceNew prints as From, Pay by bank transfer and Bill to, and the country that decides the
+ * VAT (AIV-P5-074), from the live countries of the VAT master. Cancel and Save in the bottom bar,
  * as every console form, in place of the ticket's Preview step: what is typed is what is stored.
  */
 export function BillingForm({ view, cancelHref }: { view: BillingFormView; cancelHref: string }) {
@@ -26,6 +37,7 @@ export function BillingForm({ view, cancelHref }: { view: BillingFormView; cance
   const label = t as (key: string) => string;
   const s = useTranslations('ops.invoices.settings');
   const e = useTranslations('ops.invoices.errors');
+  const uae = inUae(values);
   return (
     <form
       className="flex max-w-3xl flex-col gap-4"
@@ -40,8 +52,12 @@ export function BillingForm({ view, cancelHref }: { view: BillingFormView; cance
           {fieldsOf(kind).map((field) => (
             <Field
               key={field}
-              label={label(field)}
-              help={field === 'trn' && label('trnHint')}
+              label={label(field === 'countryKey' ? 'country' : field === 'trn' && !uae ? 'taxNumber' : field)}
+              help={
+                field === 'countryKey'
+                  ? label('countryHint')
+                  : field === 'trn' && label(uae ? 'trnHint' : 'taxNumberHint')
+              }
               error={errors[field] && e(errors[field])}
             >
               {(control) =>
@@ -53,6 +69,18 @@ export function BillingForm({ view, cancelHref }: { view: BillingFormView; cance
                     value={values.address ?? ''}
                     onChange={(event) => view.onChange(field, event.target.value)}
                   />
+                ) : field === 'countryKey' ? (
+                  <Select
+                    {...control}
+                    value={values.countryKey ?? ''}
+                    onChange={(event) => view.onChange(field, event.target.value)}
+                  >
+                    {view.countries.map(({ key, label: name }) => (
+                      <option key={key} value={key}>
+                        {name}
+                      </option>
+                    ))}
+                  </Select>
                 ) : (
                   <Input
                     {...control}

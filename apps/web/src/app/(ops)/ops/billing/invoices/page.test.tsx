@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { InvoiceError } from '@/features/ops/domain/invoices.ts';
 import { documentFixture, INVOICE, WORKSPACE } from '@/features/ops/domain/invoices.fixture.ts';
 import BillingDetailsPage from '../details/[workspaceId]/page.tsx';
 import BillingPage from '../page.tsx';
@@ -83,5 +84,14 @@ describe('the invoice pages (server)', () => {
       { area: 'ops', 'invoice.id': INVOICE },
       { area: 'ops', 'invoice.id': undefined },
     ]);
+  });
+
+  it('a reverse-charge draft has no PDF yet, and the answer says why', async () => {
+    read.mockRejectedValue(new InvoiceError('reverse_charge_wording'));
+    const response = await pdf();
+    expect(response.status).toBe(409);
+    expect(await response.text()).toContain('the tax adviser has not given its wording');
+    read.mockRejectedValue(new Error('db down'));
+    await expect(pdf()).rejects.toThrow('db down');
   });
 });

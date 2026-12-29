@@ -40,6 +40,8 @@ export type WorkspaceSubscriptionStore = {
   /** The feature master, locked for share so a feature's type cannot change while values are checked against it. */
   master(): Promise<Feature[]>;
   vatRules(): Promise<VatTreatment[]>;
+  /** Where the workspace is billed: its billing details' country, the UAE until they name another. */
+  country(): Promise<string>;
   byRequestKey(requestKey: string): Promise<WorkspaceSubscription | null>;
   /** The workspace's subscription, if it has one: a preview never promises a creation that would be refused. */
   byWorkspace(workspaceId: string): Promise<WorkspaceSubscription | null>;
@@ -222,12 +224,14 @@ async function loadTerms(store: WorkspaceSubscriptionStore, workspaceId: string)
 
 /** One renewal's invoice for `terms`: the plan's price, its extra members and the add-ons it still offers. */
 export async function renewalInvoice(
-  store: Pick<WorkspaceSubscriptionStore, 'master' | 'vatRules'>,
+  store: Pick<WorkspaceSubscriptionStore, 'master' | 'vatRules' | 'country'>,
   plan: Plan,
   { members }: Terms,
   period: SubscriptionPeriod,
   addOnKeys: readonly string[],
   on: string,
+  /** An invoice has the VAT of the day it is issued, not of its month's first day (ADR-032). */
+  vatDay = on,
 ) {
   const master = await store.master();
   const offered = addOnKeys.flatMap((key) => {
@@ -236,7 +240,7 @@ export async function renewalInvoice(
       ? [{ key, label: master.find((f) => f.key === key)?.label ?? key, price: value.price }]
       : [];
   });
-  const vat = vatOn(await store.vatRules(), on);
+  const vat = vatOn(await store.vatRules(), await store.country(), vatDay);
   return { vat, invoice: invoiceFor(plan, { members, period }, offered, vat, on), master };
 }
 
@@ -259,7 +263,14 @@ export function subscriptionUseCases({
     if (!(await workspaceExists(fields.workspaceId))) throw new SubscriptionError('workspace_not_found');
     const plan = await store.plan(fields.planId);
     if (!plan) throw new SubscriptionError('plan_not_found');
-    return checkWorkspaceSubscription(fields, plan, await store.vatRules(), day(now()), await store.master());
+    return checkWorkspaceSubscription(
+      fields,
+      plan,
+      await store.vatRules(),
+      day(now()),
+      await store.master(),
+      await store.country(),
+    );
   }
 
   /** Everything a change needs: the one place its amounts and its day are made, for the preview and the confirm. */
@@ -320,7 +331,8 @@ export function subscriptionUseCases({
       endedAddOns,
       basedOn: changes.length,
     };
-    return { subscription, onDay, target, preview, vat: vatOn(await store.vatRules(), effectiveOn), after };
+    const vat = vatOn(await store.vatRules(), await store.country(), effectiveOn);
+    return { subscription, onDay, target, preview, vat, after };
   }
 
   /**
@@ -346,8 +358,7 @@ export function subscriptionUseCases({
     const change = await changeOf(store, fields, seats);
     // A change since the preview would apply something other than what was shown.
     if (change.preview.basedOn !== basedOn) throw new SubscriptionError('changed');
-    if (change.vat.rateBp === null) throw new SubscriptionError('vat_missing');
-    return { ...change, vat: { ...change.vat, rateBp: change.vat.rateBp } };
+    return { ...change, vat: { ...change.vat, rateBp: change.vat.rateBp ?? 0 } };
   }
 
   /**

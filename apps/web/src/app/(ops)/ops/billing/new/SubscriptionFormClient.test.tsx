@@ -81,6 +81,8 @@ beforeEach(() => {
       extra: { count: 2, amount: aed(24_000) },
       addOns: [{ key: 'interviews.live', label: 'Live interview assistant', amount: aed(30_000) }],
       net: aed(199_000),
+      country: 'United Arab Emirates',
+      vatTreatment: 'standard',
       vatRateBp: 500,
       vat: aed(9_950),
       total: aed(208_950),
@@ -211,6 +213,8 @@ describe('What they get (AIV-P5-041)', () => {
         extra: null,
         addOns: [],
         net: aed(100_000),
+        country: 'United Arab Emirates',
+        vatTreatment: 'standard',
         vatRateBp: 500,
         vat: aed(5_000),
         total: aed(105_000),
@@ -225,6 +229,61 @@ describe('What they get (AIV-P5-041)', () => {
     expect(
       screen.getByText('Team AED 1,050 = AED 1,050 a month including VAT, plus any evidence checks above the quota'),
     ).toBeTruthy();
+  });
+
+  it('says a rate with a fraction as it is: 7.5% is never 8%', async () => {
+    previewSubscription.mockResolvedValue({
+      ok: true,
+      value: {
+        planName: 'Team',
+        members: 10,
+        period: 'monthly',
+        base: aed(100_000),
+        extra: null,
+        addOns: [],
+        net: aed(100_000),
+        country: 'Qatar',
+        vatTreatment: 'standard',
+        vatRateBp: 750,
+        vat: aed(7_500),
+        total: aed(107_500),
+        dueOn: '2026-12-31',
+      },
+    });
+    const user = await chooseWorkspace();
+    await user.type(screen.getByLabelText('Reason (required, kept in the audit log)'), 'Pilot agreement');
+    await user.click(preview());
+    expect(screen.getByText('VAT at 7.5%')).toBeTruthy();
+  });
+
+  // AIV-P5-074: the server reads the VAT from the workspace's billing country.
+  it('a customer in a reverse-charge country pays no VAT, and the preview says the wording is not there yet', async () => {
+    previewSubscription.mockResolvedValue({
+      ok: true,
+      value: {
+        planName: 'Team',
+        members: 10,
+        period: 'monthly',
+        base: aed(145_000),
+        extra: null,
+        addOns: [],
+        net: aed(145_000),
+        country: 'Singapore',
+        vatTreatment: 'reverse_charge',
+        vatRateBp: 0,
+        vat: aed(0),
+        total: aed(145_000),
+        dueOn: '2026-12-31',
+      },
+    });
+    const user = await chooseWorkspace();
+    await user.type(screen.getByLabelText('Reason (required, kept in the audit log)'), 'Pilot agreement');
+    await user.click(preview());
+    const bill = within(screen.getByLabelText('First invoice'));
+    expect(bill.getByText('Singapore')).toBeTruthy();
+    expect(bill.getByText('Reverse charge')).toBeTruthy();
+    expect(bill.getByText('VAT, reverse charge')).toBeTruthy();
+    expect(screen.getByText('Reverse charge wording goes here. The tax adviser has not answered yet.')).toBeTruthy();
   });
 });
 

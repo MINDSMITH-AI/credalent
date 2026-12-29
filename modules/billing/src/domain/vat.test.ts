@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { checkRule, latestOf, treatmentOn, VatError, type VatRule } from './vat.ts';
+import { checkRule, countriesOn, countryNames, latestOf, treatmentOn, VatError, type VatRule } from './vat.ts';
 
 const TODAY = '2026-12-11';
 const ae: VatRule = {
@@ -29,6 +29,8 @@ describe('checkRule (AIV-P5-074)', () => {
   it.each([
     ['key "uae"', { countryKey: 'uae' }, 'key_invalid'],
     ['key "AE"', { countryKey: 'AE' }, 'key_invalid'],
+    ['key "xx", a code no country has', { countryKey: 'xx' }, 'key_invalid'],
+    ['key "uk", which is "gb"', { countryKey: 'uk' }, 'key_invalid'],
     ['rate 10001', { rateBp: 10_001 }, 'rate_invalid'],
     ['rate -1', { rateBp: -1 }, 'rate_invalid'],
     ['rate 4.5', { rateBp: 4.5 }, 'rate_invalid'],
@@ -74,4 +76,45 @@ describe('treatmentOn', () => {
     expect(treatmentOn(scheduled, 'ae', '2027-06-01')?.retired).toBe(true);
     expect(treatmentOn(scheduled, 'ae', '2026-12-10')?.retired).toBe(false);
   });
+});
+
+const rule = (over: Partial<VatRule>, version: number) => ({ ...ae, ...over, version, versionId: String(version) });
+describe('countriesOn', () => {
+  const seen = (rules: ReturnType<typeof rule>[]) =>
+    countriesOn(rules, TODAY).map((r) => [r.label, r.status, r.rateBp, r.effectiveFrom, r.version]);
+  const uae = rule({ effectiveFrom: '2018-01-01' }, 1);
+
+  it('lists by name what applies today, then each start to come, as the newest version of that day', () => {
+    expect(
+      seen([
+        uae,
+        rule({ rateBp: 700, effectiveFrom: '2027-06-01' }, 2),
+        rule({ rateBp: 600, effectiveFrom: '2027-01-01' }, 3),
+        rule({ rateBp: 650, effectiveFrom: '2027-01-01' }, 4),
+        rule({ countryKey: 'sg', label: 'Singapore', effectiveFrom: '2027-02-01' }, 5),
+      ]),
+    ).toEqual([
+      ['Singapore', 'scheduled', 500, '2027-02-01', 5],
+      ['United Arab Emirates', 'active', 500, '2018-01-01', 1],
+      ['United Arab Emirates', 'scheduled', 650, '2027-01-01', 4],
+      ['United Arab Emirates', 'scheduled', 700, '2027-06-01', 2],
+    ]);
+  });
+
+  it('a retired country is one line with the rule it had, started or not, and drops what was scheduled', () => {
+    const later = rule({ rateBp: 600, effectiveFrom: '2027-01-01' }, 2);
+    const off = { effectiveFrom: TODAY, retired: true };
+    expect(seen([uae, later, rule({ ...off, rateBp: 600 }, 3)])).toEqual([
+      ['United Arab Emirates', 'retired', 500, '2018-01-01', 3],
+    ]);
+    expect(seen([later, rule(off, 3)])).toEqual([['United Arab Emirates', 'retired', 600, '2027-01-01', 3]]);
+  });
+});
+
+it('names every country an operator can add', () => {
+  const names = countryNames();
+  expect(Object.keys(names)).toHaveLength(249);
+  expect(names).toMatchObject({ ae: 'United Arab Emirates', sg: 'Singapore', gb: 'United Kingdom' });
+  // A name that is only its code: the runtime does not know the country.
+  expect(Object.entries(names).filter(([key, name]) => name.toLowerCase() === key)).toEqual([]);
 });

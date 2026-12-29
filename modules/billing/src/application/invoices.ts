@@ -34,7 +34,7 @@ import {
 } from '../domain/invoice.ts';
 import { gulfDay } from '../domain/sales.ts';
 import { SubscriptionError } from '../domain/subscriptionError.ts';
-import { isIsoDay } from '../domain/vat.ts';
+import { isIsoDay, latestOf, treatmentOn, type VatTreatmentKind } from '../domain/vat.ts';
 import { addDays, checkReason, vatOn } from '../domain/workspaceSubscription.ts';
 import { renewalInvoice, type WorkspaceSubscriptionStore } from './subscriptions.ts';
 import type { UsageStore } from './usage.ts';
@@ -56,6 +56,8 @@ export type InvoiceRow = Totals & {
   /** How much of an invoice its credit notes took back. */
   credited: 'none' | 'part' | 'whole';
   creditedMinor: number;
+  /** The treatment of the VAT version it was made or issued under, which never changes; the rate is 0 for reverse charge. */
+  vatTreatment: VatTreatmentKind;
 };
 /** Everything an invoice prints and its page shows. */
 export type InvoiceDocument = InvoiceRow & {
@@ -134,7 +136,10 @@ export type InvoiceStore = {
   workspaceId: string;
   /** Held until commit, so two actions on one customer's invoices run one after the other. */
   lock(): Promise<void>;
-  subscriptions: Pick<WorkspaceSubscriptionStore, 'byWorkspace' | 'extras' | 'plan' | 'master' | 'vatRules'>;
+  subscriptions: Pick<
+    WorkspaceSubscriptionStore,
+    'byWorkspace' | 'extras' | 'plan' | 'master' | 'vatRules' | 'country'
+  >;
   usage: Pick<UsageStore, 'find'>;
   settings(): Promise<FinanceSettings | null>;
   saveSettings(settings: FinanceSettings, at: Date): Promise<void>;
@@ -252,13 +257,14 @@ async function draftMonth(
   const held = await subscriptions.extras(workspaceId, period.startsOn);
   const plan = held && (await subscriptions.plan(held.planId));
   if (!held || !plan) throw new SubscriptionError('plan_not_found');
-  const { invoice: priced } = await renewalInvoice(
+  const { invoice: priced, vat } = await renewalInvoice(
     subscriptions,
     plan,
     { planId: plan.id, members: held.members },
     subscription.period,
     held.addOns,
     period.startsOn,
+    gulfDay(now()),
   );
   const metered = period.usageMonth && (await store.usage.find(workspaceId, 'evidence.checks', period.usageMonth));
   const lines = subscriptionLines(
@@ -270,7 +276,6 @@ async function draftMonth(
     metered ? { units: metered.overageUnits, amount: metered.overage } : null,
   );
   if (lines.length === 0) return null;
-  const vat = vatOn(await subscriptions.vatRules(), gulfDay(now()));
   const rateBp = vat.rateBp ?? 0;
   const id = newId();
   const totals = totalsOf(lines, rateBp);
@@ -320,6 +325,7 @@ export function invoiceUseCases({ inWorkspace, render, queueEmail, cancelEmail, 
     // Nothing is left to pay on an invoice taken back in full, so it is never late.
     overdueDays: takenBack(stored) ? 0 : daysOverdue(stored, today()),
     creditedMinor: creditedTotal(stored),
+    vatTreatment: stored.vatTreatment,
     credited: stored.notes.length === 0 ? 'none' : takenBack(stored) ? 'whole' : 'part',
   });
 
@@ -372,6 +378,10 @@ export function invoiceUseCases({ inWorkspace, render, queueEmail, cancelEmail, 
       await inWorkspace(input.workspaceId, async (store) => {
         // Never between a send's check of the details and its email.
         await store.lock();
+        const country = latestOf(await store.subscriptions.vatRules(), details.countryKey);
+        // A customer whose country was retired since keeps it, so its contact can still be corrected.
+        if ((!country || country.retired) && (await store.details())?.countryKey !== details.countryKey)
+          throw new InvoiceError('country_unknown');
         await store.saveDetails(details, now());
         await store.recordPlatform({
           actorId: input.operatorId,
@@ -394,7 +404,7 @@ export function invoiceUseCases({ inWorkspace, render, queueEmail, cancelEmail, 
         if (month?.status === 'draft') return month.id;
         const open = await store.openManualDraft();
         if (open) return open;
-        const vat = vatOn(await store.subscriptions.vatRules(), today());
+        const vat = vatOn(await store.subscriptions.vatRules(), await store.subscriptions.country(), today());
         const id = newId();
         const first = `${today().slice(0, 7)}-01`;
         const totals = { subtotalMinor: 0, vatMinor: 0, totalMinor: 0 };
@@ -466,11 +476,11 @@ export function invoiceUseCases({ inWorkspace, render, queueEmail, cancelEmail, 
         const buyer = await store.details();
         if (!buyer) throw new InvoiceError('details_missing');
         const issuedOn = today();
-        const vat = vatOn(await store.subscriptions.vatRules(), issuedOn);
+        const vat = vatOn(await store.subscriptions.vatRules(), buyer.countryKey, issuedOn);
         const rateBp = vat.rateBp ?? 0;
-        // The rate moved since the draft: the total is not the one that was confirmed.
+        // The VAT moved since the draft: this is not the invoice that was confirmed. A rate of 0% has a reverse charge's total.
         const totals = totalsOf(stored.lines, rateBp);
-        if (totals.totalMinor !== stored.totalMinor) {
+        if (totals.totalMinor !== stored.totalMinor || vat.treatment !== stored.vatTreatment) {
           await store.update(stored.id, { vat: { versionId: vat.versionId, rateBp }, totals }, now());
           await record(store, input.operatorId, 'invoice.saved', stored.id, {
             before: valuesOf(stored, input.workspaceId),
@@ -478,6 +488,9 @@ export function invoiceUseCases({ inWorkspace, render, queueEmail, cancelEmail, 
           });
           return 'rate_changed' as const;
         }
+        // SAFETY: what a reverse-charge invoice must say waits for the tax adviser (AIV-P5-036, #1363), so none is issued.
+        // Remove this together with the placeholder in invoicePaper.ts, once the wording is there.
+        if (vat.treatment === 'reverse_charge') throw new InvoiceError('reverse_charge_wording');
         const series = seriesOf('invoice', issuedOn);
         const number = stored.number ?? numberIn(series, await store.nextNumber(series));
         const sent: StoredInvoice = {
@@ -486,6 +499,7 @@ export function invoiceUseCases({ inWorkspace, render, queueEmail, cancelEmail, 
           status: 'sent',
           issuedOn,
           dueOn: dueOn(issuedOn, stored.termsDays),
+          vatTreatment: vat.treatment,
           vatRateBp: rateBp,
           issuedAs: { seller, buyer },
           sentAt: now(),
@@ -680,6 +694,14 @@ export function invoiceUseCases({ inWorkspace, render, queueEmail, cancelEmail, 
       inWorkspace(workspaceId, async (store) => {
         const stored = await store.find(id);
         if (!stored) return null;
+        // SAFETY: a file titled "Tax invoice", with our bank details, leaves here only with its legal wording (#1363).
+        // The customer may have moved to such a country since the draft was made.
+        if (stored.status === 'draft') {
+          const { subscriptions } = store;
+          const rule = treatmentOn(await subscriptions.vatRules(), await subscriptions.country(), today());
+          if ([stored.vatTreatment, rule?.treatment].includes('reverse_charge'))
+            throw new InvoiceError('reverse_charge_wording');
+        }
         const bytes = (await store.pdf(id)) ?? (await render(await documentOf(store, stored)));
         return { bytes, number: stored.number };
       }),

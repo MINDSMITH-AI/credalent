@@ -12,23 +12,37 @@ import {
 } from './invoices.ts';
 
 export type BillingField = (typeof SETTINGS_FIELDS)[number] | (typeof DETAILS_FIELDS)[number];
-export type FieldError = 'required' | 'trn' | 'iban' | 'email' | 'letters' | 'tooLong' | 'reason';
+export type FieldError = 'required' | 'country' | 'trn' | 'iban' | 'email' | 'letters' | 'tooLong' | 'reason';
 export type FieldErrors = { [F in BillingField | 'reason']?: FieldError | undefined };
 export type BillingForm =
   | { kind: 'settings'; stored: FinanceSettings | null }
-  | { kind: 'details'; workspaceId: string; stored: BillingDetails | null };
+  | {
+      kind: 'details';
+      workspaceId: string;
+      stored: BillingDetails | null;
+      /** Where a customer can be billed: the live countries of the VAT master, and its own even once retired. */
+      countries: { key: string; label: string }[];
+    };
 export type BillingValues = Partial<Record<BillingField, string>>;
 
 export const fieldsOf = (kind: BillingForm['kind']): readonly BillingField[] =>
   kind === 'settings' ? SETTINGS_FIELDS : DETAILS_FIELDS;
-export const valuesOf = ({ kind, stored }: BillingForm): BillingValues =>
+// A customer with no details yet is billed as in the UAE, so the form starts there.
+export const valuesOf = ({ kind, stored }: Pick<BillingForm, 'kind' | 'stored'>): BillingValues =>
   Object.fromEntries(
-    fieldsOf(kind).map((field) => [field, (stored as Record<string, string | null> | null)?.[field] ?? '']),
+    fieldsOf(kind).map((field) => [
+      field,
+      (stored as Record<string, string | null> | null)?.[field] ?? (field === 'countryKey' ? 'ae' : ''),
+    ]),
   );
 
-const errorOf = (field: BillingField, text: string): FieldError => {
+/** Only a UAE tax number has a fixed form; the finance settings have no country, because Credalent's own is the UAE. */
+export const inUae = ({ countryKey }: BillingValues) => countryKey === undefined || countryKey === 'ae';
+
+const errorOf = (field: BillingField, text: string, uae: boolean): FieldError => {
   if (text.trim() === '') return 'required';
-  if (field === 'trn' || field === 'iban') return field;
+  if (field === 'countryKey') return 'country';
+  if (field === 'iban' || (field === 'trn' && uae)) return field;
   if (field === 'billingEmail' || field === 'contactEmail') return 'email';
   return PRINTABLE.test(printed(text)) ? 'tooLong' : 'letters';
 };
@@ -46,7 +60,7 @@ export function checkBilling(kind: BillingForm['kind'], values: BillingValues, r
   const errors: FieldErrors = reasonReady(reason) ? {} : { reason: 'reason' };
   for (const issue of parsed.error?.issues ?? []) {
     const field = issue.path[0] as BillingField;
-    errors[field] ??= errorOf(field, values[field] ?? '');
+    errors[field] ??= errorOf(field, values[field] ?? '', inUae(values));
   }
   if (!parsed.success || Object.keys(errors).length > 0) return { ok: false, errors };
   return kind === 'settings'

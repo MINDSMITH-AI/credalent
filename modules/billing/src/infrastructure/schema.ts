@@ -53,6 +53,7 @@ import {
   MAX_MEMBERS,
   PAYMENT_METHODS,
   SUBSCRIPTION_PERIODS,
+  VAT_COUNTRY,
   type PaymentMethod,
   type SubscriptionPeriod,
 } from '../domain/workspaceSubscription.ts';
@@ -573,13 +574,17 @@ export const billingDetails = billing
       workspaceId: uuid('workspace_id').primaryKey(),
       legalName: text('legal_name').notNull(),
       address: text('address').notNull(),
+      /** Which rule of the countries and VAT master its invoices follow (AIV-P5-074). */
+      countryKey: text('country_key').notNull().default(VAT_COUNTRY),
       trn: text('trn'),
       contactName: text('contact_name').notNull(),
       contactEmail: text('contact_email').notNull(),
       updatedAt: timestamp('updated_at', { withTimezone: true }).notNull(),
     },
     (t) => [
-      check('billing_details_trn_check', sql`${t.trn} ~ '^[0-9]{15}$'`),
+      check('billing_details_country_check', sql`${t.countryKey} ~ '^[a-z]{2}$'`),
+      // Another country's tax number has its own shape.
+      check('billing_details_trn_check', sql`${t.countryKey} <> 'ae' or ${t.trn} ~ '^[0-9]{15}$'`),
       tenantPolicy('billing_details_tenant_isolation', t.workspaceId),
     ],
   )

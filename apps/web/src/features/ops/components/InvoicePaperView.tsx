@@ -1,8 +1,9 @@
 import { Logo } from '@credalent/ui';
 import type { InvoicePaper } from '../domain/invoicePaper.ts';
+import { ReverseChargePlaceholder } from './ReverseChargePlaceholder.tsx';
 
 /**
- * "PDF preview, A4" (AInvoiceNew): the same words the PDF prints (domain/invoicePaper.ts). It is paper, so it keeps the
+ * "PDF preview, A4" (A-InvoiceNew, A-InvoiceRC): the same words the PDF prints (domain/invoicePaper.ts). It is paper, so it keeps the
  * light theme's colours in the dark theme too (`data-theme="light"`). A draft says so above its number; the PDF's mark
  * across the page would be too faint to read here.
  */
@@ -79,6 +80,7 @@ export function InvoicePaperView({ paper, brand, label }: { paper: InvoicePaper;
           </div>
         ))}
       </dl>
+      {paper.placeholder && <ReverseChargePlaceholder {...paper.placeholder} />}
       {paper.pay && (
         <div className="flex flex-col wrap-anywhere">
           <b>{paper.pay.heading}</b>
