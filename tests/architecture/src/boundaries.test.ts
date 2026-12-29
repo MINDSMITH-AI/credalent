@@ -155,12 +155,14 @@ describe('architecture boundaries (ADR-002, AGENTS.md 1.8 and 9)', () => {
   // SAFETY: mutation check: dropped setPaused|takeBackInvitation, then handOver|heldBy, from OPERATOR_ONLY_CALL -> this test failed (team-a, then team-b missing)
   // SAFETY: mutation check: dropped listPeople from OPERATOR_ONLY_CALL -> this test failed (team-c missing)
   // SAFETY: mutation check: dropped replaceOwner|ownerChangeFacts|givePlaces|previewPlaces|checkPlaces from OPERATOR_ONLY_CALL -> this test failed (team-d missing)
+  // SAFETY: mutation check: dropped addCountry|addRate|retireCountry from OPERATOR_ONLY_CALL -> this test failed (countries/services/c.ts missing)
   it('a call to changeStatus, pausePublicListings, setApprovalRequired or a catalogue draft write outside server/operator.ts is reported', () => {
     expect(
       findViolations(fixture('operator-writes'))
         .filter((v) => v.rule === 'operator-only-writes')
         .map((v) => v.file),
     ).toEqual([
+      'apps/web/src/features/countries/services/c.ts',
       'apps/web/src/features/features/services/f.ts',
       'apps/web/src/features/job-new/services/hint.ts',
       'apps/web/src/features/job-new/services/z.ts',

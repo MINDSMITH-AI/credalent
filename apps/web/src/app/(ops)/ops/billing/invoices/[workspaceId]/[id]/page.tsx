@@ -71,7 +71,7 @@ export default async function InvoicePage({
               filled
               workspaceId={invoice.workspaceId}
               details={customer.details}
-              vatRateBp={invoice.vatRateBp}
+              vat={customer.vat}
             />
           )
         }

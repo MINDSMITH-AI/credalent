@@ -23,6 +23,7 @@ export function useBillingFormController(form: BillingForm): BillingFormView {
   const [saving, run] = usePending();
   return {
     kind: form.kind,
+    countries: form.kind === 'details' ? form.countries : [],
     values,
     reason,
     errors,
@@ -60,7 +61,7 @@ export function useBillingFormController(form: BillingForm): BillingFormView {
           valuesOf(
             checked.kind === 'settings'
               ? { kind: 'settings', stored: checked.settings }
-              : { kind: 'details', workspaceId: '', stored: checked.details },
+              : { kind: 'details', stored: checked.details },
           ),
         );
         setReason('');

@@ -50,6 +50,8 @@ const invoice: FirstInvoice = {
   extra: null,
   addOns: [],
   net: aed(145_000),
+  country: 'United Arab Emirates',
+  vatTreatment: 'standard',
   vatRateBp: 500,
   vat: aed(7_250),
   total: aed(152_250),

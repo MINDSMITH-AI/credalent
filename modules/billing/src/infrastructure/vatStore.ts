@@ -26,6 +26,9 @@ export function vatStore(tx: Tx, audit: Pick<AuditContract, 'recordPlatform'>): 
           currency: vatRule.currency,
           effectiveFrom: vatRule.effectiveFrom,
           retired: vatRule.retired,
+          publishedBy: vatVersion.publishedBy,
+          publishedAt: vatVersion.publishedAt,
+          reason: vatVersion.reason,
         })
         .from(vatRule)
         .innerJoin(vatVersion, eq(vatVersion.version, vatRule.version));
