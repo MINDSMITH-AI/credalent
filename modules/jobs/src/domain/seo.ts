@@ -80,7 +80,9 @@ export function ageLimitIn(text: string): number | null {
 }
 
 /** Every public word of the listing the rules read. */
-export const publicWords = (job: PublicJob): string =>
+export type PublicWords = Pick<PublicJob, 'title' | 'descriptor' | 'description' | 'competencies'>;
+
+export const publicWords = (job: PublicWords): string =>
   [
     job.title,
     job.descriptor,

@@ -392,14 +392,25 @@ export type WorkspaceRejectedData = z.infer<typeof workspaceRejectedData>;
 /**
  * An operator's moderation decision on the owner's job listing (AIV-P5-026, #530): "Ask for a fix" (it stays published)
  * or "Remove" (unpublished), with the job's title, the operator's message and the reason, as the console requires them
- * (moderationDecisionSchema in modules/jobs). Credalent's own: the operator is not a member of the workspace.
+ * (moderationDecisionSchema in modules/jobs), or the operator's answer to the owner's appeal of it. Credalent's own: the operator is not a member of the workspace.
  */
-export const listingModeratedData = z.strictObject({
-  decision: z.enum(['fix_asked', 'removed']),
-  jobTitle: z.string().min(1),
-  message: z.string().trim().min(1).max(1000),
-  reason: z.string().trim().min(1).max(500),
-});
+export const listingModeratedData = z.discriminatedUnion('decision', [
+  z.strictObject({
+    decision: z.enum(['fix_asked', 'removed']),
+    jobTitle: z.string().min(1),
+    message: z.string().trim().min(1).max(1000),
+    reason: z.string().trim().min(1).max(500),
+    /** "Appeal this decision" (AIV-P5-062), behind the owner's sign-in. Absent from an email queued before it existed. */
+    link: appLink.optional(),
+  }),
+  // The answer to the owner's appeal, with whether the job is on the candidate site now.
+  z.strictObject({
+    decision: z.enum(['appeal_accepted', 'appeal_kept']),
+    jobTitle: z.string().min(1),
+    reason: z.string().trim().min(1).max(500),
+    published: z.boolean(),
+  }),
+]);
 export type ListingModeratedData = z.infer<typeof listingModeratedData>;
 
 /**

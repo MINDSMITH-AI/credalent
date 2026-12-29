@@ -60,6 +60,8 @@ import type {
   FlaggedListing,
   JobCounts,
   ListingFlag,
+  AppealDecisionInput,
+  ListingAppeal,
   ListingModeration,
   ModerationDecisionInput,
 } from '@credalent/jobs';
@@ -120,6 +122,7 @@ import {
   createAiBudgetConsole,
   createCompanyPeople,
   createWorkspaceDirectory,
+  clientsAsSystem,
   supportClientsAsSystem,
   supportInvitationsAsSystem,
   supportMembersAsSystem,
@@ -167,6 +170,7 @@ import {
   type ComposeInput,
   type RuleKey,
   statusOf,
+  type TemplateData,
 } from '@credalent/notifications';
 import {
   createMessageConsole,
@@ -1139,7 +1143,7 @@ export async function workspaceSubscriptions(): Promise<{ workspaceId: string; s
 
 let moderation: ListingModeration | undefined;
 // Moderation of job listings (AIV-P5-026, #530): only this file calls its decision (operator-only-writes).
-const listingModeration = () => (moderation ??= createListingModeration(getDb(), getAudit()));
+const listingModeration = () => (moderation ??= createListingModeration(getDb(), getAudit(), clock, clientsAsSystem));
 
 /** Whether a moderation decision emails the owner here (OUTBOUND); off, the operator tells them. Checks the policy too. */
 export async function moderationEmailsOn(): Promise<boolean> {
@@ -1186,31 +1190,105 @@ export async function decideListing(
   );
 }
 
+/** An appeal in the moderation queue, with its workspace, and whether this operator must leave it to another one. */
+export type QueuedAppeal = ListingAppeal & { workspaceId: string; workspaceName: string; leaveToAnother: boolean };
+
+/** Whether nobody else on the team may moderate, so this operator decides the appeals of their own decisions too. */
+const onlyModerator = async ({ email }: PlatformOperator) =>
+  (await getOperatorTeam().emailsWhoMay('listings.moderate')).every((each) => each === email);
+
+/**
+ * Every workspace's appeals no person has decided, oldest first (AIV-P5-062), read as `moderationQueue` reads listings:
+ * the job's own words and the owner's explanation, never who wrote it. Checks the policy itself too.
+ */
+export async function moderationAppeals(): Promise<QueuedAppeal[]> {
+  const operator = await platformOperator('listings.moderate');
+  const [alone, workspaces] = await Promise.all([onlyModerator(operator), allWorkspaces()]);
+  const lists = await Promise.all(
+    workspaces.map(async ({ id, name }) =>
+      (await listingModeration().listAppeals(id)).map((appeal) => ({
+        ...appeal,
+        workspaceId: id,
+        workspaceName: name,
+        leaveToAnother: appeal.decidedBy === operator.userId && !alone,
+      })),
+    ),
+  );
+  return lists.flat().toSorted((a, b) => a.appealedAt.getTime() - b.appealedAt.getTime());
+}
+
+/**
+ * The signed-in operator's decision on an appeal (AIV-P5-062), with the email to whoever appealed and both audit entries
+ * in the same transaction. Checks the policy itself too. Throws `JobError` (`appeal_own`, `not_in_queue`).
+ */
+export async function decideListingAppeal(
+  input: { workspaceId: string; jobId: string; decisionId: string; shown: ListingFlag[] } & AppealDecisionInput,
+): Promise<void> {
+  const operator = await platformOperator('listings.moderate');
+  const [onlyOperator, appeals] = await Promise.all([
+    onlyModerator(operator),
+    listingModeration().listAppeals(input.workspaceId),
+  ]);
+  const appeal = appeals.find((a) => a.decisionId === input.decisionId);
+  const send = appeal && (await listingEmail({ ...input, userId: appeal.appealedBy }, operator));
+  await listingModeration().decideAppeal(
+    { ...input, operatorId: operator.userId, onlyOperator },
+    send &&
+      ((tx, { published }) =>
+        send(tx, {
+          decision: input.outcome === 'accepted' ? 'appeal_accepted' : 'appeal_kept',
+          jobTitle: appeal.title,
+          reason: input.reason,
+          published,
+        })),
+  );
+}
+
 /**
  * "A Credalent operator asked for a change to your job listing" or "... took your job listing off the candidate site" to
- * the job's creator, with the message and the reason, queued in the decision's transaction. Undefined where sending is
- * off (the pilot: the operator tells the owner by hand), or when the listing left the queue (the decision then refuses)
- * or its creator is gone. Read before the transaction, which holds a connection.
+ * the job's creator, with the message, the reason and the link to appeal, queued in the decision's transaction. Undefined
+ * where nothing is sent, or when the listing left the queue (the decision then refuses).
  */
 async function moderationEmail(
   input: { workspaceId: string; jobId: string } & Exclude<ModerationDecisionInput, { decision: 'no_problem' }>,
   operator: PlatformOperator,
-): Promise<((tx: Tx) => Promise<void>) | undefined> {
+): Promise<((tx: Tx, decisionId: string) => Promise<void>) | undefined> {
+  if (!getNotifications()) return undefined;
+  const listing = (await listingModeration().listFlagged(input.workspaceId)).find((l) => l.jobId === input.jobId);
+  const send = listing && (await listingEmail({ ...input, userId: listing.ownerUserId }, operator));
+  if (!send) return undefined;
+  const { decision, message, reason, jobId } = input;
+  const origin = env().AUTH_URL;
+  return (tx, decisionId) =>
+    send(tx, {
+      decision,
+      jobTitle: listing.title,
+      message,
+      reason,
+      ...(origin && { link: `${origin}/app/jobs/${jobId}/appeal/${decisionId}` }),
+    });
+}
+
+/**
+ * Queues a `listing-moderated` email from the operator to a member. Undefined where sending is off (the pilot: the
+ * operator tells them by hand) or the person is gone. Read before the transaction, which holds a connection.
+ */
+async function listingEmail(
+  { workspaceId, jobId, userId }: { workspaceId: string; jobId: string; userId: string },
+  operator: PlatformOperator,
+) {
   const email = getNotifications();
   if (!email) return undefined;
-  const [listing, summary] = await Promise.all([
-    listingModeration()
-      .listFlagged(input.workspaceId)
-      .then((all) => all.find((l) => l.jobId === input.jobId)),
-    opsReads().workspaces.getSummary(input.workspaceId),
+  const [summary, member] = await Promise.all([
+    opsReads().workspaces.getSummary(workspaceId),
+    getIdentity().getUser(userId),
   ]);
-  if (!listing || !summary) return undefined;
-  const owner = await getIdentity().getUser(listing.ownerUserId);
-  if (!owner) {
+  if (!summary) return undefined;
+  if (!member) {
     // The opaque ids only, so the operator can tell the owner by hand (AGENTS.md 1.2).
     // shortcut: the decision still goes through and the card says the owner was emailed; a job's creator is an identity
     // user that is never deleted today, so this does not happen. Refuse the decision here once identity users can be.
-    log.warn({ area: 'ops', 'workspace.id': input.workspaceId, 'job.id': input.jobId }, 'moderation email not queued');
+    log.warn({ area: 'ops', 'workspace.id': workspaceId, 'job.id': jobId }, 'moderation email not queued');
     return undefined;
   }
   const sender = {
@@ -1219,17 +1297,10 @@ async function moderationEmail(
     email: operator.email,
     workspace: summary.name,
   };
-  const { decision, message, reason } = input;
-  return async (tx) => {
+  return async (tx: Tx, data: TemplateData['listing-moderated']) => {
     await email.notifications.queueEmail(
-      { tx, workspaceId: input.workspaceId },
-      {
-        to: owner.email,
-        causedBy: input.jobId,
-        sender,
-        template: 'listing-moderated',
-        data: { decision, jobTitle: listing.title, message, reason },
-      },
+      { tx, workspaceId },
+      { to: member.email, causedBy: jobId, sender, template: 'listing-moderated', data },
     );
   };
 }

@@ -7,10 +7,13 @@ import { useState } from 'react';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import {
   decisionErrors,
+  type AppealDecisionView,
+  type AppealItem,
   type ListingDecisionView,
   type ModerationFilter,
   type QueueItem,
 } from '../domain/moderation.ts';
+import { AppealDecision } from './AppealDecision.tsx';
 import { ListingDecision } from './ListingDecision.tsx';
 import { ModerationQueue } from './ModerationQueue.tsx';
 
@@ -142,49 +145,133 @@ describe('Scenario: Reason required', () => {
   });
 });
 
-function Queue() {
+const appeal: AppealItem = {
+  ...warehouse,
+  decisionId: '0190d4a2-0000-7000-8000-0000000005f1',
+  flags: [],
+  decision: 'removed',
+  reason: 'States an age limit of 30',
+  explanation: 'The age limit was removed on 20 Nov',
+  decidedOn: '18 Nov 2026',
+  appealedOn: '21 Nov 2026',
+  leaveToAnother: false,
+};
+
+function Queue({ items = [warehouse], appeals = [appeal] }: { items?: QueueItem[]; appeals?: AppealItem[] }) {
   const [filter, setFilter] = useState<ModerationFilter>('all');
   return (
     <ModerationQueue
-      items={[warehouse]}
+      items={items}
+      appeals={appeals}
       filter={filter}
       onFilterChange={setFilter}
       done={false}
-      renderItem={(item) => <p>{item.title}</p>}
+      renderItem={(item) => <p>listing: {item.title}</p>}
+      renderAppeal={(item) => <p>appeal: {item.title}</p>}
     />
   );
 }
+const tabs = () => screen.getAllByRole('radio').map((radio) => radio.closest('label')?.textContent);
 
-describe('Scenario: Job listings work before portfolio addresses exist', () => {
-  it('counts job listings, and "Portfolio addresses" and "Reports" read "Not yet available", not 0', async () => {
+describe('The queue lists listings and appeals, and nothing about portfolios (dropped, 28 Dec 2026)', () => {
+  it('counts each, and each tab shows its own', async () => {
     render(
       <IntlProvider {...intl}>
         <Queue />
       </IntlProvider>,
     );
-    const tabs = screen.getAllByRole('radio').map((radio) => radio.closest('label')?.textContent);
-    expect(tabs).toEqual([
-      'All 1',
-      'Job listings 1',
-      'Portfolio addresses Not yet available',
-      'Reports Not yet available',
-    ]);
-    expect(screen.getByText('Warehouse Supervisor')).toBeTruthy();
+    expect(tabs()).toEqual(['All 2', 'Job listings 1', 'Appeals 1']);
     expect(
-      screen.getByText('Showing 1 of 1. Owners are told the decision and the reason, and can appeal.'),
+      screen.getByText('Showing 2 of 2. Owners are told the decision and the reason, and can appeal.'),
     ).toBeTruthy();
-    await userEvent.click(screen.getByRole('radio', { name: /Portfolio addresses/ }));
-    expect(screen.getByText(/Portfolio addresses are not yet available/)).toBeTruthy();
-    expect(screen.queryByText('Warehouse Supervisor')).toBeNull();
+    await userEvent.click(screen.getByRole('radio', { name: /Appeals/ }));
+    expect(screen.queryByText(/^listing:/)).toBeNull();
+    expect(screen.getByText(/^appeal:/)).toBeTruthy();
+    await userEvent.click(screen.getByRole('radio', { name: /Job listings/ }));
+    expect(screen.getByText(/^listing:/)).toBeTruthy();
+    expect(screen.queryByText(/^appeal:/)).toBeNull();
   });
 
-  it('an empty queue says nothing is waiting, with job listings counted as 0', () => {
+  it('an empty queue says nothing is waiting, with each tab counted as 0', () => {
     render(
       <IntlProvider {...intl}>
-        <ModerationQueue items={[]} filter="all" onFilterChange={() => {}} done={false} renderItem={() => null} />
+        <Queue items={[]} appeals={[]} />
       </IntlProvider>,
     );
     expect(screen.getByText('Nothing is waiting for a decision.')).toBeTruthy();
-    expect(screen.getByRole('radio', { name: 'Job listings 0' })).toBeTruthy();
+    expect(tabs()).toEqual(['All 0', 'Job listings 0', 'Appeals 0']);
+  });
+});
+
+function AppealCard({ item, onConfirm }: { item: AppealItem; onConfirm: () => Promise<void> }) {
+  const [outcome, setOutcome] = useState<AppealDecisionView['outcome']>(null);
+  const [reason, setReason] = useState('');
+  const [reviewed, setReviewed] = useState(false);
+  const [open, setOpen] = useState(false);
+  const errors = { outcome: outcome === null, reason: !reason.trim() };
+  return (
+    <AppealDecision
+      item={item}
+      emailOn
+      view={{
+        outcome,
+        onOutcomeChange: setOutcome,
+        reason,
+        onReasonChange: setReason,
+        errors: reviewed ? errors : { outcome: false, reason: false },
+        open,
+        onOpenChange: (next) => {
+          setReviewed(true);
+          setOpen(next && !errors.outcome && !errors.reason);
+        },
+        onConfirm,
+      }}
+    />
+  );
+}
+const showAppeal = (item: AppealItem, onConfirm = vi.fn(async () => {})) =>
+  render(
+    <IntlProvider {...intl}>
+      <AppealCard item={item} onConfirm={onConfirm} />
+    </IntlProvider>,
+  );
+
+describe('Scenario: The owner appeals a decision (AIV-P5-062)', () => {
+  it('the card is marked "Appeal" and shows the first decision, its reason and the explanation', () => {
+    showAppeal(appeal);
+    const card = screen.getByRole('region', { name: 'Warehouse Supervisor · Sample Logistics LLC' });
+    for (const words of [
+      'Appeal',
+      'Removed, 18 Nov 2026',
+      'States an age limit of 30',
+      'The age limit was removed on 20 Nov',
+      'No rule matches the job as it reads now.',
+    ])
+      expect(within(card).getByText(words)).toBeTruthy();
+  });
+
+  it('a decision needs an outcome and a reason, then Confirm applies it', async () => {
+    const onConfirm = vi.fn(async () => {});
+    showAppeal(appeal, onConfirm);
+    const review = screen.getByRole('button', { name: /^Review decision/ });
+    await userEvent.click(review);
+    expect(screen.getByText('Choose a decision.')).toBeTruthy();
+    expect(screen.queryByRole('dialog')).toBeNull();
+    await userEvent.click(screen.getByRole('radio', { name: 'No problem' }));
+    await userEvent.type(
+      screen.getByRole('textbox', { name: 'Reason (required, shown to the owner)' }),
+      'Age limit removed',
+    );
+    await userEvent.click(review);
+    const dialog = screen.getByRole('dialog', { name: /^Accept the appeal about Warehouse Supervisor/ });
+    expect(dialog.textContent).toContain('The listing goes back on the candidate site if its job is still open.');
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Confirm' }));
+    expect(onConfirm).toHaveBeenCalledOnce();
+  });
+
+  it('the operator who made the first decision leaves it to another one', () => {
+    showAppeal({ ...appeal, leaveToAnother: true });
+    expect(screen.getByText(/^Another operator decides this appeal/)).toBeTruthy();
+    expect(screen.queryByRole('button')).toBeNull();
   });
 });

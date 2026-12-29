@@ -19,7 +19,7 @@ import { detailsExtraction } from './application/extract-details.ts';
 import { competencyDrafting } from './application/draft-competencies.ts';
 import { autoList, jobsUseCases, slugOf, type Ports } from './application/jobs.ts';
 import { libraryUseCases } from './application/library.ts';
-import { listingModeration } from './application/moderation.ts';
+import { listingAppeals, listingModeration } from './application/moderation.ts';
 import { skillProposing } from './application/propose-skills.ts';
 import { skillReview } from './application/skill-review.ts';
 import {
@@ -40,6 +40,7 @@ import {
   type DomainDetecting,
   type JobCounts,
   type JobsContract,
+  type ListingAppeals,
   type ListingModeration,
   type PublicJobsContract,
   type SkillProposing,
@@ -66,6 +67,7 @@ import {
   undecidedListings,
   workspaceOfOpenSlug,
 } from './infrastructure/public-reads.ts';
+import { listingDecisionStore } from './infrastructure/listing-decisions.ts';
 import {
   approvedRubric,
   catalogueUse,
@@ -246,6 +248,8 @@ export function createListingModeration(
   db: Db,
   audit: Pick<AuditContract, 'record' | 'recordPlatform'>,
   now: () => Date = () => new Date(),
+  /** The workspaces composition's `clientsAsSystem`; without it an accepted appeal never puts a client's job back. */
+  clientsOf: (tx: Tx, workspaceId: string) => Promise<readonly { id: string; name: string }[]> = async () => [],
 ): ListingModeration {
   return listingModeration({
     inWorkspace: (workspaceId, work) =>
@@ -262,10 +266,28 @@ export function createListingModeration(
         return undecidedEverywhere(tx);
       }),
     setModeration,
+    decisionsFor: listingDecisionStore,
+    clientName: async (tx, workspaceId, clientId) =>
+      (await clientsOf(tx, workspaceId)).find((c) => c.id === clientId)?.name ?? null,
+    newId: () => uuidv7(),
     audit,
     now,
   });
 }
+
+/** An owner's appeal of a moderation decision (AIV-P5-062), in the member's own workspace transaction. */
+export const createListingAppeals = (
+  workspaces: Pick<WorkspacesContract, 'authorize'>,
+  audit: Pick<AuditContract, 'record' | 'recordPlatform'>,
+  now: () => Date = () => new Date(),
+): ListingAppeals =>
+  listingAppeals({
+    storeFor: jobStore,
+    decisionsFor: listingDecisionStore,
+    authorize: (ctx, action, resource) => workspaces.authorize(ctx, action, resource),
+    audit,
+    now,
+  });
 
 /**
  * The catalogue in the database (ADR-013 point 15) on the app's pool, with no workspace: the tables are platform tables.

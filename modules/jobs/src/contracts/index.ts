@@ -64,7 +64,13 @@ import type {
 import type { NewProposalInput, RejectProposalInput, SkillProposal } from '../domain/skill-proposals.ts';
 import type { ApplyCompetency } from '../domain/apply.ts';
 import type { PublicJob, PublicJobLookup } from '../domain/public-job.ts';
-import type { ListingFlag, ModerationDecisionInput } from '../domain/moderation.ts';
+import type {
+  AppealableDecision,
+  AppealDecisionInput,
+  AppealOutcome,
+  ListingFlag,
+  ModerationDecisionInput,
+} from '../domain/moderation.ts';
 
 export { competencyUseKey, dependents, mergeUse, NO_USE } from '../domain/catalogue-usage.ts';
 export type { CatalogueUse, Use, WorkspaceUse } from '../domain/catalogue-usage.ts';
@@ -317,8 +323,22 @@ export {
 } from '../domain/applications.ts';
 export type { ApplicationDays, ApplicationsState } from '../domain/applications.ts';
 export { indexableJobs, jobPosting, listingAsksToPay, offeredToSearch } from '../domain/seo.ts';
-export { MODERATION_DECISIONS, moderationDecisionSchema, shownFlagsSchema } from '../domain/moderation.ts';
-export type { ListingFlag, ModerationDecision, ModerationDecisionInput } from '../domain/moderation.ts';
+export {
+  APPEAL_OUTCOMES,
+  appealDecisionSchema,
+  appealSchema,
+  MODERATION_DECISIONS,
+  moderationDecisionSchema,
+  shownFlagsSchema,
+} from '../domain/moderation.ts';
+export type {
+  AppealableDecision,
+  AppealDecisionInput,
+  AppealOutcome,
+  ListingFlag,
+  ModerationDecision,
+  ModerationDecisionInput,
+} from '../domain/moderation.ts';
 export type { PublicJob, PublicJobLookup } from '../domain/public-job.ts';
 
 /**
@@ -973,6 +993,50 @@ export type FlaggedListing = {
   flags: ListingFlag[];
 };
 
+/** An owner's appeal no person has decided yet (AIV-P5-062). The user ids are opaque and never shown. */
+export type ListingAppeal = {
+  decisionId: string;
+  jobId: string;
+  title: string;
+  /** The first decision, its reason, and who made it: another operator decides the appeal where there is one. */
+  decision: AppealableDecision;
+  reason: string;
+  decidedBy: string;
+  decidedAt: Date;
+  explanation: string;
+  appealedBy: string;
+  appealedAt: Date;
+  /** What the rules find in the job as its listing would read now; empty when the owner has fixed it. */
+  flags: ListingFlag[];
+};
+
+/** A moderation decision as the listing's own workspace reads it, with its appeal and outcome. Never who decided. */
+export type OwnListingDecision = {
+  decision: AppealableDecision;
+  reason: string;
+  decidedAt: Date;
+  /** The last moment to appeal, and whether it has passed. */
+  until: Date;
+  passed: boolean;
+  explanation: string | null;
+  appealedAt: Date | null;
+  outcome: AppealOutcome | null;
+  outcomeReason: string | null;
+};
+
+/**
+ * The owner's appeal of a moderation decision (AIV-P5-062), for members who may publish the job (`job.publish`). Both
+ * throw `JobError('not_found')` for a job or decision the workspace does not have, and `ForbiddenError`.
+ */
+export interface ListingAppeals {
+  get(ctx: WorkspaceContext, jobId: string, decisionId: string): Promise<OwnListingDecision>;
+  /**
+   * Sends the one appeal, validated by `appealSchema`; `moderation.appealed` is audited in both logs, last. Changes nothing on the candidate site.
+   * Throws `already_appealed`, or `appeal_window` more than 30 days after the decision.
+   */
+  appeal(ctx: WorkspaceContext, input: { jobId: string; decisionId: string; explanation: string }): Promise<void>;
+}
+
 /**
  * The operator console's moderation of job listings (AIV-P5-026, #530), for `/ops` only: each call in the workspace's own
  * withWorkspace as the app role (ADR-012 point 6). Callers check the platformOperator policy first; `decideListing` is called
@@ -982,7 +1046,7 @@ export type FlaggedListing = {
 export interface ListingModeration {
   /** The workspace's published, not paused listings a rule flags and no person has decided as they read now. */
   listFlagged(workspaceId: string): Promise<FlaggedListing[]>;
-  /** Every listing `listFlagged` would list in any workspace, in one query, for the operator bell: no word of it. */
+  /** Every listing `listFlagged` or `listAppeals` would list in any workspace, in one query, for the operator bell: no word of it. */
   flaggedEverywhere(): Promise<{ workspaceId: string; postedAt: Date }[]>;
   /**
    * An operator's decision, validated by `moderationDecisionSchema`: "No problem" (a payment-flagged listing may then be
@@ -993,7 +1057,27 @@ export interface ListingModeration {
    */
   decideListing(
     input: { operatorId: string; workspaceId: string; jobId: string; shown: ListingFlag[] } & ModerationDecisionInput,
-    alongside?: (tx: Tx) => Promise<void>,
+    alongside?: (tx: Tx, decisionId: string) => Promise<void>,
+  ): Promise<void>;
+  /** The workspace's appeals no person has decided, oldest first (AIV-P5-062). */
+  listAppeals(workspaceId: string): Promise<ListingAppeal[]>;
+  /**
+   * An operator's decision on an appeal, validated by `appealDecisionSchema`. "accepted" puts a removed listing back
+   * where the job may still be listed, and clears it as "No problem" does; "kept" changes nothing. `alongside` (the
+   * owner's email) is told whether the job is published now, then `moderation.appeal_decided` is audited in both logs,
+   * last. Throws `JobError`: `appeal_own` when this operator made the first decision and is not the `onlyOperator`,
+   * `not_in_queue` when it was decided already or the job no longer reads as `shown`.
+   */
+  decideAppeal(
+    input: {
+      operatorId: string;
+      workspaceId: string;
+      jobId: string;
+      decisionId: string;
+      onlyOperator: boolean;
+      shown: ListingFlag[];
+    } & AppealDecisionInput,
+    alongside?: (tx: Tx, now: { published: boolean }) => Promise<void>,
   ): Promise<void>;
 }
 

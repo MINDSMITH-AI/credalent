@@ -83,7 +83,7 @@
   "ops-features.spec.ts": 3,
   "ops-invoices.spec.ts": 13,
   "ops-messages.spec.ts": 20,
-  "ops-moderation.spec.ts": 11,
+  "ops-moderation.spec.ts": 17,
   "ops-plans.spec.ts": 13,
   "ops-role-requests.spec.ts": 10,
   "ops-privacy.spec.ts": 7,

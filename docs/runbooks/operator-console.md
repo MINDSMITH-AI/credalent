@@ -171,12 +171,13 @@ While "New workspaces need approval" is on (the default for dev and the pilot), 
 
 ## Moderating job listings
 
-`/ops/moderation` (AIV-P5-026) lists published job listings that a rule flags (a photo request, an upper age limit, or a request that applicants pay) and that no person has decided yet, oldest first, across every workspace. The rules only fill the queue: nothing is taken down until you decide. "Portfolio addresses" and "Reports" read "Not yet available" until those sources ship.
+`/ops/moderation` (AIV-P5-026) lists published job listings that a rule flags (a photo request, an upper age limit, or a request that applicants pay) and that no person has decided yet, oldest first, across every workspace. The rules only fill the queue: nothing is taken down until you decide. Candidate portfolios were dropped on 28 Dec 2026, so there are no portfolio addresses or reports to moderate.
 
 - **No problem** keeps the listing published and takes it out of the queue. A listing held from search engines because it asks applicants to pay is then offered to them (JobPosting data, sitemap).
 - **Ask for a fix** needs a message to the owner and a reason; the listing stays published.
 - **Remove** needs the same; it unpublishes the listing as the recruiter's "Unpublish" does. Nothing is deleted: applications, candidates and scores stay.
 - **The owner** (the person who created the job) is emailed your message and reason where sending is on; where it is off (the pilot), tell them yourself. A later change to the listing (an edit or a new publish) puts it back in the queue if a rule still matches.
+- **Appeals (AIV-P5-062).** The email of an "Ask for a fix" or "Remove" links to a page where anyone who may publish the job can appeal that decision once, within 30 days. The appeal waits first in the queue (and under "Appeals"), and counts in the operator bell; until you decide, nothing changes on the candidate site. **No problem** accepts it: a removed listing goes back on the candidate site if its job is still open and nothing newer was decided. **Keep the decision** changes nothing. Both need a reason, which whoever appealed is emailed. The operator who made the first decision cannot decide its appeal unless nobody else on the team may moderate. Where sending is off (the pilot) no link is sent, so nobody can appeal in the app: take the appeal by hand.
 
 ## The default plan
 

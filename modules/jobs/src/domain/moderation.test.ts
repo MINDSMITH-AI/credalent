@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { listingFlags, moderationDecisionSchema } from './moderation.ts';
+import { assertAppealable, listingFlags, moderationDecisionSchema } from './moderation.ts';
 import type { PublicJob } from './public-job.ts';
 
 // AIV-P5-026 (#530): the rules over a synthetic published listing (Sample Logistics LLC, personas-style synthetic data).
@@ -63,5 +63,19 @@ describe('moderationDecisionSchema', () => {
         reason: 'A photo',
       });
     }
+  });
+});
+
+describe('assertAppealable (AIV-P5-062)', () => {
+  const decidedAt = new Date('2026-11-20T09:00:00.000Z');
+  const after = (days: number, ms = 0) => new Date(decidedAt.getTime() + days * 86_400_000 + ms);
+
+  it('takes an appeal up to 30 days after the decision, to the moment', () => {
+    expect(() => assertAppealable({ decidedAt, appealedAt: null }, after(30))).not.toThrow();
+    expect(() => assertAppealable({ decidedAt, appealedAt: null }, after(30, 1))).toThrow('has passed');
+  });
+
+  it('refuses a second appeal, whatever the day', () => {
+    expect(() => assertAppealable({ decidedAt, appealedAt: after(1) }, after(2))).toThrow('already been appealed');
   });
 });

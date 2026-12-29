@@ -190,6 +190,10 @@ export const ACTIONS = [
   // AIV-P5-026: an operator decided a flagged job listing in moderation (no_problem, fix_asked or removed), with whether
   // it stays published; the reason shown to the owner is the note. Never the message or the listing's text.
   'listing.moderated',
+  // AIV-P5-062: an owner appealed a moderation decision, and an operator decided the appeal (accepted or kept) with the
+  // reason as the note. Never the owner's explanation.
+  'moderation.appealed',
+  'moderation.appeal_decided',
   // AIV-P1-469: a member added a work link to a candidate's application: the application, job and source ids and where
   // the member says the link came from (candidate or found). Never the link itself.
   'evidence.link_added',
@@ -408,6 +412,10 @@ export const PLATFORM_ACTIONS = [
   'catalogue.published',
   // AIV-P5-026: a moderation decision on a job listing, by the job id.
   'listing.moderated',
+  // AIV-P5-062: an owner appealed a moderation decision, and an operator decided the appeal (accepted or kept) with the
+  // reason as the note. Never the owner's explanation.
+  'moderation.appealed',
+  'moderation.appeal_decided',
   // AIV-P5-039: an operator added or edited a feature of the feature master, by its key.
   'feature.added',
   'feature.edited',

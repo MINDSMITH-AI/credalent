@@ -8,7 +8,7 @@ import { sql } from 'drizzle-orm';
 import { databaseUrl } from '../playwright.config.ts';
 import { signIn } from './auth.ts';
 import { expectAccessible, hydrated } from './gallery.ts';
-import { approvedWorkspace, PIA } from './workspaces.ts';
+import { approvedWorkspace, PIA, THEO } from './workspaces.ts';
 
 // AIV-P5-026 (#530): /ops/moderation over job listings, and #189's line "the listing waits for a person's decision in
 // moderation". Each run makes its own synthetic workspace (the ticket's Sample Logistics LLC, stamped) and publishes two
@@ -101,6 +101,22 @@ async function moderationEmails({ workspaceId }: Made, jobId: string) {
         sql`select template from notifications.message where caused_by = ${jobId} and template = 'listing-moderated'`,
       ),
     );
+  } finally {
+    await db.$client.end();
+  }
+}
+
+/** The decision the owner's email links to; the queued email itself is sealed. */
+async function decisionOn({ workspaceId }: Made, jobId: string) {
+  const db = createDb(databaseUrl, { max: 1 });
+  try {
+    const rows = await withWorkspace(db, workspaceId, async (tx) => {
+      await tx.execute(sql`select set_config('app.job_scope', 'all', true)`);
+      return tx.execute<{ id: string; outcome: string | null }>(
+        sql`select id, outcome from jobs.listing_decision where job_id = ${jobId}`,
+      );
+    });
+    return rows[0];
   } finally {
     await db.$client.end();
   }
@@ -203,6 +219,39 @@ test("Feature: Moderation queue: decide, Remove never deletes, and #189's search
     await expect(card(page, warehouse)).toHaveCount(0);
     await visitor.goto(warehouseHref);
     await expect(visitor.getByText('This job is no longer open')).toBeVisible();
+
+    // AIV-P5-062 (#1372): the owner appeals from the email's link, and another operator puts the listing back.
+    const decision = await decisionOn(made, made.jobs.warehouse.id);
+    const ownerPage = await browser.newPage({ baseURL: baseURL ?? '' });
+    await signIn(ownerPage, { email: made.owner });
+    await ownerPage.goto(`/app/jobs/${made.jobs.warehouse.id}/appeal/${decision?.id}`);
+    const why = ownerPage.getByRole('textbox', { name: 'Why should this decision change? (required)' });
+    await hydrated(why);
+    await why.fill('The site needs a photo pass.');
+    await ownerPage.getByRole('button', { name: 'Send appeal' }).click();
+    await expect(ownerPage.getByText('Waiting for a person at Credalent')).toBeVisible();
+    await ownerPage.close();
+
+    const theoPage = await browser.newPage({ baseURL: baseURL ?? '' });
+    await signIn(theoPage, { email: THEO });
+    await theoPage.goto('/ops/moderation');
+    const appeal = card(theoPage, warehouse);
+    await expect(appeal).toContainText('The site needs a photo pass.');
+    await hydrated(appeal.getByRole('radio', { name: 'No problem' }));
+    await appeal.getByText('No problem', { exact: true }).click();
+    await appeal
+      .getByRole('textbox', { name: 'Reason (required, shown to the owner)' })
+      .fill('The pass is for the gate.');
+    await appeal.getByRole('button', { name: `Review decision for ${warehouse}` }).click();
+    const accepting = theoPage.getByRole('dialog', { name: `Accept the appeal about ${warehouse}?` });
+    await accepting.getByRole('button', { name: 'Confirm' }).click();
+    await expect(accepting).toBeHidden();
+    await expect(card(theoPage, warehouse)).toHaveCount(0);
+    expect((await decisionOn(made, made.jobs.warehouse.id))?.outcome).toBe('accepted');
+    expect((await moderationEmails(made, made.jobs.warehouse.id)).length).toBe(2);
+    await theoPage.close();
+    await visitor.goto(warehouseHref);
+    await expect(visitor.getByText('This job is no longer open')).toHaveCount(0);
     await visitor.close();
   } finally {
     await unpublishAll(made);

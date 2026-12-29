@@ -340,7 +340,7 @@ export type PublishJobInput = {
   workPattern?: WorkPattern | null;
 } & ApplicationDaysInput;
 
-const resourceOf = (job: Job): JobResource => ({ jobId: job.id, clientId: job.clientId });
+export const resourceOf = (job: Job): JobResource => ({ jobId: job.id, clientId: job.clientId });
 
 /** Pay and visa facts are for admins and recruiters only (AIV-P1-687): every job read for a person goes through this. */
 function shownTo<J extends Job>({ role }: Pick<WorkspaceContext, 'role'>, job: J): J {

@@ -165,6 +165,7 @@ describe('architecture boundaries (ADR-002, AGENTS.md 1.8 and 9)', () => {
       'apps/web/src/features/job-new/services/z.ts',
       'apps/web/src/features/job-types/services/w.ts',
       'apps/web/src/features/jobs/services/x.ts',
+      'apps/web/src/features/moderation/services/a.ts',
       'apps/web/src/features/moderation/services/m.ts',
       'apps/web/src/features/ops/services/discard.ts',
       'apps/web/src/features/ops/services/publish.ts',
