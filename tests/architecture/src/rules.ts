@@ -359,7 +359,7 @@ function chainThrough(graph: Map<string, Map<string, string>>, from: string, to:
 // into the bundle. Reached: by value imports from a 'use client' file; a 'use server' file is only a reference there.
 // shortcut: per file, not per name (a barrel reaches everything it re-exports), and only the app's own files (relative and
 // `@/`) are followed; use the bundler's graph if either ever reports a file the browser never gets. The allow-list
-// exempts a file, not one import of it; list the imports if a listed file ever gains a second module.
+// exempts a file, so a listed one can take another module unnoticed; list file and package if a script budget fails so.
 const DOMAIN_FILE = /[/\\]src[/\\]features[/\\][^/\\]+[/\\]domain[/\\]/;
 
 /** Whether the statements open with the directive (the prologue, after any comments). */
@@ -419,8 +419,7 @@ function clientDomainViolations(root: string, modules: Set<string>): Violation[]
   // Each file once, with the first client file that reaches it; the list grows while it is read.
   const reached = new Map<string, string>();
   for (const file of walk(join(root, 'apps'))) {
-    if (SOURCE.test(file) && !/\.test\.tsx?$/.test(file) && opensWith(parse(file).statements, 'use client'))
-      reached.set(file, file);
+    if (SOURCE.test(file) && opensWith(parse(file).statements, 'use client')) reached.set(file, file);
   }
   const violations: Violation[] = [];
   for (const [file, client] of reached) {
