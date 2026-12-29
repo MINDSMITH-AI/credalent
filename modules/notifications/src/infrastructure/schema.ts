@@ -107,6 +107,8 @@ export const message = notifications
       uniqueIndex('message_candidate_message_key')
         .on(t.workspaceId, t.causedBy, t.template, t.candidateId)
         .where(sql`${t.template} in ('decision-advance', 'decision-not-advanced', 'recruiter-message')`),
+      // One workspace's recent sends, for the operator's delivery counts (AIV-P5-023): the other indexes are partial.
+      index('message_workspace_created_idx').on(t.workspaceId, t.createdAt),
       // A candidate's emails, for their timeline (AIV-P2-073: `emailsForCandidate`).
       index('message_candidate_idx')
         .on(t.workspaceId, t.candidateId)
