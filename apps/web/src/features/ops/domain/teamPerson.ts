@@ -55,6 +55,8 @@ export type TeamPersonFacts = {
   /** Whether they have ever signed in: someone who has not has no session to end. */
   signedIn: boolean;
   may: PersonMay;
+  /** What already waits for a second person about them: the roles asked for, and their removal. */
+  waiting: { roles: OperatorRole[]; remove: boolean };
   /** The open support requests they hold, by number ("CR-2041"). */
   held: string[];
   /** Who can take those requests: the people who answer support now, the least busy first. */

@@ -19,7 +19,7 @@ export function SupportAccessPanel({ panel, view, primary }: { panel: Panel; vie
   const t = useTranslations('ops.supportAccess');
   const zone = zoneLabel(useTimeZone());
   const [reason, setReason] = useState('');
-  const { state, until, admins, mine, canAsk } = panel;
+  const { state, until, admins, mine, canAsk, noAdmin } = panel;
   const open = state === 'requested' || state === 'approved';
   const names = admins.length ? admins.join(', ') : t('theAdmin');
   const at = until ? { until, zone } : null;
@@ -49,6 +49,7 @@ export function SupportAccessPanel({ panel, view, primary }: { panel: Panel; vie
           {t('takeBack')}
         </Button>
       )}
+      {!open && noAdmin && <p className="text-body text-text">{t('errors.no_admin')}</p>}
       {!open && canAsk && (
         <form
           noValidate

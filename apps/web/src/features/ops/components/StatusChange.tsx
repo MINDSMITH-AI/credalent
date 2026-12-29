@@ -1,7 +1,10 @@
 'use client';
 
 import { useTranslations } from '@credalent/i18n/react';
-import { Check, X } from 'lucide-react';
+import { Chip } from '@credalent/ui';
+import { Check, Hourglass, X } from 'lucide-react';
+import Link from 'next/link';
+import type { ReactNode } from 'react';
 import type { StatusChangeView } from '../domain/workspaces.ts';
 import { ReasonedChange } from './ReasonedChange.tsx';
 
@@ -13,12 +16,27 @@ const icons = { approve: Check, reject: X } as const;
 // Deviation from the ticket and artboard: the suspend reason reads "shown to the workspace’s members", not "sent to the
 // workspace admin": nothing is sent, and every member reads it on the paused page (AIV-P2-037).
 /** Suspend, reactivate, approve or reject one workspace (AIV-P2-037, AIV-P2-039). */
-export function StatusChange(view: StatusChangeView) {
+export function StatusChange({
+  waiting = false,
+  renderControl,
+  ...view
+}: StatusChangeView & { waiting?: boolean; renderControl?: (control: ReactNode) => ReactNode }) {
   const t = useTranslations('ops.workspaces.change');
   const ta = useTranslations('ops.secondPerson.ask');
   const Icon = view.change === 'approve' || view.change === 'reject' ? icons[view.change] : null;
   return (
     <ReasonedChange
+      {...(renderControl && { renderControl })}
+      {...(waiting && {
+        // A link to where it is agreed or taken back: the header hides an actions row with no control in it.
+        instead: (
+          <Link href="/ops" className="inline-flex min-h-11 items-center">
+            <Chip tone="neutral" icon={<Hourglass aria-hidden="true" className="size-3.5" />}>
+              {t('waitingChip', { action: t(`${view.change}.open`) })}
+            </Chip>
+          </Link>
+        ),
+      })}
       labels={{
         open: t(`${view.change}.open`),
         openLabel: t(`${view.change}.openLabel`, { name: view.name }),

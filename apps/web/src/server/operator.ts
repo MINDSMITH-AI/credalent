@@ -297,6 +297,13 @@ async function operatorUser(userId: string) {
   return role ? { user, role } : null;
 }
 
+/** Whether the caller's operator role may do this, for a 403 page's wording: never a 403 or a redirect. */
+export async function consoleOperatorMay(action: OperatorPermission): Promise<boolean> {
+  const userId = await getSessionUserId();
+  const found = userId === null ? null : await operatorUser(userId);
+  return found !== null && operatorMay(found.role, action);
+}
+
 /** Whether the caller is an operator, whatever their role, for the console's 403 page: never a 403 or a redirect. */
 export async function isConsoleOperator(): Promise<boolean> {
   const userId = await getSessionUserId();
@@ -585,7 +592,10 @@ export async function listOperatorActions(workspaceId: string): Promise<Operator
   // A plan, trial or subscription change, and its reason, can name a price: for the roles that see plans and prices only.
   const prices = operatorMay(role, 'plans.manage');
   return entries.flatMap(({ action, occurredAt, note }) =>
-    isOperatorAction(action) && (prices || !PRICED_ACTION.test(action)) ? [{ action, occurredAt, reason: note }] : [],
+    isOperatorAction(action) && (prices || !PRICED_ACTION.test(action))
+      ? // The creation's note is fixed text that only repeats the action's name, so it is not a reason to show.
+        [{ action, occurredAt, reason: action === 'workspace.created_by_operator' ? null : note }]
+      : [],
   );
 }
 
@@ -745,13 +755,13 @@ async function guarded<K extends Kind>(
   const operator = await platformOperator(action);
   if (!needsSecondPerson(operator.role, action)) return apply(kind, operator, input);
   // Only a change that would succeed becomes a request: its rules refuse it here, to the form, as they always did.
+  // One request of a kind per target: a second reason, request key or hand-over choice would pass the approvals' hash,
+  // so it stores nothing more and answers as the first did.
+  // SAFETY: mutation check: removed this return -> "a second ask with another reason" failed (operator.test.ts)
+  if (await waitingAsk(kind, input)) return 'waiting';
   if (isTeamKind(kind)) await (TEAM_CHECKS[kind] as (by: Asker, input: unknown) => Promise<unknown>)(operator, input);
-  else if (isCompanyKind(kind)) {
-    // One request of a kind per company: a places request carries its own key, so two saves would not be the same
-    // request to the approvals' hash; a second one stores nothing more and answers as the first did.
-    if (await companyRequest(kind, (input as { workspaceId: string }).workspaceId)) return 'waiting';
-    await (COMPANY_CHECKS[kind] as (input: unknown) => Promise<void>)(input);
-  } else await wouldChange(kind, operator.userId, input);
+  else if (isCompanyKind(kind)) await (COMPANY_CHECKS[kind] as (input: unknown) => Promise<void>)(input);
+  else await wouldChange(kind, operator.userId, input);
   await getApprovals().ask({ actorId: operator.userId, action, input: { kind, input } });
   return 'waiting';
 }
@@ -772,12 +782,24 @@ const alsoNeeds = (change: { kind: Kind; input: unknown } | null): OperatorPermi
 
 const KINDS = Object.keys(CHANGES) as Kind[];
 
-/** The input of the company's request of this kind that waits for a second person (AIV-P2-205), if one does. */
-async function companyRequest<K extends 'places' | 'companyOwner'>(kind: K, workspaceId: string) {
+/**
+ * What a waiting request is about, by kind, for the kinds where another ask about the same thing is the same ask. The
+ * others (master data, a message, a new person, a role) are compared whole, by the approvals' own hash.
+ */
+const ASK_TARGETS: { [K in Kind]?: (input: InputOf<K>) => string } = {
+  status: ({ workspaceId, change }) => `${workspaceId} ${change}`,
+  places: ({ workspaceId }) => workspaceId,
+  companyOwner: ({ workspaceId }) => workspaceId,
+  teamRemove: ({ operatorId }) => operatorId,
+};
+
+/** The input of the request that already waits for a second person about the same thing, if one does. */
+async function waitingAsk<K extends Kind>(kind: K, input: Partial<InputOf<K>>): Promise<InputOf<K> | null> {
+  const target = ASK_TARGETS[kind] as ((input: unknown) => string) | undefined;
+  if (!target) return null;
   for (const request of await getApprovals().waiting()) {
     const change = storedChange(request.input);
-    const input = change?.kind === kind ? (change.input as InputOf<K>) : null;
-    if (input?.workspaceId === workspaceId) return input;
+    if (change?.kind === kind && target(change.input) === target(input)) return change.input as InputOf<K>;
   }
   return null;
 }
@@ -953,6 +975,12 @@ export async function waitingRequests(): Promise<WaitingRequest[] | null> {
     );
   };
   return read().catch(failed('second-person'));
+}
+
+/** Whether this status change already waits for a second person (AIV-P2-237), so the page does not offer it again. */
+export async function statusChangeWaiting(workspaceId: string, change: StatusChange): Promise<boolean> {
+  await platformOperator('workspaces.view');
+  return (await waitingAsk('status', { workspaceId, change })) !== null;
 }
 
 /**
@@ -1871,7 +1899,18 @@ export async function teamPerson(operatorId: string): Promise<TeamPersonFacts | 
   const person = await teamConsole().person(operatorId);
   if (!person) return null;
   const { id, email, role, paused, lastDay, configured, userId, joinedAt } = person;
-  const [name, held, team, lately] = await Promise.all([
+  const [roleAsked, removalAsked, name, held, team, lately] = await Promise.all([
+    // Every role asked about them: each is its own request (AIV-P2-237).
+    getApprovals()
+      .waiting()
+      .then((requests) =>
+        requests.flatMap((request) => {
+          const change = storedChange(request.input);
+          const input = change?.kind === 'teamRole' ? (change.input as InputOf<'teamRole'>) : null;
+          return input?.operatorId === id ? [input.role] : [];
+        }),
+      ),
+    waitingAsk('teamRemove', { operatorId: id }),
     userId ? nameOf(userId) : null,
     userId ? supportConsole().heldBy(userId) : [],
     platformTeam(),
@@ -1888,6 +1927,7 @@ export async function teamPerson(operatorId: string): Promise<TeamPersonFacts | 
     you: userId === actor.userId,
     joinedAt,
     signedIn: userId !== null,
+    waiting: { roles: roleAsked, remove: removalAsked !== null },
     may: personMay({ userId: actor.userId, role: actor.role }, { userId, role, configured, paused, lastDay }),
     held: held.map((request) => request.number),
     receivers: team
@@ -2199,7 +2239,7 @@ export async function companyPlaces(workspaceId: string): Promise<CompanyPlaces 
     alone: !needsSecondPerson(role, 'places.give'),
     // As `placesEmail`: the owner is written to where email leaves and the workspace has an owner.
     tells: getNotifications() !== null && !!(await getWorkspaces().ownerChangeFacts(workspaceId))?.ownerUserId,
-    waiting: (await companyRequest('places', workspaceId))?.members ?? null,
+    waiting: (await waitingAsk('places', { workspaceId }))?.members ?? null,
   };
 }
 
@@ -2331,7 +2371,7 @@ export async function companyOwnerCard(workspaceId: string): Promise<CompanyOwne
     p ? [{ id: p.id, name: p.name }] : [],
   );
   const first = facts.adminIds[0];
-  const asked = await companyRequest('companyOwner', workspaceId);
+  const asked = await waitingAsk('companyOwner', { workspaceId });
   return {
     admins,
     waiting: facts.waiting && {

@@ -698,6 +698,7 @@ describe('each operator role reaches only its own part of the console', () => {
     ['consoleSearch', 'console.open', () => m.consoleSearch('demo')],
     ['getWorkspaceFacts', 'workspaces.view', () => m.getWorkspaceFacts(DEMO)],
     ['listOperatorActions', 'workspaces.view', () => m.listOperatorActions(DEMO)],
+    ['statusChangeWaiting', 'workspaces.view', () => m.statusChangeWaiting(DEMO, 'suspend')],
     ['getWorkspaceSubscription', 'workspaces.view', () => m.getWorkspaceSubscription(DEMO)],
     ['setWorkspaceAiBudget', 'ai_limit.change', () => m.setWorkspaceAiBudget(any)],
     ['applyStatusChange', 'workspaces.suspend', () => m.applyStatusChange(DEMO, 'suspend', 'r')],
@@ -876,6 +877,7 @@ describe('each operator role reaches only its own part of the console', () => {
       'platformOperator',
       'isPlatformOperator',
       'isConsoleOperator',
+      'consoleOperatorMay',
       'getAudit',
       'billingScreens',
       'notInPilot',
@@ -1265,6 +1267,30 @@ describe('applyStatusChange', () => {
     session.mockResolvedValue(ALEX);
     await expect(applyStatusChange(GULF, 'suspend', 'Pilot ended on 30 Nov 2026')).rejects.toThrow('403');
     expect(changeStatus).not.toHaveBeenCalled();
+  });
+});
+
+// AIV-P2-237: a change that already waits is not asked for twice, whatever the second ask's words.
+const waitingFor = (kind: string, input: Record<string, unknown>) =>
+  approvals.waiting.mockResolvedValue([{ id: 'r', action: 'workspaces.suspend', input: { kind, input } }]);
+describe('asking again for what already waits', () => {
+  // SAFETY: mutation check: removed the `waitingAsk` return from `guarded` -> this test failed
+  it('a second ask with another reason stores nothing and answers as the first did', async () => {
+    session.mockResolvedValue(PIA);
+    waitingFor('status', { workspaceId: GULF, change: 'suspend', reason: 'Pilot ended on 30 Nov 2026' });
+    expect(await applyStatusChange(GULF, 'suspend', 'Another reason altogether')).toBe('waiting');
+    expect(approvals.ask).not.toHaveBeenCalled();
+    expect(await operatorModule.statusChangeWaiting(GULF, 'suspend')).toBe(true);
+    expect(await operatorModule.statusChangeWaiting(GULF, 'reactivate')).toBe(false);
+    expect(await operatorModule.statusChangeWaiting(PIA, 'suspend')).toBe(false);
+  });
+
+  it('a removal that waits is not asked again with another person to take the work', async () => {
+    session.mockResolvedValue(PIA);
+    waitingFor('teamRemove', { operatorId: 'row-1', toUserId: null });
+    teamConsole.person.mockResolvedValue({ role: 'owner' });
+    expect(await operatorModule.removeOperator('row-1', NADIA)).toBe('waiting');
+    expect(approvals.ask).not.toHaveBeenCalled();
   });
 });
 
@@ -2294,6 +2320,17 @@ describe('listOperatorActions', () => {
       { action: 'workspace.suspended', occurredAt: at, reason: 'Pilot ended' },
     ]);
     expect(listOperatorEntries).toHaveBeenCalledWith(GULF);
+  });
+
+  it("gives a console-created workspace no reason: its note only repeats the action's name", async () => {
+    session.mockResolvedValue(PIA);
+    const at = new Date('2026-11-19T09:00:00Z');
+    listOperatorEntries.mockResolvedValue([
+      { action: 'workspace.created_by_operator', occurredAt: at, note: 'Created from the console' },
+    ]);
+    expect(await listOperatorActions(GULF)).toEqual([
+      { action: 'workspace.created_by_operator', occurredAt: at, reason: null },
+    ]);
   });
 
   it('refuses a non-operator before reading anything', async () => {

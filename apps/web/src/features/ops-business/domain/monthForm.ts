@@ -20,7 +20,8 @@ export const monthDraftSchema = z.strictObject({
 });
 export type MonthDraft = z.infer<typeof monthDraftSchema>;
 
-export type MonthError = 'amount' | 'signed' | 'count' | 'incomplete' | 'reason' | 'month' | 'month_ahead';
+export type MonthError =
+  'amount' | 'signed' | 'count' | 'incomplete' | 'over_marketing' | 'reason' | 'month' | 'month_ahead';
 export type MonthErrors = Partial<Record<FieldId | 'month' | 'reason', MonthError>>;
 export type MonthSaveResult = { errors?: MonthErrors; error?: 'invalid' | 'failed' };
 
@@ -109,6 +110,10 @@ export function readDraft({ month, values, reason }: MonthDraft): { fields: Mont
     spend: spent.length > 0 ? Object.fromEntries(spent) : null,
     goals: group(GOAL_FIELDS),
   } as MonthFields;
+  // The sources are a part of the sales and marketing cost, so together they cannot be more than it.
+  const spentMinor = Object.values(fields.spend ?? {}).reduce((sum, fils) => sum + (fils ?? 0), 0);
+  const marketing = fields.costs?.marketing;
+  if (typeof marketing === 'number' && spentMinor > marketing) errors['costs.marketing'] ??= 'over_marketing';
   if (!monthSchema.safeParse(month).success) errors.month = 'month';
   if (!reasonReady(reason)) errors.reason = 'reason';
   return { fields, errors };

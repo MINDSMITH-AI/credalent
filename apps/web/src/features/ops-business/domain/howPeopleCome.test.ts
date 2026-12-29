@@ -23,6 +23,23 @@ describe('how people come', () => {
     ]);
   });
 
+  // SAFETY: mutation check: removed `people > before` from `steps` -> this test failed
+  it('has no share where more go on than came before (AIV-P2-237)', () => {
+    const visits = [
+      {
+        month: '2026-12',
+        audience: 'company' as const,
+        source: 'search' as const,
+        visits: 5,
+        signUps: 0,
+        example: false,
+      },
+    ];
+    const companies = Array.from({ length: 10 }, (_, i) => company(`c${i}`, '2026-12-02', 1));
+    const view = howPeopleComeView({ ...fullBook, visits, companies });
+    expect(view.companies[1]).toMatchObject({ id: 'trial', people: 10, of100: null });
+  });
+
   it('has no figure where there is no record, never 0', () => {
     const view = howPeopleComeView(emptyBook);
     for (const step of [...view.companies, ...view.candidates]) expect([step.id, step.people]).toEqual([step.id, null]);

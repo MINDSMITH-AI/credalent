@@ -13,8 +13,10 @@ export type SupportAccessPanel = {
   admins: string[];
   /** The signed-in operator asked: they may take it back. */
   mine: boolean;
-  /** The workspace is active: only then can an admin approve, so only then is asking offered. */
+  /** The workspace is active and has an admin: only then can anyone approve, so only then is asking offered. */
   canAsk: boolean;
+  /** It is active but no admin has joined yet, so there is nobody to ask. */
+  noAdmin: boolean;
 };
 
 export function accessPanelOf(
@@ -22,7 +24,7 @@ export function accessPanelOf(
   access: SupportAccess | null,
   operatorId: string,
   admins: (string | null)[],
-  canAsk: boolean,
+  active: boolean,
 ): SupportAccessPanel {
   const state: AccessState = !access
     ? 'none'
@@ -39,14 +41,17 @@ export function accessPanelOf(
     until: access && ['requested', 'approved', 'expired'].includes(state) ? access.expiresAt : null,
     admins: admins.filter((name) => name !== null),
     mine: access?.operatorId === operatorId,
-    canAsk,
+    canAsk: active && admins.length > 0,
+    noAdmin: active && admins.length === 0,
   };
 }
 
 export const askAccessSchema = z.object({ workspaceId: z.uuid(), reason: supportReasonSchema });
 export const askFromRequestSchema = z.object({ requestId: z.uuid(), reason: supportReasonSchema });
 
-export type AccessResult = { error?: 'reason_required' | 'already_open' | 'not_open' | 'not_available' | 'failed' };
+export type AccessResult = {
+  error?: 'reason_required' | 'already_open' | 'not_open' | 'not_available' | 'no_admin' | 'failed';
+};
 
 /** What the panel does: ask with a reason, or take it back. */
 export type AccessView = {

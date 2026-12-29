@@ -25,7 +25,9 @@ function Card({
   change = 'suspend',
   done = null,
   asks = false,
+  waiting = false,
 }: {
+  waiting?: boolean;
   asks?: boolean;
   onConfirm: () => Promise<void>;
   change?: StatusChangeView['change'];
@@ -36,6 +38,7 @@ function Card({
   return (
     <IntlProvider {...intl}>
       <StatusChange
+        waiting={waiting}
         name="Gulf Talent Partners"
         asks={asks}
         change={change}
@@ -93,6 +96,16 @@ describe('Scenario: Ask, then agree (the person who asked)', () => {
     expect(screen.getByRole('status').textContent).toBe(
       'Waiting for a second person. Nothing changes until another owner or admin agrees.',
     );
+  });
+});
+
+describe('Scenario: A change that already waits is not offered again (AIV-P2-237)', () => {
+  it('says it waits, with no button to ask with', () => {
+    render(<Card onConfirm={async () => {}} waiting />);
+    // A link, so the page header, which hides actions with no control, still shows it.
+    const link = screen.getByRole('link', { name: 'Suspend workspace: waiting for a second person' });
+    expect(link.getAttribute('href')).toBe('/ops');
+    expect(screen.queryByRole('button')).toBeNull();
   });
 });
 

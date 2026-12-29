@@ -15,6 +15,7 @@ const supportAccessPanel = vi.fn(async (id: string) => ({ workspaceId: id }));
 
 const FIRST_ADMIN = { id: 'invitation-1', email: 'omar.agency@example.com', expiresAt: new Date(0), expired: true };
 const getFirstAdminInvitation = vi.fn(async (_id: string) => FIRST_ADMIN);
+const statusChangeWaiting = vi.fn(async (_id: string, _change: string) => false);
 vi.mock('@/server/operator', () => ({
   platformOperator: () => operator(),
   getWorkspaceFacts: (id: string) => getWorkspaceFacts(id),
@@ -22,6 +23,7 @@ vi.mock('@/server/operator', () => ({
   listOperatorActions: async () => [],
   getWorkspaceSubscription: async () => null,
   supportAccessPanel: (id: string) => supportAccessPanel(id),
+  statusChangeWaiting: (id: string, change: string) => statusChangeWaiting(id, change),
   getFirstAdminInvitation: (id: string) => getFirstAdminInvitation(id),
 }));
 vi.mock('next/navigation', () => ({
@@ -69,6 +71,13 @@ describe('the workspace detail page (server)', () => {
     expect(getFirstAdminInvitation.mock.calls).toEqual(offered ? [[GULF]] : []);
   });
 
+  it('passes on that the change already waits for a second person (AIV-P2-237)', async () => {
+    statusChangeWaiting.mockResolvedValueOnce(true);
+    type Page = ReactElement<{ children: [ReactElement<{ waiting: boolean }>] }>;
+    expect(((await open(GULF)) as Page).props.children[0].props.waiting).toBe(true);
+    expect(statusChangeWaiting).toHaveBeenCalledWith(GULF, 'suspend');
+  });
+
   // AIV-P2-199: the page offers only what the role may do; the server refuses the rest whatever the page shows.
   it.each([
     ['owner', true, true],
@@ -78,11 +87,12 @@ describe('the workspace detail page (server)', () => {
   ] as const)('%s: "Suspend" offered %s, the AI limit form %s', async (role, suspend, limit) => {
     operator.mockResolvedValue({ userId: PIA, role });
     type Node = ReactElement<{
-      actions?: unknown;
+      change?: string;
+      waiting?: boolean;
       children?: [unknown, ReactElement<{ canChange: boolean }>, unknown];
     }>;
     const [header, detail] = ((await open(GULF)) as ReactElement<{ children: [Node, Node] }>).props.children;
-    expect(Boolean(header.props.actions)).toBe(suspend);
+    expect(header.props.change).toBe(suspend ? 'suspend' : undefined);
     expect(detail.props.children?.[1].props.canChange).toBe(limit);
     // Support access is offered to, and read for, only a role that may look inside (AIV-P5-060).
     expect(supportAccessPanel.mock.calls.length).toBe(operatorMay(role, 'workspace.look_inside') ? 1 : 0);

@@ -22,15 +22,15 @@ export default async function WorkspacesPage({ searchParams }: PageProps<'/ops/w
   const t = await getTranslations(defaultLocale, defaultTimeZone);
   const initial = await searchWorkspaces({ query: '', page: 1, ...filter });
   const onTrial = await countOnTrial();
+  const header = {
+    title: t('ops.workspaces.title'),
+    description: [onTrial !== null && t('ops.workspaces.onTrial', { count: onTrial }), t('ops.workspaces.intro')]
+      .filter(Boolean)
+      .join(' '),
+  };
   return (
     <>
-      <PageHeader
-        title={t('ops.workspaces.title')}
-        description={[onTrial !== null && t('ops.workspaces.onTrial', { count: onTrial }), t('ops.workspaces.intro')]
-          .filter(Boolean)
-          .join(' ')}
-        actions={operatorMay(role, 'workspaces.set_up') && <NewWorkspaceClient />}
-      />
+      {operatorMay(role, 'workspaces.set_up') ? <NewWorkspaceClient header={header} /> : <PageHeader {...header} />}
       {/* Keyed on the URL filter, as a soft navigation between ?status= / ?sort= keeps the page mounted, and on the
           total, so a workspace just created shows at once. */}
       <WorkspacesClient key={`${filter.status ?? ''}:${filter.sort ?? ''}:${initial.total}`} initial={initial} />

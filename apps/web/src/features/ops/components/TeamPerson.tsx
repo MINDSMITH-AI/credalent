@@ -52,6 +52,8 @@ export function TeamPerson({ view, emails }: { view: TeamPersonView; emails: boo
   const { may } = person;
   const changed = view.role !== person.role;
   const asksRole = may.roles[view.role] === 'second_person';
+  // Asked already and not yet agreed: said in place of the button (AIV-P2-237).
+  const roleWaits = person.waiting.roles.includes(view.role);
   const locked = Object.values(may.roles).every((answer) => answer === 'no') && !may.pause && may.remove === 'no';
   // Open work needs someone to take it before the removal can be confirmed.
   const mustChoose = dialog?.kind === 'remove' && person.held.length > 0 && view.receiver === '';
@@ -78,7 +80,12 @@ export function TeamPerson({ view, emails }: { view: TeamPersonView; emails: boo
               note={{ [person.role]: tp('roleNow') }}
             />
             {person.lastDay !== null && may.lastDay && <p className="text-meta text-text-2">{tp('ownerNoLastDay')}</p>}
-            {changed && (
+            {person.waiting.roles.map((role) => (
+              <Note key={role} as="output">
+                {tp('roleWaiting', { role: t(`roles.${role}.name`) })}
+              </Note>
+            ))}
+            {changed && !roleWaits && (
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <p className="text-body text-text">
                   <strong>
@@ -129,7 +136,11 @@ export function TeamPerson({ view, emails }: { view: TeamPersonView; emails: boo
               <h2 className="text-card font-bold text-text">{tp('leaves', { name })}</h2>
               <p className="text-meta text-text-2">{tp('leavesLine')}</p>
             </div>
-            {may.remove !== 'no' && <Button onClick={() => view.onOpen({ kind: 'remove' })}>{tp('remove')}</Button>}
+            {person.waiting.remove ? (
+              <Note as="output">{tp('removeWaiting')}</Note>
+            ) : (
+              may.remove !== 'no' && <Button onClick={() => view.onOpen({ kind: 'remove' })}>{tp('remove')}</Button>
+            )}
           </Card>
         </div>
         <div className="flex flex-col gap-6">

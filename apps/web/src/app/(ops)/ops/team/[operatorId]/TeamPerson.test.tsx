@@ -58,6 +58,7 @@ const rania = (over: Partial<TeamPersonFacts> = {}, actor: typeof PIA | typeof L
     you: false,
     joinedAt: new Date('2026-11-03T08:00:00Z'),
     signedIn: true,
+    waiting: { roles: [], remove: false },
     held: [],
     receivers: [
       { id: TOM, name: 'Tom B' },
@@ -122,6 +123,20 @@ describe('Scenario: Change a role', () => {
     show(rania({ emails: false }));
     await userEvent.click(screen.getByRole('radio', { name: /^Quality/ }));
     expect(screen.getByText('No email is sent here: tell them yourself.')).toBeTruthy();
+  });
+});
+
+describe('Scenario: What already waits for a second person is not offered again (AIV-P2-237)', () => {
+  it('an asked role and an asked removal say so, with no button for the same ask', async () => {
+    show(rania({ waiting: { roles: ['owner'], remove: true } }));
+    expect(screen.getByText('A change to Owner is waiting for a second person.')).toBeTruthy();
+    expect(screen.getByText('Removal is waiting for a second person.')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: /Remove/ })).toBeNull();
+    await userEvent.click(screen.getByRole('radio', { name: /^Owner/ }));
+    expect(screen.queryByRole('button', { name: 'Ask a second person to agree' })).toBeNull();
+    // Another role is another change.
+    await userEvent.click(screen.getByRole('radio', { name: /^Quality/ }));
+    expect(screen.getByRole('button', { name: 'Save the change' })).toBeTruthy();
   });
 });
 
