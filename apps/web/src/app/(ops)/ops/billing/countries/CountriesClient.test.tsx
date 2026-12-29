@@ -226,6 +226,18 @@ it('retires a country with a reason only', async () => {
   expect(await screen.findByText(/Singapore is retired\. Nothing was deleted\./)).toBeTruthy();
 });
 
+it('says that a rate still to come is dropped too, for this country only', async () => {
+  const later = { effectiveFrom: '2027-02-01', status: 'scheduled' as const, changeable: false };
+  const rows = [uae, { ...uae, ...later, rateBp: 750 }, singaporeRow, { ...singaporeRow, ...later, version: 3 }];
+  render(ui({ rows, version: 3 }));
+  await user.click(button('Retire Singapore'));
+  await user.type(screen.getByLabelText('Reason'), 'No customers there any more');
+  await user.click(button('Preview'));
+  expect(screen.getAllByText(/is dropped too/).map((line) => line.textContent)).toEqual([
+    'Reverse charge from 1 February 2027 is dropped too: it never starts.',
+  ]);
+});
+
 it('when someone else saved first, says who, and keeps what was typed for the latest list', async () => {
   call.mockResolvedValue({
     ok: false,

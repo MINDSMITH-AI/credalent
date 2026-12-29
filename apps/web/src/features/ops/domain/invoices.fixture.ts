@@ -23,6 +23,7 @@ export const rowFixture = (change: Partial<InvoiceListRow>): InvoiceListRow => (
   credited: 'none',
   creditedMinor: 0,
   vatTreatment: 'standard',
+  pdfHeld: false,
   ...change,
 });
 
