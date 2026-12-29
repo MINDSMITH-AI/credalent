@@ -176,6 +176,42 @@ describe('Scenario: A skill has a canonical identity', () => {
     });
     expect(saveSkill.mock.calls[0]?.[0]).not.toHaveProperty('draft');
     expect(push).toHaveBeenCalledWith('/ops/master-data/skills');
+    // AIV-P2-236: the list is still loading, so the form is still here: a second press sends nothing.
+    const saving = screen.getByRole<HTMLButtonElement>('button', { name: 'Saving…' });
+    expect(saving.disabled).toBe(true);
+    await userEvent.click(saving);
+    expect(saveSkill).toHaveBeenCalledTimes(1);
+  });
+
+  it('can be saved again after a refusal or a failure', async () => {
+    saveSkill.mockResolvedValueOnce({ ok: false, error: 'stale' }).mockRejectedValueOnce(new Error('offline'));
+    show(<SkillFormClient draft={draft} />);
+    await fill();
+    for (const calls of [1, 2, 3]) {
+      await userEvent.click(screen.getByRole('button', { name: 'Save' }));
+      await waitFor(() => expect(saveSkill).toHaveBeenCalledTimes(calls));
+    }
+  });
+
+  it('centres an empty reason, the only mistake, so it and its message clear the bottom bar (AIV-P2-236)', async () => {
+    const scrolled = vi.fn();
+    Element.prototype.scrollIntoView = function (options) {
+      scrolled(this, options);
+    };
+    show(<SkillFormClient draft={draft} />);
+    await fill();
+    const reason = screen.getByLabelText('Reason for this version');
+    await userEvent.clear(reason);
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }));
+    expect(document.activeElement).toBe(reason);
+    expect(scrolled).toHaveBeenCalledWith(reason, { block: 'center' });
+  });
+
+  it('asks for the name of a skill, not of a competency (AIV-P2-236)', async () => {
+    show(<SkillFormClient draft={draft} />);
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }));
+    expect(await screen.findByText('Add a name for this skill.')).toBeTruthy();
+    expect(screen.queryByText('Add a name for this competency.')).toBeNull();
   });
 
   it('says what is missing and sends nothing: no category, no description, no level', async () => {

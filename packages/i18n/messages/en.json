@@ -3832,7 +3832,10 @@
         "errors": {
           "unreadable": "This file could not be read. Choose a JSON file exported from master data.",
           "tooLarge": "This file is larger than 4 MB. Export one family of definitions and import it on its own.",
-          "invalid": "This is not a catalogue file ({detail}). Export a file from master data and try again.",
+          "notCatalogue": "This is not a catalogue file. Export a file from master data and try again.",
+          "invalid": "Nothing was read: the “{field}” field of this catalogue file is missing or wrong. Export the file from master data again.",
+          "invalidEntry": "Nothing was read: in {group}, entry {number, number}, {field, select, none {the entry is not written as a definition} other {the “{field}” field is missing or wrong}}. Correct the file, or export it from master data again.",
+          "badField": "{field, select, none {One of its fields is not accepted.} other {The “{field}” field is not accepted.}}",
           "stale": "Master data changed since this file was checked. Choose the file again to see what it changes now.",
           "no_changes": "This file changes nothing: master data already holds these definitions as they are.",
           "reason": "Give a reason of 10 to 500 characters.",
@@ -4087,6 +4090,7 @@
           "key": "Use 3 to 48 lower-case letters, digits and underscores, starting with a letter.",
           "label": "Add a name.",
           "name": "Add a name for this competency.",
+          "skillName": "Add a name for this skill.",
           "meaning": "Say what this competency means.",
           "evidence": "Say what evidence shows it.",
           "levels": "Describe what this level looks like.",
@@ -14835,7 +14839,7 @@
     "previous": "Previous page",
     "next": "Next page",
     "status": "Page {page} of {pages}",
-    "summary": "{from}–{to} of {total}"
+    "summary": "{total, plural, =0 {} other {{from}–{to} of {total}}}"
   },
   "breadcrumb": {
     "label": "Breadcrumb"

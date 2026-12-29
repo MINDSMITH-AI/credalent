@@ -58,6 +58,8 @@ describe('Scenario: Nothing is waiting', () => {
   it('the list reads "Nothing is waiting for a second person."', () => {
     render(<List requests={[]} />);
     expect(screen.getByText('Nothing is waiting for a second person.')).toBeTruthy();
+    // AIV-P2-236: and no range of rows, such as "1–0 of 0".
+    expect(screen.queryByText(/ of 0$/)).toBeNull();
   });
 
   it('a failed load offers "Try again"', async () => {
