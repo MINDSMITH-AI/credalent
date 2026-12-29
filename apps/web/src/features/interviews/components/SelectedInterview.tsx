@@ -3,6 +3,7 @@
 // - its actions are outlined, not ink: "Schedule interview" is the page's one primary button (DESIGN.md);
 // - "More actions" holds what the list offers and the artboard does not draw (start, meeting link, interviewers);
 // - "More actions" is the list's own menu, so the panel's actions stay on one row (AIV-P1-724);
+// - a live interview's link reads "Join", not "Join on Teams": the panel is 312 px, and the full words are its name;
 // - "Interview guide" only once a guide is stored (AGENTS.md 1.6), "Open scorecard" until then: the same page;
 // - the score is the shared ScoreWithUncertainty, "49 of 100" with "up to 60 if claims hold", under the name, not the
 //   artboard's ring (AIV-P1-328: one notation everywhere).

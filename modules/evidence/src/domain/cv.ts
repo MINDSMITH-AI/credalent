@@ -141,6 +141,8 @@ export function ownNamesFromCv(text: string, recordName: string | null): string[
   const names = namesFromCv(text);
   if (!recordName || ARABIC.test(recordName)) return names;
   const own = new Set(partsOf(recordName));
+  // Initials only ("S. Q."): nothing to compare.
+  if (own.size === 0) return names;
   return names.filter((name) => ARABIC.test(name) || partsOf(name).some((part) => own.has(part)));
 }
 

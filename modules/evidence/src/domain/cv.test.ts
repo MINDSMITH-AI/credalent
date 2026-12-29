@@ -763,6 +763,7 @@ describe('nameFromCv (AIV-P1-090)', () => {
     [`Al Noor Trading\n${NAME}`, 'Sara Al Qahtani', [NAME]],
     [`${NAME}\nSara Al Qahtani`, NAME, [NAME, 'Sara Al Qahtani']],
     ['Sara Okoye\nBuilt a bot.', null, ['Sara Okoye']],
+    ['Sara Okoye\nBuilt a bot.', 'S. O.', ['Sara Okoye']],
   ])('%j under the record %j hides %j in later calls', (header, record, expected) => {
     expect(ownNamesFromCv(header, record).toSorted()).toEqual(expected.toSorted());
   });
