@@ -1,7 +1,7 @@
 # ADR-032: Workspace tax invoices: our own PDF and numbers, sent by a person, paid by bank transfer
 
-- **Status:** Accepted, 11 Dec 2026, except points 11 and 12, which are **pending the tax adviser's written advice**: no real customer is invoiced before they are settled. Decider: the owner, for the rule in points 1 to 5 and 13, but not the billing country and reverse charge in points 2 and 13, which are the developer's, 29 Dec 2026 ([#1363](https://github.com/MINDSMITH-AI/credalent/issues/1363), [#1387](https://github.com/MINDSMITH-AI/credalent/issues/1387)). How each rule is kept in the software, and points 6 to 10, are the developer's, 28 Dec 2026; the owner can change them.
-- **Tickets:** AIV-P5-036 (#1363, stays open for the adviser), AIV-P5-075 (#1400), AIV-P5-046 to AIV-P5-051 (#1373 to #1378), AIV-P5-053 (#1380), AIV-P5-069 (#1381); epic #291
+- **Status:** Accepted, 11 Dec 2026, except points 11 and 12, which are **pending the tax adviser's written advice**: no real customer is invoiced before they are settled. Decider: the owner, for the rule in points 1 to 5 and 13, countries and their VAT treatment as master data included ([#1363](https://github.com/MINDSMITH-AI/credalent/issues/1363), [#1387](https://github.com/MINDSMITH-AI/credalent/issues/1387)). How each rule is kept in the software (the UAE as the default country, the refusal to send a reverse charge, an undone invoice keeping its number), and points 6 to 10, are the developer's, 28 Dec 2026; the owner can change them.
+- **Tickets:** AIV-P5-036 (#1363, closed as not planned on the owner's word, 29 Dec 2026: the adviser's advice is still outstanding, and points 2, 11, 12 and 13 still wait for it), AIV-P5-074 (#1399), AIV-P5-075 (#1400), AIV-P5-046 to AIV-P5-051 (#1373 to #1378), AIV-P5-053 (#1380), AIV-P5-069 (#1381); epic #291
 - **Extends:** [ADR-012](ADR-012-operator-console.md) (operator console) and [ADR-023](ADR-023-plan-features-gate-the-app.md) (plans)
 
 ## Context
@@ -26,7 +26,7 @@ Prices are not decided here. The artboards' prices are test numbers, in AED only
 10. **An unpaid invoice changes nothing else:** no plan ends and no access closes (ADR-023 point 6). Assessment and ranking never read any of it (AGENTS.md 1.8). In the pilot there are no invoices (#703).
 11. **Pending adviser: the exact statements** a UAE tax invoice and credit note must carry. Today a credit note names its invoice but prints neither the reason nor that invoice's date.
 12. **Pending adviser: how long they are kept**, and how that sits with deleting a workspace. Until then nothing deletes an invoice.
-13. **Not at launch: selling outside the UAE.** Credalent sells in the UAE only: no Saudi entity, SAR, 15% VAT or ZATCA e-invoicing. Reverse charge is built (AIV-P5-074, #1399), but the server refuses to send such an invoice until the adviser gives its wording (point 2, #1363).
+13. **Not at launch: selling outside the UAE.** Credalent sells in the UAE only: no Saudi entity, SAR, 15% VAT or ZATCA e-invoicing. Reverse charge is built (AIV-P5-074, #1399), but the server refuses to send such an invoice until the adviser gives its wording (point 2, #1363). Nothing in the software stops an Owner adding another country with a rate; not doing so is this rule.
 
 ## Consequences
 
