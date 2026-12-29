@@ -102,7 +102,7 @@ const EXEMPT: Record<string, string> = {
   'evidence.github_proof_state': 'the sign-in behind that proof, read with it',
 };
 /** Their own, older job-scope policies (unset reads nothing): tested in jobs.test.ts. */
-const JOBS_OWN = ['jobs.job_source_file', 'jobs.rubric_version'];
+const JOBS_OWN = ['jobs.job_source_file', 'jobs.listing_decision', 'jobs.rubric_version'];
 
 const HUDA = '0190d4a2-0000-7000-8000-0000000410aa'; // Huda Hiring, hiring owner granted Backend Engineer only
 const ALEX = '0190d4a2-0000-7000-8000-00000000a1e1'; // admin

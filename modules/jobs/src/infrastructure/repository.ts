@@ -2,7 +2,7 @@ import { anyOf } from '@credalent/db/any-of';
 import type { Tx } from '@credalent/db/client';
 import { uuidv7 } from '@credalent/db/uuidv7';
 import { log } from '@credalent/observability';
-import { and, asc, count, desc, eq, gte, inArray, isNotNull, or, sql, ne } from 'drizzle-orm';
+import { and, asc, count, desc, eq, gte, inArray, isNotNull, isNull, or, sql, ne } from 'drizzle-orm';
 import type { ApprovedRubricNames, JobStore } from '../application/jobs.ts';
 import { normaliseAlias } from '../domain/skills.ts';
 import { nameKey, competencyGuide, type CatalogueVersion, type CompetencyGuide } from '../domain/catalogue.ts';
@@ -13,6 +13,7 @@ import { jobFactsSchema } from '../domain/job-facts.ts';
 import { readPublishedCatalogue } from './catalogue.ts';
 import type { SkillRequirement, SkillSnapshot, StoredSkillRequirement } from '../domain/rubric-skills.ts';
 import {
+  listingDecision,
   competency,
   job,
   jobInScope,
@@ -427,6 +428,19 @@ export function jobStore(tx: Tx): JobStore {
         .update(job)
         .set({ hiddenFromCandidates: hidden })
         .where(and(jobWhere(workspaceId), eq(job.id, jobId)));
+      // A choice made after "Remove" is the one an accepted appeal puts back (AIV-P5-062). "Remove" itself hides the job
+      // before it adds its own row, so it only touches older ones, which no longer decide anything.
+      await tx
+        .update(listingDecision)
+        .set({ hiddenBefore: hidden })
+        .where(
+          and(
+            eq(listingDecision.workspaceId, workspaceId),
+            eq(listingDecision.jobId, jobId),
+            eq(listingDecision.decision, 'removed'),
+            isNull(listingDecision.outcome),
+          ),
+        );
     },
     async setPublicSlug(workspaceId, jobId, slug) {
       await tx

@@ -43,7 +43,7 @@ describe('listing-moderated template', () => {
         'Questions, or think this is wrong? Reply to this email and it goes to Pia.',
       ].join('\n'),
     );
-    expect(text).toContain('You are receiving this because you created this job on Credalent.');
+    expect(text).toContain('You are receiving this because you created this job on Credalent or appealed');
   });
 
   it('Scenario: Remove: the owner is told it was unpublished and nothing was deleted', async () => {
@@ -55,6 +55,37 @@ describe('listing-moderated template', () => {
     expect(subject).toBe('Your job listing was taken off the candidate site');
     expect(text).toContain('Nothing was deleted: its applications and candidates stay as they are.');
   });
+
+  it('AIV-P5-062: the decision email offers one appeal, by the link to the page behind the sign-in', async () => {
+    const link = 'https://credalent.example/app/jobs/j1/appeal/d1';
+    const { text, html } = await renderEmail(
+      'listing-moderated',
+      { decision: 'removed', ...decided, link },
+      { ...ctx, sender: pia },
+    );
+    expect(text).toContain(`You can appeal once, within 30 days, and a person at Credalent will review it.`);
+    expect(text).toContain(`Appeal this decision:\n${link}`);
+    expect(html).toContain(`href="${link}"`);
+  });
+
+  it.each([
+    ['appeal_accepted', true, 'Your appeal was accepted', 'The job is published.'],
+    ['appeal_accepted', false, 'Your appeal was accepted', 'The job is not published.'],
+    ['appeal_kept', false, 'Your appeal was not accepted', 'it cannot be appealed again'],
+  ] as const)(
+    'AIV-P5-062: %s (published: %s) tells the outcome and the reason',
+    async (decision, published, subject, says) => {
+      const sent = await renderEmail(
+        'listing-moderated',
+        { decision, published, jobTitle: decided.jobTitle, reason: 'Age limit removed' },
+        { ...ctx, sender: pia },
+      );
+      expect(sent.subject).toBe(subject);
+      expect(sent.text).toContain(says);
+      expect(sent.text).toContain('“Age limit removed”');
+      expect(sent.text).not.toContain('Appeal this decision');
+    },
+  );
 
   it('refuses a blank reason or message, as the console does', () => {
     expect(listingModeratedData.safeParse({ decision: 'removed', ...decided, reason: ' ' }).success).toBe(false);

@@ -7,6 +7,7 @@ import type {
   DetailsExtracting,
   DomainDetecting,
   JobsContract,
+  ListingAppeals,
   SkillProposing,
   SkillReview,
   WorkspaceLibrary,
@@ -19,6 +20,7 @@ import {
   createDomainDetection,
   createJobs,
   createLibrary,
+  createListingAppeals,
   createSkillProposing,
   createSkillReview,
 } from '@credalent/jobs/composition';
@@ -32,6 +34,11 @@ let jobs: JobsContract | undefined;
 // Where sending is on, approving a rubric lists the job on the candidate site (owner, 18 Dec 2026); the pilot never.
 export const getJobs = (): JobsContract =>
   (jobs ??= createJobs(getWorkspaces(), createAudit(getDb()), undefined, { autoListing: outboundOn() }));
+
+let appeals: ListingAppeals | undefined;
+/** An owner's appeal of a moderation decision (AIV-P5-062); every call takes the request context from `inActiveWorkspace`. */
+export const getListingAppeals = (): ListingAppeals =>
+  (appeals ??= createListingAppeals(getWorkspaces(), createAudit(getDb())));
 
 let library: WorkspaceLibrary | undefined;
 /** The workspace library (AIV-P1-559); every call takes the request context from `inActiveWorkspace` or `workspaceAction`. */
