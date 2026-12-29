@@ -239,7 +239,7 @@ function PersonCell({ row }: { row: Row }) {
 }
 
 const withIcon = (icon: ReactNode, words: ReactNode) => (
-  <span className="inline-flex items-center gap-1.5">
+  <span className="inline-flex items-center gap-2">
     {icon}
     {words}
   </span>

@@ -44,7 +44,7 @@ function List({ id, title, items }: { id: string; title: string; items: readonly
       <h2 id={id} className="text-lead leading-6 font-bold">
         {title}
       </h2>
-      <ul className="flex list-disc flex-col gap-1.5 ps-5 text-body leading-6 text-text-2">
+      <ul className="flex list-disc flex-col gap-2 ps-5 text-body leading-6 text-text-2">
         {items.map((item) => (
           <li key={item}>{item}</li>
         ))}

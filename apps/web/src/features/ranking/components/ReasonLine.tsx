@@ -28,7 +28,7 @@ export function ReasonLine({
   const t = useTranslations();
   const short = reason.claim && saysNothingInspected(glance);
   return (
-    <span className="mt-1 flex max-w-[64ch] flex-wrap items-center gap-x-1.5 gap-y-1 text-meta text-text-2">
+    <span className="mt-1 flex max-w-[64ch] flex-wrap items-center gap-x-2 gap-y-1 text-meta text-text-2">
       {/* Neutral words, as on the profile and in Compare: the amber pill read as a failed check (#677 §10, §11). */}
       {reason.claim && !short && <span className="font-bold text-text">{t('evidence.provenance.claim')}</span>}
       <span>

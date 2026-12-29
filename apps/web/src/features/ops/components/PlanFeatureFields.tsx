@@ -125,7 +125,7 @@ export function PlanFeatureFields({
             ...(feature.type === 'on_off' ? [] : [{ value: 'addon', label: t('form.features.choices.addon') }]),
           ];
           return (
-            <div key={feature.key} className="flex flex-col gap-1.5">
+            <div key={feature.key} className="flex flex-col gap-2">
               <SegmentedControl
                 legend={feature.label}
                 value={choice}

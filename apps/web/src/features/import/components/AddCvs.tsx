@@ -82,7 +82,7 @@ export function AddCvs({ view, hrefs, onFiles, onFolder, upload, onAsk }: AddCvs
   const heading = useRef<HTMLHeadingElement>(null);
   return (
     <div className="flex flex-col gap-6">
-      <div className="flex flex-col gap-1.5">
+      <div className="flex flex-col gap-2">
         <h2 ref={heading} tabIndex={-1} className="font-display text-section text-text">
           {t('title')}
         </h2>
@@ -204,9 +204,9 @@ function Progress({ view, hrefs }: { view: AddCvsView; hrefs: AddCvsProps['hrefs
             unavailableLabel={t('notYetAvailable')}
           />
         )}
-        <div className="flex flex-[1_1_300px] flex-col gap-1.5">
+        <div className="flex flex-[1_1_300px] flex-col gap-2">
           {/* <output> is a polite status: each new count is announced, not every refresh. */}
-          <output id="progress-title" className="flex flex-col gap-0.5">
+          <output id="progress-title" className="flex flex-col gap-1">
             <span className="font-display text-section font-bold text-text">
               {done && view.notAssessed > 0 && view.assessed === 0
                 ? t('readNotAssessed', { count: view.notAssessed })
@@ -247,7 +247,7 @@ function Progress({ view, hrefs }: { view: AddCvsView; hrefs: AddCvsProps['hrefs
           </h3>
           <ul className="flex flex-col">
             {view.justScored.map((s) => (
-              <li key={s.id} className="flex items-center gap-2.5 border-t border-border py-2 text-body text-text">
+              <li key={s.id} className="flex items-center gap-3 border-t border-border py-2 text-body text-text">
                 <span className="flex-1">{s.name ?? t('unnamed')}</span>
                 <span className="font-bold tabular-nums">{t('match', { value: s.match })}</span>
               </li>

@@ -29,7 +29,7 @@ export function QueueRow({
   const t = useTranslations('desk');
   return (
     <li className="flex flex-wrap items-center gap-3 border-border py-3 first:pt-0 not-first:border-t">
-      <div className="flex min-w-0 flex-[1_1_220px] flex-col gap-0.5">
+      <div className="flex min-w-0 flex-[1_1_220px] flex-col gap-1">
         <span className="font-bold">{title}</span>
         <span className="text-meta text-text-2">{context}</span>
       </div>

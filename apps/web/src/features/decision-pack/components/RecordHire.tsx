@@ -64,7 +64,7 @@ export function HireSection({
                           onConfirm={hire.onConfirm}
                           onCancel={hire.onCancel}
                         >
-                          <div className="flex flex-col gap-1.5">
+                          <div className="flex flex-col gap-2">
                             <Label htmlFor={reasonId}>{t('preview.reason')}</Label>
                             <Textarea
                               ref={focusOnMount}

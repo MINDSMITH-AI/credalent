@@ -46,7 +46,7 @@ export function Tradeoffs({ view, pending, onWrite, columns }: TradeoffsProps) {
   return (
     <Card>
       <section aria-labelledby="tradeoffs-title" className="flex flex-col gap-3">
-        <div className="flex flex-col gap-0.5">
+        <div className="flex flex-col gap-1">
           <h2 id="tradeoffs-title" className="font-display text-section text-text">
             {t('title')}
           </h2>
@@ -63,7 +63,7 @@ export function Tradeoffs({ view, pending, onWrite, columns }: TradeoffsProps) {
                     <ul
                       key={candidate.candidateId}
                       aria-label={name}
-                      className="flex flex-col gap-1.5 text-body text-text-2"
+                      className="flex flex-col gap-2 text-body text-text-2"
                     >
                       {candidate.statements.map((statement) => (
                         // SAFETY: every statement names its candidate, so no fact or work reads as someone else's.

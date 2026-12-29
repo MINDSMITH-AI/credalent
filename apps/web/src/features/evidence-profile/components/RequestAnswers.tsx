@@ -43,8 +43,8 @@ function Answer({
             ? t('cannotShare')
             : t('none');
   return (
-    <li className="flex flex-wrap items-center gap-x-4 gap-y-1.5 border-t border-border py-3 first:border-t-0">
-      <span className="flex min-w-0 flex-[1_1_220px] flex-col gap-0.5">
+    <li className="flex flex-wrap items-center gap-x-4 gap-y-2 border-t border-border py-3 first:border-t-0">
+      <span className="flex min-w-0 flex-[1_1_220px] flex-col gap-1">
         <span className="text-body font-normal text-text">{name}</span>
         <span className="text-meta text-text-2">
           {row.answeredAt && row.answer ? t('given', { what, at: row.answeredAt }) : what}

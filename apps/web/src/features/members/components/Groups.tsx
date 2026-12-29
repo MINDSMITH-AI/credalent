@@ -75,7 +75,7 @@ export function Groups({ view }: { view: GroupsView }) {
       )}
       <ul className="grid gap-5 lg:grid-cols-3">
         {NOTES.map(({ note, Icon }) => (
-          <Card key={note} as="li" contentClassName="flex flex-col gap-2.5">
+          <Card key={note} as="li" contentClassName="flex flex-col gap-3">
             <Tile>
               <Icon aria-hidden="true" className="size-5" />
             </Tile>
@@ -352,7 +352,7 @@ function GroupPreview({ view }: { view: GroupsView }) {
     >
       <div className="flex flex-col gap-3">
         {view.effects.length > 0 && (
-          <ul aria-label={t('whoSees')} className="flex flex-col gap-1.5">
+          <ul aria-label={t('whoSees')} className="flex flex-col gap-2">
             {view.effects.map(({ person, effect }, i) => (
               <li key={i} className="text-text">
                 <b>{person || tm('unknownMember')}</b> {t(`effects.${effect}`)}

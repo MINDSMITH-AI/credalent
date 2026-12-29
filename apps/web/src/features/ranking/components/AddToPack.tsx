@@ -63,7 +63,7 @@ export function AddToPack({ view }: { view: PackView }) {
         />
       </div>
       {view.target === NEW_PACK && (
-        <div className="mt-2 flex flex-col gap-1.5">
+        <div className="mt-2 flex flex-col gap-2">
           <Label htmlFor={nameId}>{t('name')}</Label>
           <Input
             id={nameId}
@@ -74,7 +74,7 @@ export function AddToPack({ view }: { view: PackView }) {
           />
         </div>
       )}
-      <div className="mt-3 flex flex-col gap-1.5">
+      <div className="mt-3 flex flex-col gap-2">
         <Label htmlFor={reasonId}>{t('reason')}</Label>
         <Textarea
           id={reasonId}

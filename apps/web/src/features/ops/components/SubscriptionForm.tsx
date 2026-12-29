@@ -309,7 +309,7 @@ export function SubscriptionForm(view: SubscriptionFormView) {
                     </Select>
                   )}
                 </FieldRow>
-                <div className="flex flex-col gap-1.5">
+                <div className="flex flex-col gap-2">
                   <span className="text-label text-text">{t('form.vat')}</span>
                   <span className="text-body text-text">{t('form.vatAuto')}</span>
                   <Link
@@ -428,7 +428,7 @@ export function SubscriptionForm(view: SubscriptionFormView) {
                     <h3 id={`${base}-invoice`} className="text-card text-text">
                       {t('invoice.title')}
                     </h3>
-                    <dl aria-labelledby={`${base}-invoice`} className="flex max-w-96 flex-col gap-1.5">
+                    <dl aria-labelledby={`${base}-invoice`} className="flex max-w-96 flex-col gap-2">
                       <div className="flex justify-between gap-4">
                         <dt className="text-meta text-text-2">{t('invoice.country')}</dt>
                         <dd className="text-body text-text">{invoice.country}</dd>
@@ -475,7 +475,7 @@ export function SubscriptionForm(view: SubscriptionFormView) {
                         </dt>
                         <dd className="font-mono text-body text-text">{money(invoice.vat)}</dd>
                       </div>
-                      <div className="flex justify-between gap-4 border-t border-border pt-1.5">
+                      <div className="flex justify-between gap-4 border-t border-border pt-2">
                         <dt className="text-body font-bold text-text">
                           {t('invoice.total', { date: dayOf(invoice.dueOn) })}
                         </dt>

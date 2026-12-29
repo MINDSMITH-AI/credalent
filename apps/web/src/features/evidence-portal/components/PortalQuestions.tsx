@@ -35,7 +35,7 @@ export function QuestionCard({
   const missing = model.missing.questions.includes(question.id);
   const missingText = t(work ? 'portal.questions.missingWork' : 'portal.questions.missingOne');
   return (
-    <Card as="section" aria-labelledby={`${id}-title`} contentClassName="flex flex-col gap-3.5">
+    <Card as="section" aria-labelledby={`${id}-title`} contentClassName="flex flex-col gap-4">
       <div className="flex items-center gap-3">
         <Tile>
           <MessageSquareText className="size-4.5" />
@@ -64,7 +64,7 @@ export function QuestionCard({
         question.help && <p className="text-text-2">{question.help}</p>
       )}
       {/* The group the focus moves to when a send found it missing: its first control takes focus. */}
-      <div data-invalid={missing || undefined} className="flex flex-col gap-3.5">
+      <div data-invalid={missing || undefined} className="flex flex-col gap-4">
         <Answer
           id={id}
           question={question}
@@ -78,7 +78,7 @@ export function QuestionCard({
       {work && (
         <>
           <Checkbox
-            className="min-h-11 border-t border-border pt-2.5"
+            className="min-h-11 border-t border-border pt-3"
             label={t('portal.questions.cannotDo')}
             disabled={disabled}
             checked={state.declined}
@@ -115,7 +115,7 @@ function Answer({
     case 'short_text':
     case 'long_text':
       return (
-        <div className="flex flex-col gap-1.5">
+        <div className="flex flex-col gap-2">
           <Label htmlFor={`${id}-answer`}>{answer}</Label>
           {question.type === 'short_text' ? (
             <Input
@@ -142,7 +142,7 @@ function Answer({
       );
     case 'number':
       return (
-        <div className="flex flex-col gap-1.5">
+        <div className="flex flex-col gap-2">
           <Label htmlFor={`${id}-answer`}>{answer}</Label>
           <Input
             id={`${id}-answer`}
@@ -158,7 +158,7 @@ function Answer({
       );
     case 'link':
       return (
-        <div className="flex flex-col gap-1.5">
+        <div className="flex flex-col gap-2">
           <Label htmlFor={`${id}-answer`}>{answer}</Label>
           <Input
             id={`${id}-answer`}
@@ -226,7 +226,7 @@ function Answer({
     case 'work_sample':
       return (
         <>
-          <div className="flex flex-col gap-1.5">
+          <div className="flex flex-col gap-2">
             <Label htmlFor={`${id}-answer`}>{t('portal.questions.workAnswer')}</Label>
             <Textarea
               id={`${id}-answer`}
@@ -240,7 +240,7 @@ function Answer({
           </div>
           <Upload state={state} model={model} question={question} disabled={disabled} />
           {question.aiPolicy === 'allowed_with_disclosure' && (
-            <div className="flex flex-col gap-1.5">
+            <div className="flex flex-col gap-2">
               <Label htmlFor={`${id}-ai`}>{t('portal.questions.aiUse')}</Label>
               <Textarea
                 id={`${id}-ai`}

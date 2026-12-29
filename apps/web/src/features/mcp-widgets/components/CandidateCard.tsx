@@ -138,7 +138,7 @@ export function CandidateCard({
           <h2 id="gaps" className="text-meta font-bold text-text-2">
             {t('mcpWidgets.candidate.gaps')}
           </h2>
-          <ul className="flex flex-col gap-1.5">
+          <ul className="flex flex-col gap-2">
             {view.gaps.map((gap) => (
               <li key={gap.competency} className="flex flex-wrap items-center gap-2">
                 <StatusBadge status="needsValidation" label={t('mcpWidgets.candidate.gap')} />

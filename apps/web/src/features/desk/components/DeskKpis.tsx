@@ -184,7 +184,7 @@ function HiresCard({
         unavailableLabel={basis('not_yet_available')}
         bars={rows.map((r) => ({ label: r.label, value: r.number, text: r.text, tone: r.tone }))}
       />
-      <ul className="flex flex-col gap-1.5 text-meta text-text-2">
+      <ul className="flex flex-col gap-2 text-meta text-text-2">
         {rows.map((r) => (
           <li key={r.key} className="flex flex-wrap items-center gap-2">
             <span className="font-bold text-text">{`${r.label} ${r.text}`}</span>

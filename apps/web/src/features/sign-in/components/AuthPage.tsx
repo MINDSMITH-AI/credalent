@@ -110,7 +110,7 @@ export function AuthPage({
             </Link>
           )}
         </div>
-        <div className="flex flex-col gap-1.5">
+        <div className="flex flex-col gap-2">
           <h1 className="font-display text-title text-balance md:text-entry">{title}</h1>
           <p className="text-body text-text-2">{lead}</p>
         </div>

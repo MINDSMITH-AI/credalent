@@ -27,7 +27,7 @@ export function Contradiction({
     <div className="flex max-w-[72ch] flex-col gap-2">
       {/* A status travels with an icon and its words (DESIGN.md). */}
       {pair.resolved ? (
-        <p className="inline-flex items-center gap-1.5 text-body text-text">
+        <p className="inline-flex items-center gap-2 text-body text-text">
           <CheckIcon />
           {t('checked')}
         </p>
@@ -49,7 +49,7 @@ export function Contradiction({
               <Standing strength={side.strength} provenance={side.provenance} />
               {pair.resolved && <span className="text-meta text-text-2">{t(side.stands ? 'stands' : 'setAside')}</span>}
             </div>
-            <ul className="flex flex-wrap gap-x-4.5 gap-y-1.5 font-mono text-meta text-text-2">
+            <ul className="flex flex-wrap gap-x-5 gap-y-2 font-mono text-meta text-text-2">
               {side.sources.map((chip) => (
                 <li key={chip.key}>
                   <SourceChipLink chip={chip} />

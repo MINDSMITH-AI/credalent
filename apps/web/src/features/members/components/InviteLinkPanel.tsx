@@ -25,7 +25,7 @@ export function InviteLinkPanel({ email, expiresAt, url, copied, onCopy, level =
   return (
     <Card title={t('title', { email })} level={level} className="flex max-w-lg flex-col gap-3">
       <p className="text-body">{t('once', { email, expiresAt: new Date(expiresAt) })}</p>
-      <div className="flex flex-col gap-1.5">
+      <div className="flex flex-col gap-2">
         <Label htmlFor={id}>{t('label')}</Label>
         <div className="flex gap-2">
           <Input ref={focusOnOpen} id={id} readOnly value={url} className="flex-1" />

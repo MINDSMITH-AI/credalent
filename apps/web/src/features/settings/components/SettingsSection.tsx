@@ -18,8 +18,8 @@ export function SettingsSection({ id, title, lead, action, after, children }: Pr
   return (
     <section id={id} aria-labelledby={`${id}-title`} className="flex scroll-mt-6 flex-col gap-6">
       <Card>
-        <div className="flex flex-wrap items-start justify-between gap-3 pb-1.5">
-          <div className="flex min-w-0 flex-col gap-0.5">
+        <div className="flex flex-wrap items-start justify-between gap-3 pb-2">
+          <div className="flex min-w-0 flex-col gap-1">
             <h2 id={`${id}-title`} className="font-display text-section text-text">
               {title}
             </h2>

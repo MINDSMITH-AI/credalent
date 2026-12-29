@@ -16,7 +16,7 @@ type Props = {
   onSelect: (rowId: string) => void;
 };
 
-const b = (chunks: ReactNode) => <b className="me-0.5 text-section font-bold text-text tabular-nums">{chunks}</b>;
+const b = (chunks: ReactNode) => <b className="me-1 text-section font-bold text-text tabular-nums">{chunks}</b>;
 
 const plain = (chunks: ReactNode) => <b>{chunks}</b>;
 
@@ -31,14 +31,14 @@ export function DraftSummary({ summary, openId, onSelect }: Props) {
         <span>{t.rich('summary.types', { mandatory, desirable, b })}</span>
         {forReview > 0 && <span>{t.rich('summary.forReview', { count: forReview, b })}</span>}
         {missing.length > 0 && (
-          <span className="inline-flex items-center gap-1.5 font-bold text-warn-text">
+          <span className="inline-flex items-center gap-2 font-bold text-warn-text">
             <TriangleAlert aria-hidden="true" className="size-3.5" />
             <span>{t.rich('summary.missing', { count: missing.length, b: plain })}</span>
           </span>
         )}
         <span className="ms-auto text-meta">{t('summary.barNote')}</span>
       </div>
-      <ul aria-label={t('summary.bar')} className="flex gap-0.75 overflow-x-auto p-1">
+      <ul aria-label={t('summary.bar')} className="flex gap-1 overflow-x-auto p-1">
         {blocks.map((block, i) => {
           const name = t('summary.block', {
             number: i + 1,

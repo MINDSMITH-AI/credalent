@@ -50,8 +50,8 @@ export function ChoiceRow<T extends string>({
   const reasonId = useId();
   const errorId = useId();
   return (
-    <div className="flex flex-wrap items-center gap-x-6 gap-y-2.5 border-t border-border py-4">
-      <div className="flex min-w-0 flex-[1_1_280px] flex-col gap-0.5">
+    <div className="flex flex-wrap items-center gap-x-6 gap-y-3 border-t border-border py-4">
+      <div className="flex min-w-0 flex-[1_1_280px] flex-col gap-1">
         <h3 className="text-body font-bold text-text">{t('name')}</h3>
         {!canEdit && <p className={note}>{t('readOnly')}</p>}
       </div>
@@ -75,7 +75,7 @@ export function ChoiceRow<T extends string>({
             onCancel={() => {}}
           >
             <div className="flex flex-col gap-3">
-              <div className="flex flex-col gap-1.5">
+              <div className="flex flex-col gap-2">
                 <Label htmlFor={weekId}>{t('choice')}</Label>
                 <Select
                   id={weekId}
@@ -92,7 +92,7 @@ export function ChoiceRow<T extends string>({
                   ))}
                 </Select>
               </div>
-              <div className="flex flex-col gap-1.5">
+              <div className="flex flex-col gap-2">
                 <Label htmlFor={reasonId}>{t('reason')}</Label>
                 <Textarea
                   id={reasonId}

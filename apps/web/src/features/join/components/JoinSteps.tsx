@@ -15,7 +15,7 @@ type SignInStepProps = {
 export function SignInStep({ emailHref, google, labels }: SignInStepProps) {
   return (
     <>
-      <div className="flex flex-col gap-2.5">
+      <div className="flex flex-col gap-3">
         {google && (
           <form action={google.action} className="flex flex-col">
             <input type="hidden" name="next" value={google.next} />
@@ -71,7 +71,7 @@ type JoinFormProps = {
 /** Signed in as the invited address: posts the link's token and, when asked, a name; the server takes the rest from the session. */
 export function JoinForm({ action, token, pending, error, name, label }: JoinFormProps) {
   return (
-    <form action={action} className="flex flex-col gap-4.5">
+    <form action={action} className="flex flex-col gap-5">
       <input type="hidden" name="token" value={token} />
       {name && (
         <Field label={name.label}>
@@ -107,12 +107,12 @@ type FirstStepsProps = { steps: readonly { href: string; title: string; hint: st
 /** Step three: where to start, each a link the member may open. */
 export function FirstSteps({ steps }: FirstStepsProps) {
   return (
-    <ol className="flex flex-col gap-2.5">
+    <ol className="flex flex-col gap-3">
       {steps.map(({ href, title, hint }, i) => (
         <Card as="li" flush key={href}>
           <Link
             href={href as Route}
-            className="flex min-h-11 items-center gap-3.5 px-4.5 py-4 text-text no-underline transition-colors duration-motion ease-case hover:bg-surface-subtle motion-reduce:transition-none"
+            className="flex min-h-11 items-center gap-4 px-5 py-4 text-text no-underline transition-colors duration-motion ease-case hover:bg-surface-subtle motion-reduce:transition-none"
           >
             <span
               aria-hidden="true"

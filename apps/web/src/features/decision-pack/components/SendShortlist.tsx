@@ -261,7 +261,7 @@ function ConfirmSend({
       onCancel={() => {}}
     >
       <p className="text-body font-bold text-text">{t('nothingChanges')}</p>
-      <ul className="flex flex-col gap-1.5 text-body text-text">
+      <ul className="flex flex-col gap-2 text-body text-text">
         <li>{t('confirmPeople', { count: chosen.length, names: chosen.map((r) => r.name ?? '').join(', ') })}</li>
         <li>{t('confirmTo', { emails: view.recipients.map((r) => r.email.trim()).join(', ') })}</li>
         <li>{t('confirmLink', { days: page.linkDays })}</li>
@@ -324,7 +324,7 @@ function DecisionState({ page, reason }: { page: SendPage; reason: ReturnType<ty
 function Step({ n, title, children }: { n: number; title: string; children: ReactNode }) {
   const id = useId();
   return (
-    <Card as="section" aria-labelledby={id} contentClassName="flex items-start gap-4.5 max-sm:flex-col max-sm:gap-3">
+    <Card as="section" aria-labelledby={id} contentClassName="flex items-start gap-5 max-sm:flex-col max-sm:gap-3">
       <span
         aria-hidden="true"
         className="grid size-8.5 shrink-0 place-items-center rounded-full bg-panel font-mono font-bold text-on-panel"
@@ -366,7 +366,7 @@ function Candidates({ rows, view, jobId }: { rows: ShortlistRow[]; view: SendVie
               checked={view.ticked.has(r.candidateId)}
               onChange={(event) => view.onTick(r.candidateId, event.target.checked)}
               label={
-                <span className="flex min-w-0 flex-1 flex-wrap items-center gap-x-3.5 gap-y-1 py-2">
+                <span className="flex min-w-0 flex-1 flex-wrap items-center gap-x-4 gap-y-1 py-2">
                   <span className="font-mono text-section font-bold text-text">
                     {t('score.ofHundred', { score: r.match })}
                   </span>
@@ -452,7 +452,7 @@ function Recipients({ page, view, name }: { page: SendPage; view: SendView; name
         const legend = tShare('person', { n: i + 1 });
         return (
           <Card as="fieldset" tone="inset" key={row.key} legend={legend} contentClassName="flex flex-col gap-3">
-            <div className="flex flex-col gap-1.5">
+            <div className="flex flex-col gap-2">
               <Label htmlFor={`${id}-${row.key}-name`}>{tShare('clientName')}</Label>
               <Input
                 id={`${id}-${row.key}-name`}
@@ -465,7 +465,7 @@ function Recipients({ page, view, name }: { page: SendPage; view: SendView; name
               />
               {errors.name && error(`${id}-${row.key}-name-error`, tShare('nameRequired'))}
             </div>
-            <div className="flex flex-col gap-1.5">
+            <div className="flex flex-col gap-2">
               <Label htmlFor={`${id}-${row.key}-email`}>{tShare('clientEmail')}</Label>
               <Input
                 id={`${id}-${row.key}-email`}
@@ -501,9 +501,9 @@ function Recipients({ page, view, name }: { page: SendPage; view: SendView; name
           {t('addCopy')}
         </Button>
       )}
-      <div className="flex flex-wrap items-start gap-x-8 gap-y-4.5">
+      <div className="flex flex-wrap items-start gap-x-8 gap-y-5">
         {/* One way to send, so plain text, not a one-option control. */}
-        <p className="flex flex-col gap-1.5">
+        <p className="flex flex-col gap-2">
           <span className="text-meta font-bold text-text-2">{t('sendAs')}</span>
           <span>{t('secureLink')}</span>
         </p>

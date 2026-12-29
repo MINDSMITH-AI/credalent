@@ -17,7 +17,7 @@ import { requestHref } from '../domain/support.ts';
 // The results are a listbox of links: arrows move the real focus between them, Enter follows one, Escape closes.
 
 const option =
-  'flex min-h-11 flex-col justify-center rounded-control px-3 py-1.5 text-body text-text hover:bg-surface-subtle ' +
+  'flex min-h-11 flex-col justify-center rounded-control px-3 py-2 text-body text-text hover:bg-surface-subtle ' +
   'focus-visible:bg-surface-subtle';
 
 export function ConsoleSearch({ view, onChoose }: { view: ConsoleSearchView; onChoose: () => void }) {

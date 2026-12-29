@@ -16,8 +16,8 @@ export function TeamsTranscripts({ view, onAllow }: { view: TranscriptsView; onA
           <Note tone="warn" lead={t(`outcome.${outcome}`)} />
         </div>
       )}
-      <div className="flex flex-wrap items-center gap-x-6 gap-y-2.5 border-t border-border py-4">
-        <div className="flex min-w-0 flex-[1_1_280px] flex-col gap-0.5">
+      <div className="flex flex-wrap items-center gap-x-6 gap-y-3 border-t border-border py-4">
+        <div className="flex min-w-0 flex-[1_1_280px] flex-col gap-1">
           <h3 className="text-body font-bold text-text">{t('title')}</h3>
           <p className="text-meta text-text-2">{t(available || allowed ? 'purpose' : 'unavailable')}</p>
           {available && !canEdit && <p className="text-meta text-text-2">{t('readOnly')}</p>}

@@ -187,7 +187,7 @@ function ReasonsCell({ row }: { row: VersionRow }) {
   if (row.total === null) return <TooFew />;
   if (row.reasons.length === 0) return t('noReasons');
   return (
-    <ul className="flex flex-col gap-0.5">
+    <ul className="flex flex-col gap-1">
       {row.reasons.map(({ code, count }) => (
         <li key={code} className="tabular-nums">
           {t('reasonCount', { reason: tReason(code), count })}
@@ -251,7 +251,7 @@ function Versions({ rows }: { rows: VersionRow[] }) {
 }
 
 const Line = ({ label, children }: { label: string; children: ReactNode }) => (
-  <div className="flex flex-col gap-0.5">
+  <div className="flex flex-col gap-1">
     <dt className="text-meta text-text-2">{label}</dt>
     <dd className="tabular-nums">{children}</dd>
   </div>

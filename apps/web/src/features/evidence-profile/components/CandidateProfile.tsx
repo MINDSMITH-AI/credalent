@@ -467,7 +467,7 @@ export function CandidateProfile({
           </h2>
           <Card>
             <div className="flex flex-wrap items-start gap-x-10 gap-y-6">
-              <section className="flex min-w-0 flex-[1_1_280px] flex-col gap-2.5">
+              <section className="flex min-w-0 flex-[1_1_280px] flex-col gap-3">
                 <h2 id="fit" tabIndex={-1} className="scroll-mt-6 font-display text-section text-text">
                   {t('candidateProfile.fitTitle', { job: view.jobTitle })}
                 </h2>
@@ -659,7 +659,7 @@ function FitBlock({
           />
         </p>
       )}
-      <div className="flex items-start gap-3.5">
+      <div className="flex items-start gap-4">
         {/* The line beside the bar says the number again, with its meaning, so this one is for the eye only. */}
         {/* Drawn only for values ScoreWithUncertainty accepts, so no number ever stands beside "Score unavailable". */}
         {fit.backedScore >= 0 && fit.backedScore <= fit.upperBound && fit.upperBound <= 100 && (
@@ -700,7 +700,7 @@ export function RankingWhy({
     return <p className="text-body text-text-2">{t('noExplanation')}</p>;
   return (
     <>
-      <ul className="flex list-disc flex-col gap-1.5 ps-4.5 text-body text-text">
+      <ul className="flex list-disc flex-col gap-2 ps-5 text-body text-text">
         {explanation.statements.map((statement, i) => (
           // The model may repeat a sentence, and statements are never reordered.
           <li key={`${i}:${statement.text}`}>

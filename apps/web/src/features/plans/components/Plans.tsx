@@ -41,7 +41,7 @@ export function Plans({ state, freePrice, plusPrice }: PlansProps) {
     );
   return (
     <>
-      <div className="flex max-w-190 flex-col gap-2.5">
+      <div className="flex max-w-190 flex-col gap-3">
         <h1 className="font-display text-title text-balance text-text">{t('title')}</h1>
         <p className="text-lead text-text-2">{t.rich('rule', { rule: bold })}</p>
       </div>
@@ -62,8 +62,8 @@ export function Plans({ state, freePrice, plusPrice }: PlansProps) {
                 <span className="block font-normal tabular-nums">{t('plusPrice', { price: plusPrice })}</span>
                 {/* Not a Chip: it never wraps, and this column is narrow on a phone. */}
                 {state === 'plus' && (
-                  <span className="mt-2 flex items-start gap-1.5 text-meta text-ok-text">
-                    <CheckIcon className="mt-0.5 size-3.5 shrink-0" />
+                  <span className="mt-2 flex items-start gap-2 text-meta text-ok-text">
+                    <CheckIcon className="mt-1 size-3.5 shrink-0" />
                     <strong>{t('yourPlan')}</strong>
                   </span>
                 )}

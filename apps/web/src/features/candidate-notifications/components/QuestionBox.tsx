@@ -44,7 +44,7 @@ export function QuestionBox({ model }: { model: QuestionModel }) {
               />
             )}
           </Field>
-          <div className="flex flex-wrap gap-2.5">
+          <div className="flex flex-wrap gap-3">
             <Button type="submit" disabled={model.pending}>
               <Send aria-hidden="true" className="size-4" />
               {t('send')}

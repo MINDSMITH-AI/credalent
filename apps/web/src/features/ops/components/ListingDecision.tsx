@@ -37,7 +37,7 @@ export function ListingDecision({
   const needsText = view.decision === 'fix_asked' || view.decision === 'removed';
   return (
     <Card>
-      <section ref={cardRef} aria-labelledby={headingId} className="flex flex-col gap-2.5">
+      <section ref={cardRef} aria-labelledby={headingId} className="flex flex-col gap-3">
         <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
           <span className="inline-flex h-6 items-center rounded-control border border-border bg-surface-subtle px-2 text-meta font-normal text-text-2">
             {t('jobListing')}

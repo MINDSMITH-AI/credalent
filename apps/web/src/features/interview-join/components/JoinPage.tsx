@@ -39,7 +39,7 @@ export function JoinPage({ model, consent }: { model: JoinModel; consent?: React
   const problem = result && result.status !== 'read' && result.status !== 'gone' ? result.status : null;
   return (
     <>
-      <div className="flex flex-col gap-2.5">
+      <div className="flex flex-col gap-3">
         <h1 className={portalTitle}>{t('heading')}</h1>
         <p className={lead}>
           {t('lead', {

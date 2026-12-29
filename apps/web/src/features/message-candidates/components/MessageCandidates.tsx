@@ -233,7 +233,7 @@ function Form({ page, view, back }: { page: MessagePage; view: MessageView; back
   return (
     <div className="flex flex-col gap-6">
       <Card>
-        <div className="flex flex-col gap-2.5">
+        <div className="flex flex-col gap-3">
           <SegmentedControl
             legend={t('kindLegend')}
             options={view.kinds.map((k) => ({ value: k, label: t(`kinds.${k}`) }))}
@@ -290,7 +290,7 @@ function Form({ page, view, back }: { page: MessagePage; view: MessageView; back
                 </span>
               </div>
               <fieldset className="flex flex-wrap items-center gap-2">
-                <legend className="float-start me-1.5 text-meta text-text-2">{t('fieldsLabel')}</legend>
+                <legend className="float-start me-2 text-meta text-text-2">{t('fieldsLabel')}</legend>
                 {view.fields.map((field) => (
                   <Button
                     key={field}
@@ -316,7 +316,7 @@ function Form({ page, view, back }: { page: MessagePage; view: MessageView; back
                   t('checks.own'),
                   t('checks.replies', { name: page.sender }),
                 ].map((line) => (
-                  <li key={line} className="flex items-start gap-2.5 text-body text-text">
+                  <li key={line} className="flex items-start gap-3 text-body text-text">
                     <CheckIcon className="mt-1 size-4 shrink-0" />
                     <span>{line}</span>
                   </li>

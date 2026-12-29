@@ -37,7 +37,7 @@ export function AppealDecision({
   ] as const;
   return (
     <Card>
-      <section ref={cardRef} aria-labelledby={headingId} className="flex flex-col gap-2.5">
+      <section ref={cardRef} aria-labelledby={headingId} className="flex flex-col gap-3">
         <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
           <span className="inline-flex h-6 items-center gap-1 rounded-control border border-border bg-surface-subtle px-2 text-meta font-normal text-text-2">
             <Scale aria-hidden="true" className="size-3.5" />
@@ -47,7 +47,7 @@ export function AppealDecision({
             {name}
           </h2>
         </div>
-        <dl className="flex flex-col gap-2.5">
+        <dl className="flex flex-col gap-3">
           {facts.map(([label, value]) => (
             <div key={label}>
               <dt className="text-meta text-text-2">{label}</dt>

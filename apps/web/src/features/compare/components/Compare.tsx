@@ -385,7 +385,7 @@ function Head({
   const { score } = row;
   const figures = scoreOf(score);
   return (
-    <div className="flex flex-col items-center gap-2.5">
+    <div className="flex flex-col items-center gap-3">
       <div className="flex flex-wrap items-start justify-center gap-4">
         <div className="flex flex-col items-center gap-1">
           {hasSkills && <span className="text-meta text-text-2">{t('skillAssessment.competencyScore')}</span>}
@@ -421,7 +421,7 @@ function Head({
         {name}
       </Link>
       {score && (
-        <span className="flex flex-wrap justify-center gap-1.5">
+        <span className="flex flex-wrap justify-center gap-2">
           {topPick ? (
             // SAFETY: the top pick is a ★ and its word on an outlined chip, never colour alone (DESIGN.md, Simple mode).
             <Chip tone="info" icon={<span aria-hidden="true">{'★'}</span>}>
@@ -476,7 +476,7 @@ function Cards({
           <Card key={c.id} as="article" contentClassName="flex flex-col gap-3">
             <h3 className="text-card text-text">{nameOf(c)}</h3>
             {(strength || gap) && (
-              <div className="flex flex-wrap gap-1.5">
+              <div className="flex flex-wrap gap-2">
                 {strength && (
                   <StatusBadge
                     status="supported"
@@ -516,7 +516,7 @@ function Cards({
                 </span>
               </p>
             )}
-            <div className="mt-auto flex flex-col gap-1.5">
+            <div className="mt-auto flex flex-col gap-2">
               <p className="text-body font-bold text-text">
                 {t('compare.simple.won', { count: skillsWon(lines.strongest, c.personId) })}
               </p>
@@ -541,7 +541,7 @@ function Level({ row, skill, strongest }: { row: CandidateRow; skill: CompareRow
   const s = row.score?.skills.find((k) => k.name === skill.name);
   if (!s) return <span className="text-meta text-text-2">{t('ranking.notYetAvailable')}</span>;
   return (
-    <span className="flex items-center gap-2.5">
+    <span className="flex items-center gap-3">
       <NeedLevelBar
         className="flex-1"
         proven={s.proven}

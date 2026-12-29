@@ -27,14 +27,14 @@ export function ApplicationDaysFields({
   const t = useTranslations('applicationDates');
   const id = useId();
   return (
-    <fieldset className="flex flex-col gap-1.5">
-      <legend className="mb-1.5 text-body font-bold">{t('legend')}</legend>
+    <fieldset className="flex flex-col gap-2">
+      <legend className="mb-2 text-body font-bold">{t('legend')}</legend>
       <p id={`${id}-help`} className="text-meta text-text-2">
         {t('help')}
       </p>
       <div className="flex flex-wrap gap-3">
         {openOn !== undefined && (
-          <div className="flex min-w-40 flex-1 flex-col gap-1.5">
+          <div className="flex min-w-40 flex-1 flex-col gap-2">
             <Label htmlFor={`${id}-open`}>{t('openLabel')}</Label>
             <Input
               id={`${id}-open`}
@@ -45,7 +45,7 @@ export function ApplicationDaysFields({
             />
           </div>
         )}
-        <div className="flex min-w-40 flex-1 flex-col gap-1.5">
+        <div className="flex min-w-40 flex-1 flex-col gap-2">
           <Label htmlFor={`${id}-close`}>{t('closeLabel')}</Label>
           <Input
             id={`${id}-close`}

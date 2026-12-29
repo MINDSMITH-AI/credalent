@@ -24,7 +24,7 @@ export function InvoiceStatus({
   const t = useTranslations('ops.invoices.status');
   const state = stateOf(invoice);
   return (
-    <span className="inline-flex items-center gap-1.5">
+    <span className="inline-flex items-center gap-2">
       <Chip tone={looks[state].tone} icon={looks[state].icon}>
         {t(state, { days: invoice.overdueDays })}
       </Chip>

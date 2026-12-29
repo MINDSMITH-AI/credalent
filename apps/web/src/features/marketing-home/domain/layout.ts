@@ -4,4 +4,4 @@ export const sectionTitle = 'scroll-mt-28 font-display font-bold text-balance mk
 export const navLink =
   'inline-flex min-h-11 items-center gap-1 text-text hover:text-brand-text aria-[current=page]:underline underline-offset-8';
 export const more =
-  'inline-flex min-h-11 items-center gap-1.5 text-label text-brand-text hover:underline underline-offset-4';
+  'inline-flex min-h-11 items-center gap-2 text-label text-brand-text hover:underline underline-offset-4';

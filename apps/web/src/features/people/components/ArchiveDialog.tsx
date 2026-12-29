@@ -89,7 +89,7 @@ export function ArchiveDialog({ view }: { view: ArchiveView }) {
             </>
           )}
           {preview.people.length > 0 && (
-            <div className="mt-3 flex flex-col gap-1.5">
+            <div className="mt-3 flex flex-col gap-2">
               <Label htmlFor={reasonId}>{t('reason')}</Label>
               <Textarea
                 id={reasonId}

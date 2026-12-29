@@ -85,7 +85,7 @@ export function CountryPreview({ choice, current, name, request, ...view }: Coun
           <ul className="flex flex-col gap-2 text-body">
             {[...lines, ...(reverseCharge ? [t('preview.held', { country })] : []), t('preview.audit')].map((line) => (
               <li key={line} className="flex items-start gap-2">
-                <Check aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-ok-text" />
+                <Check aria-hidden="true" className="mt-1 size-4 shrink-0 text-ok-text" />
                 {line}
               </li>
             ))}

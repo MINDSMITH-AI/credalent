@@ -246,7 +246,7 @@ export function EvidenceCards({
   return (
     <Card>
       <section aria-labelledby="evidence" className="flex flex-col">
-        <div className="flex flex-col gap-0.5 pb-3.5">
+        <div className="flex flex-col gap-1 pb-4">
           <h2 id="evidence" tabIndex={-1} className="scroll-mt-6 font-display text-section text-text">
             {t('evidenceProfile.simple.proof')}
           </h2>
@@ -265,13 +265,13 @@ export function EvidenceCards({
               key={card.competencyId}
               // Named by the competency alone: the heading's button says "Show the evidence for …".
               aria-label={card.name}
-              className="-mx-6 flex flex-col gap-2.5 border-t border-border px-6 py-4.5 last:pb-0.5 max-sm:-mx-4 max-sm:px-4"
+              className="-mx-6 flex flex-col gap-3 border-t border-border px-6 py-5 last:pb-1 max-sm:-mx-4 max-sm:px-4"
             >
               <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
                 <h3
                   id={competencyAnchor(card.competencyId)}
                   tabIndex={-1}
-                  className="flex flex-[1_1_200px] scroll-mt-6 flex-wrap items-center gap-x-1.5 text-card text-text"
+                  className="flex flex-[1_1_200px] scroll-mt-6 flex-wrap items-center gap-x-2 text-card text-text"
                 >
                   {empty ? (
                     card.name
@@ -283,7 +283,7 @@ export function EvidenceCards({
                         competency: card.name,
                       })}
                       onClick={() => toggle(card.competencyId)}
-                      className="-ms-1 inline-flex min-h-11 cursor-pointer items-center gap-1.5 rounded-control px-1 text-start hover:underline pointer-coarse:min-h-11"
+                      className="-ms-1 inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-control px-1 text-start hover:underline pointer-coarse:min-h-11"
                     >
                       {chevron(shown)}
                       {card.name}
@@ -312,7 +312,7 @@ export function EvidenceCards({
               {shown && found.length > 0 && <FindingLines findings={found} claims={card.claims} upTo={upTo} />}
               {shown && (card.items.length > 0 || card.sources.length > 0) && (
                 <>
-                  <ul className="flex max-w-[72ch] flex-col gap-1.5 text-body text-text">
+                  <ul className="flex max-w-[72ch] flex-col gap-2 text-body text-text">
                     {card.items.map((item) => {
                       const first = anchored.get(item.id) === card.competencyId;
                       return (
@@ -347,10 +347,10 @@ export function EvidenceCards({
                   {card.sources.length > 0 && (
                     <ul
                       aria-label={t('candidateProfile.sources')}
-                      className="flex flex-wrap gap-x-4.5 gap-y-1.5 font-mono text-meta text-text-2"
+                      className="flex flex-wrap gap-x-5 gap-y-2 font-mono text-meta text-text-2"
                     >
                       {card.sources.map((chip) => (
-                        <li key={chip.key} className="inline-flex items-center gap-1.5">
+                        <li key={chip.key} className="inline-flex items-center gap-2">
                           {linkIcon}
                           <span>
                             <SourceChipLink chip={chip} />
@@ -367,11 +367,11 @@ export function EvidenceCards({
           );
         })}
         {notes.length > 0 && (
-          <ul className="-mx-6 flex flex-col gap-3 border-t border-border px-6 pt-4.5 pb-0.5 max-sm:-mx-4 max-sm:px-4">
+          <ul className="-mx-6 flex flex-col gap-3 border-t border-border px-6 pt-5 pb-1 max-sm:-mx-4 max-sm:px-4">
             {notes.map((note) => (
               // Neutral ink with an icon and the words: a note is not a warning and changes no score (AGENTS.md 1.5).
               <li key={note.key} className="flex flex-col gap-1 text-body text-text">
-                <span className="inline-flex items-center gap-1.5 font-normal">
+                <span className="inline-flex items-center gap-2 font-normal">
                   {noteIcon}
                   {t('evidence.unusualContent.title')}
                 </span>

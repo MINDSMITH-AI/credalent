@@ -136,7 +136,7 @@ export function ReviewStage({
         <ul aria-label={t('scorecard.review.observations')} className="flex flex-col gap-3">
           {rows.map(({ c, d }) => (
             <li key={c.competencyId} className="flex flex-wrap items-start justify-between gap-2">
-              <div className="flex min-w-0 flex-1 flex-col gap-0.5">
+              <div className="flex min-w-0 flex-1 flex-col gap-1">
                 <span className="font-bold text-text">{c.name}</span>
                 <span className="text-meta text-text-2">
                   {notAssessed(d)
@@ -215,7 +215,7 @@ export function ReviewStage({
               )}
               {view.early && (
                 // Nothing is submitted until "Submit now": the interview has not happened yet (AIV-P1-487).
-                <div role="alert" className="flex flex-col gap-2.5 rounded-control border border-border-strong p-3">
+                <div role="alert" className="flex flex-col gap-3 rounded-control border border-border-strong p-3">
                   <p className="text-body font-normal text-text">
                     {t('scorecard.early.ask', { at: new Date(view.early), zone: zoneLabel(timeZone) })}
                   </p>
@@ -231,7 +231,7 @@ export function ReviewStage({
               )}
               {view.unrated && (
                 // Nothing is submitted until "Submit anyway": an unrated competency stays a gap (AIV-P1-172).
-                <div role="alert" className="flex flex-col gap-2.5 rounded-control border border-border-strong p-3">
+                <div role="alert" className="flex flex-col gap-3 rounded-control border border-border-strong p-3">
                   <p className="text-body font-normal text-text">{t('scorecard.unrated.ask', view.unrated)}</p>
                   <div className="flex flex-wrap gap-2">
                     <Button variant="secondary" onClick={view.onRateThem}>

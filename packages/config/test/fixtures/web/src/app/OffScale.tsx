@@ -1,4 +1,4 @@
-// Each line breaks credalent/ui-scale once (AIV-P1-530); the last shows the allowed dense-table height.
+// Each line breaks credalent/ui-scale once (AIV-P1-530); line 14 shows what passes.
 export const OffScale = () => (
   <>
     <p className="text-[16px]" />
@@ -12,5 +12,13 @@ export const OffScale = () => (
     <h3 className="text-h3" />
     <p className="md:text-subhead" />
     <p className="text-meta font-bold h-11 h-8 max-w-[72ch]" />
+    <p className="gap-1.5" />
+    <p className="py-2.5" />
+    <p className="p-4.5" />
+    <p className="md:hover:gap-0.5" />
+    <p className="-mt-1.5" />
+    <p className="space-x-2.5" />
+    <p className="ps-3.5" />
+    <p className="gap-2 px-3 ms-4 w-1.5 size-3.5 -mb-px" />
   </>
 );

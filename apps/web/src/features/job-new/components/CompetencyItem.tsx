@@ -153,7 +153,7 @@ export function CompetencyItem(props: Props) {
           </span>
         }
         meta={
-          <div className="mt-1 flex flex-col items-start gap-1.5">
+          <div className="mt-1 flex flex-col items-start gap-2">
             {row.origin === 'suggested_by_aivera' && <Chip>{t('suggestedBy')}</Chip>}
             {props.packLabel && <Chip>{t('fromPack', { industry: props.packLabel })}</Chip>}
             {row.deprecated && (

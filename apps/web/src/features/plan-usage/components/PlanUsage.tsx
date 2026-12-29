@@ -86,11 +86,11 @@ export function PlanUsage({ view }: { view: PlanUsageView }) {
         </Note>
       )}
       <div className="grid items-start gap-5 lg:grid-cols-[22.5rem_minmax(0,1fr)]">
-        <Card as="section" aria-labelledby="your-plan" contentClassName="flex flex-col gap-2.5">
+        <Card as="section" aria-labelledby="your-plan" contentClassName="flex flex-col gap-3">
           <h2 id="your-plan" className="text-meta font-bold text-text-2">
             {t('plan.title')}
           </h2>
-          <p className="flex flex-wrap items-center gap-2.5">
+          <p className="flex flex-wrap items-center gap-3">
             <b className="font-display text-title wrap-anywhere text-text">{view.name ?? t('plan.none')}</b>
             {!view.subscribed && (
               <Chip tone="info" icon={<Info aria-hidden="true" />}>
@@ -182,7 +182,7 @@ function Used({ row: { used, limit } }: { row: UsageRow }) {
   const amount =
     used === null ? t('notAvailable') : limit === null ? t('unlimitedUsed', { used }) : t('of', { used, limit });
   return (
-    <span className="flex flex-col gap-1.5 py-1">
+    <span className="flex flex-col gap-2 py-1">
       <b className="whitespace-nowrap text-text tabular-nums">{amount}</b>
       {used !== null && limit !== null && (
         // The figure above says it; a native <progress> is drawn in the browser's green here.
@@ -226,7 +226,7 @@ function Step({ n, title, children }: { n: number; title: string; children: Reac
       >
         {n}
       </span>
-      <div className="flex min-w-0 flex-col gap-0.5">
+      <div className="flex min-w-0 flex-col gap-1">
         <h3 className="text-body font-bold text-text">{title}</h3>
         <p className="text-meta text-text-2">{children}</p>
       </div>

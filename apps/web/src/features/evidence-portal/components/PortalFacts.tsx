@@ -18,7 +18,7 @@ export function PortalFacts({ n, asks, model }: { n: number; asks: FactAsk[]; mo
   const t = useTranslations('portal.facts');
   const id = useId();
   return (
-    <Card as="section" aria-labelledby={`${id}-title`} contentClassName="flex flex-col gap-3.5">
+    <Card as="section" aria-labelledby={`${id}-title`} contentClassName="flex flex-col gap-4">
       <div className="flex items-center gap-3">
         <Tile>
           <BriefcaseBusiness className="size-4.5" />

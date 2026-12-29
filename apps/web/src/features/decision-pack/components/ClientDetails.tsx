@@ -97,7 +97,7 @@ function Questions({ questions }: { questions: PackQuestions }) {
         {t('questions')}
       </span>
       {questions.status === 'suggested' ? (
-        <ol aria-labelledby={titleId} className="flex list-decimal flex-col gap-2 ps-4.5 text-body text-text">
+        <ol aria-labelledby={titleId} className="flex list-decimal flex-col gap-2 ps-5 text-body text-text">
           {questions.questions.map((q, i) => (
             // The model may repeat a question, and questions are never reordered.
             <li key={`${i}:${q.text}`}>

@@ -58,7 +58,7 @@ export function ModelChangeLog({
             {entries.slice(at * MODEL_PAGE_SIZE, (at + 1) * MODEL_PAGE_SIZE).map((entry) => (
               <li
                 key={entry.id}
-                className="flex flex-wrap items-start justify-between gap-3 border-t border-border py-2.5"
+                className="flex flex-wrap items-start justify-between gap-3 border-t border-border py-3"
               >
                 <div className="min-w-0 flex-1 basis-72">
                   <p className="font-bold tabular-nums">

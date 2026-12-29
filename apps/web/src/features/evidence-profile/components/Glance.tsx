@@ -193,7 +193,7 @@ export function GlanceSummary({
               caption={t('evidenceProfile.simple.upToCaption')}
             />
           )}
-          <div className="flex min-w-0 flex-[1_1_320px] flex-col gap-2.5">
+          <div className="flex min-w-0 flex-[1_1_320px] flex-col gap-3">
             <p className="flex flex-wrap items-center gap-2">
               {/* "Too little is inspected" and "Top pick" never show together. */}
               {top && line !== 'moreEvidence' && (
@@ -216,7 +216,7 @@ export function GlanceSummary({
             </p>
           </div>
           {/* Three equal tiles, so the figures line up (AIV-P1-530). */}
-          <div className="grid flex-[1_1_40rem] grid-cols-[repeat(auto-fit,minmax(8rem,1fr))] gap-2.5">
+          <div className="grid flex-[1_1_40rem] grid-cols-[repeat(auto-fit,minmax(8rem,1fr))] gap-3">
             {figures.map(([label, value, detail]) => (
               <div key={label} className="flex *:flex-1">
                 <Kpi
@@ -251,11 +251,11 @@ export function GlanceSummary({
       )}
       {cvFacts && (
         <div className="flex items-start gap-2">
-          <span className="mt-0.5 flex text-text-2">{page}</span>
+          <span className="mt-1 flex text-text-2">{page}</span>
           <CvFacts facts={cvFacts} />
         </div>
       )}
-      <div className="flex flex-wrap gap-2.5">{actions}</div>
+      <div className="flex flex-wrap gap-3">{actions}</div>
     </section>
   );
 }
@@ -276,17 +276,17 @@ export function GlanceWhy({ skills }: { skills: readonly Skill[] }) {
         ) : (
           <ul className="flex flex-col gap-2 text-body text-text">
             {lines.map((s) => (
-              <li key={s.name} className="flex items-start gap-2.5">
+              <li key={s.name} className="flex items-start gap-3">
                 {/* Status colour travels with an icon and words (DESIGN.md); a claim stays neutral ink. */}
-                <span className={`mt-0.75 flex ${s.source === 'proven' ? 'text-ok-text' : 'text-text-2'}`}>
+                <span className={`mt-1 flex ${s.source === 'proven' ? 'text-ok-text' : 'text-text-2'}`}>
                   {s.source === 'proven' ? check : page}
                 </span>
                 {t(s.source === 'proven' ? 'strengthProven' : 'strengthCv', { name: s.name })}
               </li>
             ))}
             {lack && (
-              <li className="flex items-start gap-2.5">
-                <span className="mt-0.75 flex text-warn-text">{below}</span>
+              <li className="flex items-start gap-3">
+                <span className="mt-1 flex text-warn-text">{below}</span>
                 {t('gap', { name: lack })}
               </li>
             )}

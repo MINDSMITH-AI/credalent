@@ -43,7 +43,7 @@ function Gate({ gate, repeats }: { gate: EvalGate; repeats: number }) {
   const t = useTranslations('ops.quality.eval');
   const name = !gate.group && (METRICS as readonly string[]).includes(gate.gate);
   return (
-    <li className="flex flex-wrap items-center gap-x-1.5 gap-y-0.5 tabular-nums">
+    <li className="flex flex-wrap items-center gap-x-2 gap-y-1 tabular-nums">
       <span className="text-text-2">
         {name ? t(`gates.${gate.gate as Metric}`) : t('gates.group', { group: gate.gate })}
       </span>
@@ -79,12 +79,12 @@ function Side({ task, repeats, children }: { task: EvalTask | null; repeats: num
         })}
       </span>
       {task.gates.length === 0 ? (
-        <span className="flex flex-wrap items-center gap-1.5">
+        <span className="flex flex-wrap items-center gap-2">
           <span className="text-text-2">{t('rates')}</span>
           <Missing />
         </span>
       ) : (
-        <ul className="flex flex-col gap-0.5">
+        <ul className="flex flex-col gap-1">
           {task.gates.map((gate) => (
             <Gate key={`${gate.group}-${gate.gate}`} gate={gate} repeats={repeats} />
           ))}
@@ -151,7 +151,7 @@ function Details({ row, recorded, live }: { row: EvalRow; recorded: EvalRunHead 
               </>
             )}
           </Side>
-          <span className="flex flex-wrap items-center gap-1.5 tabular-nums">
+          <span className="flex flex-wrap items-center gap-2 tabular-nums">
             <span className="text-text-2">{t('columns.tokens')}</span>
             {tokens ? (
               <>
@@ -162,7 +162,7 @@ function Details({ row, recorded, live }: { row: EvalRow; recorded: EvalRunHead 
               <Missing />
             )}
           </span>
-          <span className="flex flex-wrap items-center gap-1.5 tabular-nums">
+          <span className="flex flex-wrap items-center gap-2 tabular-nums">
             <span className="text-text-2">{t('columns.cost')}</span>
             {tokens ? (
               <>
@@ -258,9 +258,9 @@ const detailsColumn = (
 // With no live run its column is left out and said once above the table, and the task's name takes the room.
 // A column holding a failed gate is wider, for "92% of 100% min", and the table then scrolls inside its box.
 const FIXED =
-  '[&_table]:table-fixed [&_th]:overflow-hidden [&_th]:px-1.5 [&_td:not([colspan])]:overflow-hidden ' +
-  '[&_td:not([colspan])]:px-1.5 [&_th:first-child]:px-1 [&_td:not([colspan]):first-child]:px-1 ' +
-  '[&_th:last-child]:pe-1.5 [&_td:not([colspan]):last-child]:pe-1.5';
+  '[&_table]:table-fixed [&_th]:overflow-hidden [&_th]:px-1 [&_td:not([colspan])]:overflow-hidden ' +
+  '[&_td:not([colspan])]:px-1 [&_th:first-child]:px-1 [&_td:not([colspan]):first-child]:px-1 ' +
+  '[&_th:last-child]:pe-1 [&_td:not([colspan]):last-child]:pe-1';
 
 export function EvalResults({ view, table }: { view: EvalView; table: EvalTableView }) {
   const t = useTranslations('ops.quality.eval');

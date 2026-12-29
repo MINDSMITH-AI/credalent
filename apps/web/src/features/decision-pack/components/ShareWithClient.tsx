@@ -86,7 +86,7 @@ export function LinkedOnce({ view }: { view: ShareView }) {
       <div className="flex flex-col gap-3">
         <output className="block text-body text-text">{t('linked', { count: view.linked.length })}</output>
         {view.linked.map((link, i) => (
-          <div key={link.url} className="flex flex-col gap-1.5">
+          <div key={link.url} className="flex flex-col gap-2">
             <Label htmlFor={`${linkId}-${i}`}>{t('copyFor', { client: link.client })}</Label>
             <Input id={`${linkId}-${i}`} readOnly value={link.url} onFocus={(event) => event.target.select()} />
           </div>

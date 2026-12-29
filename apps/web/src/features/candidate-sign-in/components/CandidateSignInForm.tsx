@@ -61,7 +61,7 @@ export function CandidateSignInForm({ action, next, error, labels: l }: Props) {
         <Button type="submit" size="large">
           {l.google}
         </Button>
-        <p className="rounded-control bg-surface-subtle p-3.5 text-meta text-text-2">{l.passwordNote}</p>
+        <p className="rounded-control bg-surface-subtle p-4 text-meta text-text-2">{l.passwordNote}</p>
       </form>
       <p className="text-body text-text-2">
         {l.noAccount}{' '}

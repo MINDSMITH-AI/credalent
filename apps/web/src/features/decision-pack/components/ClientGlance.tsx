@@ -39,7 +39,7 @@ export function ClientGlance({
     <Card tone="raised" flush>
       <BrandScope color={branding.brandColor} onColor={branding.onBrand}>
         <BrandStrip accent={branding.accent} brand={branded}>
-          <div className="flex items-center gap-2.5 px-4.5 py-4">
+          <div className="flex items-center gap-3 px-5 py-4">
             <span className={branded ? undefined : 'rounded-control ring-2 ring-on-accent'}>
               <BrandTile
                 size="sm"
@@ -57,7 +57,7 @@ export function ClientGlance({
           </div>
         </BrandStrip>
       </BrandScope>
-      <div className="flex flex-col gap-1 px-4.5 py-4">
+      <div className="flex flex-col gap-1 px-5 py-4">
         <p className="font-display text-section font-bold text-text">{t('yourShortlist', { job })}</p>
         <p className="text-meta text-text-2">
           {t.rich('tapEach', {
@@ -67,7 +67,7 @@ export function ClientGlance({
         </p>
         <ul className="mt-2 flex flex-col">
           {members.map((m) => (
-            <li key={m.candidateId} className="flex items-center gap-2.5 border-t border-border py-2.5">
+            <li key={m.candidateId} className="flex items-center gap-3 border-t border-border py-3">
               {/* One notation, "68 of 100" (AIV-P1-328), not a percentage in a ring. */}
               <span className="shrink-0 font-mono text-meta font-bold text-text tabular-nums">
                 {tr('score.ofHundred', { score: m.match })}

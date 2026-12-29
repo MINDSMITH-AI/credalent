@@ -73,7 +73,7 @@ export function EditJobDetails({
           </DialogClose>
         </p>
         {published && <p className="text-body text-text-2">{t('published')}</p>}
-        <div className="flex flex-col gap-1.5">
+        <div className="flex flex-col gap-2">
           <Label htmlFor={`${id}-title`}>{t('jobTitle')}</Label>
           <Input
             id={`${id}-title`}
@@ -90,7 +90,7 @@ export function EditJobDetails({
             </span>
           )}
         </div>
-        <div className="flex flex-col gap-1.5">
+        <div className="flex flex-col gap-2">
           <Label htmlFor={`${id}-description`}>{t('description')}</Label>
           <Textarea
             id={`${id}-description`}
@@ -100,7 +100,7 @@ export function EditJobDetails({
             onChange={(event) => view.onChange('description', event.target.value)}
           />
         </div>
-        <div className="flex flex-col gap-1.5">
+        <div className="flex flex-col gap-2">
           <Label htmlFor={`${id}-location`}>{t('location')}</Label>
           <Input
             id={`${id}-location`}
@@ -109,7 +109,7 @@ export function EditJobDetails({
             onChange={(event) => view.onChange('location', event.target.value)}
           />
         </div>
-        <div className="flex flex-col gap-1.5">
+        <div className="flex flex-col gap-2">
           <Label htmlFor={`${id}-team`}>{tNew('department')}</Label>
           <Input
             id={`${id}-team`}
@@ -121,7 +121,7 @@ export function EditJobDetails({
         <JobFactsFields values={view.values} onChange={view.onChange} invalid={view.failed === 'facts'} />
         {/* AIV-P1-556: the seniority, as Add a job sets it; one track's levels only. */}
         <div className="flex flex-wrap gap-3">
-          <div className="flex min-w-40 flex-1 flex-col gap-1.5">
+          <div className="flex min-w-40 flex-1 flex-col gap-2">
             <Label htmlFor={`${id}-seniority-track`}>
               {tNew('seniorityTrack')}
               <span className="ms-1 font-normal text-text-2">{tNew('optional')}</span>
@@ -140,7 +140,7 @@ export function EditJobDetails({
             </Select>
           </div>
           {track && (
-            <div className="flex min-w-40 flex-1 flex-col gap-1.5">
+            <div className="flex min-w-40 flex-1 flex-col gap-2">
               <Label htmlFor={`${id}-seniority-level`}>{tNew('seniorityLevel')}</Label>
               <Select
                 id={`${id}-seniority-level`}
@@ -161,13 +161,13 @@ export function EditJobDetails({
             </div>
           )}
         </div>
-        <fieldset className="flex flex-col gap-1.5">
-          <legend className="mb-1.5 text-body font-bold">{t('deadline')}</legend>
+        <fieldset className="flex flex-col gap-2">
+          <legend className="mb-2 text-body font-bold">{t('deadline')}</legend>
           <p id={`${id}-deadline-help`} className="text-meta text-text-2">
             {t('deadlineHelp')}
           </p>
           <div className="flex flex-wrap gap-3">
-            <div className="flex min-w-40 flex-1 flex-col gap-1.5">
+            <div className="flex min-w-40 flex-1 flex-col gap-2">
               <Label htmlFor={`${id}-deadline-kind`}>{t('deadlineKind')}</Label>
               <Select
                 id={`${id}-deadline-kind`}
@@ -178,7 +178,7 @@ export function EditJobDetails({
                 <option value="decision">{t('kinds.decision')}</option>
               </Select>
             </div>
-            <div className="flex min-w-40 flex-1 flex-col gap-1.5">
+            <div className="flex min-w-40 flex-1 flex-col gap-2">
               <Label htmlFor={`${id}-deadline-on`}>{t('deadlineOn')}</Label>
               <Input
                 id={`${id}-deadline-on`}

@@ -110,7 +110,7 @@ export function SuggestedQuestions({
               <section
                 key={gap.competencyId}
                 aria-labelledby={`questions-${gap.competencyId}`}
-                className="-mx-6 flex flex-col gap-2.5 border-t border-border px-6 pt-3.5 max-sm:-mx-4 max-sm:px-4"
+                className="-mx-6 flex flex-col gap-3 border-t border-border px-6 pt-4 max-sm:-mx-4 max-sm:px-4"
               >
                 <h3 id={`questions-${gap.competencyId}`} className="text-card text-text">
                   {gap.name}
@@ -118,7 +118,7 @@ export function SuggestedQuestions({
                 {gap.questions === null ? null : gap.questions.length === 0 ? (
                   <p className="text-body text-text-2">{t('noneForGap')}</p>
                 ) : (
-                  <ol className="flex max-w-[72ch] list-decimal flex-col gap-3.5 ps-4.5 text-body text-text">
+                  <ol className="flex max-w-[72ch] list-decimal flex-col gap-4 ps-5 text-body text-text">
                     {gap.questions.map((question, i) => (
                       // The model may repeat a question, and questions are never reordered.
                       <li key={`${i}:${question.text}`} className="flex flex-col gap-1">

@@ -46,9 +46,9 @@ export function CompetencySkills({
   const mine = skills.filter((s) => s.competencies.some((c) => nameKey(c) === nameKey(competency.name)));
   if (mine.length === 0) return null;
   return (
-    <div className="mt-4 flex flex-col gap-1.5">
+    <div className="mt-4 flex flex-col gap-2">
       <h3 className="text-eyebrow text-text-3 uppercase">{t('forCompetency')}</h3>
-      <ul className="flex flex-col gap-1.5">
+      <ul className="flex flex-col gap-2">
         {mine.map((s) => (
           <li key={s.skillKey} className="flex flex-wrap items-center gap-x-3 gap-y-1">
             <span className="font-bold">{s.name}</span>
@@ -150,7 +150,7 @@ function SkillUpgrade({ upgrade }: { upgrade: SkillUpgradeView }) {
               ))}
             </ul>
           )}
-          <div className="flex flex-col gap-1.5">
+          <div className="flex flex-col gap-2">
             <Label htmlFor={reasonId}>{t('reason')}</Label>
             <Textarea
               id={reasonId}

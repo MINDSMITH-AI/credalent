@@ -52,11 +52,11 @@ export function RoleLists({ role }: { role: AddRole }) {
   const { can, cannot } = roleGuide(role);
   return (
     <Card contentClassName="flex flex-col gap-4">
-      <section aria-labelledby="add-role-can" className="flex flex-col gap-2.5">
+      <section aria-labelledby="add-role-can" className="flex flex-col gap-3">
         <h2 id="add-role-can" className="text-card font-bold text-text">
           {t('add.can', { role: t(`roles.${role}`) })}
         </h2>
-        <ul className="flex flex-col gap-2.5 text-body text-text">
+        <ul className="flex flex-col gap-3 text-body text-text">
           {can.map((line) => (
             <li key={line} className="flex items-start gap-2">
               <Check aria-hidden="true" className="mt-1 size-4 shrink-0 text-ok-text" />
@@ -65,11 +65,11 @@ export function RoleLists({ role }: { role: AddRole }) {
           ))}
         </ul>
       </section>
-      <section aria-labelledby="add-role-cannot" className="flex flex-col gap-2.5">
+      <section aria-labelledby="add-role-cannot" className="flex flex-col gap-3">
         <h2 id="add-role-cannot" className="text-label font-bold text-text">
           {t('add.cannotTitle')}
         </h2>
-        <ul className="flex flex-col gap-2.5 text-body text-text-2">
+        <ul className="flex flex-col gap-3 text-body text-text-2">
           {cannot.map((line) => (
             <li key={line} className="flex items-start gap-2">
               <X aria-hidden="true" className="mt-1 size-4 shrink-0" />

@@ -45,7 +45,7 @@ export function DuplicateActions({
   const reasonId = useId();
   const { possible, undo } = duplicates;
   const reasonField = (
-    <div className="mt-4 flex flex-col gap-1.5">
+    <div className="mt-4 flex flex-col gap-2">
       <Label htmlFor={reasonId}>{t('reason')}</Label>
       <Textarea
         id={reasonId}
@@ -65,7 +65,7 @@ export function DuplicateActions({
   };
 
   return (
-    <span className="mt-1.5 flex flex-col items-start gap-1.5">
+    <span className="mt-2 flex flex-col items-start gap-2">
       {duplicates.mergedCount > 0 && (
         <span className="flex flex-wrap items-center gap-2">
           <Chip icon={<MergedIcon />}>{t('merged', { count: duplicates.mergedCount })}</Chip>
@@ -156,19 +156,19 @@ function Side({
   return (
     <Card as="section" tone="inset" contentClassName="flex flex-col gap-2">
       <h3 className="text-body font-bold text-text">{heading}</h3>
-      <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1.5 text-meta">
+      <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-2 text-meta">
         <dt className="text-text-2">{t('fields.name')}</dt>
-        <dd className="flex flex-wrap items-center gap-1.5 break-words">
+        <dd className="flex flex-wrap items-center gap-2 break-words">
           {side.name}
           {mark(different.name)}
         </dd>
         <dt className="text-text-2">{t('fields.emails')}</dt>
-        <dd className="flex flex-wrap items-center gap-1.5 break-all">
+        <dd className="flex flex-wrap items-center gap-2 break-all">
           {values(side.emails)}
           {mark(different.emails)}
         </dd>
         <dt className="text-text-2">{t('fields.phones')}</dt>
-        <dd className="flex flex-wrap items-center gap-1.5">
+        <dd className="flex flex-wrap items-center gap-2">
           {values(side.phones)}
           {mark(different.phones)}
         </dd>

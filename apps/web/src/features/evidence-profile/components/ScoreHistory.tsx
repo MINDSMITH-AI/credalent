@@ -79,7 +79,7 @@ export function ScoreHistory({
   const strength = (value: Strength | null) => tEvidence(`strength.${value ?? 'none'}`);
   return (
     <Card>
-      <section aria-labelledby={headingId} className="flex flex-col gap-3.5">
+      <section aria-labelledby={headingId} className="flex flex-col gap-4">
         <h2 id={headingId} tabIndex={-1} className="scroll-mt-6 font-display text-section text-text">
           {title}
         </h2>

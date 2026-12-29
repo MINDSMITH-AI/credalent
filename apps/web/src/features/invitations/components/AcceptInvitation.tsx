@@ -24,7 +24,7 @@ export function AcceptInvitation({ model }: { model: AcceptModel }) {
   const values = { workspace: view.workspaceName, jobTitle: view.jobTitle };
   return (
     <>
-      <div className="flex flex-col gap-2.5">
+      <div className="flex flex-col gap-3">
         <h1 className={portalTitle}>{t('heading', values)}</h1>
         <p className={lead}>{t('lead', values)}</p>
       </div>

@@ -26,7 +26,7 @@ export function LinkCodeForm({ model, refused }: { model: LinkCodeModel; refused
       }}
     >
       <p className="text-text-2">{t('sent')}</p>
-      <div className="flex flex-col gap-1.5">
+      <div className="flex flex-col gap-2">
         <Label htmlFor={`${id}-code`}>{t('label')}</Label>
         <Input
           id={`${id}-code`}
@@ -51,7 +51,7 @@ export function LinkCodeForm({ model, refused }: { model: LinkCodeModel; refused
       </div>
       <output id={`${id}-status`} className="block text-meta empty:hidden">
         {problem && (
-          <span className="flex items-start gap-1.5 text-err-text">
+          <span className="flex items-start gap-2 text-err-text">
             <InfoIcon />
             {t(result)}
           </span>

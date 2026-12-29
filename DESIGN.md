@@ -38,7 +38,7 @@ Numbers use `font-variant-numeric: tabular-nums`. Inter ships two weights only, 
 - A chip never wraps; the column or line around it makes room.
 - Backed scores are `--score-fill`, quantities are `--data-blue`, ink is for text and reference marks.
 - **One exception (owner, 14 Dec 2026):** the candidate profile's "Against what the job needs" (radar and level bars) draws evidence-backed coverage light green (success tokens) with a visible outline, the job's need in ink (owner, 19 Dec 2026: cobalt read the same as the claim hatch) and a claim as the hatch or a dashed edge, never green. Everywhere else cobalt remains the backed colour. The radar is the default view; an icon button switches to level bars and the choice is not remembered.
-- `credalent/ui-scale` (lint) fails on arbitrary type, radius or border values, weights other than bold and normal, Tailwind's default text sizes, other control heights and a large button outside a public page.
+- `credalent/ui-scale` (lint) fails on arbitrary type, radius or border values, weights other than bold and normal, Tailwind's default text sizes, other control heights, a large button outside a public page and, in `apps/web`, a gap, padding or margin on a fraction of a step (`gap-1.5`; the message names the nearest scale value).
 
 ## Colour tokens
 
