@@ -115,6 +115,16 @@ const roles = async (workspaceId: string) =>
     ).map((m) => [m.user_id, `${m.role} ${m.status}`]),
   );
 
+const store = (workspace: string, members: [string, string, string, string][]) =>
+  inWorkspace(workspace, async (tx) => {
+    await tx.execute(sql`insert into workspaces.workspace (id, name, company, hiring_focus, synthetic)
+      values (${workspace}, 'Synthetic', 'Synthetic', 'several', true)`);
+    await tx.execute(sql`insert into workspaces.directory (workspace_id, created_at) values (${workspace}, now())`);
+    for (const [userId, role, status, createdAt] of members)
+      await tx.execute(sql`insert into workspaces.member (workspace_id, user_id, role, status, created_at)
+        values (${workspace}, ${userId}, ${role}, ${status}, ${createdAt}::timestamptz)`);
+  });
+
 // A role change or a removal of the chosen admin, not yet committed when the data step reaches that row. The workspace
 // is id(n) or id(n + 1), its admins id(10n + 1) and id(10n + 2).
 const IN_FLIGHT = [
@@ -125,13 +135,10 @@ const skippedWhileWaiting =
   (file: string, n: number) => async (how: string, change: (typeof IN_FLIGHT)[number][1], left: string) => {
     const workspace = id(how === 'removed' ? n + 1 : n);
     const [first, later] = [id(Number(workspace.slice(-12)) * 10 + 1), id(Number(workspace.slice(-12)) * 10 + 2)];
-    await inWorkspace(workspace, async (tx) => {
-      await tx.execute(sql`insert into workspaces.workspace (id, name, company, hiring_focus, synthetic)
-        values (${workspace}, 'Synthetic', 'Synthetic', 'several', true)`);
-      await tx.execute(sql`insert into workspaces.directory (workspace_id, created_at) values (${workspace}, now())`);
-      await tx.execute(sql`insert into workspaces.member (workspace_id, user_id, role, status, created_at) values
-        (${workspace}, ${first}, 'admin', 'active', '2026-01-01'), (${workspace}, ${later}, 'admin', 'active', '2026-02-01')`);
-    });
+    await store(workspace, [
+      [first, 'admin', 'active', '2026-01-01'],
+      [later, 'admin', 'active', '2026-02-01'],
+    ]);
     const backfill = readFileSync(join(migrations, file), 'utf8');
     const other = createDb(
       `postgres://aivera_migrator:local_dev_only@${container.getHost()}:${container.getPort()}/${container.getDatabase()}`,
@@ -260,6 +267,7 @@ describe('Scenario: Existing workspaces get an owner (migration 0039)', () => {
     'an admin %s while the data step waits is not made the owner: the workspace is skipped',
     skippedWhileWaiting('0039_owner_backfill.sql', 5),
   );
+
   // SAFETY: mutation check: removed the CREATE UNIQUE INDEX "member_one_owner" statement from 0028 -> this test failed
   // (the second owner was stored)
   it('the database then refuses a second active owner in a workspace, and allows one in another', async () => {
@@ -287,15 +295,6 @@ describe('Scenario: Existing workspaces get an owner (migration 0039)', () => {
   });
 });
 
-const store = (workspace: string, members: [string, string, string, string][]) =>
-  inWorkspace(workspace, async (tx) => {
-    await tx.execute(sql`insert into workspaces.workspace (id, name, company, hiring_focus, synthetic)
-      values (${workspace}, 'Synthetic', 'Synthetic', 'several', true)`);
-    await tx.execute(sql`insert into workspaces.directory (workspace_id, created_at) values (${workspace}, now())`);
-    for (const [userId, role, status, createdAt] of members)
-      await tx.execute(sql`insert into workspaces.member (workspace_id, user_id, role, status, created_at)
-        values (${workspace}, ${userId}, ${role}, ${status}, ${createdAt}::timestamptz)`);
-  });
 const everyone = async () => {
   const ids = await migrator.execute<{ workspace_id: string }>(
     sql`select workspace_id from workspaces.directory order by workspace_id`,
@@ -368,16 +367,18 @@ describe('Scenario: A workspace left without an Owner gets one (migration 0042)'
     expect(await roles(id(6))).toEqual({ [id(61)]: 'admin removed', [id(62)]: 'owner active' });
     // Those that had an owner are as they were.
     expect(await Promise.all([GULF, NORTHWIND, NO_ADMIN, HARBOUR, id(7)].map(roles))).toEqual(untouched);
-    // No tenant scope is left on the migrator's one connection.
-    const [scope] = await migrator.execute<{ scope: string | null }>(
-      sql`select nullif(current_setting('app.workspace_id', true), '') as scope`,
-    );
-    expect(scope?.scope).toBeNull();
   });
 
-  it('run a second time, it changes nobody in any workspace', async () => {
+  // SAFETY: mutation check: removed the last `PERFORM set_config('app.workspace_id', '', true);` from 0042 -> this test
+  // failed (the last workspace's scope was left for the statements after it)
+  it('run a second time, it changes nobody in any workspace and leaves no tenant scope', async () => {
     const was = await everyone();
-    await migrator.$client.unsafe(again);
+    // The migrator runs a module's waiting migrations in one transaction, so the scope is read before it commits.
+    const scope = await migrator.transaction(async (tx) => {
+      await tx.execute(sql.raw(again));
+      return tx.execute(sql`select current_setting('app.workspace_id', true) as scope`);
+    });
+    expect([...scope]).toEqual([{ scope: '' }]);
     expect(await everyone()).toEqual(was);
     expect(was).toHaveLength(13);
   });

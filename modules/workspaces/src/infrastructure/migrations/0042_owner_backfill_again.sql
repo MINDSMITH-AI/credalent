@@ -16,11 +16,11 @@
 -- transaction-locally, with ids from the directory, the platform's list of workspaces (ADR-012 point 6).
 -- The outer WHERE repeats "an active admin": after waiting for a role change or removal in flight, PostgreSQL re-checks
 -- only the outer condition, not the subquery, so without it a person just demoted or removed would become the owner.
--- What no migration can fix: a workspace skipped here for that same reason (a change of its chosen admin in flight as
--- this runs) still has an admin and no owner, and so does one a rollback to the release-1 image creates after this.
--- Neither is repaired by hand: count them after each deploy (workspaces with an active admin and no active owner,
--- expected 0) and report the number. A workspace with no active admin is not a gap: its first admin to join becomes
--- the owner (acceptInvitation).
+-- shortcut: a workspace skipped here for that same reason (a change of its chosen admin in flight as this runs), or one
+-- a rollback to the release-1 image creates after this, still has an admin and no owner. Count them after each deploy
+-- (workspaces with an active admin and no active owner, expected 0); if any is left, repeat this step in a new
+-- migration, never by hand. A workspace with no active admin is not a gap: its first admin to join becomes the owner
+-- (acceptInvitation).
 -- No audit entry is written: a module's migration never writes another module's tables (AGENTS.md 3.1), and this is a
 -- data step of the platform, not a person's action. The change is recorded by this file and its release.
 DO $$
