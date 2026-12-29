@@ -28,7 +28,7 @@ import {
 import type { Plan } from '../domain/plans.ts';
 import { shortId } from '../domain/workspaces.ts';
 import { FieldRow } from './FieldRow.tsx';
-import { reveal } from './reveal.ts';
+import { revealHeading } from './reveal.tsx';
 import { ReverseChargePlaceholder } from './ReverseChargePlaceholder.tsx';
 import { WhatTheyGet } from './WhatTheyGet.tsx';
 
@@ -411,7 +411,7 @@ export function SubscriptionForm(view: SubscriptionFormView) {
           </div>
         </Card>
         {previewing ? (
-          <div ref={reveal} tabIndex={-1}>
+          <div ref={revealHeading}>
             <PreviewBanner
               level={2}
               title={t('previewTitle')}

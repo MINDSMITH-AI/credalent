@@ -310,6 +310,7 @@ describe('Complimentary Plus needs an end date and a reason (AIV-P5-028)', () =>
 });
 
 const reason = () => screen.getByLabelText('Reason (required, kept in the audit log)');
+const heading = () => screen.getByRole('heading', { name: 'Preview: what happens when you confirm' });
 
 describe('The form goes where the operator has to look (AIV-P2-238)', () => {
   it('takes the reader to the empty reason when Preview is refused', async () => {
@@ -322,13 +323,30 @@ describe('The form goes where the operator has to look (AIV-P2-238)', () => {
     expect(scrolled).toHaveBeenCalled();
   });
 
+  it('takes the reader to a refusal of the whole "What they get" block', async () => {
+    previewSubscription.mockResolvedValue({ ok: false, error: 'addon_not_offered' });
+    const user = await chooseWorkspace();
+    await user.type(reason(), 'Pilot agreement');
+    await user.click(preview());
+    expect(document.activeElement?.textContent).toBe('This plan does not offer that as an add-on.');
+    expect(document.activeElement?.getAttribute('role')).toBe('alert');
+  });
+
   it('brings a valid preview into view, and after creating links to the workspace', async () => {
     createSubscription.mockResolvedValue({ ok: true });
     const user = await chooseWorkspace();
     await user.type(reason(), 'Pilot agreement');
+    const scrolled = vi.fn();
+    Element.prototype.scrollIntoView = scrolled;
     await user.click(preview());
-    expect(document.activeElement?.contains(screen.getByRole('button', { name: 'Create subscription' }))).toBe(true);
-    expect(document.activeElement).not.toBe(document.body);
+    expect(document.activeElement).toBe(heading());
+    expect(scrolled.mock.contexts).toContain(heading());
+    // Escape still cancels with the focus on the heading.
+    await user.keyboard('{Escape}');
+    expect(screen.queryByRole('button', { name: 'Create subscription' })).toBeNull();
+    await user.click(preview());
+    // jsdom has none of its own.
+    Reflect.deleteProperty(Element.prototype, 'scrollIntoView');
     await user.click(screen.getByRole('button', { name: 'Create subscription' }));
     expect((await screen.findByRole('link', { name: 'See the workspace' })).getAttribute('href')).toBe(
       '/ops/workspaces/0190d4a2-0000-7000-8000-0000000000a1',

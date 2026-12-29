@@ -28,6 +28,7 @@ import { aedText, filsOf } from '../../ops-business/domain/monthForm.ts';
 export {
   aedText,
   MAX_QUANTITY,
+  MAX_UNIT_MINOR,
   billingDetailsSchema,
   filsOf,
   financeSettingsSchema,

@@ -46,12 +46,12 @@ const paid = (company: Company, day: string) => (termsOf(company, day)?.netMinor
 
 /** Who sent a request: a company by what it is on today, or a candidate, whose account is never given. */
 type Who = { kind: 'plan'; plan: string } | { kind: 'trial' | 'none' | 'candidate'; plan: null };
-function whoIs(companies: Map<string, Company>, today: string, workspaceId: string | null): Who {
+function whoIs(companies: Map<string, Company>, { today, trialToday }: Book, workspaceId: string | null): Who {
   if (workspaceId === null) return { kind: 'candidate', plan: null };
   const company = companies.get(workspaceId);
   const terms = company && termsOf(company, today);
   if (terms) return { kind: 'plan', plan: terms.planName };
-  return { kind: company?.trialEndsOn && company.trialEndsOn >= today ? 'trial' : 'none', plan: null };
+  return { kind: company?.trialEndsOn && company.trialEndsOn >= trialToday ? 'trial' : 'none', plan: null };
 }
 
 export function supportFiguresView(book: Book) {
@@ -74,7 +74,7 @@ export function supportFiguresView(book: Book) {
 
   const groups = new Map<string, Who & { rows: Request[] }>();
   for (const request of requests) {
-    const who = whoIs(companies, today, request.workspaceId);
+    const who = whoIs(companies, book, request.workspaceId);
     const key = who.plan === null ? who.kind : `plan:${who.plan}`;
     const group = groups.get(key) ?? { ...who, rows: [] };
     group.rows.push(request);

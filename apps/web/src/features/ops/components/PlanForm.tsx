@@ -32,7 +32,7 @@ import {
 } from '../domain/plans.ts';
 import { FieldRow } from './FieldRow.tsx';
 import { PlanFeatureFields } from './PlanFeatureFields.tsx';
-import { reveal } from './reveal.ts';
+import { reveal } from './reveal.tsx';
 
 const masterLink = (chunks: ReactNode) => (
   <Link href="/ops/billing/features" className="font-bold underline">

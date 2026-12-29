@@ -106,7 +106,7 @@ describe('a draft', () => {
     expect(screen.getByLabelText('Description').getAttribute('aria-invalid')).not.toBe('true');
     expect(screen.getByLabelText('Quantity').getAttribute('aria-invalid')).not.toBe('true');
     expect(price.getAttribute('aria-invalid')).toBe('true');
-    expect(screen.getByText('Enter a price such as 500 or 500.50.')).toBeTruthy();
+    expect(screen.getByText('Enter a price such as 500 or 500.50, up to AED 10,000,000.')).toBeTruthy();
     expect(screen.queryByText(/Enter a description|Enter a whole quantity/)).toBeNull();
     expect(document.activeElement).toBe(price);
 

@@ -10,6 +10,7 @@ import {
   lineOf,
   MAX_LINE_NAME,
   MAX_QUANTITY,
+  MAX_UNIT_MINOR,
   type InvoiceDocument,
   type InvoiceTerms,
 } from '../domain/invoices.ts';
@@ -105,7 +106,10 @@ export function InvoiceEditor({
                         />
                       )}
                     </Field>
-                    <Field label={t('unit')} error={view.lineErrors[i]?.unit && t('lineUnitError')}>
+                    <Field
+                      label={t('unit')}
+                      error={view.lineErrors[i]?.unit && t('lineUnitError', { max: MAX_UNIT_MINOR / 100 })}
+                    >
                       {(control) => (
                         <Input
                           {...control}

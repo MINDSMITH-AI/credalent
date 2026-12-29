@@ -23,7 +23,7 @@ type Translate = ReturnType<typeof useTranslations<'ops.plans'>>;
 // Draft is the artboard's warning chip, On sale its ok chip, Private its neutral chip: each with an icon and the word.
 // Private says who can see a plan, not whether it is on sale, so it stands beside the status, never instead of it.
 const status = (t: Translate, plan: Plan) => (
-  <>
+  <span className="flex items-center gap-1">
     <StatusBadge
       status={plan.status === 'on_sale' ? 'supported' : 'needsValidation'}
       label={t(`status.${plan.status}`)}
@@ -33,7 +33,7 @@ const status = (t: Translate, plan: Plan) => (
         {t('status.private')}
       </Chip>
     )}
-  </>
+  </span>
 );
 
 const columns = (t: Translate, text: PlanText): DataTableColumn<PlanRow>[] => [
