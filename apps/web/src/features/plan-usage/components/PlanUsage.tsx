@@ -9,7 +9,8 @@
 // - not drawn: no plan marked as default ("All features", every line without a limit), and a quota whose plan lets more
 //   checks run above it ("All used, checks still run", no price);
 // - "No subscription", not "No subscription yet": an ended subscription reads the default plan too;
-// - below 768 px the table becomes cards and the columns stack; dates read "1 December 2026", the zone "Gulf time".
+// - below 768 px the table becomes cards and the columns stack; dates read "1 December 2026", the zone "Gulf time";
+//   a failed load reads the house sentence, "We could not load your plan. Try again.".
 import { useTimeZone, useTranslations, zoneLabel } from '@credalent/i18n/react';
 import {
   Breadcrumb,
