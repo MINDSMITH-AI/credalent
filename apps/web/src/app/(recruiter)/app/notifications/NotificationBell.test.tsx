@@ -5,7 +5,11 @@ import { act, cleanup, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import axe from 'axe-core';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { NotificationList as List, NotificationView } from '@/features/notifications/domain/notifications.ts';
+import {
+  iconOf,
+  type NotificationList as List,
+  type NotificationView,
+} from '@/features/notifications/domain/notifications.ts';
 import { BELL_POLL_MS, useNotificationBell } from '@/features/notifications/hooks/useNotificationBell.ts';
 import { NotificationBell } from '@/features/notifications/components/NotificationBell.tsx';
 import { NotificationsPage } from '@/features/notifications/components/NotificationsPage.tsx';
@@ -112,6 +116,32 @@ describe('the bell (AIV-P2-180)', () => {
     await user.keyboard('{Escape}');
     expect(screen.queryByRole('dialog')).toBeNull();
     expect(document.activeElement).toBe(button);
+  });
+
+  it('shows the owner’s hand-over request with its words, and "Answer" opens the roles page (AIV-P2-233)', async () => {
+    const words = (
+      intl.messages as { bell: { subject: { owner_hand_over: Record<'title' | 'line' | 'action', string> } } }
+    ).bell.subject.owner_hand_over;
+    stored = [
+      row('9', words.title, {
+        line: words.line,
+        icon: iconOf.owner_hand_over,
+        action: { label: words.action, href: '/app/settings/members/roles' },
+      }),
+    ];
+    show(<Bell />);
+    await userEvent.click(await screen.findByRole('button', { name: 'Notifications, 1 thing needs you' }));
+    const item = await within(panel()).findByRole('listitem');
+    expect(item.textContent).toContain('The owner asks you to become the owner');
+    expect(item.textContent).toContain('Nothing changes until you answer. You can say yes or no.');
+    expect(item.querySelector('svg')).not.toBeNull();
+    // The row answers nothing itself: its one button is a link to the hand-over card.
+    expect(within(item).getByRole('link', { name: 'Answer' }).getAttribute('href')).toBe('/app/settings/members/roles');
+    expect(
+      within(item)
+        .getAllByRole('button')
+        .map((b) => b.getAttribute('aria-label')),
+    ).toEqual(['Clear: The owner asks you to become the owner']);
   });
 
   it('closes when a row’s button is used, so the panel does not cover the page it opens', async () => {

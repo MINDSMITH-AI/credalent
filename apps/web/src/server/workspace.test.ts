@@ -47,7 +47,13 @@ vi.mock('next/cache', () => ({ revalidatePath: revalidated }));
 const referer = vi.hoisted(() => ({ value: null as string | null }));
 vi.mock('next/headers', () => ({ headers: async () => new Headers(referer.value ? { referer: referer.value } : {}) }));
 vi.mock('@credalent/audit/composition', () => ({ createAudit: () => ({}) }));
-vi.mock('@credalent/workspaces/composition', () => ({ createWorkspaces: () => fake }));
+const made = vi.hoisted(() => vi.fn());
+vi.mock('@credalent/workspaces/composition', () => ({
+  createWorkspaces: (...args: unknown[]) => {
+    made(...args);
+    return fake;
+  },
+}));
 vi.mock('next/navigation', () => ({
   forbidden: () => {
     throw new Error('NEXT_HTTP_ERROR_FALLBACK;403');
@@ -170,6 +176,16 @@ it('a second factor is fresh for 12 hours after it was proven', () => {
   expect(freshSecondFactor(1000, 1000 + 12 * 3600)).toBe(true);
   expect(freshSecondFactor(1000, 1001 + 12 * 3600)).toBe(false);
   expect(freshSecondFactor(null, 1000)).toBe(false);
+});
+
+describe('the app’s workspaces', () => {
+  // Without the hooks a hand-over's request would tell nobody and its bell row would never close (AIV-P2-233).
+  it('are built with the bell’s half of a hand-over', async () => {
+    vi.resetModules();
+    const { getWorkspaces } = await import('./workspace.ts');
+    getWorkspaces();
+    expect(made.mock.calls.at(-1)?.[5]).toEqual({ asked: expect.any(Function), closed: expect.any(Function) });
+  });
 });
 
 describe('workspaceAction', () => {
