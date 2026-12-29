@@ -262,6 +262,8 @@ function Signals({ row }: { row: WorkspaceRow }) {
     <div className="flex flex-col gap-2">
       <ValueBasis basis="observed" label={tq('observed')} />
       <dl className="flex flex-wrap gap-x-8 gap-y-2">
+        {/* The row truncates a long name, and a title alone is out of reach by keyboard and touch. */}
+        <Line label={t('workspace')}>{row.name}</Line>
         <Line label={t('signals')}>{row.few ? <TooFew /> : row.signals}</Line>
         <Line label={t('helpful')}>{row.few ? <Withheld /> : <RateCell rate={row.helpful} />}</Line>
         <Line label={t('corrected')}>{row.few ? <Withheld /> : <RateCell rate={row.corrected} />}</Line>

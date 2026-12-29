@@ -90,6 +90,14 @@ describe('QualityReport', () => {
     expect(details.textContent?.match(/Too few to show/g)).toHaveLength(1);
   });
 
+  it('the opened row shows the full workspace name, which the row itself may truncate', () => {
+    const name = 'Gulf Talent Partners Recruitment and Advisory Services LLC';
+    draw(qualityView([{ id: 'w1', name, counts: { feedback: [], outcomes: [] } }]));
+    fireEvent.click(screen.getByRole('button', { name: `Show AI quality signals of ${name}` }));
+    const details = screen.getByText('Signals').closest('dl') as HTMLElement;
+    expect(within(details).getByText(name)).toBeTruthy();
+  });
+
   const sample = { id: 'w2', name: 'Sample Logistics LLC', counts: { feedback: [], outcomes: [] } };
   const ranked: WorkspaceRanking = {
     id: 'w2',
