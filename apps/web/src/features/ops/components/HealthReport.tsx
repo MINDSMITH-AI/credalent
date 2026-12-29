@@ -19,6 +19,8 @@ import type { DeliveryRow, HealthView, ServiceState, Waiting } from '../domain/h
 //   nothing else here can see them fail;
 // - a line under "Email delivery" says what "Delivered" means, and CVs waiting for the next day's AI budget have their
 //   own line under "Background work";
+// - the shared DataTable's look: figures start-aligned (the artboard right-aligns them), and one card a row on a phone
+//   instead of a table scrolled sideways; on a phone a long status or estimate drops under its label;
 // - no assistant panel (AIV-P2-070, #512) and no "Synthetic demo data" chip (the console shell has none).
 
 type State = ServiceState['kind'];
@@ -86,8 +88,9 @@ export function HealthReport({ view }: { view: HealthView }) {
         </ul>
       </Card>
       <Card as="section" flush aria-labelledby="health-email">
-        <CardHead id="health-email" level={2} title={t('email.title')} />
-        <div className="flex flex-col gap-1 px-6 pb-4 text-meta text-text-2">
+        {/* The padding of the cards beside it, which is tighter on a phone. */}
+        <CardHead id="health-email" level={2} title={t('email.title')} className="pb-3 max-sm:p-4 max-sm:pb-3" />
+        <div className="flex flex-col gap-1 px-6 pb-4 text-meta text-text-2 max-sm:px-4">
           {senders.map((workspace) => (
             <p key={workspace}>{t('email.sender', { workspace })}</p>
           ))}
@@ -115,7 +118,9 @@ export function HealthReport({ view }: { view: HealthView }) {
 
 function NameCell({ row }: { row: DeliveryRow }) {
   const t = useTranslations('ops.health');
-  return row.kind === 'sender' ? t('email.allFrom', { workspace: row.workspace }) : t(`templates.${row.template}`);
+  const name =
+    row.kind === 'sender' ? t('email.allFrom', { workspace: row.workspace }) : t(`templates.${row.template}`);
+  return <span className="font-bold">{name}</span>;
 }
 
 function Share({ value }: { value: number }) {
