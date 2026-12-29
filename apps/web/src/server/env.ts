@@ -110,6 +110,13 @@ const webEnvSchema = z
       .string()
       .regex(/^[A-Za-z0-9+/]{43}=$/)
       .optional(),
+    // Outlook (AIV-P2-173, ADR-034, docs/runbooks/outlook-import.md): the key (base64 of 32 bytes, Key Vault
+    // outlook-token-encryption-key) that seals the mail refresh tokens. It uses the Teams app registration above, so it
+    // needs TEAMS_CLIENT_ID and TEAMS_CLIENT_SECRET; unset, Outlook reads "Not set up" and no mailbox is touched.
+    OUTLOOK_TOKEN_ENCRYPTION_KEY: z
+      .string()
+      .regex(/^[A-Za-z0-9+/]{43}=$/)
+      .optional(),
     // Candidate Plus (AIV-P4-004, docs/runbooks/plus-payments.md): Stripe's secret key and the webhook endpoint's signing
     // secret (Key Vault stripe-secret-key and stripe-webhook-secret). Without both, Plus cannot be bought.
     STRIPE_SECRET_KEY: z.string().min(1).optional(),
@@ -183,6 +190,9 @@ const webEnvSchema = z
     const teams = ['TEAMS_CLIENT_ID', 'TEAMS_CLIENT_SECRET', 'TEAMS_TOKEN_ENCRYPTION_KEY'] as const;
     if (teams.some((key) => e[key]))
       for (const key of teams) if (!e[key]) ctx.addIssue({ code: 'custom', path: [key], message: '' });
+  })
+  .refine((e) => !e.OUTLOOK_TOKEN_ENCRYPTION_KEY || (e.TEAMS_CLIENT_ID && e.TEAMS_CLIENT_SECRET), {
+    path: ['OUTLOOK_TOKEN_ENCRYPTION_KEY'],
   })
   .refine((e) => e.OAUTH_TEST_CLIENT === 'off' || e.APP_ENV === 'local', { path: ['OAUTH_TEST_CLIENT'] })
   .refine((e) => e.DELETE_LINK_KEYS || !e.NOTIFICATIONS_ENCRYPTION_KEY || !['pilot', 'prod'].includes(e.APP_ENV), {

@@ -7919,6 +7919,28 @@
       }
     }
   },
+  "outlook": {
+    "name": "Outlook",
+    "description": "Bring in CVs from a folder of your own work mailbox. Read only: Credalent cannot send, change or delete mail.",
+    "connected": "Connected",
+    "notConnected": "Not connected",
+    "reconnect": "Reconnect Outlook",
+    "unavailable": "Not set up",
+    "unavailableHelp": "Outlook is not set up here yet.",
+    "connect": "Connect Outlook",
+    "disconnect": "Disconnect",
+    "disconnecting": "Disconnecting…",
+    "disconnectTitle": "Disconnect Outlook",
+    "disconnectConsequence": "Credalent deletes the access it holds to your mail and stops reading your linked folders. Applications already added stay.",
+    "close": "Close",
+    "cancel": "Cancel",
+    "failed": "That did not work. Nothing was changed.",
+    "outcome": {
+      "connected": "Outlook connected.",
+      "admin_consent": "Your Microsoft 365 admin must approve this.",
+      "failed": "Outlook was not connected."
+    }
+  },
   "connectedApps": {
     "title": "Connected apps",
     "caption": "Apps connected to your account",
@@ -9691,7 +9713,9 @@
           "channel_disabled": "Turned off a way to receive CVs",
           "arrival_filed": "Filed a CV that arrived",
           "arrival_dismissed": "Took a CV off the review list",
-          "waiting_added": "Added the waiting CVs"
+          "waiting_added": "Added the waiting CVs",
+          "outlook_connected": "Connected Outlook",
+          "outlook_disconnected": "Disconnected Outlook"
         },
         "file": {
           "link_issued": "Opened a candidate file",

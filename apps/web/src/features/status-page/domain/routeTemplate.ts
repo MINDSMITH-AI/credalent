@@ -104,6 +104,7 @@ export const ROUTE_SEGMENTS: ReadonlySet<string> = new Set([
   'oauth-authorization-server',
   'oauth-protected-resource',
   'ops',
+  'outlook',
   'pack',
   'packs',
   'pick',

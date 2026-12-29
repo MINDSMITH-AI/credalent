@@ -37,6 +37,8 @@ param githubProofEnabled bool = false
 param stripeEnabled bool = false
 @description('Client id of the Microsoft Teams app registration (AIV-P1-198, docs/runbooks/microsoft-teams-app.md); empty keeps Teams off.')
 param teamsClientId string = ''
+@description('Outlook folder import (AIV-P2-173, docs/runbooks/outlook-import.md). On only with teamsClientId and once outlook-token-encryption-key is in the vault.')
+param outlookEnabled bool = false
 @description('AUTH_ENTRA_MFA_ACR (AIV-P1-396): the tenant\'s second-factor acr, when its ID token does not list mfa in amr; empty leaves it unset (docs/runbooks/apply-auth-hardening.md).')
 param entraMfaAcr string = ''
 @description('Defender for Storage malware scanning on uploads (AIV-P0-016). Off in dev because of its cost (owner, 20 Nov 2026); the pilot and production set it true.')
@@ -253,6 +255,7 @@ module web 'modules/web.bicep' = {
     githubProofEnabled: githubProofEnabled
     stripeEnabled: stripeEnabled
     teamsClientId: teamsClientId
+    outlookEnabled: outlookEnabled
     entraMfaAcr: entraMfaAcr
     blobUrl: blobUrl
     malwareScanning: malwareScanning

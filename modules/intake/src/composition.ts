@@ -16,6 +16,10 @@ import {
   type RemovalPorts,
 } from './application/applications.ts';
 import { channelUseCases, type ChannelPorts } from './application/channels.ts';
+import { outlookConnectionUseCases, type OutlookConnectionPorts } from './application/outlook.ts';
+import { createOutlookAuth, type OutlookAppSettings } from './infrastructure/outlookGraph.ts';
+import { outlookConnectionStore } from './infrastructure/outlookRepository.ts';
+import { createOutlookVault } from './infrastructure/outlookVault.ts';
 import { applyDecisions, type DecisionStagePorts } from './application/decisions.ts';
 import { practicalFactsUseCases, recordCandidateFacts } from './application/practicalFacts.ts';
 import { advanceSheetImport, sheetImportUseCases, type SheetWorkerPorts } from './application/sheetImports.ts';
@@ -330,6 +334,29 @@ export const createChannelFileHandler = (config: {
     if (ctx) await config.intake.settleChannelFile(ctx, fileId);
   },
 });
+
+/**
+ * A recruiter's own Outlook (AIV-P2-173). `settings` undefined: the app has no Microsoft app registration or key for it
+ * yet, so nothing can be connected or read.
+ */
+export function createOutlook(config: {
+  workspaces: Pick<WorkspacesContract, 'authorize'>;
+  audit: Pick<AuditContract, 'record'>;
+  settings: (OutlookAppSettings & { encryptionKey: string }) | undefined;
+  now?: () => Date;
+}) {
+  const { workspaces, audit, settings } = config;
+  const ports: OutlookConnectionPorts = {
+    connectionsFor: outlookConnectionStore,
+    authorize: (ctx, action, resource) => workspaces.authorize(ctx, action, resource),
+    microsoft: settings && { auth: createOutlookAuth(settings), vault: createOutlookVault(settings.encryptionKey) },
+    audit: async (ctx, action, userId, note) => {
+      await audit.record(member(ctx), { action, subject: { type: 'member', id: userId }, ...(note && { note }) });
+    },
+    now: config.now ?? (() => new Date()),
+  };
+  return outlookConnectionUseCases(ports);
+}
 
 /** The audit scope of a member's own command. */
 const member = (ctx: WorkspaceContext) => ({

@@ -1,6 +1,8 @@
 'use client';
 
 import { useTranslations } from '@credalent/i18n/react';
+import { OutlookRow, useDisconnectController, type OutlookView } from '@/features/outlook';
+import { connectOutlook, disconnectOutlook } from '@/features/outlook/services/connectOutlook.ts';
 import { ApiKeysSection } from '@/features/settings/components/ApiKeysSection.tsx';
 import { IntegrationsSection } from '@/features/settings/components/IntegrationsSection.tsx';
 import { SettingsSection } from '@/features/settings/components/SettingsSection.tsx';
@@ -17,9 +19,11 @@ export function IntegrationsClient(props: {
   /** Why turning the connector on, or creating a key, is locked by the plan (AIV-P5-070); null when it is not. */
   connectorLocked?: string | null;
   keysLocked?: string | null;
+  outlook: OutlookView;
 }) {
   const t = useTranslations('integrations');
   const apiKeys = useApiKeysController();
+  const outlook = useDisconnectController(disconnectOutlook);
   return (
     <SettingsSection id="integrations" title={t('title')}>
       <IntegrationsSection
@@ -28,6 +32,7 @@ export function IntegrationsClient(props: {
         workspace={props.workspace}
         locked={props.connectorLocked ?? null}
       />
+      <OutlookRow view={props.outlook} onConnect={connectOutlook} disconnect={outlook} />
       {props.apiKeys && (
         <ApiKeysSection view={apiKeys} rows={props.apiKeys} canEdit={props.canEdit} locked={props.keysLocked ?? null} />
       )}

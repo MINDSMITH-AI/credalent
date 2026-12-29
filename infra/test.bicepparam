@@ -23,3 +23,5 @@ param teamsClientId = readEnvironmentVariable('TEAMS_CLIENT_ID', '')
 param aiServiceAudience = readEnvironmentVariable('AI_SERVICE_AUDIENCE', '')
 // AIV-P4-004: once `true`, every later apply must pass it too, or that apply turns payments off (docs/runbooks/plus-payments.md).
 param stripeEnabled = readEnvironmentVariable('STRIPE_ENABLED', '') == 'true'
+// AIV-P2-173: as teamsClientId, pass it on every later apply too (docs/runbooks/outlook-import.md).
+param outlookEnabled = readEnvironmentVariable('OUTLOOK_ENABLED', '') == 'true'

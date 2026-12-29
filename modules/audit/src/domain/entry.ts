@@ -268,6 +268,10 @@ export const ACTIONS = [
   // ("role_changed"), the note. Never a token or an account.
   'teams.connected',
   'teams.disconnected',
+  // AIV-P2-173: a member connected their own Outlook for reading mail, or it ended: they disconnected it, they left the
+  // workspace ("membership_ended") or their new role adds no CVs ("role_changed"), the note. Never a token or an address.
+  'intake.outlook_connected',
+  'intake.outlook_disconnected',
   // AIV-P2-100: an admin allowed Teams transcripts for the workspace; the Microsoft tenant's opaque id.
   'workspace.teams_transcripts_allowed',
   // AIV-P2-184: support requests. Ids and enums only, never a title or a message. A member writes the first six; an
