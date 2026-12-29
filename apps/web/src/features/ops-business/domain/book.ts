@@ -46,12 +46,8 @@ export type Book = {
   decisionOn: string | null;
 };
 
-/** Whether any figure rests on the seed's invented rows. */
-export const hasExamples = (book: Book) =>
-  [book.companies, book.plus, book.months, book.visits, book.requests].some((rows) => rows.some((row) => row.example));
-
 const real = <T extends { example: boolean }>(rows: T[]) => rows.filter((row) => !row.example);
-/** The book without the invented rows. */
+/** The book without the seed's invented rows: all a business page ever counts (owner, 29 Dec 2026). */
 export const onlyReal = (book: Book): Book => ({
   ...book,
   companies: real(book.companies),

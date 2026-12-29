@@ -95,16 +95,10 @@ describe('The console shell', () => {
   });
 
   // Owner, 24 Dec 2026: the billing screens were built but nothing in the console led to them.
-  it('with the pilot off, links the plans and the feature master after Customers, and marks the one in view', () => {
+  // AIV-P1-770: the feature master and Countries and VAT are master data, so the menu has no item of their own for them.
+  it('with the pilot off, links the billing pages after Customers, and marks Master data on the lists it holds', () => {
     show('/ops/billing/features', true);
-    expect(groups()[2]).toEqual([
-      'Subscription',
-      'Billing',
-      'Invoices',
-      'Plans',
-      'Feature master',
-      'Countries and VAT',
-    ]);
+    expect(groups()[2]).toEqual(['Subscription', 'Billing', 'Invoices', 'Plans']);
     expect(groups().map(([name]) => name)).toEqual([
       'Platform',
       'Customers',
@@ -117,8 +111,7 @@ describe('The console shell', () => {
     // AIV-P1-762: 36 px with a mouse only; 44 px otherwise.
     expect(linkTo('Plans').className.split(' ')).toEqual(expect.arrayContaining(['h-11', 'pointer-fine:h-9']));
     expect(linkTo('Plans').getAttribute('href')).toBe('/ops/billing/plans');
-    expect(linkTo('Feature master').getAttribute('href')).toBe('/ops/billing/features');
-    expect(linkTo('Feature master').getAttribute('aria-current')).toBe('page');
+    expect(linkTo('Master data').getAttribute('aria-current')).toBe('page');
   });
 
   // AIV-P2-187: the open count beside Support; none, or one that could not be read, shows no number.

@@ -2,6 +2,7 @@
 
 import { revalidatePath } from 'next/cache';
 import { businessBook, notInPilot, platformOperator, saveBusinessMonth } from '@/server/operator';
+import { onlyReal } from '../domain/book.ts';
 import { addMonths, monthOf } from '../domain/months.ts';
 import { saveGoalsSchema } from '../domain/whatIf.ts';
 
@@ -13,11 +14,10 @@ export async function saveWhatIfGoals(input: unknown): Promise<void> {
   await platformOperator('business.money');
   notInPilot();
   const { goals, reason } = saveGoalsSchema.parse(input);
-  const book = await businessBook();
-  const month = addMonths(monthOf(book.today), 1);
-  const found = book.months.find((row) => row.month === month);
   // Invented figures are never carried into a month a person has saved.
-  const kept = found?.example ? undefined : found;
+  const book = onlyReal(await businessBook());
+  const month = addMonths(monthOf(book.today), 1);
+  const kept = book.months.find((row) => row.month === month);
   await saveBusinessMonth({
     month,
     reason,

@@ -1,11 +1,10 @@
 'use client';
 
 import { withReportedError } from '@/features/status-page/hooks/withReportedError.tsx';
-import { useTranslations } from '@credalent/i18n/react';
 import { RouteError } from '@/features/status-page/components/RouteError.tsx';
 
 // The error itself is not shown or logged here: its message may carry data; the server log has it by digest.
 export default withReportedError('ops', function BusinessError({ retry }: { error: unknown; retry: () => void }) {
-  const t = useTranslations('ops.business');
-  return <RouteError title={t('title')} retry={retry} />;
+  // The section's layout keeps the heading and tabs above it.
+  return <RouteError retry={retry} />;
 });

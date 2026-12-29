@@ -117,7 +117,7 @@ it('reads a finished month on its last day and the running one today, across a y
   expect(monthsTo('2027-01', 3)).toEqual(['2026-11', '2026-12', '2027-01']);
 });
 
-it('leaves the example rows out when asked for real numbers only', () => {
+it('leaves the example rows out', () => {
   const mixed = book({ companies: [{ ...company('demo', [['2026-10-01', 1]]), example: true }] });
   expect(onlyReal(mixed).companies).toEqual([]);
 

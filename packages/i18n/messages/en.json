@@ -3464,8 +3464,6 @@
       "billing": "Billing",
       "plans": "Plans",
       "invoices": "Invoices",
-      "features": "Feature master",
-      "countries": "Countries and VAT",
       "support": "Support",
       "notifications": "Notifications",
       "business": "Business",
@@ -3777,9 +3775,7 @@
         "actions": "Actions",
         "pack": "Industry kit",
         "competency": "Competency",
-        "competencies": "Competencies",
-        "region": "Region",
-        "hint": "Regional hint"
+        "competencies": "Competencies"
       },
       "evidence": "Evidence that counts",
       "domainPacks": "Industry kits · version {version, number}",
@@ -3808,7 +3804,6 @@
             "competencies": "Competencies",
             "jobTypes": "Job types",
             "skills": "Skills",
-            "regions": "Regions",
             "packs": "Industry kits"
           }
         },
@@ -4078,7 +4073,6 @@
         "version": "Version {version, number}",
         "unsaved": "Unsaved changes",
         "archive": "Archive",
-        "regionalHints": "Regional hints",
         "sections": {
           "relations": {
             "title": "Where it applies",
@@ -4202,7 +4196,6 @@
           "families": "Job families",
           "industry-packs": "Industry kits",
           "evaluations": "Evaluations",
-          "regions": "Regions",
           "skills": "Skills"
         }
       },
@@ -4340,7 +4333,6 @@
           "families": "Search families…",
           "industry-packs": "Search industry kits…",
           "skills": "Search skills…",
-          "regions": "Search regions…",
           "kit": "Search competencies…"
         },
         "filters": "Filter the list",
@@ -4354,7 +4346,6 @@
           "families": "{count, plural, one {family} other {families}}",
           "industry-packs": "{count, plural, one {industry kit} other {industry kits}}",
           "skills": "{count, plural, one {skill} other {skills}}",
-          "regions": "{count, plural, one {region} other {regions}}",
           "kit": "{count, plural, one {competency} other {competencies}}"
         },
         "noMatch": "No {noun} match.",
@@ -6403,12 +6394,6 @@
         "sales": "Amounts are before VAT.",
         "whatIf": "Nothing here changes a real price."
       },
-      "examples": {
-        "on": "Example numbers. Some rows here are invented, so you can see how the pages work.",
-        "off": "Real numbers only. The example rows are left out.",
-        "hide": "Real numbers only",
-        "show": "Show the examples"
-      },
       "pilot": {
         "days": {
           "none": "Days until you decide: {notAvailable}",
@@ -6784,8 +6769,6 @@
               "lostCompanies": "Most companies lost"
             }
           },
-          "exampleLead": "Example month.",
-          "example": "These figures are invented. Saving turns it into a real month.",
           "changes": "What will change",
           "figure": "Figure",
           "before": "Now",

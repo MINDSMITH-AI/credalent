@@ -63,14 +63,14 @@ describe('How people come', () => {
 describe('Monthly report', () => {
   it('shows the month beside the one before with the goal in words, prints, and passes axe', async () => {
     const print = vi.spyOn(window, 'print').mockImplementation(() => undefined);
-    const { container } = show(<Report view={reportView(fullBook, {}, true)} />);
+    const { container } = show(<Report view={reportView(fullBook, {})} />);
     const table = screen.getByRole('table', { name: 'Figures for December 2026' });
     expect(rowOf(table, 'Sales').textContent).toContain('Reached');
     expect(rowOf(table, 'Profit').textContent).toContain('950 short');
     expect(rowOf(table, 'AI cost for each candidate').textContent).toContain('Not yet available');
     expect(screen.getByText('All money in AED, before VAT')).toBeTruthy();
     expect(screen.getByRole('link', { name: 'November 2026' }).getAttribute('href')).toBe(
-      '/ops/business/report?month=2026-11&real=1',
+      '/ops/business/report?month=2026-11',
     );
     await userEvent.click(screen.getByRole('button', { name: 'PDF' }));
     expect(print).toHaveBeenCalledOnce();

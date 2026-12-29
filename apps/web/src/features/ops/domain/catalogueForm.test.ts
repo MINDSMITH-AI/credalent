@@ -55,8 +55,6 @@ const draft: DraftModel = {
   ],
   jobTypeEntries: [row('sales'), row('product_design')],
   packs: [],
-  regionEntries: [],
-  hintEntries: [],
   skillEntries: [],
   competencyEntries: [
     competency('system_design', 'live'),

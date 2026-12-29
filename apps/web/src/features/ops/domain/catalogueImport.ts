@@ -8,7 +8,9 @@ import {
 } from '@credalent/jobs';
 import { z } from 'zod';
 
-export { FILE_SCOPES, type CatalogueChange, type FileScope };
+export type { CatalogueChange, FileScope };
+/** No choice for regions, which no screen lists (AIV-P1-770); "all" still holds the stored ones, so a file reads back. */
+export const EXPORT_SCOPES = FILE_SCOPES.filter((scope) => scope !== 'regions');
 
 export const exportHref = (scope: FileScope) => `/ops/master-data/export?scope=${scope}` as const;
 export const IMPORT_HREF = '/ops/master-data/import';

@@ -4,7 +4,7 @@ import { useTranslations } from '@credalent/i18n/react';
 import { Button, Card, Field, FieldError, FilePicker, Textarea, buttonClassName } from '@credalent/ui';
 import { Download } from 'lucide-react';
 import {
-  FILE_SCOPES,
+  EXPORT_SCOPES,
   exportHref,
   importCounts,
   type ImportRefusal,
@@ -83,7 +83,7 @@ export function CatalogueImport({
         <h2 className="font-display text-section text-text">{t('export.title')}</h2>
         <p className="text-body text-text-2">{t('export.lead', { version })}</p>
         <ul className="flex flex-wrap gap-3">
-          {FILE_SCOPES.map((scope) => (
+          {EXPORT_SCOPES.map((scope) => (
             <li key={scope}>
               <a href={exportHref(scope)} download className={buttonClassName('secondary')}>
                 <Download aria-hidden="true" className="size-4" />

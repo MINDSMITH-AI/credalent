@@ -2,7 +2,7 @@
 
 import { defaultLocale, formatMoney } from '@credalent/i18n';
 import { useFormatter, useTranslations } from '@credalent/i18n/react';
-import { Button, DataTable, Dialog, DialogFooter, Field, Input, Note, Select, Textarea, onePress } from '@credalent/ui';
+import { Button, DataTable, Dialog, DialogFooter, Field, Input, Select, Textarea, onePress } from '@credalent/ui';
 import { useEffect, useRef } from 'react';
 import {
   COST_FIELDS,
@@ -77,11 +77,6 @@ export function MonthForm({ form }: { form: MonthFormActions }) {
           else form.onReview();
         }}
       >
-        {form.example && (
-          <Note tone="warn" lead={t('exampleLead')}>
-            {t('example')}
-          </Note>
-        )}
         {preview ? (
           <DataTable
             caption={t('changes')}
@@ -138,7 +133,7 @@ export function MonthForm({ form }: { form: MonthFormActions }) {
                 type="submit"
                 key="save"
                 variant="primary"
-                disabled={busy || (preview.length === 0 && !form.example)}
+                disabled={busy || preview.length === 0}
                 // The review needs no server, so this can be under the pointer before a double click ends (AIV-P1-767).
                 {...onePress()}
               >

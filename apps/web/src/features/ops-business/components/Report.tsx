@@ -201,7 +201,7 @@ export function Report({ view }: { view: ReportView }) {
                   <Link
                     href={{
                       pathname: '/ops/business/report',
-                      query: { month: other, ...(view.real && { real: '1' }) },
+                      query: { month: other },
                     }}
                     className="flex min-h-11 items-center font-bold text-action-text underline underline-offset-2"
                   >

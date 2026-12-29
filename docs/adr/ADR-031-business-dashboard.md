@@ -16,7 +16,7 @@ The owner wants sales, profit, customers, visits and support in one place. Subsc
 4. **`business.money` (profit, cash, costs) is the Owner's alone.** `business.view` covers the rest. The server leaves out what a role may not see.
 5. **During the pilot** only Pilot, How people come and Support exist, with no price (#703).
 6. **Visits are counts** by day, audience and source word. No cookie, address or person is stored.
-7. **Example rows are marked** and can be left out with "Real numbers only". They exist in dev and test only.
+7. **Example rows are marked and never shown.** They exist in dev and test only. Every business page counts real rows only (owner, 29 Dec 2026, AIV-P1-770); before that a page showed them under a banner that could turn them off.
 8. Assessment and ranking never read any of it (AGENTS.md 1.8).
 9. **No stored link leads from a Plus member's row to a deleted account.** `billing.plus_member` has a random id, days, a price and no account id. While Plus runs, only the candidate's own subscription row (row-level security) holds that id, which is how a renewal or a repeated event finds the same row; it is dropped when Stripe ends the subscription, at the latest when the account is deleted, and the member's row stays. While there are few members, its days could still be matched to billing and audit records kept under the account id. Buying Plus again later is a new member. A complimentary Plus writes nothing. (AIV-P2-228)
 

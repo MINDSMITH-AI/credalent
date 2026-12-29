@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { aRequest, emptyBook, paying } from '@/features/ops-business/testBook.ts';
 import BusinessLayout from './layout.tsx';
 import CustomersLayout from './customers/layout.tsx';
 import * as customers from './customers/page.tsx';
@@ -28,6 +29,7 @@ vi.mock('@/server/operator', () => ({
   notInPilot: () => {
     if (state.pilot) throw new Error('404');
   },
+  billingScreens: () => !state.pilot,
   businessBook,
 }));
 
@@ -58,6 +60,28 @@ beforeEach(() => {
   state.pilot = false;
 });
 
+// AIV-P1-770 Scenario: Business shows real numbers only. What a page draws is the same with and without the seed's rows.
+// SAFETY: mutation check: took onlyReal() off each page, one at a time -> its case failed
+it.each(Object.entries({ home, sales, profit, customers, people, support, whatIf, report, pilot }))(
+  '%s counts no example row, whatever its address asks for',
+  async (_, page) => {
+    const real = emptyBook({ pilot: false, money: true, companies: [paying('real')] });
+    const month = { month: '2026-12', costs: null, bankMinor: 5, spend: null, goals: null, example: true };
+    const visit = { month: '2026-12', audience: 'company', source: 'search', example: true, visits: 40, signUps: 1 };
+    businessBook.mockResolvedValue({
+      ...real,
+      companies: [...real.companies, { ...paying('invented'), example: true }],
+      months: [month],
+      visits: [visit],
+      requests: [aRequest('2026-12-20', { example: true })],
+    });
+    const draw = page.default as (props: unknown) => Promise<unknown>;
+    const drawn = await draw({ searchParams: Promise.resolve({ real: '0' }) });
+    businessBook.mockResolvedValue(real);
+    expect(drawn).toEqual(await draw(searchParams));
+  },
+);
+
 describe('who may open a business page', () => {
   // SAFETY: mutation check: asked for business.view in the Profit and What if pages and layouts, one at a time -> this
   // test failed each time
@@ -83,7 +107,7 @@ describe('who may open a business page', () => {
 
   it('opens the pilot page in place of My business while the pilot runs', async () => {
     businessBook.mockResolvedValue({ pilot: true });
-    await expect(home.default(searchParams)).rejects.toMatchObject({
+    await expect(home.default()).rejects.toMatchObject({
       digest: expect.stringContaining('/ops/business/pilot'),
     });
   });

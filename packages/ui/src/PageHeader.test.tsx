@@ -21,6 +21,13 @@ describe('PageHeader', () => {
     expect(css).toMatch(/&:where\(:not\(:has\(button, a, input, select\)\)\)/);
   });
 
+  // SAFETY: mutation check: drew `tabs` outside the data-page-header box -> failed
+  it('keeps a tab row inside the header that stays, under the title', () => {
+    render(<PageHeader title="Business" tabs={<nav aria-label="Business" />} />);
+    const header = screen.getByRole('heading', { level: 1 }).closest('[data-page-header]');
+    expect(header?.lastElementChild).toBe(screen.getByRole('navigation', { name: 'Business' }));
+  });
+
   it('draws a step heading as an H2 at the section size, never a second title', () => {
     render(<PageHeader step title="Compare candidates" />);
     expect(screen.getByRole('heading', { level: 2, name: 'Compare candidates' }).className).toBe(
