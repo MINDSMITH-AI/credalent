@@ -125,7 +125,7 @@ const openMenu = async (rows: InterviewRow[], onPanel = vi.fn()) => {
       </RowActions>
     </IntlProvider>,
   );
-  await userEvent.click(screen.getByRole('button', { name: 'More actions for the interview with Daniel Novak' }));
+  await userEvent.click(screen.getByRole('button', { name: 'More actions' }));
   return within(screen.getByRole('menu'))
     .getAllByRole('menuitem')
     .map((item) => item.textContent);

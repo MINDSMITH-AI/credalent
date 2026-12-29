@@ -263,13 +263,7 @@ function Actions({ entry, now, schedule }: { entry: CalendarEntry; now: Date; sc
         )}
         {more.length > 0 && (
           <Menu
-            trigger={
-              <IconButton
-                label={t('moreActions')}
-                aria-label={t('moreActionsFor', { name })}
-                icon={<Ellipsis aria-hidden="true" className="size-4" />}
-              />
-            }
+            trigger={<IconButton label={t('moreActions')} icon={<Ellipsis aria-hidden="true" className="size-4" />} />}
             items={more}
           />
         )}
