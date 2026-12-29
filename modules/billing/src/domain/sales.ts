@@ -4,7 +4,7 @@ import type { Feature } from './feature.ts';
 import type { Plan } from './plan.ts';
 import { addOnsHeld, appliedChanges, termsOn, type Change, type Terms } from './subscriptionChange.ts';
 import { PLUS_PRICE } from './subscription.ts';
-import { invoiceFor, vatOn, type SubscriptionPeriod } from './workspaceSubscription.ts';
+import { invoiceFor, VAT_COUNTRY, vatOn, type SubscriptionPeriod } from './workspaceSubscription.ts';
 import type { VatTreatment } from './vat.ts';
 
 /** Why a Plus member left, in the artboard's words. */
@@ -38,8 +38,7 @@ export const gulfDay = (at: Date): string => new Date(at.getTime() + 4 * 3_600_0
 
 /** Plus a month without the VAT it includes, at the UAE rate in force on `day`. Throws `SubscriptionError('vat_missing')`. */
 export const plusNetMinor = (rules: readonly VatTreatment[], day: string): number =>
-  // `vatOn` answers a standard rate only, never null.
-  Math.round((PLUS_PRICE.amountMinor * 10_000) / (10_000 + (vatOn(rules, day).rateBp as number)));
+  Math.round((PLUS_PRICE.amountMinor * 10_000) / (10_000 + (vatOn(rules, VAT_COUNTRY, day).rateBp ?? 0)));
 
 /** Every price a subscription has had. A yearly price counts a twelfth a month. */
 export function salesSteps(

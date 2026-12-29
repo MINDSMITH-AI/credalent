@@ -14,7 +14,13 @@ import {
   type PlanFeatures,
   type PlanFields,
 } from '@credalent/billing';
-import { createInvoiceRun, createInvoices, createPlans, createSubscriptions } from '@credalent/billing/composition';
+import {
+  createInvoiceRun,
+  createInvoices,
+  createPlans,
+  createSubscriptions,
+  createVatMaster,
+} from '@credalent/billing/composition';
 import { createDb, withWorkspace, type Db } from '@credalent/db';
 import { sql } from 'drizzle-orm';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
@@ -96,6 +102,7 @@ const SETTINGS: FinanceSettings = {
 const DETAILS: BillingDetails = {
   legalName: 'Gulf Talent Partners LLC',
   address: 'Office 1204, Example Tower, Dubai',
+  countryKey: 'ae',
   trn: '100234567890003',
   contactName: 'Maya Haddad',
   contactEmail: 'finance@gulftalent.example.com',
@@ -141,34 +148,38 @@ const log = (action: string) =>
     sql`select actor_id, note, subject_id, after from audit.platform_entry where action = ${action} order by occurred_at, id`,
   );
 
+const subscriptions = () =>
+  createSubscriptions(
+    app,
+    audit,
+    {
+      workspaceExists: async () => true,
+      accountExists: async () => true,
+      seatsInUse: async () => 0,
+      onSubscribed: async () => {},
+    },
+    () => now,
+  );
+const subscribing = (workspaceId: string, { startsOn, members = 10 }: { startsOn: string; members?: number }) => ({
+  workspaceId,
+  planId: teamId,
+  members,
+  period: 'monthly' as const,
+  startsOn,
+  payment: 'invoice' as const,
+  addOns: [],
+  overrides: [],
+  reason: 'Pilot agreement',
+});
+
 /** A customer with its own workspace: the subscription is optional, the billing details are filled in. */
 async function customer(subscription?: { startsOn: string; members?: number }) {
   const workspaceId = key();
   if (subscription)
-    await createSubscriptions(
-      app,
-      audit,
-      {
-        workspaceExists: async () => true,
-        accountExists: async () => true,
-        seatsInUse: async () => 0,
-        onSubscribed: async () => {},
-      },
-      () => now,
-    ).createWorkspaceSubscription({
+    await subscriptions().createWorkspaceSubscription({
       operatorId: PIA,
       requestKey: key(),
-      fields: {
-        workspaceId,
-        planId: teamId,
-        members: subscription.members ?? 10,
-        period: 'monthly',
-        startsOn: subscription.startsOn,
-        payment: 'invoice',
-        addOns: [],
-        overrides: [],
-        reason: 'Pilot agreement',
-      },
+      fields: subscribing(workspaceId, subscription),
     });
   await invoices.saveDetails({ operatorId: PIA, workspaceId, reason: 'From the signed order', details: DETAILS });
   return workspaceId;
@@ -707,6 +718,172 @@ describe('Credit notes (AIV-P5-069)', () => {
     expect(await code(credit(105_000))).toBe('undo_open');
     now = new Date(now.getTime() + 60_000);
     expect(await code(credit(1))).toBe('changed');
+  });
+});
+
+const vatMaster = () => createVatMaster(app, audit, () => now);
+const inCountry = (workspaceId: string, countryKey: string, trn: string | null = null) =>
+  invoices.saveDetails({
+    operatorId: PIA,
+    workspaceId,
+    reason: 'From the signed order',
+    details: { ...DETAILS, countryKey, trn },
+  });
+const addCountry = async (countryKey: string, label: string, rateBp: number | null = null) =>
+  vatMaster().addCountry({
+    operatorId: PIA,
+    reason: 'Synthetic country',
+    expectedVersion: (await vatMaster().list()).version,
+    rule: {
+      countryKey,
+      label,
+      treatment: rateBp === null ? 'reverse_charge' : 'standard',
+      rateBp,
+      currency: 'AED',
+      effectiveFrom: now.toISOString().slice(0, 10),
+    },
+  });
+
+describe('A customer outside the UAE (AIV-P5-074)', () => {
+  // SAFETY: mutation check: the reverse_charge_wording refusal removed from `send` -> this test failed (it was sent)
+  it('is drafted with no VAT, and never sent while what a reverse-charge invoice must say is a placeholder', async () => {
+    await addCountry('sg', 'Singapore');
+    const workspaceId = await customer();
+    await inCountry(workspaceId, 'sg', '201912345K');
+    const id = await draft(workspaceId);
+    expect(await get(workspaceId, id)).toMatchObject({
+      vatTreatment: 'reverse_charge',
+      vatRateBp: 0,
+      vatMinor: 0,
+      totalMinor: 100_000,
+    });
+    expect(await code(send(workspaceId, id))).toBe('reverse_charge_wording');
+    expect(await get(workspaceId, id)).toMatchObject({ status: 'draft', number: null });
+    // SAFETY: mutation check: the same refusal removed from pdf() -> this test failed (the draft was drawn)
+    expect(await code(invoices.pdf({ workspaceId, id }))).toBe('reverse_charge_wording');
+    expect(emails).toEqual([]);
+  });
+
+  // SAFETY: mutation check: `find` joined to the newest VAT version instead of the invoice's own -> this test failed
+  it('one that moved after its invoice went out keeps that invoice as issued; the next draft is priced again, then held', async () => {
+    const workspaceId = await customer();
+    const issued = await sent(workspaceId);
+    emails = [];
+    const open = await draft(workspaceId);
+    await inCountry(workspaceId, 'sg');
+    // SAFETY: mutation check: today's treatment left out of pdf() -> this test failed (the draft was drawn at 5%)
+    expect(await code(invoices.pdf({ workspaceId, id: open }))).toBe('reverse_charge_wording');
+    expect(await invoices.pdf({ workspaceId, id: issued })).not.toBeNull();
+    expect(await send(workspaceId, open)).toBe('rate_changed');
+    expect(await get(workspaceId, open)).toMatchObject({ vatTreatment: 'reverse_charge', totalMinor: 100_000 });
+    expect(await code(send(workspaceId, open))).toBe('reverse_charge_wording');
+    expect(emails).toEqual([]);
+    expect(await get(workspaceId, issued)).toMatchObject({
+      vatTreatment: 'standard',
+      vatRateBp: 500,
+      totalMinor: 105_000,
+      buyer: { countryKey: 'ae' },
+    });
+  });
+
+  it('back in the UAE, a draft made under reverse charge is priced again and sent with its VAT', async () => {
+    const workspaceId = await customer();
+    await inCountry(workspaceId, 'sg');
+    const id = await draft(workspaceId);
+    await inCountry(workspaceId, 'ae');
+    expect(await send(workspaceId, id)).toBe('rate_changed');
+    expect(await get(workspaceId, id)).toMatchObject({ vatTreatment: 'standard', totalMinor: 105_000 });
+    await send(workspaceId, id);
+    expect(await get(workspaceId, id)).toMatchObject({ status: 'sent', vatRateBp: 500, vatMinor: 5000 });
+  });
+
+  // SAFETY: mutation check: the treatment removed from `send`'s "VAT moved" check -> this test failed (it was sent)
+  it('moved to a country at 0%, it is shown again before it is sent: the total is the same, the words are not', async () => {
+    await addCountry('kw', 'Kuwait', 0);
+    const workspaceId = await customer();
+    await inCountry(workspaceId, 'sg');
+    const id = await draft(workspaceId);
+    await inCountry(workspaceId, 'kw');
+    expect(await send(workspaceId, id)).toBe('rate_changed');
+    expect(await get(workspaceId, id)).toMatchObject({
+      status: 'draft',
+      vatTreatment: 'standard',
+      totalMinor: 100_000,
+    });
+    expect(emails).toEqual([]);
+  });
+
+  // SAFETY: mutation check: `await store.country()` replaced with 'ae' in `priced` -> this test failed (5% VAT)
+  it('its new subscription has its own country’s VAT, in the preview and as stored', async () => {
+    const workspaceId = key();
+    await inCountry(workspaceId, 'sg');
+    const fields = subscribing(workspaceId, { startsOn: '2026-12-01' });
+    expect(await subscriptions().previewWorkspaceSubscription(fields)).toMatchObject({
+      country: 'Singapore',
+      vatTreatment: 'reverse_charge',
+      vatRateBp: 0,
+      vat: { amountMinor: 0 },
+    });
+    await subscriptions().createWorkspaceSubscription({ operatorId: PIA, requestKey: key(), fields });
+    const [stored] = await admin.execute(sql`
+      select s.vat_rate_bp, r.country_key from billing.workspace_subscription s
+      join billing.vat_version v on v.id = s.vat_version_id join billing.vat_rule r on r.version = v.version
+      where s.workspace_id = ${workspaceId}`);
+    expect(stored).toEqual({ vat_rate_bp: 0, country_key: 'sg' });
+  });
+
+  // The month's own first day has no rule there; an invoice has the VAT of the day it is issued.
+  it('a month that began before its country was added is still drafted', async () => {
+    const workspaceId = await customer({ startsOn: '2026-12-01' });
+    now = new Date('2026-12-15T09:00:00.000Z');
+    await addCountry('nz', 'New Zealand');
+    await inCountry(workspaceId, 'nz');
+    expect(await run(workspaceId)).toEqual({ drafted: 1, failed: 0 });
+  });
+
+  it('is billed only in a country the master has, and one retired since keeps its contact up to date', async () => {
+    await addCountry('my', 'Malaysia');
+    const [here, late] = [await customer(), await customer()];
+    expect(await code(inCountry(here, 'fr'))).toBe('country_unknown');
+    await inCountry(here, 'my');
+    await vatMaster().retireCountry({
+      operatorId: PIA,
+      reason: 'Synthetic country retired',
+      expectedVersion: (await vatMaster().list()).version,
+      countryKey: 'my',
+    });
+    expect(await code(inCountry(late, 'my'))).toBe('country_unknown');
+    expect(await code(inCountry(here, 'my', 'A-123'))).toBeNull();
+    expect(await code(invoices.start({ operatorId: PIA, workspaceId: here }))).toBe('vat_missing');
+  });
+
+  it('retiring its country leaves an invoice already sent as it was', async () => {
+    await addCountry('om', 'Oman', 500);
+    const workspaceId = await customer();
+    await inCountry(workspaceId, 'om');
+    const id = await sent(workspaceId);
+    const before = await get(workspaceId, id);
+    const pdf = await invoices.pdf({ workspaceId, id });
+    await vatMaster().retireCountry({
+      operatorId: PIA,
+      reason: 'Synthetic country retired',
+      expectedVersion: (await vatMaster().list()).version,
+      countryKey: 'om',
+    });
+    expect(before).toMatchObject({ status: 'sent', vatRateBp: 500, buyer: { countryKey: 'om' } });
+    expect(await get(workspaceId, id)).toEqual(before);
+    expect(await invoices.pdf({ workspaceId, id })).toEqual(pdf);
+  });
+
+  it('the database holds a UAE customer to a 15-digit TRN, whatever the app says', async () => {
+    const workspaceId = await customer();
+    await inCountry(workspaceId, 'sg', '201912345K');
+    const set = (country: string) =>
+      withWorkspace(app, workspaceId, (tx) =>
+        tx.execute(sql`update billing.billing_details set country_key = ${country}`),
+      );
+    expect(await refusal(set('ae'))).toBe('billing_details_trn_check');
+    expect(await refusal(set('SG'))).toBe('billing_details_country_check');
   });
 });
 

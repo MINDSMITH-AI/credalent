@@ -13,6 +13,7 @@ import {
   DialogFooter,
   Link as TextLink,
   LockedButton,
+  LockedMore,
   PreviewConfirmCard,
 } from '@credalent/ui';
 import { Check, Minus } from 'lucide-react';
@@ -46,7 +47,12 @@ export function ApiChannelCard({ view, jobTitle }: { view: ChannelsController; j
         </p>
       )}
       {/* On already, from before the plan lost it: the calls are refused, and it can still be turned off. */}
-      {view.apiOn && view.apiLocked && <p className="text-meta text-text-2">{tl('reason')}</p>}
+      {view.apiOn && view.apiLocked && (
+        <div className="text-meta text-text-2">
+          <p>{tl('reason')}</p>
+          <LockedMore />
+        </div>
+      )}
       <div className="flex flex-wrap items-center gap-4">
         {view.apiOn ? (
           <Button onClick={() => view.onTurnOffOpenChange(true)}>{tc('turnOff')}</Button>

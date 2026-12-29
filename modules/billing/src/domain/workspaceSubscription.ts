@@ -5,7 +5,7 @@ import { MIN_REASON_LENGTH, type Feature } from './feature.ts';
 import type { Money, Plan } from './plan.ts';
 import { SubscriptionError } from './subscriptionError.ts';
 import { checkExtras, type AddOn, type Override } from './subscriptionExtras.ts';
-import { isIsoDay, treatmentOn, type VatTreatment } from './vat.ts';
+import { isIsoDay, treatmentOn, type VatTreatment, type VatTreatmentKind } from './vat.ts';
 
 export const SUBSCRIPTION_PERIODS = ['monthly', 'yearly'] as const;
 export type SubscriptionPeriod = (typeof SUBSCRIPTION_PERIODS)[number];
@@ -14,7 +14,7 @@ export const PAYMENT_METHODS = ['invoice'] as const;
 export type PaymentMethod = (typeof PAYMENT_METHODS)[number];
 /** "Invoice, due in 30 days" (artboard 2.5). */
 export const INVOICE_DUE_DAYS = 30;
-/** The country every customer is in until master data offers another (owner, 11 Dec 2026, #1387): the UAE. */
+/** Where Credalent is, and where a customer is while its billing details name no other country. */
 export const VAT_COUNTRY = 'ae';
 /** A workspace of more members than this is a typo, not a customer. */
 export const MAX_MEMBERS = 10_000;
@@ -51,6 +51,9 @@ export type FirstInvoice = {
   addOns: { key: string; label: string; amount: Money }[];
   /** Before VAT. */
   net: Money;
+  /** The customer's country, by name, and how VAT applies there; the rate is 0 for reverse charge. */
+  country: string;
+  vatTreatment: VatTreatmentKind;
   vatRateBp: number;
   vat: Money;
   total: Money;
@@ -95,7 +98,7 @@ export function checkReason(text: string): string {
 /**
  * Checks the choice against the plan and computes the first invoice. Throws `SubscriptionError`: `plan_not_on_sale`
  * (a draft, or a candidate plan), `period_invalid` (the plan is not sold for it), `members_invalid`, `starts_on_invalid`
- * (not a real day, or before `today`), `payment_invalid`, `vat_missing` (no standard UAE rule started by the start day),
+ * (not a real day, or before `today`), `payment_invalid`, `vat_missing` (no rule of the country started by the start day),
  * `reason_required`, `reason_has_contact`, and what `checkExtras` throws for an add-on or an override.
  */
 export function checkWorkspaceSubscription(
@@ -104,6 +107,7 @@ export function checkWorkspaceSubscription(
   vatRules: readonly VatTreatment[],
   today: string,
   master: readonly Feature[],
+  country: string,
 ): { invoice: FirstInvoice; vat: VatTreatment; overrides: Override[]; addOns: AddOn[]; reason: string } {
   if (plan.audience !== 'workspace' || plan.status !== 'on_sale') throw new SubscriptionError('plan_not_on_sale');
   if (!(SUBSCRIPTION_PERIODS as readonly string[]).includes(fields.period))
@@ -117,7 +121,7 @@ export function checkWorkspaceSubscription(
   if (extraCount > 0 && !plan.extraMember) throw new SubscriptionError('members_invalid');
   if (!isIsoDay(fields.startsOn) || fields.startsOn < today) throw new SubscriptionError('starts_on_invalid');
   if (!(PAYMENT_METHODS as readonly string[]).includes(fields.payment)) throw new SubscriptionError('payment_invalid');
-  const vat = vatOn(vatRules, fields.startsOn);
+  const vat = vatOn(vatRules, country, fields.startsOn);
   const { addOns, overrides } = checkExtras(fields, plan, master);
   const reason = checkReason(fields.reason);
   return { vat, addOns, overrides, reason, invoice: invoiceFor(plan, fields, addOns, vat, fields.startsOn) };
@@ -140,7 +144,6 @@ export function invoiceFor(
   // Seats above the plan's limit are priced from its extra member price: a plan without one cannot take more.
   const extraCount = plan.membersIncluded === 'unlimited' ? 0 : Math.max(0, members - (plan.membersIncluded ?? 0));
   if (extraCount > 0 && !plan.extraMember) throw new SubscriptionError('members_invalid');
-  if (vat.rateBp === null) throw new SubscriptionError('vat_missing');
   const { currency } = base;
   // shortcut: an extra member costs its monthly price times 12 on a yearly subscription (no yearly extra price is stored);
   // revisit with the plan price versions (AIV-P5-072, #1388).
@@ -155,8 +158,10 @@ export function invoiceFor(
   const priced = base.amountMinor + extraMinor + addOnLines.reduce((sum, line) => sum + line.amount.amountMinor, 0);
   // A price that includes VAT already holds it: take the VAT out of it, never add it again.
   const included = plan.vat === 'included';
-  const netMinor = included ? divRound(priced * 10_000, 10_000 + vat.rateBp) : priced;
-  const vatMinor = included ? priced - netMinor : divRound(priced * vat.rateBp, 10_000);
+  // Reverse charge has no rate: the customer accounts for the VAT, and nothing comes out of a price that includes it.
+  const rateBp = vat.rateBp ?? 0;
+  const netMinor = included ? divRound(priced * 10_000, 10_000 + rateBp) : priced;
+  const vatMinor = included ? priced - netMinor : divRound(priced * rateBp, 10_000);
   return {
     planName: plan.name,
     members,
@@ -165,18 +170,19 @@ export function invoiceFor(
     extra: extraCount > 0 ? { count: extraCount, amount: { amountMinor: extraMinor, currency } } : null,
     addOns: addOnLines,
     net: { amountMinor: netMinor, currency },
-    vatRateBp: vat.rateBp,
+    country: vat.label,
+    vatTreatment: vat.treatment,
+    vatRateBp: rateBp,
     vat: { amountMinor: vatMinor, currency },
     total: { amountMinor: netMinor + vatMinor, currency },
     dueOn: addDays(from, INVOICE_DUE_DAYS),
   };
 }
 
-/** The UAE's standard VAT rule in force on `day`. Throws `SubscriptionError('vat_missing')`. */
-export function vatOn(rules: readonly VatTreatment[], day: string): VatTreatment {
-  const vat = treatmentOn(rules as VatTreatment[], VAT_COUNTRY, day);
-  if (!vat || vat.retired || vat.treatment !== 'standard' || vat.rateBp === null)
-    throw new SubscriptionError('vat_missing');
+/** The country's VAT rule in force on `day`: never a retired one. Throws `SubscriptionError('vat_missing')`. */
+export function vatOn(rules: readonly VatTreatment[], country: string, day: string): VatTreatment {
+  const vat = treatmentOn(rules as VatTreatment[], country, day);
+  if (!vat || vat.retired) throw new SubscriptionError('vat_missing');
   return vat;
 }
 

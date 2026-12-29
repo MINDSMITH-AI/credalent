@@ -22,6 +22,7 @@ export const rowFixture = (change: Partial<InvoiceListRow>): InvoiceListRow => (
   overdueDays: 0,
   credited: 'none',
   creditedMinor: 0,
+  vatTreatment: 'standard',
   ...change,
 });
 
@@ -48,6 +49,7 @@ export const documentFixture = (change: Partial<InvoiceDocument>): InvoiceDocume
     buyer: {
       legalName: 'Gulf Talent Partners',
       address: 'Office 1204, Example Tower\nBusiness Bay, Dubai',
+      countryKey: 'ae',
       trn: '100234567890003',
       contactName: 'Maya Haddad',
       contactEmail: 'finance@gulftalent.example.com',
@@ -55,6 +57,7 @@ export const documentFixture = (change: Partial<InvoiceDocument>): InvoiceDocume
     sendTo: {
       legalName: 'Gulf Talent Partners',
       address: 'Office 1204, Example Tower\nBusiness Bay, Dubai',
+      countryKey: 'ae',
       trn: '100234567890003',
       contactName: 'Maya Haddad',
       contactEmail: 'finance@gulftalent.example.com',

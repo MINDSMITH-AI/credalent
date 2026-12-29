@@ -7,7 +7,7 @@ import type { StartInvoiceView } from '../domain/invoiceViews.ts';
 import { InvoiceRefusalText } from './InvoiceActions.tsx';
 
 /**
- * "1. Customer" of AInvoiceNew, as its own short step: the draft is then stored, so its lines and totals are the server's
+ * "1. Customer" of A-InvoiceNew, as its own short step: the draft is then stored, so its lines and totals are the server's
  * from the start. A select in place of the artboard's two buttons: there are more than two customers.
  */
 export function StartInvoice({

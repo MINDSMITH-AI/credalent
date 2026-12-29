@@ -1346,7 +1346,7 @@
       "auditPreview": "Prepared in {client}, nothing changed"
     },
     "jobDraft": {
-      "limit": "Your plan’s live jobs limit is reached. Nothing was created. Ask your workspace admin.",
+      "limit": "Your plan’s live jobs limit is reached. Nothing was created. Ask your workspace’s owner.",
       "preview": "Credalent will create this job: {job}",
       "guide": "Credalent will draft the scoring guide from this description. You approve it in Credalent, not here.",
       "created": "Created: {job}",
@@ -1478,7 +1478,7 @@
       "alreadySent": "The invitation for this time was already sent."
     },
     "jobClosed": "This job is closed. Reopen it in Credalent to make changes.",
-    "featureLocked": "Your workspace’s plan does not include this ({code}: {feature}). Nothing was changed. Ask your workspace admin."
+    "featureLocked": "Your workspace’s plan does not include this ({code}: {feature}). Nothing was changed. Ask your workspace’s owner."
   },
   "access": {
     "forbiddenTitle": "You do not have access to this",
@@ -1673,13 +1673,77 @@
   "featureLock": {
     "title": "Not in your plan",
     "limitTitle": "You have reached your plan’s limit",
-    "ask": "Your workspace’s plan does not include this. Ask your workspace admin, or contact Credalent.",
-    "reason": "Not in your plan. Ask your workspace admin, or contact Credalent.",
+    "ask": "Your workspace’s plan does not include this. Ask your workspace’s owner, or contact Credalent.",
+    "reason": "Not in your plan. Ask your workspace’s owner, or contact Credalent.",
     "jobsCount": "{used} of {limit} live jobs",
-    "jobsReason": "{used} of {limit} live jobs. Ask your workspace admin, or contact Credalent.",
+    "jobsReason": "{used} of {limit} live jobs. Ask your workspace’s owner, or contact Credalent.",
     "quotaLead": "Waiting",
     "quotaBanner": "Evidence checks for this month are used up. New work waits and shows “Not inspected yet”. Nothing already assessed changes.",
     "packsBack": "Your packs"
+  },
+  "planUsage": {
+    "title": "Plan and usage",
+    "description": "What your workspace has, and how much is used. You can read it, not change it.",
+    "readOnly": "Read only",
+    "loading": "Loading your plan…",
+    "see": "See plan and usage",
+    "plan": {
+      "title": "Your plan",
+      "none": "All features",
+      "noSubscription": "No subscription",
+      "includes": "It includes",
+      "unlimited": "{feature}: no limit",
+      "upTo": "{feature}: {limit, number}",
+      "monthly": "{feature}: {limit, number} a month"
+    },
+    "usage": {
+      "title": "Usage",
+      "membersCount": "“Members” counts the owner, admins and recruiters, paused ones too, and open invitations to those roles. Hiring owners and interviewers are free and not counted.",
+      "restarts": "Evidence checks start again on {at, date, fullDate}, {zone}",
+      "what": "What",
+      "used": "Used",
+      "status": "Status",
+      "source": "Source",
+      "of": "{used, number} of {limit, number}",
+      "unlimitedUsed": "{used, number} (unlimited)",
+      "notAvailable": "Not yet available",
+      "observed": "Observed",
+      "rows": {
+        "members": "Members",
+        "jobs": "Live jobs",
+        "checks": "Evidence checks",
+        "cvs": "CVs read"
+      },
+      "states": {
+        "within": "Within the limit",
+        "near": "Near the limit",
+        "up": "Used up",
+        "over": "All used, checks still run",
+        "unlimited": "No limit"
+      }
+    },
+    "usedUp": {
+      "lead": "Evidence checks are used up for this month.",
+      "body": "New checks wait until {at, date, fullDate}, {zone}, or until your limit changes."
+    },
+    "ask": {
+      "title": "How to ask for a change",
+      "who": "The workspace’s owner asks",
+      "whoBody": "That is you. Nobody else in the workspace sees this page.",
+      "write": "Write to Credalent",
+      "help": "Help and support",
+      "say": "Say what you need",
+      "sayBody": "Add your workspace ID: <code>{id}</code>"
+    },
+    "error": {
+      "title": "We could not load your plan. Try again.",
+      "retry": "Try again",
+      "lost": "Nothing was changed."
+    },
+    "forbidden": {
+      "title": "You do not have access",
+      "body": "Plan and usage is for the workspace’s owner. Ask them."
+    }
   },
   "jobNew": {
     "title": "Add a job",
@@ -2412,6 +2476,7 @@
         "paidOn": "Paid on",
         "reference": "Bank reference",
         "remindedOn": "Last reminder",
+        "pdfHeld": "A reverse charge invoice has no PDF yet: the tax adviser has not given its wording.",
         "emailOff": "Email is off here: nothing leaves. Download the PDF and send it yourself.",
         "preview": "PDF preview, A4"
       },
@@ -2520,11 +2585,13 @@
         "reason_required": "Enter a reason of at least 10 characters.",
         "reason_has_contact": "Leave out emails and phone numbers.",
         "changed": "Someone changed this since you opened it. Reload the page.",
-        "rate_changed": "The VAT rate changed, so the total is new. Check it and send again.",
-        "vat_missing": "There is no VAT rate for the UAE. Add it first.",
+        "rate_changed": "The VAT changed. Check the invoice and send it again.",
+        "vat_missing": "This customer’s country has no VAT rule today. Add it in Countries and VAT first.",
         "other": "That did not go through. Try again.",
         "undo_open": "This can still be undone. Undo the send, or wait 30 seconds.",
-        "name_unprintable": "The plan or an add-on on this invoice was named with a character the PDF cannot print, such as an Arabic letter, so it cannot be sent. Ask an engineer to correct the name."
+        "name_unprintable": "The plan or an add-on on this invoice was named with a character the PDF cannot print, such as an Arabic letter, so it cannot be sent. Ask an engineer to correct the name.",
+        "country_unknown": "That country is not in Countries and VAT, or was retired. Add it there first.",
+        "reverse_charge_wording": "A reverse charge invoice cannot be sent yet: the tax adviser has not given its wording. It stays a draft. If the customer’s country has changed, press Send to work out the VAT again."
       },
       "settings": {
         "title": "Finance settings",
@@ -2558,9 +2625,14 @@
         "done": "Billing details saved.",
         "missing": "No billing details yet.",
         "add": "Add billing details",
-        "taxLine": "UAE · TRN {trn} · AED, VAT {rate}",
-        "taxLineNoTrn": "UAE · AED, VAT {rate}",
-        "contact": "Billing contact: {name} · {email}"
+        "taxLine": "{country} · {tax} · AED · VAT: {vat}",
+        "taxLineNoTrn": "{country} · AED · VAT: {vat}",
+        "contact": "Billing contact: {name} · {email}",
+        "country": "Billing country",
+        "countryHint": "Decides the VAT on this customer’s invoices.",
+        "taxNumber": "Tax number",
+        "taxNumberHint": "As the customer writes it. Leave empty if they have none.",
+        "vatNone": "no rule today"
       },
       "errors": {
         "required": "Fill this in.",
@@ -2569,7 +2641,8 @@
         "email": "Enter an email address.",
         "tooLong": "This is too long.",
         "reason": "Enter at least 10 characters.",
-        "letters": "This has a character the PDF cannot print, such as an Arabic letter."
+        "letters": "This has a character the PDF cannot print, such as an Arabic letter.",
+        "country": "Choose a country from Countries and VAT."
       },
       "paper": {
         "taxInvoice": "Tax invoice",
@@ -2621,7 +2694,10 @@
         "reference": "Reference: {number}",
         "contact": "Billing contact: {name} · {email}",
         "footer": "Thank you for hiring on evidence. Questions about this invoice: {email}",
-        "footerNoEmail": "Thank you for hiring on evidence."
+        "footerNoEmail": "Thank you for hiring on evidence.",
+        "taxNumber": "Tax number {value}",
+        "vatReverseCharge": "VAT, reverse charge",
+        "vatNone": "None"
       }
     },
     "billing": {
@@ -3356,6 +3432,7 @@
       "plans": "Plans",
       "invoices": "Invoices",
       "features": "Feature master",
+      "countries": "Countries and VAT",
       "support": "Support",
       "notifications": "Notifications",
       "business": "Business",
@@ -4940,6 +5017,139 @@
         "numbers": "Numbers are limits"
       }
     },
+    "countries": {
+      "title": "Countries and VAT",
+      "loading": "Loading countries…",
+      "caption": "Countries",
+      "add": "Add a country",
+      "breadcrumb": "Breadcrumb",
+      "columns": {
+        "country": "Country",
+        "treatment": "Treatment",
+        "currency": "Currency",
+        "effectiveFrom": "Effective from",
+        "status": "Status",
+        "version": "Version",
+        "actions": "Actions"
+      },
+      "date": "{date, date, fullDate}",
+      "status": {
+        "active": "Active",
+        "scheduled": "Scheduled",
+        "retired": "Retired"
+      },
+      "treatment": {
+        "standard": "Standard, {rate, number, ::percent .##}",
+        "reverse_charge": "Reverse charge"
+      },
+      "rate": "New rate",
+      "rateFor": "New rate for {country}",
+      "retire": "Retire",
+      "retireFor": "Retire {country}",
+      "empty": "No countries yet",
+      "emptyBody": "Add the first country to bill a customer.",
+      "history": {
+        "title": "History",
+        "hint": "Every change, with who and why.",
+        "when": "When",
+        "who": "Who",
+        "change": "Change",
+        "country": "Country",
+        "version": "Version",
+        "reason": "Reason",
+        "at": "{at, date, fullDate}, {at, time, clock} {zone}",
+        "system": "System",
+        "unknown": "A former operator",
+        "added": "Added",
+        "rate": "New rate",
+        "retired": "Retired"
+      },
+      "form": {
+        "add": {
+          "title": "Add a country",
+          "lead": "It starts on the date you choose."
+        },
+        "rate": {
+          "title": "New rate for {country}",
+          "lead": "The rate of today stays until the new date."
+        },
+        "retire": {
+          "title": "Retire {country}",
+          "lead": "It stays in the list, marked Retired."
+        },
+        "country": "Country",
+        "today": "Today",
+        "rule": "{treatment}, version {version}",
+        "ruleLater": "{treatment}, version {version}, from {date, date, fullDate}",
+        "code": "Country code",
+        "codeHint": "Two letters, like SG.",
+        "treatment": "Treatment",
+        "standard": "Standard, with a rate",
+        "reverse_charge": "Reverse charge",
+        "currency": "Currency",
+        "effectiveFrom": "Effective from",
+        "todayIs": "Today is {date, date, fullDate}.",
+        "reason": "Reason",
+        "reasonHint": "At least 10 characters. Kept in the history and the audit log.",
+        "cancel": "Cancel",
+        "preview": "Preview",
+        "fix": "{count, plural, one {# field to correct} other {# fields to correct}}",
+        "percent": "Rate, %"
+      },
+      "errors": {
+        "code": "Use a 2-letter country code, like SG.",
+        "unknown": "We do not know this code. Check it.",
+        "taken": "This country is already in the list.",
+        "rate": "Write a rate, like 5.",
+        "tooHigh": "The rate cannot be above 100%.",
+        "date": "Choose a date.",
+        "past": "This date is in the past. Choose today or later.",
+        "after": "Choose a date after today.",
+        "reason": "Write a reason of at least 10 characters.",
+        "failed": "That did not go through. Nothing was changed. Try again."
+      },
+      "preview": {
+        "lead": "Check it. Nothing is saved yet.",
+        "title": "Check before you save",
+        "notSaved": "Not saved yet",
+        "country": "{name} ({code})",
+        "now": "Now",
+        "notListed": "Not in the list",
+        "after": "After saving",
+        "retired": "Retired, from today",
+        "you": "You",
+        "held": "Reverse charge invoices to {country} stay drafts until their wording is ready.",
+        "version": "Version",
+        "savedBy": "Saved by",
+        "status": "Status",
+        "what": "What happens",
+        "addUses": "Invoices dated from {date, date, fullDate} for customers in {country} use it.",
+        "others": "Other countries do not change.",
+        "rateKeeps": "Invoices dated before {date, date, fullDate} keep {before}.",
+        "rateStays": "Version {version} stays in the list.",
+        "retireNone": "No new subscription or invoice can use {country}.",
+        "retireKeeps": "Invoices already sent stay as they are.",
+        "audit": "It is saved in the audit log with your name.",
+        "back": "Back",
+        "save": "Save",
+        "saving": "Saving…"
+      },
+      "placeholder": {
+        "label": "Placeholder",
+        "text": "Reverse charge wording goes here. The tax adviser has not answered yet."
+      },
+      "stale": {
+        "title": "Someone else saved first.",
+        "body": "{name} saved version {version} on {at, date, fullDate}, {at, time, clock} {zone}. Your change was not saved.",
+        "load": "Load the latest"
+      },
+      "done": {
+        "active": "Saved. {country}, version {version}, starts today.",
+        "scheduled": "Saved. {country}, version {version}, starts on {date, date, fullDate}.",
+        "retired": "Saved. {country} is retired. Nothing was deleted.",
+        "audit": "See it in the audit log"
+      }
+    },
     "plans": {
       "title": "Plans",
       "create": "Create plan",
@@ -5234,8 +5444,6 @@
         "payment": "Payment",
         "paymentInvoice": "Invoice, due in {days} days",
         "vat": "VAT",
-        "vatUae": "UAE",
-        "vatHint": "All customers are in the UAE.",
         "accountId": "Candidate account id",
         "accountHint": "The account must already exist.",
         "candidatePlan": "Plan",
@@ -5246,7 +5454,9 @@
         "reasonHint": "Do not write the candidate’s name or email: the reason is kept in the audit log.",
         "candidateNote": "Nothing is charged, and Plus stops after the end date unless they choose to pay.",
         "planOptionAny": "{name}, any number of members",
-        "workspaceReasonHint": "Kept in the audit log of the platform and of this workspace. Do not write a person’s name or email."
+        "workspaceReasonHint": "Kept in the audit log of the platform and of this workspace. Do not write a person’s name or email.",
+        "vatAuto": "From the workspace’s billing country, shown in the preview.",
+        "vatLink": "Countries and VAT"
       },
       "preview": "Preview",
       "cancel": "Cancel",
@@ -5262,8 +5472,12 @@
         "title": "First invoice",
         "line": "{plan}, {period}, {count, plural, one {# member} other {# members}}",
         "extra": "Extra members ({count})",
-        "vat": "VAT at {rate, number, percent}",
-        "total": "Total due {date, date, dayMonth}"
+        "vat": "VAT at {rate, number, ::percent .##}",
+        "total": "Total due {date, date, dayMonth}",
+        "country": "Billing country",
+        "vatLabel": "VAT",
+        "net": "Before VAT",
+        "vatReverseCharge": "VAT, reverse charge"
       },
       "periodShort": {
         "monthly": "monthly",
@@ -5287,7 +5501,7 @@
         "period_invalid": "This plan is not sold for that period.",
         "starts_on_invalid": "Choose a start day that is today or later.",
         "payment_invalid": "Choose how it is paid.",
-        "vat_missing": "No UAE VAT rule is in force on that day. Add one in the countries and VAT master data first.",
+        "vat_missing": "No VAT rule is in force on that day for this customer’s country. Add it in Countries and VAT first.",
         "account_invalid": "Enter the account id of the candidate.",
         "account_not_found": "No account has that id.",
         "already_plus": "This account already has Plus, or a payment for it that Stripe is still trying to take.",
@@ -7196,7 +7410,9 @@
       "billing": {
         "title": "Plan and billing",
         "meta": "Not yet available",
-        "body": "Plans and billing are not available yet."
+        "body": "Plans and billing are not available yet.",
+        "metaOpen": "What your workspace has, and how much is used",
+        "ownerOnly": "Only the workspace’s owner can see the plan and its usage."
       }
     },
     "supportAccess": {
@@ -7473,7 +7689,7 @@
       "required": "Say why the job is reopening.",
       "consequence": "The job returns to the stage it was closed from.",
       "pending": "Reopening…",
-      "limit": "Your plan’s live jobs limit is reached. The job stays closed. Ask your workspace admin."
+      "limit": "Your plan’s live jobs limit is reached. The job stays closed. Ask your workspace’s owner."
     },
     "applyLink": {
       "open": "Apply link and visibility",
@@ -8599,7 +8815,7 @@
       "sent": "Invitation emailed to {email}.",
       "copyAgain": "Copy the link again",
       "copyAgainFailed": "That did not go through.",
-      "limit": "Your plan’s member limit is reached. Nothing was changed. Ask your workspace admin."
+      "limit": "Your plan’s member limit is reached. Nothing was changed. Ask your workspace’s owner."
     },
     "section": {
       "title": "Members and roles",
@@ -8615,7 +8831,7 @@
       "free": "Free, no place used.",
       "freeWhy": "Hiring owners and interviewers are always free.",
       "fullLead": "Not enough places.",
-      "full": "Remove someone, or ask us for more."
+      "full": "Remove someone, ask your workspace’s owner, or contact Credalent."
     },
     "handOver": {
       "title": "Hand over the workspace",
@@ -8810,7 +9026,7 @@
         "input": "Check the addresses. Nobody was invited.",
         "onTeam": "Someone in the list is already in your team. Nobody was invited.",
         "jobsRequired": "Choose the jobs these people work on. Nobody was invited.",
-        "places": "Not enough places. Nobody was invited. Remove someone, or ask us for more.",
+        "places": "Not enough places. Nobody was invited. Remove someone, ask your workspace’s owner, or contact Credalent.",
         "failed": "That did not go through. Nobody was invited. Try again."
       },
       "sent": "{count, plural, one {# invitation sent.} other {# invitations sent.}}",

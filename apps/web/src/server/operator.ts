@@ -1,12 +1,21 @@
 import 'server-only';
 import type { FirstAdminResult } from '@/features/ops/domain/firstAdmin.ts';
-import type { InvoiceListRow } from '@/features/ops/domain/invoices.ts';
+import type { CustomerVat, InvoiceListRow } from '@/features/ops/domain/invoices.ts';
 import type { QualitySignals } from '@credalent/assessment';
 import { createQualitySignals } from '@credalent/assessment/composition';
 import type { AuditContract, PlatformEntry, PlatformEntryQuery } from '@credalent/audit';
 import { createAudit } from '@credalent/audit/composition';
 import { createDeletionQueue, type DeletionQueue } from '@credalent/candidates/composition';
 import { listParked, requeueParked, WORKSPACE_OUTBOXES } from '@credalent/db/retention';
+import {
+  countryNames,
+  CURRENCY,
+  type AddCountryInput,
+  type AddRateInput,
+  type RetireCountryInput,
+  type VatMasterContract,
+  type VatRecord,
+} from '@credalent/billing';
 import type {
   ChangePlanInput,
   GivePlacesInput,
@@ -1876,6 +1885,59 @@ export async function editFeatureInMaster(key: string, fields: FeatureFields, re
   await master.editFeature({ operatorId: userId, reason, key, fields });
 }
 
+// Countries and VAT (AIV-P5-074): the master holds no personal data and no tenant row, so its reads need no workspace.
+async function vatMasterFor(): Promise<{ userId: string; master: VatMasterContract }> {
+  const { userId } = await billingConsole('plans.manage');
+  return { userId, master: getVatMaster() };
+}
+
+/** The countries, every published change with its publisher's name (null: the seed, '': an unknown id), and today. */
+export async function countriesAndVat(): Promise<
+  Omit<Awaited<ReturnType<VatMasterContract['list']>>, 'rules'> & {
+    rules: (VatRecord & { publisher: string | null })[];
+    today: string;
+    operator: string | null;
+  }
+> {
+  const { userId, master } = await vatMasterFor();
+  const { rules, ...rest } = await master.list();
+  const ids = [...new Set([userId, ...rules.map((r) => r.publishedBy)])].filter((id) => id !== SEED_ACTOR);
+  const names = new Map(await Promise.all(ids.map(async (id) => [id, await nameOf(id)] as const)));
+  return {
+    ...rest,
+    rules: rules.map((r) => ({
+      ...r,
+      publisher: r.publishedBy === SEED_ACTOR ? null : (names.get(r.publishedBy) ?? ''),
+    })),
+    today: gulfDay(clock()),
+    operator: names.get(userId) ?? null,
+  };
+}
+
+/** Adds a country in AED, named by its code, as the signed-in operator, audited. Throws `VatError` for a refusal. */
+export async function addVatCountry({
+  rule,
+  ...input
+}: Omit<AddCountryInput, 'operatorId' | 'rule'> & {
+  rule: Omit<AddCountryInput['rule'], 'label' | 'currency'>;
+}): Promise<void> {
+  const { userId, master } = await vatMasterFor();
+  const label = countryNames()[rule.countryKey] ?? '';
+  await master.addCountry({ ...input, operatorId: userId, rule: { ...rule, label, currency: CURRENCY } });
+}
+
+/** A new treatment of a country from a later day, as the signed-in operator, audited. */
+export async function addVatRate(input: Omit<AddRateInput, 'operatorId'>): Promise<void> {
+  const { userId, master } = await vatMasterFor();
+  await master.addRate({ ...input, operatorId: userId });
+}
+
+/** Retires a country from today, as the signed-in operator, audited. Nothing is deleted. */
+export async function retireVatCountry(input: Omit<RetireCountryInput, 'operatorId'>): Promise<void> {
+  const { userId, master } = await vatMasterFor();
+  await master.retireCountry({ ...input, operatorId: userId });
+}
+
 async function plansFor(): Promise<{ userId: string; plans: PlanContract }> {
   const { userId } = await billingConsole('plans.manage');
   return { userId, plans: getPlans() };
@@ -3096,19 +3158,32 @@ export async function saveFinanceSettings(input: { settings: FinanceSettings; re
   await getInvoices().saveSettings({ ...input, operatorId: userId });
 }
 
-/** The UAE rate in force today, in basis points, for the line that says how a customer is billed; null with no rule. */
-export async function vatRateToday(): Promise<number | null> {
-  await invoiceConsole();
-  return (await getVatMaster().vatTreatmentFor('ae', await billingToday()))?.rateBp ?? null;
-}
-
-/** Null when there is no such workspace. */
-export async function getBillingDetails(
-  workspaceId: string,
-): Promise<{ customer: string; details: BillingDetails | null } | null> {
+/**
+ * A customer's billing details, how VAT applies to it today, and the countries it can be billed in (AIV-P5-074). Null
+ * when there is no such workspace.
+ */
+export async function getBillingDetails(workspaceId: string): Promise<{
+  customer: string;
+  details: BillingDetails | null;
+  vat: CustomerVat;
+  countries: { key: string; label: string }[];
+} | null> {
   await invoiceConsole();
   const customer = (await invoiceCustomers()).find((c) => c.id === workspaceId)?.name;
-  return customer ? { customer, details: await getInvoices().detailsOf(workspaceId) } : null;
+  if (!customer) return null;
+  const [details, master] = await Promise.all([getInvoices().detailsOf(workspaceId), getVatMaster().list()]);
+  const key = details?.countryKey ?? 'ae';
+  const now = master.countries.find((c) => c.countryKey === key && c.status === 'active');
+  const countries = new Map(
+    // A country retired since stays on the form of the customer that has it.
+    master.countries.filter((c) => c.status !== 'retired' || c.countryKey === key).map((c) => [c.countryKey, c.label]),
+  );
+  return {
+    customer,
+    details,
+    vat: { country: countries.get(key) ?? key, treatment: now?.treatment ?? null, rateBp: now?.rateBp ?? null },
+    countries: [...countries].map(([id, label]) => ({ key: id, label })),
+  };
 }
 /** Every write names a workspace that exists: an id that is none has no customer to bill. */
 async function customerOnly(workspaceId: string): Promise<{ userId: string }> {

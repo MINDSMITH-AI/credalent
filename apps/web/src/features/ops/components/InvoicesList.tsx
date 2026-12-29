@@ -36,15 +36,21 @@ function Actions({ row }: { row: InvoiceListRow }) {
   const t = useTranslations('ops.invoices.row');
   const invoice = row.number ?? t('draftOf', { customer: row.customer });
   const state = stateOf(row);
+  // The server draws no PDF of a draft whose legal wording is still a placeholder (#1363).
+  const noPdf = state === 'draft' && row.vatTreatment === 'reverse_charge';
   const actions: RowAction[] = [
-    {
-      id: 'download',
-      label: t('download'),
-      name: t('downloadName', { invoice }),
-      icon: <Download aria-hidden="true" className={size} />,
-      // A file, not a page: never fetched ahead.
-      link: <Link href={invoicePdfHref(row) as Route} prefetch={false} />,
-    },
+    ...(noPdf
+      ? []
+      : [
+          {
+            id: 'download',
+            label: t('download'),
+            name: t('downloadName', { invoice }),
+            icon: <Download aria-hidden="true" className={size} />,
+            // A file, not a page: never fetched ahead.
+            link: <Link href={invoicePdfHref(row) as Route} prefetch={false} />,
+          },
+        ]),
     ...(state === 'draft' || state === 'overdue'
       ? [
           {
