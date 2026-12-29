@@ -21,23 +21,28 @@ vi.mock('next/navigation', () => ({
     throw new Error(`308:${to}`);
   },
 }));
+const { listed, held } = vi.hoisted(() => {
+  const openJob = {
+    slug: 'senior-ai-engineer-3f9a1c0b2d4e',
+    title: 'Senior AI Engineer',
+    description: 'Build the assistant.',
+    descriptor: 'A BNPL fintech',
+    competencies: [],
+    postedAt: new Date('2026-11-12T09:00:00.000Z'),
+    applicationsOpenOn: null,
+    applicationsCloseOn: null,
+  };
+  return {
+    listed: openJob,
+    held: { ...openJob, slug: 'held-3f9a1c0b2d4f', description: 'Applicants pay a AED 200 processing fee.' },
+  };
+});
 vi.mock('@/server/flags', () => ({ candidateSite: () => undefined, pilotMode: () => false }));
 vi.mock('@/server/seo', () => ({ siteOrigin: () => 'https://credalent.example' }));
 vi.mock('@/server/publicJobs', () => ({
   getPublicJobs: () => ({
     findPublicJob: async () => null,
-    listPublicJobs: async () => [
-      {
-        slug: 'senior-ai-engineer-3f9a1c0b2d4e',
-        title: 'Senior AI Engineer',
-        description: 'Build the assistant.',
-        descriptor: 'A BNPL fintech',
-        competencies: [],
-        postedAt: new Date('2026-11-12T09:00:00.000Z'),
-        applicationsOpenOn: null,
-        applicationsCloseOn: null,
-      },
-    ],
+    listPublicJobs: async () => [listed, held, { ...held, slug: 'cleared-3f9a1c0b2d50', searchCleared: true }],
   }),
 }));
 vi.mock('@/server/auth', () => ({ getSessionUserId: async () => null }));
@@ -114,5 +119,12 @@ describe('public pages lead somewhere', () => {
     expect(urls).toContain('https://credalent.example');
     expect(urls).toContain('https://credalent.example/jobs/senior-ai-engineer-3f9a1c0b2d4e');
     expect(urls.join()).not.toContain('/candidates/jobs');
+  });
+
+  // SAFETY: mutation check: sitemap() skipped indexableJobs -> this test failed (the held listing was in the sitemap)
+  it('the sitemap leaves out a listing that asks applicants to pay until a person chose "No problem" (#189)', async () => {
+    const urls = (await sitemap()).map((entry) => entry.url);
+    expect(urls).not.toContain('https://credalent.example/jobs/held-3f9a1c0b2d4f');
+    expect(urls).toContain('https://credalent.example/jobs/cleared-3f9a1c0b2d50');
   });
 });

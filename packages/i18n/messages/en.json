@@ -1556,6 +1556,11 @@
         "title": "Candidate not found",
         "body": "This candidate does not exist or you do not have access.",
         "back": "Go to your desk"
+      },
+      "appeal": {
+        "title": "Decision not found",
+        "body": "This link does not match a decision about this job in this workspace. If you belong to more than one workspace, switch to the one the email names.",
+        "back": "Back to the job"
       }
     },
     "saveFailed": "We could not save your changes. Try again.",
@@ -4810,6 +4815,10 @@
           "change_stopped": "Change of a company’s owner stopped by the owner",
           "change_cancelled": "Change of a company’s owner cancelled",
           "changed": "Company’s owner changed"
+        },
+        "moderation": {
+          "appealed": "Listing decision appealed",
+          "appeal_decided": "Listing appeal decided"
         }
       },
       "accountEnding": "Account ending {ending}",
@@ -4821,12 +4830,8 @@
       "tabs": {
         "all": "All",
         "listings": "Job listings",
-        "portfolio": "Portfolio addresses",
-        "reports": "Reports"
+        "appeals": "Appeals"
       },
-      "notYetAvailable": "Not yet available",
-      "portfolioLater": "Portfolio addresses are not yet available. They come with candidate portfolios.",
-      "reportsLater": "Reports are not yet available. Nothing can be reported yet.",
       "jobListing": "Job listing",
       "heading": "{title} · {workspace}",
       "finding": {
@@ -4880,7 +4885,38 @@
       "showing": "Showing {shown} of {total}. Owners are told the decision and the reason, and can appeal.",
       "loading": "Loading the queue…",
       "error": "We could not load the queue. Try again.",
-      "retry": "Try again"
+      "retry": "Try again",
+      "appeal": {
+        "marker": "Appeal",
+        "first": "First decision",
+        "firstDecision": {
+          "fix_asked": "Asked for a fix, {date}",
+          "removed": "Removed, {date}"
+        },
+        "firstReason": "Reason given",
+        "explanation": "The owner’s explanation, {date}",
+        "clear": "No rule matches the job as it reads now.",
+        "now": "As the job reads now",
+        "own": "Another operator decides this appeal, because you made the first decision.",
+        "choices": {
+          "accepted": "No problem",
+          "kept": "Keep the decision"
+        },
+        "confirm": {
+          "accepted": {
+            "title": "Accept the appeal about {name}?",
+            "removed": "The listing goes back on the candidate site, unless the job is closed or past its closing day, its text names the client, or it was decided on or taken down since. A job the recruiter hid comes back hidden.",
+            "fix_asked": "The listing stays published and no fix is needed."
+          },
+          "kept": {
+            "title": "Keep the decision about {name}?",
+            "removed": "The listing stays off the candidate site. The owner cannot appeal this decision again.",
+            "fix_asked": "The owner is still asked to fix the listing, and cannot appeal this decision again."
+          }
+        },
+        "emailed": "The person who appealed is emailed the outcome and your reason.",
+        "emailOff": "Sending is off here: tell the person who appealed the outcome and your reason yourself."
+      }
     },
     "features": {
       "title": "Feature master",
@@ -7734,7 +7770,8 @@
     "messagePage": "Message candidates",
     "job": "Job",
     "closedBanner": "This job is closed. Reopen it to make changes.",
-    "addFromCandidatesPage": "Add from your candidates"
+    "addFromCandidatesPage": "Add from your candidates",
+    "appealPage": "Appeal a decision"
   },
   "calibrate": {
     "title": "Calibrate",
@@ -8194,7 +8231,7 @@
       "aiDisclosure": "Credalent uses AI to summarise evidence for the recruiter. A person makes every decision. Your recruiter may review this summary in ChatGPT or Claude.",
       "reasonDeletion": "You are receiving this because the link to delete your data, from an email this workspace sent you, was opened.",
       "reasonTeam": "You are receiving this because a visitor wrote to the Credalent team from the website.",
-      "reasonListing": "You are receiving this because you created this job on Credalent.",
+      "reasonListing": "You are receiving this because you created this job on Credalent or appealed a decision about it.",
       "reasonOperatorInvited": "You are receiving this because someone on the Credalent team invited this email address.",
       "reasonOperator": "You are receiving this because you are on the Credalent team.",
       "reasonSignInHelp": "You are receiving this because the Credalent team was asked to help you sign in."
@@ -8571,10 +8608,26 @@
         "heading": "{job} was taken off the candidate site",
         "body": "{operator} at Credalent reviewed your job listing and unpublished it. Nothing was deleted: its applications and candidates stay as they are."
       },
+      "appealAccepted": {
+        "subject": "Your appeal was accepted",
+        "preheader": "The decision on your job listing was changed.",
+        "heading": "Your appeal about {job} was accepted",
+        "body": "{operator} at Credalent read your appeal and agrees with you."
+      },
+      "appealKept": {
+        "subject": "Your appeal was not accepted",
+        "preheader": "The decision on your job listing stays.",
+        "heading": "The decision about {job} stays",
+        "body": "{operator} at Credalent read your appeal. The decision stays, and it cannot be appealed again."
+      },
+      "onSite": "The job is published.",
+      "offSite": "The job is not published. You can publish it again from the job’s page once it is ready.",
       "messageLabel": "Message",
       "reasonLabel": "Reason",
       "quoted": "“{text}”",
-      "next": "Questions, or think this is wrong? Reply to this email and it goes to {name}."
+      "next": "Questions, or think this is wrong? Reply to this email and it goes to {name}.",
+      "nextAppeal": "Think this is wrong? You can appeal once, within 30 days, and a person at Credalent will review it. For a question, reply to this email and it goes to {name}.",
+      "appeal": "Appeal this decision"
     },
     "needsYou": {
       "subject": "Something in Credalent needs you",
@@ -9431,6 +9484,10 @@
         },
         "outbox": {
           "event_requeued": "Sent a parked event again"
+        },
+        "moderation": {
+          "appealed": "Appealed a decision on a job listing",
+          "appeal_decided": "Decided on a job listing appeal"
         }
       },
       "inGroups": "{count, plural, one {Group} other {Groups}}: {names}",
@@ -15166,5 +15223,31 @@
       "failed": "That change was not saved.",
       "retry": "Save again"
     }
+  },
+  "listingAppeal": {
+    "title": "Appeal a decision",
+    "loading": "Loading the decision…",
+    "decision": {
+      "fix_asked": "Credalent asked for a change to this job listing",
+      "removed": "Credalent took this job listing off the candidate site"
+    },
+    "decided": "Decided {date}",
+    "reason": "Reason",
+    "until": "You can appeal once, until {date}. A person at Credalent will review it. Nothing changes on the candidate site until then.",
+    "explanation": "Why should this decision change? (required)",
+    "hint": "Write about the listing only. Do not include a candidate’s name or details.",
+    "explanationError": "Write why the decision should change.",
+    "send": "Send appeal",
+    "sending": "Sending…",
+    "failed": "Your appeal was not sent. Try again.",
+    "already_appealed": "This decision has already been appealed.",
+    "appeal_window": "The time to appeal this decision has passed.",
+    "sent": "Your appeal, sent {date}",
+    "waiting": "Waiting for a person at Credalent to decide. You will be told the outcome and the reason.",
+    "outcome": {
+      "accepted": "Your appeal was accepted",
+      "kept": "The decision stays"
+    },
+    "back": "Back to the job"
   }
 }

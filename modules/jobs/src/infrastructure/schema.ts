@@ -32,7 +32,7 @@ import {
 } from '../domain/job.ts';
 import { CATALOGUE_STATUSES, ENTRY_STATES, type CodeAnchors, type Labels } from '../domain/catalogue.ts';
 import { EVAL_RUN_STATUSES } from '../domain/catalogue-eval.ts';
-import { MODERATION_DECISIONS } from '../domain/moderation.ts';
+import { APPEAL_OUTCOMES, APPEALABLE_DECISIONS, MODERATION_DECISIONS } from '../domain/moderation.ts';
 import { LINK_ROLES, SKILL_CATEGORIES } from '../domain/skills.ts';
 import { REQUIREMENT_SOURCES, type SkillSnapshot } from '../domain/rubric-skills.ts';
 import { PROPOSAL_SOURCES, PROPOSAL_STATUSES } from '../domain/skill-proposals.ts';
@@ -395,6 +395,9 @@ export const publicJob = jobs
       // An operator's moderation decision (#530) on the listing as it reads now; every listing write clears it, so a
       // changed listing is checked again. Null: no person has decided.
       moderation: text({ enum: MODERATION_DECISIONS }),
+      // When the oldest open appeal of a decision on this listing was sent (AIV-P5-062), for the operator bell's one
+      // query over every workspace; null when none waits. The appeal itself is in `listing_decision`.
+      appealedAt: timestamp('appealed_at', { withTimezone: true }),
     },
     (t) => [
       // Must list exactly MODERATION_DECISIONS.
@@ -414,6 +417,57 @@ export const publicJob = jobs
         for: 'select',
         using: sql`current_user = 'aivera_public'`,
       }),
+    ],
+  )
+  .enableRLS();
+
+/**
+ * An operator's "Ask for a fix" or "Remove" on a listing, and its owner's one appeal of it (AIV-P5-062). The appeal and
+ * its outcome are columns of the decision, so a decision cannot have two.
+ */
+export const listingDecision = jobs
+  .table(
+    'listing_decision',
+    {
+      id: uuid().primaryKey(),
+      workspaceId: uuid('workspace_id').notNull(),
+      jobId: uuid('job_id').notNull(),
+      decision: text({ enum: APPEALABLE_DECISIONS }).notNull(),
+      // Shown to the owner, as in the decision email.
+      reason: text().notNull(),
+      decidedBy: uuid('decided_by').notNull(),
+      decidedAt: timestamp('decided_at', { withTimezone: true }).notNull(),
+      // The recruiter's latest choice, before the removal or since (`setHidden`): hidden, so an accepted appeal puts the
+      // job back hidden, never shown.
+      hiddenBefore: boolean('hidden_before').notNull(),
+      appealedBy: uuid('appealed_by'),
+      appealedAt: timestamp('appealed_at', { withTimezone: true }),
+      explanation: text(),
+      outcome: text({ enum: APPEAL_OUTCOMES }),
+      outcomeReason: text('outcome_reason'),
+      outcomeBy: uuid('outcome_by'),
+      outcomeAt: timestamp('outcome_at', { withTimezone: true }),
+    },
+    (t) => [
+      // Must list exactly APPEALABLE_DECISIONS and APPEAL_OUTCOMES.
+      check('listing_decision_check', sql`${t.decision} in ('fix_asked', 'removed')`),
+      check('listing_decision_outcome_check', sql`${t.outcome} in ('accepted', 'kept')`),
+      check(
+        'listing_decision_appeal_check',
+        sql`num_nulls(${t.appealedBy}, ${t.appealedAt}, ${t.explanation}) in (0, 3)`,
+      ),
+      check(
+        'listing_decision_outcome_whole_check',
+        sql`num_nulls(${t.outcome}, ${t.outcomeReason}, ${t.outcomeBy}, ${t.outcomeAt}) in (0, 4) and (${t.outcome} is null or ${t.appealedAt} is not null)`,
+      ),
+      foreignKey({
+        name: 'listing_decision_job_fk',
+        columns: [t.workspaceId, t.jobId],
+        foreignColumns: [job.workspaceId, job.id],
+      }).onDelete('cascade'),
+      index('listing_decision_job_idx').on(t.workspaceId, t.jobId, t.decidedAt),
+      tenantPolicy('listing_decision_tenant_isolation', t.workspaceId),
+      restrictive('listing_decision_job_scope', sql`exists (select 1 from ${job} where ${job.id} = ${t.jobId})`),
     ],
   )
   .enableRLS();

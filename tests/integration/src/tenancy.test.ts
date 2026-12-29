@@ -579,6 +579,11 @@ async function seed(
     await jobs.approveRubric(ctx, rubric.id, 'Synthetic: approved for the test.');
     // Published, so the candidate site's read model (jobs.public_job, AIV-P3-002) has a row to leak.
     await jobs.publishJob(ctx, job.id, { publicDescriptor: 'A synthetic employer' });
+    // An operator's decision on that listing (jobs.listing_decision, AIV-P5-062), so the leak check has a row to miss.
+    await ctx.tx.execute(
+      sql`insert into jobs.listing_decision (id, workspace_id, job_id, decision, reason, decided_by, decided_at, hidden_before)
+        values (gen_random_uuid(), ${workspaceId}, ${job.id}, 'removed', 'Synthetic', gen_random_uuid(), now(), false)`,
+    );
     await workspaces.grantJobAccess(ctx, { userId: LINA, jobId: job.id });
     const [grant] = await workspaces.listJobGrants(ctx);
     // An open invitation (workspaces.invitation, AIV-P1-003).

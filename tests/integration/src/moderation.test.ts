@@ -12,15 +12,21 @@ import {
   offeredToSearch,
   type Competency,
   type JobsContract,
+  type ListingAppeals,
   type ListingFlag,
   type ListingModeration,
   type PublicJobsContract,
 } from '@credalent/jobs';
-import { createJobs, createListingModeration, createPublicJobs } from '@credalent/jobs/composition';
+import {
+  createJobs,
+  createListingAppeals,
+  createListingModeration,
+  createPublicJobs,
+} from '@credalent/jobs/composition';
 import type { WorkspaceContext, WorkspacesContract } from '@credalent/workspaces';
-import { createWorkspaces } from '@credalent/workspaces/composition';
+import { clientsAsSystem, createWorkspaces } from '@credalent/workspaces/composition';
 import { sql } from 'drizzle-orm';
-import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
+import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 
 // AIV-P5-026 (#530) against real PostgreSQL: the moderation queue over published listings, read per workspace as the
 // app role, and the operator's decisions through the jobs contract with both audit entries in the same transaction.
@@ -30,7 +36,9 @@ const rolesSql = readFileSync(createRequire(import.meta.url).resolve('@credalent
 const dbCli = join(import.meta.dirname, '..', '..', '..', 'packages', 'db', 'src', 'cli.ts');
 const SAM = '0190d4a2-0000-7000-8000-0000000005c1'; // admin of Sample Logistics LLC
 const PIA = '0190d4a2-0000-7000-8000-00000000a001'; // the operator
+const THEO = '0190d4a2-0000-7000-8000-00000000a002'; // the other operator
 const NOW = new Date('2026-12-11T09:00:00.000Z');
+let now = NOW;
 
 let container: StartedPostgreSqlContainer;
 let admin: Db;
@@ -40,6 +48,7 @@ let workspaces: WorkspacesContract;
 let jobs: JobsContract;
 let publicJobs: PublicJobsContract;
 let moderation: ListingModeration;
+let appeals: ListingAppeals;
 let sample: string;
 const ids: Record<'warehouse' | 'fee' | 'payments', string> = { warehouse: '', fee: '', payments: '' };
 
@@ -91,11 +100,12 @@ beforeAll(async () => {
     env: { ...process.env, DATABASE_MIGRATOR_URL: urlFor('aivera_migrator') },
   });
   app = createDb(urlFor('aivera_app'), { max: 2 });
-  audit = createAudit(app, () => NOW);
+  audit = createAudit(app, () => now);
   workspaces = createWorkspaces(app, audit);
-  jobs = createJobs(workspaces, audit, () => NOW);
+  jobs = createJobs(workspaces, audit, () => now);
   publicJobs = createPublicJobs(app);
-  moderation = createListingModeration(app, audit, () => NOW);
+  moderation = createListingModeration(app, audit, () => now, clientsAsSystem);
+  appeals = createListingAppeals(workspaces, audit, () => now);
   sample = (
     await workspaces.createWorkspace({
       name: 'Sample Logistics LLC',
@@ -290,5 +300,208 @@ describe('Feature: Moderation queue', () => {
       workspaceId: sample,
     });
     expect(await queue()).toEqual([]);
+  });
+});
+
+const DAY = 86_400_000;
+const AGE = 'Age limit of 30.';
+const EXPLAINED = 'The age limit was removed on 20 Nov';
+const inDays = (days: number) => (now = new Date(NOW.getTime() + days * DAY));
+const rowOf = async (jobId: string) =>
+  (
+    await admin.execute<{ open: boolean; listed: boolean; moderation: string | null; appealed_at: string | null }>(
+      sql`select open, listed, moderation, appealed_at from jobs.public_job where job_id = ${jobId}`,
+    )
+  )[0];
+const edit = (jobId: string, title: string, description: string) =>
+  as((ctx) => jobs.updateJobDetails(ctx, jobId, { title, description, location: null }));
+
+/** Pia's decision on the listing as it is flagged; the id the owner's email links to. */
+async function decide(jobId: string, decision: 'removed' | 'fix_asked' = 'removed') {
+  const shown = (await moderation.listFlagged(sample)).find((l) => l.jobId === jobId)?.flags ?? [];
+  let id = '';
+  await moderation.decideListing(
+    { ...on(jobId, shown), decision, message: 'Please fix it.', reason: 'States an age limit of 30' },
+    async (_tx, decisionId) => void (id = decisionId),
+  );
+  return id;
+}
+const appeal = (jobId: string, decisionId: string) =>
+  as((ctx) => appeals.appeal(ctx, { jobId, decisionId, explanation: EXPLAINED }));
+const waiting = async (decisionId: string) =>
+  (await moderation.listAppeals(sample)).find((a) => a.decisionId === decisionId);
+async function answer(
+  jobId: string,
+  decisionId: string,
+  outcome: 'accepted' | 'kept',
+  o: { operatorId?: string; onlyOperator?: boolean; shown?: ListingFlag[] } = {},
+) {
+  const told = vi.fn(async (_tx: unknown, _now: { published: boolean }) => {});
+  await moderation.decideAppeal(
+    {
+      operatorId: THEO,
+      onlyOperator: false,
+      shown: (await waiting(decisionId))?.flags ?? [],
+      ...o,
+      workspaceId: sample,
+      jobId,
+      decisionId,
+      outcome,
+      reason: 'Age limit removed',
+    },
+    told,
+  );
+  return told.mock.calls[0]?.[1];
+}
+
+// AIV-P5-062 (#1372): the owner's appeal. Each scenario publishes and removes its own listing.
+describe('Feature: Appeal a moderation decision', () => {
+  afterEach(() => {
+    now = NOW;
+  });
+
+  // SAFETY: mutation check: appeal() put the listing back at once -> this test failed
+  it('Scenario: The owner appeals: it waits in the queue and the bell, and the listing stays removed', async () => {
+    const jobId = await published('Night Supervisor', AGE);
+    const decisionId = await decide(jobId);
+    await edit(jobId, 'Night Supervisor', 'Runs the night shift.');
+    inDays(2);
+    await appeal(jobId, decisionId);
+    expect(await waiting(decisionId)).toMatchObject({
+      title: 'Night Supervisor',
+      decision: 'removed',
+      reason: 'States an age limit of 30',
+      explanation: EXPLAINED,
+      decidedBy: PIA,
+      appealedBy: SAM,
+      flags: [],
+    });
+    expect(await moderation.flaggedEverywhere()).toContainEqual({ workspaceId: sample, postedAt: now });
+    expect(await isPublished(jobId)).toBe(false);
+    expect(await rowOf(jobId)).toMatchObject({ open: false, moderation: 'removed' });
+    const entry = (await audit.listFor(sample, { type: 'job', id: jobId })).at(-1);
+    expect(entry).toMatchObject({ action: 'moderation.appealed', actor: { type: 'user', id: SAM } });
+    expect((await platformEntries(jobId)).at(-1)).toMatchObject({ action: 'moderation.appealed', actor_id: SAM });
+    // The owner's words stay in their own row, never in the append-only logs.
+    expect(JSON.stringify([entry, await platformEntries(jobId)])).not.toContain(EXPLAINED);
+
+    // SAFETY: mutation check: decideAppeal ignored who made the first decision -> this test failed
+    await expect(answer(jobId, decisionId, 'accepted', { operatorId: PIA })).rejects.toThrow('Another operator');
+
+    // Scenario: A person decides the appeal and the owner is told.
+    inDays(3);
+    expect(await answer(jobId, decisionId, 'accepted')).toEqual({ published: true });
+    expect((await publicJob(jobId))?.open).toBe(true);
+    expect(await rowOf(jobId)).toMatchObject({ open: true, listed: true, moderation: 'no_problem', appealed_at: null });
+    expect(await waiting(decisionId)).toBeUndefined();
+    expect((await audit.listFor(sample, { type: 'job', id: jobId })).at(-1)).toMatchObject({
+      action: 'moderation.appeal_decided',
+      actor: { type: 'operator', id: THEO },
+      note: 'Age limit removed',
+      after: { decision: 'accepted', published: true },
+    });
+    expect((await platformEntries(jobId)).at(-1)).toMatchObject({
+      action: 'moderation.appeal_decided',
+      actor_id: THEO,
+      note: 'Age limit removed',
+    });
+    expect(await as((ctx) => appeals.get(ctx, jobId, decisionId))).toMatchObject({
+      outcome: 'accepted',
+      outcomeReason: 'Age limit removed',
+    });
+    await expect(answer(jobId, decisionId, 'kept')).rejects.toThrow(JobError);
+  });
+
+  // SAFETY: mutation check: removed assertAppealable from appeal() -> this test failed
+  it('Scenario Outline: a second appeal and one 31 days later are refused and not recorded', async () => {
+    const jobId = await published('Yard Supervisor', AGE);
+    const decisionId = await decide(jobId);
+    inDays(31);
+    await expect(appeal(jobId, decisionId)).rejects.toThrow('The time to appeal this decision has passed.');
+    expect(await waiting(decisionId)).toBeUndefined();
+    inDays(30);
+    await appeal(jobId, decisionId);
+    await expect(appeal(jobId, decisionId)).rejects.toThrow('This decision has already been appealed.');
+    // Kept: nothing changes, and the only operator decides their own.
+    expect(await answer(jobId, decisionId, 'kept', { operatorId: PIA, onlyOperator: true })).toEqual({
+      published: false,
+    });
+    expect(await rowOf(jobId)).toMatchObject({ open: false, moderation: 'removed', appealed_at: null });
+  });
+
+  it('a fix the owner appealed: "No problem" leaves it published and out of the queue', async () => {
+    const jobId = await published('Dock Supervisor', AGE);
+    const decisionId = await decide(jobId, 'fix_asked');
+    await appeal(jobId, decisionId);
+    expect(await answer(jobId, decisionId, 'accepted')).toEqual({ published: true });
+    expect(await rowOf(jobId)).toMatchObject({ open: true, moderation: 'no_problem' });
+    await as((ctx) => jobs.unpublishJob(ctx, jobId));
+  });
+
+  it('a stale page: a job edited since the card was shown is not put back unseen', async () => {
+    const jobId = await published('Gate Supervisor', AGE);
+    const decisionId = await decide(jobId);
+    await appeal(jobId, decisionId);
+    const shown = (await waiting(decisionId))?.flags ?? [];
+    await edit(jobId, 'Gate Supervisor', 'Applicants pay a AED 200 processing fee.');
+    await expect(answer(jobId, decisionId, 'accepted', { shown })).rejects.toThrow(JobError);
+    expect(await isPublished(jobId)).toBe(false);
+  });
+
+  it('a job the recruiter had hidden comes back hidden, and one they published and took down since stays down', async () => {
+    const hidden = await published('Fleet Supervisor', AGE);
+    await as((ctx) => jobs.hideJob(ctx, hidden));
+    const first = await decide(hidden);
+    await appeal(hidden, first);
+    await answer(hidden, first, 'accepted');
+    expect(await rowOf(hidden)).toMatchObject({ open: true, listed: false });
+
+    const theirs = await published('Route Supervisor', AGE);
+    const second = await decide(theirs);
+    inDays(1);
+    await as((ctx) => jobs.publishJob(ctx, theirs, { publicDescriptor: 'A logistics company in Jebel Ali' }));
+    await as((ctx) => jobs.unpublishJob(ctx, theirs));
+    await appeal(theirs, second);
+    expect(await answer(theirs, second, 'accepted')).toEqual({ published: false });
+  });
+
+  // SAFETY: mutation check: setHidden left hidden_before alone -> this test failed (the job came back listed)
+  it("the recruiter's Hide after the removal is what an accepted appeal keeps", async () => {
+    const jobId = await published('Depot Supervisor', AGE);
+    const decisionId = await decide(jobId);
+    // Past its closing day, Show lists nothing, so no publish records the choice.
+    await admin.execute(sql`update jobs.job set applications_close_on = '2026-12-01' where id = ${jobId}`);
+    await as((ctx) => jobs.showJob(ctx, jobId));
+    await as((ctx) => jobs.hideJob(ctx, jobId));
+    await admin.execute(sql`update jobs.job set applications_close_on = null where id = ${jobId}`);
+    await appeal(jobId, decisionId);
+    await answer(jobId, decisionId, 'accepted');
+    expect(await rowOf(jobId)).toMatchObject({ open: true, listed: false });
+  });
+
+  // SAFETY: mutation check: putBack passed no client name to autoList -> this test failed (the listing named the client)
+  it("a client's job whose text now names the client is not put back (AGENTS.md 1.9)", async () => {
+    const jobId = await published('Port Supervisor', AGE);
+    await edit(jobId, 'Port Supervisor, photo required', AGE);
+    const client = '0190d4a2-0000-7000-8000-0000000005c9';
+    await admin.execute(sql`insert into workspaces.client (id, workspace_id, name, created_at)
+      values (${client}, ${sample}, 'Falcon Pay', ${NOW.toISOString()})`);
+    const decisionId = await decide(jobId);
+    await admin.execute(sql`update jobs.job set client_id = ${client} where id = ${jobId}`);
+    await edit(jobId, 'Port Supervisor at Falcon Pay', 'Runs the port.');
+    await appeal(jobId, decisionId);
+    expect(await answer(jobId, decisionId, 'accepted')).toEqual({ published: false });
+    expect(await isPublished(jobId)).toBe(false);
+  });
+
+  it('a decision of another job, and a member who may not publish the job, are refused', async () => {
+    const jobId = await published('Crane Supervisor', AGE);
+    const decisionId = await decide(jobId);
+    await expect(appeal(ids.payments, decisionId)).rejects.toThrow(JobError);
+    // SAFETY: mutation check: removed authorize from decisionOf -> this test failed
+    await expect(
+      as((ctx) => appeals.appeal({ ...ctx, role: 'interviewer' }, { jobId, decisionId, explanation: EXPLAINED })),
+    ).rejects.toThrow('Forbidden');
+    expect(await waiting(decisionId)).toBeUndefined();
   });
 });
