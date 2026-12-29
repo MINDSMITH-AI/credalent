@@ -263,6 +263,14 @@ describe('the job types list', () => {
     const cell = row.children[headers.findIndex((h) => h?.includes('Family'))] as HTMLElement;
     expect(cell.className).toContain('whitespace-nowrap');
   });
+
+  it('cuts a long key with the whole key in its tooltip, so the row menu stays in the panel', () => {
+    show(<JobTypes view={viewModel()} />);
+    const [first] = model.jobTypeEntries;
+    const key = screen.getByText(first?.key ?? '');
+    expect(key.className).toContain('truncate');
+    expect(key.title).toBe(first?.key);
+  });
 });
 
 describe('industry kits', () => {

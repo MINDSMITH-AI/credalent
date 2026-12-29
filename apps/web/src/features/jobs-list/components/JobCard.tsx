@@ -88,7 +88,7 @@ export function JobCard({ row, canImport }: { row: JobRow; canImport: boolean })
         ))}
       </ul>
       <div className="flex flex-col gap-2">
-        <dl className="grid grid-cols-3 gap-2">
+        <dl className="grid grid-cols-[1fr_1fr_auto] gap-2">
           {FIGURES.map((figure, i) => (
             <div
               key={figure}

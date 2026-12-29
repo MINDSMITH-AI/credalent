@@ -465,7 +465,8 @@ export function DataTable<Row>({
       {footer && (
         <div
           className={cx(
-            'flex min-h-13 flex-wrap items-center justify-between gap-2 px-6 py-1 text-meta text-text-2',
+            // shrink-0: in a `fill` table a footer of two lines would shrink to its min height and cut the pager.
+            'flex min-h-13 shrink-0 flex-wrap items-center justify-between gap-2 px-6 py-1 text-meta text-text-2',
             // The cards keep the line under their last one.
             !stacked && 'border-t border-border',
           )}
