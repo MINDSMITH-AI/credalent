@@ -34,7 +34,7 @@ import {
 } from '../domain/invoice.ts';
 import { gulfDay } from '../domain/sales.ts';
 import { SubscriptionError } from '../domain/subscriptionError.ts';
-import { isIsoDay, latestOf, type VatTreatmentKind } from '../domain/vat.ts';
+import { isIsoDay, latestOf, treatmentOn, type VatTreatmentKind } from '../domain/vat.ts';
 import { addDays, checkReason, vatOn } from '../domain/workspaceSubscription.ts';
 import { renewalInvoice, type WorkspaceSubscriptionStore } from './subscriptions.ts';
 import type { UsageStore } from './usage.ts';
@@ -56,12 +56,12 @@ export type InvoiceRow = Totals & {
   /** How much of an invoice its credit notes took back. */
   credited: 'none' | 'part' | 'whole';
   creditedMinor: number;
+  /** The treatment of the VAT version it was made or issued under, which never changes; the rate is 0 for reverse charge. */
+  vatTreatment: VatTreatmentKind;
 };
 /** Everything an invoice prints and its page shows. */
 export type InvoiceDocument = InvoiceRow & {
   termsDays: InvoiceTerms;
-  /** The treatment of the VAT version it was made or issued under, which never changes; the rate is 0 for reverse charge. */
-  vatTreatment: VatTreatmentKind;
   vatRateBp: number;
   lines: StoredLine[];
   /** How many of each line, by its id, credit notes took back. */
@@ -325,6 +325,7 @@ export function invoiceUseCases({ inWorkspace, render, queueEmail, cancelEmail, 
     // Nothing is left to pay on an invoice taken back in full, so it is never late.
     overdueDays: takenBack(stored) ? 0 : daysOverdue(stored, today()),
     creditedMinor: creditedTotal(stored),
+    vatTreatment: stored.vatTreatment,
     credited: stored.notes.length === 0 ? 'none' : takenBack(stored) ? 'whole' : 'part',
   });
 
@@ -694,8 +695,13 @@ export function invoiceUseCases({ inWorkspace, render, queueEmail, cancelEmail, 
         const stored = await store.find(id);
         if (!stored) return null;
         // SAFETY: a file titled "Tax invoice", with our bank details, leaves here only with its legal wording (#1363).
-        if (stored.status === 'draft' && stored.vatTreatment === 'reverse_charge')
-          throw new InvoiceError('reverse_charge_wording');
+        // The customer may have moved to such a country since the draft was made.
+        if (stored.status === 'draft') {
+          const { subscriptions } = store;
+          const rule = treatmentOn(await subscriptions.vatRules(), await subscriptions.country(), today());
+          if ([stored.vatTreatment, rule?.treatment].includes('reverse_charge'))
+            throw new InvoiceError('reverse_charge_wording');
+        }
         const bytes = (await store.pdf(id)) ?? (await render(await documentOf(store, stored)));
         return { bytes, number: stored.number };
       }),

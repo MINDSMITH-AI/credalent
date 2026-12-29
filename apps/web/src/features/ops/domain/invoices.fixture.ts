@@ -22,6 +22,7 @@ export const rowFixture = (change: Partial<InvoiceListRow>): InvoiceListRow => (
   overdueDays: 0,
   credited: 'none',
   creditedMinor: 0,
+  vatTreatment: 'standard',
   ...change,
 });
 
@@ -30,7 +31,6 @@ export const documentFixture = (change: Partial<InvoiceDocument>): InvoiceDocume
   return {
     ...row,
     termsDays: 30,
-    vatTreatment: 'standard',
     vatRateBp: 500,
     lines: [
       { id: 'l1', kind: 'plan_monthly', name: 'Team', included: null, quantity: 1, unitMinor: 145_000 },

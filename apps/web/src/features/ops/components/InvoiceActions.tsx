@@ -110,7 +110,7 @@ export function InvoiceActions({
             onConfirm={view.onSend}
           >
             <p className="mt-4">{number ? t('send.bodyKept', { number }) : t('send.bodyNumber')}</p>
-            {emailOff}
+            {!paper.placeholder && emailOff}
             {dirty && <p className="mt-4 font-bold">{t('send.saveFirst')}</p>}
             {!seller && <p className="mt-4 font-bold">{t('page.noSettings')}</p>}
             {invoice.lines.length === 0 && <p className="mt-4 font-bold">{t('refusals.no_lines')}</p>}

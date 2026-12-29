@@ -771,6 +771,9 @@ describe('A customer outside the UAE (AIV-P5-074)', () => {
     emails = [];
     const open = await draft(workspaceId);
     await inCountry(workspaceId, 'sg');
+    // SAFETY: mutation check: today's treatment left out of pdf() -> this test failed (the draft was drawn at 5%)
+    expect(await code(invoices.pdf({ workspaceId, id: open }))).toBe('reverse_charge_wording');
+    expect(await invoices.pdf({ workspaceId, id: issued })).not.toBeNull();
     expect(await send(workspaceId, open)).toBe('rate_changed');
     expect(await get(workspaceId, open)).toMatchObject({ vatTreatment: 'reverse_charge', totalMinor: 100_000 });
     expect(await code(send(workspaceId, open))).toBe('reverse_charge_wording');
