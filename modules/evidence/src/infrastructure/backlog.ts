@@ -54,21 +54,17 @@ export async function backlogCounts(tx: Tx, workspaceId: string, w: BacklogWindo
     checksWaiting += row?.n ?? 0;
   }
 
-  // Document and link reads that ended, of the sources added in the window. A link "not reachable" is an answer.
-  // shortcut: a repository read has no failed state, so a broken one shows only as waiting.
-  const reads = { done: 0, failed: 0 };
-  for (const table of [documentRead, linkRead]) {
-    const [row] = await tx
-      .select({
-        done: sql<number>`count(*) filter (where ${table.status} not in ('pending', 'failed'))::int`,
-        failed: sql<number>`count(*) filter (where ${table.status} = 'failed')::int`,
-      })
-      .from(table)
-      .innerJoin(source, and(eq(source.workspaceId, table.workspaceId), eq(source.id, table.sourceId)))
-      .where(and(eq(table.workspaceId, workspaceId), gte(source.createdAt, w.since)));
-    reads.done += row?.done ?? 0;
-    reads.failed += row?.failed ?? 0;
-  }
+  // Document reads that ended, of the sources added in the window.
+  // shortcut: a repository read has no failed state and a link read never ends 'failed' (an outbound fault reads as
+  // 'not_reachable', an answer), so neither broken shows here. Give them one when that goes unnoticed.
+  const [reads] = await tx
+    .select({
+      done: sql<number>`count(*) filter (where ${documentRead.status} not in ('pending', 'failed'))::int`,
+      failed: sql<number>`count(*) filter (where ${documentRead.status} = 'failed')::int`,
+    })
+    .from(documentRead)
+    .innerJoin(source, and(eq(source.workspaceId, documentRead.workspaceId), eq(source.id, documentRead.sourceId)))
+    .where(and(eq(documentRead.workspaceId, workspaceId), gte(source.createdAt, w.since)));
 
   // Sources whose read ended with something to show in the last few minutes: the observed rate behind the estimate.
   const finished = async (kind: 'cv' | 'check') => {
@@ -108,6 +104,7 @@ export async function backlogCounts(tx: Tx, workspaceId: string, w: BacklogWindo
     );
 
   // A request's next reminder is a scheduled message, so it is worked out from the request, as the worker does.
+  // shortcut: counted even where outbound email is off, so none of them goes there.
   const due = sql`${request.sentAt} + (${request.followUpsSent} + 1) * ${request.followUpAfterDays} * interval '1 day'`;
   const [reminders] = await tx
     .select({ n })
@@ -132,7 +129,7 @@ export async function backlogCounts(tx: Tx, workspaceId: string, w: BacklogWindo
       recent: await finished('cv'),
     },
     checks: {
-      reads,
+      reads: { done: reads?.done ?? 0, failed: reads?.failed ?? 0 },
       waiting: checksWaiting,
       done: mapped?.n ?? 0,
       failed: unmapped?.n ?? 0,

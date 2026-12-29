@@ -55,7 +55,9 @@ export function workState({ done, failed }: Attempts, reason: 'cvs' | 'checks'):
   return failed / total > FAILED_LIMIT ? { kind: 'degraded', reason } : { kind: 'operational' };
 }
 
-/** Of two signals for one service, the worse; one with too little to say never hides the other. */
+/** Of two signals for one service, the worse; one with too little to say never outranks the other. */
+// shortcut: so a small sample that all failed (under MIN_SAMPLE) sits behind a healthy second signal. Pool the two when
+// an operator is misled by it.
 function worse(a: ServiceState, b: ServiceState): ServiceState {
   const order = ['down', 'degraded', 'operational', 'unavailable'];
   return order.indexOf(b.kind) < order.indexOf(a.kind) ? b : a;

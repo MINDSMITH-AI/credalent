@@ -996,7 +996,7 @@ export interface EvidenceContract {
 export type BacklogWindow = { now: Date; since: Date; recentSince: Date; dayStart: Date; dayEnd: Date };
 /** Work waiting, finished and failed since `since`, and finished since `recentSince`. Counts only. */
 export type WorkCounts = { waiting: number; done: number; failed: number; recent: number };
-/** `deferred`: CVs waiting for the next day's AI budget. `reads`: finished document and link reads since `since`. */
+/** `deferred`: CVs waiting for the next day's AI budget. `reads`: finished document reads since `since`. */
 export type BacklogCounts = {
   cvs: WorkCounts & { deferred: number };
   checks: WorkCounts & { reads: { done: number; failed: number } };
