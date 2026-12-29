@@ -6,11 +6,12 @@ import type { AuditContract } from '@credalent/audit';
 import { createAudit } from '@credalent/audit/composition';
 import { createCandidateAccounts } from '@credalent/candidate-accounts/composition';
 import { PersonErasureRequestedV1 } from '@credalent/candidates';
-import { createDeletionQueue, createErasureHandlers } from '@credalent/candidates/composition';
+import { createDeletionQueue, createErasureHandlers, recordDeletionRequest } from '@credalent/candidates/composition';
 import { createConsumer, type Delivery, type Handler } from '@credalent/db/consumer';
-import { createDb, migrateModules, MODULES, type Db } from '@credalent/db';
+import { createDb, migrateModules, MODULES, withWorkspace, type Db } from '@credalent/db';
 import type { Envelope } from '@credalent/db/outbox';
 import { seedDemo } from '@credalent/seed';
+import { createHeldMessages } from '@credalent/workspaces/composition';
 import { sql } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { erasureParticipants } from '../../../apps/backend/worker/src/erasure.ts';
@@ -120,7 +121,8 @@ async function deliver(row: Awaited<ReturnType<typeof erasureEvents>>[number]) {
     audit,
     now: () => NOW,
   }) as Handler<unknown>[];
-  await createConsumer({ db: app, queue: 'pack-summary', handlers, now: () => NOW }).handle(delivery);
+  const pause = createHeldMessages(app, () => NOW);
+  await createConsumer({ db: app, queue: 'pack-summary', handlers, now: () => NOW, pause }).handle(delivery);
   return settled;
 }
 
@@ -378,5 +380,37 @@ describe('Delete my account and data: the hard cases (AIV-P3-014)', () => {
     expect([SARA, DANIEL]).not.toContain(daniels[0]?.id);
     expect([SARA, DANIEL]).not.toContain(saras[0]?.id);
     expect(daniels[0]?.id).not.toBe(saras[0]?.id);
+  });
+});
+
+describe('An operator approves a request asked by signed link (AIV-P5-086)', () => {
+  it('Scenario: A suspended workspace: the real erasure runs to Done, and another person is unchanged', async () => {
+    const PIA = '0190d4a2-0000-7000-8000-00000000a001';
+    const omar = await personIn(demo, 'Omar Al Suwaidi', 'omar.deletion@example.com');
+    const maria = await personIn(demo, 'Maria Santos', 'maria.kept@example.com');
+    const holding = () => rowsHolding(demo, 'maria.kept@example.com');
+    const before = await holding();
+    await withWorkspace(app, demo, (tx) => recordDeletionRequest(tx, demo, omar, audit, NOW));
+    const [{ id: requestId } = { id: '' }] = await admin.execute<{ id: string }>(
+      sql`select id from candidates.deletion_request where candidate_id = ${omar}`,
+    );
+    const queue = createDeletionQueue(app, audit, () => NOW);
+    const status = async () => (await queue.listDeletionRequests(demo)).find((r) => r.requestId === requestId)?.status;
+    await admin.execute(sql`update workspaces.workspace set status = 'suspended' where id = ${demo}`);
+    try {
+      expect(await queue.approveDeletionRequest({ operatorId: PIA, workspaceId: demo, requestId })).toBe('approved');
+      expect(await status()).toBe('in_progress');
+      const event = (await erasureEvents()).find((e) => e.payload.requestId === requestId);
+      if (!event) throw new Error('no event');
+      expect(await deliver(event)).toEqual(['complete']);
+      expect(await admin.execute(sql`select 1 from workspaces.held_message`)).toHaveLength(0);
+    } finally {
+      await admin.execute(sql`update workspaces.workspace set status = 'active' where id = ${demo}`);
+    }
+    expect(await status()).toBe('done');
+    expect(await rowsHolding(demo, 'omar.deletion@example.com')).toEqual([]);
+    expect(await holding()).toEqual(before);
+    expect(before).toContain('candidates.person');
+    expect(maria).toBeTruthy();
   });
 });

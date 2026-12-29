@@ -18,6 +18,7 @@ import {
   DataTable,
   Dialog,
   DialogFooter,
+  onePress,
   RowActions,
   type DataTableColumn,
 } from '@credalent/ui';
@@ -125,7 +126,7 @@ export function ConnectedAppsSection({ view }: { view: ConnectedAppsView }) {
             <Button type="button" disabled={view.pending} onClick={view.onCancel}>
               {t('cancel')}
             </Button>
-            <Button type="button" variant="primary" disabled={view.pending} onClick={() => void view.onConfirm()}>
+            <Button type="button" variant="primary" disabled={view.pending} {...onePress(() => void view.onConfirm())}>
               {t('disconnect')}
             </Button>
           </DialogFooter>

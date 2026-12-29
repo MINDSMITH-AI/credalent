@@ -66,7 +66,7 @@ export type CandidateStore = {
   restoreOnArrival(workspaceId: string, personId: string): Promise<boolean>;
   /** Deletes every merge, person and identifier in the workspace; false, with nothing deleted, if any person is not synthetic. */
   deleteSyntheticPeople(workspaceId: string): Promise<boolean>;
-  /** Records the candidate's deletion request (AIV-P2-090); false when one is already recorded. */
+  /** Records the candidate's deletion request (AIV-P2-090); false when one is already recorded and not closed. */
   recordDeletionRequest(row: {
     id: string;
     workspaceId: string;
