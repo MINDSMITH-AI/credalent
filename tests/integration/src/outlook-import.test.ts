@@ -508,6 +508,7 @@ describe('what stops a read', () => {
 const linksSeenFrom = (workspaceId: string) =>
   withWorkspace(app, workspaceId, (tx) => tx.execute(sql`select job_id from intake.outlook_links`));
 
+// SAFETY: mutation check: disabled row-level security in migration 0029 -> this test failed
 describe('isolation', () => {
   it('row-level security is forced, and another workspace reads no link', async () => {
     const [flags] = await rows<{ forced: boolean }>(sql`
