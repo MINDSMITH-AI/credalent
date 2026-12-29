@@ -31,7 +31,6 @@ describe('master data', () => {
       skills: 0,
       'industry-packs': 8,
       kitCompetencies: model.packs.reduce((n, p) => n + p.competencies.length, 0),
-      regions: 3,
       evaluations: 5,
     });
   });

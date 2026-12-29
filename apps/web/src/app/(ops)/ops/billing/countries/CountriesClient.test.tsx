@@ -123,6 +123,16 @@ it('lists each country with its treatment and status, and who changed what and w
   await clean();
 });
 
+const master = () =>
+  within(screen.getByRole('navigation', { name: 'Breadcrumb' })).getByRole('link', { name: 'Master data' });
+// AIV-P1-770: Master data opens this page.
+it('starts its breadcrumb at Master data, on the list and on a step', async () => {
+  render(ui());
+  expect(master().getAttribute('href')).toBe('/ops/master-data');
+  await user.click(button('Add a country'));
+  expect(master().getAttribute('href')).toBe('/ops/master-data');
+});
+
 it('with no country, says so and offers the first', async () => {
   render(ui({ rows: [], history: [] }));
   expect(screen.getByRole('heading', { name: 'No countries yet' })).toBeTruthy();

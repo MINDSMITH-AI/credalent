@@ -4,6 +4,7 @@ import { useTranslations } from '@credalent/i18n/react';
 import { CheckIcon, DataTable, FormFooter, PageHeader, Kpi, type DataTableColumn } from '@credalent/ui';
 import type { ReactNode } from 'react';
 import { featureTiles, type Feature } from '../domain/featureMaster.ts';
+import { MasterDataBreadcrumb } from './MasterDataFrame.tsx';
 import { featureCell, type FeatureCell, type Plan } from '../domain/plans.ts';
 
 type FeatureMasterRow = Feature & { edit: ReactNode };
@@ -125,8 +126,8 @@ const featureColumns = (
  *   are not a plan column.
  * - The Workspaces count is the workspaces with a running subscription that gives the feature: its plan, an add-on it
  *   bought or a live agreed override (AIV-P5-044). Workspaces with no subscription are not counted.
- * - No breadcrumb and no "How a feature reaches the app" card (owner, 27 Dec 2026, AIV-P1-764): the side menu opens
- *   this page, and the card only explained it. The tile labels are sentence case, as every tile.
+ * - The breadcrumb starts at Master data, which links this page (owner, 29 Dec 2026, AIV-P1-770), and no "How a feature
+ *   reaches the app" card, which only explained it (owner, 27 Dec 2026, AIV-P1-764). The tile labels are sentence case, as every tile.
  * - No "See the impact" button in the Actions column: the AFeature artboard (/ops/billing/features/[key]) is AIV-P5-044
  *   (#1358), which builds it and adds the button.
  * - The Edit icon button is the shared 40 px target (AGENTS.md 4), not the artboard's 34 px.
@@ -158,11 +159,17 @@ export function FeatureMaster({
 }) {
   const t = useTranslations('ops.features');
   const tc = useTranslations('tableCards');
+  const tm = useTranslations('ops.catalogue');
   const tiles = featureTiles(rows);
   const basis = { basis: 'observed', basisLabel: t('basis'), notAvailableLabel: t('notAvailable') } as const;
   return (
     <>
-      <PageHeader title={t('title')} />
+      <PageHeader
+        breadcrumb={
+          <MasterDataBreadcrumb trail={[{ href: '/ops/master-data', label: tm('title') }]} current={t('title')} />
+        }
+        title={t('title')}
+      />
       <div className="flex flex-col gap-4">
         <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
           <Kpi

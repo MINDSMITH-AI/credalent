@@ -33,8 +33,7 @@ import { EntryStatusBadge } from './CatalogueEditor.tsx';
  * - Lists without a list filter (all but Skills) show search and status only.
  */
 
-export type MasterListKind =
-  'job-types' | 'competencies' | 'families' | 'industry-packs' | 'skills' | 'regions' | 'kit';
+export type MasterListKind = 'job-types' | 'competencies' | 'families' | 'industry-packs' | 'skills' | 'kit';
 
 export const keyText = (value: string) => <span className="font-mono text-meta text-text-2">{value}</span>;
 export const strong = (value: ReactNode) => <span className="text-body font-bold text-text">{value}</span>;

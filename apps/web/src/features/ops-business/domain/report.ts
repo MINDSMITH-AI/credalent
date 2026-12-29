@@ -87,7 +87,7 @@ const ROWS: [RowId, Unit, 'higher' | 'lower'][] = [
 ];
 const OWNER_ROWS: readonly RowId[] = ['profit', 'bank'];
 
-export function reportView(book: Book, params: unknown = {}, real = false) {
+export function reportView(book: Book, params: unknown = {}) {
   const current = monthOf(book.today);
   const first = firstMonth(book);
   const asked = paramsSchema.parse(params).month;
@@ -124,7 +124,6 @@ export function reportView(book: Book, params: unknown = {}, real = false) {
     month,
     previousMonth,
     current: month === current,
-    real,
     rows,
     hasGoals: rows.some((r) => r.goal !== null),
     profitNote:

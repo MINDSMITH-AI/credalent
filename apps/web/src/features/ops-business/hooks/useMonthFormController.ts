@@ -15,7 +15,7 @@ import { saveMonthFigures } from '../services/month.ts';
 const without = (errors: MonthErrors, key: keyof MonthErrors): MonthErrors =>
   Object.fromEntries(Object.entries(errors).filter(([id]) => id !== key));
 
-/** `months` is every stored month, example ones too: the form must never start empty over a stored month. */
+/** `months` is every real month. The seed's invented months are not in it: the form is empty there, and a save replaces it. */
 export function useMonthFormController(months: ShownMonth[], today: string): MonthFormActions {
   const current = monthOf(today);
   const storedOf = (month: string) => months.find((m) => m.month === month);
@@ -41,7 +41,6 @@ export function useMonthFormController(months: ShownMonth[], today: string): Mon
     monthOptions: [...new Set([...monthsTo(addMonths(current, 3), 27), ...months.map((m) => m.month)])]
       .toSorted()
       .toReversed(),
-    example: stored?.example ?? false,
     errors,
     failure,
     preview,

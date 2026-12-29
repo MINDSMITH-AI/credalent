@@ -6,7 +6,8 @@ import { buttonClassName, Hbar } from '@credalent/ui';
 import Link from 'next/link';
 import { TALK_TO, TRIAL_DAYS, type BusinessHomeView } from '../domain/businessHome.ts';
 import { short } from '../domain/sales.ts';
-import { Meta, More, Section, useHref } from './BusinessSection.tsx';
+import { BUSINESS_PAGES } from '../domain/shown.ts';
+import { Meta, More, Section } from './BusinessSection.tsx';
 import { aed, Basis, useMonthName } from './SalesParts.tsx';
 
 export function Talk({ view, canOpen }: { view: BusinessHomeView; canOpen: boolean }) {
@@ -104,11 +105,10 @@ function Line({ label, detail, value }: { label: string; detail?: string | undef
   );
 }
 
-export function Funnel({ view, real }: { view: BusinessHomeView; real: boolean }) {
+export function Funnel({ view }: { view: BusinessHomeView }) {
   const t = useTranslations('ops.business.home.funnel');
   const tb = useTranslations('ops.business');
   const name = useMonthName();
-  const href = useHref(real);
   const format = useFormatter();
   const { visits, signedUp, paying, percent, plusJoined } = view.funnel;
   return (
@@ -130,15 +130,14 @@ export function Funnel({ view, real }: { view: BusinessHomeView; real: boolean }
         })}
         value={null}
       />
-      <More href={href('people')}>{t('more')}</More>
+      <More href={BUSINESS_PAGES.people}>{t('more')}</More>
     </Section>
   );
 }
 
-export function Support({ view, real }: { view: BusinessHomeView; real: boolean }) {
+export function Support({ view }: { view: BusinessHomeView }) {
   const t = useTranslations('ops.business.home.support');
   const name = useMonthName();
-  const href = useHref(real);
   const { open, onTimePercent, costEach } = view.support;
   return (
     <Section title={t('title')}>
@@ -148,7 +147,7 @@ export function Support({ view, real }: { view: BusinessHomeView; real: boolean 
       <Line label={t('open')} value={open === null ? null : String(open)} />
       <Line label={t('onTime')} value={onTimePercent === null ? null : t('percent', { value: onTimePercent })} />
       {view.money && <Line label={t('costEach')} value={costEach === null ? null : aed(costEach)} />}
-      <More href={href('support')}>{t('more')}</More>
+      <More href={BUSINESS_PAGES.support}>{t('more')}</More>
     </Section>
   );
 }

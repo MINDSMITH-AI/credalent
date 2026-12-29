@@ -1,8 +1,7 @@
 import { defaultLocale, defaultTimeZone, getTranslations } from '@credalent/i18n';
 import type { Metadata } from 'next';
-import { BusinessFrame } from '@/features/ops-business/components/BusinessFrame.tsx';
 import { Report } from '@/features/ops-business/components/Report.tsx';
-import { shownBook } from '@/features/ops-business/domain/shown.ts';
+import { onlyReal } from '@/features/ops-business/domain/book.ts';
 import { reportView } from '@/features/ops-business/domain/report.ts';
 import { businessBook, notInPilot, platformOperator } from '@/server/operator';
 
@@ -17,10 +16,6 @@ export default async function ReportPage({ searchParams }: PageProps<'/ops/busin
   await platformOperator('business.view');
   notInPilot();
   const params = await searchParams;
-  const { book, ...frame } = shownBook(await businessBook(), params);
-  return (
-    <BusinessFrame page="report" {...frame}>
-      <Report view={reportView(book, params, frame.real)} />
-    </BusinessFrame>
-  );
+  const book = onlyReal(await businessBook());
+  return <Report view={reportView(book, params)} />;
 }

@@ -37,8 +37,8 @@ const takeFocus = (heading: HTMLElement | null) => heading?.focus();
 /**
  * Countries and VAT at /ops/billing/countries (AIV-P5-074), from the twelve A-Countries* artboards. Deviations from
  * them, each with its reason (also in the PR body):
- * - The list has no breadcrumb and no line under its title, and "Add a country" is in the bottom bar: every console page
- *   the menu opens is so (owner, 27 Dec 2026, AIV-P1-764, AIV-P1-765; DESIGN.md "Bottom bar").
+ * - The breadcrumb starts at Master data, which links this page and has no Regions list beside it (owner, 29 Dec 2026,
+ *   AIV-P1-770). No line under the title, and "Add a country" is in the bottom bar, as on every list page (owner, 27 Dec 2026, AIV-P1-764, AIV-P1-765; DESIGN.md "Bottom bar").
  * - "New rate" and "Retire" are icon row actions with their words as tooltip and name, as in every table (AIV-P1-530).
  * - The version is the master's own number, the one an invoice stores and the audit log shows; the boards count per country.
  * - Dates read "1 February 2027", and a time names its zone (the shared formats); the launch row's reason is the stored one.
@@ -53,6 +53,7 @@ const takeFocus = (heading: HTMLElement | null) => heading?.focus();
  */
 export function Countries(view: CountriesView) {
   const t = useTranslations('ops.countries');
+  const tc = useTranslations('ops.catalogue');
   const { step, choice, done } = view;
   const words = { country: view.name ?? '' };
   const form = `form.${choice.kind}` as const;
@@ -61,24 +62,31 @@ export function Countries(view: CountriesView) {
     <>
       <PageHeader
         breadcrumb={
-          step !== 'list' && (
-            <Breadcrumb
-              label={t('breadcrumb')}
-              items={[
-                <Link
-                  key="1"
-                  href={COUNTRIES_PAGE}
-                  onClick={(event) => {
-                    event.preventDefault();
-                    view.onCancel();
-                  }}
-                >
-                  {t('title')}
-                </Link>,
-                title,
-              ]}
-            />
-          )
+          <Breadcrumb
+            label={t('breadcrumb')}
+            items={[
+              <Link key="0" href="/ops/master-data">
+                {tc('title')}
+              </Link>,
+              ...(step === 'list'
+                ? []
+                : [
+                    <Link
+                      key="1"
+                      href={COUNTRIES_PAGE}
+                      onClick={(event) => {
+                        event.preventDefault();
+                        view.onCancel();
+                      }}
+                    >
+                      {t('title')}
+                    </Link>,
+                  ]),
+              <span key="current" className="font-bold text-text">
+                {title}
+              </span>,
+            ]}
+          />
         }
         title={
           <span key={step} tabIndex={-1} {...((step !== 'list' || done) && { ref: takeFocus })}>

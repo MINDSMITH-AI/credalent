@@ -157,7 +157,6 @@ const routes: Entry[] = [
   at('/ops/master-data/job-types/new', 'operator', '/ops/master-data/job-types/new'),
   at('/ops/master-data/job-types/[id]', 'operator', (i) => `/ops/master-data/job-types/${i.jobTypeId}`),
   at('/ops/master-data/job-types', 'operator', '/ops/master-data/job-types'),
-  at('/ops/master-data/regions', 'operator', '/ops/master-data/regions'),
   at('/ops/master-data/industry-packs', 'operator', '/ops/master-data/industry-packs'),
   at('/ops/master-data/industry-packs/[key]', 'operator', '/ops/master-data/industry-packs/payments_fintech'),
   at('/ops/master-data/industry-packs/new', 'operator', '/ops/master-data/industry-packs/new'),

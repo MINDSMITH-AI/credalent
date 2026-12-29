@@ -39,8 +39,6 @@ const draft = {
       ],
     },
   ],
-  regionEntries: [],
-  hintEntries: [],
   skillEntries: [],
   familyOptions: [{ key: 'ai_llm', label: 'AI and LLM engineering' }],
   changes: [],

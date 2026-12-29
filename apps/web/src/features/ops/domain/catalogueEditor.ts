@@ -21,8 +21,6 @@ import {
   platformCompetencyStatus,
   jobTypeStatus,
   packStatus,
-  hintStatus,
-  regionStatus,
   skillStatus,
   type CatalogueChange,
   type CatalogueEditorView,
@@ -108,19 +106,6 @@ export type PlatformCompetencyRow = Omit<PlatformCompetency, 'state'> & {
 /** A skill as the Skills list and its form show it (AIV-P1-558), with its aliases and its links to competencies. */
 export type SkillRow = Omit<CatalogueSkill, 'state'> & { status: EntryStatus };
 
-/** A region as the Regions list shows it, with how many regional hints rest on it. */
-export type RegionRow = { key: string; label: string; status: EntryStatus; hints: number };
-/** A regional hint as the Regions list shows it: its kit, its region and its place among them. */
-export type HintRow = {
-  packKey: string;
-  packLabel: string;
-  region: string;
-  regionLabel: string;
-  position: number;
-  name: string;
-  status: EntryStatus;
-};
-
 /** The draft's version and revision name it in every save, so a save on another draft or an older copy is stale. */
 export type DraftModel = {
   /**
@@ -135,9 +120,6 @@ export type DraftModel = {
   /** Every job type of the draft in Add a job order, for the job type list (AIV-P2-047). */
   jobTypeEntries: JobTypeRow[];
   packs: PackRow[];
-  /** Every region of the draft, archived ones too (AIV-P1-568: the Regions list changes their state). */
-  regionEntries: RegionRow[];
-  hintEntries: HintRow[];
   /** Every skill of the draft, archived ones too (AIV-P1-558). */
   skillEntries: SkillRow[];
   /** Every platform competency of the draft, archived ones too (AIV-P1-683). */
@@ -203,23 +185,6 @@ export function draftModel(
         skills: linkedSkills(pack.key, c.name),
       })),
     })),
-    regionEntries: draft.regions.map((r) => ({
-      key: r.key,
-      label: r.label.en,
-      status: regionStatus(published, r),
-      hints: draft.packs.reduce((n, p) => n + p.hints.filter((h) => h.region === r.key).length, 0),
-    })),
-    hintEntries: draft.packs.flatMap((p) =>
-      p.hints.map((h) => ({
-        packKey: p.key,
-        packLabel: p.label.en,
-        region: h.region,
-        regionLabel: draft.regions.find((r) => r.key === h.region)?.label.en ?? h.region,
-        position: h.position,
-        name: h.name,
-        status: hintStatus(published, p.key, h),
-      })),
-    ),
     skillEntries: draft.skills.map((k) => {
       const { state: _state, ...rest } = k;
       return { ...rest, status: skillStatus(published, k) };
