@@ -5,6 +5,7 @@ import { useRef, type ComponentProps, type FocusEvent, type ReactNode } from 're
 import { Button } from './Button.tsx';
 import { CloseIcon } from './CloseIcon.tsx';
 import { cx } from './cx.ts';
+import { onePress } from './onePress.ts';
 
 type ContentProps = ComponentProps<typeof DialogPrimitive.Content>;
 
@@ -143,7 +144,8 @@ export function Dialog({
             )}
             {/* Last in the DOM, so initial focus goes to the content; drawn first, over the title. */}
             <div className="sticky top-0 z-20 order-first">
-              <DialogPrimitive.Close asChild>
+              {/* It can sit where the opening button was, so the opening gesture never closes (AIV-P1-768). */}
+              <DialogPrimitive.Close asChild {...onePress()}>
                 <Button
                   variant="ghost"
                   size="iconOnly"

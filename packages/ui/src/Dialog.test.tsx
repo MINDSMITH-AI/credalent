@@ -5,6 +5,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { Button } from './Button.tsx';
 import { Dialog, DialogClose, DialogFooter } from './Dialog.tsx';
 import { Input } from './Field.tsx';
+import { doublePresses, tap } from './testing.ts';
 
 function EditRubric() {
   return (
@@ -150,4 +151,26 @@ describe('Dialog', () => {
     expect(onEscapeKeyDown).toHaveBeenCalled();
     expect(onCloseAutoFocus).toHaveBeenCalled();
   });
+});
+
+const close = () => screen.getByRole('button', { name: 'Close' });
+
+// SAFETY: mutation check: `onePress` taken off the close button -> both cases failed
+it.each(doublePresses)(
+  'a %s on the opener, landing on the close button, leaves the dialog open',
+  async (_, gesture) => {
+    render(<Dialog title="Disconnect Claude?" closeLabel="Close" trigger={<Button>Open</Button>} />);
+    await gesture(screen.getByRole('button', { name: 'Open' }), close);
+    expect(screen.getByRole('dialog')).toBeTruthy();
+    // A later, separate press.
+    await tap(close(), 'mouse');
+    expect(screen.queryByRole('dialog')).toBeNull();
+  },
+);
+
+it('Escape still closes at once after a tap opened the dialog', async () => {
+  render(<Dialog title="Disconnect Claude?" closeLabel="Close" trigger={<Button>Open</Button>} />);
+  await tap(screen.getByRole('button', { name: 'Open' }));
+  await userEvent.keyboard('{Escape}');
+  expect(screen.queryByRole('dialog')).toBeNull();
 });

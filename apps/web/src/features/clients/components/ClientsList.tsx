@@ -11,6 +11,7 @@ import {
   DialogFooter,
   Input,
   Label,
+  onePress,
   SuccessBanner,
   type DataTableColumn,
 } from '@credalent/ui';
@@ -175,7 +176,7 @@ export function ClientsList({ view }: { view: ClientsView }) {
           <DialogClose asChild>
             <Button>{t('cancel')}</Button>
           </DialogClose>
-          <Button onClick={() => void view.onArchive()} disabled={view.pending}>
+          <Button {...onePress(() => void view.onArchive())} disabled={view.pending}>
             {t('archive')}
           </Button>
         </DialogFooter>
