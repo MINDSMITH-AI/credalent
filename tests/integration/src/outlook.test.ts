@@ -220,7 +220,7 @@ describe("Scenario: A connection is its owner's", () => {
     expect(await as(ZAID, w1, (ctx) => outlook.getOutlookStatus(ctx))).toBe('none');
     expect(await as(LAYLA, w2, (ctx) => outlook.getOutlookStatus(ctx))).toBe('none');
     expect(await outlook.outlookAccess(inTx(), w1, ZAID)).toBe('none');
-    // SAFETY: mutation check: dropped FORCE ROW LEVEL SECURITY's policy from the query -> the next two lines failed
+    // SAFETY: mutation check: disabled row-level security in migration 0027 -> this test failed
     expect(await rows(w2)).toEqual([]);
     expect(await rows()).toHaveLength(1);
     // His disconnect deletes only his own, which is none.
