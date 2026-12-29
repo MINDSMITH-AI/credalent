@@ -193,9 +193,10 @@ export const sample = {
   structure: {
     tileLabel: 'i',
     lockedTitle: 'Not in your plan',
-    lockedBody: 'Your workspace’s plan does not include this. Ask your workspace admin, or contact Credalent.',
+    lockedBody: 'Your workspace’s plan does not include this. Ask your workspace’s owner, or contact Credalent.',
     lockedAction: 'Invite member',
-    lockedReason: '10 of 10 members. Ask your workspace admin.',
+    lockedReason: '10 of 10 members. Ask your workspace’s owner.',
+    lockedMore: 'See plan and usage',
     note: 'Scores are not affected.',
     notes: { ok: 'Saved.', warn: 'Check this.', err: 'Not sent.', ai: 'Suggested question.' },
     agentPrompt: 'Ask about this page',

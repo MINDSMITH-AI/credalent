@@ -70,6 +70,8 @@ export type InvoiceActionsView = {
 
 export type BillingFormView = {
   kind: BillingForm['kind'];
+  /** The countries to bill a customer in; none on the finance settings. */
+  countries: { key: string; label: string }[];
   values: BillingValues;
   reason: string;
   errors: FieldErrors;

@@ -30,7 +30,6 @@ test('J0: the operator starts a Team subscription for a workspace after a previe
   await expect(page.getByLabel('Members', { exact: true })).toHaveValue('10');
   await expect(page.getByText(`${plan} includes up to 10.`)).toBeVisible();
   await expect(page.getByLabel('Payment')).toContainText('Invoice, due in 30 days');
-  await expect(page.getByLabel('VAT')).toContainText('UAE');
   // Scenario (AIV-P5-041): the panel shows the plan, then this customer's values; an agreed change needs a day and a reason
   const members = page.getByRole('row', { name: /^Members/ });
   await expect(members).toContainText('Plan limit 10');
@@ -45,7 +44,10 @@ test('J0: the operator starts a Team subscription for a workspace after a previe
   await expect(page.getByRole('heading', { level: 2, name: 'Preview: what happens when you confirm' })).toBeVisible();
   await expect(page.getByRole('heading', { level: 3, name: 'First invoice' })).toBeVisible();
   await expect(page.getByText(`${plan}, monthly, 10 members`)).toBeVisible();
-  await expect(page.getByText('AED 1,450', { exact: true })).toBeVisible();
+  // The plan's own line, and the total before VAT.
+  await expect(page.getByText('AED 1,450', { exact: true })).toHaveCount(2);
+  // From the workspace's billing country, the UAE until its details name another (AIV-P5-074).
+  await expect(page.getByText('United Arab Emirates', { exact: true })).toBeVisible();
   await expect(page.getByText('VAT at 5%')).toBeVisible();
   await expect(page.getByText('AED 72.50', { exact: true })).toBeVisible();
   await expect(page.getByText(/^Total due \d{1,2} [A-Z][a-z]{2}$/)).toBeVisible();

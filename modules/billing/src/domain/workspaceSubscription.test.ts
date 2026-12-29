@@ -60,8 +60,8 @@ const fields: WorkspaceSubscriptionFields = {
   reason: 'Pilot agreement',
 };
 const TODAY = '2026-11-29';
-const check = (over: Partial<WorkspaceSubscriptionFields> = {}, plan: Plan = team, rules = [uae]) =>
-  checkWorkspaceSubscription({ ...fields, ...over }, plan, rules, TODAY, []);
+const check = (over: Partial<WorkspaceSubscriptionFields> = {}, plan: Plan = team, rules = [uae], country = 'ae') =>
+  checkWorkspaceSubscription({ ...fields, ...over }, plan, rules, TODAY, [], country);
 const refusal = (run: () => unknown) => {
   try {
     run();
@@ -108,6 +108,21 @@ describe('the first invoice (AIV-P5-028)', () => {
     expect(invoice.total).toEqual(aed(105_000));
   });
 
+  it('adds no VAT for a customer in a reverse-charge country, and takes none out of a price that includes it', () => {
+    const singapore: VatTreatment = {
+      ...uae,
+      countryKey: 'sg',
+      label: 'Singapore',
+      treatment: 'reverse_charge',
+      rateBp: null,
+    };
+    for (const vat of ['excluded', 'included'] as const) {
+      const { invoice } = check({}, { ...team, vat }, [uae, singapore], 'sg');
+      expect(invoice).toMatchObject({ country: 'Singapore', vatTreatment: 'reverse_charge', vatRateBp: 0 });
+      expect([invoice.net, invoice.vat, invoice.total]).toEqual([aed(145_000), aed(0), aed(145_000)]);
+    }
+  });
+
   it('reads the yearly price of a monthly and yearly plan, and refuses a period the plan is not sold for', () => {
     const both: Plan = { ...team, period: 'monthly_and_yearly', yearlyPrice: aed(1_450_000) };
     expect(check({ period: 'yearly' }, both).invoice.base).toEqual(aed(1_450_000));
@@ -131,15 +146,12 @@ describe('what an operator cannot start', () => {
     ['a card on file', { payment: 'card' as 'invoice' }, team, [uae], 'payment_invalid'],
     ['no UAE rule', {}, team, [], 'vat_missing'],
     ['a retired UAE rule', {}, team, [{ ...uae, retired: true }], 'vat_missing'],
-    [
-      'a reverse-charge rule',
-      {},
-      team,
-      [{ ...uae, treatment: 'reverse_charge' as const, rateBp: null }],
-      'vat_missing',
-    ],
   ])('refuses %s', (_name, over, plan, rules, code) => {
     expect(refusal(() => check(over, plan, rules))).toBe(code);
+  });
+
+  it('refuses a customer whose country has no rule, whatever the UAE has', () => {
+    expect(refusal(() => check({}, team, [uae], 'sg'))).toBe('vat_missing');
   });
 
   it('allows a private plan: only an operator can assign it', () => {

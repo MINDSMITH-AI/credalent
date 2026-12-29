@@ -32,7 +32,7 @@ Gating the app on a paid plan touches the safety rules: paying never changes ran
     _Owner, 23 Dec 2026._
 11. **An unpaid invoice never locks a workspace by itself.** An operator ends a subscription after a preview, with a reason; from that day the workspace reads the default plan (point 9) and point 6 applies: only new actions lock.
     _Owner, 23 Dec 2026._
-12. **Workspaces pay by invoice only.** There is no self-serve checkout or upgrade. The workspace admin's plan and usage page shows the plan, what it includes and usage, and says how to ask for a change. It shows no price and is not found in the pilot.
+12. **Workspaces pay by invoice only.** There is no self-serve checkout or upgrade. The workspace admin's plan and usage page shows the plan, what it includes and usage, and says how to ask for a change. It shows no price and is not found in the pilot. Built by AIV-P5-080 at `/app/settings/plan`, for the workspace's Owner alone since [ADR-029](ADR-029-team-model.md) point 9 (`workspace.plan`); an upgrade note links there for the Owner only, and the CVs-read figure reads "Not yet available" until AIV-P2-177 counts it.
     _Owner, 23 Dec 2026._
 13. **`api.access` does not cover the ChatGPT and Claude connector** (`/api/mcp`, [ADR-021](ADR-021-recruiter-chosen-chatgpt-and-claude.md)). The connector gets its own on/off key, added by the ticket that wires the remaining routes (AIV-P5-070, #1390).
     _Owner, 23 Dec 2026._

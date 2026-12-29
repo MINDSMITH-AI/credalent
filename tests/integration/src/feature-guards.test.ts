@@ -659,6 +659,71 @@ async function packFor(workspaceId: string, userId: string, jobId: string) {
   return { jobId, packId, personId, shareId: link.shareId, token: link.token, apply };
 }
 
+const openPlan = async (userId: string) => {
+  const { inActiveWorkspace } = await load('server/workspace.ts');
+  const { loadPlanUsage } = await load('features/plan-usage/services/loadPlanUsage.ts');
+  as(userId);
+  return (await inActiveWorkspace(loadPlanUsage)).value;
+};
+const planGate = async () =>
+  (await load('app/(recruiter)/app/settings/(plan)/plan/layout.tsx')).default({ children: 'the page' });
+
+// AIV-P5-080: Gulf is on "Small" (3 members, 1 live job), Sample on "Everything" (50 and 20).
+describe('Plan and usage is the owner’s alone, and only of their own workspace', () => {
+  const month = sql`to_char(now() at time zone 'Asia/Dubai', 'YYYY-MM')`;
+  type Row = { id: string; used: number | null; limit: number | null; state: string };
+  const figures = (view: { rows: Row[] }) => view.rows.map((r) => [r.id, r.used, r.limit, r.state]);
+
+  beforeAll(async () => {
+    await admin.execute(sql`insert into billing.usage_meter
+      (workspace_id, feature_key, month, used, overage_units, overage_amount_minor, updated_at) values
+      (${ws.gulf}, 'evidence.checks', ${month}, 480, 0, 0, now()),
+      (${ws.sample}, 'evidence.checks', ${month}, 7, 0, 0, now())`);
+  });
+  afterAll(() => admin.execute(sql`delete from billing.usage_meter`));
+
+  // SAFETY: mutation check: removed the workspace filter from the meter's `find` and row-level security from its table ->
+  // this test failed (Sample's owner did not read their own 7)
+  it('each owner reads their own plan, and the counts the limits enforce', async () => {
+    const gulf = await openPlan(ids.alex);
+    expect(gulf).toMatchObject({ name: 'Small', subscribed: true, workspaceId: ws.gulf });
+    expect(figures(gulf)).toEqual([
+      ['members', 3, 3, 'up'],
+      ['jobs', 1, 1, 'up'],
+      ['checks', 480, 500, 'near'],
+      ['cvs', null, null, 'unavailable'],
+    ]);
+    // Everything the page is given: no price of the plan is in it.
+    expect(JSON.stringify(gulf)).not.toMatch(/AED|amountMinor|price/i);
+    const sample = await openPlan(ids.sana);
+    expect(sample).toMatchObject({ name: 'Everything', workspaceId: ws.sample });
+    expect(figures(sample)).toContainEqual(['checks', 7, 500, 'within']);
+  });
+
+  // SAFETY: mutation check: disabled row-level security on usage_meter -> this test failed (both workspaces' rows)
+  it('with no workspace filter, row-level security still hides another workspace’s usage', async () => {
+    expect(
+      await withWorkspace(app, ws.gulf, (tx) => tx.execute(sql`select workspace_id, used from billing.usage_meter`)),
+    ).toEqual([{ workspace_id: ws.gulf, used: 480 }]);
+  });
+
+  // SAFETY: mutation check: removed the authorize call from loadPlanUsage -> this test failed (Zaid read the plan)
+  // SAFETY: mutation check: gave the layout no gate -> this test failed (the page was rendered)
+  it('an admin, a recruiter and an interviewer get 403 from the page and from its layout', async () => {
+    for (const userId of [ids.zaid, ids.lina, YARA]) {
+      await expect(openPlan(userId)).rejects.toThrow('NEXT_403');
+      await expect(planGate()).rejects.toThrow('NEXT_403');
+    }
+    await admin.execute(sql`update workspaces.member set role = 'hiring_owner'
+      where workspace_id = ${ws.gulf} and user_id = ${ids.lina}`);
+    await expect(openPlan(ids.lina)).rejects.toThrow('NEXT_403');
+    await admin.execute(sql`update workspaces.member set role = 'interviewer'
+      where workspace_id = ${ws.gulf} and user_id = ${ids.lina}`);
+    as(ids.alex);
+    expect(await planGate()).toBe('the page');
+  });
+});
+
 describe('refusals write nothing, and the quota takes nothing away (AIV-P5-043, AIV-P5-045)', () => {
   let gulf: Awaited<ReturnType<typeof packFor>>;
   let sample: Awaited<ReturnType<typeof packFor>>;
