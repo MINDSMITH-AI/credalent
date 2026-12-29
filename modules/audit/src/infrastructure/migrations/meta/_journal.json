@@ -911,6 +911,13 @@
       "when": 1798499703111,
       "tag": "0129_owner_change_actions",
       "breakpoints": true
+    },
+    {
+      "idx": 130,
+      "version": "7",
+      "when": 1798525813882,
+      "tag": "0130_erasure_operator_actions",
+      "breakpoints": true
     }
   ]
 }

@@ -13,5 +13,5 @@ it('keeps the change open when "Done" is refused because the erasure is still ru
   let kept: unknown;
   await act(async () => void (kept = await result.current.onConfirm()));
   expect(kept).toBe(false);
-  expect(result.current).toMatchObject({ open: true, refused: true });
+  expect(result.current).toMatchObject({ open: true, refused: 'erasing' });
 });

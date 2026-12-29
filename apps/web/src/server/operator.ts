@@ -211,6 +211,9 @@ import {
   deletionCounts,
   deletionRows,
   requestEnding,
+  isFinished,
+  type CloseDeletionRequest,
+  type ErasureStart,
   type MarkDeletionRequest,
 } from '@/features/ops/domain/privacy.ts';
 import type { PrivacyRow } from '@/features/ops/components/PrivacyQueue.tsx';
@@ -1086,9 +1089,64 @@ export async function deletionRequestQueue(): Promise<PrivacyRow[]> {
 }
 
 /** An operator sets where a deletion request stands, with a reason, audited in both logs (AIV-P1-404). */
-export async function markDeletionRequest(input: MarkDeletionRequest): Promise<'marked' | 'erasing'> {
+export async function markDeletionRequest(input: MarkDeletionRequest): Promise<'marked' | 'erasing' | 'not_erased'> {
   const { userId } = await platformOperator('privacy.handle');
   return deletionQueue().markDeletionRequest({ operatorId: userId, ...input });
+}
+
+/** An operator closes a request without an erasure (AIV-P5-086), audited in both logs. */
+export async function closeDeletionRequest(input: CloseDeletionRequest): Promise<void> {
+  const { userId } = await platformOperator('privacy.handle');
+  await deletionQueue().closeDeletionRequest({ operatorId: userId, ...input });
+}
+
+type DeletionPart = Awaited<ReturnType<typeof readDeletionItems>>[number];
+
+/**
+ * Starts the erasure in each of a queue row's workspaces that `waits`, each in its own transaction: one that fails
+ * leaves the others started, and confirming again tries only what still waits.
+ */
+async function startErasures(
+  requestId: string,
+  waits: (part: DeletionPart) => boolean,
+  start: (part: DeletionPart) => Promise<string>,
+): Promise<ErasureStart> {
+  // A row's id is its one record's or the account deletion's: the parts are found here, never taken from the page.
+  const parts = (await readDeletionItems()).filter(
+    (p) => (p.requestId === requestId || p.accountRequestId === requestId) && waits(p),
+  );
+  const results: (string | null)[] = [];
+  for (const part of parts) results.push(await start(part).catch(failed('privacy', 'erasure not started')));
+  const failures = results.filter((r) => r === null).length;
+  if (failures && failures === parts.length) throw new Error('erasure not started');
+  if (failures) return 'partly';
+  // Closed, or run again by someone else, between the page and now.
+  return results.some((r) => r !== 'closed' && r !== 'running') ? 'started' : 'gone';
+}
+
+/** An operator approves a deletion request in each workspace it reaches (AIV-P5-086), audited in both logs. */
+export async function approveDeletionRequest(requestId: string): Promise<ErasureStart> {
+  const { userId } = await platformOperator('privacy.handle');
+  return startErasures(
+    requestId,
+    (p) => p.status !== 'closed',
+    (p) =>
+      deletionQueue().approveDeletionRequest({
+        operatorId: userId,
+        workspaceId: p.workspaceId,
+        requestId: p.requestId,
+      }),
+  );
+}
+
+/** An operator runs a stuck erasure again (AIV-P5-085): the modules that reported are not repeated. */
+export async function rerunErasure(requestId: string): Promise<ErasureStart> {
+  const { userId } = await platformOperator('privacy.handle');
+  return startErasures(
+    requestId,
+    (p) => p.stuck,
+    (p) => deletionQueue().rerunErasure({ operatorId: userId, workspaceId: p.workspaceId, requestId: p.requestId }),
+  );
 }
 
 /** Every workspace's parked events (AIV-P1-425), oldest first: ids, type and reason only. Checks the policy too. */
@@ -3394,7 +3452,7 @@ export async function consoleSearch(input: string): Promise<ConsoleResults> {
     ending: requestEnding(r.requestId),
   });
   // Requests still waiting come first but leave a flagged listing its place; finished ones only fill what is left.
-  const open = requests.filter((r) => r.status !== 'done').map(privacy);
+  const open = requests.filter((r) => !isFinished(r)).map(privacy);
   const shownOpen = open.slice(0, CONSOLE_GROUP_MAX - Math.min(listings.length, 1));
   const shown = [
     ...shownOpen,
@@ -3404,7 +3462,7 @@ export async function consoleSearch(input: string): Promise<ConsoleResults> {
       workspaceName: l.workspaceName,
       title: l.title,
     })),
-    ...requests.filter((r) => r.status === 'done').map(privacy),
+    ...requests.filter(isFinished).map(privacy),
   ].slice(0, CONSOLE_GROUP_MAX);
   return {
     workspaces: named.slice(0, CONSOLE_GROUP_MAX).map(({ id, name, type }) => ({ id, name, type })),

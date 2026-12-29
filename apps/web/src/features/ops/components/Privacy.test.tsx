@@ -33,7 +33,10 @@ const request: PrivacyRow = {
   total: 1,
   dueSoon: false,
   completedAt: null,
+  closedAs: null,
   changeable: true,
+  approvable: true,
+  stuck: false,
 };
 
 const queue = (rows: PrivacyRow[]) =>
@@ -73,7 +76,18 @@ describe('the deletion request queue', () => {
   });
 
   it('a request in several workspaces reads its progress, "Due soon" with an icon, and has no status to change', () => {
-    queue([{ ...request, workspaceName: null, total: 2, done: 1, ageDays: 26, dueSoon: true, changeable: false }]);
+    queue([
+      {
+        ...request,
+        workspaceName: null,
+        total: 2,
+        done: 1,
+        ageDays: 26,
+        dueSoon: true,
+        changeable: false,
+        approvable: false,
+      },
+    ]);
     const row = screen.getAllByRole('row')[1] as HTMLElement;
     expect(row.textContent).toContain('1 of 2 workspaces');
     expect(row.textContent).toContain('26 days');
@@ -118,11 +132,14 @@ describe('the deletion request queue', () => {
   });
 });
 
-it('a refused "Done" says the data is still being erased', () => {
+it.each([
+  ['erasing', 'still being erased'],
+  ['not_erased', 'Delete the data, or close the request'],
+] as const)('a refused "Done" says why: %s', (refused, says) => {
   const view = {
     open: true,
     onOpenChange: () => {},
-    refused: true,
+    refused,
     status: 'done',
     onStatusChange: () => {},
     reason: 'Checked',
@@ -135,7 +152,7 @@ it('a refused "Done" says the data is still being erased', () => {
       <DeletionStatusChange request="Candidate · …204" view={view} />
     </IntlProvider>,
   );
-  expect(screen.getByRole('alert').textContent).toContain('still being erased');
+  expect(screen.getByRole('alert').textContent).toContain(says);
 });
 
 describe('the parked events list', () => {

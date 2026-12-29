@@ -4,7 +4,7 @@ import type { Actor, AuditContract } from '@credalent/audit';
 import type { Tx } from '@credalent/db';
 import { AlreadyHandled, PermanentFailure, type ErasureParticipant, type Handler } from '@credalent/db/consumer';
 import { enqueue } from '@credalent/db/outbox';
-import { and, asc, eq, inArray, isNotNull, or, sql } from 'drizzle-orm';
+import { and, asc, eq, inArray, isNotNull, ne, or, sql } from 'drizzle-orm';
 import { PersonErasedV1, PersonErasureRequestedV1, type ErasureProgress } from '../contracts/index.ts';
 import {
   deletionConfirmation,
@@ -28,7 +28,14 @@ const requestOf = (tx: Tx, workspaceId: string, candidateId: string) =>
   tx
     .select()
     .from(deletionRequest)
-    .where(and(eq(deletionRequest.workspaceId, workspaceId), eq(deletionRequest.candidateId, candidateId)));
+    .where(
+      and(
+        eq(deletionRequest.workspaceId, workspaceId),
+        eq(deletionRequest.candidateId, candidateId),
+        // SAFETY: a closed request is never approved (AIV-P5-086); deletion_request_closed_check holds it too.
+        ne(deletionRequest.status, 'closed'),
+      ),
+    );
 
 /**
  * Every record of the person (AIV-P1-406): up their merges to the record they are part of now, then that record and
@@ -88,6 +95,42 @@ export async function approveErasure(
     },
   );
   return 'approved';
+}
+
+/** Longer than a message's 10 deliveries take (minutes), so an erasure still running is not offered again. */
+const STUCK_AFTER_MS = 60 * 60_000;
+
+type Approval = Pick<typeof deletionRequest.$inferSelect, 'approvedAt' | 'erasedAt' | 'erasureRerunAt'>;
+
+/** Approved, not finished, and nothing has started it in the last hour (AIV-P5-085). */
+export const erasureStuck = ({ approvedAt, erasedAt, erasureRerunAt }: Approval, now: Date): boolean =>
+  !!approvedAt && !erasedAt && now.getTime() - (erasureRerunAt ?? approvedAt).getTime() >= STUCK_AFTER_MS;
+
+/**
+ * Sends an approved request's `PersonErasureRequested.v1` once more (AIV-P5-085), under the caller's lock on it: the
+ * participants that reported skip it, the others run. Audited last. Not authorised itself.
+ */
+export async function rerunErasure(
+  tx: Tx,
+  { id, workspaceId, candidateId }: Pick<typeof deletionRequest.$inferSelect, 'id' | 'workspaceId' | 'candidateId'>,
+  operator: Approver,
+  audit: Pick<AuditContract, 'record'>,
+  now: Date,
+): Promise<void> {
+  await tx
+    .update(deletionRequest)
+    .set({ erasureRerunAt: now })
+    .where(and(eq(deletionRequest.workspaceId, workspaceId), eq(deletionRequest.id, id)));
+  await enqueue(tx, outbox, PersonErasureRequestedV1, {
+    workspaceId,
+    payload: { requestId: id, personId: candidateId, workspaceId },
+    dedupeKey: `erasure:${id}:${now.toISOString()}`,
+    occurredAt: now,
+  });
+  await audit.record(
+    { tx, workspaceId, actor: operator },
+    { action: 'candidate.erasure_rerun', subject: { type: 'candidate', id: candidateId }, after: { requestId: id } },
+  );
 }
 
 /** Where the candidate's deletion request stands (AIV-P1-406), or null when there is none. Not authorised itself. */
@@ -226,9 +269,8 @@ async function report(
  * (then `candidate.erasure_completed` when it was the last participant to report).
  * Register them in `participants` order: one that others wait for comes first.
  */
-// shortcut: a participant still failing after 10 deliveries (MAX_DELIVERIES) dead-letters the message and the request
-// stays `erasing`; until the operator queue (AIV-P1-404, #2071) offers a re-drive, an operator re-sends the dead-lettered
-// message from Service Bus Explorer once the cause is fixed (the participants that reported skip it).
+// A participant still failing after 10 deliveries (MAX_DELIVERIES) dead-letters the message and the request stays
+// `erasing`, until an operator runs it again from the privacy queue (`rerunErasure`).
 export function createErasureHandlers({
   participants,
   audit,
