@@ -28,6 +28,9 @@ const HANA = '0190d4a2-0000-7000-8000-00000000c0de'; // hiring owner
 const CLIENT = '0190d4a2-0000-7000-8000-00000000c1d0';
 const NOW = new Date('2026-12-30T05:00:00.000Z');
 
+/** The connection only: folders are outlook-import.test.ts. */
+const noFolders = { jobs: { getJob: async () => null }, intake: { setChannel: async () => {} } };
+
 let container: StartedPostgreSqlContainer;
 let admin: Db;
 let app: Db;
@@ -96,6 +99,7 @@ beforeAll(async () => {
   outlook = createOutlook({
     workspaces,
     audit,
+    ...noFolders,
     settings: {
       clientId: CLIENT,
       clientSecret: 'client-secret-value',
@@ -177,6 +181,7 @@ describe('Scenario Outline: Consent does not complete', () => {
     const late = createOutlook({
       workspaces,
       audit: createAudit(app),
+      ...noFolders,
       settings: {
         clientId: CLIENT,
         clientSecret: 'client-secret-value',

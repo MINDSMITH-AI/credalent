@@ -14,3 +14,50 @@ export type OutlookConnection = {
 /** Microsoft asks for the organisation's admin to approve the app first. */
 export const needsAdmin = (error: string, description = '') =>
   error === 'consent_required' || /\bAADSTS(65001|9009[45])\b/.test(description);
+
+// The linked folder (AIV-P2-174).
+
+/** Why the last read of a linked folder stopped. */
+export const OUTLOOK_PROBLEMS = ['reconnect', 'folder_gone', 'unreachable'] as const;
+export type OutlookProblem = (typeof OUTLOOK_PROBLEMS)[number];
+
+/** One job's linked folder. `folderName` is the recruiter's own text: shown to them only, never logged. */
+export type OutlookLink = {
+  workspaceId: string;
+  jobId: string;
+  /** Whose mailbox: the only member whose connection reads it. */
+  userId: string;
+  folderId: string;
+  folderName: string;
+  linkedAt: Date;
+  /** Microsoft's next or delta link; null before the first page. */
+  cursor: string | null;
+  /** Emails with attachments when linked, and how many of them the first import has read. */
+  totalEmails: number;
+  processedEmails: number;
+  /** When the first import finished. */
+  importedAt: Date | null;
+  lastCheckedAt: Date | null;
+  problem: OutlookProblem | null;
+};
+
+/** What Microsoft Graph could not do: the kind only, as its answers hold mail (AGENTS.md 1.2). */
+export class OutlookMailError extends Error {
+  override name = 'OutlookMailError';
+  readonly kind: 'gone' | 'stale' | 'busy' | 'failed';
+  readonly retryAfterSeconds: number;
+  constructor(kind: OutlookMailError['kind'], retryAfterSeconds = 300) {
+    super(kind);
+    this.kind = kind;
+    this.retryAfterSeconds = retryAfterSeconds;
+  }
+}
+
+/** A name over the arrivals' 255 characters keeps its extension, so it is still read for what it is. */
+export function fitFileName(name: string): string {
+  const trimmed = name.trim() || 'attachment';
+  if (trimmed.length <= 255) return trimmed;
+  const dot = trimmed.lastIndexOf('.');
+  const extension = dot < 0 ? '' : trimmed.slice(dot).slice(0, 11);
+  return trimmed.slice(0, 255 - extension.length) + extension;
+}
