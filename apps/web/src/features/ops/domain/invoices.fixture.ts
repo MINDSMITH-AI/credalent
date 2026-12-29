@@ -30,6 +30,7 @@ export const documentFixture = (change: Partial<InvoiceDocument>): InvoiceDocume
   return {
     ...row,
     termsDays: 30,
+    vatTreatment: 'standard',
     vatRateBp: 500,
     lines: [
       { id: 'l1', kind: 'plan_monthly', name: 'Team', included: null, quantity: 1, unitMinor: 145_000 },
@@ -48,6 +49,7 @@ export const documentFixture = (change: Partial<InvoiceDocument>): InvoiceDocume
     buyer: {
       legalName: 'Gulf Talent Partners',
       address: 'Office 1204, Example Tower\nBusiness Bay, Dubai',
+      countryKey: 'ae',
       trn: '100234567890003',
       contactName: 'Maya Haddad',
       contactEmail: 'finance@gulftalent.example.com',
@@ -55,6 +57,7 @@ export const documentFixture = (change: Partial<InvoiceDocument>): InvoiceDocume
     sendTo: {
       legalName: 'Gulf Talent Partners',
       address: 'Office 1204, Example Tower\nBusiness Bay, Dubai',
+      countryKey: 'ae',
       trn: '100234567890003',
       contactName: 'Maya Haddad',
       contactEmail: 'finance@gulftalent.example.com',

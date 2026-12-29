@@ -16,8 +16,10 @@ import type { InvoiceEditorView } from '../domain/invoiceViews.ts';
 import { InvoiceRefusalText } from './InvoiceActions.tsx';
 
 /**
- * A draft's form (AIV-P5-049), the left of artboard AInvoiceNew. Deviations, each with its reason (also in the PR body):
+ * A draft's form (AIV-P5-049), the left of artboards A-InvoiceNew and A-InvoiceRC. Deviations, each with its reason (also in the PR body):
  * - No issue date field: the issue day is the day it is sent, so a tax invoice is never dated before it exists.
+ * - The customer is chosen before the draft is made (StartInvoice), and its billing country and VAT show in the billing
+ *   details card, not as a "VAT:" line under a picker.
  * - A subscription's lines and their period are not typed: they come from what the customer holds. A draft with no
  *   subscription lines has its period typed.
  * - Payment status is not a switch here: "Mark as paid" is an action on a sent invoice (AIV-P5-051).

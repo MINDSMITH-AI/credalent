@@ -14,7 +14,13 @@ import {
   type PlanFeatures,
   type PlanFields,
 } from '@credalent/billing';
-import { createInvoiceRun, createInvoices, createPlans, createSubscriptions } from '@credalent/billing/composition';
+import {
+  createInvoiceRun,
+  createInvoices,
+  createPlans,
+  createSubscriptions,
+  createVatMaster,
+} from '@credalent/billing/composition';
 import { createDb, withWorkspace, type Db } from '@credalent/db';
 import { sql } from 'drizzle-orm';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
@@ -96,6 +102,7 @@ const SETTINGS: FinanceSettings = {
 const DETAILS: BillingDetails = {
   legalName: 'Gulf Talent Partners LLC',
   address: 'Office 1204, Example Tower, Dubai',
+  countryKey: 'ae',
   trn: '100234567890003',
   contactName: 'Maya Haddad',
   contactEmail: 'finance@gulftalent.example.com',
@@ -707,6 +714,94 @@ describe('Credit notes (AIV-P5-069)', () => {
     expect(await code(credit(105_000))).toBe('undo_open');
     now = new Date(now.getTime() + 60_000);
     expect(await code(credit(1))).toBe('changed');
+  });
+});
+
+const vatMaster = () => createVatMaster(app, audit, () => now);
+const inCountry = (workspaceId: string, countryKey: string, trn: string | null = null) =>
+  invoices.saveDetails({
+    operatorId: PIA,
+    workspaceId,
+    reason: 'From the signed order',
+    details: { ...DETAILS, countryKey, trn },
+  });
+const addReverseCharge = async (countryKey: string, label: string) =>
+  vatMaster().addCountry({
+    operatorId: PIA,
+    reason: 'Synthetic reverse charge country',
+    expectedVersion: (await vatMaster().list()).version,
+    rule: {
+      countryKey,
+      label,
+      treatment: 'reverse_charge',
+      rateBp: null,
+      currency: 'AED',
+      effectiveFrom: now.toISOString().slice(0, 10),
+    },
+  });
+
+describe('A customer outside the UAE (AIV-P5-074)', () => {
+  // SAFETY: mutation check: the reverse_charge_wording refusal removed from `send` -> this test failed (it was sent)
+  it('is drafted with no VAT, and never sent while what a reverse-charge invoice must say is a placeholder', async () => {
+    await addReverseCharge('sg', 'Singapore');
+    const workspaceId = await customer();
+    await inCountry(workspaceId, 'sg', '201912345K');
+    const id = await draft(workspaceId);
+    expect(await get(workspaceId, id)).toMatchObject({
+      vatTreatment: 'reverse_charge',
+      vatRateBp: 0,
+      vatMinor: 0,
+      totalMinor: 100_000,
+    });
+    expect(await code(send(workspaceId, id))).toBe('reverse_charge_wording');
+    expect(await get(workspaceId, id)).toMatchObject({ status: 'draft', number: null });
+    expect(emails).toEqual([]);
+  });
+
+  // SAFETY: mutation check: `find` joined to the newest VAT version instead of the invoice's own -> this test failed
+  it('one that moved after its invoice went out keeps that invoice as issued; the next draft is priced again, then held', async () => {
+    const workspaceId = await customer();
+    const issued = await sent(workspaceId);
+    emails = [];
+    const open = await draft(workspaceId);
+    await inCountry(workspaceId, 'sg');
+    expect(await send(workspaceId, open)).toBe('rate_changed');
+    expect(await get(workspaceId, open)).toMatchObject({ vatTreatment: 'reverse_charge', totalMinor: 100_000 });
+    expect(await code(send(workspaceId, open))).toBe('reverse_charge_wording');
+    expect(emails).toEqual([]);
+    expect(await get(workspaceId, issued)).toMatchObject({
+      vatTreatment: 'standard',
+      vatRateBp: 500,
+      totalMinor: 105_000,
+      buyer: { countryKey: 'ae' },
+    });
+  });
+
+  it('is billed only in a country the master has, and one retired since keeps its contact up to date', async () => {
+    await addReverseCharge('my', 'Malaysia');
+    const [here, late] = [await customer(), await customer()];
+    expect(await code(inCountry(here, 'fr'))).toBe('country_unknown');
+    await inCountry(here, 'my');
+    await vatMaster().retireCountry({
+      operatorId: PIA,
+      reason: 'Synthetic country retired',
+      expectedVersion: (await vatMaster().list()).version,
+      countryKey: 'my',
+    });
+    expect(await code(inCountry(late, 'my'))).toBe('country_unknown');
+    expect(await code(inCountry(here, 'my', 'A-123'))).toBeNull();
+    expect(await code(invoices.start({ operatorId: PIA, workspaceId: here }))).toBe('vat_missing');
+  });
+
+  it('the database holds a UAE customer to a 15-digit TRN, whatever the app says', async () => {
+    const workspaceId = await customer();
+    await inCountry(workspaceId, 'sg', '201912345K');
+    const set = (country: string) =>
+      withWorkspace(app, workspaceId, (tx) =>
+        tx.execute(sql`update billing.billing_details set country_key = ${country}`),
+      );
+    expect(await refusal(set('ae'))).toBe('billing_details_trn_check');
+    expect(await refusal(set('SG'))).toBe('billing_details_country_check');
   });
 });
 

@@ -1,11 +1,15 @@
 import type { NewPlatformEntry, PlatformAction } from '@credalent/audit';
+import { gulfDay } from '../domain/sales.ts';
 import {
   checkRule,
+  countriesOn,
   isIsoDay,
   latestOf,
   reasonOf,
   treatmentOn,
   VatError,
+  type VatCountry,
+  type VatRecord,
   type VatRule,
   type VatTreatment,
 } from '../domain/vat.ts';
@@ -15,7 +19,7 @@ export type VatStore = {
   /** One save at a time, so the second finds the version moved on (`stale`). Held until commit. */
   lock(): Promise<void>;
   /** Every rule of every published version. */
-  rules(): Promise<VatTreatment[]>;
+  rules(): Promise<VatRecord[]>;
   /** Publishes the next version holding this one rule. */
   publish(
     rule: VatRule,
@@ -33,7 +37,7 @@ export type Ports = {
 /** An operator's change: the id comes from the session; `expectedVersion` is the version the page showed. */
 export type VatChange = { operatorId: string; reason: string; expectedVersion: number };
 export type AddCountryInput = VatChange & { rule: Omit<VatRule, 'retired'> };
-export type AddRateInput = VatChange & { countryKey: string; rateBp: number; effectiveFrom: string };
+export type AddRateInput = VatChange & { countryKey: string } & Pick<VatRule, 'treatment' | 'rateBp' | 'effectiveFrom'>;
 export type RetireCountryInput = VatChange & { countryKey: string };
 
 const versionOf = (rules: VatTreatment[]) => rules.reduce((max, r) => Math.max(max, r.version), 0);
@@ -59,7 +63,8 @@ const live = (rules: VatTreatment[], countryKey: string) => {
 };
 
 export function vatUseCases({ inTransaction, now }: Ports) {
-  const today = () => now().toISOString().slice(0, 10);
+  // The day an invoice carries (invoices.ts): a rate that starts "tomorrow" can never start on a day already billed.
+  const today = () => gulfDay(now());
 
   /** Publishes the one rule `build` makes as the next version; the audit write is the last statement. */
   const change = (
@@ -86,10 +91,10 @@ export function vatUseCases({ inTransaction, now }: Ports) {
   };
 
   return {
-    /** Every rule, so the console can show the current one, what starts later and the history. */
-    async list(): Promise<{ version: number; rules: VatTreatment[] }> {
+    /** What applies today and what starts later, and every rule, which is the history. */
+    async list(): Promise<{ version: number; countries: VatCountry[]; rules: VatRecord[] }> {
       const rules = await inTransaction((store) => store.rules());
-      return { version: versionOf(rules), rules };
+      return { version: versionOf(rules), countries: countriesOn(rules, today()), rules };
     },
 
     /** What an invoice for a supply on `supplyDate` (UTC `YYYY-MM-DD`) stores: null when no rule had started. */
@@ -109,9 +114,11 @@ export function vatUseCases({ inTransaction, now }: Ports) {
       change('vat.rate_added', input, (rules, day) => {
         const before = live(rules, input.countryKey);
         const rule = checkRule(
-          { ...before, treatment: 'standard', rateBp: input.rateBp, effectiveFrom: input.effectiveFrom },
+          { ...before, treatment: input.treatment, rateBp: input.rateBp, effectiveFrom: input.effectiveFrom },
           day,
         );
+        // An invoice may already have gone out today at today's rate.
+        if (rule.effectiveFrom === day) throw new VatError('date_not_after_today');
         return { rule, before };
       }),
 

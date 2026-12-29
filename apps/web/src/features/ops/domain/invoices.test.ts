@@ -110,11 +110,31 @@ describe('the billing forms', () => {
   });
 
   it('takes a customer with no TRN, and refuses a contact with no email', () => {
-    const details = { legalName: 'Gulf Talent Partners', address: 'Dubai', trn: '', contactName: 'Maya Haddad' };
+    const details = {
+      legalName: 'Gulf Talent Partners',
+      address: 'Dubai',
+      trn: '',
+      contactName: 'Maya Haddad',
+      countryKey: 'ae',
+    };
     expect(
       checkBilling('details', { ...details, contactEmail: 'finance@gulftalent.example.com' }, reason),
     ).toMatchObject({ ok: true, details: { trn: null } });
     expect(checkBilling('details', details, reason)).toMatchObject({ ok: false });
+  });
+
+  it('holds only a UAE customer to a 15-digit TRN', () => {
+    const { buyer } = documentFixture({});
+    const values = { ...buyer, trn: '201912345K' };
+    expect(checkBilling('details', values, reason)).toEqual({ ok: false, errors: { trn: 'trn' } });
+    expect(checkBilling('details', { ...values, countryKey: 'sg' }, reason)).toMatchObject({
+      ok: true,
+      details: { countryKey: 'sg', trn: '201912345K' },
+    });
+    expect(checkBilling('details', { ...values, countryKey: 'sg', trn: 'x'.repeat(41) }, reason)).toEqual({
+      ok: false,
+      errors: { trn: 'tooLong' },
+    });
   });
 });
 
@@ -155,6 +175,27 @@ describe('what an invoice prints', () => {
     expect(paper.number).toBe('Given when sent');
     expect(paper.pay?.lines[1]).toBe('IBAN: set by finance');
     expect(paper.contact).toBeNull();
+  });
+
+  it('prints a reverse-charge draft with no VAT, the customer’s own tax number and a placeholder for the wording', async () => {
+    const { buyer } = documentFixture({});
+    const paper = await words({
+      status: 'draft',
+      vatTreatment: 'reverse_charge',
+      vatRateBp: 0,
+      vatMinor: 0,
+      totalMinor: 184_000,
+      buyer: buyer && { ...buyer, countryKey: 'sg', trn: '201912345K' },
+    });
+    expect(paper.rows[0]?.vat).toBe('None');
+    expect(paper.totals.map(({ label, value }) => `${label} ${value.replace(/\s/g, ' ')}`)).toEqual([
+      'Subtotal AED 1,840.00',
+      'VAT, reverse charge AED 0.00',
+      'Total due AED 1,840.00',
+    ]);
+    expect(paper.blocks[1]?.lines.at(-1)).toBe('Tax number 201912345K');
+    expect(paper.placeholder?.label).toBe('Placeholder');
+    expect((await words({})).placeholder).toBeNull();
   });
 
   it('prints a credit note against its invoice, with nothing to pay', async () => {

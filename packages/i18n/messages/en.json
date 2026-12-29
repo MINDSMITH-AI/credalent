@@ -2516,10 +2516,12 @@
         "reason_has_contact": "Leave out emails and phone numbers.",
         "changed": "Someone changed this since you opened it. Reload the page.",
         "rate_changed": "The VAT rate changed, so the total is new. Check it and send again.",
-        "vat_missing": "There is no VAT rate for the UAE. Add it first.",
+        "vat_missing": "This customer’s country has no VAT rule today. Add it in Countries and VAT first.",
         "other": "That did not go through. Try again.",
         "undo_open": "This can still be undone. Undo the send, or wait 30 seconds.",
-        "name_unprintable": "The plan or an add-on on this invoice was named with a character the PDF cannot print, such as an Arabic letter, so it cannot be sent. Ask an engineer to correct the name."
+        "name_unprintable": "The plan or an add-on on this invoice was named with a character the PDF cannot print, such as an Arabic letter, so it cannot be sent. Ask an engineer to correct the name.",
+        "country_unknown": "That country is not in Countries and VAT, or was retired. Add it there first.",
+        "reverse_charge_wording": "A reverse charge invoice cannot be sent yet: the tax adviser has not given its wording. It stays a draft."
       },
       "settings": {
         "title": "Finance settings",
@@ -2553,9 +2555,14 @@
         "done": "Billing details saved.",
         "missing": "No billing details yet.",
         "add": "Add billing details",
-        "taxLine": "UAE · TRN {trn} · AED, VAT {rate}",
-        "taxLineNoTrn": "UAE · AED, VAT {rate}",
-        "contact": "Billing contact: {name} · {email}"
+        "taxLine": "{country} · {tax} · AED · VAT: {vat}",
+        "taxLineNoTrn": "{country} · AED · VAT: {vat}",
+        "contact": "Billing contact: {name} · {email}",
+        "country": "Billing country",
+        "countryHint": "Decides the VAT on this customer’s invoices.",
+        "taxNumber": "Tax number",
+        "taxNumberHint": "As the customer writes it. Leave empty if they have none.",
+        "vatNone": "no rule today"
       },
       "errors": {
         "required": "Fill this in.",
@@ -2564,7 +2571,8 @@
         "email": "Enter an email address.",
         "tooLong": "This is too long.",
         "reason": "Enter at least 10 characters.",
-        "letters": "This has a character the PDF cannot print, such as an Arabic letter."
+        "letters": "This has a character the PDF cannot print, such as an Arabic letter.",
+        "country": "Choose a country from Countries and VAT."
       },
       "paper": {
         "taxInvoice": "Tax invoice",
@@ -2616,7 +2624,10 @@
         "reference": "Reference: {number}",
         "contact": "Billing contact: {name} · {email}",
         "footer": "Thank you for hiring on evidence. Questions about this invoice: {email}",
-        "footerNoEmail": "Thank you for hiring on evidence."
+        "footerNoEmail": "Thank you for hiring on evidence.",
+        "taxNumber": "Tax number {value}",
+        "vatReverseCharge": "VAT, reverse charge",
+        "vatNone": "None"
       }
     },
     "billing": {
@@ -3351,6 +3362,7 @@
       "plans": "Plans",
       "invoices": "Invoices",
       "features": "Feature master",
+      "countries": "Countries and VAT",
       "support": "Support",
       "notifications": "Notifications",
       "business": "Business",
@@ -4902,6 +4914,137 @@
         "numbers": "Numbers are limits"
       }
     },
+    "countries": {
+      "title": "Countries and VAT",
+      "loading": "Loading countries",
+      "caption": "Countries",
+      "add": "Add a country",
+      "breadcrumb": "Breadcrumb",
+      "columns": {
+        "country": "Country",
+        "treatment": "Treatment",
+        "currency": "Currency",
+        "effectiveFrom": "Effective from",
+        "status": "Status",
+        "version": "Version",
+        "actions": "Actions"
+      },
+      "date": "{date, date, fullDate}",
+      "status": {
+        "active": "Active",
+        "scheduled": "Scheduled",
+        "retired": "Retired"
+      },
+      "treatment": {
+        "standard": "Standard, {rate, number, ::percent .##}",
+        "reverse_charge": "Reverse charge"
+      },
+      "rate": "New rate",
+      "rateFor": "New rate for {country}",
+      "retire": "Retire",
+      "retireFor": "Retire {country}",
+      "empty": "No countries yet",
+      "emptyBody": "Add the first country to bill a customer.",
+      "history": {
+        "title": "History",
+        "hint": "Every change, with who and why.",
+        "when": "When",
+        "who": "Who",
+        "change": "Change",
+        "country": "Country",
+        "version": "Version",
+        "reason": "Reason",
+        "at": "{at, date, fullDate}, {at, time, clock} {zone}",
+        "system": "System",
+        "unknown": "A former operator",
+        "added": "Added",
+        "rate": "New rate",
+        "retired": "Retired"
+      },
+      "form": {
+        "add": {
+          "title": "Add a country",
+          "lead": "It starts on the date you choose."
+        },
+        "rate": {
+          "title": "New rate for {country}",
+          "lead": "The rate of today stays until the new date."
+        },
+        "retire": {
+          "title": "Retire {country}",
+          "lead": "It stays in the list, marked Retired."
+        },
+        "country": "Country",
+        "today": "Today",
+        "rule": "{treatment}, version {version}",
+        "ruleLater": "{treatment}, version {version}, from {date, date, fullDate}",
+        "code": "Country code",
+        "codeHint": "Two letters, like SG.",
+        "treatment": "Treatment",
+        "standard": "Standard, with a rate",
+        "reverse_charge": "Reverse charge",
+        "currency": "Currency",
+        "effectiveFrom": "Effective from",
+        "todayIs": "Today is {date, date, fullDate}.",
+        "reason": "Reason",
+        "reasonHint": "At least 10 characters. Kept in the history and the audit log.",
+        "cancel": "Cancel",
+        "preview": "Preview",
+        "fix": "{count, plural, one {# field to correct} other {# fields to correct}}",
+        "percent": "Rate, %"
+      },
+      "errors": {
+        "code": "Use a 2-letter country code, like SG.",
+        "unknown": "We do not know this code. Check it.",
+        "taken": "This country is already in the list.",
+        "rate": "Write a rate, like 5.",
+        "tooHigh": "The rate cannot be above 100%.",
+        "date": "Choose a date.",
+        "past": "This date is in the past. Choose today or later.",
+        "after": "Choose a date after today.",
+        "reason": "Write a reason of at least 10 characters.",
+        "failed": "That did not go through. Nothing was changed. Try again."
+      },
+      "preview": {
+        "lead": "Check it. Nothing is saved yet.",
+        "title": "Check before you save",
+        "notSaved": "Not saved yet",
+        "country": "{name} ({code})",
+        "now": "Now",
+        "notListed": "Not in the list",
+        "after": "After saving",
+        "retired": "Retired",
+        "version": "Version",
+        "savedBy": "Saved by",
+        "status": "Status",
+        "what": "What happens",
+        "addUses": "Invoices dated from {date, date, fullDate} for customers in {country} use it.",
+        "others": "Other countries do not change.",
+        "rateKeeps": "Invoices dated before {date, date, fullDate} keep {before}.",
+        "rateStays": "Version {version} stays in the list.",
+        "retireNone": "No new subscription or invoice can use {country}.",
+        "retireKeeps": "Invoices already sent stay as they are.",
+        "audit": "It is saved in the audit log with your name.",
+        "back": "Back",
+        "save": "Save",
+        "saving": "Saving…"
+      },
+      "placeholder": {
+        "label": "Placeholder",
+        "text": "Reverse charge wording goes here. The tax adviser has not answered yet."
+      },
+      "stale": {
+        "title": "Someone else saved first.",
+        "body": "{name} saved version {version} on {at, date, fullDate}, {at, time, clock} {zone}. Your change was not saved.",
+        "load": "Load the latest"
+      },
+      "done": {
+        "active": "Saved. {country}, version {version}, starts today.",
+        "scheduled": "Saved. {country}, version {version}, starts on {date, date, fullDate}.",
+        "retired": "Saved. {country} is retired. Nothing was deleted.",
+        "audit": "See it in the audit log"
+      }
+    },
     "plans": {
       "title": "Plans",
       "create": "Create plan",
@@ -5196,8 +5339,6 @@
         "payment": "Payment",
         "paymentInvoice": "Invoice, due in {days} days",
         "vat": "VAT",
-        "vatUae": "UAE",
-        "vatHint": "All customers are in the UAE.",
         "accountId": "Candidate account id",
         "accountHint": "The account must already exist.",
         "candidatePlan": "Plan",
@@ -5208,7 +5349,9 @@
         "reasonHint": "Do not write the candidate’s name or email: the reason is kept in the audit log.",
         "candidateNote": "Nothing is charged, and Plus stops after the end date unless they choose to pay.",
         "planOptionAny": "{name}, any number of members",
-        "workspaceReasonHint": "Kept in the audit log of the platform and of this workspace. Do not write a person’s name or email."
+        "workspaceReasonHint": "Kept in the audit log of the platform and of this workspace. Do not write a person’s name or email.",
+        "vatAuto": "From the workspace’s billing country, shown in the preview.",
+        "vatLink": "Countries and VAT"
       },
       "preview": "Preview",
       "cancel": "Cancel",
@@ -5225,7 +5368,11 @@
         "line": "{plan}, {period}, {count, plural, one {# member} other {# members}}",
         "extra": "Extra members ({count})",
         "vat": "VAT at {rate, number, percent}",
-        "total": "Total due {date, date, dayMonth}"
+        "total": "Total due {date, date, dayMonth}",
+        "country": "Billing country",
+        "vatLabel": "VAT",
+        "net": "Before VAT",
+        "vatReverseCharge": "VAT, reverse charge"
       },
       "periodShort": {
         "monthly": "monthly",
@@ -5249,7 +5396,7 @@
         "period_invalid": "This plan is not sold for that period.",
         "starts_on_invalid": "Choose a start day that is today or later.",
         "payment_invalid": "Choose how it is paid.",
-        "vat_missing": "No UAE VAT rule is in force on that day. Add one in the countries and VAT master data first.",
+        "vat_missing": "No VAT rule is in force on that day for this customer’s country. Add it in Countries and VAT first.",
         "account_invalid": "Enter the account id of the candidate.",
         "account_not_found": "No account has that id.",
         "already_plus": "This account already has Plus, or a payment for it that Stripe is still trying to take.",

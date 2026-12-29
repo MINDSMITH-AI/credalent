@@ -6,7 +6,8 @@ import type { InvoiceStore, StoredInvoice } from '../application/invoices.ts';
 import type { BillingDetails, FinanceSettings } from '../domain/billingDetails.ts';
 import type { StoredLine } from '../domain/invoice.ts';
 import { gulfDay } from '../domain/sales.ts';
-import { billingDetails, financeSettings, invoice, invoiceLine, invoiceSeries } from './schema.ts';
+import { VAT_COUNTRY } from '../domain/workspaceSubscription.ts';
+import { billingDetails, financeSettings, invoice, invoiceLine, invoiceSeries, vatRule, vatVersion } from './schema.ts';
 import { workspaceSubscriptionStore } from './subscriptionStore.ts';
 import { usageStore } from './usageStore.ts';
 
@@ -23,7 +24,14 @@ export function invoiceStore(
 
   // shortcut: reads all of one customer's invoices, at most a few dozen a year; read one by id past a few hundred.
   async function list(): Promise<StoredInvoice[]> {
-    const rows = await tx.select(columns).from(invoice).where(mine).orderBy(desc(invoice.createdAt), desc(invoice.id));
+    // Published rules never change (vat_frozen_check), so the version an invoice stores says how it was billed.
+    const rows = await tx
+      .select({ ...columns, vatTreatment: vatRule.treatment })
+      .from(invoice)
+      .innerJoin(vatVersion, eq(vatVersion.id, invoice.vatVersionId))
+      .innerJoin(vatRule, eq(vatRule.version, vatVersion.version))
+      .where(mine)
+      .orderBy(desc(invoice.createdAt), desc(invoice.id));
     const total = (row: (typeof rows)[number]) => row.subtotalMinor + row.vatMinor;
     return rows.map((row) => {
       const notes = rows.filter((note) => note.creditsInvoiceId === row.id && note.number !== null).toReversed();
@@ -43,11 +51,16 @@ export function invoiceStore(
         paidOn: row.paidOn,
         paidReference: row.paidReference,
         vatVersionId: row.vatVersionId,
+        vatTreatment: row.vatTreatment,
         vatRateBp: row.vatRateBp,
         subtotalMinor: row.subtotalMinor,
         vatMinor: row.vatMinor,
         totalMinor: total(row),
-        issuedAs: row.issuedAs,
+        // An invoice issued before a customer had a country (AIV-P5-074) was to a UAE one.
+        issuedAs: row.issuedAs && {
+          ...row.issuedAs,
+          buyer: { ...row.issuedAs.buyer, countryKey: row.issuedAs.buyer.countryKey ?? VAT_COUNTRY },
+        },
         sentAt: row.sentAt,
         remindedOn: row.remindedAt && gulfDay(row.remindedAt),
         requestKey: row.requestKey,

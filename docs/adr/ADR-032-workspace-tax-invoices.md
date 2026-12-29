@@ -11,7 +11,7 @@ Workspaces pay by invoice. A tax invoice cannot be taken back once issued, so it
 ## Decision
 
 1. **One UAE entity issues every invoice**, with its legal name, address and TRN, and the customer's TRN when it has one.
-2. **VAT is the UAE rate in force on the day of issue**, read from the VAT master data and kept on the invoice. AED only, in integer minor units.
+2. **VAT is the rate of the customer's billing country in force on the day of issue** (the UAE unless its details name another, AIV-P5-074), read from the VAT master data and kept on the invoice. AED only, in integer minor units. A reverse-charge invoice has no VAT and must carry a legal statement that the adviser has not given yet (#1363): until then it stays a draft and the server refuses to send it.
 3. **Two series without gaps:** `CR-INV-<year>-<nnnn>` and `CR-CN-<year>-<nnnn>`. The number is given when the document is sent, never to a draft (#1374 said at draft; the owner's decision wins). A send that fails gives its number back.
 4. **What was issued never changes.** The PDF, both sides' details, the lines and the totals are kept as sent, and the database refuses to rewrite them. A correction is a credit note.
 5. **English only.** Only a role that may change subscriptions (today the Owner) reads, changes or sends an invoice.

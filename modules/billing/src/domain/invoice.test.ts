@@ -110,6 +110,8 @@ describe('subscriptionLines', () => {
     extra: { count: 2, amount: aed(24_000) },
     addOns: [{ key: 'interviews.live', label: 'Live interviews', amount: aed(30_000) }],
     net: aed(203_000),
+    country: 'United Arab Emirates',
+    vatTreatment: 'standard',
     vatRateBp: 500,
     vat: aed(10_150),
     total: aed(213_150),
@@ -242,11 +244,26 @@ describe('billing details', () => {
     const details = {
       legalName: 'Gulf Talent Partners LLC',
       address: '2 Example Street, Dubai',
+      countryKey: 'ae',
       trn: null,
       contactName: 'Maya Haddad',
       contactEmail: 'finance@gulftalent.example.com',
     };
     expect(billingDetailsSchema.safeParse(details).success).toBe(true);
-    expect(billingDetailsSchema.safeParse({ ...details, trn: '123' }).success).toBe(false);
+    const refused = billingDetailsSchema.safeParse({ ...details, legalName: ' ', trn: '123' });
+    expect(refused.error?.issues.map(({ path }) => path[0])).toEqual(['legalName', 'trn']);
+    expect(billingDetailsSchema.safeParse(null).success).toBe(false);
+  });
+  it('a customer in another country has its own tax number, as it is written there', () => {
+    const details = {
+      legalName: 'Sample Logistics Pte Ltd',
+      address: '3 Example Street, Singapore',
+      countryKey: 'sg',
+      trn: ' 201912345-K ',
+      contactName: 'Maya Haddad',
+      contactEmail: 'finance@example.com',
+    };
+    expect(billingDetailsSchema.parse(details).trn).toBe('201912345-K');
+    expect(billingDetailsSchema.safeParse({ ...details, countryKey: 'SG' }).success).toBe(false);
   });
 });

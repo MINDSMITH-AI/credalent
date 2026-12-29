@@ -60,7 +60,9 @@ export type InvoiceErrorCode =
   | 'reason_required'
   | 'reason_has_contact'
   | 'changed'
-  | 'name_unprintable';
+  | 'name_unprintable'
+  | 'country_unknown'
+  | 'reverse_charge_wording';
 
 export class InvoiceError extends Error {
   readonly code: InvoiceErrorCode;

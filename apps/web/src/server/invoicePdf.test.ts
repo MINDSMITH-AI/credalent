@@ -51,6 +51,12 @@ const draw = async (change: Parameters<typeof documentFixture>[0]) =>
   invoicePdf(invoicePaper(documentFixture(change), await getTranslations(defaultLocale, defaultTimeZone)), 'Credalent');
 
 describe('the invoice PDF', () => {
+  it('a reverse-charge draft has no VAT and says where the wording will go', async () => {
+    const text = textOf(await draw({ status: 'draft', vatTreatment: 'reverse_charge', vatRateBp: 0, vatMinor: 0 }));
+    expect(text).toContain('VAT, reverse charge');
+    expect(text).toContain('Placeholder: Reverse charge wording goes here.');
+  });
+
   it('is one A4 page that says what the preview says', async () => {
     const pdf = await draw({});
     const text = textOf(pdf);

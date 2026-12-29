@@ -40,7 +40,7 @@ export default async function BillingDetailsPage({ params }: PageProps<'/ops/bil
         description={found.customer}
       />
       <BillingFormClient
-        form={{ kind: 'details', workspaceId, stored: found.details }}
+        form={{ kind: 'details', workspaceId, stored: found.details, countries: found.countries }}
         cancelHref={workspaceHref(workspaceId)}
       />
     </>

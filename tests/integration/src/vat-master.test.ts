@@ -104,6 +104,7 @@ describe('Countries and VAT master data (AIV-P5-074)', () => {
       reason: REASON,
       expectedVersion: 1,
       countryKey: 'ae',
+      treatment: 'standard',
       rateBp: 600,
       effectiveFrom: '2027-01-01',
     });
@@ -128,6 +129,7 @@ describe('Countries and VAT master data (AIV-P5-074)', () => {
           reason: REASON,
           expectedVersion: 2,
           countryKey: 'ae',
+          treatment: 'standard',
           rateBp: 700,
           effectiveFrom: '2027-06-01',
         }),
@@ -191,12 +193,41 @@ describe('Countries and VAT master data (AIV-P5-074)', () => {
             effectiveFrom: '2026-12-11',
           },
         });
-      const results = await Promise.all([code(save(master, 'xa')), code(save(other, 'xb'))]);
+      const results = await Promise.all([code(save(master, 'sg')), code(save(other, 'my'))]);
       expect(results.toSorted()).toEqual([null, 'stale']);
       expect(await version()).toBe(expectedVersion + 1);
     } finally {
       await second.$client.end();
     }
+  });
+
+  it('refuses a new rate that starts today: an invoice may already have gone out at today’s', async () => {
+    const before = await version();
+    const rate = (effectiveFrom: string) =>
+      code(
+        master.addRate({
+          operatorId: PIA,
+          reason: REASON,
+          expectedVersion: before,
+          countryKey: 'ae',
+          treatment: 'standard',
+          rateBp: 700,
+          effectiveFrom,
+        }),
+      );
+    expect(await rate('2026-12-11')).toBe('date_not_after_today');
+    expect(await rate('2026-12-10')).toBe('date_in_past');
+    expect(await version()).toBe(before);
+  });
+
+  it('lists what applies and what starts later, with who published each version, when and why', async () => {
+    const { countries, rules } = await master.list();
+    expect(countries.filter((c) => c.countryKey === 'ae')).toMatchObject([
+      { status: 'active', rateBp: 500, version: 1 },
+      { status: 'scheduled', rateBp: 600, version: 2 },
+    ]);
+    expect(rules.find((r) => r.version === 1)).toMatchObject({ publishedBy: 'system:seed' });
+    expect(rules.find((r) => r.version === 2)).toMatchObject({ publishedBy: PIA, publishedAt: NOW, reason: REASON });
   });
 
   it('keeps a reverse-charge country as data with no rate', async () => {
@@ -209,17 +240,18 @@ describe('Countries and VAT master data (AIV-P5-074)', () => {
   });
 
   it('retires a country, never deletes it: issued invoices still read it, new rates are refused', async () => {
-    await addCountry({ countryKey: 'qb' });
-    await master.retireCountry({ operatorId: PIA, reason: REASON, expectedVersion: await version(), countryKey: 'qb' });
-    expect(await master.vatTreatmentFor('qb', '2026-12-11')).toMatchObject({ retired: true, countryKey: 'qb' });
-    expect(await master.list().then((l) => l.rules.filter((r) => r.countryKey === 'qb'))).toHaveLength(2);
+    await addCountry({ countryKey: 'bh' });
+    await master.retireCountry({ operatorId: PIA, reason: REASON, expectedVersion: await version(), countryKey: 'bh' });
+    expect(await master.vatTreatmentFor('bh', '2026-12-11')).toMatchObject({ retired: true, countryKey: 'bh' });
+    expect(await master.list().then((l) => l.rules.filter((r) => r.countryKey === 'bh'))).toHaveLength(2);
     expect(
       await code(
         master.addRate({
           operatorId: PIA,
           reason: REASON,
           expectedVersion: await version(),
-          countryKey: 'qb',
+          countryKey: 'bh',
+          treatment: 'standard',
           rateBp: 100,
           effectiveFrom: '2027-01-01',
         }),
@@ -227,25 +259,26 @@ describe('Countries and VAT master data (AIV-P5-074)', () => {
     ).toBe('retired');
     expect(
       await code(
-        master.retireCountry({ operatorId: PIA, reason: REASON, expectedVersion: await version(), countryKey: 'zz' }),
+        master.retireCountry({ operatorId: PIA, reason: REASON, expectedVersion: await version(), countryKey: 'fr' }),
       ),
     ).toBe('not_found');
     expect((await platformLog()).map((e) => e.action)).toContain('vat.country_retired');
   });
 
   it('retires a country at once even when a rate is scheduled, and refuses a supply date that is not a day', async () => {
-    await addCountry({ countryKey: 'qc' });
+    await addCountry({ countryKey: 'om' });
     await master.addRate({
       operatorId: PIA,
       reason: REASON,
       expectedVersion: await version(),
-      countryKey: 'qc',
+      countryKey: 'om',
+      treatment: 'standard',
       rateBp: 600,
       effectiveFrom: '2027-01-01',
     });
-    await master.retireCountry({ operatorId: PIA, reason: REASON, expectedVersion: await version(), countryKey: 'qc' });
+    await master.retireCountry({ operatorId: PIA, reason: REASON, expectedVersion: await version(), countryKey: 'om' });
     for (const day of ['2026-12-11', '2027-06-01'])
-      expect(await master.vatTreatmentFor('qc', day)).toMatchObject({ retired: true });
+      expect(await master.vatTreatmentFor('om', day)).toMatchObject({ retired: true });
     expect(await code(master.vatTreatmentFor('ae', '2026-02-30'))).toBe('date_invalid');
     expect(await code(master.vatTreatmentFor('ae', '2026-1-5'))).toBe('date_invalid');
   });

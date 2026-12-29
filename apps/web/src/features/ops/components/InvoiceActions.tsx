@@ -21,13 +21,14 @@ export function InvoiceRefusalText({ refusal }: { refusal: string | null }) {
 }
 
 /**
- * What finance does with an invoice (AIV-P5-051, AIV-P5-069), from artboards AInvoiceNew and ACreditNote. Deviations,
+ * What finance does with an invoice (AIV-P5-051, AIV-P5-069), from artboards A-InvoiceNew, A-InvoiceRC and ACreditNote. Deviations,
  * each with its reason (also in the PR body):
  * - Every action is a confirm dialog on the shared preview card: the artboards show the result of a press only.
  * - A credit note is a dialog on its invoice, not a page of its own; quantities can be typed, because #1381 credits part of
  *   a line. No draft of one, no fixed reasons and no choice of how it is settled: none is stored (money goes back
  *   outside Credalent, #1381), and the reason is for our own record, so it is not printed (ADR-032 point 11). The preview
  *   says the amounts; the A4 page of a note shows once it is issued.
+ * - A reverse-charge draft cannot be sent yet: its wording waits for the tax adviser (AIV-P5-074), so Send says why.
  * - No line saying nothing changes until you confirm: the shared card does not say so (DESIGN.md).
  */
 export function InvoiceActions({
@@ -100,7 +101,9 @@ export function InvoiceActions({
                   })
                 : t('page.noDetails'),
             )}
-            canConfirm={!dirty && buyer !== null && seller !== null && invoice.lines.length > 0}
+            canConfirm={
+              !dirty && buyer !== null && seller !== null && invoice.lines.length > 0 && paper.placeholder === null
+            }
             onConfirm={view.onSend}
           >
             <p className="mt-4">{number ? t('send.bodyKept', { number }) : t('send.bodyNumber')}</p>
@@ -108,6 +111,7 @@ export function InvoiceActions({
             {dirty && <p className="mt-4 font-bold">{t('send.saveFirst')}</p>}
             {!seller && <p className="mt-4 font-bold">{t('page.noSettings')}</p>}
             {invoice.lines.length === 0 && <p className="mt-4 font-bold">{t('refusals.no_lines')}</p>}
+            {paper.placeholder && <p className="mt-4 font-bold">{t('refusals.reverse_charge_wording')}</p>}
             {refused}
           </ReasonedChange>
         )}

@@ -26,10 +26,11 @@ export const printed = (text: string) =>
 
 const line = (max: number) => z.string().transform(printed).pipe(z.string().min(1).max(max).regex(PRINTABLE));
 /** A UAE tax registration number: 15 digits, typed with or without spaces. */
+const TRN = /^\d{15}$/;
 const trn = z
   .string()
   .transform((text) => text.replace(/[\s-]/g, ''))
-  .pipe(z.string().regex(/^\d{15}$/));
+  .pipe(z.string().regex(TRN));
 
 export const financeSettingsSchema = z.strictObject({
   legalName: line(200),
@@ -45,14 +46,22 @@ export const financeSettingsSchema = z.strictObject({
 });
 export type FinanceSettings = z.infer<typeof financeSettingsSchema>;
 
-export const billingDetailsSchema = z.strictObject({
-  legalName: line(200),
-  address: line(400),
-  /** Null for a customer that is not registered for VAT. */
-  trn: trn.nullable(),
-  contactName: line(120),
-  contactEmail: z.email().max(254),
-});
+export const billingDetailsSchema = z
+  .strictObject({
+    legalName: line(200),
+    address: line(400),
+    /** Decides its VAT (AIV-P5-074). That the master has it is checked where it is saved. */
+    countryKey: z.string().regex(/^[a-z]{2}$/),
+    /** A UAE TRN, or another country's own tax number as it is written there. Null for a customer registered for neither. */
+    trn: z.union([trn, line(40)]).nullable(),
+    contactName: line(120),
+    contactEmail: z.email().max(254),
+  })
+  .refine((d) => d.countryKey !== 'ae' || !d.trn || TRN.test(d.trn), {
+    path: ['trn'],
+    // Said together with what is wrong in the other fields.
+    when: ({ value }) => value instanceof Object,
+  });
 export type BillingDetails = z.infer<typeof billingDetailsSchema>;
 
 /** The two sides of an invoice as they stood when it was issued. */

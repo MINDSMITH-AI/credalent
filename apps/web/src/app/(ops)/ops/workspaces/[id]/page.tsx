@@ -19,7 +19,6 @@ import {
   listOperatorActions,
   platformOperator,
   supportAccessPanel,
-  vatRateToday,
 } from '@/server/operator';
 import { AccountActionsClient } from './AccountActionsClient.tsx';
 import { AiBudgetClient } from './AiBudgetClient.tsx';
@@ -60,9 +59,7 @@ export default async function WorkspacePage({ params }: PageProps<'/ops/workspac
     setsUp ? getFirstAdminInvitation(workspace.id) : null,
   ]);
   // Who is billed and how (AIV-P5-046): for the roles that see the account actions, never in the pilot.
-  const [billing, vatRateBp] = account
-    ? await Promise.all([getBillingDetails(workspace.id), vatRateToday()])
-    : [null, null];
+  const billing = account && (await getBillingDetails(workspace.id));
   return (
     <>
       <PageHeader
@@ -115,9 +112,7 @@ export default async function WorkspacePage({ params }: PageProps<'/ops/workspac
                     : null
                 }
               />
-              {billing && (
-                <BillingDetailsCard workspaceId={workspace.id} details={billing.details} vatRateBp={vatRateBp} />
-              )}
+              {billing && <BillingDetailsCard workspaceId={workspace.id} details={billing.details} vat={billing.vat} />}
             </>
           )
         }

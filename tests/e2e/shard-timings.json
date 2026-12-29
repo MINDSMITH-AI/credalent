@@ -80,6 +80,7 @@
   "ops-business.spec.ts": 8,
   "ops-catalogue-publish.spec.ts": 90,
   "ops-create-workspace.spec.ts": 6,
+  "ops-countries.spec.ts": 4,
   "ops-features.spec.ts": 3,
   "ops-invoices.spec.ts": 13,
   "ops-messages.spec.ts": 20,

@@ -139,6 +139,12 @@ describe('a draft', () => {
     expect(inDialog().getByRole('button', { name: 'Send' })).toHaveProperty('disabled', true);
   });
 
+  it('a reverse-charge draft cannot be sent, and Send says why', async () => {
+    render(page(draft({ vatTreatment: 'reverse_charge', vatRateBp: 0, vatMinor: 0 }), { first: 'send' }));
+    expect(inDialog().getByText(/the tax adviser has not given its wording/)).toBeTruthy();
+    expect(inDialog().getByRole('button', { name: 'Send' })).toHaveProperty('disabled', true);
+  });
+
   it('says a refusal in the dialog, and that email is off here', async () => {
     call.mockResolvedValue({ ok: false, error: 'rate_changed' });
     render(page(draft(), { first: 'send', emailsOn: false }));

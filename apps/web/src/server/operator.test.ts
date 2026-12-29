@@ -498,7 +498,8 @@ vi.mock('./subscriptions', () => ({
 const invoiceCall = vi.hoisted(() => vi.fn(async (_name: string, _input?: unknown): Promise<unknown> => []));
 vi.mock('./invoices', () => ({
   getInvoices: () => new Proxy({}, { get: (_, name: string) => (input?: unknown) => invoiceCall(name, input) }),
-  getVatMaster: () => ({ vatTreatmentFor: (...input: unknown[]) => invoiceCall('vat', input) }),
+  getVatMaster: () =>
+    new Proxy({}, { get: (_, name: string) => (input?: unknown) => invoiceCall(`vat.${name}`, input) }),
 }));
 vi.mock('./flags', () => ({ pilotMode: () => pilot.on }));
 const listOperatorEntries = vi.fn();
@@ -791,7 +792,11 @@ describe('each operator role reaches only its own part of the console', () => {
     ['sendInvoice', 'subscription.change', () => m.sendInvoice(any)],
     ['startInvoice', 'subscription.change', () => m.startInvoice(DEMO)],
     ['undoInvoiceSend', 'subscription.change', () => m.undoInvoiceSend(any)],
-    ['vatRateToday', 'subscription.change', () => m.vatRateToday()],
+    // AIV-P5-074.
+    ['countriesAndVat', 'plans.manage', () => m.countriesAndVat()],
+    ['addVatCountry', 'plans.manage', () => m.addVatCountry(any)],
+    ['addVatRate', 'plans.manage', () => m.addVatRate(any)],
+    ['retireVatCountry', 'plans.manage', () => m.retireVatCountry(any)],
     ['workspaceSubscriptions', 'subscription.change', () => m.workspaceSubscriptions()],
     ['extendWorkspaceTrial', 'trial.extend', () => m.extendWorkspaceTrial(any)],
     // AIV-P2-205: each card's figures are for a role that may do what the card does, and for no other.
@@ -856,7 +861,7 @@ describe('each operator role reaches only its own part of the console', () => {
       ENTRIES.findIndex(([name]) => name === 'billingToday'),
       ENTRIES.findIndex(([name]) => name === 'workspaceSubscriptions') + 1,
     );
-    expect(all).toHaveLength(20);
+    expect(all).toHaveLength(23);
     pilot.on = true;
     try {
       for (const [name, , call] of all) await expect(call(), name).rejects.toThrow('404');
@@ -875,6 +880,38 @@ describe('each operator role reaches only its own part of the console', () => {
     invoiceCall.mockClear();
     await expect(m.saveBillingDetails({ workspaceId: 'none', details: any, reason: 'r' })).rejects.toThrow('not found');
     expect(invoiceCall).not.toHaveBeenCalled();
+  });
+
+  it('a country is saved in AED under its own name, whatever the request says, by the signed-in operator', async () => {
+    roles.set('rania.k@example.com', 'owner');
+    const rule = { countryKey: 'sg', treatment: 'reverse_charge' as const, rateBp: null, effectiveFrom: '2027-02-01' };
+    const asked = {
+      expectedVersion: 1,
+      reason: 'First customer there',
+      rule: { ...rule, label: 'X', currency: 'USD' },
+    };
+    await m.addVatCountry({ ...asked, operatorId: PIA } as never);
+    expect(invoiceCall).toHaveBeenLastCalledWith('vat.addCountry', {
+      ...asked,
+      operatorId: RANIA,
+      rule: { ...rule, label: 'Singapore', currency: 'AED' },
+    });
+  });
+
+  it('names who published each VAT version: null for the launch data, empty for an operator who is gone', async () => {
+    roles.set('rania.k@example.com', 'owner');
+    invoiceCall.mockResolvedValueOnce({
+      version: 3,
+      countries: [],
+      rules: [
+        { version: 1, publishedBy: 'system:seed' },
+        { version: 2, publishedBy: RANIA },
+        { version: 3, publishedBy: '0190d4a2-0000-7000-8000-00000000a0ff' },
+      ],
+    });
+    const found = await m.countriesAndVat();
+    expect(found.rules.map((r) => r.publisher)).toEqual([null, 'Rania K', '']);
+    expect(found.operator).toBe('Rania K');
   });
 
   // SAFETY: mutation check: returned `month` whole for every role from businessBook -> this test failed
