@@ -8,7 +8,7 @@
 // - the score is the shared ScoreWithUncertainty, "49 of 100" with "up to 60 if claims hold", under the name, not the
 //   artboard's ring (AIV-P1-328: one notation everywhere).
 import { useFormatter, useTranslations, zoneLabel } from '@credalent/i18n/react';
-import { Button, buttonClassName, IconButton, Menu, StatusBadge, type MenuItem } from '@credalent/ui';
+import { Button, buttonClassName, IconButton, Menu, type MenuItem } from '@credalent/ui';
 import { CalendarClock, Ellipsis, Mail } from 'lucide-react';
 import type { Route } from 'next';
 import Link from 'next/link';
@@ -156,7 +156,7 @@ function When({ entry, view }: { entry: CalendarEntry; view: CalendarView }) {
 function Actions({ entry, now, schedule }: { entry: CalendarEntry; now: Date; schedule: ScheduleView | null }) {
   const t = useTranslations('interviews');
   const c = useTranslations('interviews.calendar.selected');
-  const { planNext, onLink } = use(RowActions);
+  const { planNext } = use(RowActions);
   const name = entry.rows[0]?.candidate ?? t('unnamed');
   const openRows = entry.rows.filter((r) => r.status !== 'completed' && r.status !== 'cancelled' && !r.early);
   const panelItems = usePanelItems(openRows);
@@ -272,9 +272,6 @@ function Actions({ entry, now, schedule }: { entry: CalendarEntry; now: Date; sc
         ))}
       </div>
       {tool && !call.meetingUrl && <p className="text-meta text-text-2">{c('linkSaved', { tool })}</p>}
-      {onLink && openRows.some((each) => each.status === 'scheduled' && each.linkOpen) && (
-        <StatusBadge status="informational" label={t('linkRow.status')} />
-      )}
     </>
   );
 }
