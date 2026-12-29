@@ -757,6 +757,9 @@ async function guarded<K extends Kind>(
   // Only a change that would succeed becomes a request: its rules refuse it here, to the form, as they always did.
   // One request of a kind per target: a second reason, request key or hand-over choice would pass the approvals' hash,
   // so it stores nothing more and answers as the first did.
+  // shortcut: a waiting request nobody can agree to any more (its asker removed, its receiver gone, new open work)
+  // still blocks a new ask until it is taken back, refused or 24 hours pass; and the check and the insert are two
+  // transactions, so two asks at once can both be stored. Upgrade to a unique index on the target in ops.
   // SAFETY: mutation check: removed this return -> "a second ask with another reason" failed (operator.test.ts)
   if (await waitingAsk(kind, input)) return 'waiting';
   if (isTeamKind(kind)) await (TEAM_CHECKS[kind] as (by: Asker, input: unknown) => Promise<unknown>)(operator, input);
@@ -1899,23 +1902,19 @@ export async function teamPerson(operatorId: string): Promise<TeamPersonFacts | 
   const person = await teamConsole().person(operatorId);
   if (!person) return null;
   const { id, email, role, paused, lastDay, configured, userId, joinedAt } = person;
-  const [roleAsked, removalAsked, name, held, team, lately] = await Promise.all([
-    // Every role asked about them: each is its own request (AIV-P2-237).
-    getApprovals()
-      .waiting()
-      .then((requests) =>
-        requests.flatMap((request) => {
-          const change = storedChange(request.input);
-          const input = change?.kind === 'teamRole' ? (change.input as InputOf<'teamRole'>) : null;
-          return input?.operatorId === id ? [input.role] : [];
-        }),
-      ),
-    waitingAsk('teamRemove', { operatorId: id }),
+  const [requests, name, held, team, lately] = await Promise.all([
+    getApprovals().waiting(),
     userId ? nameOf(userId) : null,
     userId ? supportConsole().heldBy(userId) : [],
     platformTeam(),
     userId ? getAudit().listPlatformEntries({ actorId: userId, pageSize: 5 }) : { entries: [] },
   ]);
+  // What already waits about them (AIV-P2-237): every role asked is its own request.
+  const asked = requests.flatMap((request) => {
+    const change = storedChange(request.input);
+    const input = change?.input as { operatorId?: string; role?: OperatorRole } | undefined;
+    return change && input?.operatorId === id ? [{ kind: change.kind, role: input.role }] : [];
+  });
   return {
     id,
     name: name === email ? null : name,
@@ -1927,7 +1926,10 @@ export async function teamPerson(operatorId: string): Promise<TeamPersonFacts | 
     you: userId === actor.userId,
     joinedAt,
     signedIn: userId !== null,
-    waiting: { roles: roleAsked, remove: removalAsked !== null },
+    waiting: {
+      roles: asked.flatMap(({ kind, role: to }) => (kind === 'teamRole' && to ? [to] : [])),
+      remove: asked.some(({ kind }) => kind === 'teamRemove'),
+    },
     may: personMay({ userId: actor.userId, role: actor.role }, { userId, role, configured, paused, lastDay }),
     held: held.map((request) => request.number),
     receivers: team

@@ -130,13 +130,37 @@ describe('Scenario: What already waits for a second person is not offered again 
   it('an asked role and an asked removal say so, with no button for the same ask', async () => {
     show(rania({ waiting: { roles: ['owner'], remove: true } }));
     expect(screen.getByText('A change to Owner is waiting for a second person.')).toBeTruthy();
-    expect(screen.getByText('Removal is waiting for a second person.')).toBeTruthy();
+    // Each note leads to where the request can be taken back.
+    expect(screen.getByRole('link', { name: 'Removal is waiting for a second person.' }).getAttribute('href')).toBe(
+      '/ops',
+    );
     expect(screen.queryByRole('button', { name: /Remove/ })).toBeNull();
     await userEvent.click(screen.getByRole('radio', { name: /^Owner/ }));
     expect(screen.queryByRole('button', { name: 'Ask a second person to agree' })).toBeNull();
     // Another role is another change.
     await userEvent.click(screen.getByRole('radio', { name: /^Quality/ }));
     expect(screen.getByRole('button', { name: 'Save the change' })).toBeTruthy();
+  });
+});
+
+const page = (person: TeamPersonFacts) => (
+  <IntlProvider {...intl}>
+    <TeamPersonClient person={person} />
+  </IntlProvider>
+);
+
+describe('Scenario: The focus follows a confirmed ask (AIV-P2-237)', () => {
+  it('moves to the waiting note when the removal button gives way to it', async () => {
+    actions.remove.mockResolvedValueOnce({ ok: true, waiting: true });
+    const owner = rania({ role: 'owner' });
+    const { rerender } = render(page(owner));
+    await userEvent.click(screen.getByRole('button', { name: /Remove/ }));
+    await userEvent.click(
+      within(screen.getByRole('dialog')).getByRole('button', { name: 'Ask a second person to agree' }),
+    );
+    // The action makes the page fresh, and the request now shows.
+    rerender(page({ ...owner, waiting: { roles: [], remove: true } }));
+    expect(document.activeElement?.textContent).toBe('Removal is waiting for a second person.');
   });
 });
 

@@ -6055,7 +6055,7 @@
       "absent": "{column}: none on every row.",
       "absentNo": "{column}: no on every row.",
       "newest": "Up to the newest 200 emails. An email about a candidate reads “Candidate email”, whatever it was.",
-      "noGrant": "You have no support access to this workspace now. Its admin must approve it first.",
+      "noGrant": "You have no support access to this workspace now. It needs an active workspace and its admin’s approval.",
       "toWorkspaces": "Back to workspaces"
     },
     "supportAccess": {
@@ -6092,7 +6092,7 @@
         "not_open": "That request is no longer open. Nothing changed.",
         "not_available": "This workspace is not open, so nobody there can answer.",
         "failed": "That did not work. Nothing changed.",
-        "no_admin": "No admin of this workspace has joined yet, so nobody can approve access. You can ask once one has accepted the invitation."
+        "no_admin": "No admin of this workspace is active, so nobody can approve access. You can ask once an admin is active."
       }
     },
     "messages": {

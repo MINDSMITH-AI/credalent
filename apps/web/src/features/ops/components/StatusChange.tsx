@@ -15,6 +15,8 @@ const icons = { approve: Check, reject: X } as const;
 // preview-confirm pattern, AGENTS.md 4).
 // Deviation from the ticket and artboard: the suspend reason reads "shown to the workspace’s members", not "sent to the
 // workspace admin": nothing is sent, and every member reads it on the paused page (AIV-P2-037).
+const takeFocus = (element: HTMLElement | null) => element?.focus();
+
 /** Suspend, reactivate, approve or reject one workspace (AIV-P2-037, AIV-P2-039). */
 export function StatusChange({
   waiting = false,
@@ -30,7 +32,12 @@ export function StatusChange({
       {...(waiting && {
         // A link to where it is agreed or taken back: the header hides an actions row with no control in it.
         instead: (
-          <Link href="/ops" className="inline-flex min-h-11 items-center">
+          <Link
+            href="/ops"
+            className="inline-flex min-h-11 items-center"
+            // It has just replaced the button that was confirmed, so the focus moves to it.
+            {...(view.done === 'waiting' && { ref: takeFocus })}
+          >
             <Chip tone="neutral" icon={<Hourglass aria-hidden="true" className="size-3.5" />}>
               {t('waitingChip', { action: t(`${view.change}.open`) })}
             </Chip>

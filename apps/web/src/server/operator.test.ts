@@ -1807,6 +1807,8 @@ describe('teamList', () => {
 // AIV-P2-202, AIV-P2-203: the console's changes to the operator team. The team module is replaced: who may act on whom
 // is tests/integration/src/ops-team.test.ts; here, which permission each change asks for, what is queued with it, and
 // what a second person's agreement applies.
+const asks = (kind: string, input: object) => ({ id: kind, input: { kind, input } });
+
 describe('the operator team: invitations, roles and removals', () => {
   const LINA = '0190d4a2-0000-7000-8000-00000000a007';
   const ROW = '0190d4a2-0000-7000-8000-0000000000d1';
@@ -1841,6 +1843,23 @@ describe('the operator team: invitations, roles and removals', () => {
     teamConsole.invite.mockResolvedValue([{ invitation, token: 'secret-token' }]);
     teamConsole.person.mockResolvedValue(person());
     approvals.waiting.mockResolvedValue([]);
+  });
+
+  // AIV-P2-237: the page is told what already waits about this person, and about nobody else.
+  it('a person’s page knows the roles and the removal that wait for them', async () => {
+    const other = '0190d4a2-0000-7000-8000-0000000000d2';
+    supportConsole.openCounts.mockResolvedValue({});
+    listPlatformEntries.mockResolvedValue({ entries: [], nextCursor: null });
+    approvals.waiting.mockResolvedValue([
+      asks('teamRole', { operatorId: ROW, role: 'owner' }),
+      asks('teamRole', { operatorId: other, role: 'admin' }),
+      asks('teamRemove', { operatorId: other, toUserId: null }),
+      asks('places', { operatorId: ROW }),
+    ]);
+    expect((await operatorModule.teamPerson(ROW))?.waiting).toEqual({ roles: ['owner'], remove: false });
+    expect(approvals.waiting).toHaveBeenCalledTimes(1);
+    approvals.waiting.mockResolvedValue([asks('teamRemove', { operatorId: ROW, toUserId: null })]);
+    expect((await operatorModule.teamPerson(ROW))?.waiting).toEqual({ roles: [], remove: true });
   });
 
   it('Scenario: Invite two people: the invitation is applied as the caller, with its email queued in its transaction', async () => {
@@ -2136,6 +2155,7 @@ describe('the operator team: invitations, roles and removals', () => {
       emails: true,
     });
     expect(listPlatformEntries).toHaveBeenCalledWith({ actorId: NADIA, pageSize: 5 });
+    expect(page?.waiting).toEqual({ roles: [], remove: false });
     // Whoever answers support now, never the person themselves.
     expect(page?.receivers.map((r) => r.name).toSorted()).toEqual(['Lina H', 'Pia Platform', 'Theo Platform']);
     expect(page?.may).toMatchObject({ pause: true, signOut: true, remove: 'yes' });

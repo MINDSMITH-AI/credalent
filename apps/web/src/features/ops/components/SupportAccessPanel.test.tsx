@@ -88,7 +88,7 @@ describe('what the panel reads', () => {
     // An admin with no name still counts.
     expect(accessPanelOf('w', null, 'pia', [null], true)).toMatchObject({ canAsk: true, noAdmin: false });
     show(value);
-    expect(screen.getByText(/No admin of this workspace has joined yet/)).toBeTruthy();
+    expect(screen.getByText(/No admin of this workspace is active/)).toBeTruthy();
     expect(screen.queryByRole('textbox')).toBeNull();
     expect(screen.queryByRole('button')).toBeNull();
   });

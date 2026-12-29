@@ -105,6 +105,12 @@ describe('Scenario: A change that already waits is not offered again (AIV-P2-237
     // A link, so the page header, which hides actions with no control, still shows it.
     const link = screen.getByRole('link', { name: 'Suspend workspace: waiting for a second person' });
     expect(link.getAttribute('href')).toBe('/ops');
+    expect(document.activeElement).not.toBe(link);
+  });
+
+  it('takes the focus when it replaces the button just confirmed', () => {
+    render(<Card onConfirm={async () => {}} waiting done="waiting" />);
+    expect(document.activeElement).toBe(screen.getByRole('link'));
     expect(screen.queryByRole('button')).toBeNull();
   });
 });

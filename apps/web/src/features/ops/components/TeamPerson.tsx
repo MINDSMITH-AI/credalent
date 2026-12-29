@@ -82,7 +82,9 @@ export function TeamPerson({ view, emails }: { view: TeamPersonView; emails: boo
             {person.lastDay !== null && may.lastDay && <p className="text-meta text-text-2">{tp('ownerNoLastDay')}</p>}
             {person.waiting.roles.map((role) => (
               <Note key={role} as="output">
-                {tp('roleWaiting', { role: t(`roles.${role}.name`) })}
+                <WaitingLink focus={view.done === 'waiting' && role === view.role}>
+                  {tp('roleWaiting', { role: t(`roles.${role}.name`) })}
+                </WaitingLink>
               </Note>
             ))}
             {changed && !roleWaits && (
@@ -137,7 +139,9 @@ export function TeamPerson({ view, emails }: { view: TeamPersonView; emails: boo
               <p className="text-meta text-text-2">{tp('leavesLine')}</p>
             </div>
             {person.waiting.remove ? (
-              <Note as="output">{tp('removeWaiting')}</Note>
+              <Note as="output">
+                <WaitingLink focus={view.done === 'waiting'}>{tp('removeWaiting')}</WaitingLink>
+              </Note>
             ) : (
               may.remove !== 'no' && <Button onClick={() => view.onOpen({ kind: 'remove' })}>{tp('remove')}</Button>
             )}
@@ -234,6 +238,20 @@ export function TeamPerson({ view, emails }: { view: TeamPersonView; emails: boo
 }
 
 const noop = () => {};
+
+const takeFocus = (element: HTMLElement | null) => element?.focus();
+
+/**
+ * A waiting note's link to the console home, where the request is agreed or taken back (AIV-P2-237). `focus`: it has
+ * just replaced the button that was confirmed, so the focus moves to it.
+ */
+function WaitingLink({ focus, children }: { focus: boolean; children: string }) {
+  return (
+    <Link href="/ops" className="underline underline-offset-2" {...(focus && { ref: takeFocus })}>
+      {children}
+    </Link>
+  );
+}
 
 /** The line under the name: the work email, the day they joined and, when their access ends by itself, the last day. */
 export function PersonLine({ person }: { person: Pick<TeamPersonFacts, 'email' | 'joinedAt' | 'lastDay'> }) {
