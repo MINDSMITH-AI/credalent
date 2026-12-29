@@ -43,7 +43,7 @@ let retail: string;
 const urlFor = (role: string) =>
   `postgres://${role}:local_dev_only@${container.getHost()}:${container.getPort()}/${container.getDatabase()}`;
 
-async function source(workspaceId: string, kind: 'cv' | 'document') {
+async function source(workspaceId: string, kind: 'cv' | 'document' | 'repository') {
   const sourceId = fresh();
   const candidateId = fresh();
   await withWorkspace(app, workspaceId, (tx) =>
