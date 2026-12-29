@@ -16,7 +16,7 @@ import { approvedWorkspace, PIA, THEO } from './workspaces.ts';
 // (playwright.config.ts): a published listing joins the candidate site, whose specs count its jobs, so it is unpublished
 // by the end. OUTBOUND is on here: "Remove" and the appeal's answer each queue the owner's email; nothing is delivered.
 // Proven lower (AGENTS.md 2.8): "Ask for a fix" and "No problem" in moderation.test.ts and Moderation.test.tsx, and
-// #189's search hold in the job page's page.test.tsx and public-jobs.test.ts.
+// #189's search hold in the job page's page.test.tsx, publicPages.test.tsx (the sitemap) and public-jobs.test.ts.
 
 type Made = {
   workspace: string;

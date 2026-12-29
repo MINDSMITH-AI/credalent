@@ -160,6 +160,20 @@ describe('Scenario: Reason required', () => {
   });
 });
 
+describe('Scenario: No problem', () => {
+  it('needs no message or reason: the preview opens at once, and Confirm applies it', async () => {
+    const onConfirm = vi.fn(async () => {});
+    showCard({ ...warehouse, flags: [{ rule: 'pay' }] }, onConfirm);
+    await userEvent.click(screen.getByRole('radio', { name: 'No problem' }));
+    expect(screen.queryByRole('textbox')).toBeNull();
+    await userEvent.click(screen.getByRole('button', { name: /^Review decision/ }));
+    const dialog = screen.getByRole('dialog', { name: 'No problem with Warehouse Supervisor · Sample Logistics LLC?' });
+    expect(onConfirm).not.toHaveBeenCalled();
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Confirm' }));
+    expect(onConfirm).toHaveBeenCalledOnce();
+  });
+});
+
 const appeal: AppealItem = {
   ...warehouse,
   decisionId: '0190d4a2-0000-7000-8000-0000000005f1',
@@ -172,7 +186,8 @@ const appeal: AppealItem = {
   leaveToAnother: false,
 };
 
-function Queue({ items = [warehouse], appeals = [appeal] }: { items?: QueueItem[]; appeals?: AppealItem[] }) {
+type QueueProps = { items?: QueueItem[]; appeals?: AppealItem[]; done?: boolean };
+function Queue({ items = [warehouse], appeals = [appeal], done = false }: QueueProps) {
   const [filter, setFilter] = useState<ModerationFilter>('all');
   return (
     <ModerationQueue
@@ -180,7 +195,7 @@ function Queue({ items = [warehouse], appeals = [appeal] }: { items?: QueueItem[
       appeals={appeals}
       filter={filter}
       onFilterChange={setFilter}
-      done={false}
+      done={done}
       renderItem={(item) => <p>listing: {item.title}</p>}
       renderAppeal={(item) => <p>appeal: {item.title}</p>}
     />
@@ -215,6 +230,15 @@ describe('The queue lists listings and appeals, and nothing about portfolios (dr
     );
     expect(screen.getByText('Nothing is waiting for a decision.')).toBeTruthy();
     expect(tabs()).toEqual(['All 0', 'Job listings 0', 'Appeals 0']);
+  });
+
+  it('says a decision was recorded, once one was', () => {
+    render(
+      <IntlProvider {...intl}>
+        <Queue done />
+      </IntlProvider>,
+    );
+    expect(screen.getByText('Decision recorded.')).toBeTruthy();
   });
 });
 
