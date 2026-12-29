@@ -212,7 +212,7 @@ export default async function SettingsPage({ searchParams }: PageProps<'/app/set
           <p className="text-meta text-text-2">{t('settings.areas.data.body')}</p>
           {canEdit && (
             <>
-              <Link href="/app/settings/data-requests" className="text-body font-bold text-action underline">
+              <Link href="/app/settings/data-requests" className="text-body font-bold text-action-text underline">
                 {t('settings.dataRequests.title')}
               </Link>
               <Link href="/app/settings/support-access" className="text-body font-bold text-action underline">

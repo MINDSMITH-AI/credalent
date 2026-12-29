@@ -34,7 +34,7 @@ export function ConfirmIdentity({
         ) : (
           <output className="block max-w-[62ch] text-body text-text">{t(model.state)}</output>
         )}
-        <Link href={'/candidates/me' as Route} className="text-body font-bold text-action underline">
+        <Link href={'/candidates/me' as Route} className="text-body font-bold text-action-text underline">
           {t('back')}
         </Link>
       </Card>

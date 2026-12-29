@@ -29,7 +29,7 @@ export function CorrectionRequest({ request, view }: { request: CorrectionRow; v
         <Link
           key={record.id}
           href={`/app/candidates/${record.id}` as Route}
-          className="font-bold text-action underline"
+          className="font-bold text-action-text underline"
         >
           {records.length > 1
             ? t('recordOf', { name: record.name, number: index + 1, total: records.length })
