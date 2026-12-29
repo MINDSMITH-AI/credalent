@@ -31,6 +31,8 @@ let app: Db;
 let workspaces: WorkspacesContract;
 let feed: NotificationFeed;
 let now = new Date('2026-12-01T10:00:00Z');
+/** Per workspace, the newest audit entry in the transaction when the bell was last told: the change's own is not there yet. */
+const auditWhenTold = new Map<string, number>();
 
 const urlFor = (role: string) =>
   `postgres://${role}:local_dev_only@${container.getHost()}:${container.getPort()}/${container.getDatabase()}`;
@@ -41,13 +43,29 @@ beforeAll(async () => {
   await admin.$client.unsafe(rolesSql);
   await migrateModules(urlFor('aivera_migrator'), MODULES);
   app = createDb(urlFor('aivera_app'), { max: 4 });
+  const bell = handOverBell(() => now);
+  const note = async (tx: Parameters<NonNullable<typeof bell.closed>>[0], workspaceId: string) => {
+    const [entry] = await tx.execute<{ seq: string | null }>(
+      sql`select max(seq) as seq from audit.entry where workspace_id = ${workspaceId}`,
+    );
+    auditWhenTold.set(workspaceId, Number(entry?.seq ?? 0));
+  };
   workspaces = createWorkspaces(
     app,
     createAudit(app, () => now),
     () => now,
     undefined,
     undefined,
-    handOverBell(() => now),
+    {
+      asked: async (tx, workspaceId, toUserId) => {
+        await bell.asked?.(tx, workspaceId, toUserId);
+        await note(tx, workspaceId);
+      },
+      closed: async (tx, workspaceId) => {
+        await bell.closed?.(tx, workspaceId);
+        await note(tx, workspaceId);
+      },
+    },
   );
   // A hand-over's row names no job, proof, guide or interview, so the bell asks none of these.
   feed = createNotificationFeed({
@@ -727,12 +745,14 @@ describe('Scenario: What counts, and only the workspace’s own people count', (
 });
 
 const waitingFor = (workspaceId: string, userId = YARA) => as(userId, workspaceId, (ctx) => feed.count(ctx));
-const lastAudit = async (workspaceId: string) =>
-  (
-    await admin.execute<{ action: string }>(
-      sql`select action from audit.entry where workspace_id = ${workspaceId} order by seq desc limit 1`,
-    )
-  )[0]?.action;
+/** The workspace's newest audit entry, which must be newer than what its bell saw: the entry is written last (AGENTS.md 3.6). */
+const lastAudit = async (workspaceId: string) => {
+  const [entry] = await admin.execute<{ action: string; seq: string }>(
+    sql`select action, seq from audit.entry where workspace_id = ${workspaceId} order by seq desc limit 1`,
+  );
+  expect(Number(entry?.seq)).toBeGreaterThan(auditWhenTold.get(workspaceId) ?? Infinity);
+  return entry?.action;
+};
 
 // AIV-P2-233: the asked admin hears of the request in the bell, and of nothing once there is nothing left to answer.
 describe('Feature: Tell the asked Admin that the Owner wants to hand over the workspace', () => {
@@ -792,6 +812,7 @@ describe('Feature: Tell the asked Admin that the Owner wants to hand over the wo
   // demoted, paused and removed rows failed (the row stayed open and Yara's bell still counted it)
   // SAFETY: mutation check: removed `hooks.closed` from the store's `deleteHandOver` -> the declined and taken-back rows
   // failed, and company-owner-change's "the old owner's open hand-over request ends with the change"
+  // SAFETY: mutation check: told the bell after `endHandOver`'s audit entry -> the declined and taken-back rows failed
   // SAFETY: mutation check: told the admin on every write, not only an `asked` one -> the accepted, demoted, paused and
   // removed rows failed (a new row opened as the old one closed)
   it.each<[string, string, (id: string) => Promise<unknown>]>([

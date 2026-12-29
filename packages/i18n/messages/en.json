@@ -14870,7 +14870,7 @@
         },
         "approvals": {
           "name": "Approvals",
-          "line": "A scoring guide is approved or sent back"
+          "line": "A scoring guide is approved or sent back, or the owner asks an admin to take over"
         },
         "interviews": {
           "name": "Interviews",

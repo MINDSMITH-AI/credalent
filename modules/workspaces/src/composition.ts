@@ -250,8 +250,9 @@ export function createOwnerChangeSweep(config: {
   audit: AuditContract;
   workspaceIds(): Promise<string[]>;
   now?: () => Date;
-  /** The applied change ends the old owner's open request: its bell row closes with it (AIV-P2-233). */
-  handOver?: HandOverHooks;
+  /** The applied change ends the old owner's open request: its bell row closes with it (AIV-P2-233). Required, so the
+   * worker cannot forget it. */
+  handOver: HandOverHooks;
 }) {
   const workspaces = createWorkspaces(config.db, config.audit, config.now, undefined, undefined, config.handOver);
   return async () => {
