@@ -326,6 +326,9 @@ const catalogue = vi.hoisted(() => ({
 const deletions = vi.hoisted(() => ({
   listDeletionRequests: vi.fn(async (): Promise<unknown[]> => []),
   markDeletionRequest: vi.fn(async (_input: unknown) => {}),
+  approveDeletionRequest: vi.fn(async (_input: unknown) => 'approved'),
+  closeDeletionRequest: vi.fn(async (_input: unknown) => {}),
+  rerunErasure: vi.fn(async (_input: unknown) => 'started'),
 }));
 vi.mock('@credalent/candidates/composition', () => ({ createDeletionQueue: () => deletions }));
 const parked = vi.hoisted(() => ({
@@ -699,6 +702,9 @@ describe('each operator role reaches only its own part of the console', () => {
     ['refuseRoleRequest', 'role_requests.answer', () => m.refuseRoleRequest(DEMO, 'Not a family we judge')],
     ['deletionRequestQueue', 'privacy.handle', () => m.deletionRequestQueue()],
     ['markDeletionRequest', 'privacy.handle', () => m.markDeletionRequest(any)],
+    ['approveDeletionRequest', 'privacy.handle', () => m.approveDeletionRequest(DEMO)],
+    ['closeDeletionRequest', 'privacy.handle', () => m.closeDeletionRequest(any)],
+    ['rerunErasure', 'privacy.handle', () => m.rerunErasure(DEMO)],
     ['parkedEvents', 'events.requeue', () => m.parkedEvents()],
     ['requeueParkedEvent', 'events.requeue', () => m.requeueParkedEvent(any)],
     ['qualityReads', 'quality.view', () => m.qualityReads()],
@@ -922,6 +928,8 @@ describe('each operator role reaches only its own part of the console', () => {
 
   // SAFETY: mutation check: removed `await platformOperator('privacy.handle')` from deletionRequestQueue -> the
   // refused roles' cases failed (AIV-P1-404). Removing it from /ops/privacy's page fails the architecture test instead.
+  // SAFETY: mutation check: approveDeletionRequest, closeDeletionRequest and rerunErasure asked for `console.open` only ->
+  // the refused roles' cases failed (AIV-P5-086)
   // SAFETY: mutation check: removed `if (!operatorMay(operator.role, action)) forbidden()` from platformOperator -> every refused case failed
   it.each(OPERATOR_ROLES)(
     '%s is served what the map allows and gets 403 for the rest, before anything is read',
@@ -3596,6 +3604,71 @@ describe("a company's places and its owner (AIV-P2-205)", () => {
 });
 
 const asRole = (role: OperatorRole) => roles.set('rania.k@example.com', role);
+
+const byWorkspace = (parts: Record<string, unknown[]>) =>
+  deletions.listDeletionRequests.mockImplementation(async (...args: unknown[]) => parts[String(args[0])] ?? []);
+const called = (fn: { mock: { calls: unknown[][] } }) => fn.mock.calls.map(([input]) => input);
+
+describe('Feature: Start a request’s erasure in each of its workspaces (AIV-P5-086, AIV-P5-085)', () => {
+  const RANIA = '0190d4a2-0000-7000-8000-00000000a005';
+  const GROUP = '0190d4a2-0000-7000-8000-0000000000aa';
+  const part = (requestId: string, more = {}) => ({
+    requestId,
+    accountRequestId: GROUP,
+    requestedAt: new Date(0),
+    status: 'open',
+    closedAs: null,
+    handledBy: null,
+    completedAt: null,
+    approved: false,
+    stuck: false,
+    ...more,
+  });
+  beforeEach(() => {
+    users[RANIA] = { id: RANIA, email: 'rania.k@example.com', displayName: 'Rania K', createdAt: new Date(0) };
+    session.mockResolvedValue(RANIA);
+    asRole('admin');
+    const gulf = { ...summary, id: 'w-gulf', name: 'Gulf Talent Partners' };
+    listSummaries.mockImplementation(async () => ({ total: 2, summaries: [summary, gulf] }));
+    byWorkspace({ [DEMO]: [part('r1'), part('other', { accountRequestId: null })], 'w-gulf': [part('r2')] });
+  });
+  afterEach(() => {
+    listSummaries.mockImplementation(async () => ({ total: 1, summaries: [summary] }));
+    deletions.listDeletionRequests.mockImplementation(async () => []);
+    deletions.approveDeletionRequest.mockReset().mockResolvedValue('approved');
+    deletions.rerunErasure.mockReset().mockResolvedValue('started');
+  });
+
+  it('approves every part of the row and no other request, as the operator signed in', async () => {
+    expect(await operatorModule.approveDeletionRequest(GROUP)).toBe('started');
+    expect(called(deletions.approveDeletionRequest)).toEqual([
+      { operatorId: RANIA, workspaceId: DEMO, requestId: 'r1' },
+      { operatorId: RANIA, workspaceId: 'w-gulf', requestId: 'r2' },
+    ]);
+  });
+
+  it('Scenario: Partly failed: one workspace fails, the other starts, and it says so', async () => {
+    deletions.approveDeletionRequest.mockRejectedValueOnce(new Error('down'));
+    expect(await operatorModule.approveDeletionRequest(GROUP)).toBe('partly');
+    expect(deletions.approveDeletionRequest).toHaveBeenCalledTimes(2);
+  });
+
+  it('nothing started is a failure, and a closed or unknown request has nothing to start', async () => {
+    deletions.approveDeletionRequest.mockRejectedValue(new Error('down'));
+    await expect(operatorModule.approveDeletionRequest('other')).rejects.toThrow('erasure not started');
+    deletions.approveDeletionRequest.mockReset().mockResolvedValue('closed');
+    expect(await operatorModule.approveDeletionRequest('other')).toBe('gone');
+    expect(await operatorModule.approveDeletionRequest('nope')).toBe('gone');
+  });
+
+  it('runs only the stuck parts again', async () => {
+    byWorkspace({ [DEMO]: [part('r1', { approved: true })], 'w-gulf': [part('r2', { approved: true, stuck: true })] });
+    expect(await operatorModule.rerunErasure(GROUP)).toBe('started');
+    expect(called(deletions.rerunErasure)).toEqual([{ operatorId: RANIA, workspaceId: 'w-gulf', requestId: 'r2' }]);
+    deletions.rerunErasure.mockResolvedValue('running');
+    expect(await operatorModule.rerunErasure(GROUP)).toBe('gone');
+  });
+});
 
 describe('Feature: Search from the console top bar (AIV-P5-063)', () => {
   const RANIA = '0190d4a2-0000-7000-8000-00000000a005';

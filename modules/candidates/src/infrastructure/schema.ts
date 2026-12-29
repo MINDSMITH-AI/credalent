@@ -205,20 +205,29 @@ export const deletionRequest = candidates
       // AIV-P5-018: shared by the requests one account deletion recorded, one per workspace. Random: it names nobody.
       accountRequestId: uuid('account_request_id'),
       erasedAt: timestamp('erased_at', { withTimezone: true }),
+      // AIV-P5-085: when an operator last ran the erasure again, for the participants that had not reported.
+      erasureRerunAt: timestamp('erasure_rerun_at', { withTimezone: true }),
       // AIV-P1-404: where the operator says the request stands, who said so last and why. Once `erased_at` is set the
-      // request reads as done whatever this says.
-      status: text({ enum: ['open', 'in_progress', 'done'] })
+      // request reads as done whatever this says. `done` is only on rows from before AIV-P5-086: it erased nothing.
+      status: text({ enum: ['open', 'in_progress', 'done', 'closed'] })
         .notNull()
         .default('open'),
       handledBy: uuid('handled_by'),
       handledAt: timestamp('handled_at', { withTimezone: true }),
+      // Never a closed request's: that is in the workspace's deletable audit note only (AIV-P5-086).
       reason: text(),
+      // AIV-P5-086: why an unapproved request ended without an erasure from here.
+      closedAs: text('closed_as', { enum: ['deleted_by_hand', 'withdrawn'] }),
     },
     (t) => [
-      check('deletion_request_status_check', sql`${t.status} in ('open', 'in_progress', 'done')`),
+      check('deletion_request_status_check', sql`${t.status} in ('open', 'in_progress', 'done', 'closed')`),
+      check(
+        'deletion_request_closed_check',
+        sql`(${t.status} <> 'closed' and ${t.closedAs} is null) or (${t.status} = 'closed' and ${t.closedAs} is not null and ${t.closedAs} in ('deleted_by_hand', 'withdrawn') and ${t.approvedAt} is null)`,
+      ),
       check(
         'deletion_request_handled_check',
-        sql`(${t.handledBy} is null and ${t.handledAt} is null and ${t.reason} is null and ${t.status} = 'open') or (${t.handledBy} is not null and ${t.handledAt} is not null and char_length(btrim(${t.reason})) between 1 and 1000)`,
+        sql`(${t.handledBy} is null and ${t.handledAt} is null and ${t.reason} is null and ${t.status} = 'open') or (${t.handledBy} is not null and ${t.handledAt} is not null and ((${t.status} = 'closed' and ${t.reason} is null) or (${t.status} <> 'closed' and ${t.reason} is not null and char_length(btrim(${t.reason})) between 1 and 1000)))`,
       ),
       uniqueIndex('deletion_request_candidate_key').on(t.workspaceId, t.candidateId),
       check('deletion_request_erased_check', sql`${t.erasedAt} is null or ${t.approvedAt} is not null`),
