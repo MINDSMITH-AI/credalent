@@ -469,6 +469,18 @@ export function createCorrections(config: {
 export type Corrections = ReturnType<typeof createCorrections>;
 
 /**
+ * Locks the requests of these tasks, in id order, before the tasks are touched: "mark done", "send" and "close" lock a
+ * request and then its task, so the other order deadlocks with them.
+ */
+const lockRequestsOf = (tx: Tx, tasks: ReturnType<typeof and>) =>
+  tx
+    .select({ id: privacyRequest.id })
+    .from(privacyRequest)
+    .where(inArray(privacyRequest.id, tx.select({ id: correctionTask.requestId }).from(correctionTask).where(tasks)))
+    .orderBy(asc(privacyRequest.id))
+    .for('update');
+
+/**
  * A workspace holds nothing more of a request: it no longer counts or is waited for. Whether that left a sent
  * correction with nobody to wait for, which then reads `end`.
  */
@@ -509,6 +521,7 @@ export async function eraseCorrectionTasks(
     eq(correctionTask.workspaceId, workspaceId),
     sql`${personId}::uuid = any(${correctionTask.candidateIds})`,
   );
+  await lockRequestsOf(tx, here);
   const touched = await tx
     .update(correctionTask)
     .set({ candidateIds: sql`array_remove(${correctionTask.candidateIds}, ${personId}::uuid)` })
@@ -528,6 +541,7 @@ export async function eraseCorrectionTasks(
  * reads `closed`, not done, since nobody corrected anything.
  */
 export async function forgetWorkspaceCorrections(tx: Tx, workspaceId: string): Promise<void> {
+  await lockRequestsOf(tx, eq(correctionTask.workspaceId, workspaceId));
   const gone = await tx
     .delete(correctionTask)
     .where(eq(correctionTask.workspaceId, workspaceId))
@@ -539,12 +553,13 @@ export async function forgetWorkspaceCorrections(tx: Tx, workspaceId: string): P
  * Deleting a candidate account (AIV-P3-014): its requests and every workspace's correction task, in the deletion's `tx`.
  */
 export async function eraseAccountPrivacyRequests(tx: Tx, accountId: string): Promise<void> {
-  // SAFETY: mutation check: removed this delete -> "deleting the account removes its privacy requests, tasks, description and emails" failed
-  await tx.delete(pendingCorrection).where(eq(pendingCorrection.accountId, accountId));
   const gone = await tx
     .delete(privacyRequest)
     .where(eq(privacyRequest.accountId, accountId))
     .returning({ id: privacyRequest.id, workspaceIds: privacyRequest.workspaceIds });
+  // After the requests, as the identity check and the lapse pass lock them.
+  // SAFETY: mutation check: removed this delete -> "deleting the account removes its privacy requests, tasks, description and emails" failed
+  await tx.delete(pendingCorrection).where(eq(pendingCorrection.accountId, accountId));
   for (const { id, workspaceIds } of gone)
     for (const workspaceId of workspaceIds) {
       await scopeToWorkspace(tx, workspaceId);

@@ -782,7 +782,7 @@ const messages = async () =>
 /** One waiting row for a member, as a handler stores it; its id. */
 async function waitingFor(
   userId: string,
-  subject: 'support_reply' | 'email_not_delivered' | 'proof_answered' | 'interview_booked',
+  subject: 'support_reply' | 'email_not_delivered' | 'proof_answered' | 'interview_booked' | 'data_correction',
   over: { job?: string; kind?: 'act_now'; ref?: string; candidate?: string } = {},
 ) {
   const ref = over.ref ?? randomUUID();
@@ -993,6 +993,17 @@ describe('Feature: Email what needs me when I have not seen it (AIV-P2-183)', ()
       subject: 'Support replied to you',
     });
     expect(email?.text).toContain(`${ORIGIN}/app/help/${ref}`);
+  });
+
+  it("a candidate's correction request emails the admin, naming nobody (AIV-P5-061)", async () => {
+    clock = gulf(17, '15:00');
+    await waitingFor(AYESHA, 'data_correction');
+    clock = gulf(18, '09:00');
+    expect(await emailSweep()).toEqual({ queued: 1, failed: 0 });
+    const [email] = await messages();
+    expect(email).toMatchObject({ template: 'needs-you', to: `${AYESHA}@example.com` });
+    expect(email?.text).toContain('A candidate’s correction request is waiting');
+    expect(email?.text).toContain(`${ORIGIN}/app/settings/data-requests`);
   });
 
   it('seen, cleared or done elsewhere before 09:00: no email', async () => {

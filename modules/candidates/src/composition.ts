@@ -311,19 +311,30 @@ export const holdPersonAsSystem = async (tx: Tx, workspaceId: string, personId: 
  * Lapses each unconfirmed request whose link has run out and removes its correction text (AIV-P5-061), one account a
  * transaction, under that account's RLS. The worker's daily pass.
  */
-export function createPrivacyLapse(config: { db: Db; now?: () => Date }) {
+export function createPrivacyLapse(config: {
+  db: Db;
+  now?: () => Date;
+  /** One account's lapse failed: the app logs it, ids only. The others still run; this one is tried again tomorrow. */
+  onError: (requestId: string, error: unknown) => void;
+}) {
   const now = config.now ?? (() => new Date());
-  return async (): Promise<{ lapsed: number }> => {
+  return async (): Promise<{ lapsed: number; failed: number }> => {
     const due = await config.db.transaction((tx) => duePrivacyLapses(tx, now()));
-    let lapsed = 0;
+    const done = { lapsed: 0, failed: 0 };
     for (const { id, accountId } of due)
-      await withCandidateAccount(config.db, accountId, async (tx) => {
-        // A new link sent meanwhile keeps the request, and its text.
-        if (!(await lapsePrivacyRequest(tx, id, now()))) return;
-        await takeText(tx, accountId, id);
-        lapsed++;
-      });
-    return { lapsed };
+      try {
+        const lapsed = await withCandidateAccount(config.db, accountId, async (tx) => {
+          // A new link sent meanwhile keeps the request, and its text.
+          if (!(await lapsePrivacyRequest(tx, id, now()))) return false;
+          await takeText(tx, accountId, id);
+          return true;
+        });
+        if (lapsed) done.lapsed++;
+      } catch (error) {
+        done.failed++;
+        config.onError(id, error);
+      }
+    return done;
   };
 }
 

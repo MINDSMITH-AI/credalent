@@ -461,15 +461,38 @@ describe('Feature: Export and correct requests with an identity check (AIV-P5-06
   it('a lapsed link takes the unconfirmed text with it', async () => {
     await linked(SARA, DEMO, 'Sara Al Qahtani', EMAIL);
     await requestMyData(SARA, EMAIL, { kind: 'correct', description: DESCRIPTION });
-    const lapse = createPrivacyLapse({ db: app });
-    expect(await lapse()).toEqual({ lapsed: 0 });
+    const lapse = createPrivacyLapse({ db: app, onError: () => {} });
+    expect(await lapse()).toEqual({ lapsed: 0, failed: 0 });
     expect(await rows(sql`select 1 from candidates.pending_correction`)).toHaveLength(1);
     await admin.execute(sql`update candidates.privacy_request set lapses_at = now() - interval '1 second'`);
-    expect(await lapse()).toEqual({ lapsed: 1 });
+    expect(await lapse()).toEqual({ lapsed: 1, failed: 0 });
     expect(await rows(sql`select 1 from candidates.pending_correction`)).toEqual([]);
     const [request] = await operatorSees();
     expect(request?.status).toBe('lapsed');
     expect(request?.completedAt).not.toBeNull();
+  });
+
+  it('one account whose lapse fails does not stop the others', async () => {
+    await linked(SARA, DEMO, 'Sara Al Qahtani', EMAIL);
+    await linked(ARJUN, DEMO, 'Arjun Menon', ARJUN_EMAIL);
+    await requestMyData(SARA, EMAIL, { kind: 'correct', description: DESCRIPTION });
+    await requestMyData(ARJUN, ARJUN_EMAIL, { kind: 'correct', description: DESCRIPTION });
+    await admin.execute(sql`update candidates.privacy_request set lapses_at = now() - interval '1 second'`);
+    await admin.$client.unsafe(`create function candidates.test_refuse() returns trigger language plpgsql as
+      $$ begin if old.account_id = '${SARA}' then raise 'refused'; end if; return old; end $$;
+      create trigger test_refuse before delete on candidates.pending_correction
+      for each row execute function candidates.test_refuse()`);
+    const failed: string[] = [];
+    try {
+      const lapse = createPrivacyLapse({ db: app, onError: (requestId) => failed.push(requestId) });
+      // SAFETY: mutation check: removed the per-account try -> this assertion failed
+      expect(await lapse()).toEqual({ lapsed: 1, failed: 1 });
+    } finally {
+      await admin.$client.unsafe('drop function candidates.test_refuse() cascade');
+    }
+    const [left] = await rows(sql`select id from candidates.privacy_request where account_id = ${SARA}`);
+    expect(failed).toEqual([left?.['id']]);
+    expect(await rows(sql`select account_id from candidates.pending_correction`)).toEqual([{ account_id: SARA }]);
   });
 
   it('a new link lasts 14 days from when it is sent; the due date stays from the request', async () => {
@@ -527,6 +550,30 @@ describe('Feature: Export and correct requests with an identity check (AIV-P5-06
       await admin.$client.unsafe('drop function candidates.test_wait() cascade');
     }
     expect(await rows(sql`select 1 from candidates.correction_task`)).toEqual([]);
+  });
+
+  it('"mark done" and an erasure of the same person do not deadlock', async () => {
+    const id = await linked(SARA, DEMO, 'Sara Al Qahtani', EMAIL);
+    const requestId = await sentCorrection();
+    // Holds the erasure after it has written the task, the moment the other order would deadlock in.
+    await admin.$client.unsafe(`create function candidates.test_wait() returns trigger language plpgsql as
+      $$ begin perform pg_sleep(1); return new; end $$;
+      create trigger test_wait after update of candidate_ids on candidates.correction_task
+      for each row execute function candidates.test_wait()`);
+    try {
+      const erasing = withWorkspace(app, DEMO, (tx) => personErasure.erase(tx, DEMO, id));
+      await vi.waitFor(
+        async () =>
+          expect(await rows(sql`select 1 from pg_stat_activity where wait_event = 'PgSleep'`)).toHaveLength(1),
+        { interval: 20 },
+      );
+      // SAFETY: mutation check: removed lockRequestsOf from eraseCorrectionTasks -> this test failed (deadlock)
+      expect(await done(DEMO, LAYLA, requestId)).toBe('gone');
+      await erasing;
+    } finally {
+      await admin.$client.unsafe('drop function candidates.test_wait() cascade');
+    }
+    expect((await operatorSees())[0]?.status).toBe('done');
   });
 
   it('a correction that cannot be saved logs no description, name or email', async () => {
