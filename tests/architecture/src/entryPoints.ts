@@ -2,7 +2,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import { join, relative } from 'node:path';
 // shortcut: TypeScript 6 for the compiler API (TS 7 has none), upgrade when TS 7 exposes one; see package.json.
 import ts from 'typescript';
-import { walk, type Violation } from './rules.ts';
+import { opensWith, walk, type Violation } from './rules.ts';
 
 // AGENTS.md 1.3 (AIV-P0-907): every server action, route handler and worker consumer declares its policy or is
 // explicitly public. Declared means one of:
@@ -54,15 +54,6 @@ const violation = (file: string, name: string, detail: string): Violation => ({
   file,
   detail: `${name}: ${detail}`,
 });
-
-/** Whether the statements open with the `'use server'` directive (the prologue, after any comments). */
-function useServer(statements: readonly ts.Statement[]): boolean {
-  for (const s of statements) {
-    if (!ts.isExpressionStatement(s) || !ts.isStringLiteral(s.expression)) return false;
-    if (s.expression.text === 'use server') return true;
-  }
-  return false;
-}
 
 /** Whether `node` contains a call to one of `names`. */
 function calls(node: ts.Node, names: Set<string>): boolean {
@@ -118,7 +109,7 @@ function problem(value: ts.Node | undefined, guards: Set<string>, reasoned: Set<
 
 function webViolations(rel: string, file: ts.SourceFile, route: boolean): Violation[] {
   const found: Violation[] = [];
-  if (!route && !MCP_TOOLS.test(rel) && !useServer(file.statements)) {
+  if (!route && !MCP_TOOLS.test(rel) && !opensWith(file.statements, 'use server')) {
     // An inline `'use server'` closure in a component is an entry point no export shows: refused, so actions live in a
     // services file this check reads.
     const visit = (node: ts.Node) => {
@@ -126,7 +117,7 @@ function webViolations(rel: string, file: ts.SourceFile, route: boolean): Violat
         (isFn(node) || ts.isMethodDeclaration(node)) &&
         node.body &&
         ts.isBlock(node.body) &&
-        useServer(node.body.statements)
+        opensWith(node.body.statements, 'use server')
       )
         found.push(
           violation(

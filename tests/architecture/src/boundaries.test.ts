@@ -1,15 +1,52 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
+import { CLIENT_DOMAIN_ALLOWED } from './clientDomainAllowList.ts';
 import { findViolations, FORBIDDEN_MODULE_IMPORTS, NOT_RANKING_MODULES } from './rules.ts';
 
 const fixture = (name: string) => join(import.meta.dirname, '..', 'fixtures', name);
 const repoRoot = join(import.meta.dirname, '..', '..', '..');
+const inRepository = findViolations(repoRoot);
+const allowed = new Set(CLIENT_DOMAIN_ALLOWED);
 
 describe('architecture boundaries (ADR-002, AGENTS.md 1.8 and 9)', () => {
   // SAFETY: mutation check: AIV-P5-042: added a `@credalent/billing` import to modules/assessment/src -> this test failed
+  // SAFETY: mutation check: AIV-P2-235: added a `@credalent/jobs` value import to features/shell/domain/shell.ts -> this test failed
+  // SAFETY: mutation check: emptied CLIENT_DOMAIN_ALLOWED -> this test failed
   it('the repository has no violations', () => {
-    expect(findViolations(repoRoot)).toEqual([]);
+    expect(inRepository.filter((v) => !(v.rule === 'client-domain-type-only' && allowed.has(v.file)))).toEqual([]);
+  });
+
+  // SAFETY: mutation check: added a file that does not exist to CLIENT_DOMAIN_ALLOWED -> this test failed
+  it('every allow-listed domain file still needs its exemption, so the list only shrinks', () => {
+    const needed = new Set(inRepository.filter((v) => v.rule === 'client-domain-type-only').map((v) => v.file));
+    expect(CLIENT_DOMAIN_ALLOWED.filter((file) => !needed.has(file))).toEqual([]);
+    expect(CLIENT_DOMAIN_ALLOWED).toEqual([...allowed].toSorted());
+  });
+
+  // AIV-P2-235. The fixture's other domain files are allowed forms, or are reached only by a server file, a 'use server'
+  // file, a test or an `import type`.
+  // SAFETY: mutation check: made clientDomainViolations return [] -> this test failed
+  // SAFETY: mutation check: reported every domain file, reached or not -> this test failed (action, server, tested, typeOnlyClient)
+  // SAFETY: mutation check: stopped the import walk after one step -> this test failed (y/domain/c.ts missing)
+  // SAFETY: mutation check: let an inline `import { type X }` pass -> this test failed (reported/inlineType missing)
+  // SAFETY: mutation check: counted `import type` as a value -> this test failed (allowed/typeImport, typeOnlyClient)
+  // SAFETY: mutation check: did not stop at 'use server' -> this test failed (action.ts listed)
+  it('a module value in a domain file the browser reaches is reported, with the package and the client file', () => {
+    const reports = findViolations(fixture('client-domain')).filter((v) => v.rule === 'client-domain-type-only');
+    const features = 'apps/web/src/features';
+    expect(reports.map((v) => v.file).toSorted()).toEqual([
+      `${features}/x/domain/a.ts`,
+      `${features}/x/domain/lazy.ts`,
+      `${features}/x/domain/reported/inlineType.ts`,
+      `${features}/x/domain/reported/mixed.ts`,
+      `${features}/x/domain/reported/reexport.ts`,
+      `${features}/x/domain/reported/sideEffect.ts`,
+      `${features}/y/domain/c.ts`,
+    ]);
+    expect(reports.find((v) => v.file.endsWith('/a.ts'))?.detail).toBe(
+      `@credalent/workspaces: reached by the browser from ${features}/x/hooks/useX.ts; use 'import type', or pass the value from the server (AIV-P2-235)`,
+    );
   });
 
   // AIV-P2-069. SAFETY: mutation check: removed `decisions` from FORBIDDEN_MODULE_IMPORTS -> this test failed
