@@ -304,7 +304,15 @@ type WorkspaceColumn = Exclude<
   'signals' | 'helpful' | 'corrected' | 'confirming' | 'details'
 >;
 const workspaceCells: (Omit<DataTableColumn<Row>, 'header' | 'basis'> & { id: WorkspaceColumn; observed?: true })[] = [
-  { id: 'workspace', cell: (row) => row.name },
+  {
+    id: 'workspace',
+    // One line a row beside the sidebar, as the console's lists are; the full name is the title.
+    cell: (row) => (
+      <span title={row.name} className="block md:max-w-36 md:truncate 2xl:max-w-60">
+        {row.name}
+      </span>
+    ),
+  },
   {
     id: 'agreement',
     observed: true,
