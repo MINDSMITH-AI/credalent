@@ -36,12 +36,7 @@ import { EntryStatusBadge } from './CatalogueEditor.tsx';
 export type MasterListKind =
   'job-types' | 'competencies' | 'families' | 'industry-packs' | 'skills' | 'regions' | 'kit';
 
-/** Cut on a narrow window so the row's ⋯ menu stays in the panel; the tooltip and Copy key hold the whole key. */
-export const keyText = (value: string) => (
-  <span title={value} className="block truncate font-mono text-meta text-text-2 md:max-w-28 2xl:max-w-none">
-    {value}
-  </span>
-);
+export const keyText = (value: string) => <span className="font-mono text-meta text-text-2">{value}</span>;
 export const strong = (value: ReactNode) => <span className="text-body font-bold text-text">{value}</span>;
 
 /** The status column, then the row's actions (header read, not drawn); an archived row has none. */

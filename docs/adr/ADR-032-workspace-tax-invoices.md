@@ -1,6 +1,6 @@
 # ADR-032: Workspace tax invoices: our own PDF and numbers, sent by a person, paid by bank transfer
 
-- **Status:** Accepted, 11 Dec 2026, except points 11 and 12, which are **pending the tax adviser's written advice**: no real customer is invoiced before they are settled. Decider: the owner, for points 1 to 5 and 13 ([#1363](https://github.com/MINDSMITH-AI/credalent/issues/1363)). Points 6 to 10 are the developer's, 28 Dec 2026; the owner can change them.
+- **Status:** Accepted, 11 Dec 2026, except points 11 and 12, which are **pending the tax adviser's written advice**: no real customer is invoiced before they are settled. Decider: the owner, for the rule in points 1 to 5 and 13 ([#1363](https://github.com/MINDSMITH-AI/credalent/issues/1363), [#1387](https://github.com/MINDSMITH-AI/credalent/issues/1387)). How each rule is kept in the software, and points 6 to 10, are the developer's, 28 Dec 2026; the owner can change them.
 - **Tickets:** AIV-P5-036 (#1363, stays open for the adviser), AIV-P5-075 (#1400), AIV-P5-046 to AIV-P5-051 (#1373 to #1378), AIV-P5-053 (#1380), AIV-P5-069 (#1381); epic #291
 - **Extends:** [ADR-012](ADR-012-operator-console.md) (operator console) and [ADR-023](ADR-023-plan-features-gate-the-app.md) (plans)
 
@@ -14,11 +14,11 @@ Prices are not decided here. The artboards' prices are test numbers, in AED only
 
 ## Decision
 
-1. **One UAE entity issues every invoice**, with its legal name, address and TRN, and the customer's TRN when it has one.
-2. **VAT is the UAE rate in force on the day of issue**, 5% today, read from the VAT master data and kept on the invoice. AED only, in integer minor units with the ISO code. Dates come from the injected clock.
-3. **Two series without gaps:** `CR-INV-<year>-<nnnn>` and `CR-CN-<year>-<nnnn>`. The number is given when the document is sent, never to a draft (#1374 said at draft; the owner's decision wins). A send that fails gives its number back.
-4. **What was issued never changes.** The PDF, both sides' details, the lines and the totals are kept as sent, and the database refuses to rewrite them. A correction is a credit note.
-5. **English only.** Only a named operator whose role may change subscriptions (today the Owner) reads, changes or sends an invoice, or changes the finance settings (legal name, TRN, bank details).
+1. **One UAE entity issues every invoice**, with its legal name, address and TRN, and the customer's TRN when it has one. _Why:_ Credalent sells in the UAE only, so a second entity has nothing to invoice.
+2. **VAT is the UAE rate in force on the day of issue**, 5% today, read from the VAT master data and kept on the invoice. AED only, in integer minor units with the ISO code. Dates come from the injected clock in UTC and are shown in the customer workspace's time zone. _Why:_ a later rate must not change an invoice already sent.
+3. **Two series without gaps:** `CR-INV-<year>-<nnnn>` and `CR-CN-<year>-<nnnn>`. The number is given when the document is sent, never to a draft (#1374 said at draft; the owner's decision wins). A send that fails gives its number back. _Why:_ a draft that is never sent would leave a gap in the series.
+4. **What was issued never changes.** The PDF, both sides' details, the lines and the totals are kept as sent, and the database refuses to rewrite them. A correction is a credit note. _Why:_ the customer already holds the document.
+5. **English only, by named operators.** Only a named operator whose role may change subscriptions (today the Owner) reads, changes or sends an invoice, or changes the finance settings (legal name, TRN, bank details). _Why:_ an invoice cannot be taken back, so few people can send one; wider roles come later.
 6. **We draw the PDF ourselves** (`pdfkit`: pure JavaScript, no browser in the container) and send it by our own email. Stripe is not used: it charges a share of each paid invoice and would keep a second record.
 7. **Drafts are made by the worker, and sent by a person.** Each month of a subscription gets one draft when it starts, on the subscription's own day, not always the 1st. Nothing is emailed without a confirm.
 8. **A send can be undone for 30 seconds**, while the email waits. The draft keeps its number, so the series has no gap.
@@ -26,7 +26,7 @@ Prices are not decided here. The artboards' prices are test numbers, in AED only
 10. **An unpaid invoice changes nothing else:** no plan ends and no access closes (ADR-023 point 6). Assessment and ranking never read any of it (AGENTS.md 1.8). In the pilot there are no invoices (#703).
 11. **Pending adviser: the exact statements** a UAE tax invoice and credit note must carry. Today a credit note names its invoice but prints neither the reason nor that invoice's date.
 12. **Pending adviser: how long they are kept**, and how that sits with deleting a workspace. Until then nothing deletes an invoice.
-13. **Not at launch: Saudi Arabia and customers outside the GCC.** No Saudi entity, SAR, 15% VAT, ZATCA e-invoicing or reverse charge. Credalent sells in the UAE only; each is decided in its own ticket, after countries and VAT are master data (AIV-P5-074, #1399).
+13. **Not at launch: any customer outside the UAE.** Credalent sells in the UAE only: no Saudi entity, SAR, 15% VAT or ZATCA e-invoicing, and no reverse charge for customers outside the GCC. Each is decided in its own ticket, after countries and VAT are master data (AIV-P5-074, #1399).
 
 ## Consequences
 
