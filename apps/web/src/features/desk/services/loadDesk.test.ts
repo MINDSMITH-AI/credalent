@@ -157,7 +157,7 @@ describe('loadDesk first pass and round cards', () => {
               status: 'completed',
               scheduledAt: new Date('2026-11-12T08:00:00Z'),
             },
-            { jobId: 'qa', round: 1, roundName: null, status: 'completed', scheduledAt: at },
+            { jobId: 'qa', round: 1, roundName: null, status: 'completed', scheduledAt: null, createdAt: at },
           ]
         : [],
     );
@@ -265,6 +265,12 @@ describe('loadDesk per role', () => {
     expect(fake.packs).not.toHaveBeenCalled();
     expect(desk?.jobs).toBeNull();
     expect(fake.rankings).not.toHaveBeenCalled();
+  });
+
+  it('a scorecard with no booked time waits from when its interview was planned, not from now (AIV-P1-771)', async () => {
+    setUp('interviewer');
+    fake.interviews.mockResolvedValue([{ id: 'i1', interviewerUserId: ME, createdAt: at }]);
+    expect((await loadDesk())?.you).toMatchObject([{ kind: 'scorecard', since: at }]);
   });
 
   it("Scenario: another person's overdue scorecard is not on the desk, though the sidebar and Interviews count it", async () => {

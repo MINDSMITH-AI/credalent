@@ -219,6 +219,8 @@ async function jobItems(
         job: job.title,
         round: round.n,
         // The round's last interview, as the scorecard card counts from the interview's time.
+        // shortcut: one with no booked time counts from when it was planned, which can overstate the wait; carry the
+        // scorecard's submission time on InterviewView if recruiters skip booking.
         since: new Date(
           Math.max(...onRounds.filter((i) => i.round === round.n).map((i) => (i.scheduledAt ?? i.createdAt).getTime())),
         ),
@@ -294,6 +296,7 @@ async function scorecards(
   ongoing: InterviewView[],
 ): Promise<Unaged<YouItem>[]> {
   const mine = ongoing.filter((i) => i.interviewerUserId === ctx.userId);
+  const created = new Map(mine.map((i) => [i.id, i.createdAt]));
   return (await toInterviewRows(ctx, mine, now))
     .filter((r) => scorecardDue(r, ctx.userId))
     .map((r) => ({
@@ -306,7 +309,8 @@ async function scorecards(
       round: r.round,
       scheduledAt: r.scheduledAt,
       today: r.today,
-      since: r.scheduledAt ? new Date(r.scheduledAt) : now,
+      // One started with no booked time waits from when it was planned.
+      since: r.scheduledAt ? new Date(r.scheduledAt) : (created.get(r.id) ?? now),
     }));
 }
 
