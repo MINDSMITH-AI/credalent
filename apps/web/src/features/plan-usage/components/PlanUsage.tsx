@@ -8,6 +8,7 @@
 //   an operator may rename a feature, so its words are data;
 // - not drawn: no plan marked as default ("All features", every line without a limit), and a quota whose plan lets more
 //   checks run above it ("All used, checks still run", no price);
+// - "Read only" sits beside the page's line, not at the right: the header's right side is for buttons;
 // - "No subscription", not "No subscription yet": an ended subscription reads the default plan too;
 // - below 768 px the table becomes cards and the columns stack; dates read "1 December 2026", the zone "Gulf time";
 //   a failed load reads the house sentence, "We could not load your plan. Try again.", in the shared
@@ -59,8 +60,13 @@ export function PlanUsageHeader() {
         />
       }
       title={t('planUsage.title')}
-      description={t('planUsage.description')}
-      actions={<Chip icon={<Lock aria-hidden="true" />}>{t('planUsage.readOnly')}</Chip>}
+      // Not in `actions`: that slot is hidden while it holds no button.
+      description={
+        <span className="flex flex-wrap items-center gap-x-3 gap-y-1">
+          {t('planUsage.description')}
+          <Chip icon={<Lock aria-hidden="true" />}>{t('planUsage.readOnly')}</Chip>
+        </span>
+      }
     />
   );
 }
@@ -169,7 +175,7 @@ function What({ row }: { row: UsageRow }) {
   return <b>{useTranslations('planUsage.usage.rows')(row.id)}</b>;
 }
 
-function Used({ row: { id, used, limit } }: { row: UsageRow }) {
+function Used({ row: { used, limit } }: { row: UsageRow }) {
   const t = useTranslations('planUsage.usage');
   const amount =
     used === null ? t('notAvailable') : limit === null ? t('unlimitedUsed', { used }) : t('of', { used, limit });
@@ -177,12 +183,13 @@ function Used({ row: { id, used, limit } }: { row: UsageRow }) {
     <span className="flex flex-col gap-1.5 py-1">
       <b className="whitespace-nowrap text-text tabular-nums">{amount}</b>
       {used !== null && limit !== null && (
-        <progress
-          aria-label={`${t(`rows.${id}`)}: ${amount}`}
-          value={Math.min(used, limit)}
-          max={limit || 1}
-          className="h-2 w-full min-w-22 accent-data-blue"
-        />
+        // The figure above says it; a native <progress> is drawn in the browser's green here.
+        <span aria-hidden="true" className="block h-2 w-full min-w-22 overflow-hidden rounded-full bg-surface-subtle">
+          <span
+            className="block h-full rounded-full bg-data-blue"
+            style={{ width: `${limit ? Math.min(100, (used / limit) * 100) : 100}%` }}
+          />
+        </span>
       )}
     </span>
   );
