@@ -176,7 +176,7 @@ async function jobItems(
     const onJob = packs.get(job.id) ?? [];
     const inPacks = members?.get(job.id);
     const jobPacks = inPacks ? unsentPacks(onJob, new Map(inPacks.map((p) => [p.id, p.candidateIds]))) : onJob;
-    const { card, toInvite } = jobCard(
+    const { card, toInvite, readySince } = jobCard(
       { ...job, client },
       applied.get(job.id) ?? [],
       rankings[job.id],
@@ -198,16 +198,17 @@ async function jobItems(
           since: p.preparedAt,
         });
     // Choosing for interview is for admins and recruiters (`interview.schedule`), as the ranking offers it.
-    if (toInvite.length)
+    if (readySince)
       interview.push({
         kind: 'interview',
         key: `interview-${job.id}`,
         jobId: job.id,
         job: job.title,
         applicationIds: toInvite,
-        since: now,
+        since: readySince,
       });
-    const round = latestRound(interviews.get(job.id) ?? []);
+    const onRounds = interviews.get(job.id) ?? [];
+    const round = latestRound(onRounds);
     // shortcut: any decided pack counts as that round's decision (packs carry no round), so once Round 1 is decided no
     // "Record Round 2 decision" card shows; give packs their round when pilot jobs run a second scored round.
     if (round?.done && !jobPacks.some((p) => p.status === 'decided'))
@@ -217,7 +218,12 @@ async function jobItems(
         jobId: job.id,
         job: job.title,
         round: round.n,
-        since: now,
+        // The round's last interview, as the scorecard card counts from the interview's time.
+        // shortcut: one with no booked time counts from when it was planned, which can overstate the wait; carry the
+        // scorecard's submission time on InterviewView if recruiters skip booking.
+        since: new Date(
+          Math.max(...onRounds.filter((i) => i.round === round.n).map((i) => (i.scheduledAt ?? i.createdAt).getTime())),
+        ),
       });
     const ranking = rankings[job.id];
     const ranked = new Set(ranking?.status === 'ranked' ? ranking.rows.map((r) => r.candidateId) : []);
@@ -290,6 +296,7 @@ async function scorecards(
   ongoing: InterviewView[],
 ): Promise<Unaged<YouItem>[]> {
   const mine = ongoing.filter((i) => i.interviewerUserId === ctx.userId);
+  const created = new Map(mine.map((i) => [i.id, i.createdAt]));
   return (await toInterviewRows(ctx, mine, now))
     .filter((r) => scorecardDue(r, ctx.userId))
     .map((r) => ({
@@ -302,7 +309,8 @@ async function scorecards(
       round: r.round,
       scheduledAt: r.scheduledAt,
       today: r.today,
-      since: r.scheduledAt ? new Date(r.scheduledAt) : now,
+      // One started with no booked time waits from when it was planned.
+      since: r.scheduledAt ? new Date(r.scheduledAt) : (created.get(r.id) ?? now),
     }));
 }
 
