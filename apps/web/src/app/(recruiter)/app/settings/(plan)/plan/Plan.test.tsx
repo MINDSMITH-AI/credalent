@@ -82,6 +82,8 @@ describe('Plan and usage', () => {
   it('Scenario: Within limits', async () => {
     const { container } = page();
     expect(screen.getByRole('heading', { level: 1, name: 'Plan and usage' })).toBeTruthy();
+    // The header hides its actions slot while that holds no button, so the mark must sit outside it.
+    expect(screen.getByText('Read only').closest('[data-page-actions]')).toBeNull();
     const plan = within(screen.getByRole('region', { name: 'Your plan' }));
     expect(plan.getByText('Team')).toBeTruthy();
     expect(plan.getAllByRole('listitem').map((li) => li.textContent)).toEqual([

@@ -13,7 +13,7 @@ describe('LockedState', () => {
   it('has the title as its heading, what to do and a way back, and no axe violation', async () => {
     const { container } = render(
       <LockedState title="Not in your plan" level={1} action={<button type="button">Your packs</button>}>
-        Ask your workspace admin.
+        Ask your workspace’s owner.
       </LockedState>,
     );
     expect(screen.getByRole('heading', { level: 1, name: 'Not in your plan' })).toBeTruthy();
@@ -26,7 +26,7 @@ describe('LockedMoreProvider', () => {
   it('puts the link to the plan under a locked page and a locked button, outside the button’s reason', async () => {
     const { container } = render(
       <LockedMoreProvider value={<a href="#plan">See plan and usage</a>}>
-        <LockedState title="Not in your plan">Ask your workspace admin.</LockedState>
+        <LockedState title="Not in your plan">Ask your workspace’s owner.</LockedState>
         <LockedButton reason="Not in your plan.">Send to client</LockedButton>
       </LockedMoreProvider>,
     );

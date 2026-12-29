@@ -76,7 +76,7 @@ export function LockedButton({
 }: {
   /** The action's own word. */
   children: ReactNode;
-  /** Why, in words, e.g. "10 of 10 members. Ask your workspace admin." */
+  /** Why, in words, e.g. "10 of 10 members. Ask your workspace’s owner." */
   reason: string;
   compact?: boolean;
 }) {
