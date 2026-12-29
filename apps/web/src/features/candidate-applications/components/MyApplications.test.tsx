@@ -211,3 +211,21 @@ it.each(doublePresses)('a %s on "Withdraw application" opens the dialog and appl
   await tap(confirm(), 'mouse');
   expect(onConfirm).toHaveBeenCalledOnce();
 });
+
+const cancel = () => within(screen.getByRole('dialog')).getByRole('button', { name: 'Cancel' });
+
+// Withdraw's opener is wide enough to sit under "Cancel" too.
+// SAFETY: mutation check: `onePress` taken off "Cancel" -> both cases failed
+it.each(doublePresses)('a %s landing on "Cancel" leaves the dialog open', async (_, gesture) => {
+  onConfirm.mockClear();
+  show([bank]);
+  await gesture(
+    screen.getByRole('button', { name: 'Withdraw application: Senior Software Engineer, Banking' }),
+    cancel,
+  );
+  expect(screen.getByRole('dialog')).toBeTruthy();
+  // A later, separate press.
+  await tap(cancel(), 'mouse');
+  expect(screen.queryByRole('dialog')).toBeNull();
+  expect(onConfirm).not.toHaveBeenCalled();
+});

@@ -24,7 +24,7 @@ export function WithdrawApplication({ id, title, model }: { id: string; title: s
             {t('withdrawFailed')}
           </p>
         )}
-        <Button type="button" onClick={() => model.onOpenChange(id, false)} disabled={model.pending}>
+        <Button type="button" {...onePress(() => model.onOpenChange(id, false))} disabled={model.pending}>
           {t('cancel')}
         </Button>
         <Button type="button" variant="primary" {...onePress(model.onConfirm)} aria-busy={model.pending || undefined}>
