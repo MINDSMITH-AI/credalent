@@ -132,6 +132,8 @@ export function searchUseCases({ storeFor, authorize, candidateJob, peopleInReac
       if (!search) return { status: 'unavailable' };
       let found: { ownerId: string }[];
       // Every name in the workspace, not only the member's applicants: no name a query holds reaches the model.
+      // shortcut: the names on the records only, so a query typed as a CV's other-script name is embedded as typed; add the
+      // CV names (cvNamesAsSystem) if recruiters search that way.
       const names = await search.names(ctx.tx, ctx.workspaceId);
       try {
         found = await search.searchSimilar(ctx.workspaceId, input.query, {

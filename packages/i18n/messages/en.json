@@ -12287,6 +12287,7 @@
         "from": "{name}, {client}",
         "notTakingPart": "{name} is not taking part",
         "test": "Test in this interview",
+        "join": "Join",
         "joinOn": "Join on {tool}",
         "fill": "Fill in scorecard",
         "guide": "Interview guide",

@@ -3,7 +3,11 @@ import type { AssessmentContract } from '@credalent/assessment';
 import { createAssessment, readAssessmentAsSystem } from '@credalent/assessment/composition';
 import { createAudit } from '@credalent/audit/composition';
 import { readPersonAsSystem } from '@credalent/candidates/composition';
-import { cvNamesAsSystem, readEvidenceForJobAsSystem, readJobEvidenceAsSystem } from '@credalent/evidence/composition';
+import {
+  candidateIdentifiersAsSystem,
+  readEvidenceForJobAsSystem,
+  readJobEvidenceAsSystem,
+} from '@credalent/evidence/composition';
 import { createApprovedRubricReads } from '@credalent/jobs/composition';
 import { createApplicationReads, createCandidateJobResolver } from '@credalent/intake/composition';
 import type { WorkspaceContext } from '@credalent/workspaces';
@@ -18,21 +22,9 @@ import { getWorkspaces } from './workspace';
 const evidenceOf = (ctx: WorkspaceContext, candidateId: string, jobId: string) =>
   getEvidence().listEvidenceForCandidate(ctx, candidateId, jobId);
 
-// The person's identifiers the AI client replaces in every source (ADR-006 point 7).
-const identifiersOf = async (ctx: WorkspaceContext, candidateId: string) => {
-  const person = await readPersonAsSystem(ctx.tx, ctx.workspaceId, candidateId);
-  // The intake placeholder is no name: redacting it would hide nothing. No person: no identifiers, the call fails closed.
-  return person
-    ? {
-        names: [
-          ...(person.unnamed ? [] : [person.displayName]),
-          ...(await cvNamesAsSystem(ctx.tx, ctx.workspaceId, candidateId)),
-        ],
-        emails: person.emails,
-        phones: person.phones,
-      }
-    : undefined;
-};
+// The person's identifiers the AI client replaces in every source (ADR-006 point 7). No person: the call fails closed.
+const identifiersOf = (ctx: WorkspaceContext, candidateId: string) =>
+  candidateIdentifiersAsSystem(readPersonAsSystem, ctx.tx, ctx.workspaceId, candidateId);
 
 /**
  * The candidate's code readings the interview questions may cite (AIV-P1-191), with each competency's anchors: only for

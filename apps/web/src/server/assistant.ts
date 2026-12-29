@@ -38,6 +38,6 @@ export const getAssistant = (): AssistantContract =>
     // SAFETY: the names only redact what a recruiter in a group sends to the model (ADR-006 point 7): read as the
     // workspace, so a person they do not see is redacted too; none goes back to the member.
     redactionNames: (ctx) => asWholeWorkspace(ctx.tx, () => workspaceNamesAsSystem(ctx.tx, ctx.workspaceId)),
-    cvNames: (ctx, personIds) => cvNamesAsSystem(ctx.tx, ctx.workspaceId, ...personIds),
+    cvNames: (ctx, people) => cvNamesAsSystem(ctx.tx, ctx.workspaceId, people),
     memberName: async (userId) => (await getIdentity().getUser(userId))?.displayName ?? null,
   }));

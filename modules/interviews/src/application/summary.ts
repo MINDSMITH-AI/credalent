@@ -364,14 +364,14 @@ export type AnalysisPorts = Pick<
     text: string;
     /** A stored transcript's numbered lines (`renderTranscript`), not a pasted text (AIV-P2-101). */
     transcript: boolean;
-    identifiers: { names: string[]; emails: string[]; phones: string[]; others: string[] };
+    identifiers: { names: readonly string[]; emails: readonly string[]; phones: readonly string[]; others: string[] };
   }): Promise<{ promptVersion: string; answer: MapSummaryAnswer } | 'budget_exceeded' | 'failed' | 'refused'>;
   /** The candidate's name, emails and phones (the candidates module's record), or null when there is no such person. */
   identifiersOf(
     tx: Tx,
     workspaceId: string,
     candidateId: string,
-  ): Promise<{ names: string[]; emails: string[]; phones: string[] } | null>;
+  ): Promise<{ names: readonly string[]; emails: readonly string[]; phones: readonly string[] } | null>;
   /** A member's display name, to remove it from the summary before the model reads it; null when none is known. */
   memberName(userId: string): Promise<string | null>;
   /** The same message again, not before `at` (Service Bus scheduled enqueue). */

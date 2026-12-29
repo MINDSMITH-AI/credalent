@@ -13,6 +13,7 @@ import {
   mergeNotes,
   nameFromCv,
   namesFromCv,
+  ownNamesFromCv,
   pageSpan,
   restoreDate,
   profileLogins,
@@ -753,6 +754,17 @@ describe('nameFromCv (AIV-P1-090)', () => {
     'سارة القحطاني/مهندسة\nSara Al Qahtani',
   ])('%j hides both names', (header) => {
     expect(namesFromCv(header)).toEqual(expect.arrayContaining(['Sara Al Qahtani', NAME]));
+  });
+  // SAFETY: mutation check: ownNamesFromCv returning every name of namesFromCv -> the rows with a skill line failed
+  it.each<[string, string | null, string[]]>([
+    [`Sara Al Qahtani\n${NAME}\nRisk Models\nCredit Scoring`, 'Sara Al Qahtani', ['Sara Al Qahtani', NAME]],
+    ['Business Development\nOmar Al Suwaidi', 'Omar Al Suwaidi', []],
+    ['Sara Okoye\nBuilt a bot.', 'Sara O.', ['Sara Okoye']],
+    [`Al Noor Trading\n${NAME}`, 'Sara Al Qahtani', [NAME]],
+    [`${NAME}\nSara Al Qahtani`, NAME, [NAME, 'Sara Al Qahtani']],
+    ['Sara Okoye\nBuilt a bot.', null, ['Sara Okoye']],
+  ])('%j under the record %j hides %j in later calls', (header, record, expected) => {
+    expect(ownNamesFromCv(header, record).toSorted()).toEqual(expected.toSorted());
   });
   it('a place or an employer above the Latin name does not take its place', () => {
     expect(namesFromCv(`${NAME}\nBusiness Bay\nAl Noor Trading\nSara Al Qahtani`)).toContain('Sara Al Qahtani');

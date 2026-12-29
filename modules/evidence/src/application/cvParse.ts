@@ -143,7 +143,7 @@ export type CvParseStore = {
   /** `exceptSourceIds`: reads left out of the count. */
   pendingReads(workspaceId: string, candidateIds: string[], exceptSourceIds?: readonly string[]): Promise<number>;
   /** The text of every CV of the candidates that a finished read kept. */
-  keptTexts(workspaceId: string, candidateIds: string[]): Promise<string[]>;
+  keptTexts(workspaceId: string, candidateIds: string[]): Promise<{ candidateId: string; text: string }[]>;
   /** A finished read of the same file in this workspace, by `readKey`, or null. */
   keptRead(workspaceId: string, readKey: string): Promise<KeptRead | null>;
   /** Keeps the read on the parse's own row, so it is erased with the candidate. */

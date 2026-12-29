@@ -6,7 +6,7 @@ import { codeReadingUseCases, readCandidateCode, type CodeReadingPorts } from '.
 import { codeReadingStore } from './infrastructure/codeReadingStore.ts';
 import { backlogCounts } from './infrastructure/backlog.ts';
 import { isIndependent } from './domain/corroboration.ts';
-import { namesFromCv } from './domain/cv.ts';
+import { ownNamesFromCv } from './domain/cv.ts';
 import { classifyAuthorship, parseRepositoryUrl, provenLogin, strengthCapOf } from './domain/repository.ts';
 import { createHash, randomBytes } from 'node:crypto';
 import {
@@ -260,14 +260,32 @@ export type ReadPerson = (
 ) => Promise<{ displayName: string; unnamed: boolean; emails: string[]; phones: string[] } | null>;
 
 /**
- * Every name the candidates' CVs give them, in both scripts, read from each CV's kept text (AIV-P1-758): a bilingual CV
- * holds a name the record does not, and every AI call that sends or quotes it hides both. Personal data: never log it.
+ * The names the people's CVs give them, in both scripts, read from each CV's kept text (AIV-P1-758): a bilingual CV
+ * holds a name the record does not, and every AI call that sends or quotes it hides both. `name` is the record's, null
+ * for the intake placeholder. Personal data: never log it.
  */
-// shortcut: a CV last read before 27 Dec 2026 (AIV-P1-754) kept no text, so only the record's name is hidden for it, as
-// before; read those CVs again in full if pilot data holds any.
-export const cvNamesAsSystem = async (tx: Tx, workspaceId: string, ...candidateIds: string[]): Promise<string[]> => [
-  ...new Set((await cvParseStore(tx).keptTexts(workspaceId, candidateIds)).flatMap(namesFromCv)),
-];
+// shortcut: a CV with no kept text (last read before AIV-P1-754, or its parse did not finish) adds no name, so only the
+// record's is hidden, as before; keep the text when such a CV is read again if pilot data holds any.
+export async function cvNamesAsSystem(
+  tx: Tx,
+  workspaceId: string,
+  people: readonly { id: string; name: string | null }[],
+): Promise<string[]> {
+  const nameOf = new Map(people.map((p) => [p.id, p.name]));
+  const texts = await cvParseStore(tx).keptTexts(workspaceId, [...nameOf.keys()]);
+  return [...new Set(texts.flatMap((t) => ownNamesFromCv(t.text, nameOf.get(t.candidateId) ?? null)))];
+}
+
+/**
+ * A candidate's identifiers for the other modules' AI calls, as the system reads them (ADR-006 point 7): none when there
+ * is no such person, so the call is not made. `readPerson` is the candidates module's `readPersonAsSystem`.
+ */
+export const candidateIdentifiersAsSystem = async (
+  readPerson: ReadPerson,
+  tx: Tx,
+  workspaceId: string,
+  candidateId: string,
+): Promise<Identifiers | undefined> => (await candidateOf(readPerson, tx, workspaceId, candidateId)).identifiers;
 
 /**
  * The identifiers `@credalent/ai` replaces in every evidence prompt (ADR-006 point 7, AIV-P1-080), and the name it puts
@@ -275,10 +293,9 @@ export const cvNamesAsSystem = async (tx: Tx, workspaceId: string, ...candidateI
  * fails closed (`MissingIdentifiers`) and the delivery retries.
  */
 async function candidateOf(readPerson: ReadPerson, tx: Tx, workspaceId: string, candidateId: string) {
-  return identifiersOfPerson(
-    await readPerson(tx, workspaceId, candidateId),
-    await cvNamesAsSystem(tx, workspaceId, candidateId),
-  );
+  const person = await readPerson(tx, workspaceId, candidateId);
+  const name = person && !person.unnamed ? person.displayName : null;
+  return identifiersOfPerson(person, person ? await cvNamesAsSystem(tx, workspaceId, [{ id: candidateId, name }]) : []);
 }
 
 /** `candidateOf` for a person already read; `cvNames` are the names their CVs give (AIV-P1-090, AIV-P1-758). */
@@ -1798,7 +1815,8 @@ export function createEvidenceSearchHandler(config: {
     identifiers: async (tx: Tx, workspaceId: string, candidateId: string) => {
       const person = await config.readPerson(tx, workspaceId, candidateId);
       if (!person || person.unnamed) return undefined;
-      return identifiersOfPerson(person, await cvNamesAsSystem(tx, workspaceId, candidateId)).identifiers;
+      const cvNames = await cvNamesAsSystem(tx, workspaceId, [{ id: candidateId, name: person.displayName }]);
+      return identifiersOfPerson(person, cvNames).identifiers;
     },
     indexDocument: index.indexDocument,
     holdItem: (tx: Tx, workspaceId: string, itemId: string) => mappingStore(tx).holdItems(workspaceId, [itemId]),

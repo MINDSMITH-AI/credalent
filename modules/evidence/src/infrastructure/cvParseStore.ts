@@ -83,17 +83,14 @@ export function cvParseStore(tx: Tx): CvParseStore {
       return updated.length > 0;
     },
     async keptTexts(workspaceId, candidateIds) {
-      const rows = await tx
-        .select({ read: cvParse.read })
+      if (candidateIds.length === 0) return [];
+      // The text alone, not the layout around it. `->`, never `->>`: that refuses the NUL a CV's text can hold.
+      return tx
+        .select({ candidateId: cvParse.candidateId, text: sql<string>`${cvParse.read} -> 'layout' -> 'content'` })
         .from(cvParse)
         .where(
-          and(
-            eq(cvParse.workspaceId, workspaceId),
-            anyOf(cvParse.candidateId, candidateIds),
-            isNotNull(cvParse.readKey),
-          ),
+          and(eq(cvParse.workspaceId, workspaceId), anyOf(cvParse.candidateId, candidateIds), isNotNull(cvParse.read)),
         );
-      return rows.flatMap(({ read }) => (read ? [read.layout.content] : []));
     },
     async keptRead(workspaceId, readKey) {
       const [row] = await tx

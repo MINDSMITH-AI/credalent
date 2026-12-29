@@ -427,7 +427,9 @@ it("the other name a person's CV gives them is redacted too", async () => {
   const cvNames = vi.fn(async () => ['Sara Al Qahtani', 'سارة القحطاني']);
   const t = setup({ cvNames });
   await t.use(answer({})).ask(ctx, asked('Is Sara Al Qahtani the سارة القحطاني in this CV?', { page: 'desk' }));
-  expect(cvNames).toHaveBeenCalledExactlyOnceWith(ctx, [SARA]);
+  expect(cvNames).toHaveBeenCalledExactlyOnceWith(ctx, [
+    expect.objectContaining({ id: SARA, name: 'Sara Al Qahtani' }),
+  ]);
   expect(request(t)).not.toMatch(/سارة|قحطاني|Sara|Qahtani/);
 });
 

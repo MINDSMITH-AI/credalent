@@ -10,7 +10,7 @@ import {
   slotId,
 } from '@credalent/interviews/composition';
 import { readPersonAsSystem } from '@credalent/candidates/composition';
-import { cvNamesAsSystem } from '@credalent/evidence/composition';
+import { candidateIdentifiersAsSystem } from '@credalent/evidence/composition';
 import { applicationStages, findApplication } from '@credalent/intake/composition';
 import { readJobAsSystem } from '@credalent/jobs/composition';
 import { canInterviewAsSystem, timeZoneAsSystem, workspaceActiveAsSystem } from '@credalent/workspaces/composition';
@@ -32,19 +32,8 @@ import { getWorkspaces } from './workspace';
  * The candidate's identifiers the AI client replaces in every text it sends (ADR-006 point 7), as the system reads them.
  * The intake placeholder is no name; no person: no identifiers, and the call is not made.
  */
-const identifiersOf = async (tx: Tx, workspaceId: string, candidateId: string) => {
-  const person = await readPersonAsSystem(tx, workspaceId, candidateId);
-  return person
-    ? {
-        names: [
-          ...(person.unnamed ? [] : [person.displayName]),
-          ...(await cvNamesAsSystem(tx, workspaceId, candidateId)),
-        ],
-        emails: person.emails,
-        phones: person.phones,
-      }
-    : undefined;
-};
+const identifiersOf = (tx: Tx, workspaceId: string, candidateId: string) =>
+  candidateIdentifiersAsSystem(readPersonAsSystem, tx, workspaceId, candidateId);
 
 let interviews: InterviewsContract | undefined;
 /** The app's one interviews module instance; every call takes the request context from `inActiveWorkspace`. */

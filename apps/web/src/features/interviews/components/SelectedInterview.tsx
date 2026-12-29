@@ -176,28 +176,23 @@ function Actions({ entry, now, schedule }: { entry: CalendarEntry; now: Date; sc
   const nextRound = entry.rows.find((r) => r.nextRound);
   const round = nextRound?.nextRound?.name ?? t('roundNumber', { n: nextRound?.nextRound?.round ?? 1 });
   const tool = call?.meetingTool && t(`meetingTool.${call.meetingTool}`);
-  const joinWords = tool && call.meetingUrl && (
-    <>
-      {c('joinOn', { tool })}
-      <span className="sr-only"> {c('newWindow')}</span>
-    </>
-  );
+  const joinName = `${c('joinOn', { tool: tool ?? '' })} ${c('newWindow')}`;
   const move = booked && schedule && (
     <Button onClick={() => schedule.onOpen(row)} aria-label={t('schedule.moveFor', { name })}>
       {t('schedule.move')}
     </Button>
   );
   const more: MenuItem[] = [
-    ...(!live && joinWords && call?.meetingUrl
+    ...(!live && tool && call.meetingUrl
       ? [
           {
             id: 'join',
             label: c('joinOn', { tool }),
-            name: `${c('joinOn', { tool })} ${c('newWindow')}`,
+            name: joinName,
             icon: <LinkIcon />,
             link: (
               <a href={call.meetingUrl} target="_blank" rel="noopener noreferrer">
-                {joinWords}
+                {c('joinOn', { tool })}
               </a>
             ),
           },
@@ -230,10 +225,17 @@ function Actions({ entry, now, schedule }: { entry: CalendarEntry; now: Date; sc
   return (
     <>
       <div className="flex flex-wrap gap-2">
-        {live && joinWords && call?.meetingUrl && (
-          <a href={call.meetingUrl} target="_blank" rel="noopener noreferrer" className={buttonClassName('secondary')}>
+        {live && tool && call.meetingUrl && (
+          <a
+            href={call.meetingUrl}
+            target="_blank"
+            rel="noopener noreferrer"
+            // A short word, the whole action as the name: beside the calendar the panel is 312 px (AIV-P1-724).
+            aria-label={joinName}
+            className={buttonClassName('secondary')}
+          >
             <LinkIcon />
-            {joinWords}
+            {c('join')}
           </a>
         )}
         {entry.status !== 'completed' && (

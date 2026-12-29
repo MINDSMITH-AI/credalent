@@ -2260,7 +2260,7 @@ describe('Feature: Read a CV written in Arabic (AIV-P1-755)', () => {
 
 describe("Feature: Hide a candidate's name in both scripts (AIV-P1-758)", () => {
   const ARABIC = 'سارة القحطاني';
-  const LED = 'قادت سارة القحطاني فريقا من خمسة أشخاص';
+  const LED = 'قادت سارة القحطاني فريقا من خمسة أشخاص، risk models in Python';
   const COMPETENCY = '0190d4a2-0000-7000-8000-0000000c0e01';
 
   /** Everything the mapping and the search index send to a model for the candidate. */
@@ -2343,7 +2343,7 @@ describe("Feature: Hide a candidate's name in both scripts (AIV-P1-758)", () => 
   // SAFETY: mutation check: the search handler's identifiers without cvNamesAsSystem -> this test failed the same way
   it('Scenario: the mapping, the search index and every other AI call hide both names', async () => {
     const candidateId = await person('Sara Al Qahtani', 'sara.bilingual@example.com');
-    const lines = ['Sara Al Qahtani', ARABIC, 'الخبرة العملية', LED];
+    const lines = ['Sara Al Qahtani', ARABIC, 'Risk Models', 'الخبرة العملية', LED];
     const cv = await parse('unused', [lines], answer({ statements: [] }), { candidateId });
     expect(cv.view?.status).toBe('parsed');
     // A claim's excerpt is stored with the name cut off; another source quotes it whole.
@@ -2372,6 +2372,8 @@ describe("Feature: Hide a candidate's name in both scripts (AIV-P1-758)", () => 
     const sent = await sentAfterParse(candidateId, [report.id], report.sourceId);
     for (const request of [sent.mapping, sent.search]) {
       expect(request).toContain('خمسة أشخاص');
+      // A header line that is no name stays readable in the evidence.
+      expect(request).toContain('risk models in Python');
       expect(request).not.toMatch(/سارة|قحطاني|Sara|Qahtani/);
     }
     const others = await as(w1, (ctx) => identifiersOf(ctx.tx, w1, candidateId));
