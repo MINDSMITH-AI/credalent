@@ -1680,7 +1680,7 @@
     "title": "Plan and usage",
     "description": "What your workspace has, and how much is used. You can read it, not change it.",
     "readOnly": "Read only",
-    "loading": "Loading your plan",
+    "loading": "Loading your plan…",
     "see": "See plan and usage",
     "plan": {
       "title": "Your plan",
@@ -1730,7 +1730,7 @@
       "sayBody": "Add your workspace ID: <code>{id}</code>"
     },
     "error": {
-      "title": "Could not load your plan",
+      "title": "We could not load your plan. Try again.",
       "retry": "Try again",
       "lost": "Nothing was changed."
     },

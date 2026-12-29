@@ -1,4 +1,5 @@
 // The plan page's figures (AIV-P5-080). Pure. No price of the plan passes through here.
+import { sortableLocalTime } from '@credalent/i18n/zone';
 import type { Entitlement, FeatureKey, PlanInForce } from '@credalent/billing';
 
 /**
@@ -75,9 +76,6 @@ export function planUsageView(
 
 /** The first day after the month `now` falls in, `YYYY-MM-DD`, in `timeZone`: when a monthly count starts again. */
 export function nextMonth(now: Date, timeZone: string): string {
-  const [year = 0, month = 0] = new Intl.DateTimeFormat('en-CA', { timeZone, year: 'numeric', month: '2-digit' })
-    .format(now)
-    .split('-')
-    .map(Number);
+  const [year = 0, month = 0] = sortableLocalTime(now, timeZone).split('-', 2).map(Number);
   return new Date(Date.UTC(year, month, 1)).toISOString().slice(0, 10);
 }

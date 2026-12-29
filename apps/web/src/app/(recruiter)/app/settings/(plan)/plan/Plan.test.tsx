@@ -152,12 +152,12 @@ describe('Plan and usage', () => {
 describe('its other states', () => {
   it('loading is announced; a failed read says nothing was changed and can be tried again', async () => {
     const loading = show(await PlanLoading());
-    expect(screen.getByText('Loading your plan')).toBeTruthy();
+    expect(screen.getByText('Loading your plan…')).toBeTruthy();
     expect(await violations(loading.container)).toEqual([]);
     loading.unmount();
     const retry = vi.fn();
     const { container } = show(<PlanError error={null} retry={retry} />);
-    expect(screen.getByRole('heading', { name: 'Could not load your plan' })).toBeTruthy();
+    expect(screen.getByRole('heading', { name: 'We could not load your plan. Try again.' })).toBeTruthy();
     expect(screen.getByText('Nothing was changed.')).toBeTruthy();
     await userEvent.click(screen.getByRole('button', { name: 'Try again' }));
     expect(retry).toHaveBeenCalledOnce();
