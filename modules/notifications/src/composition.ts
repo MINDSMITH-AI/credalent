@@ -16,7 +16,7 @@ import {
   type WorkspaceContext,
   type WorkspacesContract,
 } from '@credalent/workspaces';
-import { and, count, desc, eq, gt, gte, inArray, isNull, ne, notInArray, sql } from 'drizzle-orm';
+import { and, count, desc, eq, gt, gte, inArray, isNull, ne, notInArray, or, sql } from 'drizzle-orm';
 import {
   cancelScheduled,
   prepareEmail,
@@ -1554,7 +1554,8 @@ export const candidateMessages = async (tx: Tx, now: Date) =>
   ).map((b) => ({ id: b.id, kind: b.kind, sentAt: b.sendAt, title: b.title, body: b.body }));
 
 /**
- * Emails queued since `since` per template and status (AIV-P5-023): counts only, never a recipient, subject or body.
+ * Emails queued since `since`, and any still queued or sending however old, per template and status (AIV-P5-023):
+ * counts only, never a recipient, subject or body.
  * A scheduled or undo-window email is due at `send_after`; a `held` one is never sent.
  */
 export function createEmailDeliveryCounts(db: Db): EmailDeliveryCounts {
@@ -1568,7 +1569,13 @@ export function createEmailDeliveryCounts(db: Db): EmailDeliveryCounts {
           stuck: sql<number>`count(*) filter (where ${message.status} in ('queued', 'sending') and coalesce(${message.sendAfter}, ${message.createdAt}) < ${dueBefore.toISOString()})::int`,
         })
         .from(message)
-        .where(and(eq(message.workspaceId, workspaceId), gte(message.createdAt, since)))
+        .where(
+          and(
+            eq(message.workspaceId, workspaceId),
+            // Literal statuses, so the planner can use the partial index: a dead worker's rows never age out.
+            or(gte(message.createdAt, since), sql`${message.status} in ('queued', 'sending')`),
+          ),
+        )
         .groupBy(message.template, message.status),
     );
   // Credalent's own mail (team inbox, account and operator emails) is under its reserved tenant, not a workspace.

@@ -109,6 +109,10 @@ export const message = notifications
         .where(sql`${t.template} in ('decision-advance', 'decision-not-advanced', 'recruiter-message')`),
       // One workspace's recent sends, for the operator's delivery counts (AIV-P5-023): the other indexes are partial.
       index('message_workspace_created_idx').on(t.workspaceId, t.createdAt),
+      // Emails not yet gone, of any age (AIV-P5-023: stuck email). Few rows: a sent one leaves the index.
+      index('message_unsent_idx')
+        .on(t.workspaceId)
+        .where(sql`${t.status} in ('queued', 'sending')`),
       // A candidate's emails, for their timeline (AIV-P2-073: `emailsForCandidate`).
       index('message_candidate_idx')
         .on(t.workspaceId, t.candidateId)

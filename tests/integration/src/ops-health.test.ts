@@ -43,7 +43,7 @@ let retail: string;
 const urlFor = (role: string) =>
   `postgres://${role}:local_dev_only@${container.getHost()}:${container.getPort()}/${container.getDatabase()}`;
 
-async function source(workspaceId: string, kind: 'cv' | 'document' | 'repository') {
+async function source(workspaceId: string, kind: 'cv' | 'document' | 'repository' | 'portfolio') {
   const sourceId = fresh();
   const candidateId = fresh();
   await withWorkspace(app, workspaceId, (tx) =>
@@ -109,6 +109,12 @@ beforeAll(async () => {
   await documentRead(gulf, 'pending');
   await documentRead(gulf, 'read');
   await documentRead(gulf, 'failed');
+  // A link that was read: links never end 'failed', so counting them would dilute the documents that did.
+  const link = await source(gulf, 'portfolio');
+  await withWorkspace(app, gulf, (tx) =>
+    tx.execute(sql`insert into evidence.link_read (workspace_id, source_id, candidate_id, url, status)
+      values (${gulf}, ${link.sourceId}, ${link.candidateId}, 'https://youssef.credalent.example/demo', 'read')`),
+  );
   // One repository read is queued; one the reader app could not do is in no queue.
   for (const unavailable of [false, true]) {
     const { sourceId, candidateId } = await source(gulf, 'repository');
@@ -139,6 +145,8 @@ beforeAll(async () => {
   await email(retail, 'invoice', 'queued', 600, -60);
   await email(retail, 'invoice', 'queued', 600, 5);
   await email(retail, 'invoice', 'held', 600);
+  // Older than the 7 days counted and never gone: still stuck.
+  await email(retail, 'invoice', 'queued', 9 * 1440);
 });
 
 afterAll(async () => {
@@ -175,13 +183,14 @@ describe('Scenario: Email delivery and Counts only', () => {
     ]);
   });
 
+  // Also: unsent rows of any age (mutation check: the `or(..)` on status removed -> this test failed).
   // SAFETY: mutation check: `coalesce(send_after, created_at)` -> `created_at` -> this test failed (scheduled rows stuck)
   it('counts as stuck only what was due before the limit and is still queued or sending', async () => {
     const counts = await createEmailDeliveryCounts(app).countsFor(retail, WINDOW.since, DUE_BEFORE);
     const invoices = counts.filter((c) => c.template === 'invoice').map((c) => [c.status, c.count, c.stuck]);
     expect(invoices.toSorted()).toEqual([
       ['held', 1, 0],
-      ['queued', 3, 1],
+      ['queued', 4, 2],
       ['sending', 1, 1],
     ]);
   });

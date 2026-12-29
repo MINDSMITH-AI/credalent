@@ -162,6 +162,13 @@
       "when": 1798558488777,
       "tag": "0022_mean_morph",
       "breakpoints": true
+    },
+    {
+      "idx": 23,
+      "version": "7",
+      "when": 1798559436498,
+      "tag": "0023_whole_banshee",
+      "breakpoints": true
     }
   ]
 }
