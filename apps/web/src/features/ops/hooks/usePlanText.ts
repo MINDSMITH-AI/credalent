@@ -104,7 +104,10 @@ export function usePlanText(): PlanText {
             ...checksOf(plan),
             // A free plan is itself the trial: its price says so.
             ...(plan.pricing === 'list' && plan.trialDays ? [t('includes.trial', { days: plan.trialDays })] : []),
-          ].join(' · ')
+          ]
+            // A part that is a sentence loses its full stop before the dot separator.
+            .map((part, i, parts) => (i < parts.length - 1 ? part.replace(/\.$/, '') : part))
+            .join(' · ')
         : [
             plan.eligibility && t(`terms.${plan.eligibility}`),
             plan.endsAfterMonths && t('terms.endsAfter', { months: plan.endsAfterMonths }),

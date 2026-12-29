@@ -1,6 +1,14 @@
 import { describe, expect, it } from 'vitest';
 import type { Feature } from './feature.ts';
-import { checkPlan, displayStatus, planChanges, withinLimit, type PlanFeatures, type PlanFields } from './plan.ts';
+import {
+  checkPlan,
+  displayStatus,
+  planChanges,
+  planProblems,
+  withinLimit,
+  type PlanFeatures,
+  type PlanFields,
+} from './plan.ts';
 
 const aed = (amountMinor: number) => ({ amountMinor, currency: 'AED' as const });
 const master: Feature[] = [
@@ -86,6 +94,14 @@ const featureCodeOf = (key: string, value: unknown) => {
 };
 
 describe('plan rules', () => {
+  it('lists every refusal in field order, and checkPlan throws the first', () => {
+    const empty = { ...workspace, name: ' ', description: '', price: null, membersIncluded: null, features: {} };
+    const codes = planProblems(empty, master).map((p) => p.code);
+    expect(codes.slice(0, 4)).toEqual(['name_required', 'description_required', 'price_invalid', 'members_invalid']);
+    expect(codes.length).toBeGreaterThan(4);
+    expect(codeOf(empty)).toBe('name_required');
+  });
+
   it('trims the text and keeps the price in minor units', () => {
     expect(checkPlan(workspace, master)).toMatchObject({
       name: 'Starter',
@@ -130,7 +146,7 @@ describe('plan rules', () => {
     expect(codeOf({ ...candidate, endsAfterMonths: null, onSaleFrom: null })).toBeNull();
   });
 
-  // SAFETY: mutation check: removed the unknown-key loop in checkFeatures -> the "not in the master" and "own Members" rows failed
+  // SAFETY: mutation check: removed the unknown-key loop in featureProblems -> the "not in the master" and "own Members" rows failed
   it.each([
     ['a number for evidence.checks as On', 'evidence.checks', { kind: 'on' }, 'feature_not_a_number'],
     ['a fraction for evidence.checks', 'evidence.checks', { kind: 'number', value: 1.5 }, 'feature_not_a_number'],

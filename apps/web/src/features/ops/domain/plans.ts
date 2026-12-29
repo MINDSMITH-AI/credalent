@@ -11,8 +11,8 @@ import {
   PLAN_PRICING,
   PLAN_VAT,
   PLAN_VISIBILITY,
-  PlanError,
   planChanges,
+  planProblems,
   TRIAL_DAYS,
   CANDIDATE_PERIODS,
   displayStatus,
@@ -187,8 +187,9 @@ export const emptyForm = (audience: PlanAudience, master: readonly Feature[]): P
   overagePrices: {},
 });
 
-// Whole fils to the text a person types ("750", "29.5"); `parseAed` reads it back exactly.
-const aedText = (value: Money | null) => (value ? String(value.amountMinor / 100) : '');
+// Whole fils to the text a person types ("750", "29.50"); `parseAed` reads it back exactly.
+const aedText = (value: Money | null) =>
+  value ? (value.amountMinor / 100).toFixed(value.amountMinor % 100 ? 2 : 0) : '';
 
 /** A saved draft as the form's text fields (AIV-P5-077). A feature it never set starts Off, or empty for a number. */
 export function formValuesOf(plan: Plan, master: readonly Feature[]): PlanFormValues {
@@ -309,20 +310,22 @@ export function fieldsOf(v: PlanFormValues, master: readonly Feature[]): PlanFie
 
 /**
  * The same rules the server applies (`checkPlan`), so the form and the server never disagree. Returns the checked fields,
- * or the first refusal: the rules stop at the first problem, and the operator fixes it and previews again.
+ * or every refusal, each beside its field or feature: the first where one has two.
  */
 export function checkForm(
   v: PlanFormValues,
   master: readonly Feature[],
 ): { fields: PlanFields } | { errors: FormErrors } {
-  try {
-    return { fields: checkPlan(fieldsOf(v, master), master) };
-  } catch (error) {
-    if (!(error instanceof PlanError)) throw error;
-    if (error.featureKey) return { errors: { features: { [error.featureKey]: error.code } } };
-    const field = fieldOf(error.code);
-    return { errors: field ? { [field]: error.code } : {} };
+  const fields = fieldsOf(v, master);
+  const problems = planProblems(fields, master);
+  if (problems.length === 0) return { fields: checkPlan(fields, master) };
+  const errors: FormErrors = {};
+  for (const { code, featureKey } of problems) {
+    const field = fieldOf(code);
+    if (featureKey) (errors.features ??= {})[featureKey] ??= code;
+    else if (field) errors[field] ??= code;
   }
+  return { errors };
 }
 
 /** How a plan reads to a person: the price as its amount and the rest, and what it includes. Built by `usePlanText`. */
@@ -362,6 +365,8 @@ export const includedFeatureCount = (plan: Pick<PlanFields, 'features'>) =>
 /** The create and edit form's view model. */
 export type PlanFormView = {
   text: PlanText;
+  /** The form, for going to its first invalid field. */
+  formRef: { current: HTMLFormElement | null };
   /** The draft being edited, by the name it is saved under; null for a new plan. */
   editing: { name: string } | null;
   /** The preview's changed fields when editing; empty when nothing changed, and then it cannot be saved. */

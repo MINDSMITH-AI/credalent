@@ -44,6 +44,12 @@ const seeIt = (chunks: ReactNode) => (
   </Link>
 );
 
+// The preview opens below a long form: take the reader to it. Module level, so it runs only as the preview opens.
+const reveal = (node: HTMLElement | null) => {
+  node?.focus({ preventScroll: true });
+  node?.scrollIntoView?.({ block: 'center' });
+};
+
 /**
  * "Create a plan" at /ops/billing/plans/new (AIV-P5-027), from artboard 2.6 (APlanNew). Deviations from it, each with its
  * reason (the same list is in PlansList.tsx and the PR body):
@@ -79,7 +85,7 @@ const seeIt = (chunks: ReactNode) => (
  *   member; visibility and on sale from).
  * - The preview opens under the form and closes when a field changes, so a stale card is never the one saved; it shows
  *   the card of the audience chosen, where the artboard draws both. After saving, the message replaces the form (the
- *   artboard keeps it), so a second save cannot store the plan twice. The form shows the first problem only.
+ *   artboard keeps it), so a second save cannot store the plan twice.
  * - APlanNew draws none of these (AIV-P5-076): the "Price" choice (a price in AED, free for a trial period, by
  *   agreement), which hides "Price in AED", "Billing period" and "Extra member" (and "Free trial" by agreement), and the
  *   "Unlimited" box beside "Members included" and "Live jobs", which hides "Extra member" for members.
@@ -172,6 +178,7 @@ export function PlanForm(view: PlanFormView) {
     <>
       {header}
       <form
+        ref={view.formRef}
         className="flex flex-col gap-4"
         noValidate
         onSubmit={(e) => {
@@ -384,7 +391,9 @@ export function PlanForm(view: PlanFormView) {
             aria-label={t('new.previewTitle')}
             className="flex flex-col gap-3 rounded-control border border-text p-4"
           >
-            <h2 className="font-display text-section text-text">{t('new.previewTitle')}</h2>
+            <h2 ref={reveal} tabIndex={-1} className="font-display text-section text-text">
+              {t('new.previewTitle')}
+            </h2>
             <Card className="max-w-80" contentClassName="flex flex-col gap-2">
               <span className="text-section font-bold text-text">{plan.name}</span>
               <span className="text-meta text-text-2">{plan.description}</span>
