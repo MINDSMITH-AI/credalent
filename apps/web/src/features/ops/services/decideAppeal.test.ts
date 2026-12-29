@@ -34,6 +34,7 @@ describe('decideAppeal (server action)', () => {
     expect(decide).not.toHaveBeenCalled();
   });
 
+  // SAFETY: mutation check: removed `await platformOperator()` from decideAppeal -> this test failed
   it('Scenario: Non-operators cannot decide: a direct call is a 403 and nothing changes', async () => {
     operator.mockRejectedValue(new Error('NEXT_HTTP_ERROR_FALLBACK;403'));
     await expect(decideAppeal(input)).rejects.toThrow('NEXT_HTTP_ERROR_FALLBACK;403');

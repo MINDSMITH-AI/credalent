@@ -153,6 +153,7 @@ describe('architecture boundaries (ADR-002, AGENTS.md 1.8 and 9)', () => {
   // SAFETY: mutation check: dropped listRequests|openCounts|todayFigures|workspaceFacts from OPERATOR_ONLY_CALL -> this test failed (support-a to support-d missing)
   // SAFETY: mutation check: dropped setPaused|takeBackInvitation, then handOver|heldBy, from OPERATOR_ONLY_CALL -> this test failed (team-a, then team-b missing)
   // SAFETY: mutation check: dropped listPeople from OPERATOR_ONLY_CALL -> this test failed (team-c missing)
+  // SAFETY: mutation check: dropped decideAppeal from OPERATOR_ONLY_CALL -> this test failed (moderation/services/a.ts missing)
   // SAFETY: mutation check: dropped replaceOwner|ownerChangeFacts|givePlaces|previewPlaces|checkPlaces from OPERATOR_ONLY_CALL -> this test failed (team-d missing)
   it('a call to changeStatus, pausePublicListings, setApprovalRequired or a catalogue draft write outside server/operator.ts is reported', () => {
     expect(

@@ -26,7 +26,7 @@ import {
 import type { WorkspaceContext, WorkspacesContract } from '@credalent/workspaces';
 import { clientsAsSystem, createWorkspaces } from '@credalent/workspaces/composition';
 import { sql } from 'drizzle-orm';
-import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
+import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 
 // AIV-P5-026 (#530) against real PostgreSQL: the moderation queue over published listings, read per workspace as the
 // app role, and the operator's decisions through the jobs contract with both audit entries in the same transaction.
@@ -356,6 +356,10 @@ async function answer(
 
 // AIV-P5-062 (#1372): the owner's appeal. Each scenario publishes and removes its own listing.
 describe('Feature: Appeal a moderation decision', () => {
+  afterEach(() => {
+    now = NOW;
+  });
+
   // SAFETY: mutation check: appeal() put the listing back at once -> this test failed
   it('Scenario: The owner appeals: it waits in the queue and the bell, and the listing stays removed', async () => {
     const jobId = await published('Night Supervisor', AGE);
@@ -374,6 +378,7 @@ describe('Feature: Appeal a moderation decision', () => {
     });
     expect(await moderation.flaggedEverywhere()).toContainEqual({ workspaceId: sample, postedAt: now });
     expect(await isPublished(jobId)).toBe(false);
+    expect(await rowOf(jobId)).toMatchObject({ open: false, moderation: 'removed' });
     const entry = (await audit.listFor(sample, { type: 'job', id: jobId })).at(-1);
     expect(entry).toMatchObject({ action: 'moderation.appealed', actor: { type: 'user', id: SAM } });
     expect((await platformEntries(jobId)).at(-1)).toMatchObject({ action: 'moderation.appealed', actor_id: SAM });
@@ -405,7 +410,6 @@ describe('Feature: Appeal a moderation decision', () => {
       outcomeReason: 'Age limit removed',
     });
     await expect(answer(jobId, decisionId, 'kept')).rejects.toThrow(JobError);
-    now = NOW;
   });
 
   // SAFETY: mutation check: removed assertAppealable from appeal() -> this test failed
@@ -423,7 +427,6 @@ describe('Feature: Appeal a moderation decision', () => {
       published: false,
     });
     expect(await rowOf(jobId)).toMatchObject({ open: false, moderation: 'removed', appealed_at: null });
-    now = NOW;
   });
 
   it('a fix the owner appealed: "No problem" leaves it published and out of the queue', async () => {
@@ -460,7 +463,6 @@ describe('Feature: Appeal a moderation decision', () => {
     await as((ctx) => jobs.unpublishJob(ctx, theirs));
     await appeal(theirs, second);
     expect(await answer(theirs, second, 'accepted')).toEqual({ published: false });
-    now = NOW;
   });
 
   // SAFETY: mutation check: setHidden left hidden_before alone -> this test failed (the job came back listed)
