@@ -58,7 +58,18 @@ export function Families({
   const tForm = useTranslations('forms');
   // The operator's role may not publish alone: each save here only asks a second person, and its button says so.
   const asks = editor.draft?.asks ?? false;
-  const { model } = view;
+  const { model, error } = view;
+  // A refusal that names the name or the key is under that field; the rest is in the footer.
+  const fieldError = (field: 'label' | 'key') =>
+    error && error.error !== 'duplicate' && error.field === field ? (
+      // On the name, a taken key is the one made from it.
+      field === 'label' && error.error === 'key_taken' ? (
+        t('form.madeKeyTaken')
+      ) : (
+        <RefusalText error={error} />
+      )
+    ) : undefined;
+  const footerError = error && !fieldError('label') && !fieldError('key') ? error : null;
   return (
     <div className="flex flex-col gap-6">
       <MasterList
@@ -131,8 +142,8 @@ export function Families({
         closeLabel={t('form.close')}
       >
         {view.form && (
-          <form noValidate className="flex flex-col gap-5" onSubmit={submit(view.onSave)}>
-            <Field label={t('form.label')}>
+          <form ref={view.formRef} noValidate className="flex flex-col gap-5" onSubmit={submit(view.onSave)}>
+            <Field label={t('form.label')} error={fieldError('label')}>
               {(control) => (
                 <Input
                   {...control}
@@ -150,6 +161,7 @@ export function Families({
                 </>
               }
               help={view.form.adding ? t('form.keyHelp') : t('form.keyFixed')}
+              error={fieldError('key')}
             >
               {(control) => (
                 <Input
@@ -175,9 +187,9 @@ export function Families({
               </Field>
             )}
             <DialogFooter>
-              {view.error && (
+              {footerError && (
                 <p role="alert" className="w-full text-body font-bold text-err-text">
-                  <RefusalText error={view.error} />
+                  <RefusalText error={footerError} />
                 </p>
               )}
               {asks && <p className="w-full text-meta text-text-2">{ta('note')}</p>}
