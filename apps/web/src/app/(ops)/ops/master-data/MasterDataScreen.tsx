@@ -36,18 +36,19 @@ export async function MasterDataScreen({ section }: { section: MasterDataSection
   // Only what the role may do is offered (AIV-P2-201); the server refuses the rest whatever the page shows.
   const readOnly = !operatorMay(role, 'master_data.edit');
   const { name } = section;
-  const [view, draftEval, usage, runs, proposals] = await Promise.all([
+  const [view, draftEval, usage, runs, proposals, billing] = await Promise.all([
     catalogueEditorView(),
     name === 'evaluations' ? catalogueDraftEval() : undefined,
     // For "Used by N jobs" in Change state. A failed read leaves the page working; the dialog then shows no count.
     name === 'overview' ? undefined : catalogueUsage().catch(() => undefined),
     name === 'evaluations' || name === 'overview' ? catalogueEvalRuns() : undefined,
     name === 'skills' || name === 'overview' ? pendingSkillProposals() : undefined,
+    name === 'overview' ? billingCounts(role) : undefined,
   ]);
   const model = tablesModel(view, usage, needsSecondPerson(role, 'master_data.publish'));
   const pending = proposals?.length ?? 0;
   if (name === 'overview') {
-    const counts = { ...hubCounts(model, runs?.length ?? 0), ...(await billingCounts(role)) };
+    const counts = { ...hubCounts(model, runs?.length ?? 0), ...billing };
     return <MasterDataHub counts={counts} pendingSkills={pending} readOnly={readOnly} />;
   }
 

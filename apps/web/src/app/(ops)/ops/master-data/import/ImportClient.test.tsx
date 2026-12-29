@@ -60,6 +60,10 @@ describe('Feature: Import and export the platform catalogue', () => {
     expect(screen.getByRole('link', { name: 'Job types' }).getAttribute('href')).toBe(
       '/ops/master-data/export?scope=jobTypes',
     );
+    // AIV-P1-770: countries replace regions, so there is no choice for them.
+    expect(screen.getAllByRole('link').map((a) => a.getAttribute('href'))).not.toContain(
+      '/ops/master-data/export?scope=regions',
+    );
   });
 
   it('Scenario: Import is previewed, then confirmed with a reason: one primary button, the counts, the result', async () => {

@@ -16,14 +16,12 @@ import {
   draftPackSchema,
   draftRegionSchema,
   fairnessRule,
-  hintStatus,
   isHintNewInDraft,
   isNewInDraft,
   isRegionNewInDraft,
   jobTypeStatus,
   packStatus,
   placeJobType,
-  regionStatus,
   residencyRule,
   retireEntrySchema,
   type EditorPack,
@@ -343,16 +341,11 @@ describe('Scenario: A hint cannot be made mandatory', () => {
   });
 });
 
-describe('hint status and what can be removed', () => {
+describe('which hints can be removed', () => {
   const logistics = v1.packs.find((p) => p.key === 'logistics_mobility') as EditorPack;
   const fasah = logistics.hints.find((h) => h.region === 'ksa') as EditorPack['hints'][number];
 
-  it('Live, Changed in draft, New in draft and Retired; only a new hint is removable', () => {
-    expect(hintStatus(v1, logistics.key, fasah)).toBe('live');
-    expect(hintStatus(v1, logistics.key, { ...fasah, evidence: 'Other evidence' })).toBe('changed');
-    expect(hintStatus(v1, logistics.key, { ...fasah, position: 9 })).toBe('new');
-    expect(hintStatus(v1, logistics.key, { ...fasah, region: 'uae', position: 9 })).toBe('new');
-    expect(hintStatus(v1, logistics.key, { ...fasah, state: 'archived' as const })).toBe('archived');
+  it('only a new hint is removable', () => {
     expect(isHintNewInDraft(v1, logistics.key, 'ksa', fasah.position)).toBe(false);
     expect(isHintNewInDraft(v1, logistics.key, 'ksa', 9)).toBe(true);
   });
@@ -505,12 +498,7 @@ describe('Feature: Add and retire regions in a catalogue draft', () => {
     expect(draftHintSchema.shape.region.safeParse('eu').success).toBe(true);
   });
 
-  it('region status: Live, Changed in draft, New in draft, Retired; only a new region is new in the draft', () => {
-    const india = v1.regions.find((r) => r.key === 'india') as (typeof v1.regions)[number];
-    expect(regionStatus(v1, india)).toBe('live');
-    expect(regionStatus(v1, { ...india, label: { en: 'Republic of India' } })).toBe('changed');
-    expect(regionStatus(v1, { key: 'eu', label: { en: 'EU' }, state: 'published' as const })).toBe('new');
-    expect(regionStatus(v1, { ...india, state: 'archived' as const })).toBe('archived');
+  it('only a new region is new in the draft', () => {
     expect(isRegionNewInDraft(v1, 'eu')).toBe(true);
     expect(isRegionNewInDraft(v1, 'ksa')).toBe(false);
   });
