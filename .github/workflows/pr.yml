@@ -216,10 +216,11 @@ jobs:
 
   # The integration tests on PostgreSQL (Testcontainers on the runner's Docker), on runners of their own so they do not
   # share their cores with the unit tests in "unit" (AIV-P0-936). Split into 3 shards by Vitest's --shard, which divides
-  # the files by number, not time (AIV-P1-769); each file starts its own database, so shards share nothing. Required
-  # through "web". Budget: 10 minutes of tests a shard, warned above, never failed; to add a shard, add a number to
-  # "shard" (the command counts them). Limit 15 minutes: one job took 1,114 s of tests on main (run 52385709932), and its
-  # file times put the slowest of 3 shards near 7.5 minutes, plus about 30 s of checkout and install.
+  # the files by number, not time (AIV-P1-769); each file that needs a database starts its own, so shards share
+  # nothing. Required through "web". Budget: 10 minutes of tests a shard, warned above, never failed; to add a shard,
+  # add a number to "shard" (the command counts them). Limit 15 minutes: one job took 1,114 s of tests on main (run
+  # 52385709932), and its file times put the slowest of 3 shards near 7.5 minutes, plus about 30 s of checkout and
+  # install.
   integration:
     needs: [changes, lint, typecheck, unit]
     if: needs.changes.outputs.app == 'true'
@@ -241,7 +242,6 @@ jobs:
       # No "--" before --shard: pnpm would pass it on, and Vitest would then run every file.
       - name: integration tests
         run: |
-          SECONDS=0
           pnpm --filter @credalent/tests-integration test --shard=${{ matrix.shard }}/${{ strategy.job-total }}
           if [ "$SECONDS" -gt 600 ]; then
             echo "::warning title=integration shard over budget::Shard ${{ matrix.shard }} of ${{ strategy.job-total }} took $((SECONDS / 60))m $((SECONDS % 60))s of its 10-minute budget. Raise the number of shards (the \"integration\" job in .github/workflows/pr.yml)."
