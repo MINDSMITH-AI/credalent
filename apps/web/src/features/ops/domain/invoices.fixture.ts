@@ -23,6 +23,7 @@ export const rowFixture = (change: Partial<InvoiceListRow>): InvoiceListRow => (
   credited: 'none',
   creditedMinor: 0,
   vatTreatment: 'standard',
+  pdfHeld: false,
   ...change,
 });
 
@@ -66,7 +67,6 @@ export const documentFixture = (change: Partial<InvoiceDocument>): InvoiceDocume
     notes: [],
     paidReference: null,
     undoUntil: null,
-    pdfHeld: false,
     version: '2026-12-11T08:00:00.000Z',
     remindedOn: null,
     ...change,

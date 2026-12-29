@@ -779,6 +779,8 @@ describe('A customer outside the UAE (AIV-P5-074)', () => {
     await inCountry(workspaceId, 'sg');
     // What the page goes by, before anything prices the draft again.
     expect(await get(workspaceId, open)).toMatchObject({ vatTreatment: 'standard', pdfHeld: true });
+    const listed = await invoices.listOf(workspaceId);
+    expect(listed.filter((row) => row.pdfHeld).map((row) => row.id)).toEqual([open]);
     // SAFETY: mutation check: today's treatment left out of pdf() -> this test failed (the draft was drawn at 5%)
     expect(await code(invoices.pdf({ workspaceId, id: open }))).toBe('reverse_charge_wording');
     expect(await invoices.pdf({ workspaceId, id: issued })).not.toBeNull();

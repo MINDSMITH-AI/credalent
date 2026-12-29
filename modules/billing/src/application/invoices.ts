@@ -58,6 +58,8 @@ export type InvoiceRow = Totals & {
   creditedMinor: number;
   /** The treatment of the VAT version it was made or issued under, which never changes; the rate is 0 for reverse charge. */
   vatTreatment: VatTreatmentKind;
+  /** `pdf` refuses this draft: it, or its customer's country today, is reverse charge, whose wording is not there yet. */
+  pdfHeld: boolean;
 };
 /** Everything an invoice prints and its page shows. */
 export type InvoiceDocument = InvoiceRow & {
@@ -71,8 +73,6 @@ export type InvoiceDocument = InvoiceRow & {
   buyer: BillingDetails | null;
   /** Who an email about it goes to: the billing contact as it is today, who may have changed since it was issued. */
   sendTo: BillingDetails | null;
-  /** `pdf` refuses this draft: it, or its customer's country today, is reverse charge, whose wording is not there yet. */
-  pdfHeld: boolean;
   /** On a credit note: the invoice it is against. */
   credits: { id: string; number: string } | null;
   /** The credit notes against it, oldest first. */
@@ -310,7 +310,15 @@ export async function draftMonthAsSystem(store: InvoiceStore, clock: Pick<Invoic
 export function invoiceUseCases({ inWorkspace, render, queueEmail, cancelEmail, newId, now }: InvoicePorts) {
   const today = () => gulfDay(now());
 
-  const rowOf = (stored: StoredInvoice): InvoiceRow => ({
+  // SAFETY: a file titled "Tax invoice", with our bank details, leaves here only with its legal wording (#1363).
+  // The customer may have moved to such a country since the draft was made.
+  const pdfHeld = async ({ subscriptions }: InvoiceStore, stored: StoredInvoice) => {
+    if (stored.status !== 'draft') return false;
+    const rule = treatmentOn(await subscriptions.vatRules(), await subscriptions.country(), today());
+    return [stored.vatTreatment, rule?.treatment].includes('reverse_charge');
+  };
+
+  const rowOf = async (store: InvoiceStore, stored: StoredInvoice): Promise<InvoiceRow> => ({
     id: stored.id,
     workspaceId: stored.workspaceId,
     kind: stored.kind,
@@ -329,20 +337,13 @@ export function invoiceUseCases({ inWorkspace, render, queueEmail, cancelEmail, 
     creditedMinor: creditedTotal(stored),
     vatTreatment: stored.vatTreatment,
     credited: stored.notes.length === 0 ? 'none' : takenBack(stored) ? 'whole' : 'part',
+    pdfHeld: await pdfHeld(store, stored),
   });
 
   const undoUntil = (stored: StoredInvoice) => {
     if (stored.kind !== 'invoice' || stored.status !== 'sent' || !stored.sentAt || stored.notes.length > 0) return null;
     const until = new Date(stored.sentAt.getTime() + UNDO_SECONDS * 1000);
     return until > now() ? until : null;
-  };
-
-  // SAFETY: a file titled "Tax invoice", with our bank details, leaves here only with its legal wording (#1363).
-  // The customer may have moved to such a country since the draft was made.
-  const pdfHeld = async ({ subscriptions }: InvoiceStore, stored: StoredInvoice) => {
-    if (stored.status !== 'draft') return false;
-    const rule = treatmentOn(await subscriptions.vatRules(), await subscriptions.country(), today());
-    return [stored.vatTreatment, rule?.treatment].includes('reverse_charge');
   };
 
   async function documentOf(store: InvoiceStore, stored: StoredInvoice): Promise<InvoiceDocument> {
@@ -358,12 +359,11 @@ export function invoiceUseCases({ inWorkspace, render, queueEmail, cancelEmail, 
     const details = await store.details();
     return {
       ...rest,
-      ...rowOf(stored),
+      ...(await rowOf(store, stored)),
       seller: issuedAs?.seller ?? (await store.settings()),
       buyer: issuedAs?.buyer ?? details,
       sendTo: details ?? issuedAs?.buyer ?? null,
       undoUntil: undoUntil(stored),
-      pdfHeld: await pdfHeld(store, stored),
     };
   }
 
@@ -439,7 +439,10 @@ export function invoiceUseCases({ inWorkspace, render, queueEmail, cancelEmail, 
       }),
 
     /** One workspace's invoices and credit notes, newest first. */
-    listOf: (workspaceId: string) => inWorkspace(workspaceId, async (store) => (await store.list()).map(rowOf)),
+    listOf: (workspaceId: string) =>
+      inWorkspace(workspaceId, async (store) =>
+        Promise.all((await store.list()).map((stored) => rowOf(store, stored))),
+      ),
 
     /** Null when the workspace has no invoice with this id. */
     get: ({ workspaceId, id }: Ref) =>
