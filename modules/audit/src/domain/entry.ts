@@ -98,6 +98,10 @@ export const ACTIONS = [
   'interview.invitation_sent',
   // AIV-P2-090: the candidate asked, through the signed delete-data link in an email, for their data to be deleted.
   'candidate.deletion_requested',
+  // AIV-P5-061: a candidate's correction request reached this workspace, or its admin marked it done (note: what they did,
+  // which can name the person, so it is kept in audit.note).
+  'privacy.sent_to_workspace',
+  'privacy.completed',
   // AIV-P2-013: a pack shared with a client by link, the link opened by the client, or revoked; never the token.
   // AIV-P2-014: the client sent their choices through the link. One migration for the batch (AIV-P2-013 to 015).
   'pack.shared',
@@ -515,6 +519,14 @@ export const PLATFORM_ACTIONS = [
   // AIV-P5-086, AIV-P5-085: an operator approved a deletion request, or ran its stuck erasure again; by the request's id.
   'candidate.erasure_approved',
   'candidate.erasure_rerun',
+  // AIV-P5-061: an export or correct request, by its id: asked and confirmed by the candidate, sent to the workspaces or
+  // set to "Preparing" by an operator, completed. Never what was asked.
+  'privacy.export_requested',
+  'privacy.correct_requested',
+  'privacy.identity_verified',
+  'privacy.sent_to_workspace',
+  'privacy.export_preparing',
+  'privacy.completed',
   'outbox.event_requeued',
   // AIV-P2-204: an operator opened a company's people (by the workspace's id), emailed a member the way to sign in (by
   // the member's user id) or sent an invitation's new link (by the invitation's id); the workspace's id is in `after`.
