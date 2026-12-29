@@ -44,12 +44,10 @@ describe('Pilot, today', () => {
     expect(screen.queryByRole('button', { name: /decision day/i })).toBeNull();
   });
 
-  it('pages 40 companies, keeping "Real numbers only" in the links', () => {
+  it('pages 40 companies', () => {
     const companies = Array.from({ length: 40 }, (_, i) => aCompany(`c${i}`));
-    draw(<Pilot view={pilotView(emptyBook({ companies }))} real />);
-    expect(screen.getByRole('link', { name: 'Next page' }).getAttribute('href')).toBe(
-      '/ops/business/pilot?page=2&real=1',
-    );
+    draw(<Pilot view={pilotView(emptyBook({ companies }))} />);
+    expect(screen.getByRole('link', { name: 'Next page' }).getAttribute('href')).toBe('/ops/business/pilot?page=2');
   });
 
   it('Scenario: An Owner sets the decision date: the preview shows old and new, and only Confirm sends', async () => {

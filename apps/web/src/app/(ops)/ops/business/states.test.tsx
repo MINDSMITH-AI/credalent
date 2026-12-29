@@ -13,9 +13,10 @@ vi.mock('@/features/status-page/hooks/withReportedError.tsx', () => ({
 }));
 afterEach(cleanup);
 
-it('says it is loading, under the section’s title', async () => {
+// The section's layout draws the one H1 above both states (AIV-P1-770).
+it('says it is loading, with no second title', async () => {
   render(await BusinessLoading());
-  expect(screen.getByRole('heading', { level: 1, name: 'Business' })).toBeTruthy();
+  expect(screen.queryByRole('heading', { level: 1 })).toBeNull();
   expect(document.querySelector('[aria-busy="true"]')).toBeTruthy();
 });
 
@@ -26,6 +27,7 @@ it('says a page could not be loaded, without the error’s own words, and offers
       <BusinessError error={new Error('AED 90,000 of costs')} retry={retry} />
     </IntlProvider>,
   );
+  expect(screen.queryByRole('heading', { level: 1 })).toBeNull();
   expect(document.body.textContent).not.toContain('90,000');
   await userEvent.click(screen.getByRole('button', { name: /try again/i }));
   expect(retry).toHaveBeenCalledOnce();

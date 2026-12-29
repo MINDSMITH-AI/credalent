@@ -9,13 +9,23 @@ export const MASTER_DATA = [
   'families',
   'industry-packs',
   'skills',
-  'regions',
   'evaluations',
 ] as const;
 export type MasterDataList = (typeof MASTER_DATA)[number];
 /** The hub's cards, in reading order (owner's hub mockup, AIV-P1-683). */
-export const HUB_CARDS = ['job-types', 'competencies', 'skills', 'industry-packs', 'regions', 'evaluations'] as const;
+export const HUB_CARDS = [
+  'job-types',
+  'competencies',
+  'skills',
+  'industry-packs',
+  'features',
+  'countries',
+  'evaluations',
+] as const;
 export type HubCard = (typeof HUB_CARDS)[number];
+/** The master data that billing owns, kept at its own address: an Owner's, and not there while the pilot runs. */
+export const BILLING_LISTS = { features: '/ops/billing/features', countries: '/ops/billing/countries' } as const;
+export type BillingCounts = Record<keyof typeof BILLING_LISTS, number>;
 
 export type MasterDataSection = { name: 'overview' } | { name: MasterDataList } | { name: 'pack'; key: string };
 
@@ -23,6 +33,8 @@ export type MasterDataSection = { name: 'overview' } | { name: MasterDataList } 
 export type EvalRunRow = EvalRunRecord & { requesterName: string | null };
 
 export const masterDataHref = (list: MasterDataList) => `/ops/master-data/${list}` as const;
+export const hubHref = (card: HubCard) =>
+  card === 'features' || card === 'countries' ? BILLING_LISTS[card] : masterDataHref(card);
 export const packHref = (key: string) => `/ops/master-data/industry-packs/${key}` as const;
 // The record forms (AIV-P1-568): a page each, never a dialog.
 export const packEditHref = (key: string) => `${packHref(key)}/edit` as const;
@@ -51,10 +63,7 @@ export function tablesModel({ published }: CatalogueEditorView, usage?: Catalogu
 const live = (rows: readonly { status: string }[]) => rows.filter((r) => r.status !== 'archived').length;
 
 /** Each hub card's count: entries not archived; for industry kits also their competencies; eval runs as they are. */
-export function hubCounts(
-  { jobTypeEntries, competencyEntries, packs, regionEntries, skillEntries }: DraftModel,
-  evalRuns: number,
-) {
+export function hubCounts({ jobTypeEntries, competencyEntries, packs, skillEntries }: DraftModel, evalRuns: number) {
   const livePacks = packs.filter((p) => p.status !== 'archived');
   return {
     'job-types': live(jobTypeEntries),
@@ -62,11 +71,10 @@ export function hubCounts(
     skills: live(skillEntries),
     'industry-packs': livePacks.length,
     kitCompetencies: livePacks.reduce((n, p) => n + live(p.competencies), 0),
-    regions: live(regionEntries),
     evaluations: evalRuns,
   };
 }
-export type HubCounts = ReturnType<typeof hubCounts>;
+export type HubCounts = ReturnType<typeof hubCounts> & Partial<BillingCounts>;
 
 /** Rows a list page shows at once: 10, as every list (DESIGN.md "List pages", AIV-P1-760). */
 export const PAGE_SIZE = 10;

@@ -13,7 +13,6 @@ import {
   type CatalogueHint,
   type CatalogueJobType,
   type CataloguePack,
-  type CatalogueRegion,
   type CatalogueVersion,
   type PlatformCompetency,
 } from './catalogue.ts';
@@ -76,16 +75,6 @@ export const competencyStatus = (published: EditorVersion, packKey: string, c: E
 
 const publishedHint = (published: EditorVersion, packKey: string, region: string, position: number) =>
   published.packs.find((p) => p.key === packKey)?.hints.find((h) => h.region === region && h.position === position);
-
-export const hintStatus = (published: EditorVersion, packKey: string, h: EditorHint): EntryStatus =>
-  status(h, publishedHint(published, packKey, h.region, h.position));
-
-/** A region's status: by key, its label compared (AIV-P2-059). */
-export const regionStatus = (published: EditorVersion, region: CatalogueRegion): EntryStatus =>
-  status(
-    region,
-    published.regions.find((r) => r.key === region.key),
-  );
 
 /** Whether a region is new in this draft, so it is removed rather than retired and its key may still change. */
 export const isRegionNewInDraft = (published: EditorVersion, key: string) =>

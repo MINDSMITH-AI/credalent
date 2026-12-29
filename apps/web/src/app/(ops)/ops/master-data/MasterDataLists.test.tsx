@@ -22,7 +22,6 @@ import {
   JobTypesList,
   KitCompetenciesList,
   PacksList,
-  RegionsList,
 } from '@/features/ops/components/MasterDataLists.tsx';
 
 // AIV-P1-683: the master data hub and its lists in the shared list layout (search, status, pages, Edit and the ⋯ menu).
@@ -108,12 +107,24 @@ describe('a role that may only read', () => {
 });
 
 describe('the hub', () => {
+  // AIV-P1-770: for an Owner outside the pilot (MasterDataScreen gives the counts); no Regions beside Countries.
+  it('has a card for the feature master and for the countries only when it is given their counts', () => {
+    show(<MasterDataHub counts={{ ...hubCounts(model, 1), features: 24, countries: 1 }} pendingSkills={0} />);
+    expect(screen.getByRole('link', { name: 'Feature master' }).getAttribute('href')).toBe('/ops/billing/features');
+    expect(screen.getByRole('link', { name: 'Countries and VAT' }).getAttribute('href')).toBe('/ops/billing/countries');
+    expect(screen.getByText('24 entries')).toBeTruthy();
+    expect(screen.queryByText('Regions')).toBeNull();
+    cleanup();
+    show(<MasterDataHub counts={hubCounts(model, 1)} pendingSkills={0} />);
+    expect(screen.queryByRole('link', { name: /Feature master|Countries/ })).toBeNull();
+  });
+
   it('shows one card per list, each a link named by its title, with its count', () => {
     show(<MasterDataHub counts={hubCounts(model, 1)} pendingSkills={3} />);
     // AIV-P1-764: the hub opens from the menu, so it has no breadcrumb; a card is its title and count, no line under.
     expect(screen.queryByRole('navigation', { name: 'Breadcrumb' })).toBeNull();
     const cards = within(screen.getAllByRole('list')[0] as HTMLElement).getAllByRole('listitem');
-    expect(cards).toHaveLength(6);
+    expect(cards).toHaveLength(5);
     expect(screen.queryByText('The job types recruiters choose when they add a job.')).toBeNull();
     expect(screen.getByRole('link', { name: 'Job types' }).getAttribute('href')).toBe('/ops/master-data/job-types');
     expect(screen.getByRole('link', { name: 'Competencies' }).getAttribute('href')).toBe(
@@ -122,7 +133,7 @@ describe('the hub', () => {
     // Archived entries are left out of a count.
     expect(within(cards[0] as HTMLElement).getByText('9 entries')).toBeTruthy();
     expect(within(cards[3] as HTMLElement).getByText(/^8 kits · \d+ competencies$/)).toBeTruthy();
-    expect(within(cards[5] as HTMLElement).getByText('1 entry')).toBeTruthy();
+    expect(within(cards[4] as HTMLElement).getByText('1 entry')).toBeTruthy();
     expect(within(cards[2] as HTMLElement).getByText('3 to review')).toBeTruthy();
   });
 });
@@ -319,7 +330,7 @@ const competency = (key: string, name: string, status: EntryStatus) => ({
   skills: [],
 });
 
-describe('competencies and regions', () => {
+describe('competencies', () => {
   it('a platform competency shows the job types and skills that use it', async () => {
     const rows = [competency('threat_modelling', 'Threat modelling', 'live')];
     function Competencies({ view }: { view: EditorViewModel }) {
@@ -339,54 +350,14 @@ describe('competencies and regions', () => {
       'live',
     );
   });
-
-  it('Change state of a region or a regional hint, and no Edit or Add', async () => {
-    function Regions({ view }: { view: EditorViewModel }) {
-      return (
-        <RegionsList draft={model} view={view} list={useMasterListController(model.regionEntries, (r) => r.label)} />
-      );
-    }
-    const view = viewModel();
-    show(<Regions view={view} />);
-    const region = model.regionEntries[0];
-    const hint = model.hintEntries[0];
-    if (!region || !hint) throw new Error('no region or hint');
-    await more(region.label);
-    await userEvent.click(screen.getByRole('menuitem', { name: 'Change state…' }));
-    expect(view.onChangeState).toHaveBeenCalledWith(
-      { entry: 'region', region: region.key },
-      region.label,
-      region.status,
-    );
-    await userEvent.click(screen.getAllByRole('button', { name: `Change state of ${hint.name}` })[0] as HTMLElement);
-    expect(view.onChangeState).toHaveBeenCalledWith(
-      { entry: 'regionalHint', packKey: hint.packKey, region: hint.region, position: hint.position },
-      hint.name,
-      hint.status,
-    );
-    expect(screen.queryByRole('link', { name: /Edit|Add/ })).toBeNull();
-  });
 });
 
 // AIV-P1-760: only a page that is one table holds itself in place (DataTable `fill`); a page with anything under its
 // table scrolls as a whole, or the table would be squeezed to nothing.
 describe('which lists hold the page in place', () => {
-  it('Job types is one table, so it does; Regions has the regional hints under it, so it does not', () => {
-    const { unmount } = show(<JobTypes view={viewModel()} />);
+  it('Job types is one table, so it does', () => {
+    show(<JobTypes view={viewModel()} />);
     expect(document.querySelectorAll('[data-fill]')).toHaveLength(1);
     expect(screen.getAllByRole('table')).toHaveLength(1);
-    unmount();
-    function Regions() {
-      return (
-        <RegionsList
-          draft={model}
-          view={viewModel()}
-          list={useMasterListController(model.regionEntries, (r) => r.label)}
-        />
-      );
-    }
-    show(<Regions />);
-    expect(screen.getAllByRole('table').length).toBeGreaterThan(1);
-    expect(document.querySelector('[data-fill]')).toBeNull();
   });
 });

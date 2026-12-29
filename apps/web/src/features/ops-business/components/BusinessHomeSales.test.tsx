@@ -23,7 +23,7 @@ vi.mock('next/link', () => ({
     href: string | { pathname: string; query?: Record<string, string> };
     children: ReactNode;
   }) => (
-    <a href={typeof href === 'string' ? href : `${href.pathname}${href.query ? '?real=1' : ''}`} {...props}>
+    <a href={typeof href === 'string' ? href : href.pathname} {...props}>
       {children}
     </a>
   ),
@@ -35,8 +35,8 @@ beforeAll(async () => {
 afterEach(cleanup);
 
 const show = (page: ReactNode) => render(<IntlProvider {...intl}>{page}</IntlProvider>);
-const home = (data: Book, { real = false, canOpen = true } = {}) =>
-  show(<BusinessHomeClient view={businessHomeView(data)} real={real} canOpen={canOpen} />);
+const home = (data: Book, { canOpen = true } = {}) =>
+  show(<BusinessHomeClient view={businessHomeView(data)} canOpen={canOpen} />);
 const region = (title: string) => screen.getByRole('heading', { name: title }).closest('section') as HTMLElement;
 const violations = async (container: Element) =>
   (await axe.run(container, { rules: { 'color-contrast': { enabled: false } } })).violations;
@@ -58,11 +58,11 @@ const full = (over: Partial<Book> = {}) => {
 
 describe('My business', () => {
   it('shows the month, switches to the whole year and passes axe', async () => {
-    const { container } = home(full(), { real: true });
+    const { container } = home(full());
     expect(screen.getByText('December so far. Only owners see profit and cash.')).toBeTruthy();
     expect(screen.getAllByText('178.4k').length).toBeGreaterThan(0);
     expect(screen.getByRole('link', { name: 'Open profit and cash' }).getAttribute('href')).toBe(
-      '/ops/business/profit?real=1',
+      '/ops/business/profit',
     );
     expect(within(region('Goals for December')).getByText('4 short')).toBeTruthy();
     const talk = region('Talk to this 1');

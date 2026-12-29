@@ -15,9 +15,9 @@ import { buttonClassName, Hbar, Kpi, LineChart, Note, SegmentedControl, StatusBa
 import Link from 'next/link';
 import { type BusinessHomeView, type Period } from '../domain/businessHome.ts';
 import { short } from '../domain/sales.ts';
-import type { BusinessPage } from '../domain/shown.ts';
+import { BUSINESS_PAGES, type BusinessPage } from '../domain/shown.ts';
 import { Buys, Funnel, Support, Talk } from './BusinessCards.tsx';
-import { Meta, More, Section, useHref } from './BusinessSection.tsx';
+import { Meta, More, Section } from './BusinessSection.tsx';
 import { aed, Basis, ChangeChart, useMonthName } from './SalesParts.tsx';
 
 const signed = (value: number, show: (n: number) => string = String) => (value > 0 ? `+${show(value)}` : show(value));
@@ -28,17 +28,14 @@ type Props = {
   onPeriod: (period: Period) => void;
   picked: string;
   onPick: (month: string) => void;
-  /** Whether links keep "Real numbers only". */
-  real: boolean;
   /** Whether this role may open a workspace's page. */
   canOpen: boolean;
 };
 
 export function BusinessHome(props: Props) {
-  const { view, period, onPeriod, real } = props;
+  const { view, period, onPeriod } = props;
   const t = useTranslations('ops.business.home');
   const name = useMonthName();
-  const href = useHref(real);
   const month = name(view.month);
   return (
     <div className="flex flex-col gap-5">
@@ -54,7 +51,7 @@ export function BusinessHome(props: Props) {
             value={period}
             onValueChange={(value) => onPeriod(value as Period)}
           />
-          <Link href={href('report')} className={buttonClassName()}>
+          <Link href={BUSINESS_PAGES.report} className={buttonClassName()}>
             {t('report')}
           </Link>
         </div>
@@ -77,14 +74,14 @@ export function BusinessHome(props: Props) {
           ) : (
             <Basis kind="not-available" />
           )}
-          <More href={href('sales')}>{t('why.all')}</More>
+          <More href={BUSINESS_PAGES.sales}>{t('why.all')}</More>
         </Section>
         <Talk view={view} canOpen={props.canOpen} />
       </div>
       <div className="grid items-start gap-5 md:grid-cols-3">
         <Buys view={view} />
-        <Funnel view={view} real={real} />
-        <Support view={view} real={real} />
+        <Funnel view={view} />
+        <Support view={view} />
       </div>
     </div>
   );
@@ -107,20 +104,20 @@ function Headline({ view }: { view: BusinessHomeView }) {
   );
 }
 
-function Figures({ view, period, real }: Props) {
+const go = (page: BusinessPage, label: string) => (
+  <Link href={BUSINESS_PAGES[page]} className="inline-flex min-h-11 items-center font-bold text-action-text underline">
+    {label}
+  </Link>
+);
+
+function Figures({ view, period }: Props) {
   const t = useTranslations('ops.business.home.kpi');
   const tb = useTranslations('ops.business');
   const name = useMonthName();
-  const href = useHref(real);
   const month = name(view.month);
   const before = name(view.previousMonth);
   const first = view.firstMonth ? name(view.firstMonth) : month;
   const basis = { basis: 'observed', basisLabel: tb('observed'), notAvailableLabel: tb('notAvailable') } as const;
-  const go = (page: BusinessPage, label: string) => (
-    <Link href={href(page)} className="inline-flex min-h-11 items-center font-bold text-action-text underline">
-      {label}
-    </Link>
-  );
   const year = period === 'year';
   const { month: m, year: y } = view.kpis;
   const count = view.monthCount;
@@ -271,11 +268,10 @@ function SalesAndCosts({ view, picked, onPick }: Props) {
   );
 }
 
-function Goals({ view, real }: Props) {
+function Goals({ view }: Props) {
   const t = useTranslations('ops.business.home.goals');
   const tb = useTranslations('ops.business');
   const name = useMonthName();
-  const href = useHref(real);
   const month = name(view.month);
   const figured = view.goals?.filter((g) => g.actual !== null) ?? [];
   return (
@@ -330,7 +326,7 @@ function Goals({ view, real }: Props) {
       ) : (
         <Basis kind="not-available" />
       )}
-      {view.money && <More href={href('whatIf')}>{t('change')}</More>}
+      {view.money && <More href={BUSINESS_PAGES.whatIf}>{t('change')}</More>}
     </Section>
   );
 }

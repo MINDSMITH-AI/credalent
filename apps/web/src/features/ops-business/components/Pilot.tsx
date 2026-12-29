@@ -36,12 +36,9 @@ const cells: (Omit<DataTableColumn<Row>, 'header' | 'basis'> & { id: ColumnId; o
 
 export function Pilot({
   view,
-  real = false,
   decide,
 }: {
   view: PilotView;
-  /** Whether the example rows are left out, kept in the pager's links. */
-  real?: boolean;
   /** The decision day form, for the Owner alone. */
   decide?: ReactNode;
 }) {
@@ -120,7 +117,7 @@ export function Pilot({
               <Pager
                 page={view.page}
                 pages={view.pages}
-                hrefFor={(to) => `/ops/business/pilot?page=${to + 1}${real ? '&real=1' : ''}`}
+                hrefFor={(to) => `/ops/business/pilot?page=${to + 1}`}
                 renderLink={(href, props) => <Link href={href as Route} {...props} />}
                 label={tp('label')}
                 previousLabel={tp('previous')}

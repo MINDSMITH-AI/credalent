@@ -9,7 +9,6 @@ import {
   JobTypesList,
   KitCompetenciesList,
   PacksList,
-  RegionsList,
   SkillsList,
 } from '@/features/ops/components/MasterDataLists.tsx';
 import type { DraftModel, EditorViewModel, PackRow } from '@/features/ops/domain/catalogueEditor.ts';
@@ -54,10 +53,6 @@ function Kit({ pack, view }: { pack: PackRow; view: EditorViewModel }) {
     <KitCompetenciesList pack={pack} view={view} list={useMasterListController(pack.competencies, (r) => r.name)} />
   );
 }
-function Regions({ draft, view }: ListProps) {
-  const list = useMasterListController(draft.regionEntries, (r) => `${r.label} ${r.key}`);
-  return <RegionsList draft={draft} view={view} list={list} />;
-}
 // The footer bar sits outside the editor's frame, as the page's last block, so it reaches the window's bottom.
 function Evaluations({
   draft,
@@ -91,7 +86,6 @@ export function MasterDataClient({ section, draft, evalView, runs, readOnly }: P
       {section.name === 'skills' && <Skills draft={draft} view={view} />}
       {section.name === 'industry-packs' && <Packs draft={draft} view={view} />}
       {pack && <Kit pack={pack} view={view} />}
-      {section.name === 'regions' && <Regions draft={draft} view={view} />}
     </CatalogueEditor>
   );
 }

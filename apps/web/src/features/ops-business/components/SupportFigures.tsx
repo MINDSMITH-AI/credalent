@@ -1,7 +1,7 @@
 'use client';
 
 // "Support" in the business section (A-BizSupport.dc.html). Deviations:
-// - the frame says what is example data, so the artboard's note is not drawn;
+// - the page counts real rows only (AIV-P1-770), so the artboard's note on example data is not drawn;
 // - times are support hours (Monday to Friday, 09:00 to 18:00 Gulf time), and "On time" has its own tile;
 // - "Happy with the answer, of 5" is "Rated great", with how many rated as poor, fine and great: a rating is a word;
 // - no "aim: 70%": no aim is recorded;

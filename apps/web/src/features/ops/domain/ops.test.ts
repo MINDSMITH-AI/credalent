@@ -15,8 +15,8 @@ describe('activeOpsSection', () => {
     ['/ops/billing/invoices', 'invoices'],
     ['/ops/billing/settings', 'invoices'],
     ['/ops/billing/details/3f0c1d5e-0000-4000-8000-000000000000', 'invoices'],
-    ['/ops/billing/features', 'features'],
-    ['/ops/billing/countries', 'countries'],
+    ['/ops/billing/features', 'master-data'],
+    ['/ops/billing/countries', 'master-data'],
     ['/ops/workspacesx', undefined],
     ['/app', undefined],
   ])('%s -> %s', (path, section) => expect(activeOpsSection(path)).toBe(section));

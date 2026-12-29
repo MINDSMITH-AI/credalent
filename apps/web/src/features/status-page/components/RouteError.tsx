@@ -6,7 +6,8 @@ import { TriangleAlert } from 'lucide-react';
 
 /**
  * The one failed-load state of an in-app route's error.tsx (AIV-P1-694): the page's own header, then the shared
- * `Empty` error card with Try again. `title` is the page's H1 (`step` for a job tab under the job's H1). The error
+ * `Empty` error card with Try again. `title` is the page's H1 (`step` for a job tab under the job's H1), left out
+ * under a layout that already draws it. The error
  * itself is never shown: its message may carry data (AGENTS.md 1.2).
  */
 export function RouteError({
@@ -15,7 +16,7 @@ export function RouteError({
   step,
   message,
 }: {
-  title: string;
+  title?: string;
   retry: () => void;
   step?: boolean;
   /** Says what failed to load, where a ticket gives the words; without it, the shared sentence. */
@@ -24,7 +25,7 @@ export function RouteError({
   const t = useTranslations('errors');
   return (
     <>
-      <PageHeader title={title} step={step === true} />
+      {title !== undefined && <PageHeader title={title} step={step === true} />}
       <Card flush>
         <Empty
           level={2}

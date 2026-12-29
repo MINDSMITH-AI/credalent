@@ -56,19 +56,15 @@ const OPS_SECTION_PAGES: Record<
 
 /**
  * The billing screens (AIV-P5-039 onward), in the artboards' "Subscription" group. Linked only while the pilot
- * is off: with it on they are not found (ADR-023 point 1), so the sidebar offers no way to them.
+ * is off: with it on they are not found (ADR-023 point 1), so the sidebar offers no way to them. The feature master and
+ * Countries and VAT are master data: its hub links them, not the menu (owner, 29 Dec 2026, AIV-P1-770).
  */
-export const BILLING_SECTIONS = ['billing', 'invoices', 'plans', 'features', 'countries'] as const;
+export const BILLING_SECTIONS = ['billing', 'invoices', 'plans'] as const;
 export type BillingSection = (typeof BILLING_SECTIONS)[number];
-const BILLING_SECTION_PAGES: Record<
-  BillingSection,
-  '/ops/billing' | '/ops/billing/invoices' | '/ops/billing/plans' | '/ops/billing/features' | '/ops/billing/countries'
-> = {
+const BILLING_SECTION_PAGES: Record<BillingSection, '/ops/billing' | '/ops/billing/invoices' | '/ops/billing/plans'> = {
   billing: '/ops/billing',
   invoices: '/ops/billing/invoices',
   plans: '/ops/billing/plans',
-  features: '/ops/billing/features',
-  countries: '/ops/billing/countries',
 };
 
 export const isBillingSection = (id: string): id is BillingSection => BILLING_SECTIONS.some((b) => b === id);
@@ -83,7 +79,7 @@ export const OPS_PAGES = { home: '/ops', ...OPS_SECTION_PAGES, ...BILLING_SECTIO
 export const OPS_NAV_GROUPS = [
   { id: 'platform', items: ['home', 'business'] },
   { id: 'customers', items: ['workspaces', 'approvals', 'requests'] },
-  { id: 'subscription', items: ['billing', 'invoices', 'plans', 'features', 'countries'] },
+  { id: 'subscription', items: ['billing', 'invoices', 'plans'] },
   { id: 'messages', items: ['support', 'notifications'] },
   { id: 'trust', items: ['moderation', 'privacy'] },
   { id: 'quality', items: ['master-data', 'quality'] },
@@ -109,8 +105,6 @@ const SECTION_ACTIONS: Record<OpsSection | BillingSection, OperatorAction> = {
   billing: 'subscription.change',
   invoices: 'subscription.change',
   plans: 'plans.manage',
-  features: 'plans.manage',
-  countries: 'plans.manage',
 };
 
 /** The sections the role may open: the menu shows only these (AIV-P2-199). The server refuses the rest anyway. */
@@ -123,6 +117,7 @@ export function activeOpsSection(pathname: string): OpsSection | BillingSection 
   // Finance settings and a customer's billing details are what an invoice prints; creating a subscription is reached
   // from Billing and from the plans.
   if (pathname.startsWith('/ops/billing')) {
+    if (/^\/ops\/billing\/(features|countries)(\/|$)/.test(pathname)) return 'master-data';
     if (/^\/ops\/billing\/(settings|details)(\/|$)/.test(pathname)) return 'invoices';
     return (
       BILLING_SECTIONS.find((id) => id !== 'billing' && pathname.startsWith(BILLING_SECTION_PAGES[id])) ?? 'billing'

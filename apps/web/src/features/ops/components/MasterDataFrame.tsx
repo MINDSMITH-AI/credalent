@@ -16,6 +16,7 @@ import {
   Pencil,
   Sparkles,
   Target,
+  ToggleRight,
   type LucideIcon,
 } from 'lucide-react';
 import type { Route } from 'next';
@@ -25,6 +26,7 @@ import type { EntryStatus, PackRow } from '../domain/catalogueEditor.ts';
 import {
   competencyNewHref,
   HUB_CARDS,
+  hubHref,
   jobTypeNewHref,
   masterDataHref,
   packEditHref,
@@ -41,7 +43,8 @@ import { EntryStatusBadge } from './CatalogueEditor.tsx';
 /*
  * The master data hub and the frame of every master data page, from the owner's mockups
  * docs/01-design/artboards/master-data/hub.png and skills-list.png (AIV-P1-683). Deviations:
- * - Six cards, not five: Competencies is new master data (AIV-P1-683); a 3-column grid from xl, 2 from md, 1 below.
+ * - Competencies is new master data (AIV-P1-683), and an Owner also has Feature master and Countries and VAT, in place of
+ *   Regions (owner, 29 Dec 2026, AIV-P1-770); a 3-column grid from xl, 2 from md, 1 below.
  * - Add <thing> sits in a footer bar fixed to the bottom of the window, not beside Version history (owner, 19 Dec 2026:
  *   add and the other actions go in one big footer); the header keeps secondary links only.
  * - Icon tiles take token tints (data and brand colours), not the mockup's exact hues; no raw hex (AGENTS.md 4).
@@ -51,14 +54,15 @@ import { EntryStatusBadge } from './CatalogueEditor.tsx';
 
 type FramePage = MasterDataList | 'versions' | 'review' | 'kit';
 
-export const MASTER_DATA_ICONS: Record<FramePage, LucideIcon> = {
+export const MASTER_DATA_ICONS: Record<FramePage | HubCard, LucideIcon> = {
   'job-types': Briefcase,
   competencies: Target,
   families: Network,
   'industry-packs': Layers,
   kit: Layers,
   skills: Sparkles,
-  regions: Globe,
+  features: ToggleRight,
+  countries: Globe,
   evaluations: ClipboardCheck,
   versions: History,
   review: ListChecks,
@@ -71,7 +75,8 @@ const TINTS: Record<HubCard, string> = {
   competencies: 'bg-data-amber/15 text-data-amber',
   skills: 'bg-info-bg text-info-text',
   'industry-packs': 'bg-data-blue/15 text-data-blue',
-  regions: 'bg-data-teal/15 text-data-teal',
+  features: 'bg-brand-subtle text-brand-text',
+  countries: 'bg-data-teal/15 text-data-teal',
   evaluations: 'bg-data-violet/15 text-data-violet',
 };
 
@@ -303,7 +308,7 @@ export function MasterDataHub({
   const count = (card: HubCard) =>
     card === 'industry-packs'
       ? t('catalogue.hub.kits', { kits: counts['industry-packs'], competencies: counts.kitCompetencies })
-      : t('catalogue.hub.entries', { count: counts[card] });
+      : t('catalogue.hub.entries', { count: counts[card] ?? 0 });
   return (
     <>
       <PageHeader
@@ -321,7 +326,7 @@ export function MasterDataHub({
         }
       />
       <ul className="grid gap-6 md:grid-cols-2 xl:grid-cols-3">
-        {HUB_CARDS.map((card) => {
+        {HUB_CARDS.filter((card) => counts[card] !== undefined).map((card) => {
           const Icon = MASTER_DATA_ICONS[card];
           return (
             <Card
@@ -341,10 +346,12 @@ export function MasterDataHub({
                   <h2 className="font-display text-section text-text">
                     {/* The stretched link: its ::after covers the card, so the whole card opens the list. */}
                     <Link
-                      href={masterDataHref(card) as Route}
+                      href={hubHref(card) as Route}
                       className="outline-none after:absolute after:inset-0 after:content-['']"
                     >
-                      {t(`catalogue.lists.names.${card}`)}
+                      {card === 'features' || card === 'countries'
+                        ? t(`${card}.title`)
+                        : t(`catalogue.lists.names.${card}`)}
                     </Link>
                   </h2>
                   <p className="text-card text-text">{count(card)}</p>
