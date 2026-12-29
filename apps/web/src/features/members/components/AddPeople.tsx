@@ -6,6 +6,7 @@ import {
   Field,
   FormFooter,
   Input,
+  LockedMore,
   Note,
   PreviewConfirmCard,
   SegmentedControl,
@@ -163,9 +164,12 @@ export function AddPeople({ view, outbound }: Props) {
             </div>
           )}
           {full && (
-            <Note tone="warn" lead={tPlaces('fullLead')}>
-              {tPlaces('full')}
-            </Note>
+            <div>
+              <Note tone="warn" lead={tPlaces('fullLead')}>
+                {tPlaces('full')}
+              </Note>
+              <LockedMore />
+            </div>
           )}
           {outbound && (
             <Button variant="ghost" className="self-start" disabled={count === 0 || full} onClick={view.onPreview}>

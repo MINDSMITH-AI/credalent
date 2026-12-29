@@ -1676,6 +1676,69 @@
     "quotaBanner": "Evidence checks for this month are used up. New work waits and shows “Not inspected yet”. Nothing already assessed changes.",
     "packsBack": "Your packs"
   },
+  "planUsage": {
+    "title": "Plan and usage",
+    "description": "What your workspace has, and how much is used. You can read it, not change it.",
+    "readOnly": "Read only",
+    "loading": "Loading your plan",
+    "see": "See plan and usage",
+    "plan": {
+      "title": "Your plan",
+      "none": "All features",
+      "noSubscription": "No subscription",
+      "includes": "It includes",
+      "unlimited": "{feature}: no limit",
+      "upTo": "{feature}: {limit, number}",
+      "monthly": "{feature}: {limit, number} a month"
+    },
+    "usage": {
+      "title": "Usage",
+      "restarts": "Evidence checks start again on {at, date, fullDate}, {zone}",
+      "what": "What",
+      "used": "Used",
+      "status": "Status",
+      "source": "Source",
+      "of": "{used, number} of {limit, number}",
+      "unlimitedUsed": "{used, number} (unlimited)",
+      "notAvailable": "Not yet available",
+      "observed": "Observed",
+      "rows": {
+        "members": "Members",
+        "jobs": "Live jobs",
+        "checks": "Evidence checks",
+        "cvs": "CVs read"
+      },
+      "states": {
+        "within": "Within the limit",
+        "near": "Near the limit",
+        "up": "Used up",
+        "over": "All used, checks still run",
+        "unlimited": "No limit"
+      }
+    },
+    "usedUp": {
+      "lead": "Evidence checks are used up for this month.",
+      "body": "New checks wait until {at, date, fullDate}, {zone}, or until your limit changes."
+    },
+    "ask": {
+      "title": "How to ask for a change",
+      "who": "The workspace’s owner asks",
+      "whoBody": "That is you. Nobody else in the workspace sees this page.",
+      "write": "Write to Credalent",
+      "help": "Help and support",
+      "say": "Say what you need",
+      "sayBody": "Add your workspace ID: <code>{id}</code>"
+    },
+    "error": {
+      "title": "Could not load your plan",
+      "retry": "Try again",
+      "lost": "Nothing was changed."
+    },
+    "forbidden": {
+      "title": "You do not have access",
+      "body": "Plan and usage is for the workspace’s owner. Ask them."
+    }
+  },
   "jobNew": {
     "title": "Add a job",
     "steps": "Steps",
@@ -7160,7 +7223,9 @@
       "billing": {
         "title": "Plan and billing",
         "meta": "Not yet available",
-        "body": "Plans and billing are not available yet."
+        "body": "Plans and billing are not available yet.",
+        "metaOpen": "What your workspace has, and how much is used",
+        "ownerOnly": "Only the workspace’s owner can see the plan and its usage."
       }
     },
     "supportAccess": {

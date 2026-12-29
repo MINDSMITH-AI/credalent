@@ -1,6 +1,12 @@
 import 'server-only';
 import { claimLimit } from '@credalent/billing/composition';
-import { answerFor, type FeatureKey, type Limit, type WorkspaceEntitlements } from '@credalent/billing';
+import {
+  answerFor,
+  type Entitlement,
+  type FeatureKey,
+  type Limit,
+  type WorkspaceEntitlements,
+} from '@credalent/billing';
 import type { WorkspaceContext } from '@credalent/workspaces';
 import { featureLockSchema, lockStatus, type FeatureLock } from '@/features/shell/domain/featureLock.ts';
 import { getUsage, getWorkspaceEntitlements } from './entitlements';
@@ -29,6 +35,12 @@ const USED: Partial<Record<FeatureKey, (ctx: WorkspaceContext) => Promise<number
   'evidence.checks': (ctx) => getUsage().usedThisMonth(ctx.workspaceId, 'evidence.checks'),
 };
 
+/** AIV-P5-056: a trial an operator started has its own places while it runs; the pilot has no limit. */
+async function withTrialPlaces(ctx: WorkspaceContext, held: Entitlement): Promise<Entitlement> {
+  const value = pilotMode() ? null : await getWorkspaces().trialSeatLimit(ctx);
+  return value === null ? held : { kind: 'limit', value, source: 'plan' };
+}
+
 export type FeatureState = {
   /** Null: go ahead. */
   lock: FeatureLock | null;
@@ -47,11 +59,7 @@ export async function featureState(
   { claim = false } = {},
 ): Promise<FeatureState> {
   let held = (await entitlementsOf(ctx))[key];
-  // AIV-P5-056: a trial an operator started has its own places while it runs; the pilot has no limit.
-  if (key === 'core.members' && !pilotMode()) {
-    const value = await getWorkspaces().trialSeatLimit(ctx);
-    if (value !== null) held = { kind: 'limit', value, source: 'plan' };
-  }
+  if (key === 'core.members') held = await withTrialPlaces(ctx, held);
   const limit = held && 'value' in held ? held.value : undefined;
   let used: number | undefined;
   // Nothing is counted for the pilot, a switch, or a limit nobody holds.
@@ -65,6 +73,26 @@ export async function featureState(
     ...(used !== undefined && { used }),
     ...(limit !== undefined && { limit }),
   };
+}
+
+/**
+ * The plan in force with how much is used (AIV-P5-080), for the workspace's owner: the values and the counts the guards
+ * above enforce, counted for an unlimited feature too. Null in the pilot. The caller authorises `workspace.plan` first.
+ */
+export async function planUsage(ctx: WorkspaceContext) {
+  const plan = await getWorkspaceEntitlements().planInForce(ctx.workspaceId);
+  if (!plan) return null;
+  const features = await Promise.all(
+    plan.features.map(async (feature) =>
+      feature.key === 'core.members'
+        ? { ...feature, entitlement: await withTrialPlaces(ctx, feature.entitlement) }
+        : feature,
+    ),
+  );
+  const used: Partial<Record<FeatureKey, number | undefined>> = {};
+  for (const [key, count] of Object.entries(USED) as [FeatureKey, NonNullable<(typeof USED)[FeatureKey]>][])
+    used[key] = await count(ctx);
+  return { ...plan, features, used };
 }
 
 /** The API guard: call it after authorising and before writing; non-null is the answer to return, writing nothing. */

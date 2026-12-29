@@ -19,6 +19,7 @@ import type {
 import type { PlusPlan } from '../application/entitlements.ts';
 import type { plusPaymentUseCases } from '../application/plusPayments.ts';
 import type { MonthUsage } from '../application/usage.ts';
+import type { PlanInForce } from '../application/workspaceEntitlements.ts';
 import type { invoiceUseCases } from '../application/invoices.ts';
 import type { AddCountryInput, AddRateInput, RetireCountryInput } from '../application/vat.ts';
 import type { MeteredFeature } from '../domain/meter.ts';
@@ -38,6 +39,7 @@ export type { CheckoutStart, PaymentGateway, StripeEventOutcome } from '../appli
 export type { StripeSubscription } from '../domain/subscription.ts';
 export { PlanChangedV1 } from '../domain/events.ts';
 export type { MonthUsage } from '../application/usage.ts';
+export type { PlanInForce } from '../application/workspaceEntitlements.ts';
 export type { MeteredFeature } from '../domain/meter.ts';
 export { FEATURE_GROUPS, FEATURE_KEY, FEATURE_TYPES, FeatureError, MIN_REASON_LENGTH } from '../domain/feature.ts';
 export type { Feature, FeatureErrorCode, FeatureFields, FeatureGroup, FeatureType } from '../domain/feature.ts';
@@ -192,6 +194,11 @@ export interface PlanContract {
 export interface WorkspaceEntitlementsContract {
   /** Every feature's value for the workspace; with the pilot on, every key on with source `pilot`. */
   entitlementsFor(workspaceId: string): Promise<WorkspaceEntitlements>;
+  /**
+   * The plan the workspace reads and what it gives, for its owner's plan page (AIV-P5-080), in one read; null with the
+   * pilot on, which shows no plan. An entitlement's `overage` is a price: never send it to that page.
+   */
+  planInForce(workspaceId: string): Promise<PlanInForce | null>;
   /**
    * `feature_not_in_plan` (403 for an API call) when the feature is off, or the master does not know the key (logged,
    * the key only). `quota_reached` (429) only when `used`, the count the caller already has of this limit or this

@@ -9,7 +9,7 @@ import { entitlementUseCases, type EntitlementPorts, type EntitlementStore } fro
 const WORKSPACE = '0190d4a2-0000-7000-8000-0000000000a1';
 const master: Feature[] = [{ key: 'packs.client', label: 'x', group: 'branding', type: 'on_off', routes: ['/x'] }];
 const planNamed = (id: string, kind: 'on' | 'off') =>
-  ({ id, membersIncluded: 1, liveJobs: 1, features: { 'packs.client': { kind } } }) as unknown as Plan;
+  ({ id, name: id, membersIncluded: 1, liveJobs: 1, features: { 'packs.client': { kind } } }) as unknown as Plan;
 const running: EntitlementSubscription = {
   planId: 'team',
   members: 3,
@@ -65,6 +65,33 @@ describe('the entitlement use case', () => {
     const { uc, store } = setup({ stored, fallback: planNamed('starter', 'off') });
     expect((await uc.entitlementsFor(WORKSPACE))['packs.client']).toEqual({ kind: 'off', source: 'default-plan' });
     expect(store.plan).not.toHaveBeenCalled();
+  });
+
+  // AIV-P5-080: the plan page's read.
+  it('names the plan it reads, subscribed or default, with each feature by its label', async () => {
+    const feature = { key: 'packs.client', label: 'x' };
+    expect(await setup({ stored: running }).uc.planInForce(WORKSPACE)).toEqual({
+      name: 'team',
+      subscribed: true,
+      features: [{ ...feature, entitlement: { kind: 'on', source: 'add-on' } }],
+    });
+    expect(await setup({ fallback: planNamed('starter', 'off') }).uc.planInForce(WORKSPACE)).toEqual({
+      name: 'starter',
+      subscribed: false,
+      features: [{ ...feature, entitlement: { kind: 'off', source: 'default-plan' } }],
+    });
+    expect(await setup({}).uc.planInForce(WORKSPACE)).toEqual({
+      name: null,
+      subscribed: false,
+      features: [{ ...feature, entitlement: { kind: 'on', source: 'no-default' } }],
+    });
+  });
+
+  // SAFETY: mutation check: dropped the pilot branch from planInForce -> this test failed
+  it('names no plan with the pilot on, and reads nothing', async () => {
+    const { uc, store } = setup({ stored: running }, { pilot: true });
+    expect(await uc.planInForce(WORKSPACE)).toBeNull();
+    expect(store.subscription).not.toHaveBeenCalled();
   });
 
   it('fails like any other read when a running subscription has no plan, never granting', async () => {

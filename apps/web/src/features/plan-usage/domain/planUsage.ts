@@ -1,0 +1,83 @@
+// The plan page's figures (AIV-P5-080). Pure. No price of the plan passes through here.
+import type { Entitlement, FeatureKey, PlanInForce } from '@credalent/billing';
+
+/**
+ * `up`: nothing more fits. `over`: everything included is used and the plan still lets more run (ADR-023 point 5).
+ * `unavailable`: nothing counts it yet, so it is never shown as 0.
+ */
+export type UsageState = 'within' | 'near' | 'up' | 'over' | 'unlimited' | 'unavailable';
+export type UsageRow = {
+  id: 'members' | 'jobs' | 'checks' | 'cvs';
+  used: number | null;
+  limit: number | null;
+  state: UsageState;
+};
+/** One line of "It includes": `limit` is null for a switch. */
+export type Included = { key: string; label: string; limit: number | 'unlimited' | null; monthly: boolean };
+
+export type PlanUsageView = {
+  /** Null while no plan is marked as the default one: everything is included. */
+  name: string | null;
+  subscribed: boolean;
+  includes: Included[];
+  rows: UsageRow[];
+  /** When the month's counts start again, in the workspace's time zone, as a UTC ISO string. */
+  restartsAt: string;
+  workspaceId: string;
+};
+
+const NEAR = 0.9;
+const ROWS: readonly (readonly [UsageRow['id'], FeatureKey])[] = [
+  ['members', 'core.members'],
+  ['jobs', 'core.jobs'],
+  ['checks', 'evidence.checks'],
+  // Counted by AIV-P2-177 (#1834); until it is, no count arrives and the row reads "Not yet available".
+  ['cvs', 'intake.cvs'],
+];
+const NUMBERS = new Set<string>(ROWS.map(([, key]) => key));
+
+/** A number, or no limit: with no default plan a limit's key reads "on" (ADR-023 point 9). */
+const limitOf = (held: Entitlement | undefined): number | 'unlimited' =>
+  !held || held.kind === 'off' ? 0 : 'value' in held ? held.value : 'unlimited';
+
+function row(id: UsageRow['id'], held: Entitlement | undefined, used: number | undefined): UsageRow {
+  const limit = limitOf(held);
+  if (used === undefined) return { id, used: null, limit: null, state: 'unavailable' };
+  if (limit === 'unlimited') return { id, used, limit: null, state: 'unlimited' };
+  const sellsMore = !!held && 'overage' in held && !!held.overage;
+  const state = used >= limit ? (sellsMore ? 'over' : 'up') : used >= limit * NEAR ? 'near' : 'within';
+  return { id, used, limit, state };
+}
+
+export function planUsageView(
+  { name, subscribed, features, used }: PlanInForce & { used: Partial<Record<FeatureKey, number | undefined>> },
+  { workspaceId, restartsAt }: { workspaceId: string; restartsAt: Date },
+): PlanUsageView {
+  const held = new Map(features.map(({ key, entitlement }) => [key, entitlement]));
+  return {
+    name,
+    subscribed,
+    includes: features
+      .map(({ key, label, entitlement }) => ({
+        key,
+        label,
+        limit: NUMBERS.has(key) || 'value' in entitlement ? limitOf(entitlement) : null,
+        monthly: entitlement.kind === 'quota',
+        off: entitlement.kind === 'off',
+      }))
+      .filter(({ limit, off }) => !off && limit !== 0)
+      .map(({ off: _off, ...line }) => line),
+    rows: ROWS.map(([id, key]) => row(id, held.get(key), used[key])),
+    restartsAt: restartsAt.toISOString(),
+    workspaceId,
+  };
+}
+
+/** The first day after the month `now` falls in, `YYYY-MM-DD`, in `timeZone`: when a monthly count starts again. */
+export function nextMonth(now: Date, timeZone: string): string {
+  const [year = 0, month = 0] = new Intl.DateTimeFormat('en-CA', { timeZone, year: 'numeric', month: '2-digit' })
+    .format(now)
+    .split('-')
+    .map(Number);
+  return new Date(Date.UTC(year, month, 1)).toISOString().slice(0, 10);
+}
