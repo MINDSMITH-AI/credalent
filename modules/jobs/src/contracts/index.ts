@@ -220,6 +220,7 @@ export {
   FILE_SCOPES,
   catalogueFile,
   catalogueFileSchema,
+  fieldPath,
   type CatalogueFile,
   type FileGroup,
   type FileScope,

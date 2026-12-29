@@ -26,6 +26,7 @@ const v1 = {
 const view = (over: Partial<FamiliesView> = {}): FamiliesView => ({
   model: familiesModel(v1),
   form: null,
+  formRef: { current: null },
   error: null,
   move: { jobTypeKey: '', family: '' },
   moveError: null,

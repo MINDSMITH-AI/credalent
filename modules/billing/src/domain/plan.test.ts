@@ -182,7 +182,7 @@ describe('plan rules', () => {
     expect(featureCodeOf('evidence.checks', { kind: 'number', value: 0 })).toBeNull();
   });
 
-  // AIV-P5-081. SAFETY: mutation check: dropped the overage rules from checkFeatures -> every refusal below failed
+  // AIV-P5-081. SAFETY: mutation check: dropped the overage rules from featureProblems -> every refusal below failed
   it('takes an overage price above 0 for evidence checks only, and lists its change', () => {
     const sold = { kind: 'number', value: 500, overage: aed(500) } as const;
     expect(featureCodeOf('evidence.checks', sold)).toBeNull();
