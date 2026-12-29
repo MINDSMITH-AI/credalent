@@ -26,6 +26,7 @@ import { packReminder, packShared } from './PackShared.tsx';
 import { jobInvitation } from './JobInvitation.tsx';
 import { invoice } from './Invoice.tsx';
 import { plusPaymentFailed } from './PlusPaymentFailed.tsx';
+import { privacyCheck, privacyDone } from './PrivacyRequest.tsx';
 import { questionAnswered } from './QuestionAnswered.tsx';
 import { recruiterMessage } from './RecruiterMessage.tsx';
 import { roleFamilyRequest } from './RoleFamilyRequest.tsx';
@@ -117,6 +118,8 @@ const TEMPLATES: {
   'listing-moderated': listingModerated,
   'question-answered': questionAnswered,
   'plus-payment-failed': plusPaymentFailed,
+  'privacy-check': privacyCheck,
+  'privacy-done': privacyDone,
   'support-access-request': supportAccessRequest,
   'operator-invitation': operatorInvitation,
   'operator-role-changed': operatorRoleChanged,
@@ -160,6 +163,8 @@ const REASONS = {
   'listing-moderated': 'emails.layout.reasonListing',
   'question-answered': 'emails.layout.reasonQuestion',
   'plus-payment-failed': 'emails.layout.reasonPlus',
+  'privacy-check': 'emails.layout.reasonPrivacy',
+  'privacy-done': 'emails.layout.reasonPrivacy',
   'support-access-request': 'emails.layout.reasonMember',
   'operator-invitation': 'emails.layout.reasonOperatorInvited',
   'operator-role-changed': 'emails.layout.reasonOperator',

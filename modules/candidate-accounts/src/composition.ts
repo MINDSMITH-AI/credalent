@@ -34,6 +34,8 @@ import {
 import { checkInThread } from './infrastructure/cvThread.ts';
 import { guestKey } from './infrastructure/guestKey.ts';
 import { accountStore } from './infrastructure/repository.ts';
+
+export { clearCorrectionTexts, saveCorrectionText, takeCorrectionText } from './infrastructure/repository.ts';
 import { outbox } from './infrastructure/schema.ts';
 
 const publishConsentWithdrawn: Ports['publishConsentWithdrawn'] = (tx, consent, withdrawnAt) =>

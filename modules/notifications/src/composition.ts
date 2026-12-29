@@ -1300,7 +1300,7 @@ export async function queueAccountEmail(
   notifications: Pick<NotificationsContract, 'queueEmail'>,
   tx: Tx,
   input: {
-    template: 'question-answered' | 'plus-payment-failed';
+    template: 'question-answered' | 'plus-payment-failed' | 'privacy-check' | 'privacy-done';
     accountId: string;
     to: string;
     link: string;

@@ -26,9 +26,27 @@ import { isEmailOnFile, UNNAMED_APPLICANT } from './domain/person.ts';
 import { checkCode, deletionCodeHash, issued, onOpen } from './domain/deletionCode.ts';
 import { candidateStore, deletionStore, noteStore, notWithdrawn } from './infrastructure/repository.ts';
 import { approveErasure, erasureStuck, readErasureProgress, rerunErasure } from './infrastructure/erasure.ts';
+import { privacyRequestQueue } from './infrastructure/privacyRequests.ts';
 import { deletionRequest, outbox, person as personTable } from './infrastructure/schema.ts';
 
 export { approveErasure, candidatesErasure as personErasure, createErasureHandlers } from './infrastructure/erasure.ts';
+// AIV-P5-061: "Export my data" and "Correct my data".
+export {
+  confirmPrivacyRequest,
+  createCorrections,
+  createPrivacyRequest,
+  eraseAccountPrivacyRequests,
+  openPrivacyRequest,
+  readPrivacyLink,
+  replacePrivacyToken,
+  type CorrectionRequest,
+  type Corrections,
+  type Holder,
+  type OpenPrivacyRequest,
+  type PrivacyLink,
+  type QueuedPrivacyRequest,
+} from './infrastructure/privacyRequests.ts';
+export { PRIVACY_KINDS, privacyLapses, type PrivacyKind, type PrivacyStatus } from './domain/privacyRequest.ts';
 
 /**
  * What merging duplicates (AIV-P1-018) needs from other modules, wired by the app: the audit log (which a name
@@ -274,6 +292,10 @@ export async function survivingPersonAsSystem(
   throw new Error('merge chain too long');
 }
 
+/** Whether the record is still there: an erased person's id leads nowhere. Not authorised itself. */
+export const personExistsAsSystem = async (tx: Tx, workspaceId: string, personId: string): Promise<boolean> =>
+  !!(await candidateStore(tx).getPerson(workspaceId, personId));
+
 /**
  * Every record that is now the same person as `personId`: who they were merged into, then each record merged into that
  * one while the merge stands. As the system reads it for what a candidate switched off (AIV-P2-193). Not authorised itself.
@@ -512,6 +534,9 @@ export function createDeletionQueue(
   }
 
   return {
+    // AIV-P5-061: the export and correct requests in the same queue.
+    ...privacyRequestQueue((work) => db.transaction(work), audit, now),
+
     listDeletionRequests: (workspaceId: string): Promise<QueuedDeletion[]> =>
       withWorkspace(db, workspaceId, async (tx) => {
         const rows = await tx

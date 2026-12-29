@@ -108,6 +108,8 @@ const DATA: { [T in TemplateName]: TemplateData[T] } = {
   'link-code': { code: '042917', deleteUrl },
   'question-answered': { link },
   'plus-payment-failed': { link },
+  'privacy-check': { link },
+  'privacy-done': { link },
   invoice: {
     kind: 'invoice',
     number: 'CR-INV-2026-0142',
@@ -178,6 +180,8 @@ const CREDALENT_OWN: TemplateName[] = [
   'listing-moderated',
   'question-answered',
   'plus-payment-failed',
+  'privacy-check',
+  'privacy-done',
   'support-access-request',
   'operator-invitation',
   'operator-role-changed',

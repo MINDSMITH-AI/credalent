@@ -70,6 +70,8 @@ export const CREDALENT_OWN: ReadonlySet<TemplateName> = new Set<TemplateName>([
   'needs-you',
   'question-answered',
   'plus-payment-failed',
+  'privacy-check',
+  'privacy-done',
   'support-access-request',
   'operator-invitation',
   'operator-role-changed',
@@ -503,6 +505,14 @@ export type NeedsYouData = z.infer<typeof needsYouData>;
 export const questionAnsweredData = z.strictObject({ link: z.url({ protocol: /^https?$/ }) });
 export type QuestionAnsweredData = z.infer<typeof questionAnsweredData>;
 
+/** "Confirm it is you" for an export or correct request (AIV-P5-061): the single-use link and nothing else. */
+export const privacyCheckData = z.strictObject({ link: z.url({ protocol: /^https?$/ }) });
+export type PrivacyCheckData = z.infer<typeof privacyCheckData>;
+
+/** A correction every workspace has marked done (AIV-P5-061): the link to the candidate's page and nothing else. */
+export const privacyDoneData = z.strictObject({ link: z.url({ protocol: /^https?$/ }) });
+export type PrivacyDoneData = z.infer<typeof privacyDoneData>;
+
 /** A candidate's Plus renewal failed (AIV-P4-005): the link to where they pay it and nothing else. */
 export const plusPaymentFailedData = z.strictObject({ link: z.url({ protocol: /^https?$/ }) });
 export type PlusPaymentFailedData = z.infer<typeof plusPaymentFailedData>;
@@ -661,6 +671,8 @@ export const TEMPLATES = {
   'needs-you': needsYouData,
   'question-answered': questionAnsweredData,
   'plus-payment-failed': plusPaymentFailedData,
+  'privacy-check': privacyCheckData,
+  'privacy-done': privacyDoneData,
   'support-access-request': supportAccessRequestData,
   'operator-invitation': operatorInvitationData,
   'operator-role-changed': operatorRoleChangedData,

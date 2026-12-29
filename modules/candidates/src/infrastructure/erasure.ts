@@ -6,6 +6,7 @@ import { AlreadyHandled, PermanentFailure, type ErasureParticipant, type Handler
 import { enqueue } from '@credalent/db/outbox';
 import { and, asc, eq, inArray, isNotNull, ne, or, sql } from 'drizzle-orm';
 import { PersonErasedV1, PersonErasureRequestedV1, type ErasureProgress } from '../contracts/index.ts';
+import { eraseCorrectionTasks } from './privacyRequests.ts';
 import {
   deletionConfirmation,
   deletionRequest,
@@ -202,13 +203,22 @@ export const candidatesErasure: ErasureParticipant = {
           isNotNull(deletionRequest.reason),
         ),
       );
+    // AIV-P5-061: a correction's description, and its wait on this workspace.
+    // SAFETY: mutation check: removed this call -> "erasing the person removes the correction task" failed
+    const corrections = await eraseCorrectionTasks(tx, workspaceId, personId);
     const persons = await count(
       tx
         .delete(person)
         .where(and(eq(person.workspaceId, workspaceId), eq(person.id, personId)))
         .returning({ id: person.id }),
     );
-    return { person: persons, person_identifier: identifiers, note: notes, merge: merges };
+    return {
+      person: persons,
+      person_identifier: identifiers,
+      note: notes,
+      merge: merges,
+      correction_task: corrections,
+    };
   },
 };
 

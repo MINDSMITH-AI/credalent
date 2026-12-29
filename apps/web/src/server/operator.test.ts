@@ -338,6 +338,9 @@ const catalogue = vi.hoisted(() => ({
 // AIV-P1-404, AIV-P1-425: the deletion queue and the parked events, behind their contracts.
 const deletions = vi.hoisted(() => ({
   listDeletionRequests: vi.fn(async (): Promise<unknown[]> => []),
+  listPrivacyRequests: vi.fn(async (): Promise<unknown[]> => []),
+  sendPrivacyRequest: vi.fn(async () => 'sent'),
+  preparePrivacyExport: vi.fn(async () => 'preparing'),
   markDeletionRequest: vi.fn(async (_input: unknown) => {}),
   approveDeletionRequest: vi.fn(async (_input: unknown) => 'approved'),
   closeDeletionRequest: vi.fn(async (_input: unknown) => {}),
@@ -723,6 +726,8 @@ describe('each operator role reaches only its own part of the console', () => {
     ['approveDeletionRequest', 'privacy.handle', () => m.approveDeletionRequest(DEMO)],
     ['closeDeletionRequest', 'privacy.handle', () => m.closeDeletionRequest(any)],
     ['rerunErasure', 'privacy.handle', () => m.rerunErasure(DEMO)],
+    ['sendPrivacyRequest', 'privacy.handle', () => m.sendPrivacyRequest(DEMO)],
+    ['preparePrivacyExport', 'privacy.handle', () => m.preparePrivacyExport(DEMO)],
     ['parkedEvents', 'events.requeue', () => m.parkedEvents()],
     ['requeueParkedEvent', 'events.requeue', () => m.requeueParkedEvent(any)],
     ['qualityReads', 'quality.view', () => m.qualityReads()],

@@ -168,10 +168,15 @@ describe("Scenario: One candidate cannot read another's account", () => {
     for (const key of [SARA, ARJUN])
       await admin.execute(sql`insert into candidate_accounts.guest_application
         values (${key}, ${demo}, gen_random_uuid(), gen_random_uuid(), now(), 'apply-v1')`);
+    // A correction's text waiting for its identity check (AIV-P5-061).
+    for (const key of [SARA, ARJUN])
+      await admin.execute(sql`insert into candidate_accounts.data_request (id, account_id, description)
+        values (gen_random_uuid(), ${key}, 'Synthetic correction.')`);
     const tables = await accountTables();
     expect(tables.map((t) => t.name)).toEqual([
       'account',
       'consent',
+      'data_request',
       'guest_application',
       'link_code',
       'outbox',
@@ -310,6 +315,8 @@ describe('Scenario: Nothing else reaches the workspace', () => {
       { name: 'billing.subscription.candidate_account_id' },
       // AIV-P5-018: a random id one account deletion's requests share, never the account's (candidate-erasure.test.ts).
       { name: 'candidates.deletion_request.account_request_id' },
+      // AIV-P5-061: the platform list of export and correction requests; no recruiter read returns it.
+      { name: 'candidates.privacy_request.account_id' },
       // GitHub's account id, not a Credalent account: the workspace's proof of control (AIV-P2-111).
       { name: 'evidence.github_proof.account_id' },
       { name: 'files.file.candidate_account_id' },

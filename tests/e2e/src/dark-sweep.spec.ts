@@ -74,6 +74,7 @@ const routes: Entry[] = [
   // Nobody has this id: the 404. A person's page is read in light in invite-members.spec.ts.
   at('/app/settings/members/[userId]', 'recruiter', `/app/settings/members/${NONE}`),
   at('/app/settings/support-access', 'recruiter', '/app/settings/support-access'),
+  at('/app/settings/data-requests', 'recruiter', '/app/settings/data-requests'),
   at('/app/settings/groups', 'recruiter', '/app/settings/groups'),
   at('/app/settings/plan', 'recruiter', '/app/settings/plan'),
   at('/app/notifications', 'recruiter', '/app/notifications'),
@@ -92,6 +93,8 @@ const routes: Entry[] = [
   at('/candidates/cv-check', 'public', '/candidates/cv-check'),
   at('/candidates/signup', 'public', '/candidates/signup'),
   at('/candidates/me', 'candidate', '/candidates/me'),
+  // No such token: "This link is not valid." A live link needs an email, which the sweep does not send.
+  at('/candidates/data-request/[token]', 'public', `/candidates/data-request/${DEAD_TOKEN}`),
   at('/candidates/me/notifications', 'candidate', '/candidates/me/notifications'),
   at('/candidates/plans', 'candidate', '/candidates/plans'),
   at('/candidates/plus/checkout', 'candidate', '/candidates/plus/checkout'),

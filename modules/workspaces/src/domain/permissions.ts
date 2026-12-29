@@ -64,6 +64,8 @@ export const PERMISSIONS = {
   'candidate.archive': { scope: 'workspace', roles: ['owner', 'admin', 'recruiter'] },
   // Approving a candidate's own deletion request, which erases them across every module (AIV-P1-406): admins only.
   'candidate.erase': { scope: 'workspace', roles: ['owner', 'admin'] },
+  // AIV-P5-061: a candidate's correction request: read what they say is wrong, and mark it done.
+  'candidate.correct': { scope: 'workspace', roles: ['owner', 'admin'] },
   // Team notes on a candidate for a job (AIV-P1-208): everyone on the job adds them; only the author deletes theirs.
   'candidate.note': { scope: 'job', roles: ['owner', 'admin', 'recruiter', 'hiring_owner', 'interviewer'] },
   // Marking an AI output helpful, not helpful or corrected (AIV-P1-126): the people who act on it, not interviewers.

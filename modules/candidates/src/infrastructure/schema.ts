@@ -17,6 +17,7 @@ import {
   uuid,
 } from 'drizzle-orm/pg-core';
 import { IDENTIFIER_TYPES } from '../domain/person.ts';
+import { PRIVACY_KINDS, PRIVACY_STATUSES } from '../domain/privacyRequest.ts';
 
 export const candidates = pgSchema('candidates');
 
@@ -282,3 +283,62 @@ export const outbox = outboxTable(candidates);
 
 // The erasure job's handlers (AIV-P1-406), one per participant, each once per message (AIV-P0-015).
 export const inbox = inboxTable(candidates);
+
+// AIV-P5-061: one "Export my data" or "Correct my data" request, across every workspace that holds the candidate. A
+// platform table with no workspace and no row-level security, as support's request index is: the console lists it, and it
+// holds opaque ids, enums and times only. Nothing anyone typed: a correction's description is in the account's own
+// `candidate_accounts.data_request` until the identity check, then in each workspace's `correction_task`.
+export const privacyRequest = candidates.table(
+  'privacy_request',
+  {
+    id: uuid().primaryKey(),
+    // The candidate account, opaque. The console shows its last three characters; no recruiter read returns it.
+    accountId: uuid('account_id').notNull(),
+    kind: text({ enum: PRIVACY_KINDS }).notNull(),
+    status: text({ enum: PRIVACY_STATUSES }).notNull(),
+    // SHA-256 of the emailed link's token; the token itself is never stored.
+    tokenHash: text('token_hash').notNull(),
+    requestedAt: timestamp('requested_at', { withTimezone: true }).notNull(),
+    lapsesAt: timestamp('lapses_at', { withTimezone: true }).notNull(),
+    verifiedAt: timestamp('verified_at', { withTimezone: true }),
+    completedAt: timestamp('completed_at', { withTimezone: true }),
+    // Every workspace that holds the candidate, and those that have still to mark a correction done.
+    workspaceIds: uuid('workspace_ids').array().notNull(),
+    waitingIds: uuid('waiting_ids').array().notNull().default([]),
+  },
+  (t) => [
+    uniqueIndex('privacy_request_token_key').on(t.tokenHash),
+    // One open request of a kind per account.
+    uniqueIndex('privacy_request_open_key')
+      .on(t.accountId, t.kind)
+      .where(sql`${t.status} not in ('done', 'lapsed')`),
+    check('privacy_request_kind_check', sql`${t.kind} in ('export', 'correct')`),
+    check(
+      'privacy_request_status_check',
+      sql`${t.status} in ('waiting', 'verified', 'with_workspace', 'preparing', 'done', 'lapsed')`,
+    ),
+  ],
+);
+
+// One workspace's part of a correction (AIV-P5-061): the candidate's description, which only that workspace's admins
+// read, once an operator has sent it (`sent_at`). Deleted with the person.
+export const correctionTask = candidates
+  .table(
+    'correction_task',
+    {
+      workspaceId: uuid('workspace_id').notNull(),
+      requestId: uuid('request_id').notNull(),
+      // The person's record or records the account is linked to in this workspace.
+      candidateIds: uuid('candidate_ids').array().notNull(),
+      description: text().notNull(),
+      requestedAt: timestamp('requested_at', { withTimezone: true }).notNull(),
+      sentAt: timestamp('sent_at', { withTimezone: true }),
+      doneAt: timestamp('done_at', { withTimezone: true }),
+      doneBy: uuid('done_by'),
+    },
+    (t) => [
+      primaryKey({ name: 'correction_task_pkey', columns: [t.workspaceId, t.requestId] }),
+      tenantPolicy('correction_task_tenant_isolation', t.workspaceId),
+    ],
+  )
+  .enableRLS();

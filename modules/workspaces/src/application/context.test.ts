@@ -96,6 +96,7 @@ const MATRIX: Record<Action, [string, string, string, string, string]> = {
   'candidate.archive': ['YYY', 'YYY', 'YYY', '---', '---'],
   // SAFETY: mutation check: added recruiter to candidate.erase -> this matrix failed (AIV-P1-406)
   'candidate.erase': ['YYY', 'YYY', '---', '---', '---'],
+  'candidate.correct': ['YYY', 'YYY', '---', '---', '---'],
   'candidate.note': ['YYY', 'YYY', 'YYY', 'Y--', 'Y--'],
   // SAFETY: mutation check: added interviewer to ai_feedback.record -> this matrix failed (AIV-P1-126)
   'ai_feedback.record': ['YYY', 'YYY', 'YYY', 'Y--', '---'],

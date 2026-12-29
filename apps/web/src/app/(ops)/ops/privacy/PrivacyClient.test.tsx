@@ -9,6 +9,8 @@ import type { PrivacyRow } from '@/features/ops/components/PrivacyQueue.tsx';
 import { PrivacyClient } from './PrivacyClient.tsx';
 
 // AIV-P5-086, AIV-P5-085: the actions of a deletion request, from the row to the server action. Synthetic ids only.
+const data = vi.hoisted(() => ({ sendCorrection: vi.fn(), prepareExport: vi.fn() }));
+vi.mock('@/features/ops/services/dataRequest.ts', () => data);
 const actions = vi.hoisted(() => ({
   approveDeletion: vi.fn(),
   rerunDeletion: vi.fn(),
@@ -26,7 +28,8 @@ beforeAll(async () => {
 beforeEach(() => vi.resetAllMocks());
 afterEach(cleanup);
 
-const row: PrivacyRow = {
+type Deletion = Extract<PrivacyRow, { kind?: never }>;
+const row: Deletion = {
   workspaceId: '0190d4a2-0000-7000-8000-0000000005a1',
   workspaceName: 'Meridian Talent',
   requestId: '0190d4a2-0000-7000-8000-000000000204',
@@ -47,7 +50,7 @@ const row: PrivacyRow = {
   approvable: true,
   stuck: false,
 };
-const page = (more: Partial<PrivacyRow> = {}) =>
+const page = (more: Partial<Deletion> = {}) =>
   render(
     <IntlProvider {...intl}>
       <PrivacyClient rows={[{ ...row, ...more }]} />
@@ -175,4 +178,69 @@ it('Scenario: A stuck erasure is run again, on Confirm only (AIV-P5-085)', async
   expect(actions.rerunDeletion).not.toHaveBeenCalled();
   await press('Run again');
   expect(actions.rerunDeletion.mock.calls).toEqual([[row.requestId]]);
+});
+
+const queue = (rows: PrivacyRow[]) =>
+  render(
+    <IntlProvider {...intl}>
+      <PrivacyClient rows={rows} />
+    </IntlProvider>,
+  );
+
+// AIV-P5-061: export and correct requests in the same queue.
+describe('Feature: Export and correct requests in the queue (AIV-P5-061)', () => {
+  const correction: PrivacyRow = {
+    kind: 'correct',
+    requestId: '0190d4a2-0000-7000-8000-000000000301',
+    ending: '019',
+    status: 'verified',
+    requestedAt: new Date('2026-11-05T09:00:00Z'),
+    dueAt: new Date('2026-12-05T09:00:00Z'),
+    total: 1,
+    ageDays: 3,
+    daysLeft: 27,
+    overdue: false,
+    dueSoon: false,
+    completedAt: null,
+  };
+
+  it('Scenario: A request waits for the identity check: named, counted, and with nothing to press', () => {
+    queue([{ ...correction, kind: 'export', ending: '771', status: 'waiting', total: 2 }]);
+    const cells = screen.getByRole('row', { name: /771/ }).textContent;
+    for (const text of ['Export my data', 'Candidate · …771', '2 workspaces', 'Waiting for identity check'])
+      expect(cells).toContain(text);
+    expect(screen.queryByRole('button', { name: /^(Send to|Prepare)/ })).toBeNull();
+  });
+
+  it('Scenario: A correction goes to the workspace: the preview, then only Confirm sends it', async () => {
+    data.sendCorrection.mockResolvedValue('started');
+    queue([correction]);
+    await press('Send to the workspaces: Candidate · …019');
+    const dialog = screen.getByRole('dialog', { name: /Send to the workspaces/ });
+    expect(dialog.textContent).toContain(
+      'Send this correction request to the 1 workspace that holds this candidate’s data.',
+    );
+    expect(dialog.textContent).toContain('You will not see it.');
+    expect((await axe.run(dialog, { rules: { 'color-contrast': { enabled: false } } })).violations).toEqual([]);
+    expect(data.sendCorrection).not.toHaveBeenCalled();
+    await press('Send');
+    expect(data.sendCorrection.mock.calls).toEqual([[correction.requestId]]);
+    expect(refresh).toHaveBeenCalled();
+  });
+
+  it('an export is prepared, and a request that moved on keeps the card open and says so', async () => {
+    data.prepareExport.mockResolvedValue('gone');
+    queue([{ ...correction, kind: 'export', total: 2 }]);
+    await press('Prepare export: Candidate · …019');
+    expect(screen.getByRole('dialog').textContent).toContain('from the 2 workspaces that hold it');
+    await press('Prepare export');
+    expect(screen.getByRole('alert').textContent).toContain('has changed since you opened it');
+    expect(refresh).not.toHaveBeenCalled();
+  });
+
+  it('Scenario: An overdue request is flagged with an icon and the word', () => {
+    queue([{ ...correction, overdue: true }]);
+    const flag = within(screen.getByRole('row', { name: /019/ })).getByText('Overdue');
+    expect(flag.querySelector('svg')).toBeTruthy();
+  });
 });

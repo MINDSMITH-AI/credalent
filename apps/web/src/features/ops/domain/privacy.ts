@@ -1,4 +1,5 @@
-// The deletion request queue's rules and row (AIV-P1-404). Pure: no React, no I/O (ADR-003).
+// The privacy request queue's rules and rows: deletion (AIV-P1-404), export and correct (AIV-P5-061). Pure: no React, no
+// I/O (ADR-003).
 import { z } from 'zod';
 
 /** A request is due 30 days after it was asked: the workspace contract's SLA. */
@@ -14,8 +15,12 @@ export type DeletionStatus = MarkedStatus | 'closed';
 export const CLOSED_AS = ['deleted_by_hand', 'withdrawn'] as const;
 export type ClosedAs = (typeof CLOSED_AS)[number];
 
-/** Nothing is left to do: erased, or closed without an erasure. */
-export const isFinished = ({ status }: { status: DeletionStatus }) => status === 'done' || status === 'closed';
+/** An export or correct request's status (AIV-P5-061); `waiting` for the candidate to confirm it by email. */
+export type DataStatus = 'waiting' | 'verified' | 'with_workspace' | 'preparing' | 'done' | 'lapsed';
+
+/** Nothing is left to do: erased, closed without an erasure, or never confirmed. */
+export const isFinished = ({ status }: { status: DeletionStatus | DataStatus }) =>
+  status === 'done' || status === 'closed' || status === 'lapsed';
 
 /** A request this old, and not done or overdue, reads "Due soon" (AIV-P5-018). */
 export const DELETION_DUE_SOON_DAYS = 25;
@@ -41,6 +46,8 @@ export type DeletionItem = {
 };
 
 export type DeletionRow = {
+  /** A deletion row has none: an export or correct row (`DataRequestRow`) names its own. */
+  kind?: never;
   /** The one workspace's; `requestId` and it name what "Change status" changes. */
   workspaceId: string;
   /** Null when the request reaches several workspaces. */
@@ -68,7 +75,7 @@ export type DeletionRow = {
   stuck: boolean;
 };
 
-export function deletionDue(requestedAt: Date, status: DeletionStatus, now: Date) {
+export function deletionDue(requestedAt: Date, status: DeletionStatus | DataStatus, now: Date) {
   const dueAt = new Date(requestedAt.getTime() + DELETION_SLA_DAYS * DAY);
   const left = dueAt.getTime() - now.getTime();
   const ageDays = Math.floor((now.getTime() - requestedAt.getTime()) / DAY);
@@ -82,6 +89,37 @@ export function deletionDue(requestedAt: Date, status: DeletionStatus, now: Date
     ageDays,
   };
 }
+
+/** An export or correct request as the server lists it: opaque ids, a count and times, never what was asked. */
+export type DataRequestItem = {
+  requestId: string;
+  kind: 'export' | 'correct';
+  /** The last three characters of the opaque account id (ADR-012 point 7). */
+  ending: string;
+  status: DataStatus;
+  requestedAt: Date;
+  dueAt: Date;
+  workspaces: number;
+  completedAt: Date | null;
+};
+
+export type DataRequestRow = Omit<DataRequestItem, 'workspaces'> & {
+  total: number;
+  ageDays: number;
+  daysLeft: number;
+  overdue: boolean;
+  dueSoon: boolean;
+};
+
+/** The same due, overdue and "Due soon" rules as a deletion request (AIV-P5-018). */
+export const dataRows = (items: readonly DataRequestItem[], now: Date): DataRequestRow[] =>
+  items.map(({ workspaces, ...item }) => ({
+    ...item,
+    total: workspaces,
+    ...deletionDue(item.requestedAt, item.status, now),
+    // The request's own date, fixed when it was asked.
+    dueAt: item.dueAt,
+  }));
 
 /** The queue's rows, oldest first: one per request, an account deletion's workspaces together. */
 export function deletionRows(items: readonly DeletionItem[], now: Date): DeletionRow[] {
@@ -188,3 +226,12 @@ export type DeletionStatusView = {
 
 /** What tells a request apart on screen: "Candidate · …abc" in the queue (AIV-P1-404) and the console's search. */
 export const requestEnding = (requestId: string) => requestId.slice(-3);
+
+/** "Send to the workspaces" or "Prepare export" (AIV-P5-061), as its card draws it. */
+export type DataRequestStartView = {
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  gone: boolean;
+  /** `false` keeps the card open: the request no longer waits for this. */
+  onConfirm: () => Promise<void | false>;
+};

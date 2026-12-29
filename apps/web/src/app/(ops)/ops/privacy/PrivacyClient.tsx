@@ -1,28 +1,38 @@
 'use client';
 
 import { CloseDeletion } from '@/features/ops/components/CloseDeletion.tsx';
+import { DataRequestStart } from '@/features/ops/components/DataRequestStart.tsx';
 import { DeletionStatusChange } from '@/features/ops/components/DeletionStatusChange.tsx';
 import { EraseData, RerunErasure } from '@/features/ops/components/ErasureStart.tsx';
 import { PrivacyQueue, type PrivacyRow } from '@/features/ops/components/PrivacyQueue.tsx';
 import { useCloseDeletionController } from '@/features/ops/hooks/useCloseDeletionController.ts';
+import { useDataRequestController } from '@/features/ops/hooks/useDataRequestController.ts';
 import { useDeletionStatusController } from '@/features/ops/hooks/useDeletionStatusController.ts';
 import { useErasureController } from '@/features/ops/hooks/useErasureController.ts';
 import { approveDeletion, rerunDeletion } from '@/features/ops/services/markDeletion.ts';
+import { prepareExport, sendCorrection } from '@/features/ops/services/dataRequest.ts';
 
-type Props = { row: PrivacyRow; request: string };
+type Props = { row: Exclude<PrivacyRow, { kind: 'export' | 'correct' }>; request: string };
+type DataRow = Extract<PrivacyRow, { kind: 'export' | 'correct' }>;
 
 export function PrivacyClient({ rows }: { rows: PrivacyRow[] }) {
   return (
     <PrivacyQueue
       rows={rows}
-      renderAction={(row, request) => (
-        <div className="flex items-center justify-end gap-1">
-          {row.approvable && <EraseClient row={row} request={request} />}
-          {row.stuck && <RerunClient row={row} request={request} />}
-          {row.changeable && <CloseClient row={row} request={request} />}
-          {row.changeable && <StatusClient row={row} request={request} />}
-        </div>
-      )}
+      renderAction={(row, request) =>
+        row.kind ? (
+          <div className="flex items-center justify-end">
+            <DataClient row={row} request={request} />
+          </div>
+        ) : (
+          <div className="flex items-center justify-end gap-1">
+            {row.approvable && <EraseClient row={row} request={request} />}
+            {row.stuck && <RerunClient row={row} request={request} />}
+            {row.changeable && <CloseClient row={row} request={request} />}
+            {row.changeable && <StatusClient row={row} request={request} />}
+          </div>
+        )
+      }
     />
   );
 }
@@ -41,4 +51,15 @@ function CloseClient({ row, request }: Props) {
 
 function StatusClient({ row, request }: Props) {
   return <DeletionStatusChange request={request} view={useDeletionStatusController(row)} />;
+}
+
+function DataClient({ row, request }: { row: DataRow; request: string }) {
+  return (
+    <DataRequestStart
+      kind={row.kind}
+      request={request}
+      total={row.total}
+      view={useDataRequestController(row.requestId, row.kind === 'correct' ? sendCorrection : prepareExport)}
+    />
+  );
 }

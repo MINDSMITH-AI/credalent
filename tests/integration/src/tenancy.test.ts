@@ -122,6 +122,8 @@ const GLOBAL_TABLES: Record<string, string> = {
       'The catalogue every workspace is offered (ADR-013 point 2): no workspace or candidate data, no personal data; its actors are opaque operator ids or system:seed.',
     ]),
   ),
+  'candidates.privacy_request':
+    "A candidate's export or correction request (AIV-P5-061), which spans workspaces: account, workspace and request ids, enums, times and a hash of its link's token; nothing anyone typed. What a workspace reads is candidates.correction_task, under RLS.",
   'notifications.candidate_inbox':
     "Which candidate accounts hold notification rows, for the retention pass (AIV-P2-193): the account's id alone.",
   'support.request_index':
@@ -253,6 +255,8 @@ const ACCOUNT_TABLES: Record<string, string> = {
   'candidate_accounts.consent': 'account_id',
   'candidate_accounts.workspace_link': 'account_id',
   'candidate_accounts.link_code': 'account_id',
+  // A correction's description until its identity check (AIV-P5-061).
+  'candidate_accounts.data_request': 'account_id',
   // Keyed on an id derived from a guest's email, set as the account only to claim that guest's rows (AIV-P3-009).
   'candidate_accounts.guest_application': 'guest_key',
   'candidate_accounts.outbox': 'candidate_account_id',
@@ -759,6 +763,10 @@ async function seed(
       values (${workspaceId}, ${request?.id}, 'intake', '{"application": 1}', now())`);
     await ctx.tx.execute(sql`insert into candidates.inbox (consumer, message_id, workspace_id, handled_at)
       values ('candidates.erasure.intake', gen_random_uuid(), ${workspaceId}, now())`);
+    // A correction request sent to this workspace (candidates.correction_task, AIV-P5-061).
+    await ctx.tx.execute(sql`insert into candidates.correction_task (workspace_id, request_id, candidate_ids,
+      description, requested_at) values (${workspaceId}, gen_random_uuid(), ${`{${personId}}`}::uuid[],
+      'Synthetic correction.', ${NOW.toISOString()})`);
     // The code that confirms such a request (candidates.deletion_confirmation, AIV-P1-408), as the module stores it.
     await ctx.tx
       .execute(sql`insert into candidates.deletion_confirmation (workspace_id, candidate_id, code_hash, expires_at)

@@ -212,6 +212,7 @@ import type { Book, Company } from '@/features/ops-business/domain/book.ts';
 import { addMonths, monthOf } from '@/features/ops-business/domain/months.ts';
 import type { DashboardReads } from '@/features/ops/domain/dashboard.ts';
 import {
+  dataRows,
   deletionCounts,
   deletionRows,
   requestEnding,
@@ -1082,14 +1083,30 @@ const readDeletionRequests = async () => deletionRows(await readDeletionItems(),
 /** The queue for /ops/privacy (AIV-P1-404), with the handling operator's own display name. Checks the policy too. */
 export async function deletionRequestQueue(): Promise<PrivacyRow[]> {
   await platformOperator('privacy.handle');
-  const rows = await readDeletionRequests();
+  const [rows, data] = await Promise.all([readDeletionRequests(), deletionQueue().listPrivacyRequests()]);
   const operators = [...new Set(rows.flatMap((r) => r.handledBy ?? []))];
   const names = new Map(
     await Promise.all(
       operators.map(async (id) => [id, (await getIdentity().getUser(id))?.displayName?.trim() || null] as const),
     ),
   );
-  return rows.map((r) => ({ ...r, handledByName: r.handledBy && (names.get(r.handledBy) ?? r.handledBy) }));
+  // AIV-P5-061: export and correct requests in the same queue, oldest first.
+  return [
+    ...rows.map((r) => ({ ...r, handledByName: r.handledBy && (names.get(r.handledBy) ?? r.handledBy) })),
+    ...dataRows(data, new Date()),
+  ].toSorted((a, b) => a.requestedAt.getTime() - b.requestedAt.getTime());
+}
+
+/** "Send to the workspaces" on a verified correction (AIV-P5-061): their admins see the description, never the console. */
+export async function sendPrivacyRequest(requestId: string): Promise<'sent' | 'gone'> {
+  const { userId } = await platformOperator('privacy.handle');
+  return deletionQueue().sendPrivacyRequest({ operatorId: userId, requestId });
+}
+
+/** "Prepare export" on a verified export request (AIV-P5-061): "Preparing"; the file is AIV-P5-071 (#1391). */
+export async function preparePrivacyExport(requestId: string): Promise<'preparing' | 'gone'> {
+  const { userId } = await platformOperator('privacy.handle');
+  return deletionQueue().preparePrivacyExport({ operatorId: userId, requestId });
 }
 
 /** An operator sets where a deletion request stands, with a reason, audited in both logs (AIV-P1-404). */
@@ -2316,7 +2333,9 @@ export async function listPlatformAudit(query: PlatformEntryQuery): Promise<{
   // who did what from the action.
   const customerStep = (entry: PlatformEntry) =>
     !operatorMay(role, 'company.people_view') &&
-    /^(?:support_access\.(?:approved|refused|ended)|owner\.change_stopped|moderation\.appealed)$/.test(entry.action);
+    /^(?:support_access\.(?:approved|refused|ended)|owner\.change_stopped|moderation\.appealed|privacy\.completed)$/.test(
+      entry.action,
+    );
   const scanOperators = async () => {
     const ids = new Set<string>();
     let cursor: string | null = null;

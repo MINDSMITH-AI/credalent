@@ -128,7 +128,7 @@ describe('the deletion request queue', () => {
 
   it('says so when there are none', () => {
     queue([]);
-    expect(screen.getByText('No deletion requests. Requests appear here when a candidate asks.')).toBeTruthy();
+    expect(screen.getByText('No privacy requests. Requests appear here when a candidate asks.')).toBeTruthy();
   });
 });
 
