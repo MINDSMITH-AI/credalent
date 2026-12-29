@@ -45,7 +45,6 @@ beforeEach(() => {
 describe('Feature: Create a workspace from the console', () => {
   it('states the plan and region, shows no price, previews, and creates once', async () => {
     const user = await open();
-    expect(screen.getByText('United Arab Emirates')).toBeTruthy();
     expect(screen.getByText('Trial')).toBeTruthy();
     expect(screen.getByRole('dialog').textContent).not.toMatch(/AED|price/i);
     await fill(user, 'Trial Agency (example)', 'omar.agency@example.com');

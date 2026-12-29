@@ -84,8 +84,6 @@ export function NewWorkspace(view: NewWorkspaceView) {
             <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-body">
               <dt className="text-text-2">{t('plan')}</dt>
               <dd>{t('trial')}</dd>
-              <dt className="text-text-2">{t('dataIn')}</dt>
-              <dd>{t('uae')}</dd>
             </dl>
           </div>
         )}

@@ -8,6 +8,8 @@
 
 The console draws a "Support access" panel. ADR-012 gave an operator no membership, no recruiter page and no "sign in as" (point 3) and listed what an operator can never see (point 7). Most support cases (a job stuck, an email not sent, a scoring guide not approved) are questions about a workspace's setup.
 
+The owner, 11 Dec 2026: "**option 2.** With the workspace admin's approval, an operator gets read-only access to the workspace's setup only, for at most 24 hours (jobs and their status, settings, members and roles, email and integration state, error ids). No candidate record, score, file or note is readable." "Whether rubric content is included is for the ADR to say."
+
 ## Options
 
 | #   | Option                                                               | Taken    | Why                                                                                                                                                   |

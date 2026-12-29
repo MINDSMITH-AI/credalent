@@ -53,6 +53,8 @@ Gating the app on a paid plan touches the safety rules: paying never changes ran
 21. **A trial an operator starts has 3 places while it runs** (AIV-P5-056): `core.members` reads the workspace's `trial_seats` in place of the default plan's count. Applied by the web app's guard and the worker's confirmed-list invitations, never in the pilot; when the trial ends, point 17 holds.
     _Developer, 28 Dec 2026; the owner to confirm._
 
+`data.location` leaves the feature master: every workspace's data is in UAE North ([ADR-033](ADR-033-data-location-uae-north-only.md)).
+
 Feature keys never change once a plan uses them; renaming a feature changes its label only (artboard 5.1).
 
 ## Consequences
