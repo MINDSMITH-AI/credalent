@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { CatalogueVersion } from './catalogue.ts';
-import { catalogueFile, catalogueFileSchema, fileProblem } from './catalogue-file.ts';
+import { catalogueFile, catalogueFileSchema } from './catalogue-file.ts';
 
 // AIV-P1-567: the catalogue as a file. Synthetic catalogue text only.
 const LEVELS = { 1: 'Follows a guide', 2: 'Works with help', 3: 'Works alone', 4: 'Leads others', 5: 'Sets the bar' };
@@ -80,21 +80,5 @@ describe('catalogueFileSchema', () => {
       families: [{ ...file.families?.[0], jobTitle: 'Engineer' }],
     };
     expect(catalogueFileSchema.parse(padded)).toEqual(file);
-  });
-
-  it('says where a file fails, by path, never by value', () => {
-    const refused = catalogueFileSchema.safeParse({
-      kind: 'credalent.catalogue',
-      version: 14,
-      scope: 'families',
-      families: [
-        { key: 'engineering', label: 'Engineering', state: 'published' },
-        { key: 'sales', state: 'published' },
-      ],
-    });
-    expect(refused.success).toBe(false);
-    if (!refused.success) expect(fileProblem(refused.error)).toMatch(/^families\[1\]\.label: /);
-    const other = catalogueFileSchema.safeParse({ kind: 'something else', version: 1, scope: 'all' });
-    if (!other.success) expect(fileProblem(other.error)).toMatch(/^kind: /);
   });
 });

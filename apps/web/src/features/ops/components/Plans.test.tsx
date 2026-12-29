@@ -274,6 +274,7 @@ describe('Plans', () => {
 });
 
 const view = (change: Partial<PlanFormView> = {}): Omit<PlanFormView, 'text'> => ({
+  formRef: { current: null },
   values: { ...emptyForm('candidate', master), name: 'Plus for graduates', price: '29' },
   editing: null,
   changes: null,

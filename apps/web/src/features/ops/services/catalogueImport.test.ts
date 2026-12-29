@@ -49,11 +49,22 @@ describe('Feature: Import the platform catalogue', () => {
 
   it('a file that fails validation is rejected with where and why, and nothing is saved', async () => {
     const broken = { ...FILE, families: [{ key: 'release_management', state: 'published' }] };
-    expect(await previewImportAction(form(broken))).toMatchObject({
+    expect(await previewImportAction(form(broken))).toEqual({
       ok: false,
       error: 'invalid',
-      detail: expect.stringMatching(/^families\[0\]\.label: /),
+      group: 'families',
+      number: 1,
+      field: 'label',
     });
+    expect(await previewImportAction(form({ ...FILE, version: 0 }))).toEqual({
+      ok: false,
+      error: 'invalid',
+      group: null,
+      number: null,
+      field: 'version',
+    });
+    for (const other of [{ name: 'package', version: '1.0.0' }, [], null, 7])
+      expect(await previewImportAction(form(other))).toEqual({ ok: false, error: 'notCatalogue' });
     expect(await previewImportAction(form('not json'))).toEqual({ ok: false, error: 'unreadable' });
     expect(await previewImportAction(new FormData())).toEqual({ ok: false, error: 'unreadable' });
     expect(await confirmImportAction(form(broken, { reason: REASON, version: '14' }))).toMatchObject({

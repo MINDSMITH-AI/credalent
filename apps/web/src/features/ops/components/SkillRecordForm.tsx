@@ -72,7 +72,7 @@ export function SkillRecordForm({
         )}
         <EditorColumns columns="lg:grid-cols-2">
           <FormSection title={t('cards.skillDetails.title')}>
-            <Field label={t('fields.name')} error={error('name')}>
+            <Field label={t('fields.name')} error={form.shown['name'] ? t('problems.skillName') : error('name')}>
               {(control) => (
                 <Input
                   {...control}

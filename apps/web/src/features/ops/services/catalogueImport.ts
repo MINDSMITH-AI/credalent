@@ -2,10 +2,12 @@
 
 import {
   CatalogueError,
+  CATALOGUE_FILE_KIND,
   CatalogueImportError,
   catalogueFileSchema,
-  fileProblem,
+  fieldPath,
   type CatalogueFile,
+  type FileGroup,
 } from '@credalent/jobs';
 import { log } from '@credalent/observability';
 import { revalidatePath } from 'next/cache';
@@ -24,6 +26,18 @@ import {
 // file is read in memory and never stored: the preview answers with the changes, and Confirm sends the same file again
 // with the reason, so nothing waits on the server between the two.
 
+/** Where a catalogue file's first mistake is: ['skills', 2, 'name'] is skills, entry 3, "name". */
+function fileFault(path: readonly PropertyKey[]): Extract<ImportRefusal, { error: 'invalid' }> {
+  const [first, index, ...rest] = path;
+  const entry = typeof index === 'number';
+  return {
+    error: 'invalid',
+    group: entry ? (first as FileGroup) : null,
+    number: entry ? index + 1 : null,
+    field: fieldPath(entry ? rest : path),
+  };
+}
+
 /** The file of the form, parsed, or why it is not a catalogue file. */
 async function fileOf(form: FormData): Promise<{ file: CatalogueFile } | ({ ok: false } & ImportRefusal)> {
   const upload = form.get('file');
@@ -36,7 +50,11 @@ async function fileOf(form: FormData): Promise<{ file: CatalogueFile } | ({ ok: 
     return { ok: false, error: 'unreadable' };
   }
   const parsed = catalogueFileSchema.safeParse(json);
-  return parsed.success ? { file: parsed.data } : { ok: false, error: 'invalid', detail: fileProblem(parsed.error) };
+  if (parsed.success) return { file: parsed.data };
+  // The validator's own words never reach the page: only where the first mistake is.
+  return (json as { kind?: unknown } | null)?.kind === CATALOGUE_FILE_KIND
+    ? { ok: false, ...fileFault(parsed.error.issues[0]?.path ?? []) }
+    : { ok: false, error: 'notCatalogue' };
 }
 
 function refusal(error: unknown): { ok: false } & ImportRefusal {

@@ -1,9 +1,10 @@
 import type { Route } from 'next';
 import { useRouter } from 'next/navigation';
-import { useEffect, useRef, useState } from 'react';
+import { useState } from 'react';
 import { useLeaveGuard } from '@/features/forms';
 import type { CatalogueSaveResult, Refusal } from '../domain/catalogueEditor.ts';
 import { isDirty, type Problems, type RecordFormView } from '../domain/catalogueForm.ts';
+import { useFocusInvalid } from './useFocusInvalid.ts';
 
 type Config<V> = {
   initial: V;
@@ -26,21 +27,14 @@ export function useCatalogueFormController<V extends object>({
   send,
 }: Config<V>): RecordFormView<V> {
   const router = useRouter();
-  const formRef = useRef<HTMLFormElement>(null);
+  const { formRef, focusInvalid } = useFocusInvalid();
   const [values, setValues] = useState<V>(initial);
   const [shown, setShown] = useState<Problems>({});
   const [refusal, setRefusal] = useState<Refusal | null>(null);
   const [pending, setPending] = useState(false);
   const [saved, setSaved] = useState(false);
-  const [focusTick, setFocusTick] = useState(0);
   const dirty = !saved && isDirty(initial, values);
   const guard = useLeaveGuard(dirty);
-
-  // After the errors are on the page, so aria-invalid is set: the first invalid control in reading order, or a group
-  // with no control of its own to mark (data-invalid, the job type's competency table).
-  useEffect(() => {
-    if (focusTick > 0) formRef.current?.querySelector<HTMLElement>('[aria-invalid="true"], [data-invalid]')?.focus();
-  }, [focusTick]);
 
   return {
     formRef,
@@ -65,21 +59,22 @@ export function useCatalogueFormController<V extends object>({
       const problems = check(values, true);
       setRefusal(null);
       setShown(problems);
-      if (Object.keys(problems).length > 0) return setFocusTick((n) => n + 1);
+      if (Object.keys(problems).length > 0) return focusInvalid();
       setPending(true);
       try {
         const result = await send(values);
         if (result.ok) {
           setSaved(true);
+          // Still pending: the page takes a while to leave, and a second press would send the change again.
           router.push(backHref as Route);
           return;
         }
-        setRefusal(result);
-        setFocusTick((n) => n + 1);
-      } catch {
-        setRefusal({ ok: false, error: 'failed' });
-      } finally {
         setPending(false);
+        setRefusal(result);
+        focusInvalid();
+      } catch {
+        setPending(false);
+        setRefusal({ ok: false, error: 'failed' });
       }
     },
   };

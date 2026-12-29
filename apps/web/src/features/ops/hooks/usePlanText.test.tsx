@@ -71,11 +71,13 @@ describe('plan text', () => {
 
   it('lists the limits of a workspace plan, with the trial only when there is one', () => {
     expect(text().includes(team)).toBe(
-      '10 members · 20 live jobs · 2 features · 500 evidence checks a month. Above it, new checks wait. · 14-day free trial',
+      '10 members · 20 live jobs · 2 features · 500 evidence checks a month. Above it, new checks wait · 14-day free trial',
     );
     expect(text().includes({ ...team, trialDays: 0, membersIncluded: 1, features: {} })).toBe(
       '1 member · 20 live jobs',
     );
+    // Last in the line, the sentence keeps its full stop.
+    expect(text().includes({ ...team, trialDays: 0 })).toMatch(/new checks wait\.$/);
     expect(text().includes({ ...team, trialDays: 0, features: { 'brand.workspace': { kind: 'on' } } })).toBe(
       '10 members · 20 live jobs · 1 feature',
     );

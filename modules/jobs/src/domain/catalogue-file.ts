@@ -154,13 +154,6 @@ export function catalogueFile(source: Source, scope: FileScope): CatalogueFile {
   });
 }
 
-/** Where a file failed the schema, for the operator: "skills[3].levels.2: expected string". Never the value. */
-export const fileProblem = (error: z.ZodError): string => {
-  const [issue] = error.issues;
-  if (!issue) return '';
-  const path = issue.path.reduce<string>(
-    (at, part) => (typeof part === 'number' ? `${at}[${part}]` : at ? `${at}.${String(part)}` : String(part)),
-    '',
-  );
-  return path ? `${path}: ${issue.message}` : issue.message;
-};
+/** A schema path as the operator counts it, from 1: ['aliases', 0, 'alias'] is "aliases › 1 › alias". */
+export const fieldPath = (path: readonly PropertyKey[]) =>
+  path.map((part) => (typeof part === 'number' ? part + 1 : String(part))).join(' › ');

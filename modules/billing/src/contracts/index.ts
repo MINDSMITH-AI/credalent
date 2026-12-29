@@ -81,6 +81,7 @@ export type { AddCountryInput, AddRateInput, RetireCountryInput } from '../appli
 export {
   CANDIDATE_PERIODS,
   checkPlan,
+  planProblems,
   CURRENCY,
   displayStatus,
   PLAN_AUDIENCES,

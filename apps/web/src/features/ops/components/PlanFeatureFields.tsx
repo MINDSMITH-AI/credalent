@@ -131,7 +131,7 @@ export function PlanFeatureFields({
                 value={choice}
                 onValueChange={(value) => onFeatureChange(feature.key, value)}
                 options={options}
-                {...(message ? { 'aria-invalid': true } : {})}
+                {...(message && code !== 'feature_addon_price' ? { 'aria-invalid': true } : {})}
                 aria-describedby={[`${id}-key`, message ? `${id}-error` : ''].filter(Boolean).join(' ')}
               />
               <p id={`${id}-key`} className="text-meta text-text-2">

@@ -176,15 +176,15 @@ const isDay = (s: string) => /^\d{4}-\d{2}-\d{2}$/.test(s) && !Number.isNaN(Date
 
 const isWhole = (value: unknown): value is number => typeof value === 'number' && Number.isInteger(value);
 
-/** Checks each feature's value against the master's type; throws `PlanError` with the feature's key. */
-function checkFeatures(features: PlanFeatures, master: readonly Feature[]): PlanFeatures {
+/** The refusals of the features against the master's types, with each feature's key: at most one a feature. */
+function featureProblems(features: PlanFeatures, master: readonly Feature[]): PlanError[] {
+  const problems: PlanError[] = [];
   const byKey = new Map(master.map((feature) => [feature.key, feature]));
   for (const key of Object.keys(features)) {
     if (!byKey.has(key) || (PLAN_ROW_FEATURES as readonly string[]).includes(key))
-      throw new PlanError('feature_unknown', key);
+      problems.push(new PlanError('feature_unknown', key));
   }
-  for (const feature of master) {
-    if ((PLAN_ROW_FEATURES as readonly string[]).includes(feature.key)) continue;
+  const check = (feature: Feature) => {
     const value = features[feature.key];
     if (!value) throw new PlanError('feature_missing', feature.key);
     const key = feature.key;
@@ -207,25 +207,35 @@ function checkFeatures(features: PlanFeatures, master: readonly Feature[]): Plan
       // A price of 0 is not an add-on: the operator means On.
       if (!isMoney(value.price) || value.price.amountMinor <= 0) throw new PlanError('feature_addon_price', key);
     }
+  };
+  for (const feature of master) {
+    if ((PLAN_ROW_FEATURES as readonly string[]).includes(feature.key)) continue;
+    try {
+      check(feature);
+    } catch (error) {
+      if (!(error instanceof PlanError)) throw error;
+      problems.push(error);
+    }
   }
-  return features;
+  return problems;
 }
 
+/** The text fields as stored: the name as printed, the description trimmed. */
+const tidied = (f: PlanFields) => ({ name: printed(f.name), description: f.description.trim() });
+
 /**
- * Trims and checks the fields against the feature master; throws `PlanError`. Nothing is patched up: a field the audience
- * does not have must be null, and a candidate plan has no features.
+ * Every refusal of the fields against the feature master, in the order of the fields below, so a form can show them all.
  */
-export function checkPlan(f: PlanFields, master: readonly Feature[]): PlanFields {
-  const name = printed(f.name);
-  if (!name) throw new PlanError('name_required');
+export function planProblems(f: PlanFields, master: readonly Feature[]): PlanError[] {
+  const { name, description } = tidied(f);
+  const problems: PlanError[] = [];
+  const add = (code: PlanErrorCode) => void problems.push(new PlanError(code));
+  if (!name) add('name_required');
   // An invoice prints a workspace plan's name (ADR-032).
-  if (f.audience === 'workspace' && !PRINTABLE.test(name)) throw new PlanError('name_unprintable');
-  const description = f.description.trim();
-  if (!description) throw new PlanError('description_required');
-  if (holdsContact(description)) throw new PlanError('description_contact');
-  const fail = (field: PlanField): never => {
-    throw new PlanError(`${field}_invalid`);
-  };
+  else if (f.audience === 'workspace' && !PRINTABLE.test(name)) add('name_unprintable');
+  if (!description) add('description_required');
+  else if (holdsContact(description)) add('description_contact');
+  const fail = (field: PlanField) => add(`${field}_invalid`);
   if (!PLAN_AUDIENCES.includes(f.audience)) fail('audience');
   const workspace = f.audience === 'workspace';
   if (!PLAN_PRICING.includes(f.pricing) || (!workspace && f.pricing !== 'list')) fail('pricing');
@@ -270,9 +280,20 @@ export function checkPlan(f: PlanFields, master: readonly Feature[]): PlanFields
       fail('endsAfter');
     if (f.onSaleFrom !== null && !isDay(f.onSaleFrom)) fail('onSaleFrom');
   }
-  if (workspace) checkFeatures(f.features, master);
-  else if (Object.keys(f.features).length > 0) throw new PlanError('feature_unknown', Object.keys(f.features)[0]);
-  return { ...f, name, description };
+  if (workspace) problems.push(...featureProblems(f.features, master));
+  else if (Object.keys(f.features).length > 0)
+    problems.push(new PlanError('feature_unknown', Object.keys(f.features)[0]));
+  return problems;
+}
+
+/**
+ * Trims and checks the fields against the feature master; throws `PlanError`, the first of `planProblems`. Nothing is
+ * patched up: a field the audience does not have must be null, and a candidate plan has no features.
+ */
+export function checkPlan(f: PlanFields, master: readonly Feature[]): PlanFields {
+  const [problem] = planProblems(f, master);
+  if (problem) throw problem;
+  return { ...f, ...tidied(f) };
 }
 
 /** A description saved before `checkPlan` refused contact details: an edit must not repeat it in the audit log. */

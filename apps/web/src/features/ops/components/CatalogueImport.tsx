@@ -10,6 +10,7 @@ import {
   type ImportRefusal,
   type ImportStep,
 } from '../domain/catalogueImport.ts';
+import type { FileGroup } from '@credalent/jobs';
 import { CatalogueDiff } from './CatalogueDiff.tsx';
 import { RefusalText } from './CatalogueFormParts.tsx';
 
@@ -22,6 +23,8 @@ import { RefusalText } from './CatalogueFormParts.tsx';
 /** Why a file was refused, in words; a refused definition gets the rule's own message, as the editor words it. */
 function Refusal({ refusal }: { refusal: ImportRefusal }) {
   const t = useTranslations('ops.catalogue');
+  const groupName = (group: FileGroup) =>
+    t(`editor.diff.groups.${group === 'competencies' ? 'platformCompetencies' : group}`);
   return (
     <div role="alert">
       <FieldError id="catalogue-import-error">
@@ -29,18 +32,24 @@ function Refusal({ refusal }: { refusal: ImportRefusal }) {
           <>
             {t('importExport.errors.refused', {
               entry: refusal.entry,
-              group: t(
-                `editor.diff.groups.${refusal.group === 'competencies' ? 'platformCompetencies' : refusal.group}`,
-              ),
+              group: groupName(refusal.group),
             })}{' '}
             {refusal.code === 'invalid' ? (
-              refusal.detail
+              t('importExport.errors.badField', { field: refusal.detail ?? 'none' })
             ) : (
               <RefusalText error={{ ok: false, error: refusal.code === 'stale' ? 'failed' : refusal.code }} />
             )}
           </>
         ) : refusal.error === 'invalid' ? (
-          t('importExport.errors.invalid', { detail: refusal.detail })
+          refusal.group === null ? (
+            t('importExport.errors.invalid', { field: refusal.field })
+          ) : (
+            t('importExport.errors.invalidEntry', {
+              group: groupName(refusal.group),
+              number: refusal.number ?? 0,
+              field: refusal.field || 'none',
+            })
+          )
         ) : (
           t(`importExport.errors.${refusal.error}`)
         )}

@@ -1,10 +1,12 @@
 // @vitest-environment jsdom
 import { intlConfig } from '@credalent/i18n';
 import { IntlProvider } from '@credalent/i18n/react';
-import { act, cleanup, renderHook } from '@testing-library/react';
+import { act, cleanup, render, renderHook, screen, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import type { ReactNode } from 'react';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { CreatePlanResult, EditPlanResult, Feature, Plan } from '../domain/plans.ts';
+import { PlanFormClient } from '@/app/(ops)/ops/billing/plans/new/PlanFormClient.tsx';
 import { usePlanFormController } from './usePlanFormController.ts';
 
 // AIV-P5-027: the create form's controller. Synthetic plans only.
@@ -328,7 +330,7 @@ describe('Scenario: Edit a draft (AIV-P5-077)', () => {
       price: '750',
       members: '3',
       liveJobs: '5',
-      extraMember: '120.5',
+      extraMember: '120.50',
       addonPrices: { 'interviews.live': '300' },
     });
     act(() => hook.result.current.onChange('reason', 'Finance asked for the 2027 list price'));
@@ -377,5 +379,91 @@ describe('Scenario: Edit a draft (AIV-P5-077)', () => {
     await act(async () => hook.result.current.onSave());
     expect(hook.result.current.step).toBe('preview');
     expect(hook.result.current.failure).toBe('changed');
+  });
+});
+
+const showPlanForm = (draft?: Plan) =>
+  render(<PlanFormClient features={master} {...(draft && { draft })} />, { wrapper });
+const preview = () => userEvent.click(screen.getByRole('button', { name: 'Preview pricing card' }));
+const invalid = () => [...document.querySelectorAll('input[aria-invalid="true"]')];
+
+const fillTeam = async () => {
+  for (const [name, value] of [
+    ['Plan name', 'Team'],
+    ['One-line description', 'For agencies.'],
+    ['Price in AED', '1450'],
+    ['Members included', '10'],
+    ['Live jobs', '5'],
+    ['Evidence checks', '200'],
+  ] as const)
+    await userEvent.type(screen.getByRole('textbox', { name }), value);
+};
+
+describe('Scenario: A refused or previewed plan takes the reader there (AIV-P2-236)', () => {
+  const scrolled = vi.fn<(this: Element, options?: unknown) => void>();
+  beforeEach(() => {
+    Element.prototype.scrollIntoView = function (options) {
+      scrolled.call(this, options);
+    };
+  });
+  it('focuses the Reason left empty, far below, and scrolls it into view', async () => {
+    showPlanForm(starter);
+    await preview();
+    const reason = screen.getByRole('textbox', { name: 'Reason' });
+    expect(document.activeElement).toBe(reason);
+    expect(scrolled.mock.contexts).toContain(reason);
+    expect(scrolled).toHaveBeenCalledWith({ block: 'center' });
+  });
+
+  it('marks every empty field of a new plan at once, and focuses the first', async () => {
+    showPlanForm();
+    await preview();
+    for (const name of ['Plan name', 'One-line description', 'Price in AED', 'Members included', 'Live jobs'])
+      expect(screen.getByRole('textbox', { name }).getAttribute('aria-invalid')).toBe('true');
+    const checks = screen.getByRole('textbox', { name: 'Evidence checks', description: /Enter a number\./ });
+    expect(invalid()).toContain(checks);
+    expect(document.activeElement).toBe(screen.getByRole('textbox', { name: 'Plan name' }));
+  });
+
+  it('goes to the field a refused save names', async () => {
+    createPlan.mockResolvedValue({ ok: false, error: 'name_required' });
+    showPlanForm();
+    await fillTeam();
+    await preview();
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }));
+    expect(document.activeElement).toBe(screen.getByRole('textbox', { name: 'Plan name' }));
+  });
+
+  it('focuses a missing add-on price, not the choice above it', async () => {
+    showPlanForm();
+    await fillTeam();
+    await userEvent.click(screen.getByRole('radio', { name: 'Add-on' }));
+    await preview();
+    expect(document.activeElement).toBe(screen.getByRole('textbox', { name: 'Add-on price in AED a month' }));
+  });
+
+  it('focuses the chosen radio of a switch a refused save names', async () => {
+    createPlan.mockResolvedValue({ ok: false, error: 'feature_missing', featureKey: 'packs.client' });
+    showPlanForm();
+    await fillTeam();
+    await preview();
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }));
+    const group = screen.getByRole('radiogroup', { name: 'Client shortlist page' });
+    expect(document.activeElement).toBe(within(group).getByRole('radio', { name: 'Off' }));
+  });
+
+  it('brings the preview into view and focuses its heading', async () => {
+    showPlanForm(starter);
+    await userEvent.type(screen.getByRole('textbox', { name: 'Reason' }), 'Finance asked for this');
+    await preview();
+    const heading = screen.getByRole('heading', { name: 'Preview: how it appears to buyers' });
+    expect(document.activeElement).toBe(heading);
+    expect(scrolled.mock.contexts).toContain(heading);
+  });
+
+  it('shows a whole price without decimals and fils with two', () => {
+    showPlanForm({ ...starter, price: { amountMinor: 49_950, currency: 'AED' } });
+    expect(screen.getByRole<HTMLInputElement>('textbox', { name: 'Price in AED' }).value).toBe('499.50');
+    expect(screen.getByRole<HTMLInputElement>('textbox', { name: 'Extra member' }).value).toBe('120.50');
   });
 });

@@ -19,6 +19,7 @@ import {
   type PlanFormView,
 } from '../domain/plans.ts';
 import { createPlan, editPlan } from '../services/plans.ts';
+import { useFocusInvalid } from './useFocusInvalid.ts';
 import { usePlanText } from './usePlanText.ts';
 
 // The form sends each value in the kind of the type it knows, so these refusals mean the master's type has changed.
@@ -44,6 +45,7 @@ export function usePlanFormController(master: Feature[], draft?: Plan): PlanForm
   const [saving, run] = usePending();
   const [failure, setFailure] = useState<PlanFormView['failure']>(null);
   const text = usePlanText();
+  const { formRef, focusInvalid } = useFocusInvalid();
   // The preview is of what was typed: changing anything closes it, so a stale card is never the one saved.
   const closePreview = () => setStep((current) => (current === 'preview' ? 'edit' : current));
   const setFeature = (key: string, change: (current: PlanFormValues) => PlanFormValues) => {
@@ -53,6 +55,7 @@ export function usePlanFormController(master: Feature[], draft?: Plan): PlanForm
   };
   return {
     text,
+    formRef,
     editing: opened ? { name: opened.name } : null,
     changes: changes?.map((change) => text.change(change, master)) ?? null,
     features: planFeaturesOf(master),
@@ -100,6 +103,7 @@ export function usePlanFormController(master: Feature[], draft?: Plan): PlanForm
           ...('errors' in checked ? checked.errors : {}),
           ...(unexplained ? { reason: 'reason_required' } : {}),
         });
+        focusInvalid();
         return;
       }
       setChanges(opened ? planChanges(opened, checked.fields) : null);
@@ -134,10 +138,12 @@ export function usePlanFormController(master: Feature[], draft?: Plan): PlanForm
             if (!TYPE_CHANGED.has(result.error) && planFeaturesOf(master).some((feature) => feature.key === key)) {
               setErrors({ features: { [key]: result.error } });
               setStep('edit');
+              focusInvalid();
             } else setFailure('master_changed'); // not a feature of this form: the master changed while it was open
           } else if (field) {
             setErrors({ [field]: result.error });
             setStep('edit');
+            focusInvalid();
           } else setFailure(result.error);
         } catch {
           // A 403, a network failure or anything unexpected: nothing was saved, and the card says so (never the message).

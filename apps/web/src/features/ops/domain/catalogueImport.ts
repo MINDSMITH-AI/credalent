@@ -23,8 +23,10 @@ export const importReasonSchema = z.string().trim().min(10).max(500);
 
 /** Why a file was not previewed or imported. `entry` names the file's own definition, never a candidate's value. */
 export type ImportRefusal =
-  /** Not a catalogue file: `detail` says where it fails, e.g. "skills[3].levels.2: expected string". */
-  | { error: 'invalid'; detail: string }
+  /** A catalogue file with a mistake: where its first one is. `number` counts the group's entries from 1. */
+  | { error: 'invalid'; group: FileGroup | null; number: number | null; field: string }
+  /** Not a catalogue file at all. */
+  | { error: 'notCatalogue' }
   | { error: 'tooLarge' | 'unreadable' | 'stale' | 'no_changes' | 'reason' | 'failed' }
   /** A definition one of the catalogue's rules refused; `code` is the rule, as the editor names it. */
   | { error: 'refused'; group: FileGroup; entry: string; code: CatalogueErrorCode | 'invalid'; detail: string | null };
