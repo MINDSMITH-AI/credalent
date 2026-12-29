@@ -2515,13 +2515,13 @@
         "reason_required": "Enter a reason of at least 10 characters.",
         "reason_has_contact": "Leave out emails and phone numbers.",
         "changed": "Someone changed this since you opened it. Reload the page.",
-        "rate_changed": "The VAT rate changed, so the total is new. Check it and send again.",
+        "rate_changed": "The VAT changed. Check the invoice and send it again.",
         "vat_missing": "This customer’s country has no VAT rule today. Add it in Countries and VAT first.",
         "other": "That did not go through. Try again.",
         "undo_open": "This can still be undone. Undo the send, or wait 30 seconds.",
         "name_unprintable": "The plan or an add-on on this invoice was named with a character the PDF cannot print, such as an Arabic letter, so it cannot be sent. Ask an engineer to correct the name.",
         "country_unknown": "That country is not in Countries and VAT, or was retired. Add it there first.",
-        "reverse_charge_wording": "A reverse charge invoice cannot be sent yet: the tax adviser has not given its wording. It stays a draft."
+        "reverse_charge_wording": "A reverse charge invoice cannot be sent yet: the tax adviser has not given its wording. It stays a draft. If the customer’s country has changed, press Send to work out the VAT again."
       },
       "settings": {
         "title": "Finance settings",
@@ -5017,7 +5017,7 @@
         "after": "After saving",
         "retired": "Retired, from today",
         "you": "You",
-        "held": "Invoices to {country} stay drafts until the reverse charge wording is ready.",
+        "held": "Reverse charge invoices to {country} stay drafts until their wording is ready.",
         "version": "Version",
         "savedBy": "Saved by",
         "status": "Status",

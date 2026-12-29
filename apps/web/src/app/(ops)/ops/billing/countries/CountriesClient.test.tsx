@@ -171,7 +171,7 @@ it('adds a country only after its preview, and says from when it applies', async
     'Scheduled',
     'Invoices dated from 1 February 2027 for customers in Singapore use it.',
     'Reverse charge wording goes here. The tax adviser has not answered yet.',
-    'Invoices to Singapore stay drafts until the reverse charge wording is ready.',
+    'Reverse charge invoices to Singapore stay drafts until their wording is ready.',
   ])
     expect(screen.getByText(words)).toBeTruthy();
   expect(call).not.toHaveBeenCalled();

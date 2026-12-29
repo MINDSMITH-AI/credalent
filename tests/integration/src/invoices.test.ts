@@ -729,16 +729,16 @@ const inCountry = (workspaceId: string, countryKey: string, trn: string | null =
     reason: 'From the signed order',
     details: { ...DETAILS, countryKey, trn },
   });
-const addReverseCharge = async (countryKey: string, label: string) =>
+const addCountry = async (countryKey: string, label: string, rateBp: number | null = null) =>
   vatMaster().addCountry({
     operatorId: PIA,
-    reason: 'Synthetic reverse charge country',
+    reason: 'Synthetic country',
     expectedVersion: (await vatMaster().list()).version,
     rule: {
       countryKey,
       label,
-      treatment: 'reverse_charge',
-      rateBp: null,
+      treatment: rateBp === null ? 'reverse_charge' : 'standard',
+      rateBp,
       currency: 'AED',
       effectiveFrom: now.toISOString().slice(0, 10),
     },
@@ -747,7 +747,7 @@ const addReverseCharge = async (countryKey: string, label: string) =>
 describe('A customer outside the UAE (AIV-P5-074)', () => {
   // SAFETY: mutation check: the reverse_charge_wording refusal removed from `send` -> this test failed (it was sent)
   it('is drafted with no VAT, and never sent while what a reverse-charge invoice must say is a placeholder', async () => {
-    await addReverseCharge('sg', 'Singapore');
+    await addCountry('sg', 'Singapore');
     const workspaceId = await customer();
     await inCountry(workspaceId, 'sg', '201912345K');
     const id = await draft(workspaceId);
@@ -792,6 +792,22 @@ describe('A customer outside the UAE (AIV-P5-074)', () => {
     expect(await get(workspaceId, id)).toMatchObject({ status: 'sent', vatRateBp: 500, vatMinor: 5000 });
   });
 
+  // SAFETY: mutation check: the treatment removed from `send`'s "VAT moved" check -> this test failed (it was sent)
+  it('moved to a country at 0%, it is shown again before it is sent: the total is the same, the words are not', async () => {
+    await addCountry('kw', 'Kuwait', 0);
+    const workspaceId = await customer();
+    await inCountry(workspaceId, 'sg');
+    const id = await draft(workspaceId);
+    await inCountry(workspaceId, 'kw');
+    expect(await send(workspaceId, id)).toBe('rate_changed');
+    expect(await get(workspaceId, id)).toMatchObject({
+      status: 'draft',
+      vatTreatment: 'standard',
+      totalMinor: 100_000,
+    });
+    expect(emails).toEqual([]);
+  });
+
   // SAFETY: mutation check: `await store.country()` replaced with 'ae' in `priced` -> this test failed (5% VAT)
   it('its new subscription has its own country’s VAT, in the preview and as stored', async () => {
     const workspaceId = key();
@@ -815,13 +831,13 @@ describe('A customer outside the UAE (AIV-P5-074)', () => {
   it('a month that began before its country was added is still drafted', async () => {
     const workspaceId = await customer({ startsOn: '2026-12-01' });
     now = new Date('2026-12-15T09:00:00.000Z');
-    await addReverseCharge('nz', 'New Zealand');
+    await addCountry('nz', 'New Zealand');
     await inCountry(workspaceId, 'nz');
     expect(await run(workspaceId)).toEqual({ drafted: 1, failed: 0 });
   });
 
   it('is billed only in a country the master has, and one retired since keeps its contact up to date', async () => {
-    await addReverseCharge('my', 'Malaysia');
+    await addCountry('my', 'Malaysia');
     const [here, late] = [await customer(), await customer()];
     expect(await code(inCountry(here, 'fr'))).toBe('country_unknown');
     await inCountry(here, 'my');

@@ -154,7 +154,7 @@ describe('a draft', () => {
     render(page(draft(), { first: 'send', emailsOn: false }));
     expect(screen.getByText(/Email is off here/)).toBeTruthy();
     await user.click(inDialog().getByRole('button', { name: 'Send' }));
-    expect((await screen.findByRole('alert')).textContent).toContain('The VAT rate changed');
+    expect((await screen.findByRole('alert')).textContent).toContain('The VAT changed');
   });
 });
 

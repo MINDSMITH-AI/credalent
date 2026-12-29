@@ -477,9 +477,9 @@ export function invoiceUseCases({ inWorkspace, render, queueEmail, cancelEmail, 
         const issuedOn = today();
         const vat = vatOn(await store.subscriptions.vatRules(), buyer.countryKey, issuedOn);
         const rateBp = vat.rateBp ?? 0;
-        // The rate moved since the draft: the total is not the one that was confirmed.
+        // The VAT moved since the draft: this is not the invoice that was confirmed. A rate of 0% has a reverse charge's total.
         const totals = totalsOf(stored.lines, rateBp);
-        if (totals.totalMinor !== stored.totalMinor) {
+        if (totals.totalMinor !== stored.totalMinor || vat.treatment !== stored.vatTreatment) {
           await store.update(stored.id, { vat: { versionId: vat.versionId, rateBp }, totals }, now());
           await record(store, input.operatorId, 'invoice.saved', stored.id, {
             before: valuesOf(stored, input.workspaceId),
