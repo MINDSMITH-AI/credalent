@@ -257,6 +257,7 @@ const detailsColumn = (
 // Widths add to 61.5rem (984px), the console's content at a 1280px window; wider, the fixed table shares out the rest.
 // With no live run its column is left out and said once above the table, and the task's name takes the room.
 // A column holding a failed gate is wider, for "92% of 100% min", and the table then scrolls inside its box.
+// Cells are padded 4 px, the lower of the two nearest steps: 8 px would not leave the figures room.
 const FIXED =
   '[&_table]:table-fixed [&_th]:overflow-hidden [&_th]:px-1 [&_td:not([colspan])]:overflow-hidden ' +
   '[&_td:not([colspan])]:px-1 [&_th:first-child]:px-1 [&_td:not([colspan]):first-child]:px-1 ' +
