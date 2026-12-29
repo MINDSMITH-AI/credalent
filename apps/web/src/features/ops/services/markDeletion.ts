@@ -36,7 +36,8 @@ export async function closeDeletion(input: CloseDeletionRequest): Promise<void> 
 export async function approveDeletion(requestId: string): Promise<ErasureStart> {
   await platformOperator('privacy.handle');
   const result = await approveDeletionRequest(z.uuid().parse(requestId));
-  revalidatePath('/ops/privacy');
+  // Not for `gone`: the new row would drop the card that says so; it refreshes when it is closed.
+  if (result !== 'gone') revalidatePath('/ops/privacy');
   return result;
 }
 
@@ -44,6 +45,7 @@ export async function approveDeletion(requestId: string): Promise<ErasureStart> 
 export async function rerunDeletion(requestId: string): Promise<ErasureStart> {
   await platformOperator('privacy.handle');
   const result = await rerunErasure(z.uuid().parse(requestId));
-  revalidatePath('/ops/privacy');
+  // Not for `gone`: the new row would drop the card that says so; it refreshes when it is closed.
+  if (result !== 'gone') revalidatePath('/ops/privacy');
   return result;
 }

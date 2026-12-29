@@ -367,6 +367,32 @@ describe('Feature: Approve, close and run again (AIV-P5-086, AIV-P5-085)', () =>
     expect(await actions('platform_entry', requestId)).toEqual([]);
   });
 
+  it('Scenario: Partly failed: one of two workspaces fails, and approving again adds only that one', async () => {
+    const { requestId } = await asked('Sara Al Qahtani');
+    const there = crypto.randomUUID();
+    await withWorkspace(app, other, (tx) => recordDeletionRequest(tx, other, there, audit(), NOW));
+    const second = { ...op((await requestOf(there)).requestId), workspaceId: other };
+    const failing = createDeletionQueue(app, {
+      recordPlatform: audit().recordPlatform,
+      record: async () => Promise.reject(new Error('audit down')),
+    });
+    expect(await queue.approveDeletionRequest(op(requestId))).toBe('approved');
+    await expect(failing.approveDeletionRequest(second)).rejects.toThrow('audit down');
+    const statuses = async () => [
+      (await listed(requestId))?.status,
+      (await queue.listDeletionRequests(other)).find((r) => r.requestId === second.requestId)?.status,
+    ];
+    expect(await statuses()).toEqual(['in_progress', 'open']);
+    expect(await queue.approveDeletionRequest(op(requestId))).toBe('already');
+    expect(await queue.approveDeletionRequest(second)).toBe('approved');
+    expect(await statuses()).toEqual(['in_progress', 'in_progress']);
+    for (const id of [requestId, second.requestId]) {
+      expect(await events(id)).toHaveLength(1);
+      expect(await actions('platform_entry', id)).toHaveLength(1);
+      expect(await actions('entry', id)).toHaveLength(1);
+    }
+  });
+
   // SAFETY: mutation check: gave auditMark's platform entry the reason as note -> this test failed
   // SAFETY: mutation check: removed the closed answer in approveDeletionRequest -> this test failed (a second platform entry)
   it.each([

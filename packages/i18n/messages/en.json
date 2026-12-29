@@ -6860,7 +6860,7 @@
           "decisions": "Their place in decision packs, and the decisions and hires recorded for them.",
           "person": "Their name, contact details, team notes, and the messages and reasons that name them."
         },
-        "kept": "Kept: who did what and when in the audit log, by id only, with no name and no reason.",
+        "kept": "Kept: who did what and when in the audit log, by id only, with no name and no reason. Also their own Credalent account, portfolio and Plus subscription, if they have one: only they can delete it.",
         "notYet": "Not deleted yet: assistant conversations and imported sheet rows that mention them, and stored copies of evidence request and interview emails.",
         "final": "This cannot be undone.",
         "confirm": "Delete across {total, plural, one {# workspace} other {# workspaces}}",
@@ -6882,7 +6882,7 @@
         "open": "Close request",
         "openLabel": "Close request: {request}",
         "title": "Close {request}",
-        "body": "Closing erases nothing. Use it when the data was deleted by hand, or the candidate took the request back.",
+        "body": "Closing erases nothing. Use it when the data was deleted by hand, or the candidate took the request back. If they took it back, the workspace can email them and consider them for jobs again.",
         "as": "How it ended (required)",
         "confirm": "Close request",
         "pending": "Closing…"

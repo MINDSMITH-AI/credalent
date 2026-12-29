@@ -14,12 +14,14 @@ export function useErasureController(
     open,
     onOpenChange: (next) => {
       setOpen(next);
+      // The row has changed under the card: show it once the message is read.
+      if (problem === 'gone') router.refresh();
       setProblem(null);
     },
     problem,
     onConfirm: async () => {
       const result = await start(requestId);
-      router.refresh();
+      if (result !== 'gone') router.refresh();
       if (result !== 'started') {
         setProblem(result);
         return false;

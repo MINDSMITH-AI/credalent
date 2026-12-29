@@ -233,7 +233,8 @@ export const readPersonAsSystem = async (tx: Tx, workspaceId: string, personId: 
 
 /**
  * Whether a person may still be emailed, as the system reads it for a scheduled email's send-time check (AIV-P2-075):
- * still on file, and no request to delete their data they have not withdrawn (AIV-P2-090, AIV-P5-086). Not authorised itself.
+ * still on file, and no request to delete their data they have not withdrawn (AIV-P2-090, AIV-P5-086). Not
+ * authorised itself.
  */
 export async function contactableAsSystem(tx: Tx, workspaceId: string, personId: string): Promise<boolean> {
   const [onFile] = await tx
@@ -347,7 +348,8 @@ export const workspaceNamesAsSystem = async (tx: Tx, workspaceId: string) =>
 /**
  * The candidate's own request to delete their data, through the signed link in an email (AIV-P2-090), in a transaction
  * scoped to the link's workspace (`withWorkspace`): one per candidate, audited as `candidate.deletion_requested` by the
- * candidate, last. `already` records nothing more; a closed request (AIV-P5-086) is replaced by the new one. The caller has verified the link's signature.
+ * candidate, last. `already` records nothing more; a closed request (AIV-P5-086) is replaced by the new
+ * one. The caller has verified the link's signature.
  */
 export async function recordDeletionRequest(
   tx: Tx,

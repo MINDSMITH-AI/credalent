@@ -118,6 +118,10 @@ describe('Feature: Approve a candidate’s deletion request (AIV-P5-086)', () =>
     expect((await screen.findByRole('alert')).textContent).toContain('That did not go through.');
     await press('Delete across 1 workspace');
     expect((await screen.findByRole('alert')).textContent).toContain('has changed since you opened it');
+    // The refreshed row has no such card, so it waits until the message is read.
+    expect(refresh).not.toHaveBeenCalled();
+    await press('Cancel');
+    expect(refresh).toHaveBeenCalledOnce();
   });
 });
 
