@@ -229,6 +229,7 @@ import type { InvitationResult, TeamRow } from '@/features/ops/domain/team.ts';
 import type { InvitedPerson, InviteInput } from '@/features/ops/domain/teamInvite.ts';
 import { personMay, type TeamPersonFacts } from '@/features/ops/domain/teamPerson.ts';
 import { statusChangeAction } from '@/features/ops/domain/workspaces.ts';
+import { correctionBell } from './correctionBell';
 import { getIdentity, getSessionUserId, sessionProof } from './auth';
 import { withWorkspace } from '@credalent/db/with-workspace';
 import { clock } from './clock';
@@ -1065,7 +1066,7 @@ const allWorkspaces = async () =>
 let deletions: DeletionQueue | undefined;
 // The deletion request queue (AIV-P1-404): only this file builds it (the architecture rule lets no other candidates
 // import into the console).
-const deletionQueue = () => (deletions ??= createDeletionQueue(getDb(), getAudit()));
+const deletionQueue = () => (deletions ??= createDeletionQueue(getDb(), getAudit(), undefined, correctionBell));
 
 /** Every workspace's deletion requests, each read in its own withWorkspace(<it>): ids and times only. */
 async function readDeletionItems(workspaces?: readonly { id: string; name: string }[]) {
@@ -1090,10 +1091,19 @@ export async function deletionRequestQueue(): Promise<PrivacyRow[]> {
       operators.map(async (id) => [id, (await getIdentity().getUser(id))?.displayName?.trim() || null] as const),
     ),
   );
-  // AIV-P5-061: export and correct requests in the same queue, oldest first.
+  // AIV-P5-061: export and correct requests in the same queue, oldest first. The workspaces still to answer are named,
+  // as a deletion's is (ADR-012): the operator chases them, and reads nothing inside.
+  const waiting = data.some((d) => d.waitingWorkspaceIds.length);
+  const workspaces = new Map((waiting ? await allWorkspaces() : []).map((w) => [w.id, w.name]));
   return [
     ...rows.map((r) => ({ ...r, handledByName: r.handledBy && (names.get(r.handledBy) ?? r.handledBy) })),
-    ...dataRows(data, new Date()),
+    ...dataRows(
+      data.map(({ waitingWorkspaceIds, ...d }) => ({
+        ...d,
+        waitingNames: waitingWorkspaceIds.map((id) => workspaces.get(id) ?? id),
+      })),
+      new Date(),
+    ),
   ].toSorted((a, b) => a.requestedAt.getTime() - b.requestedAt.getTime());
 }
 
@@ -1101,6 +1111,12 @@ export async function deletionRequestQueue(): Promise<PrivacyRow[]> {
 export async function sendPrivacyRequest(requestId: string): Promise<'sent' | 'gone'> {
   const { userId } = await platformOperator('privacy.handle');
   return deletionQueue().sendPrivacyRequest({ operatorId: userId, requestId });
+}
+
+/** "Close request" on a correction no workspace will finish (AIV-P5-061): the candidate is told nothing. */
+export async function closePrivacyRequest(input: { requestId: string; reason: string }): Promise<'closed' | 'gone'> {
+  const { userId } = await platformOperator('privacy.handle');
+  return deletionQueue().closePrivacyRequest({ operatorId: userId, ...input });
 }
 
 /** "Prepare export" on a verified export request (AIV-P5-061): "Preparing"; the file is AIV-P5-071 (#1391). */

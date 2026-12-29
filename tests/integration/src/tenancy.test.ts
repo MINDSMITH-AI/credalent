@@ -256,7 +256,7 @@ const ACCOUNT_TABLES: Record<string, string> = {
   'candidate_accounts.workspace_link': 'account_id',
   'candidate_accounts.link_code': 'account_id',
   // A correction's description until its identity check (AIV-P5-061).
-  'candidate_accounts.data_request': 'account_id',
+  'candidates.pending_correction': 'account_id',
   // Keyed on an id derived from a guest's email, set as the account only to claim that guest's rows (AIV-P3-009).
   'candidate_accounts.guest_application': 'guest_key',
   'candidate_accounts.outbox': 'candidate_account_id',

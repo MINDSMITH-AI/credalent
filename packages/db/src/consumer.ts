@@ -119,7 +119,8 @@ export type ErasureParticipant = {
   name: string;
   after?: readonly string[];
   prepare?(read: Steps['read'], workspaceId: string, personId: string): Promise<void>;
-  erase(tx: Tx, workspaceId: string, personId: string): Promise<Record<string, number>>;
+  /** `completed` collects the ids of other requests this erasure ended, which the job audits (AIV-P5-061). */
+  erase(tx: Tx, workspaceId: string, personId: string, completed?: string[]): Promise<Record<string, number>>;
 };
 
 /** What a rescheduled copy carries beside its envelope, so an older worker reading it sees only the envelope. */

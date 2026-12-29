@@ -6,12 +6,13 @@
 // - The "From" email: every row reads "Candidate · …" and three characters of the account id, or for a deletion of the
 //   request id (ADR-012 point 7).
 // - "Open" under the table: an export or correct request opens its preview from the row's icon, as a deletion does.
-// - "Preparing", "Lapsed" (not confirmed within 14 days) and the completed list are not on the artboard.
+// - "Preparing", "Not confirmed in time" (14 days) and the "Finished" list are not on the artboard.
 // - The preview (AIV-P5-086) opens on the shared preview-confirm card from the row's icon, not from "Open" under the
 //   table, and lists what the erasure really does. Not promised, because it does not do it: the public portfolio and the
 //   Plus subscription (the candidate's own account, which only "Delete my account and data" ends), a phrase in place of
 //   the scores (they are deleted), receipts (Stripe's), telling each workspace, and a confirmation to the candidate.
-// - "Close request", "Change status" and "Run again" (AIV-P5-085) are not on the artboard.
+// - "Close request" (also for a correction, AIV-P5-061), "Change status" and "Run again" (AIV-P5-085) are not on the
+//   artboard.
 // - "Data held by" names the workspace of a one-workspace deletion; one in several reads "1 of 2 workspaces", and an
 //   export or correct request its count.
 // - The request id, the date asked, the due date and who set the status are behind the row's arrow (one-line rows).
@@ -60,6 +61,7 @@ function Details({ row }: { row: PrivacyRow }) {
       <p>{t('asked', { date: format.dateTime(row.requestedAt, 'fullDate') })}</p>
       <p>{t('due', { date: format.dateTime(row.dueAt, 'fullDate') })}</p>
       {!row.kind && row.handledByName && <p>{t('setBy', { name: row.handledByName })}</p>}
+      {row.kind && row.waitingNames.length > 0 && <p>{t('waitingOn', { names: row.waitingNames.join(', ') })}</p>}
     </div>
   );
 }
@@ -225,8 +227,9 @@ export function PrivacyQueue({
     header: t('columns.action'),
     actions: true,
     cell: (row) =>
-      (row.kind ? row.status === 'verified' : row.changeable || row.approvable || row.stuck) &&
-      renderAction(row, t('from', { ending: ending(row) })),
+      (row.kind
+        ? row.status === 'verified' || row.status === 'with_workspace'
+        : row.changeable || row.approvable || row.stuck) && renderAction(row, t('from', { ending: ending(row) })),
   };
   // Newest first: what was just completed is on the first page.
   const completed = rows

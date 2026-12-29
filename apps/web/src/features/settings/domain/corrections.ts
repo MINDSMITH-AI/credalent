@@ -7,8 +7,8 @@ export const correctionDoneInput = z.strictObject({ requestId: z.uuid(), note: z
 /** One request sent to this workspace, as the page draws it. */
 export type CorrectionRow = {
   requestId: string;
-  candidateId: string;
-  candidateName: string | null;
+  /** Each record the candidate has in this workspace. */
+  records: { candidateId: string; name: string | null }[];
   description: string;
   requestedAt: Date;
   dueAt: Date;

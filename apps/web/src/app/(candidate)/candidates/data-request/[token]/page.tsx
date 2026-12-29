@@ -21,7 +21,13 @@ export async function generateMetadata(): Promise<Metadata> {
 export default async function IdentityCheckPage({ params }: PageProps<'/candidates/data-request/[token]'>) {
   candidateSite();
   const token = identityToken.safeParse((await params).token);
-  const link =
-    token.success && (await identityLinkAllowed()) ? await readIdentityLink(token.data) : { state: 'invalid' as const };
-  return <ConfirmIdentityView token={token.data ?? ''} opened={link.state} kind={link.kind ?? 'export'} />;
+  // Too many visits says so: the link may well be good, and the button tries it again.
+  const link = !token.success
+    ? { state: 'invalid' as const }
+    : (await identityLinkAllowed())
+      ? await readIdentityLink(token.data)
+      : { state: 'limited' as const };
+  return (
+    <ConfirmIdentityView token={token.data ?? ''} opened={link.state} kind={'kind' in link ? link.kind : undefined} />
+  );
 }

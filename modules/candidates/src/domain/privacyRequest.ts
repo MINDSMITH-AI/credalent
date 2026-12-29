@@ -4,8 +4,19 @@ import { createHash } from 'node:crypto';
 export const PRIVACY_KINDS = ['export', 'correct'] as const;
 export type PrivacyKind = (typeof PRIVACY_KINDS)[number];
 
-/** `waiting` for the identity check; `lapsed` once it was not confirmed in time and a new one replaced it. */
-export const PRIVACY_STATUSES = ['waiting', 'verified', 'with_workspace', 'preparing', 'done', 'lapsed'] as const;
+/**
+ * `waiting` for the identity check; `lapsed` when it was not confirmed in time; `closed` when an operator closed a
+ * correction that no workspace will finish.
+ */
+export const PRIVACY_STATUSES = [
+  'waiting',
+  'verified',
+  'with_workspace',
+  'preparing',
+  'done',
+  'lapsed',
+  'closed',
+] as const;
 export type PrivacyStatus = (typeof PRIVACY_STATUSES)[number];
 
 /** Due this many days after it was asked, as a deletion request is. */
@@ -15,7 +26,8 @@ export const PRIVACY_LAPSE_DAYS = 14;
 const DAY = 24 * 60 * 60_000;
 
 export const privacyDue = (requestedAt: Date) => new Date(requestedAt.getTime() + PRIVACY_DUE_DAYS * DAY);
-export const privacyLapses = (requestedAt: Date) => new Date(requestedAt.getTime() + PRIVACY_LAPSE_DAYS * DAY);
+/** From when the link was emailed: a new link lasts as long as its email says. The due date stays from the request. */
+export const privacyLapses = (sentAt: Date) => new Date(sentAt.getTime() + PRIVACY_LAPSE_DAYS * DAY);
 
 /** The only form of a link's token that is stored. The token is 32 random bytes, so it needs no salt. */
 export const privacyTokenHash = (token: string) => createHash('sha256').update(token).digest('hex');

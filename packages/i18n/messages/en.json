@@ -4861,7 +4861,8 @@
           "identity_verified": "Identity verified",
           "sent_to_workspace": "Sent to the workspaces",
           "export_preparing": "Export being prepared",
-          "completed": "Privacy request done"
+          "completed": "Privacy request done",
+          "closed": "Privacy request closed"
         }
       },
       "accountEnding": "Account ending {ending}",
@@ -7083,7 +7084,7 @@
         "due": "Due",
         "action": "Actions",
         "age": "Age",
-        "completed": "Completed on",
+        "completed": "Finished on",
         "details": "Details",
         "request": "Request"
       },
@@ -7099,7 +7100,7 @@
         "verified": "Identity verified",
         "with_workspace": "With the workspace",
         "preparing": "Preparing",
-        "lapsed": "Lapsed"
+        "lapsed": "Not confirmed in time"
       },
       "setBy": "Set by {name}",
       "dueIn": "{days, plural, =0 {Due today} one {Due in # day} other {Due in # days}}",
@@ -7123,7 +7124,7 @@
       "age": "{days, plural, one {# day} other {# days}}",
       "progress": "{done} of {total, plural, one {# workspace} other {# workspaces}}",
       "dueSoon": "Due soon",
-      "completed": "Completed",
+      "completed": "Finished",
       "noneWaiting": "No requests are waiting.",
       "pages": {
         "label": "Pages of {list}",
@@ -7205,6 +7206,10 @@
         "body": "{total, plural, one {Start this candidate’s data export from the # workspace that holds it.} other {Start this candidate’s data export from the # workspaces that hold it.}} The export file is not built yet: nothing is sent to the candidate, and the request stays at “Preparing”.",
         "confirm": "Prepare export",
         "pending": "Preparing…"
+      },
+      "waitingOn": "Waiting on: {names}",
+      "closeCorrection": {
+        "body": "Use this when a workspace cannot finish it, for example because it is suspended. The request is removed from every workspace still waiting and reads “Closed”. The candidate is not told."
       }
     },
     "events": {
@@ -7546,7 +7551,8 @@
         "close": "Close",
         "failed": "That did not go through. Try again.",
         "gone": "This request has changed since you opened it. Close this and check again."
-      }
+      },
+      "recordOf": "Open record {number} of {total}, {name}"
     }
   },
   "integrations": {
@@ -8743,7 +8749,8 @@
         "operator_message": "A message from Credalent",
         "problem_fixed": "A problem you follow was fixed",
         "support_access": "Credalent support asks to look at your workspace",
-        "owner_hand_over": "The owner asks you to become the owner of the workspace"
+        "owner_hand_over": "The owner asks you to become the owner of the workspace",
+        "data_correction": "A candidate’s correction request is waiting"
       }
     },
     "operatorInvitation": {
@@ -9607,7 +9614,8 @@
           "export_requested": "Asked for an export",
           "correct_requested": "Asked for a correction",
           "identity_verified": "Confirmed an identity",
-          "export_preparing": "Set an export to be prepared"
+          "export_preparing": "Set an export to be prepared",
+          "closed": "Closed a privacy request"
         }
       },
       "inGroups": "{count, plural, one {Group} other {Groups}}: {names}",
@@ -15295,6 +15303,11 @@
         "title": "The owner asks you to become the owner",
         "line": "Nothing changes until you answer. You can say yes or no.",
         "action": "Answer"
+      },
+      "data_correction": {
+        "title": "A candidate asks you to correct their data",
+        "line": "There is a legal deadline. Correct the record, then mark it done.",
+        "action": "Open request"
       }
     },
     "choices": {

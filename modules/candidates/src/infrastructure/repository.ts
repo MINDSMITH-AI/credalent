@@ -7,15 +7,8 @@ import type { CandidateStore } from '../application/people.ts';
 import { UNNAMED_APPLICANT, type IdentifierType, type Person } from '../domain/person.ts';
 import type { Note } from '../domain/note.ts';
 import type { DeletionConfirmation } from '../domain/deletionCode.ts';
-import {
-  correctionTask,
-  deletionConfirmation,
-  deletionRequest,
-  merge,
-  note,
-  person,
-  personIdentifier,
-} from './schema.ts';
+import { deletionConfirmation, deletionRequest, merge, note, person, personIdentifier } from './schema.ts';
+import { forgetWorkspaceCorrections } from './privacyRequests.ts';
 
 /** A deletion request that still stands for its person: one they took back (AIV-P5-086) holds nothing up. */
 export const notWithdrawn = sql`${deletionRequest.closedAs} is distinct from 'withdrawn'`;
@@ -146,6 +139,14 @@ export function candidateStore(tx: Tx): CandidateStore & MergeStore {
         .from(person)
         .where(and(eq(person.workspaceId, workspaceId), anyOf(person.id, personIds)));
     },
+    async holdPerson(workspaceId, personId) {
+      const rows = await tx
+        .select({ id: person.id })
+        .from(person)
+        .where(and(eq(person.workspaceId, workspaceId), eq(person.id, personId)))
+        .for('share');
+      return rows.length > 0;
+    },
     async getPerson(workspaceId, personId) {
       const [row] = await tx
         .select(personColumns)
@@ -180,7 +181,7 @@ export function candidateStore(tx: Tx): CandidateStore & MergeStore {
       await tx.delete(personIdentifier).where(eq(personIdentifier.workspaceId, workspaceId));
       await tx.delete(person).where(eq(person.workspaceId, workspaceId));
       await tx.delete(deletionRequest).where(eq(deletionRequest.workspaceId, workspaceId));
-      await tx.delete(correctionTask).where(eq(correctionTask.workspaceId, workspaceId));
+      await forgetWorkspaceCorrections(tx, workspaceId);
       await tx.delete(deletionConfirmation).where(eq(deletionConfirmation.workspaceId, workspaceId));
       return true;
     },

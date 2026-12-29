@@ -1,5 +1,6 @@
 // The privacy request queue's rules and rows: deletion (AIV-P1-404), export and correct (AIV-P5-061). Pure: no React, no
 // I/O (ADR-003).
+import { auditReasonSchema } from '@credalent/audit';
 import { z } from 'zod';
 
 /** A request is due 30 days after it was asked: the workspace contract's SLA. */
@@ -16,7 +17,7 @@ export const CLOSED_AS = ['deleted_by_hand', 'withdrawn'] as const;
 export type ClosedAs = (typeof CLOSED_AS)[number];
 
 /** An export or correct request's status (AIV-P5-061); `waiting` for the candidate to confirm it by email. */
-export type DataStatus = 'waiting' | 'verified' | 'with_workspace' | 'preparing' | 'done' | 'lapsed';
+export type DataStatus = 'waiting' | 'verified' | 'with_workspace' | 'preparing' | 'done' | 'lapsed' | 'closed';
 
 /** Nothing is left to do: erased, closed without an erasure, or never confirmed. */
 export const isFinished = ({ status }: { status: DeletionStatus | DataStatus }) =>
@@ -100,6 +101,8 @@ export type DataRequestItem = {
   requestedAt: Date;
   dueAt: Date;
   workspaces: number;
+  /** The names of the workspaces that have still to mark a correction done. */
+  waitingNames: string[];
   completedAt: Date | null;
 };
 
@@ -177,6 +180,15 @@ export const markDeletionSchema = z.object({
   reason: z.string().trim().min(1).max(500),
 });
 export type MarkDeletionRequest = z.input<typeof markDeletionSchema>;
+
+export const closeCorrectionSchema = z.strictObject({ requestId: z.uuid(), reason: auditReasonSchema });
+export type CloseCorrectionRequest = z.input<typeof closeCorrectionSchema>;
+
+/** "Close request" on a correction (AIV-P5-061), as its card draws it. */
+export type CloseCorrectionView = DataRequestStartView & {
+  reason: string;
+  onReasonChange: (reason: string) => void;
+};
 
 export const closeDeletionSchema = markDeletionSchema.omit({ status: true }).extend({ as: z.enum(CLOSED_AS) });
 export type CloseDeletionRequest = z.input<typeof closeDeletionSchema>;

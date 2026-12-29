@@ -1,5 +1,5 @@
 import { inboxTable, outboxTable } from '@credalent/db/outbox';
-import { jobScopePolicy, tenantPolicy } from '@credalent/db/tenant-policy';
+import { jobScopePolicy, candidateAccountPolicy, tenantPolicy } from '@credalent/db/tenant-policy';
 import { sql } from 'drizzle-orm';
 import {
   boolean,
@@ -287,7 +287,7 @@ export const inbox = inboxTable(candidates);
 // AIV-P5-061: one "Export my data" or "Correct my data" request, across every workspace that holds the candidate. A
 // platform table with no workspace and no row-level security, as support's request index is: the console lists it, and it
 // holds opaque ids, enums and times only. Nothing anyone typed: a correction's description is in the account's own
-// `candidate_accounts.data_request` until the identity check, then in each workspace's `correction_task`.
+// `pending_correction` until the identity check, then in each workspace's `correction_task`.
 export const privacyRequest = candidates.table(
   'privacy_request',
   {
@@ -311,11 +311,11 @@ export const privacyRequest = candidates.table(
     // One open request of a kind per account.
     uniqueIndex('privacy_request_open_key')
       .on(t.accountId, t.kind)
-      .where(sql`${t.status} not in ('done', 'lapsed')`),
+      .where(sql`${t.status} not in ('done', 'lapsed', 'closed')`),
     check('privacy_request_kind_check', sql`${t.kind} in ('export', 'correct')`),
     check(
       'privacy_request_status_check',
-      sql`${t.status} in ('waiting', 'verified', 'with_workspace', 'preparing', 'done', 'lapsed')`,
+      sql`${t.status} in ('waiting', 'verified', 'with_workspace', 'preparing', 'done', 'lapsed', 'closed')`,
     ),
   ],
 );
@@ -339,6 +339,24 @@ export const correctionTask = candidates
     (t) => [
       primaryKey({ name: 'correction_task_pkey', columns: [t.workspaceId, t.requestId] }),
       tenantPolicy('correction_task_tenant_isolation', t.workspaceId),
+    ],
+  )
+  .enableRLS();
+
+// A correction's text between the request and its identity check (AIV-P5-061), when no workspace has it yet: the
+// account's own row, under its policy. Removed at the check, when the link lapses, and with the account.
+export const pendingCorrection = candidates
+  .table(
+    'pending_correction',
+    {
+      // The privacy request's id.
+      id: uuid().primaryKey(),
+      accountId: uuid('account_id').notNull(),
+      description: text().notNull(),
+    },
+    (t) => [
+      index('pending_correction_account_idx').on(t.accountId),
+      candidateAccountPolicy('pending_correction_owner_isolation', t.accountId),
     ],
   )
   .enableRLS();

@@ -9,7 +9,7 @@ import type { PrivacyRow } from '@/features/ops/components/PrivacyQueue.tsx';
 import { PrivacyClient } from './PrivacyClient.tsx';
 
 // AIV-P5-086, AIV-P5-085: the actions of a deletion request, from the row to the server action. Synthetic ids only.
-const data = vi.hoisted(() => ({ sendCorrection: vi.fn(), prepareExport: vi.fn() }));
+const data = vi.hoisted(() => ({ sendCorrection: vi.fn(), prepareExport: vi.fn(), closeCorrection: vi.fn() }));
 vi.mock('@/features/ops/services/dataRequest.ts', () => data);
 const actions = vi.hoisted(() => ({
   approveDeletion: vi.fn(),
@@ -144,7 +144,7 @@ describe('Scenario: Close a request without erasing (AIV-P5-086)', () => {
     ]);
   });
 
-  it('a closed request reads "Closed" with how it ended, under Completed, and offers nothing', () => {
+  it('a closed request reads "Closed" with how it ended, under Finished, and offers nothing', () => {
     page({
       status: 'closed',
       closedAs: 'deleted_by_hand',
@@ -152,7 +152,7 @@ describe('Scenario: Close a request without erasing (AIV-P5-086)', () => {
       changeable: false,
       approvable: false,
     });
-    const completed = within(screen.getByRole('region', { name: 'Completed' }));
+    const completed = within(screen.getByRole('region', { name: 'Finished' }));
     expect(completed.getByText('Closed · Deleted by hand').querySelector('svg')).toBeTruthy();
     expect(completed.queryByText('Done')).toBeNull();
     expect(
@@ -197,6 +197,7 @@ describe('Feature: Export and correct requests in the queue (AIV-P5-061)', () =>
     requestedAt: new Date('2026-11-05T09:00:00Z'),
     dueAt: new Date('2026-12-05T09:00:00Z'),
     total: 1,
+    waitingNames: [],
     ageDays: 3,
     daysLeft: 27,
     overdue: false,
@@ -226,6 +227,33 @@ describe('Feature: Export and correct requests in the queue (AIV-P5-061)', () =>
     await press('Send');
     expect(data.sendCorrection.mock.calls).toEqual([[correction.requestId]]);
     expect(refresh).toHaveBeenCalled();
+  });
+
+  // Review of #2108: a stuck correction could never be closed, and the operator could not see who to chase.
+  it('Scenario: A correction stuck with a workspace names it, and closes only with a reason', async () => {
+    data.closeCorrection.mockResolvedValue('closed');
+    queue([{ ...correction, status: 'with_workspace', waitingNames: ['Northwind Talent'] }]);
+    await press('Show details of Candidate · …019');
+    expect(screen.getByText('Waiting on: Northwind Talent')).toBeTruthy();
+    await press('Close request: Candidate · …019');
+    const dialog = screen.getByRole('dialog');
+    expect(dialog.textContent).toContain('The candidate is not told.');
+    const confirm = screen.getByRole<HTMLButtonElement>('button', { name: 'Close request' });
+    expect(confirm.disabled).toBe(true);
+    await userEvent.type(screen.getByRole('textbox', { name: 'Reason (required)' }), 'The workspace is suspended');
+    expect((await axe.run(dialog, { rules: { 'color-contrast': { enabled: false } } })).violations).toEqual([]);
+    expect(data.closeCorrection).not.toHaveBeenCalled();
+    await userEvent.click(confirm);
+    expect(data.closeCorrection.mock.calls).toEqual([
+      [{ requestId: correction.requestId, reason: 'The workspace is suspended' }],
+    ]);
+  });
+
+  it('a lapsed request sits under Finished, saying it was never confirmed', async () => {
+    queue([{ ...correction, status: 'lapsed', completedAt: new Date('2026-11-19T09:00:00Z') }]);
+    const line = screen.getByRole('row', { name: /019/ }).textContent;
+    expect(line).toContain('Not confirmed in time');
+    expect(line).toContain('19 Nov');
   });
 
   it('an export is prepared, and a request that moved on keeps the card open and says so', async () => {

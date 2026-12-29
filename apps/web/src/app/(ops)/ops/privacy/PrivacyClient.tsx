@@ -1,12 +1,15 @@
 'use client';
 
 import { CloseDeletion } from '@/features/ops/components/CloseDeletion.tsx';
-import { DataRequestStart } from '@/features/ops/components/DataRequestStart.tsx';
+import { CloseCorrection, DataRequestStart } from '@/features/ops/components/DataRequestStart.tsx';
 import { DeletionStatusChange } from '@/features/ops/components/DeletionStatusChange.tsx';
 import { EraseData, RerunErasure } from '@/features/ops/components/ErasureStart.tsx';
 import { PrivacyQueue, type PrivacyRow } from '@/features/ops/components/PrivacyQueue.tsx';
 import { useCloseDeletionController } from '@/features/ops/hooks/useCloseDeletionController.ts';
-import { useDataRequestController } from '@/features/ops/hooks/useDataRequestController.ts';
+import {
+  useCloseCorrectionController,
+  useDataRequestController,
+} from '@/features/ops/hooks/useDataRequestController.ts';
 import { useDeletionStatusController } from '@/features/ops/hooks/useDeletionStatusController.ts';
 import { useErasureController } from '@/features/ops/hooks/useErasureController.ts';
 import { approveDeletion, rerunDeletion } from '@/features/ops/services/markDeletion.ts';
@@ -21,8 +24,9 @@ export function PrivacyClient({ rows }: { rows: PrivacyRow[] }) {
       rows={rows}
       renderAction={(row, request) =>
         row.kind ? (
-          <div className="flex items-center justify-end">
-            <DataClient row={row} request={request} />
+          <div className="flex items-center justify-end gap-1">
+            {row.status === 'verified' && <DataClient row={row} request={request} />}
+            {row.kind === 'correct' && <CloseCorrectionClient row={row} request={request} />}
           </div>
         ) : (
           <div className="flex items-center justify-end gap-1">
@@ -62,4 +66,8 @@ function DataClient({ row, request }: { row: DataRow; request: string }) {
       view={useDataRequestController(row.requestId, row.kind === 'correct' ? sendCorrection : prepareExport)}
     />
   );
+}
+
+function CloseCorrectionClient({ row, request }: { row: DataRow; request: string }) {
+  return <CloseCorrection request={request} view={useCloseCorrectionController(row.requestId)} />;
 }

@@ -37,6 +37,6 @@ export const erasureParticipants = (blobs: Pick<BlobStore, 'delete'> | undefined
 /** The handlers of `PersonErasureRequested.v1`, one per participant. */
 export const createPersonErasureHandlers = (config: {
   blobs: Pick<BlobStore, 'delete'> | undefined;
-  audit: Pick<AuditContract, 'record'>;
+  audit: Pick<AuditContract, 'record' | 'recordPlatform'>;
   now: () => Date;
 }) => createErasureHandlers({ participants: erasureParticipants(config.blobs), audit: config.audit, now: config.now });

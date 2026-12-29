@@ -1,19 +1,16 @@
 import 'server-only';
 import { createAudit } from '@credalent/audit/composition';
-import {
-  candidateAccountsIn,
-  clearCorrectionTexts,
-  saveCorrectionText,
-  takeCorrectionText,
-} from '@credalent/candidate-accounts/composition';
+import { candidateAccountsIn } from '@credalent/candidate-accounts/composition';
 import {
   confirmPrivacyRequest,
   createPrivacyRequest,
   openPrivacyRequest,
-  personExistsAsSystem,
+  holdPersonAsSystem,
   personHasEmailAsSystem,
   readPrivacyLink,
   replacePrivacyToken,
+  saveCorrectionText,
+  takeCorrectionText,
   survivingPersonAsSystem,
   type Holder,
   type PrivacyLink,
@@ -45,7 +42,7 @@ async function holdersOf(tx: Tx, accountId: string, email: string): Promise<Hold
     const id =
       survivor ??
       ((await personHasEmailAsSystem(tx, workspaceId, workspaceCandidateId, email)) ? workspaceCandidateId : null);
-    if (id && (await personExistsAsSystem(tx, workspaceId, id)))
+    if (id && (await holdPersonAsSystem(tx, workspaceId, id)))
       holders.set(workspaceId, (holders.get(workspaceId) ?? new Set()).add(id));
   }
   return [...holders].map(([workspaceId, ids]) => ({ workspaceId, candidateIds: [...ids] }));
@@ -77,7 +74,6 @@ export async function requestMyData(
     const id = open?.id ?? uuidv7();
     const token = randomBytes(32).toString('base64url');
     if (input.kind === 'correct') {
-      await clearCorrectionTexts(tx, userId);
       await saveCorrectionText(tx, userId, id, input.description);
     }
     const send = () =>
@@ -89,7 +85,7 @@ export async function requestMyData(
         link: `${outbound.origin}/candidates/data-request/${token}`,
       });
     if (open) {
-      await replacePrivacyToken(tx, id, token);
+      await replacePrivacyToken(tx, id, token, now);
       await send();
     } else {
       const workspaceIds = holders.map((h) => h.workspaceId);

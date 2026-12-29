@@ -22,8 +22,7 @@ afterEach(cleanup);
 
 const request: CorrectionRow = {
   requestId: '0190d4a2-0000-7000-8000-000000000301',
-  candidateId: '0190d4a2-0000-7000-8000-000000000302',
-  candidateName: 'Arjun Menon',
+  records: [{ candidateId: '0190d4a2-0000-7000-8000-000000000302', name: 'Arjun Menon' }],
   description: 'My notice period is 30 days, not 90',
   requestedAt: new Date('2026-11-05T09:00:00Z'),
   dueAt: new Date('2026-12-05T09:00:00Z'),
@@ -53,5 +52,18 @@ describe('Feature: A workspace corrects the record (AIV-P5-061)', () => {
       [{ requestId: request.requestId, note: 'Updated the notice period' }],
     ]);
     expect(screen.queryByRole('dialog')).toBeNull();
+  });
+
+  it('a candidate with two records here has a link to each', () => {
+    const two = [...request.records, { candidateId: '0190d4a2-0000-7000-8000-000000000303', name: 'Arjun Menon' }];
+    render(
+      <IntlProvider {...intl}>
+        <DataRequestsClient requests={[{ ...request, records: two }]} />
+      </IntlProvider>,
+    );
+    expect(screen.getAllByRole('link').map((link) => link.getAttribute('href'))).toEqual(
+      two.map((r) => `/app/candidates/${r.candidateId}`),
+    );
+    expect(screen.getByRole('link', { name: 'Open record 2 of 2, Arjun Menon' })).toBeTruthy();
   });
 });

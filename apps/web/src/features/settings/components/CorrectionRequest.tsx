@@ -11,7 +11,8 @@ import type { CorrectionRow, CorrectionView } from '../domain/corrections.ts';
 export function CorrectionRequest({ request, view }: { request: CorrectionRow; view: CorrectionView }) {
   const t = useTranslations('settings.dataRequests');
   const format = useFormatter();
-  const name = request.candidateName ?? t('unnamed');
+  const records = request.records.map((r) => ({ id: r.candidateId, name: r.name ?? t('unnamed') }));
+  const name = [...new Set(records.map((r) => r.name))].join(', ');
   return (
     <Card as="section" level={2} title={name} contentClassName="flex flex-col items-start gap-3">
       <div className="flex flex-wrap items-center gap-2 text-meta text-text-2">
@@ -24,9 +25,17 @@ export function CorrectionRequest({ request, view }: { request: CorrectionRow; v
         )}
       </div>
       <p className="max-w-[70ch] text-body wrap-anywhere whitespace-pre-wrap text-text">{request.description}</p>
-      <Link href={`/app/candidates/${request.candidateId}` as Route} className="font-bold text-action underline">
-        {t('record', { name })}
-      </Link>
+      {records.map((record, index) => (
+        <Link
+          key={record.id}
+          href={`/app/candidates/${record.id}` as Route}
+          className="font-bold text-action underline"
+        >
+          {records.length > 1
+            ? t('recordOf', { name: record.name, number: index + 1, total: records.length })
+            : t('record', { name: record.name })}
+        </Link>
+      ))}
       <PreviewConfirmCard
         title={t('done.title')}
         trigger={<Button aria-label={t('done.openFor', { name })}>{t('done.open')}</Button>}

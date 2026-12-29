@@ -1,11 +1,11 @@
 // "Export my data" and "Correct my data" (AIV-P5-061). The request is one platform row (opaque ids and times), a
 // correction's text one row in each workspace that holds the candidate, under its row-level security. Every write ends
 // with its audit entry. None of these check who calls: each app entry point does (AGENTS.md 1.3).
-import type { AuditContract } from '@credalent/audit';
+import { auditReasonSchema, type AuditContract } from '@credalent/audit';
 import type { Tx } from '@credalent/db';
 import { scopeToWorkspace } from '@credalent/db/with-workspace';
 import type { Action, WorkspaceContext } from '@credalent/workspaces';
-import { and, asc, eq, isNotNull, isNull, notInArray, sql } from 'drizzle-orm';
+import { and, asc, eq, inArray, isNotNull, isNull, lte, notInArray, sql } from 'drizzle-orm';
 import { z } from 'zod';
 import {
   privacyDue,
@@ -15,10 +15,15 @@ import {
   type PrivacyKind,
   type PrivacyStatus,
 } from '../domain/privacyRequest.ts';
-import { correctionTask, person, privacyRequest } from './schema.ts';
+import { correctionTask, pendingCorrection, person, privacyRequest } from './schema.ts';
 
 type Audit = Pick<AuditContract, 'record' | 'recordPlatform'>;
 type Row = typeof privacyRequest.$inferSelect;
+/** The bell's half (AIV-P5-061): who in a workspace is told a correction waits, and when it no longer does. */
+export type CorrectionBell = {
+  sent(tx: Tx, workspaceId: string, requestId: string, candidateId: string): Promise<void>;
+  closed(tx: Tx, workspaceId: string, requestId: string): Promise<void>;
+};
 export type OpenPrivacyRequest = { id: string; status: PrivacyStatus; lapsesAt: Date };
 
 const subject = (requestId: string) => ({ type: 'privacy_request', id: requestId });
@@ -48,7 +53,7 @@ export async function openPrivacyRequest(
       and(
         eq(privacyRequest.accountId, accountId),
         eq(privacyRequest.kind, kind),
-        notInArray(privacyRequest.status, ['done', 'lapsed']),
+        notInArray(privacyRequest.status, ['done', 'lapsed', 'closed']),
       ),
     )
     .for('update');
@@ -79,10 +84,10 @@ export async function createPrivacyRequest(
 }
 
 /** A new link for a request still waiting, when its email is asked for again: the earlier link stops working. */
-export async function replacePrivacyToken(tx: Tx, requestId: string, token: string): Promise<void> {
+export async function replacePrivacyToken(tx: Tx, requestId: string, token: string, now: Date): Promise<void> {
   await tx
     .update(privacyRequest)
-    .set({ tokenHash: privacyTokenHash(token) })
+    .set({ tokenHash: privacyTokenHash(token), lapsesAt: privacyLapses(now) })
     .where(and(eq(privacyRequest.id, requestId), eq(privacyRequest.status, 'waiting')));
 }
 
@@ -97,6 +102,38 @@ export async function readPrivacyLink(tx: Tx, token: string, now: Date): Promise
   if (!row) return { state: 'invalid' };
   const status = statusAt(row.status, row.lapsesAt, now);
   return { state: status === 'waiting' ? 'ready' : status === 'lapsed' ? 'lapsed' : 'used', kind: row.kind };
+}
+
+/** The unconfirmed requests whose link has run out (AIV-P5-061). */
+export const duePrivacyLapses = (tx: Tx, now: Date) =>
+  tx
+    .select({ id: privacyRequest.id, accountId: privacyRequest.accountId })
+    .from(privacyRequest)
+    .where(and(eq(privacyRequest.status, 'waiting'), lte(privacyRequest.lapsesAt, now)));
+
+/** Marks it lapsed, unless a newer link or a confirmation got there first. */
+export async function lapsePrivacyRequest(tx: Tx, id: string, now: Date): Promise<boolean> {
+  const rows = await tx
+    .update(privacyRequest)
+    .set({ status: 'lapsed' })
+    .where(and(eq(privacyRequest.id, id), eq(privacyRequest.status, 'waiting'), lte(privacyRequest.lapsesAt, now)))
+    .returning({ id: privacyRequest.id });
+  return rows.length > 0;
+}
+
+/** A correction's text until its identity check, under the account's own policy; a newer one replaces it. */
+export async function saveCorrectionText(tx: Tx, accountId: string, id: string, description: string): Promise<void> {
+  await tx.delete(pendingCorrection).where(eq(pendingCorrection.accountId, accountId));
+  await tx.insert(pendingCorrection).values({ id, accountId, description });
+}
+
+/** Removes the text and gives it back: at the check it goes to the workspaces, at a lapse nowhere. */
+export async function takeCorrectionText(tx: Tx, accountId: string, id: string): Promise<string | undefined> {
+  const [row] = await tx
+    .delete(pendingCorrection)
+    .where(and(eq(pendingCorrection.accountId, accountId), eq(pendingCorrection.id, id)))
+    .returning({ description: pendingCorrection.description });
+  return row?.description;
 }
 
 /** A workspace that holds the candidate, with the person record or records their account is linked to there. */
@@ -155,6 +192,9 @@ export type QueuedPrivacyRequest = {
   requestedAt: Date;
   dueAt: Date;
   workspaces: number;
+  /** The workspaces that have still to mark a correction done. */
+  waitingWorkspaceIds: string[];
+  /** When it was done or closed, or its unused link lapsed. */
   completedAt: Date | null;
 };
 
@@ -173,21 +213,26 @@ export function privacyRequestQueue(
   transaction: <T>(work: (tx: Tx) => Promise<T>) => Promise<T>,
   audit: Audit,
   now: () => Date,
+  bell: CorrectionBell | undefined,
 ) {
   return {
     async listPrivacyRequests(): Promise<QueuedPrivacyRequest[]> {
       // shortcut: every request ever, unpaged, as the deletion queue reads; page in SQL when they reach the hundreds.
       const rows = await transaction((tx) => tx.select().from(privacyRequest));
-      return rows.map((r) => ({
-        requestId: r.id,
-        kind: r.kind,
-        ending: r.accountId.slice(-3),
-        status: statusAt(r.status, r.lapsesAt, now()),
-        requestedAt: r.requestedAt,
-        dueAt: privacyDue(r.requestedAt),
-        workspaces: r.workspaceIds.length,
-        completedAt: r.completedAt,
-      }));
+      return rows.map((r) => {
+        const status = statusAt(r.status, r.lapsesAt, now());
+        return {
+          requestId: r.id,
+          kind: r.kind,
+          ending: r.accountId.slice(-3),
+          status,
+          requestedAt: r.requestedAt,
+          dueAt: privacyDue(r.requestedAt),
+          workspaces: r.workspaceIds.length,
+          waitingWorkspaceIds: r.waitingIds,
+          completedAt: status === 'lapsed' ? r.lapsesAt : r.completedAt,
+        };
+      });
     },
 
     /** "Send to the workspaces": each one's admins now see the description. `gone` when not waiting for this. */
@@ -204,13 +249,17 @@ export function privacyRequestQueue(
             .set({ sentAt: now() })
             .where(and(eq(correctionTask.workspaceId, workspaceId), eq(correctionTask.requestId, requestId)))
             .returning({ candidateIds: correctionTask.candidateIds });
-          if (task?.candidateIds[0]) sent.push({ workspaceId, candidateId: task.candidateIds[0] });
+          if (!task) continue;
+          for (const candidateId of task.candidateIds) sent.push({ workspaceId, candidateId });
+          // Its admins learn of it in the same transaction (AIV-P2-179's bell, and its "needs you" email).
+          await bell?.sent(tx, workspaceId, requestId, task.candidateIds[0] ?? '');
         }
+        const waitingIds = [...new Set(sent.map((s) => s.workspaceId))];
         // Every workspace erased them since the identity check: nothing is left to do.
         const status = sent.length ? 'with_workspace' : 'done';
         await tx
           .update(privacyRequest)
-          .set({ status, waitingIds: sent.map((s) => s.workspaceId), ...(!sent.length && { completedAt: now() }) })
+          .set({ status, waitingIds, ...(!sent.length && { completedAt: now() }) })
           .where(eq(privacyRequest.id, requestId));
         await audit.recordPlatform(
           {
@@ -233,6 +282,54 @@ export function privacyRequestQueue(
           );
         }
         return 'sent';
+      });
+    },
+
+    /**
+     * Closes a correction no workspace will finish (a suspended one), as "Close request" closes a deletion: the open
+     * tasks and their descriptions go, and the candidate is told nothing. The reason can name them, so it is kept only
+     * in each workspace's deletable note (ADR-025).
+     */
+    async closePrivacyRequest(input: Operated & { reason: string }): Promise<'closed' | 'gone'> {
+      const { reason, ...by } = input;
+      const { operatorId, requestId } = operated.parse(by);
+      const note = auditReasonSchema.parse(reason);
+      return transaction(async (tx) => {
+        const request = await locked(tx, requestId);
+        if (request?.kind !== 'correct' || !['verified', 'with_workspace'].includes(request.status)) return 'gone';
+        const gone: { workspaceId: string; candidateId: string }[] = [];
+        for (const workspaceId of request.workspaceIds) {
+          await scopeToWorkspace(tx, workspaceId);
+          const [task] = await tx
+            .delete(correctionTask)
+            .where(
+              and(
+                eq(correctionTask.workspaceId, workspaceId),
+                eq(correctionTask.requestId, requestId),
+                isNull(correctionTask.doneAt),
+              ),
+            )
+            .returning({ candidateIds: correctionTask.candidateIds });
+          if (!task) continue;
+          for (const candidateId of task.candidateIds) gone.push({ workspaceId, candidateId });
+          await bell?.closed(tx, workspaceId, requestId);
+        }
+        await tx
+          .update(privacyRequest)
+          .set({ status: 'closed', waitingIds: [], completedAt: now() })
+          .where(eq(privacyRequest.id, requestId));
+        await audit.recordPlatform(
+          { actorId: operatorId, action: 'privacy.closed', subject: subject(requestId), after: { status: 'closed' } },
+          tx,
+        );
+        for (const { workspaceId, candidateId } of gone) {
+          await scopeToWorkspace(tx, workspaceId);
+          await audit.record(
+            { tx, workspaceId, actor: { type: 'operator', id: operatorId } },
+            { action: 'privacy.closed', subject: { type: 'candidate', id: candidateId }, note, after: { requestId } },
+          );
+        }
+        return 'closed';
       });
     },
 
@@ -260,8 +357,8 @@ export function privacyRequestQueue(
 
 export type CorrectionRequest = {
   requestId: string;
-  candidateId: string;
-  candidateName: string | null;
+  /** Each record the candidate's account is linked to in this workspace. */
+  records: { candidateId: string; name: string | null }[];
   description: string;
   requestedAt: Date;
   dueAt: Date;
@@ -275,9 +372,10 @@ export function createCorrections(config: {
   audit: Audit;
   /** The candidate's "your request is done" email, queued in the same transaction when the last workspace is done. */
   onCompleted: (tx: Tx, accountId: string, requestId: string) => Promise<void>;
+  bell?: CorrectionBell;
   now?: () => Date;
 }) {
-  const { authorize, audit, onCompleted, now = () => new Date() } = config;
+  const { authorize, audit, onCompleted, bell, now = () => new Date() } = config;
   return {
     async listCorrections(ctx: WorkspaceContext): Promise<CorrectionRequest[]> {
       await authorize(ctx, 'candidate.correct');
@@ -286,17 +384,12 @@ export function createCorrections(config: {
         .select({
           requestId: correctionTask.requestId,
           candidateIds: correctionTask.candidateIds,
-          candidateName: person.displayName,
           description: correctionTask.description,
           requestedAt: correctionTask.requestedAt,
         })
         .from(correctionTask)
         // An account that was deleted takes its requests with it.
         .innerJoin(privacyRequest, eq(privacyRequest.id, correctionTask.requestId))
-        .leftJoin(
-          person,
-          and(eq(person.workspaceId, workspaceId), sql`${person.id} = ${correctionTask.candidateIds}[1]`),
-        )
         .where(
           and(
             eq(correctionTask.workspaceId, workspaceId),
@@ -305,9 +398,17 @@ export function createCorrections(config: {
           ),
         )
         .orderBy(asc(correctionTask.requestedAt), asc(correctionTask.requestId));
+      const ids = rows.flatMap((r) => r.candidateIds);
+      const people = ids.length
+        ? await ctx.tx
+            .select({ id: person.id, name: person.displayName })
+            .from(person)
+            .where(and(eq(person.workspaceId, workspaceId), inArray(person.id, ids)))
+        : [];
+      const names = new Map(people.map((p) => [p.id, p.name]));
       return rows.map(({ candidateIds, ...r }) => ({
         ...r,
-        candidateId: candidateIds[0] ?? '',
+        records: candidateIds.map((candidateId) => ({ candidateId, name: names.get(candidateId) ?? null })),
         dueAt: privacyDue(r.requestedAt),
       }));
     },
@@ -317,6 +418,8 @@ export function createCorrections(config: {
       await authorize(ctx, 'candidate.correct');
       const { tx, workspaceId, userId } = ctx;
       const reason = correctionNoteSchema.parse(note);
+      // The request before the task, the order "send" and "close" lock in.
+      await locked(tx, requestId);
       const [task] = await tx
         .update(correctionTask)
         .set({ doneAt: now(), doneBy: userId })
@@ -329,8 +432,8 @@ export function createCorrections(config: {
           ),
         )
         .returning({ candidateIds: correctionTask.candidateIds });
-      const candidateId = task?.candidateIds[0];
-      if (!candidateId) return 'gone';
+      if (!task) return 'gone';
+      await bell?.closed(tx, workspaceId, requestId);
       // One statement, so two workspaces finishing at once cannot both leave the other's id waiting.
       const left = sql`array_remove(${privacyRequest.waitingIds}, ${workspaceId}::uuid)`;
       const [request] = await tx
@@ -349,15 +452,16 @@ export function createCorrections(config: {
           tx,
         );
       }
-      await audit.record(
-        { tx, workspaceId, actor: { type: 'user', id: userId } },
-        {
-          action: 'privacy.completed',
-          subject: { type: 'candidate', id: candidateId },
-          note: reason,
-          after: { requestId },
-        },
-      );
+      for (const candidateId of task.candidateIds)
+        await audit.record(
+          { tx, workspaceId, actor: { type: 'user', id: userId } },
+          {
+            action: 'privacy.completed',
+            subject: { type: 'candidate', id: candidateId },
+            note: reason,
+            after: { requestId },
+          },
+        );
       return 'done';
     },
   };
@@ -365,37 +469,78 @@ export function createCorrections(config: {
 export type Corrections = ReturnType<typeof createCorrections>;
 
 /**
- * Erasing a person (the candidates participant): their correction tasks go, and with them the description. A request
- * that was only waiting for this workspace is done: there is no record left to correct.
+ * A workspace holds nothing more of a request: it no longer counts or is waited for. Whether that left a sent
+ * correction with nobody to wait for, which then reads `end`.
  */
-export async function eraseCorrectionTasks(tx: Tx, workspaceId: string, personId: string): Promise<number> {
+async function leaveRequest(tx: Tx, workspaceId: string, requestId: string, end: 'done' | 'closed'): Promise<boolean> {
+  const left = sql`array_remove(${privacyRequest.waitingIds}, ${workspaceId}::uuid)`;
+  const [before] = await tx
+    .select({ status: privacyRequest.status })
+    .from(privacyRequest)
+    .where(eq(privacyRequest.id, requestId))
+    .for('update');
+  const over = sql`${privacyRequest.status} = 'with_workspace' and cardinality(${left}) = 0`;
+  const [after] = await tx
+    .update(privacyRequest)
+    .set({
+      workspaceIds: sql`array_remove(${privacyRequest.workspaceIds}, ${workspaceId}::uuid)`,
+      waitingIds: left,
+      status: sql`case when ${over} then ${end} else ${privacyRequest.status} end`,
+      // Erasure participants have no clock (ErasureParticipant).
+      completedAt: sql`case when ${over} then now() else ${privacyRequest.completedAt} end`,
+    })
+    .where(eq(privacyRequest.id, requestId))
+    .returning({ status: privacyRequest.status });
+  return before?.status === 'with_workspace' && after?.status === end;
+}
+
+/**
+ * Erasing a person (the candidates participant): their id leaves their correction tasks, and a task with no record left
+ * goes, with its description. A request only waiting for this workspace is then done: there is no record left to
+ * correct, and its id goes in `completed` for the job to audit.
+ */
+export async function eraseCorrectionTasks(
+  tx: Tx,
+  workspaceId: string,
+  personId: string,
+  completed?: string[],
+): Promise<number> {
+  const here = and(
+    eq(correctionTask.workspaceId, workspaceId),
+    sql`${personId}::uuid = any(${correctionTask.candidateIds})`,
+  );
+  const touched = await tx
+    .update(correctionTask)
+    .set({ candidateIds: sql`array_remove(${correctionTask.candidateIds}, ${personId}::uuid)` })
+    .where(here)
+    .returning({ requestId: correctionTask.requestId });
   const gone = await tx
     .delete(correctionTask)
-    .where(
-      and(eq(correctionTask.workspaceId, workspaceId), sql`${personId}::uuid = any(${correctionTask.candidateIds})`),
-    )
+    .where(and(eq(correctionTask.workspaceId, workspaceId), sql`cardinality(${correctionTask.candidateIds}) = 0`))
     .returning({ requestId: correctionTask.requestId });
-  for (const { requestId } of gone) {
-    const left = sql`array_remove(${privacyRequest.waitingIds}, ${workspaceId}::uuid)`;
-    const done = sql`${privacyRequest.status} = 'with_workspace' and cardinality(${left}) = 0`;
-    await tx
-      .update(privacyRequest)
-      .set({
-        workspaceIds: sql`array_remove(${privacyRequest.workspaceIds}, ${workspaceId}::uuid)`,
-        waitingIds: left,
-        status: sql`case when ${done} then 'done' else ${privacyRequest.status} end`,
-        // The participant has no clock (ErasureParticipant).
-        completedAt: sql`case when ${done} then now() else ${privacyRequest.completedAt} end`,
-      })
-      .where(eq(privacyRequest.id, requestId));
-  }
-  return gone.length;
+  for (const { requestId } of gone)
+    if (await leaveRequest(tx, workspaceId, requestId, 'done')) completed?.push(requestId);
+  return touched.length;
+}
+
+/**
+ * A synthetic workspace's people are cleared (the demo seed's reset): its tasks go, and a request waiting on it alone
+ * reads `closed`, not done, since nobody corrected anything.
+ */
+export async function forgetWorkspaceCorrections(tx: Tx, workspaceId: string): Promise<void> {
+  const gone = await tx
+    .delete(correctionTask)
+    .where(eq(correctionTask.workspaceId, workspaceId))
+    .returning({ requestId: correctionTask.requestId });
+  for (const { requestId } of gone) await leaveRequest(tx, workspaceId, requestId, 'closed');
 }
 
 /**
  * Deleting a candidate account (AIV-P3-014): its requests and every workspace's correction task, in the deletion's `tx`.
  */
 export async function eraseAccountPrivacyRequests(tx: Tx, accountId: string): Promise<void> {
+  // SAFETY: mutation check: removed this delete -> "deleting the account removes its privacy requests, tasks, description and emails" failed
+  await tx.delete(pendingCorrection).where(eq(pendingCorrection.accountId, accountId));
   const gone = await tx
     .delete(privacyRequest)
     .where(eq(privacyRequest.accountId, accountId))

@@ -146,6 +146,7 @@ it('a confirmed request 31 days old and not done is overdue; done and lapsed one
     requestedAt: asked,
     dueAt: after(30),
     workspaces: 2,
+    waitingNames: [],
     completedAt: null,
   });
   const rows = dataRows([row('verified'), row('done'), row('lapsed')], after(31));

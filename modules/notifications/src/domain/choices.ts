@@ -36,6 +36,8 @@ export const CHOICE_OF: Record<NotificationSubject, ChoiceSubject> = {
   problem_fixed: 'support',
   support_access: 'support',
   owner_hand_over: 'approvals',
+  // A legal deadline: never under a subject that is off by email.
+  data_correction: 'approvals',
   operator_message: 'news',
 };
 

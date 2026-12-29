@@ -1,5 +1,5 @@
 {
-  "id": "c334daa9-194c-4558-a8c3-7d75d44c5f1f",
+  "id": "15a2500b-f636-4f8e-b077-5d58e05e8eff",
   "prevId": "5ade0460-ec88-4974-be65-de603401f0a6",
   "version": "7",
   "dialect": "postgresql",
@@ -938,6 +938,64 @@
       "checkConstraints": {},
       "isRLSEnabled": true
     },
+    "candidates.pending_correction": {
+      "name": "pending_correction",
+      "schema": "candidates",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "account_id": {
+          "name": "account_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "description": {
+          "name": "description",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        }
+      },
+      "indexes": {
+        "pending_correction_account_idx": {
+          "name": "pending_correction_account_idx",
+          "columns": [
+            {
+              "expression": "account_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {
+        "pending_correction_owner_isolation": {
+          "name": "pending_correction_owner_isolation",
+          "as": "PERMISSIVE",
+          "for": "ALL",
+          "to": [
+            "public"
+          ],
+          "using": "\"candidates\".\"pending_correction\".\"account_id\" = nullif(current_setting('app.candidate_account_id', true), '')::uuid",
+          "withCheck": "\"candidates\".\"pending_correction\".\"account_id\" = nullif(current_setting('app.candidate_account_id', true), '')::uuid"
+        }
+      },
+      "checkConstraints": {},
+      "isRLSEnabled": true
+    },
     "candidates.person": {
       "name": "person",
       "schema": "candidates",
@@ -1338,7 +1396,7 @@
             }
           ],
           "isUnique": true,
-          "where": "\"candidates\".\"privacy_request\".\"status\" not in ('done', 'lapsed')",
+          "where": "\"candidates\".\"privacy_request\".\"status\" not in ('done', 'lapsed', 'closed')",
           "concurrently": false,
           "method": "btree",
           "with": {}
@@ -1355,7 +1413,7 @@
         },
         "privacy_request_status_check": {
           "name": "privacy_request_status_check",
-          "value": "\"candidates\".\"privacy_request\".\"status\" in ('waiting', 'verified', 'with_workspace', 'preparing', 'done', 'lapsed')"
+          "value": "\"candidates\".\"privacy_request\".\"status\" in ('waiting', 'verified', 'with_workspace', 'preparing', 'done', 'lapsed', 'closed')"
         }
       },
       "isRLSEnabled": false

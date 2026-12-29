@@ -108,6 +108,8 @@ describe('Migrations', () => {
       { name: 'merge', owner: 'aivera_migrator', rls: true, forced: true },
       { name: 'note', owner: 'aivera_migrator', rls: true, forced: true },
       { name: 'outbox', owner: 'aivera_migrator', rls: true, forced: true },
+      // AIV-P5-061: a candidate account's own row, under its policy.
+      { name: 'pending_correction', owner: 'aivera_migrator', rls: true, forced: true },
       { name: 'person', owner: 'aivera_migrator', rls: true, forced: true },
       { name: 'person_identifier', owner: 'aivera_migrator', rls: true, forced: true },
       // AIV-P5-061: spans workspaces, so none: opaque ids only (tenancy.test.ts GLOBAL_TABLES).

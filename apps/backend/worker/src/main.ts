@@ -94,6 +94,7 @@ const {
   personRecordsAsSystem,
   createCandidates,
   createContactRecorder,
+  createPrivacyLapse,
   displayNamesInWorkspace,
   nameUnnamedPerson,
   readPersonAsSystem,
@@ -1344,6 +1345,11 @@ const purgeCandidateNotifications = systemConsumer(
   "purge candidates' notifications past retention: every account in its own transaction, under its RLS",
   createCandidateNotificationPurge({ db: appDb, now }),
 );
+// AIV-P5-061: an identity link nobody opened in 14 days lapses, and its correction text goes with it.
+const lapsePrivacyRequests = systemConsumer(
+  'lapse unconfirmed privacy requests: the platform list, then every account in its own transaction, under its RLS',
+  createPrivacyLapse({ db: appDb, now }),
+);
 
 // After a release changes the mapping method (AIV-P1-744): on start, and again on the 10-minute pass only while a
 // workspace's sweep failed. A sweep queues only the pairs never requested under this method.
@@ -1409,6 +1415,11 @@ while (!stop.signal.aborted) {
         { 'error.type': error instanceof Error ? error.name : 'unknown' },
         'candidate notification purge failed',
       );
+    }
+    try {
+      log.info(await lapsePrivacyRequests(), 'unconfirmed privacy requests lapsed');
+    } catch (error) {
+      log.error({ 'error.type': error instanceof Error ? error.name : 'unknown' }, 'privacy lapse failed; will retry');
     }
     try {
       log.info(await purgeNotifications(), 'notifications past retention purged');

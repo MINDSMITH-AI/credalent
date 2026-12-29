@@ -2,6 +2,7 @@ import 'server-only';
 import { createCorrections, type Corrections } from '@credalent/candidates/composition';
 import { queueAccountEmail } from '@credalent/notifications/composition';
 import { getIdentity } from './auth';
+import { correctionBell } from './correctionBell';
 import { pilotMode } from './flags';
 import { getNotifications } from './notifications';
 import { getAudit } from './operator';
@@ -15,6 +16,7 @@ export const getCorrections = (): Corrections =>
   (corrections ??= createCorrections({
     authorize: (ctx, action) => getWorkspaces().authorize(ctx, action),
     audit: getAudit(),
+    bell: correctionBell,
     // "Your correction request is done", as supportAnswerEmail: nothing where sending is off or the site is closed.
     onCompleted: async (tx, accountId, requestId) => {
       if (pilotMode()) return;
