@@ -96,3 +96,22 @@ export function agreement(
   );
   return { people: [...people.values()], movedTogether };
 }
+
+/** The views of one Gulf calendar month (`YYYY-MM`): how many there are and how many say "Agree". */
+export type MonthAgreement = { month: string; views: number; agreed: number };
+
+/**
+ * Calibration agreement (AIV-P5-024): agreement is the share of calibration views that are "Agree", by the month the
+ * view was last recorded. A view is stored only once a person confirms it (AI drafts included), one per person,
+ * calibration and candidate. A later change replaces it and moves it to that month.
+ */
+export function agreementByMonth(views: readonly { view: View; recordedAt: Date }[]): MonthAgreement[] {
+  const months = new Map<string, MonthAgreement>();
+  for (const { view, recordedAt } of views) {
+    // Asia/Dubai is UTC+4 all year, so a fixed offset is exact.
+    const month = new Date(recordedAt.getTime() + 4 * 3_600_000).toISOString().slice(0, 7);
+    const seen = months.get(month) ?? { month, views: 0, agreed: 0 };
+    months.set(month, { month, views: seen.views + 1, agreed: seen.agreed + Number(view === 'agree') });
+  }
+  return [...months.values()];
+}

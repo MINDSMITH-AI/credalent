@@ -1,5 +1,14 @@
 import { describe, expect, it } from 'vitest';
-import { agreement, chooseSix, REASON_MAX, viewInput, type Ranked, type RecordedView } from './calibration.ts';
+import {
+  agreement,
+  agreementByMonth,
+  chooseSix,
+  REASON_MAX,
+  viewInput,
+  type Ranked,
+  type RecordedView,
+  type View,
+} from './calibration.ts';
 
 // AIV-P2-070: which six are calibrated, the reason rule, and the agreement counts.
 const id = (n: number) => `0190d4a2-0000-7000-8000-${n.toString(16).padStart(12, '0')}`;
@@ -141,5 +150,25 @@ describe('Scenario: Agreement counts per person', () => {
 
   it('no views: nobody listed, nothing moved', () => {
     expect(agreement(six, [])).toEqual({ people: [], movedTogether: [] });
+  });
+});
+
+const recorded = (view: View, when: string) => ({ view, recordedAt: new Date(when) });
+
+describe('agreementByMonth (AIV-P5-024)', () => {
+  it('counts "agree" among all views, by the Gulf month each was recorded in', () => {
+    expect(
+      agreementByMonth([
+        recorded('agree', '2026-11-03T09:00:00Z'),
+        recorded('higher', '2026-11-04T09:00:00Z'),
+        recorded('lower', '2026-11-05T09:00:00Z'),
+        // 20:00 UTC on 30 November is 1 December in the Gulf.
+        recorded('agree', '2026-11-30T20:00:00Z'),
+      ]),
+    ).toEqual([
+      { month: '2026-11', views: 3, agreed: 1 },
+      { month: '2026-12', views: 1, agreed: 1 },
+    ]);
+    expect(agreementByMonth([])).toEqual([]);
   });
 });

@@ -33,7 +33,8 @@ import { FirstPassLineRequestedV1 } from './contracts/index.ts';
 import type { AssessmentContract, MatchingContract, MatchRunContract, QualitySignals } from './contracts/index.ts';
 import { feedbackStore } from './infrastructure/feedback.ts';
 import { qualityCounts } from './infrastructure/quality.ts';
-import { calibrationStore, draftSeal } from './infrastructure/calibration.ts';
+import { calibrationStore, calibrationViewsSince, draftSeal } from './infrastructure/calibration.ts';
+import { agreementByMonth } from './domain/calibration.ts';
 import { assessmentStore, explanationStore, firstPassStore, questionStore } from './infrastructure/repository.ts';
 import { inbox } from './infrastructure/schema.ts';
 
@@ -280,6 +281,10 @@ export const createGuideDrafter =
 export function createQualitySignals(db: Db): QualitySignals {
   return {
     countsFor: (workspaceId, since) => withWorkspace(db, workspaceId, (tx) => qualityCounts(tx, workspaceId, since)),
+    agreementFor: (workspaceId, since) =>
+      withWorkspace(db, workspaceId, async (tx) =>
+        agreementByMonth(await calibrationViewsSince(tx, workspaceId, since)),
+      ),
   };
 }
 

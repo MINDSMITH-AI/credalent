@@ -3,6 +3,8 @@ import type { FirstAdminResult } from '@/features/ops/domain/firstAdmin.ts';
 import type { CustomerVat, InvoiceListRow } from '@/features/ops/domain/invoices.ts';
 import type { QualitySignals } from '@credalent/assessment';
 import { createQualitySignals } from '@credalent/assessment/composition';
+import type { OverrideReads } from '@credalent/decisions';
+import { createOverrideReads } from '@credalent/decisions/composition';
 import type { AuditContract, PlatformEntry, PlatformEntryQuery } from '@credalent/audit';
 import { createEvidenceBacklog } from '@credalent/evidence/composition';
 import { createAudit } from '@credalent/audit/composition';
@@ -88,6 +90,8 @@ import {
 } from '@credalent/jobs';
 import { log } from '@credalent/observability';
 import {
+  type AlertLineChanges,
+  type AlertLines,
   ApprovalError,
   gulfDay,
   needsSecondPerson,
@@ -225,7 +229,12 @@ import {
 } from '@/features/ops/domain/privacy.ts';
 import type { PrivacyRow } from '@/features/ops/components/PrivacyQueue.tsx';
 import type { ParkedRow } from '@/features/ops/components/ParkedEvents.tsx';
-import { qualitySince, type WorkspaceQuality } from '@/features/ops/domain/quality.ts';
+import {
+  qualityMonths,
+  qualitySince,
+  type WorkspaceQuality,
+  type WorkspaceRanking,
+} from '@/features/ops/domain/quality.ts';
 import { requestSummary, type RequestPreview, type WaitingRequest } from '@/features/ops/domain/secondPerson.ts';
 import type { InvitationResult, TeamRow } from '@/features/ops/domain/team.ts';
 import type { InvitedPerson, InviteInput } from '@/features/ops/domain/teamInvite.ts';
@@ -1412,19 +1421,48 @@ async function listingEmail(
 }
 
 let quality: QualitySignals | undefined;
+let overrides: OverrideReads | undefined;
 
 /**
- * Every workspace's AI quality signals over the last 30 days, for /ops/quality (AIV-P1-127): verdict and interview
- * outcome counts only, each workspace read in its own withWorkspace(<it>) as the app role (ADR-012 point 6), with its
- * name. Never a candidate, member, job or competency. Checks the policy itself too.
+ * Every workspace's scoring quality for /ops/quality: AI verdict and interview outcome counts over the last 30 days
+ * (AIV-P1-127), and calibration agreement and overridden decisions by month for six months (AIV-P5-024). Counts only,
+ * each workspace read in its own withWorkspace(<it>) as the app role (ADR-012 point 6), with its name. Never a
+ * candidate, member, job, competency, score or reason. Checks the policy itself too.
  */
-export async function qualityReads(now = new Date()): Promise<WorkspaceQuality[]> {
+export async function qualityReads(now = new Date()): Promise<(WorkspaceQuality & WorkspaceRanking)[]> {
   await platformOperator('quality.view');
   const signals = (quality ??= createQualitySignals(getDb()));
+  const decided = (overrides ??= createOverrideReads(getDb()));
   const since = qualitySince(now);
-  return Promise.all(
-    (await allWorkspaces()).map(async ({ id, name }) => ({ id, name, counts: await signals.countsFor(id, since) })),
-  );
+  const from = qualityMonths(now).since;
+  const all = await allWorkspaces();
+  const read: (WorkspaceQuality & WorkspaceRanking)[] = [];
+  // 4 workspaces at a time, one read each, so a long list never holds the pool (as catalogueUsage).
+  for (let i = 0; i < all.length; i += 4)
+    read.push(
+      ...(await Promise.all(
+        all.slice(i, i + 4).map(async ({ id, name }) => ({
+          id,
+          name,
+          counts: await signals.countsFor(id, since),
+          agreement: await signals.agreementFor(id, from),
+          overrides: await decided.overridesFor(id, from),
+        })),
+      )),
+    );
+  return read;
+}
+
+/** The scoring quality alert lines (AIV-P5-024). Checks the policy itself too. */
+export async function alertLines(): Promise<AlertLines> {
+  await platformOperator('quality.view');
+  return getPlatformSettings().alertLines();
+}
+
+/** Stores new alert lines as the signed-in operator, with their reason, audited. Changes no score. */
+export async function setAlertLines(lines: AlertLineChanges, reason: string): Promise<void> {
+  const { userId } = await platformOperator('quality.run');
+  await getPlatformSettings().setAlertLines({ operatorId: userId, lines, reason });
 }
 
 /**

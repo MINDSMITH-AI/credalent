@@ -291,6 +291,17 @@ Where `OUTBOUND` is off, no email leaves: download the PDF and send it yourself.
 
 **An invoice to a reverse-charge country cannot be sent yet.** The legal sentence it must carry waits for the tax adviser (#1363). The draft shows where it goes, and the server refuses to send it or to make its PDF.
 
+## Scoring quality by workspace (`/ops/quality`, AIV-P5-024)
+
+Aggregates only: no candidate, competency, score or reason. Months are Gulf calendar months, and "this month" is the month so far. A figure from fewer than 5 views or decisions reads "Too few to show" and never flags anyone.
+
+- **Calibration agreement:** "Agree" out of all calibration views recorded in the month. A view counts once a person confirmed it, including an unchanged AI draft. A view changed later moves to the month of the change, so an earlier month can shift; an erased candidate's views go with them.
+- **Ranking overridden:** out of the decisions recorded in the month, those that advanced a candidate while a higher-ranked one in the same decision pack was held or not advanced. No rank is stored at decision time: the order is that of the backed score, then "up to", kept when each candidate joined the pack (two with nothing backed count as tied). A higher-ranked candidate who was never put in the pack is not seen. A hold decided later counts as the later decision.
+- **Since last month:** the change in agreement, in points.
+- **Authorship disputes:** "Not yet available" until there is a dispute flow.
+- **Status:** "Below the alert line" when agreement is under its line or overrides are over theirs. Offer help by hand; nothing on the page contacts a workspace or changes a score, rubric or ranking.
+- **Alert lines:** 70% agreement, 25% overrides and 2 disputes a month to start with (the last is stored but not checked). Owners, Admins and Support and quality may change them ("Change alert lines", with a reason); the audit log keeps who, the values before and after, and why.
+
 ## Model change log (`/ops/quality`)
 
 When a release changes how scoring behaves, an operator who may run quality work writes one entry under "Add a change": the version (`YYYY.MM`), the release day, one plain sentence for everyone and, if useful, the prompt versions it covers. "Correct" replaces a sentence with a reason; the audit log keeps the earlier one. Entries are never deleted and change no score.

@@ -12,7 +12,8 @@ import type { bellUseCases } from '../application/bell.ts';
 import type { businessUseCases } from '../application/business.ts';
 import type { modelChangeUseCases } from '../application/modelChanges.ts';
 import type { roleRequestUseCases } from '../application/roleRequests.ts';
-import type { SetApprovalRequiredInput } from '../application/settings.ts';
+import type { SetAlertLinesInput, SetApprovalRequiredInput } from '../application/settings.ts';
+import type { AlertLines } from '../domain/settings.ts';
 import type { teamUseCases } from '../application/team.ts';
 import type { OperatorAction, OperatorRole } from '../domain/permissions.ts';
 
@@ -27,7 +28,9 @@ export {
 export type { NewRoleRequest, RoleRequestRecord, RoleRequestStatus } from '../domain/roleRequests.ts';
 export { OpsError } from '../domain/settings.ts';
 export type { OpsErrorCode } from '../domain/settings.ts';
-export type { SetApprovalRequiredInput } from '../application/settings.ts';
+export type { SetAlertLinesInput, SetApprovalRequiredInput } from '../application/settings.ts';
+export { alertLinesSchema } from '../domain/settings.ts';
+export type { AlertLineChanges, AlertLines } from '../domain/settings.ts';
 export { ApprovalError } from '../domain/approvals.ts';
 export type { ApprovalErrorCode, ApprovalRequest } from '../domain/approvals.ts';
 export type { AgreeInput, AskInput, RefuseInput, WithdrawInput } from '../application/approvals.ts';
@@ -122,6 +125,14 @@ export interface OpsSettingsContract {
    * Throws `OpsError` (`reason_required`, `unchanged`).
    */
   setApprovalRequired(input: SetApprovalRequiredInput): Promise<void>;
+  /** The scoring quality alert lines (AIV-P5-024); the defaults until an operator changes them. */
+  alertLines(): Promise<AlertLines>;
+  /**
+   * Stores the changed alert lines with the operator's reason, audited last in the platform log (`ops.alert_lines_changed`,
+   * before and after) in the same transaction. Changes no score, rubric or ranking. Throws `OpsError`
+   * (`reason_required`, `unchanged`) or a `ZodError` for a line out of range.
+   */
+  setAlertLines(input: SetAlertLinesInput): Promise<void>;
 }
 
 /**

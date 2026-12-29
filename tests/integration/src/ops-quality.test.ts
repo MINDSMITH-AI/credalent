@@ -7,6 +7,9 @@ import type { QualitySignals } from '@credalent/assessment';
 import { createQualitySignals } from '@credalent/assessment/composition';
 import { createAudit } from '@credalent/audit/composition';
 import { createDb, withWorkspace, type Db } from '@credalent/db';
+import type { OverrideReads } from '@credalent/decisions';
+import { createOverrideReads } from '@credalent/decisions/composition';
+import { createOpsSettings } from '@credalent/ops/composition';
 import type { WorkspacesContract } from '@credalent/workspaces';
 import { createWorkspaces } from '@credalent/workspaces/composition';
 import { sql } from 'drizzle-orm';
@@ -158,5 +161,120 @@ describe('Scenario: Row-level security holds without the repository filter', () 
       tx.execute(sql`select scorecard_id from assessment.interview_outcome`),
     );
     expect(own).toHaveLength(3);
+  });
+});
+
+const byMonth = <T extends { month: string }>(rows: T[]) => rows.toSorted((a, b) => a.month.localeCompare(b.month));
+
+// Feature: Scoring quality per workspace (AIV-P5-024). Gulf Talent Partners stands for the workspace below the line.
+describe('scoring quality by workspace (AIV-P5-024)', () => {
+  const REASON = 'Synthetic reason: stronger on delivery';
+  const NOTE = 'Synthetic note on the decision';
+  const FROM = new Date('2026-09-30T20:00:00.000Z');
+  let overrides: OverrideReads;
+
+  /** A calibration of one job with one person's view per entry, each of another candidate. */
+  const views = (workspaceId: string, given: string[], at: string) =>
+    withWorkspace(app, workspaceId, async (tx) => {
+      const calibrationId = id(next++);
+      await tx.execute(sql`insert into assessment.calibration (id, workspace_id, job_id, rubric_version_id, candidate_ids,
+          started_by, started_at)
+        values (${calibrationId}, ${workspaceId}, ${id(next++)}, ${id(next++)}, array[${id(next++)}]::uuid[],
+          ${id(next++)}, ${at})`);
+      for (const view of given)
+        await tx.execute(sql`insert into assessment.calibration_view (workspace_id, calibration_id, candidate_id, user_id,
+            view, reason, recorded_at)
+          values (${workspaceId}, ${calibrationId}, ${id(next++)}, ${id(next++)}, ${view},
+            ${view === 'agree' ? null : REASON}, ${at})`);
+    });
+
+  /** A decided pack: each member's stored backed score and the decision a person recorded. */
+  const pack = (workspaceId: string, members: [score: number, decision: string][], at: string) =>
+    withWorkspace(app, workspaceId, async (tx) => {
+      const packId = id(next++);
+      await tx.execute(sql`insert into decisions.pack (id, workspace_id, job_id, rubric_version_id, name, prepared_by,
+          prepared_at, status)
+        values (${packId}, ${workspaceId}, ${id(next++)}, ${id(next++)}, 'Round 1', ${id(next++)}, ${at}, 'decided')`);
+      for (const [i, [score, decision]] of members.entries()) {
+        const candidateId = id(next++);
+        await tx.execute(sql`insert into decisions.pack_member (workspace_id, pack_id, candidate_id, assessment_id,
+            backed_score, upper_bound, position)
+          values (${workspaceId}, ${packId}, ${candidateId}, ${id(next++)}, ${score}, ${score}, ${i})`);
+        await tx.execute(sql`insert into decisions.decision (workspace_id, pack_id, candidate_id, decision, decided_by,
+            decided_at, note)
+          values (${workspaceId}, ${packId}, ${candidateId}, ${decision}, ${id(next++)}, ${at}, ${NOTE})`);
+      }
+    });
+
+  beforeAll(async () => {
+    overrides = createOverrideReads(app);
+    await views(gulf, ['agree', 'agree', 'higher'], '2026-11-10T09:00:00.000Z');
+    await views(gulf, ['agree', 'lower'], '2026-10-10T09:00:00.000Z');
+    await views(sample, ['agree'], '2026-11-10T09:00:00.000Z');
+    await pack(
+      gulf,
+      [
+        [70, 'do_not_advance'],
+        [40, 'advance'],
+        [30, 'hold'],
+      ],
+      '2026-11-12T09:00:00.000Z',
+    );
+    await pack(sample, [[50, 'advance']], '2026-11-12T09:00:00.000Z');
+  });
+
+  it('each workspace reads its own views and decisions only, as counts by month (under row-level security)', async () => {
+    expect(byMonth(await signals.agreementFor(gulf, FROM))).toEqual([
+      { month: '2026-10', views: 2, agreed: 1 },
+      { month: '2026-11', views: 3, agreed: 2 },
+    ]);
+    expect(await signals.agreementFor(sample, FROM)).toEqual([{ month: '2026-11', views: 1, agreed: 1 }]);
+    expect(await overrides.overridesFor(gulf, FROM)).toEqual([{ month: '2026-11', decisions: 3, overridden: 1 }]);
+    expect(await overrides.overridesFor(sample, FROM)).toEqual([{ month: '2026-11', decisions: 1, overridden: 0 }]);
+  });
+
+  // SAFETY: mutation check: agreementByMonth returning `...view` in each month -> this test failed (a key too many); the
+  // override months returning `...m` -> this test failed (packId, scores and decision in the output)
+  it('Scenario: Aggregates only: no id, score, reason or note leaves either read', async () => {
+    const out = [await signals.agreementFor(gulf, FROM), await overrides.overridesFor(gulf, FROM)];
+    expect(out.flat().flatMap((row) => Object.keys(row))).toEqual(
+      expect.arrayContaining(['month', 'views', 'agreed', 'decisions', 'overridden']),
+    );
+    expect(new Set(out.flat().flatMap((row) => Object.keys(row)))).toEqual(
+      new Set(['month', 'views', 'agreed', 'decisions', 'overridden']),
+    );
+    const text = JSON.stringify(out);
+    expect(text).not.toMatch(/[0-9a-f]{8}-[0-9a-f]{4}-/);
+    expect(text).not.toContain('Synthetic');
+  });
+
+  it('Scenario: Change an alert line, and nothing changes a score: audited with who, before, after and why', async () => {
+    const stored = () =>
+      Promise.all(
+        ['assessment.result', 'decisions.pack_member', 'decisions.decision', 'assessment.calibration_view'].map(
+          (table) => withWorkspace(app, gulf, (tx) => tx.execute(sql.raw(`select * from ${table} order by 1, 2, 3`))),
+        ),
+      );
+    const before = await stored();
+    const settings = createOpsSettings(
+      app,
+      createAudit(app, () => NOW),
+    );
+    const operator = id(0xb1);
+    await settings.setAlertLines({
+      operatorId: operator,
+      lines: { agreementMin: 70, overridesMax: 30, disputesMax: 2 },
+      reason: 'Pilot customers still tuning rubrics',
+    });
+    expect(await settings.alertLines()).toEqual({ agreementMin: 70, overridesMax: 30, disputesMax: 2 });
+    const [entry] = await admin.execute(sql`select actor_id, note, before, after from audit.platform_entry
+      where action = 'ops.alert_lines_changed'`);
+    expect(entry).toEqual({
+      actor_id: operator,
+      note: 'Pilot customers still tuning rubrics',
+      before: { agreementMin: 70, overridesMax: 25, disputesMax: 2 },
+      after: { agreementMin: 70, overridesMax: 30, disputesMax: 2 },
+    });
+    expect(await stored()).toEqual(before);
   });
 });

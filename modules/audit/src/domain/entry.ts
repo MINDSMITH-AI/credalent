@@ -408,6 +408,8 @@ export const PLATFORM_ACTIONS = [
   // AIV-P5-079: the end of a workspace's subscription, by the workspace's id.
   'subscription.ended',
   'ops.approval_mode_changed',
+  // AIV-P5-024: an operator changed a scoring quality alert line (the lines before and after, and why).
+  'ops.alert_lines_changed',
   // The catalogue editor (ADR-013 point 14), by the version id.
   'catalogue.draft_opened',
   'catalogue.entry_added',
@@ -551,6 +553,10 @@ export const PLATFORM_VALUE_KEYS: readonly string[] = [
   // AIV-P5-073: a model change log entry's version and its published sentence (the use case refuses any address in it).
   'modelVersion',
   'modelSentence',
+  // AIV-P5-024: the scoring quality alert lines.
+  'agreementMin',
+  'overridesMax',
+  'disputesMax',
   // AIV-P2-222.
   'month',
   'decisionOn',

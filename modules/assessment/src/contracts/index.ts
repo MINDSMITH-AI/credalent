@@ -7,7 +7,7 @@ import type { InWorkspace, WorkspaceContext } from '@credalent/workspaces';
 import type { AssessCandidateInput, JobEvidence, JobRanking, StoredAssessment } from '../application/assessment.ts';
 import type { CalibrationSummary, DraftedViews } from '../application/calibration.ts';
 import type { ProposalInput, RubricSuggestion } from '../application/calibrationChange.ts';
-import type { ViewInput } from '../domain/calibration.ts';
+import type { MonthAgreement, ViewInput } from '../domain/calibration.ts';
 import type { Eligibility } from '../domain/matching.ts';
 import type { RankingExplanation } from '../application/explain.ts';
 import type { FirstPassView, JobFirstPasses } from '../application/firstPass.ts';
@@ -66,7 +66,15 @@ export type { Outcome } from '../domain/outcome.ts';
 export type { CalibrationDraft, CalibrationSummary, DraftedViews } from '../application/calibration.ts';
 export { REASON_MAX, VIEWS } from '../domain/calibration.ts';
 export type { ProposalInput, RubricSuggestion } from '../application/calibrationChange.ts';
-export type { MovedTogether, Origin, PersonAgreement, RecordedView, View, ViewInput } from '../domain/calibration.ts';
+export type {
+  MonthAgreement,
+  MovedTogether,
+  Origin,
+  PersonAgreement,
+  RecordedView,
+  View,
+  ViewInput,
+} from '../domain/calibration.ts';
 
 /**
  * One workspace's AI quality signals (AIV-P1-127): how many verdicts per prompt version, deployment, verdict and reason
@@ -92,6 +100,8 @@ export type QualityCounts = {
 export interface QualitySignals {
   /** The workspace's verdicts given or changed, and interview outcomes recorded, at or after `since`. */
   countsFor(workspaceId: string, since: Date): Promise<QualityCounts>;
+  /** Calibration agreement by month from the views recorded at or after `since` (AIV-P5-024): counts only. */
+  agreementFor(workspaceId: string, since: Date): Promise<MonthAgreement[]>;
 }
 
 /**

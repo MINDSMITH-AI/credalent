@@ -12,6 +12,7 @@ import type {
   RecordHireInput,
 } from '../application/packs.ts';
 import type { MemberFactsInput } from '../domain/facts.ts';
+import type { MonthOverrides } from '../domain/override.ts';
 import type { ClientView } from '../domain/share.ts';
 import type {
   Alongside,
@@ -26,6 +27,7 @@ import type {
 import type { WorkspacePack } from '../application/workspacePacks.ts';
 
 export { PackError } from '../domain/pack.ts';
+export type { MonthOverrides } from '../domain/override.ts';
 export type { Decision, DecisionPack, DecisionValue, Hire, PackMember, PackStatus } from '../domain/pack.ts';
 export type { CitedStatement, MemberSummary, StoredMemberSummary } from '../domain/summary.ts';
 export type {
@@ -315,4 +317,9 @@ export interface ClientShares {
    * a malformed input or a candidate the client was not shown; a dead link as `openShare`.
    */
   respond(token: string, responses: unknown, alongside?: RespondAlongside): Promise<RespondOutcome>;
+}
+
+/** The operator console's read of overridden decisions (AIV-P5-024, ADR-012), for `/ops` only: counts per month. */
+export interface OverrideReads {
+  overridesFor(workspaceId: string, since: Date): Promise<MonthOverrides[]>;
 }
