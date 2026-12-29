@@ -3,6 +3,7 @@ import type { Book, Company, ShownMonth } from './book.ts';
 
 export const emptyBook: Book = {
   today: '2026-12-26',
+  trialToday: '2026-12-26',
   pilot: false,
   money: true,
   companies: [],

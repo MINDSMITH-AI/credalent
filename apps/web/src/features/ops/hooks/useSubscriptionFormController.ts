@@ -19,6 +19,7 @@ import {
 } from '../domain/subscriptions.ts';
 import { searchWorkspaces } from '../services/searchWorkspaces.ts';
 import { createSubscription, grantComplimentary, previewSubscription } from '../services/subscriptions.ts';
+import { useFocusInvalid } from './useFocusInvalid.ts';
 
 /**
  * "Create a subscription" (AIV-P5-028): edit, preview what happens, then create. Nothing is written until "Create
@@ -40,6 +41,12 @@ export function useSubscriptionFormController(plans: Plan[], today: string, feat
   const [results, setResults] = useState<{ id: string; name: string }[] | null>(null);
   const [searching, setSearching] = useState(false);
   const [searchFailed, setSearchFailed] = useState(false);
+  const { formRef, focusInvalid } = useFocusInvalid();
+  // The one place a mistake is shown: the form goes to it.
+  const showErrors = (next: FormErrors) => {
+    setErrors(next);
+    focusInvalid();
+  };
 
   // The preview is of what was typed: changing anything closes it, so a stale card is never the one created.
   const reopen = () => {
@@ -56,12 +63,13 @@ export function useSubscriptionFormController(plans: Plan[], today: string, feat
   const refused = (code: SubscriptionErrorCode, featureKey?: string) => {
     const field = fieldOf(code, featureKey);
     if (field) {
-      setErrors({ [field]: code });
+      showErrors({ [field]: code });
       setStep('edit');
     } else setFailure(code);
   };
 
   return {
+    formRef,
     values,
     plans: sellablePlans(plans),
     onChange: (field, value) => {
@@ -140,7 +148,7 @@ export function useSubscriptionFormController(plans: Plan[], today: string, feat
       if (values.kind === 'candidate') {
         const checked = checkCandidateForm(values, today);
         if ('errors' in checked) {
-          setErrors(checked.errors);
+          showErrors(checked.errors);
           return;
         }
         setErrors({});
@@ -149,7 +157,7 @@ export function useSubscriptionFormController(plans: Plan[], today: string, feat
       }
       const checked = checkWorkspaceForm(values);
       if ('errors' in checked) {
-        setErrors(checked.errors);
+        showErrors(checked.errors);
         return;
       }
       setPreviewing(true);

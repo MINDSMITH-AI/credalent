@@ -19,7 +19,9 @@ export type InvoiceEditorView = {
   saving: boolean;
   saved: boolean;
   refusal: InvoiceRefusal | null;
-  lineErrors: boolean[];
+  lineErrors: { name: boolean; quantity: boolean; unit: boolean }[];
+  /** A refused save focuses its first invalid field. */
+  formRef: { current: HTMLFormElement | null };
   periodError: boolean;
   onLineChange: (key: string, field: 'name' | 'quantity' | 'unit', value: string) => void;
   onAddLine: () => void;

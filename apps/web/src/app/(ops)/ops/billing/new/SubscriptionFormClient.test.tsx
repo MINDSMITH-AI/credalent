@@ -308,3 +308,30 @@ describe('Complimentary Plus needs an end date and a reason (AIV-P5-028)', () =>
     expect(createSubscription).not.toHaveBeenCalled();
   });
 });
+
+const reason = () => screen.getByLabelText('Reason (required, kept in the audit log)');
+
+describe('The form goes where the operator has to look (AIV-P2-238)', () => {
+  it('takes the reader to the empty reason when Preview is refused', async () => {
+    previewSubscription.mockResolvedValue({ ok: false, error: 'reason_required' });
+    const user = await chooseWorkspace();
+    const scrolled = vi.fn();
+    reason().scrollIntoView = scrolled;
+    await user.click(preview());
+    expect(document.activeElement).toBe(reason());
+    expect(scrolled).toHaveBeenCalled();
+  });
+
+  it('brings a valid preview into view, and after creating links to the workspace', async () => {
+    createSubscription.mockResolvedValue({ ok: true });
+    const user = await chooseWorkspace();
+    await user.type(reason(), 'Pilot agreement');
+    await user.click(preview());
+    expect(document.activeElement?.contains(screen.getByRole('button', { name: 'Create subscription' }))).toBe(true);
+    expect(document.activeElement).not.toBe(document.body);
+    await user.click(screen.getByRole('button', { name: 'Create subscription' }));
+    expect((await screen.findByRole('link', { name: 'See the workspace' })).getAttribute('href')).toBe(
+      '/ops/workspaces/0190d4a2-0000-7000-8000-0000000000a1',
+    );
+  });
+});

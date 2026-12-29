@@ -89,6 +89,7 @@ export function ChangePlan(view: ChangePlanView) {
             <>
               <p>
                 {t('change', {
+                  plans: preview.from.planName === preview.to.planName ? 'same' : 'other',
                   from: preview.from.planName,
                   to: preview.to.planName,
                   fromSeats: preview.from.members,

@@ -27,8 +27,8 @@ function talkTo(book: Book) {
   const netOf = (company: Company) => termsOf(company, book.today)?.netMinor ?? 0;
   const endsSoon = (company: Company) =>
     company.trialEndsOn !== null &&
-    company.trialEndsOn >= book.today &&
-    daysBetween(book.today, company.trialEndsOn) <= TRIAL_DAYS;
+    company.trialEndsOn >= book.trialToday &&
+    daysBetween(book.trialToday, company.trialEndsOn) <= TRIAL_DAYS;
   const trials = active
     .filter(endsSoon)
     .toSorted((a, b) => (a.trialEndsOn as string).localeCompare(b.trialEndsOn as string));

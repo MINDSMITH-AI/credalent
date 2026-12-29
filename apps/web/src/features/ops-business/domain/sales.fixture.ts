@@ -55,6 +55,7 @@ export const month = (over: Partial<ShownMonth> = {}): ShownMonth => ({
 
 export const book = (over: Partial<Book> = {}): Book => ({
   today: '2026-12-26',
+  trialToday: '2026-12-26',
   pilot: false,
   money: true,
   companies: [],

@@ -9,6 +9,7 @@ import {
   INVOICE_TERMS,
   lineOf,
   MAX_LINE_NAME,
+  MAX_QUANTITY,
   type InvoiceDocument,
   type InvoiceTerms,
 } from '../domain/invoices.ts';
@@ -45,6 +46,7 @@ export function InvoiceEditor({
   const { draft } = view;
   return (
     <form
+      ref={view.formRef}
       className="flex flex-col gap-4"
       noValidate
       onSubmit={(event) => {
@@ -79,7 +81,7 @@ export function InvoiceEditor({
             return (
               <Card key={line.key} as="fieldset" tone="inset" legend={name} className="w-full">
                 <div className="flex flex-col gap-3">
-                  <Field label={t('name')} error={view.lineErrors[i] && t('lineError')}>
+                  <Field label={t('name')} error={view.lineErrors[i]?.name && t('lineNameError')}>
                     {(control) => (
                       <Input
                         {...control}
@@ -90,7 +92,10 @@ export function InvoiceEditor({
                     )}
                   </Field>
                   <div className="grid grid-cols-2 gap-3">
-                    <Field label={t('quantity')}>
+                    <Field
+                      label={t('quantity')}
+                      error={view.lineErrors[i]?.quantity && t('lineQuantityError', { max: MAX_QUANTITY })}
+                    >
                       {(control) => (
                         <Input
                           {...control}
@@ -100,7 +105,7 @@ export function InvoiceEditor({
                         />
                       )}
                     </Field>
-                    <Field label={t('unit')}>
+                    <Field label={t('unit')} error={view.lineErrors[i]?.unit && t('lineUnitError')}>
                       {(control) => (
                         <Input
                           {...control}

@@ -5,12 +5,14 @@ import {
   aedText,
   dueOn,
   lineOf,
+  lineProblems,
   type InvoiceDocument,
   type InvoiceRefusal,
   type InvoiceTerms,
 } from '../domain/invoices.ts';
 import type { InvoiceDraft, InvoiceEditorView } from '../domain/invoiceViews.ts';
 import { saveInvoiceDraft } from '../services/invoices.ts';
+import { useFocusInvalid } from './useFocusInvalid.ts';
 
 const draftOf = (invoice: InvoiceDocument): InvoiceDraft => ({
   lines: invoice.lines
@@ -35,6 +37,8 @@ const same = (a: InvoiceDraft, b: InvoiceDraft) =>
     return other && line.name === other.name && line.quantity === other.quantity && line.unit === other.unit;
   });
 
+const NO_PROBLEMS = { name: false, quantity: false, unit: false };
+
 /**
  * A draft invoice's own lines, period and terms (AIV-P5-049). `document` is what the preview shows while typing: its
  * totals are for display, and the server makes them again from the saved lines.
@@ -46,6 +50,7 @@ export function useInvoiceEditorController(invoice: InvoiceDocument, today: stri
   const [refusal, setRefusal] = useState<InvoiceRefusal | null>(null);
   const [saved, setSaved] = useState(false);
   const [saving, run] = usePending();
+  const { formRef, focusInvalid } = useFocusInvalid();
   const added = useRef(0);
   const dirty = !same(draft, stored);
   // The version the typing started from: after someone else's save, a second press must not overwrite it.
@@ -85,7 +90,8 @@ export function useInvoiceEditorController(invoice: InvoiceDocument, today: stri
     saved: saved && !dirty,
     refusal,
     /** Shown once a save was tried, so a line is not refused while it is typed. */
-    lineErrors: draft.lines.map((_, i) => shown && !typed[i]),
+    lineErrors: draft.lines.map((line) => (shown ? lineProblems(line) : NO_PROBLEMS)),
+    formRef,
     periodError: shown && !periodOk,
     onLineChange: (key: string, field: 'name' | 'quantity' | 'unit', value: string) =>
       change({ lines: draft.lines.map((line) => (line.key === key ? { ...line, [field]: value } : line)) }),
@@ -104,7 +110,7 @@ export function useInvoiceEditorController(invoice: InvoiceDocument, today: stri
     onSave: () => {
       setShown(true);
       const ready = typed.filter((line) => line !== null);
-      if (ready.length !== typed.length || !periodOk) return;
+      if (ready.length !== typed.length || !periodOk) return focusInvalid();
       void run(async () => {
         const result = await saveInvoiceDraft({
           workspaceId: invoice.workspaceId,

@@ -980,6 +980,19 @@ describe('each operator role reaches only its own part of the console', () => {
     }
   });
 
+  // AIV-P2-238: trials are counted on the UTC day (AIV-P5-056), the rest of the book on the Gulf day.
+  it('gives the book both days: the Gulf one, and the UTC one for trials', async () => {
+    supportConsole.openCounts.mockResolvedValue({});
+    ai.usage.mockResolvedValue({ dailyBudget: 0, days: [] });
+    roles.set('rania.k@example.com', 'owner');
+    vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-12-29T20:30:00Z') });
+    try {
+      expect(await m.businessBook()).toMatchObject({ today: '2026-12-30', trialToday: '2026-12-29' });
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   // AIV-P2-190 Scenario: Test to me.
   it('a test email goes to the operator who pressed and to no other address', async () => {
     roles.set('rania.k@example.com', 'owner');

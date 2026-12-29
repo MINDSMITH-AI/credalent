@@ -121,6 +121,22 @@ describe('Change plan or seats', () => {
     expect(screen.getByText(words)).toBeDefined();
   });
 
+  it('names the plan once when only the seats change', () => {
+    const preview = {
+      from: { planName: 'QA Team Monthly', members: 7 },
+      to: { planName: 'QA Team Monthly', members: 10 },
+      replaces: null,
+      effectiveOn: '2026-12-29',
+      renewsOn: '2027-01-29',
+      currentNext: aed(145_000),
+      next: aed(181_000),
+      endedAddOns: [],
+      basedOn: 0,
+    };
+    show(<ChangePlan {...plan({ preview })} />);
+    expect(screen.getByText('QA Team Monthly, 7 to 10 seats, from 29 December 2026.')).toBeTruthy();
+  });
+
   it('says how many seats are in use when too few are asked for', () => {
     show(<ChangePlan {...plan({ refusal: { error: 'seats_in_use', seats: 5 } })} />);
     expect(screen.getByRole('alert').textContent).toBe(

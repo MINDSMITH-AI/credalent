@@ -25,7 +25,16 @@ import { defaultLocale, formatExactMoney } from '@credalent/i18n';
 import { z } from 'zod';
 import { aedText, filsOf } from '../../ops-business/domain/monthForm.ts';
 
-export { aedText, billingDetailsSchema, filsOf, financeSettingsSchema, INVOICE_TERMS, InvoiceError, MAX_LINE_NAME };
+export {
+  aedText,
+  MAX_QUANTITY,
+  billingDetailsSchema,
+  filsOf,
+  financeSettingsSchema,
+  INVOICE_TERMS,
+  InvoiceError,
+  MAX_LINE_NAME,
+};
 export { dueOn, PRINTABLE, printed, SubscriptionError };
 export type { BillingDetails, FinanceSettings, InvoiceDocument, InvoiceTerms };
 
@@ -157,19 +166,26 @@ export type InvoiceResult<T = void> = { ok: true; value: T } | { ok: false; erro
 /** A hand-written line as typed. `key` is the browser's own, to keep a row's focus. */
 export type LineDraft = { key: string; name: string; quantity: string; unit: string };
 const wholeOf = (text: string) => (/^\d{1,6}$/.test(text.trim()) ? Number(text.trim()) : null);
-/** A typed line's amounts, or null while it is not one yet. The server checks it again. */
-export function lineOf({ name: typed, quantity, unit }: Pick<LineDraft, 'name' | 'quantity' | 'unit'>) {
+/** Each part of a typed line, null while it is not one. */
+function readLine({ name: typed, quantity, unit }: Pick<LineDraft, 'name' | 'quantity' | 'unit'>) {
   const name = printed(typed);
   const count = wholeOf(quantity);
   const unitMinor = filsOf(unit);
-  return name &&
-    PRINTABLE.test(name) &&
-    count &&
-    count <= MAX_QUANTITY &&
-    unitMinor !== null &&
-    unitMinor <= MAX_UNIT_MINOR
-    ? { name, quantity: count, unitMinor }
-    : null;
+  return {
+    name: name && PRINTABLE.test(name) ? name : null,
+    quantity: count && count <= MAX_QUANTITY ? count : null,
+    unitMinor: unitMinor !== null && unitMinor <= MAX_UNIT_MINOR ? unitMinor : null,
+  };
+}
+/** A typed line's amounts, or null while it is not one yet. The server checks it again. */
+export function lineOf(draft: Pick<LineDraft, 'name' | 'quantity' | 'unit'>) {
+  const { name, quantity, unitMinor } = readLine(draft);
+  return name && quantity && unitMinor !== null ? { name, quantity, unitMinor } : null;
+}
+/** Which fields of a typed line are wrong. */
+export function lineProblems(draft: Pick<LineDraft, 'name' | 'quantity' | 'unit'>) {
+  const read = readLine(draft);
+  return { name: read.name === null, quantity: read.quantity === null, unit: read.unitMinor === null };
 }
 
 export const SETTINGS_FIELDS = ['legalName', 'address', 'trn', 'accountName', 'iban', 'billingEmail'] as const;

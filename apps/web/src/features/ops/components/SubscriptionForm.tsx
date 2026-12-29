@@ -17,7 +17,7 @@ import {
   ToolbarSearch,
 } from '@credalent/ui';
 import Link from 'next/link';
-import { useId } from 'react';
+import { useId, type ReactNode } from 'react';
 import {
   idEnding,
   INVOICE_DUE_DAYS,
@@ -28,6 +28,7 @@ import {
 import type { Plan } from '../domain/plans.ts';
 import { shortId } from '../domain/workspaces.ts';
 import { FieldRow } from './FieldRow.tsx';
+import { reveal } from './reveal.ts';
 import { ReverseChargePlaceholder } from './ReverseChargePlaceholder.tsx';
 import { WhatTheyGet } from './WhatTheyGet.tsx';
 
@@ -37,6 +38,11 @@ const sellsChecksAbove = (plan: Pick<Plan, 'features'> | undefined) => {
   const checks = plan?.features['evidence.checks'];
   return checks?.kind === 'number' && !!checks.overage;
 };
+const seeWorkspace = (id: string) => (chunks: ReactNode) => (
+  <Link href={`/ops/workspaces/${id}`} className="font-bold underline">
+    {chunks}
+  </Link>
+);
 const dayOf = (iso: string) => new Date(`${iso}T00:00:00Z`);
 
 /**
@@ -52,8 +58,8 @@ const dayOf = (iso: string) => new Date(`${iso}T00:00:00Z`);
  *   "Subscription created." without "and the customer has been emailed", so the ticket's Gherkin "the workspace admin is
  *   emailed" is not met (#1413, AIV-P5-078). A candidate's first line reads "Plus is on for the account ending {ending}
  *   through {date}." (the account is named by its id ending, never by name or email).
- * - "See it in Billing" is not a link and "Cancel" goes to Plans: the Billing page is AIV-P5-053 (#1380), the
- *   subscriptions list AIV-P5-017 (#298). The console sidebar group "Billing and plans" is #1380 too.
+ * - The sent state links to the workspace ("See the workspace", AIV-P2-238), not the board's "See it in Billing", and
+ *   "Cancel" goes to Plans. The console sidebar group "Billing and plans" is AIV-P5-053 (#1380).
  * - The "First invoice" panel appears after "Preview", not live above it: the server computes it (it never trusts a client
  *   number) and the preview is the one call that asks it. Amounts read "AED 1,450" and "AED 1,522.50", not "AED 1,450.00":
  *   the shared money format prints a whole amount without decimals ("AED 49").
@@ -131,7 +137,9 @@ export function SubscriptionForm(view: SubscriptionFormView) {
         {header}
         <SuccessBanner>
           {workspace
-            ? t('created.workspace')
+            ? t.rich('created.workspace', {
+                link: seeWorkspace(values.workspace?.id ?? ''),
+              })
             : t('created.candidate', { ending: idEnding(values.accountId.trim()), date: dayOf(values.endsOn) })}
         </SuccessBanner>
       </>
@@ -144,6 +152,7 @@ export function SubscriptionForm(view: SubscriptionFormView) {
     <>
       {header}
       <form
+        ref={view.formRef}
         className="flex flex-col gap-4"
         noValidate
         onSubmit={(e) => {
@@ -402,133 +411,140 @@ export function SubscriptionForm(view: SubscriptionFormView) {
           </div>
         </Card>
         {previewing ? (
-          <PreviewBanner
-            level={2}
-            title={t('previewTitle')}
-            confirmLabel={t('create')}
-            pendingLabel={t('creating')}
-            cancelLabel={t('back')}
-            errorMessage={t('errors.failed')}
-            onConfirm={view.onCreate}
-            onCancel={view.onBack}
-          >
-            <div className="flex flex-col gap-3">
-              {invoice && (
-                <>
-                  <h3 id={`${base}-invoice`} className="text-card text-text">
-                    {t('invoice.title')}
-                  </h3>
-                  <dl aria-labelledby={`${base}-invoice`} className="flex max-w-96 flex-col gap-1.5">
-                    <div className="flex justify-between gap-4">
-                      <dt className="text-meta text-text-2">{t('invoice.country')}</dt>
-                      <dd className="text-body text-text">{invoice.country}</dd>
-                    </div>
-                    <div className="flex justify-between gap-4">
-                      <dt className="text-meta text-text-2">{t('invoice.vatLabel')}</dt>
-                      <dd className="text-body text-text">
-                        {treatment(invoice.vatTreatment, { rate: invoice.vatRateBp / 10_000 })}
-                      </dd>
-                    </div>
-                    <div className="flex justify-between gap-4">
-                      <dt className="text-meta text-text-2">
-                        {t('invoice.line', {
-                          plan: invoice.planName,
-                          period: t(`periodShort.${invoice.period}`),
-                          count: invoice.members,
-                        })}
-                      </dt>
-                      <dd className="font-mono text-body text-text">{money(invoice.base)}</dd>
-                    </div>
-                    {invoice.extra && (
+          <div ref={reveal} tabIndex={-1}>
+            <PreviewBanner
+              level={2}
+              title={t('previewTitle')}
+              confirmLabel={t('create')}
+              pendingLabel={t('creating')}
+              cancelLabel={t('back')}
+              errorMessage={t('errors.failed')}
+              onConfirm={view.onCreate}
+              onCancel={view.onBack}
+            >
+              <div className="flex flex-col gap-3">
+                {invoice && (
+                  <>
+                    <h3 id={`${base}-invoice`} className="text-card text-text">
+                      {t('invoice.title')}
+                    </h3>
+                    <dl aria-labelledby={`${base}-invoice`} className="flex max-w-96 flex-col gap-1.5">
                       <div className="flex justify-between gap-4">
-                        <dt className="text-meta text-text-2">{t('invoice.extra', { count: invoice.extra.count })}</dt>
-                        <dd className="font-mono text-body text-text">{money(invoice.extra.amount)}</dd>
+                        <dt className="text-meta text-text-2">{t('invoice.country')}</dt>
+                        <dd className="text-body text-text">{invoice.country}</dd>
                       </div>
-                    )}
-                    {invoice.addOns.map((line) => (
-                      <div key={line.key} className="flex justify-between gap-4">
-                        <dt className="text-meta text-text-2">{line.label}</dt>
-                        <dd className="font-mono text-body text-text">{money(line.amount)}</dd>
+                      <div className="flex justify-between gap-4">
+                        <dt className="text-meta text-text-2">{t('invoice.vatLabel')}</dt>
+                        <dd className="text-body text-text">
+                          {treatment(invoice.vatTreatment, { rate: invoice.vatRateBp / 10_000 })}
+                        </dd>
                       </div>
-                    ))}
-                    <div className="flex justify-between gap-4">
-                      <dt className="text-meta text-text-2">{t('invoice.net')}</dt>
-                      <dd className="font-mono text-body text-text">{money(invoice.net)}</dd>
-                    </div>
-                    <div className="flex justify-between gap-4">
-                      <dt className="text-meta text-text-2">
-                        {reverseCharge
-                          ? t('invoice.vatReverseCharge')
-                          : t('invoice.vat', { rate: invoice.vatRateBp / 10_000 })}
-                      </dt>
-                      <dd className="font-mono text-body text-text">{money(invoice.vat)}</dd>
-                    </div>
-                    <div className="flex justify-between gap-4 border-t border-border pt-1.5">
-                      <dt className="text-body font-bold text-text">
-                        {t('invoice.total', { date: dayOf(invoice.dueOn) })}
-                      </dt>
-                      <dd className="font-mono text-body font-bold text-text">{money(invoice.total)}</dd>
-                    </div>
-                  </dl>
-                  {reverseCharge && (
-                    <>
-                      <ReverseChargePlaceholder label={placeholder('label')} text={placeholder('text')} />
-                      <p className="text-body text-text">{held('held', { country: invoice.country })}</p>
-                    </>
-                  )}
-                  <h3 className="text-card text-text">{t('next.title')}</h3>
-                  <p className="text-body text-text">
-                    {[
-                      t('next.part', { label: invoice.planName, amount: money(invoice.base) }),
-                      ...(invoice.extra
-                        ? [t('next.extra', { count: invoice.extra.count, amount: money(invoice.extra.amount) })]
-                        : []),
-                      ...invoice.addOns.map((line) =>
-                        t('next.part', { label: line.label, amount: money(line.amount) }),
-                      ),
-                    ].join(' · ')}{' '}
-                    {t(`next.total.${invoice.period}`, {
-                      // What the lines add up to: the price as the plan states it, with or without VAT.
-                      amount: money(plan?.vat === 'included' ? invoice.total : invoice.net),
-                      vat: plan?.vat ?? 'excluded',
-                      // Only a plan that sells checks above the quota can add them to an invoice (AIV-P5-081).
-                      overage: String(sellsChecksAbove(plan)),
-                    })}
-                  </p>
-                  {Object.entries(values.overrides).length > 0 && (
-                    <ul
-                      aria-label={t('next.agreed')}
-                      className="flex list-disc flex-col gap-1 ps-5 text-body text-text"
-                    >
-                      {Object.entries(values.overrides).map(([key, draft]) => (
-                        <li key={key}>
-                          {t('next.override', {
-                            label: view.rows.find((row) => row.key === key)?.label ?? key,
-                            value: draft.value,
-                            date: dayOf(draft.endsOn),
+                      <div className="flex justify-between gap-4">
+                        <dt className="text-meta text-text-2">
+                          {t('invoice.line', {
+                            plan: invoice.planName,
+                            period: t(`periodShort.${invoice.period}`),
+                            count: invoice.members,
                           })}
-                        </li>
+                        </dt>
+                        <dd className="font-mono text-body text-text">{money(invoice.base)}</dd>
+                      </div>
+                      {invoice.extra && (
+                        <div className="flex justify-between gap-4">
+                          <dt className="text-meta text-text-2">
+                            {t('invoice.extra', { count: invoice.extra.count })}
+                          </dt>
+                          <dd className="font-mono text-body text-text">{money(invoice.extra.amount)}</dd>
+                        </div>
+                      )}
+                      {invoice.addOns.map((line) => (
+                        <div key={line.key} className="flex justify-between gap-4">
+                          <dt className="text-meta text-text-2">{line.label}</dt>
+                          <dd className="font-mono text-body text-text">{money(line.amount)}</dd>
+                        </div>
                       ))}
-                    </ul>
-                  )}
-                </>
-              )}
-              <ul className="flex list-disc flex-col gap-1 ps-5 text-body text-text">
-                <li>
-                  {workspace
-                    ? t('previewItems.starts')
-                    : t('previewItems.plus', { ending: idEnding(values.accountId.trim()), date: dayOf(values.endsOn) })}
-                </li>
-                <li>{t('previewItems.audit')}</li>
-                <li>{t('previewItems.notYet')}</li>
-              </ul>
-              {view.failure && (
-                <div role="alert">
-                  <FieldError id="subscription-failure">{t(`errors.${view.failure}`)}</FieldError>
-                </div>
-              )}
-            </div>
-          </PreviewBanner>
+                      <div className="flex justify-between gap-4">
+                        <dt className="text-meta text-text-2">{t('invoice.net')}</dt>
+                        <dd className="font-mono text-body text-text">{money(invoice.net)}</dd>
+                      </div>
+                      <div className="flex justify-between gap-4">
+                        <dt className="text-meta text-text-2">
+                          {reverseCharge
+                            ? t('invoice.vatReverseCharge')
+                            : t('invoice.vat', { rate: invoice.vatRateBp / 10_000 })}
+                        </dt>
+                        <dd className="font-mono text-body text-text">{money(invoice.vat)}</dd>
+                      </div>
+                      <div className="flex justify-between gap-4 border-t border-border pt-1.5">
+                        <dt className="text-body font-bold text-text">
+                          {t('invoice.total', { date: dayOf(invoice.dueOn) })}
+                        </dt>
+                        <dd className="font-mono text-body font-bold text-text">{money(invoice.total)}</dd>
+                      </div>
+                    </dl>
+                    {reverseCharge && (
+                      <>
+                        <ReverseChargePlaceholder label={placeholder('label')} text={placeholder('text')} />
+                        <p className="text-body text-text">{held('held', { country: invoice.country })}</p>
+                      </>
+                    )}
+                    <h3 className="text-card text-text">{t('next.title')}</h3>
+                    <p className="text-body text-text">
+                      {[
+                        t('next.part', { label: invoice.planName, amount: money(invoice.base) }),
+                        ...(invoice.extra
+                          ? [t('next.extra', { count: invoice.extra.count, amount: money(invoice.extra.amount) })]
+                          : []),
+                        ...invoice.addOns.map((line) =>
+                          t('next.part', { label: line.label, amount: money(line.amount) }),
+                        ),
+                      ].join(' · ')}{' '}
+                      {t(`next.total.${invoice.period}`, {
+                        // What the lines add up to: the price as the plan states it, with or without VAT.
+                        amount: money(plan?.vat === 'included' ? invoice.total : invoice.net),
+                        vat: plan?.vat ?? 'excluded',
+                        // Only a plan that sells checks above the quota can add them to an invoice (AIV-P5-081).
+                        overage: String(sellsChecksAbove(plan)),
+                      })}
+                    </p>
+                    {Object.entries(values.overrides).length > 0 && (
+                      <ul
+                        aria-label={t('next.agreed')}
+                        className="flex list-disc flex-col gap-1 ps-5 text-body text-text"
+                      >
+                        {Object.entries(values.overrides).map(([key, draft]) => (
+                          <li key={key}>
+                            {t('next.override', {
+                              label: view.rows.find((row) => row.key === key)?.label ?? key,
+                              value: draft.value,
+                              date: dayOf(draft.endsOn),
+                            })}
+                          </li>
+                        ))}
+                      </ul>
+                    )}
+                  </>
+                )}
+                <ul className="flex list-disc flex-col gap-1 ps-5 text-body text-text">
+                  <li>
+                    {workspace
+                      ? t('previewItems.starts')
+                      : t('previewItems.plus', {
+                          ending: idEnding(values.accountId.trim()),
+                          date: dayOf(values.endsOn),
+                        })}
+                  </li>
+                  <li>{t('previewItems.audit')}</li>
+                  <li>{t('previewItems.notYet')}</li>
+                </ul>
+                {view.failure && (
+                  <div role="alert">
+                    <FieldError id="subscription-failure">{t(`errors.${view.failure}`)}</FieldError>
+                  </div>
+                )}
+              </div>
+            </PreviewBanner>
+          </div>
         ) : (
           <>
             {view.failure && (
