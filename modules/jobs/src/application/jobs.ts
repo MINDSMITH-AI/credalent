@@ -166,7 +166,8 @@ export type JobStore = SkillStore & {
   /** The slug of the job's public listing, or null when it was never published. */
   publicSlug(workspaceId: string, jobId: string): Promise<string | null>;
   setCodeReading(workspaceId: string, jobId: string, on: boolean): Promise<void>;
-  /** Hides the job from the candidate site, or shows it again (AIV-P1-668); its link and application days stay. */
+  /** Hides the job from the candidate site, or shows it again (AIV-P1-668); its link and application days stay. Also
+   * kept on an unanswered "Remove", so an accepted appeal puts the job back that way (AIV-P5-062). */
   setHidden(workspaceId: string, jobId: string, hidden: boolean): Promise<void>;
   /** Sets the job's own public slug (AIV-P1-668). */
   setPublicSlug(workspaceId: string, jobId: string, slug: string): Promise<void>;
@@ -340,7 +341,7 @@ export type PublishJobInput = {
   workPattern?: WorkPattern | null;
 } & ApplicationDaysInput;
 
-const resourceOf = (job: Job): JobResource => ({ jobId: job.id, clientId: job.clientId });
+export const resourceOf = (job: Job): JobResource => ({ jobId: job.id, clientId: job.clientId });
 
 /** Pay and visa facts are for admins and recruiters only (AIV-P1-687): every job read for a person goes through this. */
 function shownTo<J extends Job>({ role }: Pick<WorkspaceContext, 'role'>, job: J): J {

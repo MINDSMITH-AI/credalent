@@ -51,6 +51,7 @@
   "job-new": ["job-d", "job-industry", "job-save"],
   "jobs-list": [],
   "legal-pages": ["legal-pages"],
+  "listing-appeal": ["ops-moderation"],
   "live-task": ["live-"],
   "marketing-home": ["website"],
   "mcp": ["mcp-"],

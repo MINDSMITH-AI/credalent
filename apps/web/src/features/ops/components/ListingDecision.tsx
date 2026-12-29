@@ -10,7 +10,8 @@ import { MODERATION_DECISIONS, type ModerationDecision } from '@credalent/jobs';
 import { useTranslations } from '@credalent/i18n/react';
 import { Button, Card, Field, FieldError, Input, PreviewConfirmCard, SegmentedControl } from '@credalent/ui';
 import { useEffect, useId, useRef } from 'react';
-import { findingKey, type ListingDecisionView, type QueueItem } from '../domain/moderation.ts';
+import type { ListingDecisionView, QueueItem } from '../domain/moderation.ts';
+import { ListingFinding } from './ListingFinding.tsx';
 
 export function ListingDecision({
   item,
@@ -26,8 +27,6 @@ export function ListingDecision({
   const headingId = useId();
   const decisionErrorId = useId();
   const name = t('heading', { title: item.title, workspace: item.workspaceName });
-  const finding = findingKey(item.flags);
-  const age = item.flags.find((f) => f.rule === 'age')?.limit;
   const fixes = item.flags.map((f) => t(`fix.${f.rule}`));
   const cardRef = useRef<HTMLElement>(null);
   const { decision, message, reason } = view.errors;
@@ -47,8 +46,7 @@ export function ListingDecision({
             {name}
           </h2>
         </div>
-        {finding && <p className="text-body text-text-2">{t(`finding.${finding}`, { age: age ?? 0 })}</p>}
-        {item.flags.some((f) => f.rule === 'pay') && <p className="text-body text-text-2">{t('finding.pay')}</p>}
+        <ListingFinding flags={item.flags} />
         <p className="text-meta text-text-2">
           {t('suggested', {
             count: fixes.length,

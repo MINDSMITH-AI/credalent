@@ -1,5 +1,5 @@
 import type { Tx } from '@credalent/db/client';
-import { and, desc, eq, isNull } from 'drizzle-orm';
+import { and, desc, eq, isNotNull, isNull, or } from 'drizzle-orm';
 import type { ModerationDecision } from '../domain/moderation.ts';
 import { APPLICATIONS_TIME_ZONE, applicationsState } from '../domain/applications.ts';
 import { candidateCompetencies, type PublicJob, type PublicJobLookup } from '../domain/public-job.ts';
@@ -164,17 +164,33 @@ export async function undecidedListings(tx: Tx, workspaceId: string, jobId?: str
 }
 
 /**
- * Every workspace's published listings no person has decided yet, with the workspace's opaque id, for the operator bell's
+ * Every workspace's published listings no person has decided yet, and every listing with an open appeal, with the workspace's opaque id, for the operator bell's
  * count (AIV-P2-230): one query instead of one per workspace. `tx` runs as aivera_public (composition.ts), so it reads
  * public columns and nothing else.
  */
 export async function undecidedEverywhere(tx: Tx) {
   const rows = await tx
-    .select({ ...columns, workspaceId: publicJob.workspaceId })
+    .select({
+      ...columns,
+      workspaceId: publicJob.workspaceId,
+      appealedAt: publicJob.appealedAt,
+      open: publicJob.open,
+      paused: publicJob.paused,
+    })
     .from(publicJob)
-    .where(and(eq(publicJob.open, true), eq(publicJob.paused, false), isNull(publicJob.moderation)))
+    .where(
+      or(
+        isNotNull(publicJob.appealedAt),
+        and(eq(publicJob.open, true), eq(publicJob.paused, false), isNull(publicJob.moderation)),
+      ),
+    )
     .orderBy(publicJob.postedAt);
-  return rows.map(({ workspaceId, ...row }) => ({ workspaceId, job: toPublicJob(row) }));
+  return rows.map(({ workspaceId, appealedAt, open, paused, ...row }) => ({
+    workspaceId,
+    appealedAt,
+    undecided: open && !paused && row.moderation === null,
+    job: toPublicJob(row),
+  }));
 }
 
 /** Stores an operator's decision on the listing until its next write (#530), in the workspace's scoped transaction. */

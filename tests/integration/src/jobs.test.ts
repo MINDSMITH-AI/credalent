@@ -194,6 +194,7 @@ describe('Migrations', () => {
         'job',
         'job_source_file',
         'library_definition',
+        'listing_decision',
         'outbox',
         'public_job',
         'role_template',
@@ -224,6 +225,8 @@ describe('Migrations', () => {
       { table: 'job_source_file', name: 'job_source_file_job_scope', permissive: 'RESTRICTIVE' },
       { table: 'job_source_file', name: 'job_source_file_tenant_isolation', permissive: 'PERMISSIVE' },
       { table: 'library_definition', name: 'library_definition_tenant_isolation', permissive: 'PERMISSIVE' },
+      { table: 'listing_decision', name: 'listing_decision_job_scope', permissive: 'RESTRICTIVE' },
+      { table: 'listing_decision', name: 'listing_decision_tenant_isolation', permissive: 'PERMISSIVE' },
       { table: 'outbox', name: 'outbox_app_requeue', permissive: 'RESTRICTIVE' },
       { table: 'outbox', name: 'outbox_app_retention', permissive: 'RESTRICTIVE' },
       { table: 'outbox', name: 'outbox_relay_mark', permissive: 'PERMISSIVE' },
@@ -500,6 +503,18 @@ describe('Scenario: A hiring owner sees only granted jobs, even at the database'
     expect(competencyJobs).toEqual([{ job_id: j1 }]);
     const [count] = await rows<{ n: number }>(FAISAL, gulf, sql`select count(*)::int as n from jobs.competency`);
     expect(count?.n).toBe(SIX.length);
+  });
+
+  // SAFETY: mutation check: DROP POLICY listing_decision_job_scope -> this test failed (Faisal read J2's decision)
+  it("Faisal cannot read an operator's decision on another job's listing (AIV-P5-062)", async () => {
+    for (const jobId of [j1, j2])
+      await admin.execute(sql`insert into jobs.listing_decision
+        (id, workspace_id, job_id, decision, reason, decided_by, decided_at, hidden_before)
+        values (gen_random_uuid(), ${gulf}, ${jobId}, 'removed', 'Synthetic', ${ALEX}, now(), false)`);
+    const read = await rows<{ job_id: string }>(FAISAL, gulf, sql`select job_id from jobs.listing_decision`);
+    expect(read).toEqual([{ job_id: j1 }]);
+    const unscoped = await withWorkspace(app, gulf, (tx) => tx.execute(sql`select 1 from jobs.listing_decision`));
+    expect([...unscoped]).toEqual([]);
   });
 
   it('through the contract: listJobs, getJob and getApprovedRubric reach J1 only', async () => {

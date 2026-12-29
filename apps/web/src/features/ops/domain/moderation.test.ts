@@ -14,12 +14,13 @@ describe('decisionRequest', () => {
   it('sends the ids and the flags shown, never the title, and a message and reason only where the decision carries them', () => {
     const ids = { workspaceId: item.workspaceId, jobId: item.jobId, shown: item.flags };
     expect(decisionRequest(item, 'no_problem', 'ignored', 'ignored')).toEqual({ ...ids, decision: 'no_problem' });
-    expect(decisionRequest(item, 'removed', 'Please fix it.', 'A photo.')).toEqual({
-      ...ids,
-      decision: 'removed',
-      message: 'Please fix it.',
-      reason: 'A photo.',
-    });
+    for (const decision of ['fix_asked', 'removed'] as const)
+      expect(decisionRequest(item, decision, 'Please fix it.', 'A photo.')).toEqual({
+        ...ids,
+        decision,
+        message: 'Please fix it.',
+        reason: 'A photo.',
+      });
   });
 });
 

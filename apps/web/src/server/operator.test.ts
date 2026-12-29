@@ -47,7 +47,10 @@ import {
   listPlans,
   putPlanOnSale,
   listOperatorActions,
+  decideListing,
+  decideListingAppeal,
   listPlatformAudit,
+  moderationAppeals,
   listWorkspaceFacts,
   countOnTrial,
   createWorkspaceForCustomer,
@@ -271,6 +274,16 @@ const getUsers = vi.fn(async (..._args: unknown[]) => new Map());
 const warn = vi.hoisted(() => vi.fn());
 // The real module under the fake log: the db package's consumer, which assessment imports, needs `meter`.
 vi.mock('@credalent/observability', async (actual) => ({ ...(await actual()), log: { warn } }));
+// AIV-P5-062: the jobs module's decisions run `alongside` as it does, in its transaction.
+const appealsContract = vi.hoisted(() => ({
+  listAppeals: vi.fn(async (_workspaceId: string): Promise<unknown[]> => []),
+  decideListing: vi.fn(async (_input: unknown, alongside?: (tx: unknown, id: string) => Promise<void>) =>
+    alongside?.('tx', 'd1'),
+  ),
+  decideAppeal: vi.fn(async (_input: unknown, alongside?: (tx: unknown, now: object) => Promise<void>) =>
+    alongside?.('tx', { published: true }),
+  ),
+}));
 const listFlagged = vi.hoisted(() => vi.fn(async (_workspaceId: string): Promise<unknown[]> => []));
 // AIV-P2-038: the console's reads and the budget change, behind their contracts.
 const DEMO = '0190d4a2-0000-7000-8000-000000000001';
@@ -348,6 +361,7 @@ vi.mock('@credalent/workspaces/composition', () => ({
   createAiBudgetConsole: () => ai,
   createCompanyPeople: () => companyPeopleConsole,
   activeMemberAsSystem: async () => true,
+  clientsAsSystem: async () => [],
   membersByRoleAsSystem: async () => [],
   supportClientsAsSystem: reads.supportClientsAsSystem,
   supportInvitationsAsSystem: reads.supportInvitationsAsSystem,
@@ -360,6 +374,7 @@ vi.mock('@credalent/jobs/composition', () => ({
   createListingModeration: () => ({
     flaggedEverywhere: () => bellRead.listings(),
     listFlagged: (workspaceId: string) => listFlagged(workspaceId),
+    ...appealsContract,
   }),
   createSkillReview: () => ({ listPending: () => bellRead.skills() }),
   supportGuidesAsSystem: reads.supportGuidesAsSystem,
@@ -694,6 +709,8 @@ describe('each operator role reaches only its own part of the console', () => {
     ['moderationEmailsOn', 'listings.moderate', () => m.moderationEmailsOn()],
     ['moderationQueue', 'listings.moderate', () => m.moderationQueue()],
     ['decideListing', 'listings.moderate', () => m.decideListing(any)],
+    ['moderationAppeals', 'listings.moderate', () => m.moderationAppeals()],
+    ['decideListingAppeal', 'listings.moderate', () => m.decideListingAppeal(any)],
     ['listModelChanges', 'quality.view', () => m.listModelChanges()],
     ['previewModelChange', 'quality.run', () => m.previewModelChange(MODEL_CHANGE)],
     ['addModelChange', 'quality.run', () => m.addModelChange(MODEL_CHANGE)],
@@ -2094,6 +2111,75 @@ describe('the operator team: invitations, roles and removals', () => {
   });
 });
 
+// AIV-P5-062 (#1372): who may decide an appeal, and the two emails with the only way in to one.
+describe('moderation appeals', () => {
+  const at = new Date('2026-11-21T09:00:00.000Z');
+  const ids = { workspaceId: NADIAS, jobId: 'j1' };
+  const waiting = {
+    jobId: 'j1',
+    decisionId: 'd1',
+    title: 'Accountant',
+    decidedBy: PIA,
+    appealedBy: NADIA,
+    appealedAt: at,
+  };
+  beforeEach(() => {
+    listSummaries.mockResolvedValue({ total: 1, summaries: [{ ...summary, id: NADIAS }] });
+    bellRead.listings.mockResolvedValue([{ workspaceId: NADIAS, postedAt: at }]);
+    appealsContract.listAppeals.mockResolvedValue([waiting]);
+    session.mockResolvedValue(PIA);
+  });
+  // The mocks are shared by the file and only cleared between tests: put their defaults back.
+  afterEach(() => {
+    listSummaries.mockResolvedValue({ total: 1, summaries: [summary] });
+    bellRead.listings.mockResolvedValue([]);
+    appealsContract.listAppeals.mockResolvedValue([]);
+  });
+  const decide = () =>
+    decideListingAppeal({ ...ids, decisionId: 'd1', shown: [], outcome: 'accepted', reason: 'Age limit removed' });
+
+  // SAFETY: mutation check: onlyModerator always true -> this test failed (Pia could decide the appeal of her own decision)
+  it('Pia leaves the appeal of her own decision to Theo, and decides it herself only when nobody else may moderate', async () => {
+    expect(await moderationAppeals()).toMatchObject([{ decisionId: 'd1', leaveToAnother: true }]);
+    await decide();
+    expect(appealsContract.decideAppeal.mock.lastCall?.[0]).toMatchObject({ operatorId: PIA, onlyOperator: false });
+
+    session.mockResolvedValue(THEO);
+    expect(await moderationAppeals()).toMatchObject([{ leaveToAnother: false }]);
+
+    session.mockResolvedValue(PIA);
+    config.list = 'pia.platform@example.com';
+    roles.set('rania.k@example.com', 'view_only');
+    expect(await moderationAppeals()).toMatchObject([{ leaveToAnother: false }]);
+    await decide();
+    expect(appealsContract.decideAppeal.mock.lastCall?.[0]).toMatchObject({ operatorId: PIA, onlyOperator: true });
+  });
+
+  it('the outcome goes to whoever appealed, in the decision’s transaction', async () => {
+    await decide();
+    expect(queueEmail).toHaveBeenCalledExactlyOnceWith(
+      { tx: 'tx', workspaceId: NADIAS },
+      expect.objectContaining({
+        template: 'listing-moderated',
+        to: 'nadia@example.com',
+        data: { decision: 'appeal_accepted', jobTitle: 'Accountant', reason: 'Age limit removed', published: true },
+      }),
+    );
+  });
+
+  it('the decision email links to the page that takes the appeal of that decision', async () => {
+    listFlagged.mockResolvedValueOnce([{ jobId: 'j1', title: 'Accountant', ownerUserId: NADIA, postedAt: at }]);
+    await decideListing({ ...ids, shown: [], decision: 'removed', message: 'Please fix it.', reason: 'A photo.' });
+    expect(queueEmail).toHaveBeenCalledExactlyOnceWith(
+      { tx: 'tx', workspaceId: NADIAS },
+      expect.objectContaining({
+        to: 'nadia@example.com',
+        data: expect.objectContaining({ link: 'https://app.credalent.example/app/jobs/j1/appeal/d1' }),
+      }),
+    );
+  });
+});
+
 // AIV-P2-039: the creator hears the decision by email, from the operator, in the decision's transaction.
 const NADIAS = '0190d4a2-0000-7000-8000-0000000000c1';
 describe('applyStatusChange: the creator is emailed the decision', () => {
@@ -2239,6 +2325,7 @@ describe('listPlatformAudit (AIV-P2-054)', () => {
 
   // SAFETY: mutation check: `query.actorId` added to the names for every role -> this test failed
   // SAFETY: mutation check: took owner.change_stopped out of customerStep -> this test failed (the owner was named)
+  // SAFETY: mutation check: took moderation.appealed out of customerStep -> this test failed (the member was named)
   it('keeps a customer admin’s or owner’s name from a role that may not see a company’s people, filtered by their id too', async () => {
     users[RANIA_ID] = { id: RANIA_ID, email: 'rania.k@example.com', displayName: 'Rania K', createdAt: new Date(0) };
     roles.set('rania.k@example.com', 'view_only');
@@ -2246,7 +2333,9 @@ describe('listPlatformAudit (AIV-P2-054)', () => {
     const approved = { ...entry('e1', ALEX), action: 'support_access.approved' };
     // The company's owner stopped a change of owner (AIV-P2-205): the entry's actor is that owner.
     const stopped = { ...entry('e2', ALEX), action: 'owner.change_stopped' };
-    for (const step of [approved, stopped]) {
+    // A member appealed a decision on their job listing (AIV-P5-062).
+    const appealed = { ...entry('e3', ALEX), action: 'moderation.appealed' };
+    for (const step of [approved, stopped, appealed]) {
       listPlatformEntries.mockResolvedValue({ entries: [step], nextCursor: null });
       for (const query of [{}, { actorId: ALEX }]) {
         const result = await listPlatformAudit(query);
