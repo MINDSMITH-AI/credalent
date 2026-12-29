@@ -38,6 +38,8 @@ const routes: Entry[] = [
   at('/app/jobs', 'recruiter', '/app/jobs'),
   at('/app/jobs/new', 'recruiter', '/app/jobs/new'),
   at('/app/jobs/[jobId]/rubric', 'recruiter', (i) => `/app/jobs/${i.jobId}/rubric`),
+  // No such decision: the branded 404. The page with one is AppealClient.test.tsx's.
+  at('/app/jobs/[jobId]/appeal/[decisionId]', 'recruiter', (i) => `/app/jobs/${i.jobId}/appeal/${NONE}`),
   at('/app/inbox', 'recruiter', '/app/inbox'),
   at('/app/jobs/[jobId]/candidates', 'recruiter', (i) => `/app/jobs/${i.jobId}/candidates`),
   at('/app/candidates/[candidateId]', 'recruiter', (i) => `/app/candidates/${i.candidateId}?job=${i.jobId}`),
