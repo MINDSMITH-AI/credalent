@@ -65,6 +65,7 @@ export const iconOf: Record<NotificationSubject, RowIcon> = {
   support_reply: 'support',
   problem_fixed: 'support',
   support_access: 'support',
+  owner_hand_over: 'approved',
 };
 
 /** What a person can do to their rows, as the bell and the page both offer it. */

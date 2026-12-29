@@ -240,6 +240,7 @@ const {
   createOperatorBellMail,
   createNotificationPurge,
   closeNotifications,
+  handOverBell,
   createMessageSweep,
   createPreparedQueue,
   createReminderQueue,
@@ -1161,6 +1162,7 @@ const applyOwnerChanges = systemConsumer(
     audit: createAudit(appDb, now),
     workspaceIds: async () => (await createWorkspaceDirectory(appDb).listStatuses()).map((w) => w.id),
     now,
+    handOver: handOverBell(now),
   }),
 );
 

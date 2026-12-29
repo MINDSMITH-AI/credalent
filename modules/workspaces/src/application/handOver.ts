@@ -1,3 +1,4 @@
+import type { Tx as DbTx } from '@credalent/db';
 import { canAccept, canUndo, undoEnds, undoOpen, type HandOver } from '../domain/handOver.ts';
 import { WorkspaceError, type Member } from '../domain/workspace.ts';
 import { ForbiddenError, type Action } from '../domain/permissions.ts';
@@ -20,6 +21,31 @@ export type HandOverView = {
   /** The old owner can still undo: until then the new owner asks nobody else. */
   undoOpen: boolean;
 };
+
+/** What happens beside a hand-over's request, in its own transaction: the app tells the asked admin in the bell. */
+export type HandOverHooks = {
+  asked?(tx: DbTx, workspaceId: string, toUserId: string): Promise<void>;
+  /** Nobody is waited on any more: answered, taken back, replaced, or ended with the admin's role or the owner's. */
+  closed?(tx: DbTx, workspaceId: string): Promise<void>;
+};
+
+/**
+ * SAFETY: the store, telling the hooks of every write of the request (AIV-P2-233): every way a request starts or stops
+ * waiting goes through `writeHandOver` or `deleteHandOver`, so none can forget the bell. In the caller's transaction,
+ * before its audit entry. Asking again closes the old row first: one open notification, unread.
+ */
+export const tellingHandOver = (store: WorkspaceStore, tx: DbTx, hooks: HandOverHooks): WorkspaceStore => ({
+  ...store,
+  async writeHandOver(workspaceId, handOver) {
+    await store.writeHandOver(workspaceId, handOver);
+    await hooks.closed?.(tx, workspaceId);
+    if (handOver.status === 'asked') await hooks.asked?.(tx, workspaceId, handOver.toUserId);
+  },
+  async deleteHandOver(workspaceId) {
+    await store.deleteHandOver(workspaceId);
+    await hooks.closed?.(tx, workspaceId);
+  },
+});
 
 /**
  * SAFETY: refuses (`undo_open`) to demote, pause or remove the old owner while they can still undo the hand-over (AIV-P2-206):

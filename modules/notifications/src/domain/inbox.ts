@@ -11,7 +11,7 @@ const EVERYONE = ['owner', 'admin', 'recruiter', 'hiring_owner', 'interviewer'] 
 /**
  * What a notification is about, its kind and the roles that may still read it (checked on every read, with the job
  * grant). `support_reply` (AIV-P2-186), `problem_fixed` (AIV-P2-189) and
- * `operator_message` (AIV-P2-190) and `support_access` (AIV-P5-060) are stored by
+ * `operator_message` (AIV-P2-190), `support_access` (AIV-P5-060) and `owner_hand_over` (AIV-P2-233) are stored by
  * `storeNotification`.
  */
 export const SUBJECTS = {
@@ -29,6 +29,8 @@ export const SUBJECTS = {
   operator_message: { kind: 'good_to_know', roles: EVERYONE },
   /** A Credalent operator asks an admin for support access (AIV-P5-060); gone once answered or lapsed. */
   support_access: { kind: 'needs_you', roles: ['owner', 'admin'] },
+  /** The owner asks one admin to take the workspace over (AIV-P2-233); gone once the request no longer waits. */
+  owner_hand_over: { kind: 'needs_you', roles: ['owner', 'admin'] },
   /** A known problem the member follows was marked fixed (AIV-P2-189). */
   problem_fixed: { kind: 'good_to_know', roles: EVERYONE },
 } as const satisfies Record<string, { kind: NotificationKind; roles: readonly MemberRole[] }>;
@@ -175,6 +177,8 @@ export function pathOf({ subject, jobId, candidateId, refId }: Place): string {
       return person ?? job;
     case 'support_access':
       return '/app/settings/support-access';
+    case 'owner_hand_over':
+      return '/app/settings/members/roles';
     case 'problem_fixed':
       return '/app/help';
     case 'support_reply':

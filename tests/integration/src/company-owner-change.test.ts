@@ -10,6 +10,7 @@ import {
   type WorkspaceContext,
   type WorkspacesContract,
 } from '@credalent/workspaces';
+import { handOverBell } from '@credalent/notifications/composition';
 import { createOwnerChangeSweep, createWorkspaces } from '@credalent/workspaces/composition';
 import { sql } from 'drizzle-orm';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
@@ -43,6 +44,9 @@ beforeAll(async () => {
     app,
     createAudit(app, () => now),
     () => now,
+    undefined,
+    undefined,
+    handOverBell(() => now),
   );
 });
 
@@ -232,6 +236,7 @@ describe('Scenario: Change the owner', () => {
       audit: createAudit(app, () => now),
       workspaceIds: async () => [due, early, none, user(404)],
       now: () => now,
+      handOver: {},
     });
     expect(await sweep()).toEqual({ applied: 1, cancelled: 0, failed: 0 });
     expect(await roles(due)).toEqual(CHANGED);
@@ -244,20 +249,37 @@ describe('Scenario: Change the owner', () => {
       audit: { ...createAudit(app, () => now), record: () => Promise.reject(new TypeError('ayesha@example.com')) },
       workspaceIds: async () => [early],
       now: () => now,
+      handOver: {},
     });
     expect(await failing()).toEqual({ applied: 0, cancelled: 0, failed: 1, errorType: 'TypeError' });
     expect(await roles(early)).toEqual(START);
     expect(await sweep()).toEqual({ applied: 1, cancelled: 0, failed: 0 });
   });
 
+  // Through the worker's own pass, which builds its workspaces itself.
+  // SAFETY: mutation check: createOwnerChangeSweep did not pass `config.handOver` on -> this test failed (Omar's bell
+  // still counted a request that is gone)
   it("the old owner's open hand-over request ends with the change", async () => {
     const id = await company('Request ends');
     await as(AYESHA, id, (ctx) => workspaces.askHandOver(ctx, OMAR));
     await replace(id);
     now = new Date(T0.getTime() + 3 * DAY);
-    expect(await job(id)).toBe('applied');
+    const sweep = createOwnerChangeSweep({
+      db: app,
+      audit: createAudit(app, () => now),
+      workspaceIds: async () => [id],
+      now: () => now,
+      handOver: handOverBell(() => now),
+    });
+    expect(await sweep()).toEqual({ applied: 1, cancelled: 0, failed: 0 });
     expect([...(await admin.execute(sql`select 1 from workspaces.hand_over where workspace_id = ${id}`))]).toEqual([]);
     expect((await logs(id)).platform.at(-1)?.after).toMatchObject({ handOverEnded: true });
+    // Omar's bell row for the request goes with it (AIV-P2-233).
+    expect([
+      ...(await admin.execute(
+        sql`select user_id, closed_at is not null as closed from notifications.notification where workspace_id = ${id}`,
+      )),
+    ]).toEqual([{ user_id: OMAR, closed: true }]);
   });
 });
 
