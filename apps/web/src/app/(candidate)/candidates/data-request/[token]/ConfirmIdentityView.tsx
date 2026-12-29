@@ -11,7 +11,7 @@ export function ConfirmIdentityView({
 }: {
   token: string;
   opened: IdentityState;
-  kind?: 'export' | 'correct' | undefined;
+  kind?: 'correct' | undefined;
 }) {
   return <ConfirmIdentity kind={kind} model={useConfirmIdentityController(token, opened)} />;
 }

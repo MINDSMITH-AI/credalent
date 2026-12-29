@@ -36,7 +36,7 @@ import {
 import { deletionRequest, outbox, person as personTable } from './infrastructure/schema.ts';
 
 export { approveErasure, candidatesErasure as personErasure, createErasureHandlers } from './infrastructure/erasure.ts';
-// AIV-P5-061: "Export my data" and "Correct my data".
+// AIV-P5-061: "Correct my data".
 export {
   confirmPrivacyRequest,
   createCorrections,
@@ -578,7 +578,7 @@ export function createDeletionQueue(
   }
 
   return {
-    // AIV-P5-061: the export and correct requests in the same queue.
+    // AIV-P5-061: the correction requests in the same queue.
     ...privacyRequestQueue((work) => db.transaction(work), audit, now, bell),
 
     listDeletionRequests: (workspaceId: string): Promise<QueuedDeletion[]> =>

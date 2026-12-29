@@ -25,7 +25,7 @@ import { lockLiveAccount } from './candidateMutes';
 import { getDb } from './db';
 import { getNotifications } from './notifications';
 
-// "Export my data" and "Correct my data" (AIV-P5-061): the candidate's side. The account id comes from the candidate
+// "Correct my data" (AIV-P5-061): the candidate's side. The account id comes from the candidate
 // session, or from the request a single-use emailed link names, never from the client.
 
 /**
@@ -57,8 +57,11 @@ export type RequestOutcome = 'sent' | 'already' | 'nothing_held' | 'unavailable'
 export async function requestMyData(
   userId: string,
   email: string,
-  input: { kind: 'export' } | { kind: 'correct'; description: string },
+  input: { kind: 'correct'; description: string },
 ): Promise<RequestOutcome> {
+  // No export until its file can be made (AIV-P5-071), whatever a caller sends.
+  // SAFETY: mutation check: removed this refusal -> "a request for an export sent to the server directly is refused" failed
+  if ((input.kind as string) !== 'correct') throw new Error('privacy request kind not offered');
   const outbound = getNotifications();
   // No email, no identity check: nothing is stored.
   if (!outbound) return 'unavailable';
@@ -73,9 +76,7 @@ export async function requestMyData(
     if (open && open.status !== 'waiting') return 'already';
     const id = open?.id ?? uuidv7();
     const token = randomBytes(32).toString('base64url');
-    if (input.kind === 'correct') {
-      await saveCorrectionText(tx, userId, id, input.description);
-    }
+    await saveCorrectionText(tx, userId, id, input.description);
     const send = () =>
       queueAccountEmail(outbound.notifications, tx, {
         template: 'privacy-check',
@@ -109,15 +110,15 @@ export const readIdentityLink = (token: string): Promise<PrivacyLink> =>
 export function confirmIdentity(token: string): Promise<PrivacyLink> {
   const db = getDb();
   return db.transaction((tx) =>
-    confirmPrivacyRequest(tx, token, createAudit(db), new Date(), async ({ id, accountId, kind }) => {
+    confirmPrivacyRequest(tx, token, createAudit(db), new Date(), async ({ id, accountId }) => {
       const email = (await getIdentity().getUser(accountId, { tx }))?.email;
       if (!email) throw new Error('privacy request without an account email');
       const accounts = candidateAccountsIn(tx);
       return accounts.withAccount(accountId, async () => {
         const holders = await holdersOf(tx, accountId, email);
-        const description = kind === 'correct' ? await takeCorrectionText(tx, accountId, id) : undefined;
-        if (kind === 'correct' && description === undefined) throw new Error('correction without its description');
-        return { holders, ...(description !== undefined && { description }) };
+        const description = await takeCorrectionText(tx, accountId, id);
+        if (description === undefined) throw new Error('correction without its description');
+        return { holders, description };
       });
     }),
   );

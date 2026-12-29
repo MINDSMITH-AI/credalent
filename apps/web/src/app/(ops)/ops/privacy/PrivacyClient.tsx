@@ -13,10 +13,10 @@ import {
 import { useDeletionStatusController } from '@/features/ops/hooks/useDeletionStatusController.ts';
 import { useErasureController } from '@/features/ops/hooks/useErasureController.ts';
 import { approveDeletion, rerunDeletion } from '@/features/ops/services/markDeletion.ts';
-import { prepareExport, sendCorrection } from '@/features/ops/services/dataRequest.ts';
+import { sendCorrection } from '@/features/ops/services/dataRequest.ts';
 
-type Props = { row: Exclude<PrivacyRow, { kind: 'export' | 'correct' }>; request: string };
-type DataRow = Extract<PrivacyRow, { kind: 'export' | 'correct' }>;
+type Props = { row: Exclude<PrivacyRow, { kind: 'correct' }>; request: string };
+type DataRow = Extract<PrivacyRow, { kind: 'correct' }>;
 
 export function PrivacyClient({ rows }: { rows: PrivacyRow[] }) {
   return (
@@ -26,7 +26,7 @@ export function PrivacyClient({ rows }: { rows: PrivacyRow[] }) {
         row.kind ? (
           <div className="flex items-center justify-end gap-1">
             {row.status === 'verified' && <DataClient row={row} request={request} />}
-            {row.kind === 'correct' && <CloseCorrectionClient row={row} request={request} />}
+            <CloseCorrectionClient row={row} request={request} />
           </div>
         ) : (
           <div className="flex items-center justify-end gap-1">
@@ -60,10 +60,9 @@ function StatusClient({ row, request }: Props) {
 function DataClient({ row, request }: { row: DataRow; request: string }) {
   return (
     <DataRequestStart
-      kind={row.kind}
       request={request}
       total={row.total}
-      view={useDataRequestController(row.requestId, row.kind === 'correct' ? sendCorrection : prepareExport)}
+      view={useDataRequestController(row.requestId, sendCorrection)}
     />
   );
 }

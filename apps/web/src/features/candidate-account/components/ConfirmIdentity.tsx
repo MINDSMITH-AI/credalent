@@ -4,16 +4,10 @@ import type { Route } from 'next';
 import Link from 'next/link';
 import type { ConfirmIdentityModel } from '../domain/privacyRequest.ts';
 
-// The identity check of an export or correct request (AIV-P5-061): one button, so a mail scanner that opens the link uses
+// The identity check of a correction request (AIV-P5-061): one button, so a mail scanner that opens the link uses
 // nothing up. No artboard draws it; it follows the candidate site's small cards.
 
-export function ConfirmIdentity({
-  kind,
-  model,
-}: {
-  kind?: 'export' | 'correct' | undefined;
-  model: ConfirmIdentityModel;
-}) {
+export function ConfirmIdentity({ kind, model }: { kind?: 'correct' | undefined; model: ConfirmIdentityModel }) {
   const t = useTranslations('candidate.identityCheck');
   return (
     <>

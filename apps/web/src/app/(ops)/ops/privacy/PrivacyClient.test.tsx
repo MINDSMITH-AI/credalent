@@ -9,7 +9,7 @@ import type { PrivacyRow } from '@/features/ops/components/PrivacyQueue.tsx';
 import { PrivacyClient } from './PrivacyClient.tsx';
 
 // AIV-P5-086, AIV-P5-085: the actions of a deletion request, from the row to the server action. Synthetic ids only.
-const data = vi.hoisted(() => ({ sendCorrection: vi.fn(), prepareExport: vi.fn(), closeCorrection: vi.fn() }));
+const data = vi.hoisted(() => ({ sendCorrection: vi.fn(), closeCorrection: vi.fn() }));
 vi.mock('@/features/ops/services/dataRequest.ts', () => data);
 const actions = vi.hoisted(() => ({
   approveDeletion: vi.fn(),
@@ -187,8 +187,8 @@ const queue = (rows: PrivacyRow[]) =>
     </IntlProvider>,
   );
 
-// AIV-P5-061: export and correct requests in the same queue.
-describe('Feature: Export and correct requests in the queue (AIV-P5-061)', () => {
+// AIV-P5-061: correction requests in the same queue.
+describe('Feature: Correction requests in the queue (AIV-P5-061)', () => {
   const correction: PrivacyRow = {
     kind: 'correct',
     requestId: '0190d4a2-0000-7000-8000-000000000301',
@@ -206,11 +206,11 @@ describe('Feature: Export and correct requests in the queue (AIV-P5-061)', () =>
   };
 
   it('Scenario: A request waits for the identity check: named, counted, and with nothing to press', () => {
-    queue([{ ...correction, kind: 'export', ending: '771', status: 'waiting', total: 2 }]);
+    queue([{ ...correction, ending: '771', status: 'waiting', total: 2 }]);
     const cells = screen.getByRole('row', { name: /771/ }).textContent;
-    for (const text of ['Export my data', 'Candidate · …771', '2 workspaces', 'Waiting for identity check'])
+    for (const text of ['Correct my data', 'Candidate · …771', '2 workspaces', 'Waiting for identity check'])
       expect(cells).toContain(text);
-    expect(screen.queryByRole('button', { name: /^(Send to|Prepare)/ })).toBeNull();
+    expect(screen.queryByRole('button', { name: /^Send to/ })).toBeNull();
   });
 
   it('Scenario: A correction goes to the workspace: the preview, then only Confirm sends it', async () => {
@@ -256,12 +256,13 @@ describe('Feature: Export and correct requests in the queue (AIV-P5-061)', () =>
     expect(line).toContain('19 Nov');
   });
 
-  it('an export is prepared, and a request that moved on keeps the card open and says so', async () => {
-    data.prepareExport.mockResolvedValue('gone');
-    queue([{ ...correction, kind: 'export', total: 2 }]);
-    await press('Prepare export: Candidate · …019');
-    expect(screen.getByRole('dialog').textContent).toContain('from the 2 workspaces that hold it');
-    await press('Prepare export');
+  it('a request that moved on keeps the card open and says so', async () => {
+    data.sendCorrection.mockResolvedValue('gone');
+    queue([{ ...correction, total: 2 }]);
+    await press('Send to the workspaces: Candidate · …019');
+    expect(screen.getByRole('dialog').textContent).toContain('to the 2 workspaces that hold');
+    refresh.mockClear();
+    await press('Send');
     expect(screen.getByRole('alert').textContent).toContain('has changed since you opened it');
     expect(refresh).not.toHaveBeenCalled();
   });

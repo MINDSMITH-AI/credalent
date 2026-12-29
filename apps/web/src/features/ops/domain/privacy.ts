@@ -1,4 +1,4 @@
-// The privacy request queue's rules and rows: deletion (AIV-P1-404), export and correct (AIV-P5-061). Pure: no React, no
+// The privacy request queue's rules and rows: deletion (AIV-P1-404), correction (AIV-P5-061). Pure: no React, no
 // I/O (ADR-003).
 import { z } from 'zod';
 
@@ -15,8 +15,8 @@ export type DeletionStatus = MarkedStatus | 'closed';
 export const CLOSED_AS = ['deleted_by_hand', 'withdrawn'] as const;
 export type ClosedAs = (typeof CLOSED_AS)[number];
 
-/** An export or correct request's status (AIV-P5-061); `waiting` for the candidate to confirm it by email. */
-export type DataStatus = 'waiting' | 'verified' | 'with_workspace' | 'preparing' | 'done' | 'lapsed' | 'closed';
+/** A correction request's status (AIV-P5-061); `waiting` for the candidate to confirm it by email. */
+export type DataStatus = 'waiting' | 'verified' | 'with_workspace' | 'done' | 'lapsed' | 'closed';
 
 /** Nothing is left to do: erased, closed without an erasure, or never confirmed. */
 export const isFinished = ({ status }: { status: DeletionStatus | DataStatus }) =>
@@ -90,10 +90,10 @@ export function deletionDue(requestedAt: Date, status: DeletionStatus | DataStat
   };
 }
 
-/** An export or correct request as the server lists it: opaque ids, a count and times, never what was asked. */
+/** A correction request as the server lists it: opaque ids, a count and times, never what was asked. */
 export type DataRequestItem = {
   requestId: string;
-  kind: 'export' | 'correct';
+  kind: 'correct';
   /** The last three characters of the opaque account id (ADR-012 point 7). */
   ending: string;
   status: DataStatus;
@@ -239,7 +239,7 @@ export type DeletionStatusView = {
 /** What tells a request apart on screen: "Candidate · …abc" in the queue (AIV-P1-404) and the console's search. */
 export const requestEnding = (requestId: string) => requestId.slice(-3);
 
-/** "Send to the workspaces" or "Prepare export" (AIV-P5-061), as its card draws it. */
+/** "Send to the workspaces" (AIV-P5-061), as its card draws it. */
 export type DataRequestStartView = {
   open: boolean;
   onOpenChange: (open: boolean) => void;

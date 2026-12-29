@@ -1,25 +1,20 @@
 import { useTranslations } from '@credalent/i18n/react';
-import { CircleX, PackageOpen, Send } from 'lucide-react';
+import { CircleX, Send } from 'lucide-react';
 import type { CloseCorrectionView, DataRequestStartView } from '../domain/privacy.ts';
 import { ReasonedChange } from './ReasonedChange.tsx';
 
-const ICONS = { correct: Send, export: PackageOpen };
-
-/** A confirmed export or correct request's next step (AIV-P5-061): what happens, then Confirm. No reason is asked. */
+/** A confirmed correction request's next step (AIV-P5-061): what happens, then Confirm. No reason is asked. */
 export function DataRequestStart({
-  kind,
   request,
   total,
   view,
 }: {
-  kind: 'export' | 'correct';
   request: string;
   total: number;
   view: DataRequestStartView;
 }) {
-  const t = useTranslations(`ops.privacy.${kind === 'correct' ? 'send' : 'prepare'}`);
+  const t = useTranslations('ops.privacy.send');
   const card = useTranslations('ops.privacy');
-  const Icon = ICONS[kind];
   return (
     <ReasonedChange
       labels={{
@@ -34,7 +29,7 @@ export function DataRequestStart({
         failed: card('change.failed'),
         reason: '',
       }}
-      icon={<Icon aria-hidden="true" className="size-4" />}
+      icon={<Send aria-hidden="true" className="size-4" />}
       open={view.open}
       onOpenChange={view.onOpenChange}
       canConfirm

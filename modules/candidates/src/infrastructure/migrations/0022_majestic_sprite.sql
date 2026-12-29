@@ -30,8 +30,8 @@ CREATE TABLE "candidates"."privacy_request" (
 	"completed_at" timestamp with time zone,
 	"workspace_ids" uuid[] NOT NULL,
 	"waiting_ids" uuid[] DEFAULT '{}' NOT NULL,
-	CONSTRAINT "privacy_request_kind_check" CHECK ("candidates"."privacy_request"."kind" in ('export', 'correct')),
-	CONSTRAINT "privacy_request_status_check" CHECK ("candidates"."privacy_request"."status" in ('waiting', 'verified', 'with_workspace', 'preparing', 'done', 'lapsed', 'closed'))
+	CONSTRAINT "privacy_request_kind_check" CHECK ("candidates"."privacy_request"."kind" in ('correct')),
+	CONSTRAINT "privacy_request_status_check" CHECK ("candidates"."privacy_request"."status" in ('waiting', 'verified', 'with_workspace', 'done', 'lapsed', 'closed'))
 );
 --> statement-breakpoint
 CREATE INDEX "pending_correction_account_idx" ON "candidates"."pending_correction" USING btree ("account_id");--> statement-breakpoint

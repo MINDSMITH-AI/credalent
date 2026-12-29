@@ -1,14 +1,16 @@
 import { z } from 'zod';
 
-// AIV-P5-061: "Export my data" and "Correct my data", and the identity check's link.
+// AIV-P5-061: "Correct my data" and the identity check's link.
 
 /** Enough to say what is wrong; the admin reads it whole. */
 export const DESCRIPTION_MAX = 1000;
 
-export const dataRequestInput = z.discriminatedUnion('kind', [
-  z.strictObject({ kind: z.literal('export') }),
-  z.strictObject({ kind: z.literal('correct'), description: z.string().trim().min(1).max(DESCRIPTION_MAX) }),
-]);
+// Only a correction: an export is not offered until its file can be made (AIV-P5-071).
+// SAFETY: mutation check: let `kind` also be 'export' -> "an export sent to the action is refused" failed
+export const dataRequestInput = z.strictObject({
+  kind: z.literal('correct'),
+  description: z.string().trim().min(1).max(DESCRIPTION_MAX),
+});
 export type DataRequestInput = z.input<typeof dataRequestInput>;
 
 /** A link's token: 32 random bytes, base64url. */
@@ -27,7 +29,6 @@ export type DataRequestsModel = {
   pending: boolean;
   /** What the last request did; null before any. */
   result: DataRequestResult | null;
-  onExport: () => void;
   onCorrect: () => void;
 };
 

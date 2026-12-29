@@ -27,13 +27,11 @@ const press = (name: string) => userEvent.click(screen.getByRole('button', { nam
 const accessible = async (node: Element) =>
   expect((await axe.run(node, { rules: { 'color-contrast': { enabled: false } } })).violations).toEqual([]);
 
-describe('Feature: Ask for an export or a correction (AIV-P5-061)', () => {
-  it('Scenario: "Export my data" says to check the email', async () => {
-    requestData.mockResolvedValue('sent');
+describe('Feature: Ask for a correction (AIV-P5-061)', () => {
+  it('Scenario: No export is offered while no export can be made', async () => {
     const { container } = show(<Card />);
-    await press('Export my data');
-    expect(requestData.mock.calls).toEqual([[{ kind: 'export' }]]);
-    expect(screen.getByRole('status').textContent).toBe('Check your email to confirm it is you.');
+    expect(screen.queryByRole('button', { name: /export/i })).toBeNull();
+    expect(container.textContent).not.toMatch(/export|copy of/i);
     await accessible(container);
   });
 
@@ -61,7 +59,7 @@ describe('Feature: Ask for an export or a correction (AIV-P5-061)', () => {
 describe('Feature: The identity check (AIV-P5-061)', () => {
   it('Scenario: nothing is used up until the button is pressed, and it says so once', async () => {
     confirmDataRequest.mockResolvedValue('confirmed');
-    const { container } = show(<ConfirmIdentityView token="token" kind="export" opened="ready" />);
+    const { container } = show(<ConfirmIdentityView token="token" kind="correct" opened="ready" />);
     expect(confirmDataRequest).not.toHaveBeenCalled();
     await accessible(container);
     await press('Confirm');
@@ -74,7 +72,7 @@ describe('Feature: The identity check (AIV-P5-061)', () => {
     ['used', 'This link has already been used.'],
     ['lapsed', 'This link has expired. Ask again from My applications.'],
   ] as const)('a %s link says so, with nothing to press', (opened, message) => {
-    show(<ConfirmIdentityView token="token" kind="export" opened={opened} />);
+    show(<ConfirmIdentityView token="token" kind="correct" opened={opened} />);
     expect(screen.getByRole('status').textContent).toBe(message);
     expect(screen.queryByRole('button')).toBeNull();
   });

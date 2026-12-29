@@ -1,4 +1,4 @@
-// "Export my data" and "Correct my data" (AIV-P5-061). The request is one platform row (opaque ids and times), a
+// "Correct my data" (AIV-P5-061); "Export my data" waits for the file (AIV-P5-071). The request is one platform row (opaque ids and times), a
 // correction's text one row in each workspace that holds the candidate, under its row-level security. Every write ends
 // with its audit entry. None of these check who calls: each app entry point does (AGENTS.md 1.3).
 import { auditReasonSchema, type AuditContract } from '@credalent/audit';
@@ -35,7 +35,7 @@ const byCandidate = (
   audit: Audit,
   tx: Tx,
   id: string,
-  action: 'privacy.export_requested' | 'privacy.correct_requested' | 'privacy.identity_verified' | 'privacy.completed',
+  action: 'privacy.correct_requested' | 'privacy.identity_verified' | 'privacy.completed',
   status: PrivacyStatus,
 ) => audit.recordPlatform({ actorId: id, action, subject: subject(id), after: { status } }, tx);
 
@@ -330,26 +330,6 @@ export function privacyRequestQueue(
           );
         }
         return 'closed';
-      });
-    },
-
-    /** "Prepare export": the request is "Preparing". Building and sending the file is AIV-P5-071 (#1391). */
-    async preparePrivacyExport(input: Operated): Promise<'preparing' | 'gone'> {
-      const { operatorId, requestId } = operated.parse(input);
-      return transaction(async (tx) => {
-        const request = await locked(tx, requestId);
-        if (request?.kind !== 'export' || request.status !== 'verified') return 'gone';
-        await tx.update(privacyRequest).set({ status: 'preparing' }).where(eq(privacyRequest.id, requestId));
-        await audit.recordPlatform(
-          {
-            actorId: operatorId,
-            action: 'privacy.export_preparing',
-            subject: subject(requestId),
-            after: { status: 'preparing' },
-          },
-          tx,
-        );
-        return 'preparing';
       });
     },
   };

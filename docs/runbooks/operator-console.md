@@ -215,21 +215,22 @@ Every operator action is written to the platform audit log `audit.platform_entry
 
 **Audit log** (`/ops/audit`, AIV-P2-054) lists the platform log newest first, 10 a page with "Next page" (the browser's back button returns), through `audit.listPlatformEntries` only. Each row is one height (AIV-P1-728): the day and time in UTC, the operator's display name (never an email; "Name not set" when the identity user has none), the action as a chip with an icon, the target (a workspace by the start of its id, a link) and the change in one line ("— No change", the one change, or "6 fields"). The row's arrow opens its details: the reason, the whole record id (never a candidate account's) and the values before and after. Filters are a form whose values go in the URL: an action key, an operator's opaque user id, a target id and UTC days (`from` and `to`, both included), never a name or email; an empty or invalid value is dropped from the URL. The operator filter lists who acted in the newest 500 entries (a recorded shortcut). While the pilot runs, a plan, subscription or VAT entry shows who did what and when, and reads "Not shown during the pilot" for its reason and values (no price shows in the pilot, ADR-023 point 1); the log keeps them. Reading the log is not itself audited.
 
-## Export and correction requests
+## Correction requests
 
-The same queue lists **Export my data** and **Correct my data** requests (AIV-P5-061). A candidate with an account asks from My applications and confirms through a link emailed to them (once, within 14 days). Each row shows the request, "Candidate · …abc" (the end of the account id), how many workspaces hold the data, the status and the due date (30 days after asking). You never see an email or what the candidate wrote.
+The same queue lists **Correct my data** requests (AIV-P5-061). A candidate with an account asks from My applications and confirms through a link emailed to them (once, within 14 days). Each row shows the request, "Candidate · …abc" (the end of the account id), how many workspaces hold the data, the status and the due date (30 days after asking). You never see an email or what the candidate wrote.
 
-| Status                     | What it means                                                                                                            | What you do                                                                                   |
-| -------------------------- | ------------------------------------------------------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------- |
-| Waiting for identity check | The link has not been used                                                                                               | Nothing                                                                                       |
-| Identity verified          | The candidate confirmed                                                                                                  | **Send to the workspaces** (correction) or **Prepare export**                                 |
-| With the workspace         | Sent; each workspace's owner and admins are told in the bell and see it under Settings, Data requests                    | The row's arrow names the workspaces still waiting. **Close request** if one cannot finish it |
-| Preparing                  | Export asked for. The export file is AIV-P5-071 (#1391): until it is released the request stays here and nothing is sent | Nothing                                                                                       |
-| Closed                     | An operator closed a correction no workspace would finish; the candidate is not told                                     | Nothing                                                                                       |
-| Done                       | Every workspace marked it done, or none holds the data any more; the candidate is emailed                                | Nothing                                                                                       |
-| Not confirmed in time      | Not confirmed in 14 days                                                                                                 | Nothing: the candidate can ask again                                                          |
+| Status                     | What it means                                                                                         | What you do                                                                                   |
+| -------------------------- | ----------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------- |
+| Waiting for identity check | The link has not been used                                                                            | Nothing                                                                                       |
+| Identity verified          | The candidate confirmed                                                                               | **Send to the workspaces**                                                                    |
+| With the workspace         | Sent; each workspace's owner and admins are told in the bell and see it under Settings, Data requests | The row's arrow names the workspaces still waiting. **Close request** if one cannot finish it |
+| Closed                     | An operator closed a correction no workspace would finish; the candidate is not told                  | Nothing                                                                                       |
+| Done                       | Every workspace marked it done, or none holds the data any more; the candidate is emailed             | Nothing                                                                                       |
+| Not confirmed in time      | Not confirmed in 14 days                                                                              | Nothing: the candidate can ask again                                                          |
 
 Console search and the home counts cover deletion requests only.
+
+There is no **Export my data** request yet: it waits until the export file can be made (AIV-P5-071, #1391). Someone who asks for a copy of their data writes through the Contact page; answer by hand, by the legal deadline.
 
 ## Deletion requests
 

@@ -6,7 +6,7 @@ import { readIdentityLink } from '@/server/candidatePrivacy';
 import { candidateSite } from '@/server/flags';
 import { ConfirmIdentityView } from './ConfirmIdentityView.tsx';
 
-// Public (AIV-P5-061): the link emailed to a candidate to confirm an export or correct request. The single-use token in
+// Public (AIV-P5-061): the link emailed to a candidate to confirm a correction request. The single-use token in
 // the path is the credential, so the page is never indexed nor sent on as a referrer. Opening it changes nothing.
 export async function generateMetadata(): Promise<Metadata> {
   candidateSite();

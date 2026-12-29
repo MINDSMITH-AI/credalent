@@ -1409,11 +1409,11 @@
       "checkConstraints": {
         "privacy_request_kind_check": {
           "name": "privacy_request_kind_check",
-          "value": "\"candidates\".\"privacy_request\".\"kind\" in ('export', 'correct')"
+          "value": "\"candidates\".\"privacy_request\".\"kind\" in ('correct')"
         },
         "privacy_request_status_check": {
           "name": "privacy_request_status_check",
-          "value": "\"candidates\".\"privacy_request\".\"status\" in ('waiting', 'verified', 'with_workspace', 'preparing', 'done', 'lapsed', 'closed')"
+          "value": "\"candidates\".\"privacy_request\".\"status\" in ('waiting', 'verified', 'with_workspace', 'done', 'lapsed', 'closed')"
         }
       },
       "isRLSEnabled": false

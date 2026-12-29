@@ -14,7 +14,7 @@ import { useManagePlusController } from '@/features/candidate-plus/hooks/useMana
 import { useWithdrawController } from '@/features/candidate-applications/hooks/useWithdrawController.ts';
 
 // The client boundary: the components read their copy from the candidate layout's IntlProvider; the controllers hold
-// the withdraw and delete dialogs (AIV-P3-014) and the export and correct requests (AIV-P5-061).
+// the withdraw and delete dialogs (AIV-P3-014) and the correction request (AIV-P5-061).
 export function MyApplicationsView({
   plan,
   ...props

@@ -522,11 +522,9 @@ export const PLATFORM_ACTIONS = [
   'candidate.erasure_rerun',
   // AIV-P5-061: an export or correct request, by its id: asked and confirmed by the candidate, sent to the workspaces or
   // set to "Preparing" by an operator, completed. Never what was asked.
-  'privacy.export_requested',
   'privacy.correct_requested',
   'privacy.identity_verified',
   'privacy.sent_to_workspace',
-  'privacy.export_preparing',
   'privacy.completed',
   'privacy.closed',
   'outbox.event_requeued',

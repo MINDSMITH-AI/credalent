@@ -58,7 +58,7 @@
       },
       "rights": {
         "title": "Your rights",
-        "body": "You can ask for a copy of your data or for it to be deleted at any time, or for it to be corrected. With a Credalent account, ask from My applications: we email you a link to check it is you. Otherwise use the Contact page, tell us the email address we hold for you, and we will confirm by email once it is done."
+        "body": "You can ask for a copy of your data or for it to be deleted at any time, or for it to be corrected. Use the Contact page, tell us the email address we hold for you, and we will confirm by email once it is done. With a Credalent account, you can also ask for a correction from My applications: we email you a link to check it is you."
       },
       "processors": {
         "title": "Who processes it for us",
@@ -918,8 +918,7 @@
     },
     "dataRequests": {
       "title": "Your data",
-      "body": "Ask for a copy of your data, or tell us what is wrong in it. We email you a link first, to check it is you.",
-      "export": "Export my data",
+      "body": "Tell us what is wrong in your data. We email you a link first, to check it is you.",
       "correct": "Correct my data",
       "dialogBody": "The hiring teams that hold your data read this and correct your record.",
       "descriptionLabel": "What is wrong?",
@@ -939,7 +938,6 @@
     "identityCheck": {
       "title": "Confirm it is you",
       "asked": {
-        "export": "You asked for a copy of your data.",
         "correct": "You asked us to correct your data."
       },
       "confirm": "Confirm",
@@ -4857,11 +4855,9 @@
           "appeal_decided": "Listing appeal decided"
         },
         "privacy": {
-          "export_requested": "Export asked for",
           "correct_requested": "Correction asked for",
           "identity_verified": "Identity verified",
           "sent_to_workspace": "Sent to the workspaces",
-          "export_preparing": "Export being prepared",
           "completed": "Privacy request done",
           "closed": "Privacy request closed"
         }
@@ -7101,7 +7097,6 @@
         "waiting": "Waiting for identity check",
         "verified": "Identity verified",
         "with_workspace": "With the workspace",
-        "preparing": "Preparing",
         "lapsed": "Not confirmed in time"
       },
       "setBy": "Set by {name}",
@@ -7140,7 +7135,7 @@
       "hide": "Hide details",
       "showFor": "Show details of {request}",
       "hideFor": "Hide details of {request}",
-      "lead": "Requests from candidates to delete, export or correct their data. Each has a legal deadline.",
+      "lead": "Requests from candidates to delete or correct their data. Each has a legal deadline.",
       "heldByName": "Data held by {name}",
       "closedAs": {
         "deleted_by_hand": "Deleted by hand",
@@ -7189,7 +7184,6 @@
       },
       "kinds": {
         "delete": "Delete my data",
-        "export": "Export my data",
         "correct": "Correct my data"
       },
       "heldByCount": "{count, plural, one {# workspace} other {# workspaces}}",
@@ -7200,14 +7194,6 @@
         "body": "{total, plural, one {Send this correction request to the # workspace that holds this candidate’s data.} other {Send this correction request to the # workspaces that hold this candidate’s data.}} Each workspace admin sees the candidate’s description and corrects the record. You will not see it.",
         "confirm": "Send",
         "pending": "Sending…"
-      },
-      "prepare": {
-        "open": "Prepare export",
-        "openLabel": "Prepare export: {request}",
-        "title": "Prepare export",
-        "body": "{total, plural, one {Start this candidate’s data export from the # workspace that holds it.} other {Start this candidate’s data export from the # workspaces that hold it.}} The export file is not built yet: nothing is sent to the candidate, and the request stays at “Preparing”.",
-        "confirm": "Prepare export",
-        "pending": "Preparing…"
       },
       "waitingOn": "Waiting on: {names}",
       "closeCorrection": {
@@ -9710,10 +9696,8 @@
         "privacy": {
           "sent_to_workspace": "Sent a correction request to the workspaces",
           "completed": "Marked a correction request done",
-          "export_requested": "Asked for an export",
           "correct_requested": "Asked for a correction",
           "identity_verified": "Confirmed an identity",
-          "export_preparing": "Set an export to be prepared",
           "closed": "Closed a privacy request"
         }
       },

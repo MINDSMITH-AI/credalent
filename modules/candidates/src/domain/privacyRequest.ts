@@ -1,22 +1,14 @@
-// "Export my data" and "Correct my data" (AIV-P5-061): the rules. Pure: no I/O. "Delete my data" keeps its own.
+// "Correct my data" (AIV-P5-061): the rules. "Export my data" joins the kinds with its file (AIV-P5-071). Pure: no I/O. "Delete my data" keeps its own.
 import { createHash } from 'node:crypto';
 
-export const PRIVACY_KINDS = ['export', 'correct'] as const;
+export const PRIVACY_KINDS = ['correct'] as const;
 export type PrivacyKind = (typeof PRIVACY_KINDS)[number];
 
 /**
  * `waiting` for the identity check; `lapsed` when it was not confirmed in time; `closed` when an operator closed a
  * correction that no workspace will finish.
  */
-export const PRIVACY_STATUSES = [
-  'waiting',
-  'verified',
-  'with_workspace',
-  'preparing',
-  'done',
-  'lapsed',
-  'closed',
-] as const;
+export const PRIVACY_STATUSES = ['waiting', 'verified', 'with_workspace', 'done', 'lapsed', 'closed'] as const;
 export type PrivacyStatus = (typeof PRIVACY_STATUSES)[number];
 
 /** Due this many days after it was asked, as a deletion request is. */

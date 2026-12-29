@@ -136,11 +136,11 @@ describe('the queue (AIV-P5-018): age, Due soon and progress', () => {
   });
 });
 
-// AIV-P5-061: an export or correct request follows the same rule.
+// AIV-P5-061: a correction request follows the same rule.
 it('a confirmed request 31 days old and not done is overdue; done and lapsed ones never are', () => {
   const row = (status: 'verified' | 'done' | 'lapsed') => ({
     requestId: status,
-    kind: 'export' as const,
+    kind: 'correct' as const,
     ending: '771',
     status,
     requestedAt: asked,

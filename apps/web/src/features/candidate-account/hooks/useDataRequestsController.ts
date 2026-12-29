@@ -3,7 +3,7 @@ import { usePending } from '@/features/pending';
 import type { DataRequestInput, DataRequestsModel } from '../domain/privacyRequest.ts';
 import { requestData } from '../services/privacyRequest.ts';
 
-/** "Export my data" and "Correct my data" (AIV-P5-061): one try at a time, the answer kept on the card. */
+/** "Correct my data" (AIV-P5-061): one try at a time, the answer kept on the card. */
 export function useDataRequestsController(services = { requestData }): DataRequestsModel {
   const [open, setOpen] = useState(false);
   const [description, setDescription] = useState('');
@@ -31,7 +31,6 @@ export function useDataRequestsController(services = { requestData }): DataReque
       setResult(null);
     },
     onDescription: setDescription,
-    onExport: () => void send({ kind: 'export' }),
     onCorrect: () => void send({ kind: 'correct', description }),
   };
 }

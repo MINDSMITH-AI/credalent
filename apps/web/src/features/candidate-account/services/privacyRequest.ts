@@ -21,7 +21,7 @@ const failed = (error: unknown) => {
   return 'failed' as const;
 };
 
-/** "Export my data" or "Correct my data" for the signed-in candidate's own account: emails the identity-check link. */
+/** "Correct my data" for the signed-in candidate's own account: emails the identity-check link. */
 export const requestData = sessionEntry(
   "records a request for the signed-in candidate's own account and emails the link to their verified address",
   async (input: unknown): Promise<DataRequestResult> => {

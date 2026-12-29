@@ -1095,7 +1095,7 @@ export async function deletionRequestQueue(): Promise<PrivacyRow[]> {
       operators.map(async (id) => [id, (await getIdentity().getUser(id))?.displayName?.trim() || null] as const),
     ),
   );
-  // AIV-P5-061: export and correct requests in the same queue, oldest first. The workspaces still to answer are named,
+  // AIV-P5-061: correction requests in the same queue, oldest first. The workspaces still to answer are named,
   // as a deletion's is (ADR-012): the operator chases them, and reads nothing inside.
   const waiting = data.some((d) => d.waitingWorkspaceIds.length);
   const workspaces = new Map((waiting ? await allWorkspaces() : []).map((w) => [w.id, w.name]));
@@ -1121,12 +1121,6 @@ export async function sendPrivacyRequest(requestId: string): Promise<'sent' | 'g
 export async function closePrivacyRequest(input: { requestId: string; reason: string }): Promise<'closed' | 'gone'> {
   const { userId } = await platformOperator('privacy.handle');
   return deletionQueue().closePrivacyRequest({ operatorId: userId, ...input });
-}
-
-/** "Prepare export" on a verified export request (AIV-P5-061): "Preparing"; the file is AIV-P5-071 (#1391). */
-export async function preparePrivacyExport(requestId: string): Promise<'preparing' | 'gone'> {
-  const { userId } = await platformOperator('privacy.handle');
-  return deletionQueue().preparePrivacyExport({ operatorId: userId, requestId });
 }
 
 /** An operator sets where a deletion request stands, with a reason, audited in both logs (AIV-P1-404). */

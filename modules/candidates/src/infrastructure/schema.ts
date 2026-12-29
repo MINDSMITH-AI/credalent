@@ -284,7 +284,7 @@ export const outbox = outboxTable(candidates);
 // The erasure job's handlers (AIV-P1-406), one per participant, each once per message (AIV-P0-015).
 export const inbox = inboxTable(candidates);
 
-// AIV-P5-061: one "Export my data" or "Correct my data" request, across every workspace that holds the candidate. A
+// AIV-P5-061: one "Correct my data" request, across every workspace that holds the candidate. A
 // platform table with no workspace and no row-level security, as support's request index is: the console lists it, and it
 // holds opaque ids, enums and times only. Nothing anyone typed: a correction's description is in the account's own
 // `pending_correction` until the identity check, then in each workspace's `correction_task`.
@@ -312,10 +312,10 @@ export const privacyRequest = candidates.table(
     uniqueIndex('privacy_request_open_key')
       .on(t.accountId, t.kind)
       .where(sql`${t.status} not in ('done', 'lapsed', 'closed')`),
-    check('privacy_request_kind_check', sql`${t.kind} in ('export', 'correct')`),
+    check('privacy_request_kind_check', sql`${t.kind} in ('correct')`),
     check(
       'privacy_request_status_check',
-      sql`${t.status} in ('waiting', 'verified', 'with_workspace', 'preparing', 'done', 'lapsed', 'closed')`,
+      sql`${t.status} in ('waiting', 'verified', 'with_workspace', 'done', 'lapsed', 'closed')`,
     ),
   ],
 );

@@ -1,9 +1,9 @@
 import { useTranslations } from '@credalent/i18n/react';
 import { Button, Card, Dialog, DialogFooter, Field, Textarea } from '@credalent/ui';
-import { Download, PenLine } from 'lucide-react';
+import { PenLine } from 'lucide-react';
 import { DESCRIPTION_MAX, type DataRequestsModel } from '../domain/privacyRequest.ts';
 
-// AIV-P5-061: "Export my data" and "Correct my data", beside "Delete my account and data" under My applications. No
+// AIV-P5-061: "Correct my data" (no export button until AIV-P5-071 can make the file), beside "Delete my account and data" under My applications. No
 // artboard draws it (CDash has no settings): a level-2 card like the one below it. The ticket names "the candidate
 // site's privacy page": a signed-in candidate's deletion is here, and "Ask us to delete your data" is the page an email
 // opens for someone without an account.
@@ -18,10 +18,6 @@ export function DataRequests({ model }: { model: DataRequestsModel }) {
     <Card as="section" level={2} title={t('title')} contentClassName="flex flex-col items-start gap-3">
       <p className="max-w-[62ch] text-meta text-text-2">{t('body')}</p>
       <div className="flex flex-wrap gap-2">
-        <Button type="button" onClick={model.onExport} aria-busy={model.pending || undefined}>
-          <Download aria-hidden="true" className="size-4" />
-          {t('export')}
-        </Button>
         <Dialog
           open={model.open}
           onOpenChange={model.onOpenChange}

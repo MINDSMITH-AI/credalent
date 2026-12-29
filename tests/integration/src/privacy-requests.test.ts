@@ -29,7 +29,7 @@ import { PostgreSqlContainer, type StartedPostgreSqlContainer } from '@testconta
 import { sql } from 'drizzle-orm';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
-// AIV-P5-061 against real PostgreSQL as aivera_app: "Export my data" and "Correct my data" from the candidate's request
+// AIV-P5-061 against real PostgreSQL as aivera_app: "Correct my data" from the candidate's request
 // to the admin's "done", through apps/web's own wiring (server/candidatePrivacy.ts, server/privacyRequests.ts).
 // Synthetic cast only (personas.md).
 
@@ -166,6 +166,8 @@ const actions = async () => ({
   ).map((r) => `${String(r['w'])} ${String(r['action'])}`),
 });
 
+const ask = () => requestMyData(SARA, EMAIL, { kind: 'correct', description: DESCRIPTION });
+
 const sentCorrection = async (description = DESCRIPTION) => {
   await requestMyData(SARA, EMAIL, { kind: 'correct', description });
   await confirmIdentity(tokenOf());
@@ -248,13 +250,13 @@ beforeEach(async () => {
   );
 });
 
-describe('Feature: Export and correct requests with an identity check (AIV-P5-061)', () => {
+describe('Feature: Correction requests with an identity check (AIV-P5-061)', () => {
   it('Scenario: A request waits for the identity check: held by 2 workspaces, due in 30 days', async () => {
     await linked(SARA, DEMO, 'Sara Al Qahtani', EMAIL);
     await linked(SARA, GULF, 'Sara Al Qahtani', EMAIL);
-    expect(await requestMyData(SARA, EMAIL, { kind: 'export' })).toBe('sent');
+    expect(await ask()).toBe('sent');
     const [request] = await operatorSees();
-    expect(request).toMatchObject({ kind: 'export', ending: '771', workspaces: 2, status: 'waiting' });
+    expect(request).toMatchObject({ kind: 'correct', ending: '771', workspaces: 2, status: 'waiting' });
     expect((request?.dueAt.getTime() ?? 0) - (request?.requestedAt.getTime() ?? 0)).toBe(30 * 24 * 60 * 60_000);
     // The email is the link alone, to the verified address: no name, workspace or count.
     expect(sent.map(({ template, to, data }) => ({ template, to, keys: Object.keys(data) }))).toEqual([
@@ -263,30 +265,30 @@ describe('Feature: Export and correct requests with an identity check (AIV-P5-06
     expect(sent[0]?.data['link']).toMatch(/^https:\/\/credalent\.example\/candidates\/data-request\/[\w-]{43}$/);
     // Only a hash of the token is stored.
     expect(JSON.stringify(await rows(sql`select * from candidates.privacy_request`))).not.toContain(tokenOf());
-    expect((await actions()).platform).toEqual(['privacy.export_requested']);
+    expect((await actions()).platform).toEqual(['privacy.correct_requested']);
     // The actor is the request, never the account: the console would name an account id (ADR-012 point 7).
     expect(await rows(sql`select 1 from audit.platform_entry where actor_id = ${SARA}`)).toEqual([]);
   });
 
   it('asking again while one is open sends a new link, keeps one request, and the old link stops working', async () => {
     await linked(SARA, DEMO, 'Sara Al Qahtani', EMAIL);
-    await requestMyData(SARA, EMAIL, { kind: 'export' });
-    expect(await requestMyData(SARA, EMAIL, { kind: 'export' })).toBe('sent');
+    await ask();
+    expect(await ask()).toBe('sent');
     expect(await operatorSees()).toHaveLength(1);
     expect((await readIdentityLink(tokenOf(0))).state).toBe('invalid');
     expect((await readIdentityLink(tokenOf(1))).state).toBe('ready');
     await confirmIdentity(tokenOf(1));
-    expect(await requestMyData(SARA, EMAIL, { kind: 'export' })).toBe('already');
+    expect(await ask()).toBe('already');
     expect(sent).toHaveLength(2);
   });
 
   it('nothing is recorded or sent when no workspace holds the candidate, or email is off', async () => {
     // Signed up, and applied nowhere.
     await withCandidateAccount(app, SARA, (tx) => candidateAccountsIn(tx).withAccount(SARA, async () => {}));
-    expect(await requestMyData(SARA, EMAIL, { kind: 'export' })).toBe('nothing_held');
+    expect(await ask()).toBe('nothing_held');
     const outbound = web.outbound;
     web.outbound = null;
-    expect(await requestMyData(SARA, EMAIL, { kind: 'export' })).toBe('unavailable');
+    expect(await ask()).toBe('unavailable');
     web.outbound = outbound;
     expect(await operatorSees()).toEqual([]);
     expect(sent).toEqual([]);
@@ -294,7 +296,7 @@ describe('Feature: Export and correct requests with an identity check (AIV-P5-06
 
   it('Scenario: The identity check verifies the request once', async () => {
     await linked(SARA, DEMO, 'Sara Al Qahtani', EMAIL);
-    await requestMyData(SARA, EMAIL, { kind: 'export' });
+    await ask();
     // A mail scanner's GET reads and changes nothing.
     expect((await readIdentityLink(tokenOf())).state).toBe('ready');
     expect((await operatorSees())[0]?.status).toBe('waiting');
@@ -303,33 +305,29 @@ describe('Feature: Export and correct requests with an identity check (AIV-P5-06
     expect(both.map((r) => r.state).toSorted()).toEqual(['ready', 'used']);
     expect((await operatorSees())[0]?.status).toBe('verified');
     expect((await confirmIdentity(tokenOf())).state).toBe('used');
-    expect((await actions()).platform).toEqual(['privacy.export_requested', 'privacy.identity_verified']);
+    expect((await actions()).platform).toEqual(['privacy.correct_requested', 'privacy.identity_verified']);
   });
 
   it('an unconfirmed link lapses after 14 days: it confirms nothing, and a new request takes its place', async () => {
     await linked(SARA, DEMO, 'Sara Al Qahtani', EMAIL);
-    await requestMyData(SARA, EMAIL, { kind: 'export' });
+    await ask();
     await admin.execute(sql`update candidates.privacy_request set lapses_at = now() - interval '1 second'`);
     expect((await confirmIdentity(tokenOf())).state).toBe('lapsed');
     expect((await operatorSees())[0]?.status).toBe('lapsed');
-    expect(await requestMyData(SARA, EMAIL, { kind: 'export' })).toBe('sent');
+    expect(await ask()).toBe('sent');
     expect((await operatorSees()).map((r) => r.status).toSorted()).toEqual(['lapsed', 'waiting']);
     expect((await confirmIdentity('x'.repeat(43))).state).toBe('invalid');
   });
 
-  it('"Prepare export" reads Preparing, once, and sends nothing', async () => {
+  it('Scenario: a request for an export sent to the server directly is refused and nothing is stored', async () => {
     await linked(SARA, DEMO, 'Sara Al Qahtani', EMAIL);
-    await requestMyData(SARA, EMAIL, { kind: 'export' });
-    const requestId = await requestIdFor('export');
-    // Not before the identity check.
-    expect(await queue().preparePrivacyExport({ operatorId: PIA, requestId })).toBe('gone');
-    await confirmIdentity(tokenOf());
-    expect(await queue().sendPrivacyRequest({ operatorId: PIA, requestId })).toBe('gone');
-    expect(await queue().preparePrivacyExport({ operatorId: PIA, requestId })).toBe('preparing');
-    expect(await queue().preparePrivacyExport({ operatorId: PIA, requestId })).toBe('gone');
-    expect((await operatorSees())[0]?.status).toBe('preparing');
-    expect(sent).toHaveLength(1);
-    expect((await actions()).platform.at(-1)).toBe('privacy.export_preparing');
+    const forged = { kind: 'export', description: DESCRIPTION } as unknown as { kind: 'correct'; description: string };
+    // SAFETY: mutation check: removed the refusal in requestMyData -> this assertion failed
+    await expect(requestMyData(SARA, EMAIL, forged)).rejects.toThrow('not offered');
+    expect(await rows(sql`select 1 from candidates.privacy_request`)).toEqual([]);
+    expect(await rows(sql`select 1 from candidates.pending_correction`)).toEqual([]);
+    expect(sent).toEqual([]);
+    expect((await actions()).platform).toEqual([]);
   });
 
   it('Scenario: A correction goes to the workspace, the operator never sees it, and it completes', async () => {
@@ -497,11 +495,11 @@ describe('Feature: Export and correct requests with an identity check (AIV-P5-06
 
   it('a new link lasts 14 days from when it is sent; the due date stays from the request', async () => {
     await linked(SARA, DEMO, 'Sara Al Qahtani', EMAIL);
-    await requestMyData(SARA, EMAIL, { kind: 'export' });
+    await ask();
     await admin.execute(sql`update candidates.privacy_request
       set requested_at = now() - interval '13 days', lapses_at = now() + interval '1 day'`);
     const due = (await operatorSees())[0]?.dueAt;
-    await requestMyData(SARA, EMAIL, { kind: 'export' });
+    await ask();
     const [left] = await rows(sql`select lapses_at - now() > interval '13 days' as fresh
       from candidates.privacy_request`);
     expect(left?.['fresh']).toBe(true);

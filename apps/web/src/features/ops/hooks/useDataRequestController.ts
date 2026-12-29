@@ -3,7 +3,7 @@ import { useState } from 'react';
 import type { CloseCorrectionView, DataRequestStartView } from '../domain/privacy.ts';
 import { closeCorrection } from '../services/dataRequest.ts';
 
-/** One export or correct request's next step (AIV-P5-061), done by `start`, sent only on Confirm. */
+/** One correction request's next step (AIV-P5-061), done by `start`, sent only on Confirm. */
 export function useDataRequestController(
   requestId: string,
   start: (requestId: string) => Promise<string>,
