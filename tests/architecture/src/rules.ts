@@ -149,6 +149,9 @@ const OPERATOR_NEVER =
 // Anything else from candidates in operator.ts, an alias or a second name included, is still reported.
 const DELETION_QUEUE_IMPORT =
   /\bimport\s*\{(?:\s*(?:type\s+)?(?:createDeletionQueue|DeletionQueue)\b\s*,?)+\s*\}\s*from\s*['"]@credalent\/candidates\/composition['"];?/g;
+// AIV-P5-023: the other exception, a named import of the evidence module's work counts, which returns numbers only.
+const BACKLOG_COUNTS_IMPORT =
+  /\bimport\s*\{\s*createEvidenceBacklog\s*,?\s*\}\s*from\s*['"]@credalent\/evidence\/composition['"];?/g;
 const RAW_DATABASE = /^(?:@credalent\/db(?:\/.*)?|drizzle-orm(?:\/.*)?|postgres|pg)$/;
 // `@/server/…` or a relative path resolved to src/server/: of the app's server code (the pool, the full workspaces and
 // jobs contracts), console code imports only operator.ts, which holds the policy and the metadata reads.
@@ -764,7 +767,9 @@ export function findViolations(root: string): Violation[] {
         ((kind === 'apps' && OPS_READ_AREA.test(file)) || unit === 'modules/ops') && !/\.test\.tsx?$/.test(file);
 
       const text = readFileSync(file, 'utf8');
-      const imports = OPERATOR_SERVER.test(file) ? text.replace(DELETION_QUEUE_IMPORT, '') : text;
+      const imports = OPERATOR_SERVER.test(file)
+        ? text.replace(DELETION_QUEUE_IMPORT, '').replace(BACKLOG_COUNTS_IMPORT, '')
+        : text;
       for (const match of imports.matchAll(IMPORT)) {
         const spec = match[1] ?? match[2] ?? match[3] ?? '';
         const add = (rule: string, detail: string) =>

@@ -10,7 +10,7 @@
 // AIV-P1-335: the operator console is composed through this same frame: `operator` replaces the recruiter sections with
 // its own, and `member` and `assistant` are left out (no workspace). Its `search` is the console's own (AIV-P5-063),
 // which under 768 px opens with the menu, on a row of its own. Its menu is the groups of
-// A-Notify.dc.html (AIV-P2-221). Deviations: pages that are not built are not listed (System health, Team, Privacy
+// A-Notify.dc.html (AIV-P2-221). Deviations: pages that are not built are not listed (Team, Privacy
 // requests, Competency library, Subscriptions, Payments, Invoices), so Subscription is neither grey nor marked "Later";
 // it shows only while the pilot is off. "Features" reads "Feature master", its page's name; Approvals is an extra item;
 // the support count is plain text, as the recruiter's counts. No "Operator console" label in the bar; its bell

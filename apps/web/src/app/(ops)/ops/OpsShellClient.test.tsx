@@ -90,7 +90,7 @@ describe('The console shell', () => {
       ['Messages', 'Support', 'Notifications'],
       ['Trust', 'Moderation', 'Privacy requests'],
       ['Quality', 'Master data', 'Scoring quality'],
-      ['Administration', 'Team', 'Audit log', 'Parked events'],
+      ['Administration', 'Team', 'System health', 'Audit log', 'Parked events'],
     ]);
   });
 

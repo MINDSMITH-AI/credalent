@@ -48,6 +48,8 @@ export const opsNavIcons: Record<OpsSection | BillingSection | 'home', ReactNode
       <path d="m14.5 14 1.2-4M17.5 14l1.2-4" strokeWidth="1.5" />
     </>
   ),
+  // System health: a pulse line, as AHealth.dc.html draws it.
+  health: <path d="M3 12h4l3-8 4 16 3-8h4" />,
   // Team: two people (lucide "users"); A-Team.dc.html draws the same shape.
   team: (
     <>

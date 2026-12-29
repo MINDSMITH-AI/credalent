@@ -16,6 +16,7 @@ export const OPS_SECTIONS = [
   'quality',
   'team',
   'events',
+  'health',
 ] as const;
 export type OpsSection = (typeof OPS_SECTIONS)[number];
 
@@ -35,6 +36,7 @@ const OPS_SECTION_PAGES: Record<
   | '/ops/audit'
   | '/ops/quality'
   | '/ops/team'
+  | '/ops/health'
 > = {
   business: '/ops/business',
   workspaces: '/ops/workspaces',
@@ -49,6 +51,7 @@ const OPS_SECTION_PAGES: Record<
   audit: '/ops/audit',
   quality: '/ops/quality',
   team: '/ops/team',
+  health: '/ops/health',
 };
 
 /**
@@ -84,7 +87,7 @@ export const OPS_NAV_GROUPS = [
   { id: 'messages', items: ['support', 'notifications'] },
   { id: 'trust', items: ['moderation', 'privacy'] },
   { id: 'quality', items: ['master-data', 'quality'] },
-  { id: 'administration', items: ['team', 'audit', 'events'] },
+  { id: 'administration', items: ['team', 'health', 'audit', 'events'] },
 ] as const satisfies readonly { id: string; items: readonly (OpsSection | BillingSection | 'home')[] }[];
 
 /** The operator action each section's page needs (ADR-029 point 6), as the page itself checks it. */
@@ -102,6 +105,7 @@ const SECTION_ACTIONS: Record<OpsSection | BillingSection, OperatorAction> = {
   audit: 'audit.read',
   quality: 'quality.view',
   team: 'team.manage',
+  health: 'events.requeue',
   billing: 'subscription.change',
   invoices: 'subscription.change',
   plans: 'plans.manage',

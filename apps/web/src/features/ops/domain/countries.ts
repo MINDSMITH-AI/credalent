@@ -174,6 +174,8 @@ export type CountriesView = {
   choice: CountryChoice;
   /** The country's own line; null while adding one. */
   current: ListedCountry | null;
+  /** The country's starts still to come, which retiring it drops. */
+  scheduled: ListedCountry[];
   /** The country's name, as soon as its code is known. */
   name: string | null;
   values: CountryValues;

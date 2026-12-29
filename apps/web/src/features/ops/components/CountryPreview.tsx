@@ -47,7 +47,13 @@ export function CountryPreview({ choice, current, name, request, ...view }: Coun
       t('preview.rateKeeps', { date, before: before ?? '' }),
       t('preview.rateStays', { version: current?.version ?? 0 }),
     ],
-    retire: [t('preview.retireNone', { country }), t('preview.retireKeeps')],
+    retire: [
+      t('preview.retireNone', { country }),
+      ...view.scheduled.map((row) =>
+        t('preview.retireDrops', { rate: treatment(row), date: atNoon(row.effectiveFrom) }),
+      ),
+      t('preview.retireKeeps'),
+    ],
   }[choice.kind];
   return (
     <div className="flex max-w-3xl flex-col gap-4">

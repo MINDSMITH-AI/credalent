@@ -7,3 +7,6 @@ import '@credalent/candidates';
 // The deletion request queue alone is allowed; anything imported beside it is not.
 import { createDeletionQueue, type DeletionQueue } from '@credalent/candidates/composition';
 import { createDeletionQueue as queue, createCandidates } from '@credalent/candidates/composition';
+// AIV-P5-023: the evidence module's work counts alone are allowed; anything imported beside them is not.
+import { createEvidenceBacklog } from '@credalent/evidence/composition';
+import { createEvidenceBacklog as counts, createEvidence } from '@credalent/evidence/composition';

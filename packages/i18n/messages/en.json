@@ -2590,7 +2590,7 @@
         "other": "That did not go through. Try again.",
         "undo_open": "This can still be undone. Undo the send, or wait 30 seconds.",
         "name_unprintable": "The plan or an add-on on this invoice was named with a character the PDF cannot print, such as an Arabic letter, so it cannot be sent. Ask an engineer to correct the name.",
-        "country_unknown": "That country is not in Countries and VAT, or was retired. Add it there first.",
+        "country_unknown": "That country is not in Countries and VAT, was retired, or its first rate has not started.",
         "reverse_charge_wording": "A reverse charge invoice cannot be sent yet: the tax adviser has not given its wording. It stays a draft. If the customer’s country has changed, press Send to work out the VAT again."
       },
       "settings": {
@@ -3438,7 +3438,8 @@
       "business": "Business",
       "requests": "Job requests",
       "privacy": "Privacy requests",
-      "events": "Parked events"
+      "events": "Parked events",
+      "health": "System health"
     },
     "workspaces": {
       "title": "Workspaces",
@@ -5185,6 +5186,7 @@
         "rateKeeps": "Invoices dated before {date, date, fullDate} keep {before}.",
         "rateStays": "Version {version} stays in the list.",
         "retireNone": "No new subscription or invoice can use {country}.",
+        "retireDrops": "{rate} from {date, date, fullDate} is dropped too: it never starts.",
         "retireKeeps": "Invoices already sent stay as they are.",
         "audit": "It is saved in the audit log with your name.",
         "back": "Back",
@@ -7232,6 +7234,101 @@
       "error": "Search is not available right now. Try again.",
       "refused": "Search by workspace name or the end of a privacy request’s id. The console never looks people up by name or email.",
       "foundMore": "{count, plural, one {# result} other {# results}}. There are more: type more to narrow them."
+    },
+    "health": {
+      "title": "System health",
+      "lead": "Service status, email delivery and background work, last 7 days.",
+      "loading": "Loading system health…",
+      "observed": "Observed",
+      "projection": "Projection",
+      "percent": "{value, number, ::.0}%",
+      "services": {
+        "title": "Services",
+        "candidateSite": "Candidate site",
+        "recruiterApp": "Recruiter app",
+        "cvReading": "CV reading and import",
+        "evidenceChecks": "Evidence checks",
+        "email": "Email sending",
+        "payments": "Payments"
+      },
+      "state": {
+        "operational": "Operational",
+        "down": "Down",
+        "unavailable": "Not yet available",
+        "degraded": {
+          "cvs": "Degraded: CVs failing to read",
+          "checks": "Degraded: checks failing",
+          "emailsFailing": "Degraded: emails failing",
+          "emailsBouncing": "Degraded: emails bouncing",
+          "emailsStuck": "Degraded: emails not going out",
+          "senders": "Degraded: {count, plural, one {one sender} other {# senders}}"
+        }
+      },
+      "email": {
+        "title": "Email delivery",
+        "caption": "Email delivery by template and sender, last 7 days",
+        "columns": {
+          "name": "Template or sender",
+          "delivered": "Delivered",
+          "bounced": "Bounced"
+        },
+        "allFrom": "All emails from {workspace}",
+        "sender": "More than 3% of {workspace}’s emails bounced.",
+        "delivered": "“Delivered” means sent with no failure or bounce reported since.",
+        "empty": "No email sent in the last 7 days."
+      },
+      "work": {
+        "title": "Background work",
+        "cvs": "CVs waiting to be read",
+        "deferred": "CVs waiting for tomorrow’s AI budget",
+        "checks": "Evidence checks waiting",
+        "reminders": "Evidence request reminders still due today",
+        "estimate": "{count} · about {minutes, plural, one {# minute} other {# minutes}}",
+        "unknown": "{count} · time not yet available"
+      },
+      "templates": {
+        "application-received": "Application received",
+        "evidence-request": "Evidence request",
+        "evidence-request-reminder": "Evidence request reminder",
+        "interview-invitation": "Interview invitation",
+        "interview-scheduled": "Interview booked",
+        "interview-times": "Interview times to pick",
+        "interview-time-picked": "Interview time picked",
+        "scorecard-reminder": "Scorecard reminder",
+        "scorecard-overdue": "Scorecard overdue",
+        "member-invitation": "Member invitation",
+        "rubric-approval": "Scoring guide to approve",
+        "rubric-approved": "Scoring guide approved",
+        "rubric-returned": "Scoring guide returned",
+        "pack-shared": "Shortlist shared",
+        "pack-reminder": "Shortlist reminder",
+        "pack-results": "Shortlist results",
+        "client-responded": "Client response",
+        "evidence-request-answered": "Evidence request answered",
+        "workspace-approved": "Workspace approved",
+        "workspace-rejected": "Workspace rejected",
+        "link-code": "Account link code",
+        "deletion-code": "Deletion code",
+        "decision-advance": "Through to the next round",
+        "decision-not-advanced": "Not taken forward",
+        "recruiter-message": "Message from a recruiter",
+        "job-invitation": "Job invitation",
+        "role-family-request": "Job family request",
+        "listing-moderated": "Job listing decision",
+        "needs-you": "Something needs you",
+        "question-answered": "Question answered",
+        "plus-payment-failed": "Plus payment failed",
+        "support-access-request": "Support access request",
+        "operator-invitation": "Operator invitation",
+        "operator-role-changed": "Operator access changed",
+        "operator-waiting": "Operator: work waiting",
+        "operator-summary": "Operator summary",
+        "invoice": "Invoice",
+        "sign-in-help": "Help to sign in",
+        "owner-change": "Company owner changed",
+        "owner-change-stopped": "Company owner change stopped",
+        "places-given": "Places given"
+      }
     }
   },
   "branding": {

@@ -82,7 +82,7 @@ export function InvoiceActions({
     <div className="flex flex-col gap-3">
       <div className="flex flex-wrap items-start gap-2">
         {/* The server draws no PDF of an invoice whose legal wording is still a placeholder (#1363). */}
-        {!paper.placeholder && (
+        {!invoice.pdfHeld && (
           <a href={invoicePdfHref(invoice)} className={buttonClassName('secondary')}>
             <Download aria-hidden="true" className="size-4" />
             {t('page.download')}
@@ -110,11 +110,11 @@ export function InvoiceActions({
             onConfirm={view.onSend}
           >
             <p className="mt-4">{number ? t('send.bodyKept', { number }) : t('send.bodyNumber')}</p>
-            {!paper.placeholder && emailOff}
+            {!invoice.pdfHeld && emailOff}
             {dirty && <p className="mt-4 font-bold">{t('send.saveFirst')}</p>}
             {!seller && <p className="mt-4 font-bold">{t('page.noSettings')}</p>}
             {invoice.lines.length === 0 && <p className="mt-4 font-bold">{t('refusals.no_lines')}</p>}
-            {paper.placeholder && !refusal && <p className="mt-4 font-bold">{t('refusals.reverse_charge_wording')}</p>}
+            {invoice.pdfHeld && !refusal && <p className="mt-4 font-bold">{t('refusals.reverse_charge_wording')}</p>}
             {refused}
           </ReasonedChange>
         )}

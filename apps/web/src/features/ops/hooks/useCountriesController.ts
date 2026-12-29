@@ -68,6 +68,7 @@ export function useCountriesController({
     done,
     choice,
     current,
+    scheduled: rows.filter((r) => r.status === 'scheduled' && r.countryKey === current?.countryKey),
     name,
     values,
     errors,
