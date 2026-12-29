@@ -3618,9 +3618,11 @@ export async function resendCompanyInvitation(
 
 /**
  * The console's top-bar search (AIV-P5-063). Each source only for a role that may open its page: workspaces by name
- * (`workspaces.view`), support requests by number or title (`support.answer`), deletion requests by workspace name or the end of the request id (`privacy.handle`) and
- * flagged listings by workspace name (`listings.moderate`). No candidate account is read, and an email address or a
- * phone number reads nothing. At most CONSOLE_GROUP_MAX a group. Checks the policy itself too.
+ * (`workspaces.view`), support requests by number or title (`support.answer`), deletion requests by workspace name or
+ * the end of the request id (`privacy.handle`) and flagged listings by workspace name (`listings.moderate`). A
+ * candidate's account is never searched or named: of a candidate's question only its number, title and how the account
+ * id ends come back (ADR-028 point 3). An email address or a phone number reads nothing. At most CONSOLE_GROUP_MAX a
+ * group. Checks the policy itself too.
  */
 export async function consoleSearch(input: string): Promise<ConsoleResults> {
   const { role } = await platformOperator('console.open');

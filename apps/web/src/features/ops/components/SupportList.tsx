@@ -9,6 +9,8 @@
 // - "Happy with the answer" counts "Great", "Fine" and "Poor": a rating is one of three words, not 4.7 of 5.
 // - Each figure carries its value basis (AGENTS.md 1.7); the team panel says "Free" for someone with none.
 // - The frame is the console's own (AIV-P1-335): no top-bar search, bell or breadcrumb.
+// - A fifth tab, "Solved" (fixed and closed, latest first), so a solved request stays reachable (AIV-P2-239).
+// - Under it the "Answer in" column is "Status" (Fixed or Closed), and there is no "Take it" or "Assign".
 import { useTranslations } from '@credalent/i18n/react';
 import {
   Avatar,

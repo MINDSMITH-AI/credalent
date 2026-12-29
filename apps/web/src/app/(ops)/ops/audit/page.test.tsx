@@ -23,11 +23,22 @@ describe('the platform audit log page (server)', () => {
 
 describe('a day that cannot be read', () => {
   it('stays in the form, and no entry is listed as if it were filtered', async () => {
-    const searchParams = Promise.resolve({ from: 'rubbish' });
+    const searchParams = Promise.resolve({ from: '31/13/2026' });
     const page = await AuditPage({ searchParams, params: Promise.resolve({}) });
     // Fragment > [header, RootIntl > AuditLog]
     const log = page.props.children[1].props.children;
-    expect(log.props.filters.invalid).toEqual({ from: 'rubbish' });
+    expect(log.props.filters.invalid).toEqual({ from: '31/13/2026' });
     expect(log.props.table).toMatchObject({ rows: [], nextHref: null });
   });
+});
+
+describe('text in a date field that is not written like a day', () => {
+  it.each(['pia.platform@example.com', 'Pia Platform', '1 December 2026 and much more text'])(
+    'leaves the address: %s',
+    async (from) => {
+      await expect(AuditPage({ searchParams: Promise.resolve({ from }), params: Promise.resolve({}) })).rejects.toThrow(
+        /^NEXT_REDIRECT;\/ops\/audit\?from=invalid$/,
+      );
+    },
+  );
 });

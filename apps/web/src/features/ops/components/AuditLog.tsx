@@ -36,7 +36,7 @@ import Form from 'next/form';
 import type { Route } from 'next';
 import Link from 'next/link';
 import { useState } from 'react';
-import { auditHref, auditQuery, type AuditLogView, type AuditRow } from '../domain/audit.ts';
+import { auditHref, auditQuery, BAD_DAY, type AuditLogView, type AuditRow } from '../domain/audit.ts';
 import { idEnding } from '../domain/subscriptions.ts';
 import { workspaceHref } from '../domain/workspaces.ts';
 
@@ -158,6 +158,8 @@ export function AuditLog({ filters, table }: AuditLogView) {
   // A day field shows and reads the full-date token's format ("8 December 2026"); the URL keeps the ISO day.
   const dayField = (name: 'from' | 'to') => {
     const iso = filters?.params[name];
+    const bad = filters?.invalid?.[name];
+    const typed = bad === BAD_DAY ? '' : bad;
     return {
       name,
       type: 'text',
@@ -165,8 +167,11 @@ export function AuditLog({ filters, table }: AuditLogView) {
       id: `ops-audit-${name}`,
       className: 'w-44 max-md:w-full',
       placeholder: format.dateTime(EXAMPLE_DAY, 'fullDate'),
-      defaultValue: filters?.invalid?.[name] ?? (iso ? format.dateTime(new Date(`${iso}T00:00:00Z`), 'fullDate') : ''),
-      ...(filters?.invalid?.[name] !== undefined && {
+      // The browser sends nothing that is not written like a day, so other text never reaches the address.
+      pattern: '[0-9A-Za-z ,.\\/\\-]{0,20}',
+      title: t('dayFormat', { example: format.dateTime(EXAMPLE_DAY, 'fullDate') }),
+      defaultValue: typed ?? (iso ? format.dateTime(new Date(`${iso}T00:00:00Z`), 'fullDate') : ''),
+      ...(bad !== undefined && {
         'aria-invalid': true,
         'aria-describedby': `ops-audit-${name}-error`,
       }),

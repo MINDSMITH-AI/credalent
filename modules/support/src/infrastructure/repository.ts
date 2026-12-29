@@ -190,7 +190,13 @@ export function supportStore(tx: Tx, owner: Owner): Store {
             ),
           ),
         )
-        .orderBy(sql`${requests.status} in ('fixed', 'closed')`, desc(requests.updatedAt), desc(requests.id))
+        .orderBy(
+          // The one with that number first, so this owner's limit never drops it.
+          ...(number === null ? [] : [sql`${requests.number} = ${number} desc`]),
+          sql`${requests.status} in ('fixed', 'closed')`,
+          desc(requests.updatedAt),
+          desc(requests.id),
+        )
         .limit(limit);
       return rows.map(toRequest);
     },

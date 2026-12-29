@@ -3991,6 +3991,7 @@ describe('Feature: Search from the console top bar (AIV-P5-063)', () => {
     },
   );
 
+  // SAFETY: mutation check: removed operatorMay(role, 'workspaces.view') in listMessages -> this test failed
   it('names up to three workspaces of a chosen list, and only for a role that may see workspaces', async () => {
     const list = vi.fn(async () => ({
       rows: [{ id: 'b1', scope: 'chosen', workspaceIds: ['a', 'b', 'c', 'd', 'e'] }],

@@ -388,6 +388,17 @@ describe('a From or To that is not a day', () => {
   });
 });
 
+describe('a refused day whose text is not repeated', () => {
+  it('leaves the field empty and marked, and the browser sends only what is written like a day', () => {
+    show({ filters: { params: {}, operators: [], invalid: { from: 'invalid' } }, table: ready([]) });
+    const from = screen.getByRole('textbox', { name: 'From (UTC)' }) as HTMLInputElement;
+    expect([from.value, from.getAttribute('aria-invalid')]).toEqual(['', 'true']);
+    const allowed = new RegExp(`^(?:${from.pattern})$`, 'v');
+    expect(['8 December 2026', '2026-12-08', 'rubbish'].map((v) => allowed.test(v))).toEqual([true, true, true]);
+    expect(allowed.test('pia.platform@example.com')).toBe(false);
+  });
+});
+
 describe('stored codes', () => {
   it.each([
     [{ operatorRole: 'view_only' }, 'Role: — Not recorded → View only'],
