@@ -36,7 +36,7 @@ type Props = {
   view: QualityView;
   ranking: RankingView;
   /** The scoring prompt version, and the day the model change log says it was released. */
-  model: { version: string; releasedOn: string | null };
+  model: { prompt: string; releasedOn: string | null };
   /** The alert lines card with its change control. */
   alertLines: ReactNode;
 };
@@ -70,8 +70,11 @@ export function QualityReport({ view, ranking, model, alertLines }: Props) {
           {tile(t('ranking.disputes'), t('ranking.disputesDetail'), null)}
           {tile(
             t('ranking.model'),
-            model.releasedOn ? t('ranking.released', { date: day(model.releasedOn) }) : t('ranking.releaseUnknown'),
-            model.version,
+            model.releasedOn
+              ? t('ranking.released', { prompt: model.prompt, date: day(model.releasedOn) })
+              : t('ranking.releaseUnknown', { prompt: model.prompt }),
+            // The number alone: the whole prompt id is one long word, wider than the tile.
+            t('ranking.modelValue', { version: model.prompt.split('@')[1] ?? model.prompt }),
           )}
         </div>
       </section>

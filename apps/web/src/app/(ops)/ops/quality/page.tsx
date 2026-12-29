@@ -41,7 +41,7 @@ export default async function QualityPage() {
         <QualityReport
           view={qualityView(all)}
           ranking={rankingView(all, qualityMonths(now).keys, lines)}
-          model={{ version: MAP_TO_COMPETENCY_VERSION, releasedOn: released }}
+          model={{ prompt: MAP_TO_COMPETENCY_VERSION, releasedOn: released }}
           alertLines={<AlertLinesClient lines={lines} canChange={canRun} />}
         />
         <EvalClient view={evalView(evalSummary())} />

@@ -4411,8 +4411,9 @@
         "disputes": "Authorship disputes",
         "disputesDetail": "there is no dispute flow yet",
         "model": "Scoring model",
-        "released": "released {date}",
-        "releaseUnknown": "release date not in the change log"
+        "modelValue": "Version {version}",
+        "released": "{prompt} · released {date}",
+        "releaseUnknown": "{prompt} · release date not in the change log"
       },
       "chart": {
         "title": "Agreement over six months",

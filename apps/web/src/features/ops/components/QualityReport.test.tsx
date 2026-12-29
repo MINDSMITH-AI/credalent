@@ -23,7 +23,7 @@ const draw = (view: ReturnType<typeof qualityView>, ranking: WorkspaceRanking[] 
       <QualityReport
         view={view}
         ranking={rankingView(ranking, MONTHS, LINES)}
-        model={{ version: 'evidence.mapToCompetency@8', releasedOn: '2026-11-04' }}
+        model={{ prompt: 'evidence.mapToCompetency@8', releasedOn: '2026-11-04' }}
         alertLines={null}
       />
     </IntlProvider>,
@@ -117,6 +117,12 @@ describe('QualityReport', () => {
       name: /Sample Logistics LLC/,
     });
     expect(within(row).getAllByText('Not yet available')).toHaveLength(1);
+  });
+
+  it('the scoring model tile names the evidence mapping prompt and the day the change log released it', () => {
+    draw(qualityView([]));
+    expect(screen.getByText('Version 8')).toBeTruthy();
+    expect(screen.getByText('evidence.mapToCompetency@8 · released 4 Nov')).toBeTruthy();
   });
 
   it('the chart has a text alternative naming every month, and the page has no axe violation', async () => {
