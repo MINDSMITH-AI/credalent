@@ -1,7 +1,7 @@
 'use client';
 
 import { useTranslations } from '@credalent/i18n/react';
-import { Card, Chip, DataTable, ValueBasis, type ChipTone, type DataTableColumn } from '@credalent/ui';
+import { Card, CardHead, Chip, DataTable, ValueBasis, type ChipTone, type DataTableColumn } from '@credalent/ui';
 import type { ReactNode } from 'react';
 import type { DeliveryRow, HealthView, ServiceState, Waiting } from '../domain/health.ts';
 
@@ -15,6 +15,10 @@ import type { DeliveryRow, HealthView, ServiceState, Waiting } from '../domain/h
 //   the time estimates "Projection" (AGENTS.md 1.7), which the artboard does not draw;
 // - "Evidence request reminders still due today" for the artboard's "Reminders scheduled today": the other reminders are
 //   worked out by sweeps when they go, so only these can be counted ahead;
+// - the two sites never read "Down": with the database unreachable this page is the maintenance page instead, and
+//   nothing else here can see them fail;
+// - a line under "Email delivery" says what "Delivered" means, and CVs waiting for the next day's AI budget have their
+//   own line under "Background work";
 // - no assistant panel (AIV-P2-070, #512) and no "Synthetic demo data" chip (the console shell has none).
 
 type State = ServiceState['kind'];
@@ -53,17 +57,6 @@ const Line = ({ label, children }: { label: string; children: ReactNode }) => (
   </li>
 );
 
-function Section({ id, title, children }: { id: string; title: string; children: ReactNode }) {
-  return (
-    <section aria-labelledby={id} className="flex flex-col gap-3">
-      <h2 id={id} className="font-display text-section text-text">
-        {title}
-      </h2>
-      {children}
-    </section>
-  );
-}
-
 export function HealthReport({ view }: { view: HealthView }) {
   const t = useTranslations('ops.health');
   const senders = view.emails.flatMap((r) => (r.kind === 'sender' ? [r.workspace] : []));
@@ -83,36 +76,39 @@ export function HealthReport({ view }: { view: HealthView }) {
   );
   return (
     <div className="flex flex-col gap-8">
-      <Section id="health-services" title={t('services.title')}>
-        <Card>
-          <ul>
-            {view.services.map(({ id, state }) => (
-              <Line key={id} label={t(`services.${id}`)}>
-                <StateChip state={state} />
-              </Line>
-            ))}
-          </ul>
-        </Card>
-      </Section>
-      <Section id="health-email" title={t('email.title')}>
-        {senders.map((workspace) => (
-          <p key={workspace} className="text-body text-text-2">
-            {t('email.sender', { workspace })}
-          </p>
-        ))}
-        <Delivery rows={view.emails} />
-      </Section>
-      <Section id="health-work" title={t('work.title')}>
-        <Card>
-          <ul>
-            <Line label={t('work.cvs')}>{waiting(view.cvs)}</Line>
-            <Line label={t('work.checks')}>{waiting(view.checks)}</Line>
-            <Line label={t('work.reminders')}>
-              <span className="font-bold tabular-nums">{view.remindersToday}</span>
+      <Card as="section" level={2} title={t('services.title')}>
+        <ul>
+          {view.services.map(({ id, state }) => (
+            <Line key={id} label={t(`services.${id}`)}>
+              <StateChip state={state} />
             </Line>
-          </ul>
-        </Card>
-      </Section>
+          ))}
+        </ul>
+      </Card>
+      <Card as="section" flush aria-labelledby="health-email">
+        <CardHead id="health-email" level={2} title={t('email.title')} />
+        <div className="flex flex-col gap-1 px-6 pb-4 text-meta text-text-2">
+          {senders.map((workspace) => (
+            <p key={workspace}>{t('email.sender', { workspace })}</p>
+          ))}
+          <p>{t('email.delivered')}</p>
+        </div>
+        <Delivery rows={view.emails} />
+      </Card>
+      <Card as="section" level={2} title={t('work.title')}>
+        <ul>
+          <Line label={t('work.cvs')}>{waiting(view.cvs)}</Line>
+          {view.cvsDeferred > 0 && (
+            <Line label={t('work.deferred')}>
+              <span className="font-bold tabular-nums">{view.cvsDeferred}</span>
+            </Line>
+          )}
+          <Line label={t('work.checks')}>{waiting(view.checks)}</Line>
+          <Line label={t('work.reminders')}>
+            <span className="font-bold tabular-nums">{view.remindersToday}</span>
+          </Line>
+        </ul>
+      </Card>
     </div>
   );
 }
@@ -155,6 +151,8 @@ function Delivery({ rows }: { rows: DeliveryRow[] }) {
       rows={rows}
       getRowId={(row) => row.key}
       emptyMessage={t('email.empty')}
+      // Inside its card, which draws the frame.
+      className="rounded-none! border-x-0! border-b-0! shadow-none!"
     />
   );
 }

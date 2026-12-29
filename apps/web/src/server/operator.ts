@@ -230,7 +230,7 @@ import type { InvitationResult, TeamRow } from '@/features/ops/domain/team.ts';
 import type { InvitedPerson, InviteInput } from '@/features/ops/domain/teamInvite.ts';
 import { personMay, type TeamPersonFacts } from '@/features/ops/domain/teamPerson.ts';
 import { statusChangeAction } from '@/features/ops/domain/workspaces.ts';
-import { HEALTH_DAYS, RECENT_MINUTES, type HealthReads } from '@/features/ops/domain/health.ts';
+import { EMAIL_STUCK_MINUTES, HEALTH_DAYS, RECENT_MINUTES, type HealthReads } from '@/features/ops/domain/health.ts';
 import { getIdentity, getSessionUserId, sessionProof } from './auth';
 import { withWorkspace } from '@credalent/db/with-workspace';
 import { clock } from './clock';
@@ -1419,22 +1419,24 @@ export async function healthReads(now = clock()): Promise<HealthReads> {
     dayStart,
     dayEnd: new Date(dayStart.getTime() + 86_400_000),
   };
+  const dueBefore = new Date(now.getTime() - EMAIL_STUCK_MINUTES * 60_000);
   const all = await allWorkspaces();
   const workspaces: HealthReads['workspaces'] = [];
-  // 4 at a time, one query chain each, so a long list never holds the pool (dev ran out of connections, 10 Dec 2026).
+  // 2 at a time, one query chain each: half of the web pool's 4 (POOLS.web.main), so other requests are still served.
   // shortcut: one scoped read per workspace on every load; fine up to a few hundred (ADR-012 point 6).
-  for (let i = 0; i < all.length; i += 4)
+  for (let i = 0; i < all.length; i += 2)
     workspaces.push(
       ...(await Promise.all(
-        all.slice(i, i + 4).map(async ({ id, name }) => {
+        all.slice(i, i + 2).map(async ({ id, name, status }) => {
           const work = await backlog.countsFor(id, window);
-          return { id, name, ...work, emails: await emails.countsFor(id, since) };
+          const paused = status === 'suspended';
+          return { id, name, paused, ...work, emails: await emails.countsFor(id, since, dueBefore) };
         }),
       )),
     );
   return {
     appReady: !(await databaseDown()),
-    credalentEmails: await emails.countsForCredalent(since),
+    credalentEmails: await emails.countsForCredalent(since, dueBefore),
     workspaces,
   };
 }

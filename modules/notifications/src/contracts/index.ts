@@ -263,8 +263,9 @@ export interface NotificationFeed {
 }
 
 /** The send log as numbers, for the operator console's System health (AIV-P5-023). */
-export type EmailCount = { template: string; status: MessageStatus; count: number };
+/** `stuck`: how many of them were due before `dueBefore` and are still queued or sending. */
+export type EmailCount = { template: string; status: MessageStatus; count: number; stuck: number };
 export type EmailDeliveryCounts = {
-  countsFor(workspaceId: string, since: Date): Promise<EmailCount[]>;
-  countsForCredalent(since: Date): Promise<EmailCount[]>;
+  countsFor(workspaceId: string, since: Date, dueBefore: Date): Promise<EmailCount[]>;
+  countsForCredalent(since: Date, dueBefore: Date): Promise<EmailCount[]>;
 };

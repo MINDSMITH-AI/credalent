@@ -10,10 +10,13 @@ export const RECENT_MINUTES = 15;
 export const MIN_SAMPLE = 5;
 /** A service is degraded above this share of failed attempts. */
 export const FAILED_LIMIT = 0.1;
-/** A sender, or all email, is degraded above this share of bounces (the ticket). */
-export const BOUNCE_LIMIT = 0.03;
+/** A sender, or all email, is degraded above this percent of bounces, as the table rounds it (the ticket). */
+export const BOUNCE_LIMIT_PERCENT = 3;
+/** An email due this long ago and still queued or sending is not going out: the worker is stopped or stuck. */
+export const EMAIL_STUCK_MINUTES = 30;
 
-export type HealthWork = { waiting: number; done: number; failed: number; recent: number };
+type Attempts = { done: number; failed: number };
+export type HealthWork = Attempts & { waiting: number; recent: number };
 
 /** What server/operator.ts reads: one entry per workspace, plus Credalent's own mail and the readiness probe. */
 export type HealthReads = {
@@ -22,9 +25,13 @@ export type HealthReads = {
   workspaces: {
     id: string;
     name: string;
+    /** Suspended: its work, emails and reminders wait on purpose (AIV-P2-037), so they say nothing about a service. */
+    paused: boolean;
     emails: EmailCount[];
-    cvs: HealthWork;
-    checks: HealthWork;
+    /** `deferred`: waiting for the next day's AI budget, so no estimate covers them. */
+    cvs: HealthWork & { deferred: number };
+    /** `waiting` counts source reads; `done` and `failed` count mappings, `reads` the finished source reads. */
+    checks: HealthWork & { reads: Attempts };
     remindersToday: number;
   }[];
 };
@@ -34,15 +41,24 @@ export type ServiceState =
   | { kind: 'operational' }
   | { kind: 'down' }
   | { kind: 'unavailable' }
-  | { kind: 'degraded'; reason: 'cvs' | 'checks' | 'emailsFailing' | 'emailsBouncing' }
+  | { kind: 'degraded'; reason: 'cvs' | 'checks' | 'emailsFailing' | 'emailsBouncing' | 'emailsStuck' }
   | { kind: 'degraded'; reason: 'senders'; count: number };
 
 /** The state of work from what finished in the window: nothing, or too little, is never "Operational". */
-export function workState({ done, failed }: HealthWork, reason: 'cvs' | 'checks'): ServiceState {
+// shortcut: "Down" is no success in 7 days, so old failures and nothing since still read Down, and a failure that later
+// succeeded counts as a success (a mapping's failure row is deleted; a failed CV re-read leaves the CV parsed). Keep
+// attempts with their own times when an operator is misled by either.
+export function workState({ done, failed }: Attempts, reason: 'cvs' | 'checks'): ServiceState {
   const total = done + failed;
   if (total < MIN_SAMPLE) return { kind: 'unavailable' };
   if (done === 0) return { kind: 'down' };
   return failed / total > FAILED_LIMIT ? { kind: 'degraded', reason } : { kind: 'operational' };
+}
+
+/** Of two signals for one service, the worse; one with too little to say never hides the other. */
+function worse(a: ServiceState, b: ServiceState): ServiceState {
+  const order = ['down', 'degraded', 'operational', 'unavailable'];
+  return order.indexOf(b.kind) < order.indexOf(a.kind) ? b : a;
 }
 
 type Delivery = { delivered: number; bounced: number; failed: number; total: number };
@@ -66,12 +82,14 @@ export type DeliveryRow = { key: string; delivered: number; bounced: number } & 
 
 const row = (d: Delivery) => ({ delivered: percent(d.delivered, d.total), bounced: percent(d.bounced, d.total) });
 
-function emailState(all: Delivery, senders: number): ServiceState {
+function emailState(all: Delivery, senders: number, stuck: number): ServiceState {
+  const enough = all.total >= MIN_SAMPLE;
+  if (enough && all.delivered === 0) return { kind: 'down' };
+  if (stuck > 0) return { kind: 'degraded', reason: 'emailsStuck' };
+  if (enough && all.failed / all.total > FAILED_LIMIT) return { kind: 'degraded', reason: 'emailsFailing' };
   if (senders > 0) return { kind: 'degraded', reason: 'senders', count: senders };
-  if (all.total < MIN_SAMPLE) return { kind: 'unavailable' };
-  if (all.delivered === 0) return { kind: 'down' };
-  if (all.failed / all.total > FAILED_LIMIT) return { kind: 'degraded', reason: 'emailsFailing' };
-  return all.bounced / all.total > BOUNCE_LIMIT
+  if (!enough) return { kind: 'unavailable' };
+  return percent(all.bounced, all.total) > BOUNCE_LIMIT_PERCENT
     ? { kind: 'degraded', reason: 'emailsBouncing' }
     : { kind: 'operational' };
 }
@@ -88,24 +106,29 @@ export type HealthView = {
   services: { id: ServiceId; state: ServiceState }[];
   emails: DeliveryRow[];
   cvs: Waiting;
+  cvsDeferred: number;
   checks: Waiting;
   remindersToday: number;
 };
 
+const sumOf = <T>(items: T[], pick: (item: T) => number) => items.reduce((n, item) => n + pick(item), 0);
+
 export function healthView({ appReady, credalentEmails, workspaces }: HealthReads): HealthView {
-  const total = (pick: (w: HealthReads['workspaces'][number]) => HealthWork): HealthWork =>
-    workspaces.reduce(
-      (sum, w) => ({
-        waiting: sum.waiting + pick(w).waiting,
-        done: sum.done + pick(w).done,
-        failed: sum.failed + pick(w).failed,
-        recent: sum.recent + pick(w).recent,
-      }),
-      { waiting: 0, done: 0, failed: 0, recent: 0 },
-    );
+  const running = workspaces.filter((w) => !w.paused);
+  const total = (pick: (w: HealthReads['workspaces'][number]) => HealthWork): HealthWork => ({
+    waiting: sumOf(running, (w) => pick(w).waiting),
+    done: sumOf(running, (w) => pick(w).done),
+    failed: sumOf(running, (w) => pick(w).failed),
+    recent: sumOf(running, (w) => pick(w).recent),
+  });
   const cvs = total((w) => w.cvs);
   const checks = total((w) => w.checks);
+  const reads = {
+    done: sumOf(running, (w) => w.checks.reads.done),
+    failed: sumOf(running, (w) => w.checks.reads.failed),
+  };
   const emails = [...credalentEmails, ...workspaces.flatMap((w) => w.emails)];
+  const stuck = sumOf([...credalentEmails, ...running.flatMap((w) => w.emails)], (e) => e.stuck);
 
   const templates = [...Map.groupBy(emails, (e) => e.template)]
     .map(([template, rows]) => ({ template: template as TemplateName, sums: delivery(rows) }))
@@ -114,7 +137,7 @@ export function healthView({ appReady, credalentEmails, workspaces }: HealthRead
     .map(({ template, sums }): DeliveryRow => ({ key: template, kind: 'template', template, ...row(sums) }));
   const senders = workspaces.flatMap(({ id, name, emails: sent }): DeliveryRow[] => {
     const sums = delivery(sent);
-    return sums.total > 0 && sums.bounced / sums.total > BOUNCE_LIMIT
+    return sums.total >= MIN_SAMPLE && percent(sums.bounced, sums.total) > BOUNCE_LIMIT_PERCENT
       ? [{ key: id, kind: 'sender', workspace: name, ...row(sums) }]
       : [];
   });
@@ -126,14 +149,15 @@ export function healthView({ appReady, credalentEmails, workspaces }: HealthRead
       { id: 'candidateSite', state: web },
       { id: 'recruiterApp', state: web },
       { id: 'cvReading', state: workState(cvs, 'cvs') },
-      { id: 'evidenceChecks', state: workState(checks, 'checks') },
-      { id: 'email', state: emailState(delivery(emails), senders.length) },
+      { id: 'evidenceChecks', state: worse(workState(checks, 'checks'), workState(reads, 'checks')) },
+      { id: 'email', state: emailState(delivery(emails), senders.length, stuck) },
       // No count of attempted and failed payments is recorded yet, so there is no honest signal (AIV-P4-005).
       { id: 'payments', state: { kind: 'unavailable' } },
     ],
     emails: [...templates, ...senders],
     cvs: waitingFor(cvs.waiting, cvs.recent),
+    cvsDeferred: sumOf(running, (w) => w.cvs.deferred),
     checks: waitingFor(checks.waiting, checks.recent),
-    remindersToday: workspaces.reduce((n, w) => n + w.remindersToday, 0),
+    remindersToday: sumOf(running, (w) => w.remindersToday),
   };
 }

@@ -30,6 +30,7 @@ const WINDOW: BacklogWindow = {
   dayStart: new Date('2026-11-30T20:00:00.000Z'),
   dayEnd: new Date('2026-12-01T20:00:00.000Z'),
 };
+const DUE_BEFORE = new Date('2026-12-01T08:30:00.000Z');
 // Planted in every text column the reads could reach: none of it may come back.
 const SECRET = 'Youssef Aziz youssef.aziz@example.com';
 
@@ -73,10 +74,11 @@ async function documentRead(workspaceId: string, status: string) {
   );
 }
 
-const email = (workspaceId: string, template: string, status: string, createdMinutesAgo = 60) =>
+const email = (workspaceId: string, template: string, status: string, createdMinutesAgo = 60, sendAfter?: number) =>
   withWorkspace(app, workspaceId, (tx) =>
-    tx.execute(sql`insert into notifications.message (id, workspace_id, template, recipient_hash, sealed, status, caused_by, created_at)
-      values (${fresh()}, ${workspaceId}, ${template}, ${SECRET}, ${SECRET}, ${status}, ${fresh()}, ${ago(createdMinutesAgo)})`),
+    tx.execute(sql`insert into notifications.message (id, workspace_id, template, recipient_hash, sealed, status, caused_by, created_at, send_after)
+      values (${fresh()}, ${workspaceId}, ${template}, ${SECRET}, ${SECRET}, ${status}, ${fresh()}, ${ago(createdMinutesAgo)},
+        ${sendAfter === undefined ? null : ago(sendAfter)})`),
   );
 
 beforeAll(async () => {
@@ -106,6 +108,15 @@ beforeAll(async () => {
   await cv(gulf, 'parsed', 20_000, 19_000);
   await documentRead(gulf, 'pending');
   await documentRead(gulf, 'read');
+  await documentRead(gulf, 'failed');
+  // One repository read is queued; one the reader app could not do is in no queue.
+  for (const unavailable of [false, true]) {
+    const { sourceId, candidateId } = await source(gulf, 'repository');
+    await withWorkspace(app, gulf, (tx) =>
+      tx.execute(sql`insert into evidence.repository_read (workspace_id, source_id, candidate_id, url, status, emails, reader_app_unavailable)
+        values (${gulf}, ${sourceId}, ${candidateId}, 'https://github.com/youssef-credalent-example/demo', 'pending', '{}', ${unavailable})`),
+    );
+  }
   await withWorkspace(app, gulf, async (tx) => {
     await tx.execute(sql`insert into evidence.mapping (id, workspace_id, candidate_id, job_id, rubric_version_id,
         prompt_version, model, changes, created_at)
@@ -122,6 +133,12 @@ beforeAll(async () => {
   for (const status of ['sent', 'sent', 'bounced', 'queued']) await email(gulf, 'evidence-request', status);
   await email(gulf, 'evidence-request', 'sent', 8 * 1440);
   await email(retail, 'member-invitation', 'failed');
+  // Due and not gone: one queued and one sending. Scheduled for later, just queued, and held are not stuck.
+  await email(retail, 'invoice', 'queued', 600);
+  await email(retail, 'invoice', 'sending', 600, 45);
+  await email(retail, 'invoice', 'queued', 600, -60);
+  await email(retail, 'invoice', 'queued', 600, 5);
+  await email(retail, 'invoice', 'held', 600);
 });
 
 afterAll(async () => {
@@ -133,16 +150,16 @@ afterAll(async () => {
 describe('Scenario: Background work, counted per workspace', () => {
   it('counts what waits, what finished and failed, the recent rate and the reminders due today', async () => {
     expect(await createEvidenceBacklog(app).countsFor(gulf, WINDOW)).toEqual({
-      cvs: { waiting: 2, done: 1, failed: 1, recent: 1 },
-      checks: { waiting: 1, done: 1, failed: 1, recent: 0 },
+      cvs: { waiting: 1, deferred: 1, done: 1, failed: 1, recent: 1 },
+      checks: { waiting: 2, done: 1, failed: 1, recent: 0, reads: { done: 1, failed: 1 } },
       remindersToday: 1,
     });
   });
 
-  it('reads another workspace as its own zeros: RLS unchanged', async () => {
+  it('counts only the workspace it is asked for', async () => {
     expect(await createEvidenceBacklog(app).countsFor(retail, WINDOW)).toEqual({
-      cvs: { waiting: 0, done: 0, failed: 0, recent: 0 },
-      checks: { waiting: 0, done: 0, failed: 0, recent: 0 },
+      cvs: { waiting: 0, deferred: 0, done: 0, failed: 0, recent: 0 },
+      checks: { waiting: 0, done: 0, failed: 0, recent: 0, reads: { done: 0, failed: 0 } },
       remindersToday: 0,
     });
   });
@@ -150,11 +167,22 @@ describe('Scenario: Background work, counted per workspace', () => {
 
 describe('Scenario: Email delivery and Counts only', () => {
   it('counts the last 7 days by template and status, per workspace', async () => {
-    const counts = await createEmailDeliveryCounts(app).countsFor(gulf, WINDOW.since);
+    const counts = await createEmailDeliveryCounts(app).countsFor(gulf, WINDOW.since, DUE_BEFORE);
     expect(counts.toSorted((a, b) => a.status.localeCompare(b.status))).toEqual([
-      { template: 'evidence-request', status: 'bounced', count: 1 },
-      { template: 'evidence-request', status: 'queued', count: 1 },
-      { template: 'evidence-request', status: 'sent', count: 2 },
+      { template: 'evidence-request', status: 'bounced', count: 1, stuck: 0 },
+      { template: 'evidence-request', status: 'queued', count: 1, stuck: 1 },
+      { template: 'evidence-request', status: 'sent', count: 2, stuck: 0 },
+    ]);
+  });
+
+  // SAFETY: mutation check: `coalesce(send_after, created_at)` -> `created_at` -> this test failed (scheduled rows stuck)
+  it('counts as stuck only what was due before the limit and is still queued or sending', async () => {
+    const counts = await createEmailDeliveryCounts(app).countsFor(retail, WINDOW.since, DUE_BEFORE);
+    const invoices = counts.filter((c) => c.template === 'invoice').map((c) => [c.status, c.count, c.stuck]);
+    expect(invoices.toSorted()).toEqual([
+      ['held', 1, 0],
+      ['queued', 3, 1],
+      ['sending', 1, 1],
     ]);
   });
 
@@ -163,9 +191,9 @@ describe('Scenario: Email delivery and Counts only', () => {
     const emails = createEmailDeliveryCounts(app);
     const all = [
       await createEvidenceBacklog(app).countsFor(gulf, WINDOW),
-      await emails.countsFor(gulf, WINDOW.since),
-      await emails.countsFor(retail, WINDOW.since),
-      await emails.countsForCredalent(WINDOW.since),
+      await emails.countsFor(gulf, WINDOW.since, DUE_BEFORE),
+      await emails.countsFor(retail, WINDOW.since, DUE_BEFORE),
+      await emails.countsForCredalent(WINDOW.since, DUE_BEFORE),
     ];
     const text = JSON.stringify(all);
     expect(text).not.toContain('Youssef');

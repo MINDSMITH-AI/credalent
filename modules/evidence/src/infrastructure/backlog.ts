@@ -27,10 +27,8 @@ export async function backlogCounts(tx: Tx, workspaceId: string, w: BacklogWindo
   const stale = new Date(w.now.getTime() - PARSE_GIVE_UP_MS);
   const [cvs] = await tx
     .select({
-      waiting: sql<number>`count(*) filter (where ${or(
-        eq(cvParse.status, 'waiting'),
-        and(eq(cvParse.status, 'pending'), gte(cvParse.requestedAt, stale)),
-      )})::int`,
+      waiting: sql<number>`count(*) filter (where ${and(eq(cvParse.status, 'pending'), gte(cvParse.requestedAt, stale))})::int`,
+      deferred: sql<number>`count(*) filter (where ${eq(cvParse.status, 'waiting')})::int`,
       read: sql<number>`count(*) filter (where ${and(eq(cvParse.status, 'parsed'), gte(cvParse.requestedAt, w.since))})::int`,
       failed: sql<number>`count(*) filter (where ${and(
         or(eq(cvParse.status, 'failed'), and(eq(cvParse.status, 'pending'), lt(cvParse.requestedAt, stale))),
@@ -45,8 +43,31 @@ export async function backlogCounts(tx: Tx, workspaceId: string, w: BacklogWindo
     const [row] = await tx
       .select({ n })
       .from(table)
-      .where(and(eq(table.workspaceId, workspaceId), eq(table.status, 'pending')));
+      .where(
+        and(
+          eq(table.workspaceId, workspaceId),
+          eq(table.status, 'pending'),
+          // A read the GitHub reader app could not do stays pending: it is not in a queue.
+          table === repositoryRead ? eq(repositoryRead.readerAppUnavailable, false) : undefined,
+        ),
+      );
     checksWaiting += row?.n ?? 0;
+  }
+
+  // Document and link reads that ended, of the sources added in the window. A link "not reachable" is an answer.
+  // shortcut: a repository read has no failed state, so a broken one shows only as waiting.
+  const reads = { done: 0, failed: 0 };
+  for (const table of [documentRead, linkRead]) {
+    const [row] = await tx
+      .select({
+        done: sql<number>`count(*) filter (where ${table.status} not in ('pending', 'failed'))::int`,
+        failed: sql<number>`count(*) filter (where ${table.status} = 'failed')::int`,
+      })
+      .from(table)
+      .innerJoin(source, and(eq(source.workspaceId, table.workspaceId), eq(source.id, table.sourceId)))
+      .where(and(eq(table.workspaceId, workspaceId), gte(source.createdAt, w.since)));
+    reads.done += row?.done ?? 0;
+    reads.failed += row?.failed ?? 0;
   }
 
   // Sources whose read ended with something to show in the last few minutes: the observed rate behind the estimate.
@@ -103,8 +124,15 @@ export async function backlogCounts(tx: Tx, workspaceId: string, w: BacklogWindo
     );
 
   return {
-    cvs: { waiting: cvs?.waiting ?? 0, done: cvs?.read ?? 0, failed: cvs?.failed ?? 0, recent: await finished('cv') },
+    cvs: {
+      waiting: cvs?.waiting ?? 0,
+      deferred: cvs?.deferred ?? 0,
+      done: cvs?.read ?? 0,
+      failed: cvs?.failed ?? 0,
+      recent: await finished('cv'),
+    },
     checks: {
+      reads,
       waiting: checksWaiting,
       done: mapped?.n ?? 0,
       failed: unmapped?.n ?? 0,

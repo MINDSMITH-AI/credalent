@@ -1555,17 +1555,22 @@ export const candidateMessages = async (tx: Tx, now: Date) =>
 
 /**
  * Emails queued since `since` per template and status (AIV-P5-023): counts only, never a recipient, subject or body.
- * shortcut: scans the workspace's send log; index `message (workspace_id, created_at)` if it shows.
+ * A scheduled or undo-window email is due at `send_after`; a `held` one is never sent.
  */
 export function createEmailDeliveryCounts(db: Db): EmailDeliveryCounts {
-  const countsFor = (workspaceId: string, since: Date) =>
+  const countsFor = (workspaceId: string, since: Date, dueBefore: Date) =>
     withWorkspace(db, workspaceId, (tx) =>
       tx
-        .select({ template: message.template, status: message.status, count: count() })
+        .select({
+          template: message.template,
+          status: message.status,
+          count: count(),
+          stuck: sql<number>`count(*) filter (where ${message.status} in ('queued', 'sending') and coalesce(${message.sendAfter}, ${message.createdAt}) < ${dueBefore.toISOString()})::int`,
+        })
         .from(message)
         .where(and(eq(message.workspaceId, workspaceId), gte(message.createdAt, since)))
         .groupBy(message.template, message.status),
     );
   // Credalent's own mail (team inbox, account and operator emails) is under its reserved tenant, not a workspace.
-  return { countsFor, countsForCredalent: (since) => countsFor(CREDALENT_TENANT, since) };
+  return { countsFor, countsForCredalent: (since, dueBefore) => countsFor(CREDALENT_TENANT, since, dueBefore) };
 }

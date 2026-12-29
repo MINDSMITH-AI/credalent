@@ -1,24 +1,39 @@
+import type { EmailCount } from '@credalent/notifications';
 import { describe, expect, it } from 'vitest';
 import { delivery, healthView, percent, waitingFor, workState, type HealthReads } from './health.ts';
 
 // AIV-P5-023: status rules and rate rounding. Synthetic workspaces (personas.md).
 const work = (done = 0, failed = 0, waiting = 0, recent = 0) => ({ waiting, done, failed, recent });
 const sent = (template: string, delivered: number, bounced = 0, failed = 0) => [
-  { template, status: 'sent' as const, count: delivered },
-  { template, status: 'bounced' as const, count: bounced },
-  { template, status: 'failed' as const, count: failed },
+  { template, status: 'sent' as const, count: delivered, stuck: 0 },
+  { template, status: 'bounced' as const, count: bounced, stuck: 0 },
+  { template, status: 'failed' as const, count: failed, stuck: 0 },
 ];
-const workspace = (name: string, emails = sent('evidence-request', 100)) => ({
+const stuck = [{ template: 'invoice', status: 'queued' as const, count: 1, stuck: 1 }];
+const cvWork = (done = 0, failed = 0, waiting = 0, recent = 0, deferred = 0) => ({
+  ...work(done, failed, waiting, recent),
+  deferred,
+});
+const checkWork = (done = 0, failed = 0, waiting = 0, recent = 0, reads = { done: 0, failed: 0 }) => ({
+  ...work(done, failed, waiting, recent),
+  reads,
+});
+const workspace = (name: string, emails: EmailCount[] = sent('evidence-request', 100)) => ({
   id: name,
   name,
+  paused: false,
   emails,
-  cvs: work(),
-  checks: work(),
+  cvs: cvWork(),
+  checks: checkWork(),
   remindersToday: 0,
 });
 const view = (reads: Partial<HealthReads>) =>
   healthView({ appReady: true, credalentEmails: [], workspaces: [], ...reads });
 const state = (reads: Partial<HealthReads>, id: string) => view(reads).services.find((s) => s.id === id)?.state;
+
+const withChecks = (mapped: number, reads: { done: number; failed: number }) => ({
+  workspaces: [{ ...workspace('Gulf Talent Partners'), checks: checkWork(mapped, 0, 0, 0, reads) }],
+});
 
 describe('rates', () => {
   it('rounds to one decimal', () => {
@@ -29,9 +44,9 @@ describe('rates', () => {
     expect(
       delivery([
         ...sent('evidence-request', 3, 1, 1),
-        { template: 'evidence-request', status: 'queued', count: 9 },
-        { template: 'evidence-request', status: 'held', count: 9 },
-        { template: 'evidence-request', status: 'cancelled', count: 9 },
+        { template: 'evidence-request', status: 'queued', count: 9, stuck: 0 },
+        { template: 'evidence-request', status: 'held', count: 9, stuck: 0 },
+        { template: 'evidence-request', status: 'cancelled', count: 9, stuck: 0 },
       ]),
     ).toEqual({ delivered: 3, bounced: 1, failed: 1, total: 5 });
   });
@@ -70,10 +85,33 @@ describe('Scenario: One workspace bouncing', () => {
     });
   });
 
-  it('a sender at exactly 3% is not listed', () => {
-    const at = { workspaces: [workspace('Example Retail Group', sent('evidence-request', 97, 3))] };
+  // 304 of 10,000 is 3.04%, which the table shows as 3.0%.
+  it.each([
+    [97, 3],
+    [9696, 304],
+  ])('a sender shown as 3.0%% (%i sent, %i bounced) is not listed', (delivered, bounced) => {
+    const at = { workspaces: [workspace('Example Retail Group', sent('evidence-request', delivered, bounced))] };
     expect(state(at, 'email')).toEqual({ kind: 'operational' });
     expect(view(at).emails.some((r) => r.kind === 'sender')).toBe(false);
+  });
+
+  it('a sender needs 5 emails: 1 bounce of 1 raises nothing', () => {
+    const at = { workspaces: [workspace('Example Retail Group', sent('evidence-request', 0, 1))] };
+    expect(state(at, 'email')).toEqual({ kind: 'unavailable' });
+    expect(view(at).emails.some((r) => r.kind === 'sender')).toBe(false);
+  });
+
+  it('never hides a total outage or failing email behind one bouncing sender', () => {
+    const bouncing = workspace('Example Retail Group', sent('evidence-request', 0, 5));
+    expect(state({ workspaces: [bouncing] }, 'email')).toEqual({ kind: 'down' });
+    const failing = { workspaces: [bouncing], credalentEmails: sent('invoice', 5, 0, 5) };
+    expect(state(failing, 'email')).toEqual({ kind: 'degraded', reason: 'emailsFailing' });
+  });
+
+  it('an email due and not gone degrades, even with nothing sent; a paused workspace’s waits on purpose', () => {
+    expect(state({ credalentEmails: stuck }, 'email')).toEqual({ kind: 'degraded', reason: 'emailsStuck' });
+    const paused = { ...workspace('Example Retail Group', stuck), paused: true };
+    expect(state({ workspaces: [paused] }, 'email')).toEqual({ kind: 'unavailable' });
   });
 });
 
@@ -101,6 +139,16 @@ describe('service states', () => {
     });
   });
 
+  it('Evidence checks take the worse of mappings and source reads', () => {
+    expect(state(withChecks(10, { done: 0, failed: 5 }), 'evidenceChecks')).toEqual({ kind: 'down' });
+    expect(state(withChecks(10, { done: 8, failed: 2 }), 'evidenceChecks')).toEqual({
+      kind: 'degraded',
+      reason: 'checks',
+    });
+    expect(state(withChecks(10, { done: 0, failed: 0 }), 'evidenceChecks')).toEqual({ kind: 'operational' });
+    expect(state(withChecks(0, { done: 9, failed: 0 }), 'evidenceChecks')).toEqual({ kind: 'operational' });
+  });
+
   it('the two sites follow the readiness probe', () => {
     expect([state({}, 'candidateSite'), state({ appReady: false }, 'recruiterApp')]).toEqual([
       { kind: 'operational' },
@@ -123,9 +171,16 @@ describe('Scenario: Background work', () => {
   });
 
   it('sums every workspace', () => {
-    const one = { ...workspace('a'), cvs: work(0, 0, 3, 5), checks: work(0, 0, 1), remindersToday: 2 };
-    const two = { ...workspace('b'), cvs: work(0, 0, 4, 10), remindersToday: 1 };
-    const all = view({ workspaces: [one, two] });
-    expect([all.cvs, all.checks.count, all.remindersToday]).toEqual([{ count: 7, minutes: 7 }, 1, 3]);
+    const one = { ...workspace('a'), cvs: cvWork(0, 0, 3, 5, 2), checks: checkWork(0, 0, 1), remindersToday: 2 };
+    const two = { ...workspace('b'), cvs: cvWork(0, 0, 4, 10, 1), remindersToday: 1 };
+    const paused = { ...one, id: 'c', paused: true };
+    const all = view({ workspaces: [one, two, paused] });
+    // CVs waiting for the AI budget are counted apart and never estimated; a paused workspace is left out.
+    expect([all.cvs, all.cvsDeferred, all.checks.count, all.remindersToday]).toEqual([
+      { count: 7, minutes: 7 },
+      3,
+      1,
+      3,
+    ]);
   });
 });

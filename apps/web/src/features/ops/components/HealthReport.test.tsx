@@ -29,12 +29,13 @@ const busy: HealthReads = {
     {
       id: 'w1',
       name: 'Example Retail Group',
+      paused: false,
       emails: [
-        { template: 'evidence-request', status: 'sent', count: 939 },
-        { template: 'evidence-request', status: 'bounced', count: 61 },
+        { template: 'evidence-request', status: 'sent', count: 939, stuck: 0 },
+        { template: 'evidence-request', status: 'bounced', count: 61, stuck: 0 },
       ],
-      cvs: { waiting: 12, done: 20, failed: 0, recent: 180 },
-      checks: { waiting: 48, done: 0, failed: 0, recent: 0 },
+      cvs: { waiting: 12, deferred: 3, done: 20, failed: 0, recent: 180 },
+      checks: { waiting: 48, done: 0, failed: 0, recent: 0, reads: { done: 0, failed: 0 } },
       remindersToday: 312,
     },
   ],
@@ -55,6 +56,9 @@ describe('HealthReport', () => {
     expect(screen.getByText('More than 3% of Example Retail Group’s emails bounced.')).toBeTruthy();
     expect(lineOf('CVs waiting to be read')).toContain('12 · about 1 minute');
     expect(lineOf('Evidence checks waiting')).toContain('48 · time not yet available');
+    expect(lineOf('CVs waiting for tomorrow’s AI budget')).toBe('CVs waiting for tomorrow’s AI budget3');
+    expect(screen.getByText('“Delivered” means sent with no failure or bounce reported since.')).toBeTruthy();
+    expect(screen.getByRole('region', { name: 'Email delivery' }).contains(table)).toBe(true);
     expect(lineOf('Evidence request reminders still due today')).toContain('312');
     const found = await axe.run(container, {
       rules: { 'color-contrast': { enabled: false }, region: { enabled: false } },
