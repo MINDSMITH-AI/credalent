@@ -437,7 +437,8 @@ export const listingDecision = jobs
       reason: text().notNull(),
       decidedBy: uuid('decided_by').notNull(),
       decidedAt: timestamp('decided_at', { withTimezone: true }).notNull(),
-      // The recruiter had already hidden the job: an accepted appeal puts it back hidden, never shown.
+      // The recruiter's latest choice, before the removal or since (`setHidden`): hidden, so an accepted appeal puts the
+      // job back hidden, never shown.
       hiddenBefore: boolean('hidden_before').notNull(),
       appealedBy: uuid('appealed_by'),
       appealedAt: timestamp('appealed_at', { withTimezone: true }),

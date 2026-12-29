@@ -58,16 +58,13 @@ test('Feature: an operator works the deletion request queue and sends a parked e
   await expect(page.getByRole('main')).not.toContainText(personId);
   await expectAccessible(page);
 
-  await row.getByRole('button', { name: /^Change status/ }).click();
-  const dialog = page.getByRole('dialog', { name: /^Change status of Candidate/ });
-  await dialog.getByLabel('Reason (required)').fill('Workspace admin deleted the person');
-  await dialog.getByRole('button', { name: 'Confirm' }).click();
+  await row.getByRole('button', { name: /^Delete my data/ }).click();
+  const dialog = page.getByRole('dialog', { name: 'Delete my data: preview' });
+  await dialog.getByRole('button', { name: 'Delete across 1 workspace' }).click();
   await expect(dialog).toBeHidden();
-  await expect(row).toContainText('Done');
-  await expect(
-    page.getByRole('region', { name: 'Completed' }).getByRole('row').filter({ hasText: name }).first(),
-  ).toBeVisible();
-  expect(await audited('candidate.deletion_request_marked')).toEqual([{ actor_type: 'operator' }]);
+  // Approved, not "Done": only the erasure's own report ends it (AIV-P5-086).
+  await expect(row).toContainText('In progress');
+  expect(await audited('candidate.erasure_approved')).toEqual([{ actor_type: 'operator' }]);
 
   await page.goto('/ops/events');
   const parked = page.getByRole('row').filter({ hasText: type });

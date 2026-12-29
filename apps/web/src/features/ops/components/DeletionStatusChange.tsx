@@ -1,6 +1,7 @@
 import { useTranslations } from '@credalent/i18n/react';
 import { Field, Select } from '@credalent/ui';
-import { DELETION_STATUSES, type DeletionStatus, type DeletionStatusView } from '../domain/privacy.ts';
+import { Pencil } from 'lucide-react';
+import { DELETION_STATUSES, type DeletionStatusView, type MarkedStatus } from '../domain/privacy.ts';
 import { ReasonedChange } from './ReasonedChange.tsx';
 
 /** "Change status" on one request: the new status and a required reason, on the shared preview-confirm card. */
@@ -21,6 +22,7 @@ export function DeletionStatusChange({ request, view }: { request: string; view:
         failed: t('failed'),
         reason: t('reason'),
       }}
+      icon={<Pencil aria-hidden="true" className="size-4" />}
       open={view.open}
       onOpenChange={view.onOpenChange}
       reason={{ value: view.reason, onChange: view.onReasonChange, hint: t('reasonHint') }}
@@ -33,7 +35,7 @@ export function DeletionStatusChange({ request, view }: { request: string; view:
           <Select
             {...control}
             value={view.status}
-            onChange={(e) => view.onStatusChange(e.target.value as DeletionStatus)}
+            onChange={(e) => view.onStatusChange(e.target.value as MarkedStatus)}
           >
             {DELETION_STATUSES.map((value) => (
               <option key={value} value={value}>
@@ -45,7 +47,7 @@ export function DeletionStatusChange({ request, view }: { request: string; view:
       </Field>
       {view.refused && (
         <p role="alert" className="mt-2 text-err-text">
-          {t('erasing')}
+          {t(view.refused)}
         </p>
       )}
     </ReasonedChange>

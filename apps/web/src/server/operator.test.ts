@@ -47,7 +47,10 @@ import {
   listPlans,
   putPlanOnSale,
   listOperatorActions,
+  decideListing,
+  decideListingAppeal,
   listPlatformAudit,
+  moderationAppeals,
   listWorkspaceFacts,
   countOnTrial,
   createWorkspaceForCustomer,
@@ -271,6 +274,16 @@ const getUsers = vi.fn(async (..._args: unknown[]) => new Map());
 const warn = vi.hoisted(() => vi.fn());
 // The real module under the fake log: the db package's consumer, which assessment imports, needs `meter`.
 vi.mock('@credalent/observability', async (actual) => ({ ...(await actual()), log: { warn } }));
+// AIV-P5-062: the jobs module's decisions run `alongside` as it does, in its transaction.
+const appealsContract = vi.hoisted(() => ({
+  listAppeals: vi.fn(async (_workspaceId: string): Promise<unknown[]> => []),
+  decideListing: vi.fn(async (_input: unknown, alongside?: (tx: unknown, id: string) => Promise<void>) =>
+    alongside?.('tx', 'd1'),
+  ),
+  decideAppeal: vi.fn(async (_input: unknown, alongside?: (tx: unknown, now: object) => Promise<void>) =>
+    alongside?.('tx', { published: true }),
+  ),
+}));
 const listFlagged = vi.hoisted(() => vi.fn(async (_workspaceId: string): Promise<unknown[]> => []));
 // AIV-P2-038: the console's reads and the budget change, behind their contracts.
 const DEMO = '0190d4a2-0000-7000-8000-000000000001';
@@ -326,6 +339,9 @@ const catalogue = vi.hoisted(() => ({
 const deletions = vi.hoisted(() => ({
   listDeletionRequests: vi.fn(async (): Promise<unknown[]> => []),
   markDeletionRequest: vi.fn(async (_input: unknown) => {}),
+  approveDeletionRequest: vi.fn(async (_input: unknown) => 'approved'),
+  closeDeletionRequest: vi.fn(async (_input: unknown) => {}),
+  rerunErasure: vi.fn(async (_input: unknown) => 'started'),
 }));
 vi.mock('@credalent/candidates/composition', () => ({ createDeletionQueue: () => deletions }));
 const parked = vi.hoisted(() => ({
@@ -358,6 +374,7 @@ vi.mock('@credalent/jobs/composition', () => ({
   createListingModeration: () => ({
     flaggedEverywhere: () => bellRead.listings(),
     listFlagged: (workspaceId: string) => listFlagged(workspaceId),
+    ...appealsContract,
   }),
   createSkillReview: () => ({ listPending: () => bellRead.skills() }),
   supportGuidesAsSystem: reads.supportGuidesAsSystem,
@@ -702,6 +719,9 @@ describe('each operator role reaches only its own part of the console', () => {
     ['refuseRoleRequest', 'role_requests.answer', () => m.refuseRoleRequest(DEMO, 'Not a family we judge')],
     ['deletionRequestQueue', 'privacy.handle', () => m.deletionRequestQueue()],
     ['markDeletionRequest', 'privacy.handle', () => m.markDeletionRequest(any)],
+    ['approveDeletionRequest', 'privacy.handle', () => m.approveDeletionRequest(DEMO)],
+    ['closeDeletionRequest', 'privacy.handle', () => m.closeDeletionRequest(any)],
+    ['rerunErasure', 'privacy.handle', () => m.rerunErasure(DEMO)],
     ['parkedEvents', 'events.requeue', () => m.parkedEvents()],
     ['requeueParkedEvent', 'events.requeue', () => m.requeueParkedEvent(any)],
     ['qualityReads', 'quality.view', () => m.qualityReads()],
@@ -925,6 +945,8 @@ describe('each operator role reaches only its own part of the console', () => {
 
   // SAFETY: mutation check: removed `await platformOperator('privacy.handle')` from deletionRequestQueue -> the
   // refused roles' cases failed (AIV-P1-404). Removing it from /ops/privacy's page fails the architecture test instead.
+  // SAFETY: mutation check: approveDeletionRequest, closeDeletionRequest and rerunErasure asked for `console.open` only ->
+  // the refused roles' cases failed (AIV-P5-086)
   // SAFETY: mutation check: removed `if (!operatorMay(operator.role, action)) forbidden()` from platformOperator -> every refused case failed
   it.each(OPERATOR_ROLES)(
     '%s is served what the map allows and gets 403 for the rest, before anything is read',
@@ -2049,6 +2071,75 @@ describe('the operator team: invitations, roles and removals', () => {
     expect(listPlatformEntries).not.toHaveBeenCalled();
     teamConsole.person.mockResolvedValue(null);
     expect(await operatorModule.teamPerson(ROW)).toBeNull();
+  });
+});
+
+// AIV-P5-062 (#1372): who may decide an appeal, and the two emails with the only way in to one.
+describe('moderation appeals', () => {
+  const at = new Date('2026-11-21T09:00:00.000Z');
+  const ids = { workspaceId: NADIAS, jobId: 'j1' };
+  const waiting = {
+    jobId: 'j1',
+    decisionId: 'd1',
+    title: 'Accountant',
+    decidedBy: PIA,
+    appealedBy: NADIA,
+    appealedAt: at,
+  };
+  beforeEach(() => {
+    listSummaries.mockResolvedValue({ total: 1, summaries: [{ ...summary, id: NADIAS }] });
+    bellRead.listings.mockResolvedValue([{ workspaceId: NADIAS, postedAt: at }]);
+    appealsContract.listAppeals.mockResolvedValue([waiting]);
+    session.mockResolvedValue(PIA);
+  });
+  // The mocks are shared by the file and only cleared between tests: put their defaults back.
+  afterEach(() => {
+    listSummaries.mockResolvedValue({ total: 1, summaries: [summary] });
+    bellRead.listings.mockResolvedValue([]);
+    appealsContract.listAppeals.mockResolvedValue([]);
+  });
+  const decide = () =>
+    decideListingAppeal({ ...ids, decisionId: 'd1', shown: [], outcome: 'accepted', reason: 'Age limit removed' });
+
+  // SAFETY: mutation check: onlyModerator always true -> this test failed (Pia could decide the appeal of her own decision)
+  it('Pia leaves the appeal of her own decision to Theo, and decides it herself only when nobody else may moderate', async () => {
+    expect(await moderationAppeals()).toMatchObject([{ decisionId: 'd1', leaveToAnother: true }]);
+    await decide();
+    expect(appealsContract.decideAppeal.mock.lastCall?.[0]).toMatchObject({ operatorId: PIA, onlyOperator: false });
+
+    session.mockResolvedValue(THEO);
+    expect(await moderationAppeals()).toMatchObject([{ leaveToAnother: false }]);
+
+    session.mockResolvedValue(PIA);
+    config.list = 'pia.platform@example.com';
+    roles.set('rania.k@example.com', 'view_only');
+    expect(await moderationAppeals()).toMatchObject([{ leaveToAnother: false }]);
+    await decide();
+    expect(appealsContract.decideAppeal.mock.lastCall?.[0]).toMatchObject({ operatorId: PIA, onlyOperator: true });
+  });
+
+  it('the outcome goes to whoever appealed, in the decision’s transaction', async () => {
+    await decide();
+    expect(queueEmail).toHaveBeenCalledExactlyOnceWith(
+      { tx: 'tx', workspaceId: NADIAS },
+      expect.objectContaining({
+        template: 'listing-moderated',
+        to: 'nadia@example.com',
+        data: { decision: 'appeal_accepted', jobTitle: 'Accountant', reason: 'Age limit removed', published: true },
+      }),
+    );
+  });
+
+  it('the decision email links to the page that takes the appeal of that decision', async () => {
+    listFlagged.mockResolvedValueOnce([{ jobId: 'j1', title: 'Accountant', ownerUserId: NADIA, postedAt: at }]);
+    await decideListing({ ...ids, shown: [], decision: 'removed', message: 'Please fix it.', reason: 'A photo.' });
+    expect(queueEmail).toHaveBeenCalledExactlyOnceWith(
+      { tx: 'tx', workspaceId: NADIAS },
+      expect.objectContaining({
+        to: 'nadia@example.com',
+        data: expect.objectContaining({ link: 'https://app.credalent.example/app/jobs/j1/appeal/d1' }),
+      }),
+    );
   });
 });
 
@@ -3602,6 +3693,71 @@ describe("a company's places and its owner (AIV-P2-205)", () => {
 });
 
 const asRole = (role: OperatorRole) => roles.set('rania.k@example.com', role);
+
+const byWorkspace = (parts: Record<string, unknown[]>) =>
+  deletions.listDeletionRequests.mockImplementation(async (...args: unknown[]) => parts[String(args[0])] ?? []);
+const called = (fn: { mock: { calls: unknown[][] } }) => fn.mock.calls.map(([input]) => input);
+
+describe('Feature: Start a request’s erasure in each of its workspaces (AIV-P5-086, AIV-P5-085)', () => {
+  const RANIA = '0190d4a2-0000-7000-8000-00000000a005';
+  const GROUP = '0190d4a2-0000-7000-8000-0000000000aa';
+  const part = (requestId: string, more = {}) => ({
+    requestId,
+    accountRequestId: GROUP,
+    requestedAt: new Date(0),
+    status: 'open',
+    closedAs: null,
+    handledBy: null,
+    completedAt: null,
+    approved: false,
+    stuck: false,
+    ...more,
+  });
+  beforeEach(() => {
+    users[RANIA] = { id: RANIA, email: 'rania.k@example.com', displayName: 'Rania K', createdAt: new Date(0) };
+    session.mockResolvedValue(RANIA);
+    asRole('admin');
+    const gulf = { ...summary, id: 'w-gulf', name: 'Gulf Talent Partners' };
+    listSummaries.mockImplementation(async () => ({ total: 2, summaries: [summary, gulf] }));
+    byWorkspace({ [DEMO]: [part('r1'), part('other', { accountRequestId: null })], 'w-gulf': [part('r2')] });
+  });
+  afterEach(() => {
+    listSummaries.mockImplementation(async () => ({ total: 1, summaries: [summary] }));
+    deletions.listDeletionRequests.mockImplementation(async () => []);
+    deletions.approveDeletionRequest.mockReset().mockResolvedValue('approved');
+    deletions.rerunErasure.mockReset().mockResolvedValue('started');
+  });
+
+  it('approves every part of the row and no other request, as the operator signed in', async () => {
+    expect(await operatorModule.approveDeletionRequest(GROUP)).toBe('started');
+    expect(called(deletions.approveDeletionRequest)).toEqual([
+      { operatorId: RANIA, workspaceId: DEMO, requestId: 'r1' },
+      { operatorId: RANIA, workspaceId: 'w-gulf', requestId: 'r2' },
+    ]);
+  });
+
+  it('Scenario: Partly failed: one workspace fails, the other starts, and it says so', async () => {
+    deletions.approveDeletionRequest.mockRejectedValueOnce(new Error('down'));
+    expect(await operatorModule.approveDeletionRequest(GROUP)).toBe('partly');
+    expect(deletions.approveDeletionRequest).toHaveBeenCalledTimes(2);
+  });
+
+  it('nothing started is a failure, and a closed or unknown request has nothing to start', async () => {
+    deletions.approveDeletionRequest.mockRejectedValue(new Error('down'));
+    await expect(operatorModule.approveDeletionRequest('other')).rejects.toThrow('erasure not started');
+    deletions.approveDeletionRequest.mockReset().mockResolvedValue('closed');
+    expect(await operatorModule.approveDeletionRequest('other')).toBe('gone');
+    expect(await operatorModule.approveDeletionRequest('nope')).toBe('gone');
+  });
+
+  it('runs only the stuck parts again', async () => {
+    byWorkspace({ [DEMO]: [part('r1', { approved: true })], 'w-gulf': [part('r2', { approved: true, stuck: true })] });
+    expect(await operatorModule.rerunErasure(GROUP)).toBe('started');
+    expect(called(deletions.rerunErasure)).toEqual([{ operatorId: RANIA, workspaceId: 'w-gulf', requestId: 'r2' }]);
+    deletions.rerunErasure.mockResolvedValue('running');
+    expect(await operatorModule.rerunErasure(GROUP)).toBe('gone');
+  });
+});
 
 describe('Feature: Search from the console top bar (AIV-P5-063)', () => {
   const RANIA = '0190d4a2-0000-7000-8000-00000000a005';

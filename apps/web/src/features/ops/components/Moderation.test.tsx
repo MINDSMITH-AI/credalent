@@ -143,6 +143,21 @@ describe('Scenario: Reason required', () => {
     await userEvent.click(within(dialog).getByRole('button', { name: 'Confirm' }));
     expect(onConfirm).toHaveBeenCalledOnce();
   });
+
+  it('"Ask for a fix" previews the email to the owner, then Confirm applies it', async () => {
+    const onConfirm = vi.fn(async () => {});
+    showCard(warehouse, onConfirm);
+    await userEvent.click(screen.getByRole('radio', { name: 'Ask for a fix' }));
+    await userEvent.type(screen.getByRole('textbox', { name: 'Message to the owner (required)' }), 'Please fix it.');
+    await userEvent.type(screen.getByRole('textbox', { name: 'Reason (required, shown to the owner)' }), 'A photo.');
+    await userEvent.click(screen.getByRole('button', { name: /^Review decision/ }));
+    const dialog = screen.getByRole('dialog', {
+      name: 'Ask the owner to fix Warehouse Supervisor · Sample Logistics LLC?',
+    });
+    expect(dialog.textContent).toContain('The owner is emailed your message and reason.');
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Confirm' }));
+    expect(onConfirm).toHaveBeenCalledOnce();
+  });
 });
 
 const appeal: AppealItem = {
@@ -264,7 +279,9 @@ describe('Scenario: The owner appeals a decision (AIV-P5-062)', () => {
     );
     await userEvent.click(review);
     const dialog = screen.getByRole('dialog', { name: /^Accept the appeal about Warehouse Supervisor/ });
-    expect(dialog.textContent).toContain('The listing goes back on the candidate site, unless the job is closed');
+    expect(dialog.textContent).toContain(
+      'The listing goes back on the candidate site, unless the job is closed or past its closing day',
+    );
     await userEvent.click(within(dialog).getByRole('button', { name: 'Confirm' }));
     expect(onConfirm).toHaveBeenCalledOnce();
   });

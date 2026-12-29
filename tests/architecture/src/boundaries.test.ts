@@ -137,6 +137,7 @@ describe('architecture boundaries (ADR-002, AGENTS.md 1.8 and 9)', () => {
   // AIV-P2-037: the operator-only workspace changes are called from server/operator.ts and nowhere else in an app.
   // SAFETY: mutation check: removed the operator-only-writes check -> this test failed
   // SAFETY: mutation check: dropped markDeletionRequest from OPERATOR_ONLY_CALL -> this test failed (features/privacy missing)
+  // SAFETY: mutation check: dropped approveDeletionRequest from OPERATOR_ONLY_CALL -> this test failed (privacy/services/a.ts missing)
   // SAFETY: mutation check: dropped saveDraftCompetency from OPERATOR_ONLY_CALL -> this test failed (features/job-new missing)
   // SAFETY: mutation check: dropped requestEval from OPERATOR_ONLY_CALL -> this test failed (features/ops missing)
   // SAFETY: mutation check: dropped saveDraftHint from OPERATOR_ONLY_CALL -> this test failed (job-new/services/hint.ts missing)
@@ -174,6 +175,7 @@ describe('architecture boundaries (ADR-002, AGENTS.md 1.8 and 9)', () => {
       'apps/web/src/features/plan-default/services/d.ts',
       'apps/web/src/features/plan-edit/services/e.ts',
       'apps/web/src/features/plans/services/p.ts',
+      'apps/web/src/features/privacy/services/a.ts',
       'apps/web/src/features/privacy/services/m.ts',
       'apps/web/src/features/regions/services/r.ts',
       'apps/web/src/features/signup/services/y.ts',
