@@ -234,6 +234,8 @@ export type NewRequestView = {
 };
 export type ReplyMode = 'reply' | 'note';
 export type ReplyView = {
+  /** Send was pressed on an empty box. */
+  missing: boolean;
   mode: ReplyMode;
   text: string;
   error: SupportFailure | null;

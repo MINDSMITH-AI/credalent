@@ -4917,7 +4917,27 @@
         }
       },
       "accountEnding": "Account ending {ending}",
-      "withheld": "Not shown during the pilot"
+      "withheld": "Not shown during the pilot",
+      "dayFormat": "Type a day like {example}.",
+      "badDays": "Nothing is shown: fix the date and apply the filters again.",
+      "codes": {
+        "audience": {
+          "workspace": "Workspaces",
+          "candidate": "Candidates"
+        },
+        "pricing": {
+          "list": "List price",
+          "free_trial": "Free trial",
+          "by_agreement": "By agreement"
+        },
+        "payment": {
+          "invoice": "Invoice"
+        },
+        "vatTreatment": {
+          "standard": "Standard",
+          "reverse_charge": "Reverse charge"
+        }
+      }
     },
     "moderation": {
       "title": "Moderation",
@@ -5683,14 +5703,16 @@
         "all": "All",
         "new": "New",
         "mine": "Mine",
-        "waiting": "Waiting"
+        "waiting": "Waiting",
+        "solved": "Solved"
       },
       "caption": "Support requests",
       "columns": {
         "request": "Request",
         "stuck": "They are",
         "answer": "Answer in",
-        "holder": "Who has it"
+        "holder": "Who has it",
+        "state": "Status"
       },
       "who": "{number} · {company}, {asker}",
       "whoCandidate": "{number} · Candidate, ending …{ending}",
@@ -5852,7 +5874,9 @@
             "fine": "Fine",
             "great": "Great"
           }
-        }
+        },
+        "writeMessage": "Write your message first.",
+        "writeNote": "Write your note first."
       },
       "problem": {
         "new": "New problem",
@@ -6235,7 +6259,11 @@
         "actNowIgnoresChoices": "Its email also goes to people who turned news, or its email, off.",
         "emailReason": "You get this because you use Credalent. Change what we send you.",
         "brand": "Credalent",
-        "candidatesReason": "A send to candidates cannot be counted yet, so it is not offered."
+        "candidatesReason": "A send to candidates cannot be counted yet, so it is not offered.",
+        "missing": "Still to fill in: {fields}.",
+        "chooseProblemFirst": "Choose which problem first.",
+        "chooseWorkspaceFirst": "Choose at least one workspace first.",
+        "nobody": "Nobody you chose is in those workspaces."
       },
       "rules": {
         "title": "Automatic notifications",
@@ -6375,7 +6403,9 @@
       "showDetailsOf": "Show details of {title}",
       "hideDetailsOf": "Hide details of {title}",
       "told": "{count, plural, one {# told} other {# told}}",
-      "stoppedNote": "A held message stopped part way: more would pass 500 people. End it, then send it again to fewer people."
+      "stoppedNote": "A held message stopped part way: more would pass 500 people. End it, then send it again to fewer people.",
+      "companies": "Workspaces: {names}.",
+      "more": "{count} more"
     },
     "business": {
       "title": "Business",
@@ -7272,7 +7302,8 @@
       "results": "Search results",
       "groups": {
         "workspaces": "Workspaces",
-        "requests": "Requests"
+        "requests": "Requests",
+        "support": "Support requests"
       },
       "workspace": "{name} · {type}",
       "privacy": "Deletion request · candidate ending …{ending}",
@@ -7281,8 +7312,9 @@
       "found": "{count, plural, one {# result} other {# results}}",
       "nothing": "Nothing matches “{term}”.",
       "error": "Search is not available right now. Try again.",
-      "refused": "Search by workspace name or the end of a privacy request’s id. The console never looks people up by name or email.",
-      "foundMore": "{count, plural, one {# result} other {# results}}. There are more: type more to narrow them."
+      "refused": "Search by workspace name, a support request’s number or title, or the end of a privacy request’s id. The console never looks people up by name or email.",
+      "foundMore": "{count, plural, one {# result} other {# results}}. There are more: type more to narrow them.",
+      "support": "{number} · {title}"
     },
     "health": {
       "title": "System health",

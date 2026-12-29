@@ -421,7 +421,7 @@ describe('the one list', () => {
       [c.id, 150],
     ]);
     expect(all.requests.map((r) => r.workspaceId)).toEqual([gulf, harbour, gulf]);
-    expect(all.counts).toEqual({ all: 3, new: 3, mine: 0, waiting: 0 });
+    expect(all.counts).toEqual({ all: 3, new: 3, mine: 0, waiting: 0, solved: 0 });
     await team.takeRequest(PIA, c.id);
     await teamReply(b.id);
     const ids = async (filter: string) => (await team.listRequests(PIA, { filter })).requests.map((r) => r.id);
@@ -432,7 +432,23 @@ describe('the one list', () => {
     expect(await ids('all')).toEqual([a.id, c.id, b.id]);
     await team.solveAsTeam(PIA, a.id);
     await as(FAROUK, (ctx) => support.close(ctx, c.id));
-    expect((await team.listRequests(PIA)).counts).toEqual({ all: 1, new: 0, mine: 0, waiting: 1 });
+    expect((await team.listRequests(PIA)).counts).toEqual({ all: 1, new: 0, mine: 0, waiting: 1, solved: 2 });
+    expect((await ids('solved')).toSorted()).toEqual([a.id, c.id].toSorted());
+  });
+
+  it('search finds requests of every workspace by number or title words, open ones first, with no text', async () => {
+    const [a, b, c] = await three();
+    const ids = async (term: string) => (await team.search(term, 6)).map((r) => r.id);
+    expect(await ids(a.number)).toEqual([a.id]);
+    expect(await ids(b.number.replace('CR-', 'cr '))).toEqual([b.id]);
+    now = gulfTime(24, '11:00');
+    await team.solveAsTeam(PIA, a.id);
+    const found = await team.search('OPEN ANY', 6);
+    expect(found.map((r) => r.id).toSorted()).toEqual([a.id, b.id, c.id].toSorted());
+    expect(found.at(-1)).toMatchObject({ id: a.id, status: 'fixed' });
+    expect(found[0]).not.toHaveProperty('text');
+    expect(await ids('stays empty')).toEqual([]);
+    expect(await ids('100%')).toEqual([]);
   });
 
   it('shows 10 a page', async () => {

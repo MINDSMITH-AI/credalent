@@ -88,7 +88,7 @@ export const ratingSchema = z.enum(RATINGS);
 export const pageSchema = z.number().int().min(1).default(1);
 export const PAGE_SIZE = 10;
 
-export const QUEUE_FILTERS = ['all', 'new', 'mine', 'waiting'] as const;
+export const QUEUE_FILTERS = ['all', 'new', 'mine', 'waiting', 'solved'] as const;
 export type QueueFilter = (typeof QUEUE_FILTERS)[number];
 
 /** What can happen to a request. `solved` and `not_yet` are the asker's answers to "Is it solved?". */

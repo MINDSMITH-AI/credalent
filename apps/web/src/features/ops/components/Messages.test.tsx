@@ -9,6 +9,7 @@ import {
   audienceCount,
   emptyForm,
   formFrom,
+  missingFields,
   type ComposeFacts,
   type ComposeView,
   type MessageRowView,
@@ -47,7 +48,8 @@ const facts: ComposeFacts = {
 const compose = (over: Partial<ComposeView> = {}): ComposeView => ({
   form: { ...emptyForm, roles: ['admin', 'recruiter'], title: 'New page', body: 'It moves on Sunday.', button: 'Open' },
   count: 5,
-  complete: true,
+  missing: [],
+  past: null,
   busy: false,
   error: null,
   tested: false,
@@ -72,6 +74,34 @@ describe('write a message', () => {
     expect(screen.getByText('Choose who should know first.')).toBeTruthy();
     expect(screen.getByRole('checkbox', { name: /^Candidates: not available yet/ })).toHaveProperty('disabled', true);
     expect(screen.getByRole('button', { name: 'Send now' })).toHaveProperty('disabled', true);
+  });
+
+  it('says why the buttons are off: the empty fields, and why nobody is reached', () => {
+    const form = { ...compose().form, button: '' };
+    show(<ComposeMessage facts={facts} view={compose({ form, missing: ['button'] })} />);
+    expect(screen.getByText('Still to fill in: Button.')).toBeTruthy();
+    for (const name of ['Send now', 'Send me a test']) {
+      const button = screen.getByRole('button', { name });
+      expect(button).toHaveProperty('disabled', true);
+      expect(button.getAttribute('aria-describedby')).toBeTruthy();
+    }
+    expect(missingFields({ ...form, when: 'later', day: '2026-12-28', time: '' })).toEqual(['button', 'time']);
+  });
+
+  it.each([
+    [{ scope: 'chosen' as const }, 'Choose at least one workspace first.'],
+    [{ scope: 'problem' as const }, 'Choose which problem first.'],
+    [{ roles: ['admin' as const] }, 'Nobody you chose is in those workspaces.'],
+  ])('a count of nobody with %o says why', (over, why) => {
+    show(<ComposeMessage facts={facts} view={compose({ count: 0, form: { ...compose().form, ...over } })} />);
+    expect(screen.getByText(why)).toBeTruthy();
+  });
+
+  it('counts each role in the chosen workspaces only', () => {
+    const form = { ...compose().form, scope: 'chosen' as const, workspaceIds: ['b'] };
+    show(<ComposeMessage facts={{ ...facts, names: [] }} view={compose({ form })} />);
+    expect(screen.getByRole('checkbox', { name: 'Workspace admins: 1 person' })).toBeTruthy();
+    expect(screen.getByRole('checkbox', { name: 'Recruiters: 0 people' })).toBeTruthy();
   });
 
   it('shows a candidate a list row only, with no banner, email or button', () => {
@@ -349,5 +379,35 @@ describe('the automatic messages', () => {
     const editing = { row: rules[0] as RuleRowView, text: '{count} CVs for {job}' };
     show(<NotificationRules rules={rules} mayChange actions={ruleActions({ editing })} />);
     expect(screen.getByRole('dialog').textContent).toContain('3 CVs for');
+  });
+});
+
+describe('the companies of a chosen list', () => {
+  it('are named in the details, with how many more', async () => {
+    const companies = { names: ['Gulf Talent Partners', 'Demo Hiring Co', 'Harbour Talent'], more: 2 };
+    const view: MessagesView = {
+      rows: [row({ scope: 'chosen', companies })],
+      filter: 'all',
+      page: 1,
+      total: 1,
+      week: { messages: 0, sent: 0, counted: 0, seen: null, pressed: null },
+      held: false,
+      stopped: false,
+    };
+    show(<MessagesList view={view} actions={listActions()} />);
+    await userEvent.click(screen.getByRole('button', { name: 'Show details of New page' }));
+    expect(
+      screen.getByText('Workspaces: Gulf Talent Partners, Demo Hiring Co, Harbour Talent, and 2 more.'),
+    ).toBeTruthy();
+  });
+});
+
+describe('a past time', () => {
+  it('is said on its field', () => {
+    const form = { ...compose().form, when: 'later' as const, day: '2020-01-01', time: '10:00' };
+    show(<ComposeMessage facts={facts} view={compose({ form, error: 'past_time', past: 'day' })} />);
+    const day = screen.getByLabelText('Day');
+    expect(day.getAttribute('aria-invalid')).toBe('true');
+    expect(screen.getAllByText('Choose a time in the future.')).toHaveLength(1);
   });
 });

@@ -39,6 +39,8 @@ import {
 } from '../domain/support.ts';
 import { StuckChip, Notice, useTimeLeft } from './SupportParts.tsx';
 
+const isSolved = (row: SupportRow) => row.status === 'fixed' || row.status === 'closed';
+
 const subjectIcons: Record<Subject, LucideIcon> = {
   broken: Bug,
   question: CircleHelp,
@@ -87,6 +89,7 @@ function RequestCell({ row }: { row: SupportRow }) {
 function AnswerCell({ row }: { row: SupportRow }) {
   const t = useTranslations('ops.support');
   const timeLeft = useTimeLeft();
+  if (isSolved(row)) return <span className="text-meta text-text-2">{t(`statuses.${row.status}`)}</span>;
   if (row.minutesLeft === null)
     return <span className="text-meta text-text-2">{t(row.waiting ? 'waitingForThem' : 'answered')}</span>;
   const late = row.minutesLeft < 0;
@@ -105,6 +108,9 @@ function AnswerCell({ row }: { row: SupportRow }) {
 
 function HolderCell({ row, me, taking, onTake, onAssign }: HolderProps) {
   const t = useTranslations('ops.support');
+  const holder = row.assigneeUserId === me ? t('you') : (row.assigneeName ?? t('noName'));
+  // Nobody takes or passes on a solved one.
+  if (isSolved(row)) return <span>{row.assigneeUserId === null ? t('request.nobody') : holder}</span>;
   return (
     <span className="flex items-center gap-2">
       {row.assigneeUserId === null ? (
@@ -117,7 +123,7 @@ function HolderCell({ row, me, taking, onTake, onAssign }: HolderProps) {
           {t('take')}
         </Button>
       ) : (
-        <span>{row.assigneeUserId === me ? t('you') : (row.assigneeName ?? t('noName'))}</span>
+        <span>{holder}</span>
       )}
       <IconButton
         variant="ghost"
@@ -143,7 +149,11 @@ export function SupportList({ queue, taking, notice, onTake, onAssign, onFilterC
   const tc = useTranslations('tableCards');
   const tp = useTranslations('pager');
   const { rows, filter, page, pageSize, total, counts, me } = queue;
-  const columns = cells.map((cell) => ({ ...cell, header: t(`columns.${cell.id}`) }));
+  // Solved ones have no time to answer: the column says Fixed or Closed.
+  const columns = cells.map((cell) => ({
+    ...cell,
+    header: t(`columns.${filter === 'solved' && cell.id === 'answer' ? 'state' : cell.id}`),
+  }));
   const shown: Row[] = rows.map((row) => ({
     ...row,
     holder: <HolderCell {...{ row, me, taking, onTake, onAssign }} />,
@@ -165,7 +175,7 @@ export function SupportList({ queue, taking, notice, onTake, onAssign, onFilterC
           columns={columns}
           rows={shown}
           getRowId={(row) => row.id}
-          emptyMessage={t(counts.all === 0 ? 'empty' : 'noMatch')}
+          emptyMessage={t(filter !== 'solved' && counts.all === 0 ? 'empty' : 'noMatch')}
           stackBelow={{
             title: 'request',
             action: 'holder',

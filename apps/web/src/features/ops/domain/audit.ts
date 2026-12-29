@@ -15,6 +15,16 @@ const day = param(
     .pipe(z.iso.date()),
 );
 
+/** From and To as typed when they are not a day: kept on their fields, and nothing is filtered or listed. */
+export const badDays = (raw: Record<string, unknown>) => {
+  const bad: { from?: string; to?: string } = {};
+  for (const key of ['from', 'to'] as const) {
+    const typed = raw[key];
+    if (typeof typed === 'string' && typed !== '' && day.parse(typed) === undefined) bad[key] = typed;
+  }
+  return bad;
+};
+
 /**
  * The filters in the URL: an action key, opaque ids and UTC days only, never a name or email (AGENTS.md 1.2). `to` is
  * the last day shown (inclusive); `cursor` is the last entry of the previous page.
@@ -65,7 +75,7 @@ export type AuditOperator = { id: string; name: string };
 
 export type AuditLogView = {
   /** The filter form (absent while loading or after an error), with the values the page was opened with. */
-  filters?: { params: AuditParams; operators: AuditOperator[] };
+  filters?: { params: AuditParams; operators: AuditOperator[]; invalid?: ReturnType<typeof badDays> };
   table:
     | { status: 'loading' }
     | { status: 'error'; onRetry: () => void }

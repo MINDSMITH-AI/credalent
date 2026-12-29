@@ -3027,11 +3027,30 @@ let messaging: ReturnType<typeof createMessageConsole> | undefined;
 const messageConsole = () =>
   (messaging ??= createMessageConsole({ db: getDb(), audit: getAudit(), reads: messageReads, now: clock }));
 
+const COMPANIES_NAMED = 3;
+
 export async function listMessages(query: { filter: ListFilter; page: number }) {
-  await platformOperator('news.write');
+  const { role } = await platformOperator('news.write');
   const { messages } = messageConsole();
   const [found, week] = await Promise.all([messages.list(query), messages.week()]);
-  return { ...found, week, now: clock() };
+  const rows: ((typeof found.rows)[number] & { companies?: { names: string[]; more: number } })[] = [];
+  const named = new Map<string, string | null>();
+  // One read after another, so a page of messages does not take the connection pool.
+  for (const row of found.rows) {
+    if (row.scope !== 'chosen' || !operatorMay(role, 'workspaces.view')) {
+      rows.push(row);
+      continue;
+    }
+    const names: string[] = [];
+    for (const id of row.workspaceIds) {
+      if (names.length === COMPANIES_NAMED) break;
+      if (!named.has(id)) named.set(id, (await opsReads().workspaces.getSummary(id))?.name ?? null);
+      const name = named.get(id);
+      if (name) names.push(name);
+    }
+    rows.push({ ...row, companies: { names, more: row.workspaceIds.length - names.length } });
+  }
+  return { ...found, rows, week, now: clock() };
 }
 
 export async function getMessage(id: string) {
@@ -3599,7 +3618,7 @@ export async function resendCompanyInvitation(
 
 /**
  * The console's top-bar search (AIV-P5-063). Each source only for a role that may open its page: workspaces by name
- * (`workspaces.view`), deletion requests by workspace name or the end of the request id (`privacy.handle`) and
+ * (`workspaces.view`), support requests by number or title (`support.answer`), deletion requests by workspace name or the end of the request id (`privacy.handle`) and
  * flagged listings by workspace name (`listings.moderate`). No candidate account is read, and an email address or a
  * phone number reads nothing. At most CONSOLE_GROUP_MAX a group. Checks the policy itself too.
  */
@@ -3614,7 +3633,9 @@ export async function consoleSearch(input: string): Promise<ConsoleResults> {
   const needle = term.name.toLocaleLowerCase('en');
   const named = all.filter((w) => w.name.toLocaleLowerCase('en').includes(needle));
   const { idEnding } = term;
-  const [requests, listings] = await Promise.all([
+  const [asked, requests, listings] = await Promise.all([
+    // One more than shown, to say there are more. Titles only, as the support list shows.
+    operatorMay(role, 'support.answer') ? supportConsole().search(term.name, CONSOLE_GROUP_MAX + 1) : [],
     operatorMay(role, 'privacy.handle')
       ? // Every workspace's, whatever matched: an account deletion is one row across all it reaches.
         readDeletionItems(all).then((items) => {
@@ -3658,6 +3679,17 @@ export async function consoleSearch(input: string): Promise<ConsoleResults> {
   return {
     workspaces: named.slice(0, CONSOLE_GROUP_MAX).map(({ id, name, type }) => ({ id, name, type })),
     requests: shown,
-    more: named.length > CONSOLE_GROUP_MAX || requests.length + listings.length > shown.length,
+    support: asked.slice(0, CONSOLE_GROUP_MAX).map((r) => ({
+      id: r.id,
+      number: r.number,
+      title: r.title,
+      status: r.status,
+      workspaceName: all.find((w) => w.id === r.workspaceId)?.name ?? null,
+      candidate: r.candidate?.ending ?? null,
+    })),
+    more:
+      named.length > CONSOLE_GROUP_MAX ||
+      requests.length + listings.length > shown.length ||
+      asked.length > CONSOLE_GROUP_MAX,
   };
 }

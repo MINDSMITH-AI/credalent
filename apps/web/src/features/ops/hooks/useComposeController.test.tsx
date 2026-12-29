@@ -41,3 +41,19 @@ describe('a save that fails', () => {
     expect(result.current.form.target).toBe('notifications');
   });
 });
+
+describe('a time in the past', () => {
+  it.each([
+    [{ day: '2020-01-01', time: '10:00' }, 'day'],
+    [{ day: '2026-11-22', time: '08:00' }, 'time'],
+  ])('%o is refused before the confirm step, on the %s', (at, field) => {
+    vi.useFakeTimers({ now: new Date('2026-11-22T05:00:00Z') });
+    const { result } = renderHook(() => useComposeController(facts, { ...draft, when: 'later', ...at }, null));
+    act(() => result.current.onReview());
+    expect(result.current).toMatchObject({ confirming: false, error: 'past_time', past: field });
+    act(() => result.current.onChange({ day: '2026-11-23' }));
+    act(() => result.current.onReview());
+    expect(result.current).toMatchObject({ confirming: true, past: null });
+    vi.useRealTimers();
+  });
+});

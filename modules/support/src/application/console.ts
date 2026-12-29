@@ -64,6 +64,8 @@ export type ConsolePorts = {
 const id = z.uuid();
 const querySchema = z.object({ filter: z.enum(QUEUE_FILTERS).default('all'), page: pageSchema }).strict();
 
+const done = (r: SupportRequest) => Number(r.status === 'fixed' || r.status === 'closed');
+
 export function consoleUseCases(p: ConsolePorts) {
   async function record(
     tx: Tx,
@@ -188,6 +190,25 @@ export function consoleUseCases(p: ConsolePorts) {
         page,
         pageSize: PAGE_SIZE,
       };
+    },
+
+    /**
+     * Requests, solved ones too, by number ("CR-1004", "1004") or words of the title, open ones first. Never the text of
+     * a request, and the term is kept nowhere. The caller has checked `support.answer`.
+     * shortcut: one scoped transaction for each workspace or candidate account with a request, per search; a platform
+     * number column answers the number search when there are hundreds.
+     */
+    async search(term: string, limit: number) {
+      const words = term.trim();
+      const number = /^(?:cr-?\s*)?(\d{1,9})$/i.exec(words)?.[1];
+      const found: SupportRequest[] = [];
+      // One after another, as `rowsOf` reads.
+      for (const owner of await p.index.owners())
+        found.push(...(await p.inOwner(owner, (store) => store.search(number ? Number(number) : null, words, limit))));
+      return found
+        .toSorted((a, b) => done(a) - done(b) || b.updatedAt.getTime() - a.updatedAt.getTime())
+        .slice(0, limit)
+        .map(({ text: _text, ...row }) => row);
     },
 
     /** How many open requests each filter shows: the console menu's count is `all`. */

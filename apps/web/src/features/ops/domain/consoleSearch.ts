@@ -1,3 +1,4 @@
+import type { Status } from '@credalent/support';
 import type { WorkspaceType } from '@credalent/workspaces';
 import { z } from 'zod';
 
@@ -34,14 +35,25 @@ export type ConsoleRequestResult =
   /** `workspaceName` is null when the request reaches several workspaces (AIV-P5-018). */
   | { kind: 'privacy'; id: string; workspaceName: string | null; ending: string }
   | { kind: 'listing'; id: string; workspaceName: string; title: string };
+export type ConsoleSupportResult = {
+  id: string;
+  number: string;
+  /** Null once the request's text was removed. */
+  title: string | null;
+  status: Status;
+  workspaceName: string | null;
+  /** On a candidate's question only: how their account id ends. */
+  candidate: string | null;
+};
 export type ConsoleResults = {
+  support: ConsoleSupportResult[];
   workspaces: ConsoleWorkspaceResult[];
   requests: ConsoleRequestResult[];
   /** Something matched that a group had no room for. */
   more: boolean;
 };
 
-export const NO_RESULTS: ConsoleResults = { workspaces: [], requests: [], more: false };
+export const NO_RESULTS: ConsoleResults = { workspaces: [], requests: [], support: [], more: false };
 
 export type ConsoleSearchStatus = 'idle' | 'refused' | 'searching' | 'done' | 'error';
 

@@ -376,3 +376,29 @@ describe('Scenario: A model change entry (AIV-P5-073)', () => {
     expect(table.textContent).not.toContain('modelVersion');
   });
 });
+
+describe('a From or To that is not a day', () => {
+  it('keeps what was typed, says the format on the field and lists nothing', () => {
+    show({ filters: { params: {}, operators: [], invalid: { from: 'rubbish' } }, table: ready([]) });
+    const from = screen.getByRole('textbox', { name: 'From (UTC)' });
+    expect(from).toHaveProperty('value', 'rubbish');
+    expect(from.getAttribute('aria-invalid')).toBe('true');
+    expect(screen.getByText('Type a day like 8 December 2026.')).toBeTruthy();
+    expect(screen.getByText('Nothing is shown: fix the date and apply the filters again.')).toBeTruthy();
+  });
+});
+
+describe('stored codes', () => {
+  it.each([
+    [{ operatorRole: 'view_only' }, 'Role: — Not recorded → View only'],
+    [{ operatorAction: 'workspaces.suspend' }, 'Action: — Not recorded → Suspend a workspace'],
+    [{ section: 'guides' }, 'Part of the setup opened: — Not recorded → Scoring guides'],
+    [{ planPricing: 'by_agreement' }, 'Pricing: — Not recorded → By agreement'],
+    [{ subscriptionPeriod: 'yearly' }, 'Billing period: — Not recorded → Yearly'],
+    [{ status: 'working' }, 'Status: — Not recorded → Working on it'],
+    [{ planName: 'starter' }, 'Plan name: — Not recorded → starter'],
+  ])('%o reads in words', (after, text) => {
+    show({ table: ready([{ ...suspended, before: null, after }]) });
+    expect(cellsOf(1)[4]).toBe(text);
+  });
+});
