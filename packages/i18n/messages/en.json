@@ -58,7 +58,7 @@
       },
       "rights": {
         "title": "Your rights",
-        "body": "You can ask for a copy of your data or for it to be deleted at any time. Use the Contact page, tell us the email address we hold for you, and we will confirm by email once it is done."
+        "body": "You can ask for a copy of your data or for it to be deleted at any time, or for it to be corrected. Use the Contact page, tell us the email address we hold for you, and we will confirm by email once it is done. With a Credalent account, you can also ask for a correction from My applications: we email you a link to check it is you."
       },
       "processors": {
         "title": "Who processes it for us",
@@ -915,6 +915,39 @@
       "close": "Close",
       "deletedTitle": "Account deleted",
       "deleted": "Your data is being deleted. This finishes within 30 days."
+    },
+    "dataRequests": {
+      "title": "Your data",
+      "body": "Tell us what is wrong in your data. We email you a link first, to check it is you.",
+      "correct": "Correct my data",
+      "dialogBody": "The hiring teams that hold your data read this and correct your record.",
+      "descriptionLabel": "What is wrong?",
+      "descriptionHelp": "Up to {max} characters.",
+      "send": "Send request",
+      "cancel": "Cancel",
+      "close": "Close",
+      "result": {
+        "sent": "Check your email to confirm it is you.",
+        "already": "We already have this request. Nothing new was added.",
+        "nothing_held": "No hiring team holds your data through this account, so there is nothing to ask them for.",
+        "unavailable": "We cannot send email from here yet, so we cannot check it is you. Try again later.",
+        "limited": "Too many tries. Wait an hour, then try again.",
+        "failed": "Your request did not go through. Try again in a moment."
+      }
+    },
+    "identityCheck": {
+      "title": "Confirm it is you",
+      "asked": {
+        "correct": "You asked us to correct your data."
+      },
+      "confirm": "Confirm",
+      "confirmed": "Your identity is confirmed.",
+      "used": "This link has already been used.",
+      "lapsed": "This link has expired. Ask again from My applications.",
+      "invalid": "This link is not valid.",
+      "limited": "Too many tries from here. Wait a minute, then try again.",
+      "failed": "That did not go through. Try again in a moment.",
+      "back": "My applications"
     }
   },
   "evidence": {
@@ -4879,6 +4912,13 @@
         "moderation": {
           "appealed": "Listing decision appealed",
           "appeal_decided": "Listing appeal decided"
+        },
+        "privacy": {
+          "correct_requested": "Correction asked for",
+          "identity_verified": "Identity verified",
+          "sent_to_workspace": "Sent to the workspaces",
+          "completed": "Privacy request done",
+          "closed": "Privacy request closed"
         }
       },
       "accountEnding": "Account ending {ending}",
@@ -7093,7 +7133,7 @@
       "loading": "Loading the requests…",
       "retry": "Try again",
       "error": "We could not load deletion requests. Try again.",
-      "empty": "No deletion requests. Requests appear here when a candidate asks.",
+      "empty": "No privacy requests. Requests appear here when a candidate asks.",
       "columns": {
         "from": "From",
         "heldBy": "Data held by",
@@ -7101,8 +7141,9 @@
         "due": "Due",
         "action": "Actions",
         "age": "Age",
-        "completed": "Completed on",
-        "details": "Details"
+        "completed": "Finished on",
+        "details": "Details",
+        "request": "Request"
       },
       "requestId": "Request {id}",
       "asked": "Asked {date}",
@@ -7111,7 +7152,11 @@
         "open": "Open",
         "in_progress": "In progress",
         "done": "Done",
-        "closed": "Closed"
+        "closed": "Closed",
+        "waiting": "Waiting for identity check",
+        "verified": "Identity verified",
+        "with_workspace": "With the workspace",
+        "lapsed": "Not confirmed in time"
       },
       "setBy": "Set by {name}",
       "dueIn": "{days, plural, =0 {Due today} one {Due in # day} other {Due in # days}}",
@@ -7135,7 +7180,7 @@
       "age": "{days, plural, one {# day} other {# days}}",
       "progress": "{done} of {total, plural, one {# workspace} other {# workspaces}}",
       "dueSoon": "Due soon",
-      "completed": "Completed",
+      "completed": "Finished",
       "noneWaiting": "No requests are waiting.",
       "pages": {
         "label": "Pages of {list}",
@@ -7149,7 +7194,7 @@
       "hide": "Hide details",
       "showFor": "Show details of {request}",
       "hideFor": "Hide details of {request}",
-      "lead": "Requests from candidates to delete their data. Each has a legal deadline.",
+      "lead": "Requests from candidates to delete or correct their data. Each has a legal deadline.",
       "heldByName": "Data held by {name}",
       "closedAs": {
         "deleted_by_hand": "Deleted by hand",
@@ -7195,6 +7240,23 @@
         "as": "How it ended (required)",
         "confirm": "Close request",
         "pending": "Closing…"
+      },
+      "kinds": {
+        "delete": "Delete my data",
+        "correct": "Correct my data"
+      },
+      "heldByCount": "{count, plural, one {# workspace} other {# workspaces}}",
+      "send": {
+        "open": "Send to the workspaces",
+        "openLabel": "Send to the workspaces: {request}",
+        "title": "Send to the workspaces",
+        "body": "{total, plural, one {Send this correction request to the # workspace that holds this candidate’s data.} other {Send this correction request to the # workspaces that hold this candidate’s data.}} Each workspace admin sees the candidate’s description and corrects the record. You will not see it.",
+        "confirm": "Send",
+        "pending": "Sending…"
+      },
+      "waitingOn": "Waiting on: {names}",
+      "closeCorrection": {
+        "body": "Use this when a workspace cannot finish it, for example because it is suspended. The request is removed from every workspace still waiting and reads “Closed”. The candidate is not told."
       }
     },
     "events": {
@@ -7327,7 +7389,9 @@
         "sign-in-help": "Help to sign in",
         "owner-change": "Company owner changed",
         "owner-change-stopped": "Company owner change stopped",
-        "places-given": "Places given"
+        "places-given": "Places given",
+        "privacy-check": "Data request identity check",
+        "privacy-done": "Correction done"
       }
     }
   },
@@ -7608,6 +7672,31 @@
       "close": "Close",
       "pending": "Saving…",
       "failed": "That did not work. Nothing changed."
+    },
+    "dataRequests": {
+      "title": "Data requests",
+      "description": "Candidates who asked you to correct what you hold about them.",
+      "none": "No requests are waiting.",
+      "unnamed": "Unnamed candidate",
+      "asked": "Asked {date}",
+      "due": "Due {date}",
+      "overdue": "Overdue",
+      "record": "Open the record of {name}",
+      "done": {
+        "open": "Mark done",
+        "openFor": "Mark done: {name}",
+        "title": "Mark this correction done",
+        "body": "Correct the record first. When every workspace that holds this candidate is done, we email them that their request is done.",
+        "note": "What did you do?",
+        "noteHelp": "Kept in your audit log. Removed if the candidate is erased.",
+        "confirm": "Mark done",
+        "pending": "Saving…",
+        "cancel": "Cancel",
+        "close": "Close",
+        "failed": "That did not go through. Try again.",
+        "gone": "This request has changed since you opened it. Close this and check again."
+      },
+      "recordOf": "Open record {number} of {total}, {name}"
     }
   },
   "integrations": {
@@ -8390,7 +8479,8 @@
       "reasonListing": "You are receiving this because you created this job on Credalent or appealed a decision about it.",
       "reasonOperatorInvited": "You are receiving this because someone on the Credalent team invited this email address.",
       "reasonOperator": "You are receiving this because you are on the Credalent team.",
-      "reasonSignInHelp": "You are receiving this because the Credalent team was asked to help you sign in."
+      "reasonSignInHelp": "You are receiving this because the Credalent team was asked to help you sign in.",
+      "reasonPrivacy": "You are receiving this because you asked about your data from your Credalent account."
     },
     "evidenceRequest": {
       "subject": "A request about your application: {jobTitle}",
@@ -8803,7 +8893,8 @@
         "operator_message": "A message from Credalent",
         "problem_fixed": "A problem you follow was fixed",
         "support_access": "Credalent support asks to look at your workspace",
-        "owner_hand_over": "The owner asks you to become the owner of the workspace"
+        "owner_hand_over": "The owner asks you to become the owner of the workspace",
+        "data_correction": "A candidate’s correction request is waiting"
       }
     },
     "operatorInvitation": {
@@ -8888,6 +8979,22 @@
       "heading": "{workspace} now has {places, number} places",
       "body": "Credalent raised the places for owners, admins and recruiters from {from, number} to {to, number}. It applies from today, on the plan you have.",
       "button": "Open your team page"
+    },
+    "privacyCheck": {
+      "subject": "Confirm it is you",
+      "preheader": "Confirm your request about your data.",
+      "sentBy": "Sent by Credalent",
+      "heading": "Confirm it is you",
+      "body": "Someone signed in to your Credalent account asked about your data. If it was you, confirm with the button below. The link works once, for 14 days. If it was not you, ignore this email.",
+      "button": "Confirm my request"
+    },
+    "privacyDone": {
+      "subject": "Your correction request is done",
+      "preheader": "Your record has been checked.",
+      "sentBy": "Sent by Credalent",
+      "heading": "Your correction request is done",
+      "body": "Every hiring team that holds your data has marked your correction request done. Sign in to your account if you want to ask again.",
+      "button": "Open my applications"
     }
   },
   "members": {
@@ -9644,6 +9751,13 @@
         "moderation": {
           "appealed": "Appealed a decision on a job listing",
           "appeal_decided": "Decided on a job listing appeal"
+        },
+        "privacy": {
+          "sent_to_workspace": "Sent a correction request to the workspaces",
+          "completed": "Marked a correction request done",
+          "correct_requested": "Asked for a correction",
+          "identity_verified": "Confirmed an identity",
+          "closed": "Closed a privacy request"
         }
       },
       "inGroups": "{count, plural, one {Group} other {Groups}}: {names}",
@@ -15331,6 +15445,11 @@
         "title": "The owner asks you to become the owner",
         "line": "Nothing changes until you answer. You can say yes or no.",
         "action": "Answer"
+      },
+      "data_correction": {
+        "title": "A candidate asks you to correct their data",
+        "line": "There is a legal deadline. Correct the record, then mark it done.",
+        "action": "Open request"
       }
     },
     "choices": {

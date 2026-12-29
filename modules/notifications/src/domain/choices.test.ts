@@ -31,6 +31,8 @@ describe('the mapping (AIV-P2-182)', () => {
   });
   it('a hand-over request is under "approvals", which is on by email: the "needs you" email tells it (AIV-P2-233)', () => {
     expect(CHOICE_OF.owner_hand_over).toBe('approvals');
+    // AIV-P5-061: a legal deadline reaches the admins by email unless they turned approvals off.
+    expect(CHOICE_OF.data_correction).toBe('approvals');
     expect(SPOKEN_BY.owner_hand_over).toBeUndefined();
     expect(due([row('owner_hand_over', at(17, '15:00'))], at(18, '09:00'))).toEqual([['owner_hand_over']]);
     expect(due([row('owner_hand_over', at(17, '15:00'))], at(18, '09:00'), each({ emailOff: ['approvals'] }))).toEqual(
@@ -55,6 +57,7 @@ describe('the mapping (AIV-P2-182)', () => {
       ['operator_message', '/app/notifications'],
       ['support_access', '/app/settings/support-access'],
       ['owner_hand_over', '/app/settings/members/roles'],
+      ['data_correction', '/app/settings/data-requests'],
       ['problem_fixed', '/app/help'],
     ]);
   });

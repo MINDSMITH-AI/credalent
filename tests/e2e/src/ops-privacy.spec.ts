@@ -32,6 +32,9 @@ test('Feature: an operator works the deletion request queue and sends a parked e
   const name = `Northwind Talent ${stamp}`;
   const { workspaceId } = await approvedWorkspace(owner, name);
   const [personId, eventId, type] = [uuidv7(), uuidv7(), `PersonCreated${stamp}.v1`];
+  // AIV-P5-061: a confirmed correction request, as the candidate's emailed link leaves it, old enough to be first.
+  const [accountId, correctionId, correctedId] = [uuidv7(), uuidv7(), uuidv7()];
+  const description = 'My notice period is 30 days, not 90';
   await withDb((db) =>
     withWorkspace(db, workspaceId, async (tx) => {
       await recordDeletionRequest(tx, workspaceId, personId, createAudit(db), new Date());
@@ -39,6 +42,14 @@ test('Feature: an operator works the deletion request queue and sends a parked e
         (id, workspace_id, type, payload, dedupe_key, correlation_id, occurred_at, next_attempt_at, parked_reason)
         values (${eventId}, ${workspaceId}, ${type}, '{}', ${`e2e:${eventId}`}, ${eventId}, now(), now(),
           'no queue for event type')`);
+      await tx.execute(sql`insert into candidates.person (id, workspace_id, display_name, emails, phones, synthetic,
+        created_at) values (${correctedId}, ${workspaceId}, 'Arjun Menon', '{}', '{}', true, now())`);
+      await tx.execute(sql`insert into candidates.privacy_request (id, account_id, kind, status, token_hash,
+        requested_at, lapses_at, verified_at, workspace_ids) values (${correctionId}, ${accountId}, 'correct',
+        'verified', ${`e2e:${correctionId}`}, '2026-01-01', '2026-01-15', '2026-01-02', ${`{${workspaceId}}`}::uuid[])`);
+      await tx.execute(sql`insert into candidates.correction_task (workspace_id, request_id, candidate_ids,
+        description, requested_at) values (${workspaceId}, ${correctionId}, ${`{${correctedId}}`}::uuid[],
+        ${description}, '2026-01-01')`);
     }),
   );
   const audited = (action: string) =>
@@ -66,6 +77,20 @@ test('Feature: an operator works the deletion request queue and sends a parked e
   await expect(row).toContainText('In progress');
   expect(await audited('candidate.erasure_approved')).toEqual([{ actor_type: 'operator' }]);
 
+  // AIV-P5-061: the operator sends the correction on, and never sees what it says.
+  const correction = page
+    .getByRole('row')
+    .filter({ hasText: 'Correct my data' })
+    .filter({
+      hasText: `…${accountId.slice(-3)}`,
+    });
+  await expect(correction).toContainText('Identity verified');
+  await expect(correction).toContainText('Overdue');
+  await correction.getByRole('button', { name: /^Send to the workspaces/ }).click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Send', exact: true }).click();
+  await expect(correction).toContainText('With the workspace');
+  await expect(page.getByRole('main')).not.toContainText(description);
+
   await page.goto('/ops/events');
   const parked = page.getByRole('row').filter({ hasText: type });
   await expect(parked).toContainText('No queue takes this event type');
@@ -79,5 +104,14 @@ test('Feature: an operator works the deletion request queue and sends a parked e
   const rhea = await context.newPage();
   await signIn(rhea, { email: owner });
   for (const path of ['/ops/privacy', '/ops/events']) expect((await rhea.goto(path))?.status()).toBe(403);
+  // The workspace's admin reads it and marks it done (AIV-P5-061).
+  await rhea.goto('/app/settings/data-requests');
+  await expect(rhea.getByRole('main')).toContainText(description);
+  await expectAccessible(rhea);
+  await rhea.getByRole('button', { name: 'Mark done: Arjun Menon' }).click();
+  const done = rhea.getByRole('dialog');
+  await done.getByRole('textbox', { name: 'What did you do?' }).fill('Updated the notice period');
+  await done.getByRole('button', { name: 'Mark done' }).click();
+  await expect(rhea.getByRole('main')).toContainText('No requests are waiting.');
   await context.close();
 });

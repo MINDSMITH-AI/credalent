@@ -9,6 +9,8 @@ import type { PrivacyRow } from '@/features/ops/components/PrivacyQueue.tsx';
 import { PrivacyClient } from './PrivacyClient.tsx';
 
 // AIV-P5-086, AIV-P5-085: the actions of a deletion request, from the row to the server action. Synthetic ids only.
+const data = vi.hoisted(() => ({ sendCorrection: vi.fn(), closeCorrection: vi.fn() }));
+vi.mock('@/features/ops/services/dataRequest.ts', () => data);
 const actions = vi.hoisted(() => ({
   approveDeletion: vi.fn(),
   rerunDeletion: vi.fn(),
@@ -26,7 +28,8 @@ beforeAll(async () => {
 beforeEach(() => vi.resetAllMocks());
 afterEach(cleanup);
 
-const row: PrivacyRow = {
+type Deletion = Extract<PrivacyRow, { kind?: never }>;
+const row: Deletion = {
   workspaceId: '0190d4a2-0000-7000-8000-0000000005a1',
   workspaceName: 'Meridian Talent',
   requestId: '0190d4a2-0000-7000-8000-000000000204',
@@ -47,7 +50,7 @@ const row: PrivacyRow = {
   approvable: true,
   stuck: false,
 };
-const page = (more: Partial<PrivacyRow> = {}) =>
+const page = (more: Partial<Deletion> = {}) =>
   render(
     <IntlProvider {...intl}>
       <PrivacyClient rows={[{ ...row, ...more }]} />
@@ -141,7 +144,7 @@ describe('Scenario: Close a request without erasing (AIV-P5-086)', () => {
     ]);
   });
 
-  it('a closed request reads "Closed" with how it ended, under Completed, and offers nothing', () => {
+  it('a closed request reads "Closed" with how it ended, under Finished, and offers nothing', () => {
     page({
       status: 'closed',
       closedAs: 'deleted_by_hand',
@@ -149,7 +152,7 @@ describe('Scenario: Close a request without erasing (AIV-P5-086)', () => {
       changeable: false,
       approvable: false,
     });
-    const completed = within(screen.getByRole('region', { name: 'Completed' }));
+    const completed = within(screen.getByRole('region', { name: 'Finished' }));
     expect(completed.getByText('Closed · Deleted by hand').querySelector('svg')).toBeTruthy();
     expect(completed.queryByText('Done')).toBeNull();
     expect(
@@ -175,4 +178,98 @@ it('Scenario: A stuck erasure is run again, on Confirm only (AIV-P5-085)', async
   expect(actions.rerunDeletion).not.toHaveBeenCalled();
   await press('Run again');
   expect(actions.rerunDeletion.mock.calls).toEqual([[row.requestId]]);
+});
+
+const queue = (rows: PrivacyRow[]) =>
+  render(
+    <IntlProvider {...intl}>
+      <PrivacyClient rows={rows} />
+    </IntlProvider>,
+  );
+
+// AIV-P5-061: correction requests in the same queue.
+describe('Feature: Correction requests in the queue (AIV-P5-061)', () => {
+  const correction: PrivacyRow = {
+    kind: 'correct',
+    requestId: '0190d4a2-0000-7000-8000-000000000301',
+    ending: '019',
+    status: 'verified',
+    requestedAt: new Date('2026-11-05T09:00:00Z'),
+    dueAt: new Date('2026-12-05T09:00:00Z'),
+    total: 1,
+    waitingNames: [],
+    ageDays: 3,
+    daysLeft: 27,
+    overdue: false,
+    dueSoon: false,
+    completedAt: null,
+  };
+
+  it('Scenario: A request waits for the identity check: named, counted, and with nothing to press', () => {
+    queue([{ ...correction, ending: '771', status: 'waiting', total: 2 }]);
+    const cells = screen.getByRole('row', { name: /771/ }).textContent;
+    for (const text of ['Correct my data', 'Candidate · …771', '2 workspaces', 'Waiting for identity check'])
+      expect(cells).toContain(text);
+    expect(screen.queryByRole('button', { name: /^Send to/ })).toBeNull();
+  });
+
+  it('Scenario: A correction goes to the workspace: the preview, then only Confirm sends it', async () => {
+    data.sendCorrection.mockResolvedValue('started');
+    queue([correction]);
+    await press('Send to the workspaces: Candidate · …019');
+    const dialog = screen.getByRole('dialog', { name: /Send to the workspaces/ });
+    expect(dialog.textContent).toContain(
+      'Send this correction request to the 1 workspace that holds this candidate’s data.',
+    );
+    expect(dialog.textContent).toContain('You will not see it.');
+    expect((await axe.run(dialog, { rules: { 'color-contrast': { enabled: false } } })).violations).toEqual([]);
+    expect(data.sendCorrection).not.toHaveBeenCalled();
+    await press('Send');
+    expect(data.sendCorrection.mock.calls).toEqual([[correction.requestId]]);
+    expect(refresh).toHaveBeenCalled();
+  });
+
+  // Review of #2108: a stuck correction could never be closed, and the operator could not see who to chase.
+  it('Scenario: A correction stuck with a workspace names it, and closes only with a reason', async () => {
+    data.closeCorrection.mockResolvedValue('closed');
+    queue([{ ...correction, status: 'with_workspace', waitingNames: ['Northwind Talent'] }]);
+    await press('Show details of Candidate · …019');
+    expect(screen.getByText('Waiting on: Northwind Talent')).toBeTruthy();
+    await press('Close request: Candidate · …019');
+    const dialog = screen.getByRole('dialog');
+    expect(dialog.textContent).toContain('The candidate is not told.');
+    const confirm = screen.getByRole<HTMLButtonElement>('button', { name: 'Close request' });
+    expect(confirm.disabled).toBe(true);
+    await userEvent.type(screen.getByRole('textbox', { name: 'Reason (required)' }), 'The workspace is suspended');
+    expect((await axe.run(dialog, { rules: { 'color-contrast': { enabled: false } } })).violations).toEqual([]);
+    expect(data.closeCorrection).not.toHaveBeenCalled();
+    await userEvent.click(confirm);
+    expect(data.closeCorrection.mock.calls).toEqual([
+      [{ requestId: correction.requestId, reason: 'The workspace is suspended' }],
+    ]);
+  });
+
+  it('a lapsed request sits under Finished, saying it was never confirmed', async () => {
+    queue([{ ...correction, status: 'lapsed', completedAt: new Date('2026-11-19T09:00:00Z') }]);
+    const line = screen.getByRole('row', { name: /019/ }).textContent;
+    expect(line).toContain('Not confirmed in time');
+    expect(line).toContain('19 Nov');
+  });
+
+  it('a request that moved on keeps the card open and says so', async () => {
+    data.sendCorrection.mockResolvedValue('gone');
+    queue([{ ...correction, total: 2 }]);
+    await press('Send to the workspaces: Candidate · …019');
+    expect(screen.getByRole('dialog').textContent).toContain('to the 2 workspaces that hold');
+    refresh.mockClear();
+    await press('Send');
+    expect(screen.getByRole('alert').textContent).toContain('has changed since you opened it');
+    expect(refresh).not.toHaveBeenCalled();
+  });
+
+  it('Scenario: An overdue request is flagged with an icon and the word', () => {
+    queue([{ ...correction, overdue: true }]);
+    const flag = within(screen.getByRole('row', { name: /019/ })).getByText('Overdue');
+    expect(flag.querySelector('svg')).toBeTruthy();
+  });
 });

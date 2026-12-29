@@ -6,6 +6,7 @@ import { AlreadyHandled, PermanentFailure, type ErasureParticipant, type Handler
 import { enqueue } from '@credalent/db/outbox';
 import { and, asc, eq, inArray, isNotNull, ne, or, sql } from 'drizzle-orm';
 import { PersonErasedV1, PersonErasureRequestedV1, type ErasureProgress } from '../contracts/index.ts';
+import { eraseCorrectionTasks } from './privacyRequests.ts';
 import {
   deletionConfirmation,
   deletionRequest,
@@ -167,7 +168,7 @@ export async function readErasureProgress(
  */
 export const candidatesErasure: ErasureParticipant = {
   name: 'candidates',
-  async erase(tx, workspaceId, personId) {
+  async erase(tx, workspaceId, personId, completed) {
     const merges = await count(
       tx
         .delete(merge)
@@ -208,7 +209,17 @@ export const candidatesErasure: ErasureParticipant = {
         .where(and(eq(person.workspaceId, workspaceId), eq(person.id, personId)))
         .returning({ id: person.id }),
     );
-    return { person: persons, person_identifier: identifiers, note: notes, merge: merges };
+    // AIV-P5-061: a correction's description, and its wait on this workspace. After the person: the delete above waits
+    // for an identity check holding their row, so the task that check wrote is seen here.
+    // SAFETY: mutation check: removed this call -> "erasing the person removes the correction task" failed
+    const corrections = await eraseCorrectionTasks(tx, workspaceId, personId, completed);
+    return {
+      person: persons,
+      person_identifier: identifiers,
+      note: notes,
+      merge: merges,
+      correction_task: corrections,
+    };
   },
 };
 
@@ -277,7 +288,7 @@ export function createErasureHandlers({
   now,
 }: {
   participants: readonly ErasureParticipant[];
-  audit: Pick<AuditContract, 'record'>;
+  audit: Pick<AuditContract, 'record' | 'recordPlatform'>;
   now: () => Date;
 }): Handler<Payload>[] {
   const registered = participants.map((p) => p.name);
@@ -313,8 +324,10 @@ export function createErasureHandlers({
       for (const id of records) await participant.prepare?.(steps.read, workspaceId, id);
       await steps.write(async (tx) => {
         const counts: Record<string, number> = {};
+        // Requests this erasure ended (AIV-P5-061).
+        const completed: string[] = [];
         for (const id of records)
-          for (const [table, n] of Object.entries(await participant.erase(tx, workspaceId, id)))
+          for (const [table, n] of Object.entries(await participant.erase(tx, workspaceId, id, completed)))
             counts[table] = (counts[table] ?? 0) + n;
         const done = await report(tx, payload, participant.name, counts, registered, now());
         await audit.record(
@@ -338,6 +351,16 @@ export function createErasureHandlers({
               subject: { type: 'candidate', id: personId },
               after: { requestId },
             },
+          );
+        for (const id of completed)
+          await audit.recordPlatform(
+            {
+              actorId: id,
+              action: 'privacy.completed',
+              subject: { type: 'privacy_request', id },
+              after: { status: 'done' },
+            },
+            tx,
           );
       });
     },

@@ -3,7 +3,7 @@ import { auditReasonSchema, type AuditContract } from '@credalent/audit';
 // The subpath: the package's index also loads the migrator, which the web bundle cannot.
 import type { Db, Tx } from '@credalent/db';
 import { inWholeWorkspace } from '@credalent/db/tenant-policy';
-import { asWholeWorkspace, withWorkspace } from '@credalent/db/with-workspace';
+import { asWholeWorkspace, withCandidateAccount, withWorkspace } from '@credalent/db/with-workspace';
 import type { PeopleInReach } from './application/reach.ts';
 import { enqueue } from '@credalent/db/outbox';
 import { uuidv7 } from '@credalent/db/uuidv7';
@@ -26,9 +26,34 @@ import { isEmailOnFile, UNNAMED_APPLICANT } from './domain/person.ts';
 import { checkCode, deletionCodeHash, issued, onOpen } from './domain/deletionCode.ts';
 import { candidateStore, deletionStore, noteStore, notWithdrawn } from './infrastructure/repository.ts';
 import { approveErasure, erasureStuck, readErasureProgress, rerunErasure } from './infrastructure/erasure.ts';
+import {
+  duePrivacyLapses,
+  lapsePrivacyRequest,
+  privacyRequestQueue,
+  takeCorrectionText as takeText,
+  type CorrectionBell,
+} from './infrastructure/privacyRequests.ts';
 import { deletionRequest, outbox, person as personTable } from './infrastructure/schema.ts';
 
 export { approveErasure, candidatesErasure as personErasure, createErasureHandlers } from './infrastructure/erasure.ts';
+// AIV-P5-061: "Correct my data".
+export {
+  confirmPrivacyRequest,
+  createCorrections,
+  createPrivacyRequest,
+  eraseAccountPrivacyRequests,
+  openPrivacyRequest,
+  readPrivacyLink,
+  replacePrivacyToken,
+  saveCorrectionText,
+  takeCorrectionText,
+  type CorrectionBell,
+  type CorrectionRequest,
+  type Corrections,
+  type Holder,
+  type PrivacyLink,
+} from './infrastructure/privacyRequests.ts';
+export type { PrivacyKind } from './domain/privacyRequest.ts';
 
 /**
  * What merging duplicates (AIV-P1-018) needs from other modules, wired by the app: the audit log (which a name
@@ -274,6 +299,45 @@ export async function survivingPersonAsSystem(
   throw new Error('merge chain too long');
 }
 
+/** Whether the record is still there: an erased person's id leads nowhere. Not authorised itself. */
+/**
+ * Whether the record is still there, holding its row until the transaction ends (AIV-P5-061): an erasure of this person
+ * waits for what is being written about them, then removes it.
+ */
+export const holdPersonAsSystem = async (tx: Tx, workspaceId: string, personId: string): Promise<boolean> =>
+  candidateStore(tx).holdPerson(workspaceId, personId);
+
+/**
+ * Lapses each unconfirmed request whose link has run out and removes its correction text (AIV-P5-061), one account a
+ * transaction, under that account's RLS. The worker's daily pass.
+ */
+export function createPrivacyLapse(config: {
+  db: Db;
+  now?: () => Date;
+  /** One account's lapse failed: the app logs it, ids only. The others still run; this one is tried again tomorrow. */
+  onError: (requestId: string, error: unknown) => void;
+}) {
+  const now = config.now ?? (() => new Date());
+  return async (): Promise<{ lapsed: number; failed: number }> => {
+    const due = await config.db.transaction((tx) => duePrivacyLapses(tx, now()));
+    const done = { lapsed: 0, failed: 0 };
+    for (const { id, accountId } of due)
+      try {
+        const lapsed = await withCandidateAccount(config.db, accountId, async (tx) => {
+          // A new link sent meanwhile keeps the request, and its text.
+          if (!(await lapsePrivacyRequest(tx, id, now()))) return false;
+          await takeText(tx, accountId, id);
+          return true;
+        });
+        if (lapsed) done.lapsed++;
+      } catch (error) {
+        done.failed++;
+        config.onError(id, error);
+      }
+    return done;
+  };
+}
+
 /**
  * Every record that is now the same person as `personId`: who they were merged into, then each record merged into that
  * one while the merge stands. As the system reads it for what a candidate switched off (AIV-P2-193). Not authorised itself.
@@ -484,6 +548,8 @@ export function createDeletionQueue(
   db: Db,
   audit: Pick<AuditContract, 'record' | 'recordPlatform'>,
   now: () => Date = () => new Date(),
+  /** Tells a workspace's admins of a correction sent to them (AIV-P5-061); the console passes it. */
+  bell?: CorrectionBell,
 ) {
   /** Both logs' entries for a request a person set a status on, the workspace's last with the reason as its note. */
   async function auditMark(
@@ -512,6 +578,9 @@ export function createDeletionQueue(
   }
 
   return {
+    // AIV-P5-061: the correction requests in the same queue.
+    ...privacyRequestQueue((work) => db.transaction(work), audit, now, bell),
+
     listDeletionRequests: (workspaceId: string): Promise<QueuedDeletion[]> =>
       withWorkspace(db, workspaceId, async (tx) => {
         const rows = await tx

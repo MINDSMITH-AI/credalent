@@ -218,6 +218,7 @@ import type { Book, Company } from '@/features/ops-business/domain/book.ts';
 import { addMonths, monthOf } from '@/features/ops-business/domain/months.ts';
 import type { DashboardReads } from '@/features/ops/domain/dashboard.ts';
 import {
+  dataRows,
   deletionCounts,
   deletionRows,
   requestEnding,
@@ -240,6 +241,7 @@ import type { InvitedPerson, InviteInput } from '@/features/ops/domain/teamInvit
 import { personMay, type TeamPersonFacts } from '@/features/ops/domain/teamPerson.ts';
 import { statusChangeAction } from '@/features/ops/domain/workspaces.ts';
 import { EMAIL_STUCK_MINUTES, HEALTH_DAYS, RECENT_MINUTES, type HealthReads } from '@/features/ops/domain/health.ts';
+import { correctionBell } from './correctionBell';
 import { getIdentity, getSessionUserId, sessionProof } from './auth';
 import { withWorkspace } from '@credalent/db/with-workspace';
 import { clock } from './clock';
@@ -1077,7 +1079,7 @@ const allWorkspaces = async () =>
 let deletions: DeletionQueue | undefined;
 // The deletion request queue (AIV-P1-404): only this file builds it (the architecture rule lets no other candidates
 // import into the console).
-const deletionQueue = () => (deletions ??= createDeletionQueue(getDb(), getAudit()));
+const deletionQueue = () => (deletions ??= createDeletionQueue(getDb(), getAudit(), undefined, correctionBell));
 
 /** Every workspace's deletion requests, each read in its own withWorkspace(<it>): ids and times only. */
 async function readDeletionItems(workspaces?: readonly { id: string; name: string }[]) {
@@ -1095,14 +1097,39 @@ const readDeletionRequests = async () => deletionRows(await readDeletionItems(),
 /** The queue for /ops/privacy (AIV-P1-404), with the handling operator's own display name. Checks the policy too. */
 export async function deletionRequestQueue(): Promise<PrivacyRow[]> {
   await platformOperator('privacy.handle');
-  const rows = await readDeletionRequests();
+  const [rows, data] = await Promise.all([readDeletionRequests(), deletionQueue().listPrivacyRequests()]);
   const operators = [...new Set(rows.flatMap((r) => r.handledBy ?? []))];
   const names = new Map(
     await Promise.all(
       operators.map(async (id) => [id, (await getIdentity().getUser(id))?.displayName?.trim() || null] as const),
     ),
   );
-  return rows.map((r) => ({ ...r, handledByName: r.handledBy && (names.get(r.handledBy) ?? r.handledBy) }));
+  // AIV-P5-061: correction requests in the same queue, oldest first. The workspaces still to answer are named,
+  // as a deletion's is (ADR-012): the operator chases them, and reads nothing inside.
+  const waiting = data.some((d) => d.waitingWorkspaceIds.length);
+  const workspaces = new Map((waiting ? await allWorkspaces() : []).map((w) => [w.id, w.name]));
+  return [
+    ...rows.map((r) => ({ ...r, handledByName: r.handledBy && (names.get(r.handledBy) ?? r.handledBy) })),
+    ...dataRows(
+      data.map(({ waitingWorkspaceIds, ...d }) => ({
+        ...d,
+        waitingNames: waitingWorkspaceIds.map((id) => workspaces.get(id) ?? id),
+      })),
+      new Date(),
+    ),
+  ].toSorted((a, b) => a.requestedAt.getTime() - b.requestedAt.getTime());
+}
+
+/** "Send to the workspaces" on a verified correction (AIV-P5-061): their admins see the description, never the console. */
+export async function sendPrivacyRequest(requestId: string): Promise<'sent' | 'gone'> {
+  const { userId } = await platformOperator('privacy.handle');
+  return deletionQueue().sendPrivacyRequest({ operatorId: userId, requestId });
+}
+
+/** "Close request" on a correction no workspace will finish (AIV-P5-061): the candidate is told nothing. */
+export async function closePrivacyRequest(input: { requestId: string; reason: string }): Promise<'closed' | 'gone'> {
+  const { userId } = await platformOperator('privacy.handle');
+  return deletionQueue().closePrivacyRequest({ operatorId: userId, ...input });
 }
 
 /** An operator sets where a deletion request stands, with a reason, audited in both logs (AIV-P1-404). */
@@ -2399,7 +2426,9 @@ export async function listPlatformAudit(query: PlatformEntryQuery): Promise<{
   // who did what from the action.
   const customerStep = (entry: PlatformEntry) =>
     !operatorMay(role, 'company.people_view') &&
-    /^(?:support_access\.(?:approved|refused|ended)|owner\.change_stopped|moderation\.appealed)$/.test(entry.action);
+    /^(?:support_access\.(?:approved|refused|ended)|owner\.change_stopped|moderation\.appealed|privacy\.completed)$/.test(
+      entry.action,
+    );
   const scanOperators = async () => {
     const ids = new Set<string>();
     let cursor: string | null = null;

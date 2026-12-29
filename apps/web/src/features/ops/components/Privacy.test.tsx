@@ -95,7 +95,7 @@ describe('the deletion request queue', () => {
     expect(within(row).queryByRole('button', { name: /^Change/ })).toBeNull();
   });
 
-  it('lists completed requests under "Completed" with their completion date', () => {
+  it('lists completed requests under "Finished" with their completion date', () => {
     queue([
       request,
       {
@@ -106,7 +106,7 @@ describe('the deletion request queue', () => {
         completedAt: new Date('2026-12-15T09:00:00Z'),
       },
     ]);
-    const completed = screen.getByRole('region', { name: 'Completed' });
+    const completed = screen.getByRole('region', { name: 'Finished' });
     expect(completed.textContent).toContain('Candidate · …771');
     expect(completed.textContent).toContain('15 December 2026');
     expect(completed.textContent).not.toContain('…204');
@@ -114,7 +114,7 @@ describe('the deletion request queue', () => {
 
   it('lists the newest completed first', () => {
     queue([completedOn('request-111', 1), completedOn('request-222', 20), completedOn('request-333', 10)]);
-    const table = within(screen.getByRole('region', { name: 'Completed' }));
+    const table = within(screen.getByRole('region', { name: 'Finished' }));
     const endings = table.getAllByRole('row').map((r) => /…(\d{3})/.exec(r.textContent ?? '')?.[1]);
     expect(endings.slice(1)).toEqual(['222', '333', '111']);
   });
@@ -128,7 +128,7 @@ describe('the deletion request queue', () => {
 
   it('says so when there are none', () => {
     queue([]);
-    expect(screen.getByText('No deletion requests. Requests appear here when a candidate asks.')).toBeTruthy();
+    expect(screen.getByText('No privacy requests. Requests appear here when a candidate asks.')).toBeTruthy();
   });
 });
 

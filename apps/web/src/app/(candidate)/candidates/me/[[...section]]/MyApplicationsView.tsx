@@ -1,6 +1,8 @@
 'use client';
 
+import { DataRequests } from '@/features/candidate-account/components/DataRequests.tsx';
 import { DeleteAccount } from '@/features/candidate-account/components/DeleteAccount.tsx';
+import { useDataRequestsController } from '@/features/candidate-account/hooks/useDataRequestsController.ts';
 import { useDeleteAccountController } from '@/features/candidate-account/hooks/useDeleteAccountController.ts';
 import {
   MyApplications,
@@ -12,7 +14,7 @@ import { useManagePlusController } from '@/features/candidate-plus/hooks/useMana
 import { useWithdrawController } from '@/features/candidate-applications/hooks/useWithdrawController.ts';
 
 // The client boundary: the components read their copy from the candidate layout's IntlProvider; the controllers hold
-// the withdraw and delete dialogs (AIV-P3-014).
+// the withdraw and delete dialogs (AIV-P3-014) and the correction request (AIV-P5-061).
 export function MyApplicationsView({
   plan,
   ...props
@@ -20,9 +22,11 @@ export function MyApplicationsView({
   const manage = useManagePlusController();
   const withdraw = useWithdrawController();
   const deletion = useDeleteAccountController();
+  const dataRequests = useDataRequestsController();
   return (
     <div className="flex flex-col gap-7">
       <MyApplications {...props} withdraw={withdraw} plus={plan && <PlusSummary plan={plan} model={manage} />} />
+      <DataRequests model={dataRequests} />
       <DeleteAccount model={deletion} />
     </div>
   );

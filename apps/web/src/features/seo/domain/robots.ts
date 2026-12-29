@@ -9,6 +9,7 @@ const disallowed = [
   '/pick/',
   '/r/',
   '/share/',
+  '/candidates/data-request/',
   '/candidates/me',
   '/jobs/*/apply',
   '/ops',

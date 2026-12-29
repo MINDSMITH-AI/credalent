@@ -338,6 +338,9 @@ const catalogue = vi.hoisted(() => ({
 // AIV-P1-404, AIV-P1-425: the deletion queue and the parked events, behind their contracts.
 const deletions = vi.hoisted(() => ({
   listDeletionRequests: vi.fn(async (): Promise<unknown[]> => []),
+  listPrivacyRequests: vi.fn(async (): Promise<unknown[]> => []),
+  sendPrivacyRequest: vi.fn(async () => 'sent'),
+  closePrivacyRequest: vi.fn(async () => 'closed'),
   markDeletionRequest: vi.fn(async (_input: unknown) => {}),
   approveDeletionRequest: vi.fn(async (_input: unknown) => 'approved'),
   closeDeletionRequest: vi.fn(async (_input: unknown) => {}),
@@ -723,6 +726,8 @@ describe('each operator role reaches only its own part of the console', () => {
     ['approveDeletionRequest', 'privacy.handle', () => m.approveDeletionRequest(DEMO)],
     ['closeDeletionRequest', 'privacy.handle', () => m.closeDeletionRequest(any)],
     ['rerunErasure', 'privacy.handle', () => m.rerunErasure(DEMO)],
+    ['sendPrivacyRequest', 'privacy.handle', () => m.sendPrivacyRequest(DEMO)],
+    ['closePrivacyRequest', 'privacy.handle', () => m.closePrivacyRequest({ requestId: DEMO, reason: 'x' })],
     ['parkedEvents', 'events.requeue', () => m.parkedEvents()],
     ['requeueParkedEvent', 'events.requeue', () => m.requeueParkedEvent(any)],
     ['healthReads', 'events.requeue', () => m.healthReads()],
@@ -2340,6 +2345,7 @@ describe('listPlatformAudit (AIV-P2-054)', () => {
   // SAFETY: mutation check: `query.actorId` added to the names for every role -> this test failed
   // SAFETY: mutation check: took owner.change_stopped out of customerStep -> this test failed (the owner was named)
   // SAFETY: mutation check: took moderation.appealed out of customerStep -> this test failed (the member was named)
+  // SAFETY: mutation check: took privacy.completed out of customerStep -> this test failed (the admin was named)
   it('keeps a customer admin’s or owner’s name from a role that may not see a company’s people, filtered by their id too', async () => {
     users[RANIA_ID] = { id: RANIA_ID, email: 'rania.k@example.com', displayName: 'Rania K', createdAt: new Date(0) };
     roles.set('rania.k@example.com', 'view_only');
@@ -2349,7 +2355,9 @@ describe('listPlatformAudit (AIV-P2-054)', () => {
     const stopped = { ...entry('e2', ALEX), action: 'owner.change_stopped' };
     // A member appealed a decision on their job listing (AIV-P5-062).
     const appealed = { ...entry('e3', ALEX), action: 'moderation.appealed' };
-    for (const step of [approved, stopped, appealed]) {
+    // A workspace admin finished a candidate's correction request (AIV-P5-061).
+    const corrected = { ...entry('e4', ALEX), action: 'privacy.completed' };
+    for (const step of [approved, stopped, appealed, corrected]) {
       listPlatformEntries.mockResolvedValue({ entries: [step], nextCursor: null });
       for (const query of [{}, { actorId: ALEX }]) {
         const result = await listPlatformAudit(query);

@@ -31,6 +31,8 @@ export const SUBJECTS = {
   support_access: { kind: 'needs_you', roles: ['owner', 'admin'] },
   /** The owner asks one admin to take the workspace over (AIV-P2-233); gone once the request no longer waits. */
   owner_hand_over: { kind: 'needs_you', roles: ['owner', 'admin'] },
+  /** A candidate's correction request waits on the workspace's admins (AIV-P5-061); gone once done or closed. */
+  data_correction: { kind: 'needs_you', roles: ['owner', 'admin'] },
   /** A known problem the member follows was marked fixed (AIV-P2-189). */
   problem_fixed: { kind: 'good_to_know', roles: EVERYONE },
 } as const satisfies Record<string, { kind: NotificationKind; roles: readonly MemberRole[] }>;
@@ -179,6 +181,8 @@ export function pathOf({ subject, jobId, candidateId, refId }: Place): string {
       return '/app/settings/support-access';
     case 'owner_hand_over':
       return '/app/settings/members/roles';
+    case 'data_correction':
+      return '/app/settings/data-requests';
     case 'problem_fixed':
       return '/app/help';
     case 'support_reply':

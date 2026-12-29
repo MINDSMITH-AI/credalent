@@ -31,6 +31,8 @@ export type CandidateStore = {
   /** Adds the identifiers no person holds yet to the person, and their emails and phones to its record. */
   attachIdentifiers(workspaceId: string, personId: string, identifiers: Identifier[]): Promise<void>;
   getPerson(workspaceId: string, personId: string): Promise<Person | null>;
+  /** Whether the record exists, holding its row for the transaction (AIV-P5-061). */
+  holdPerson(workspaceId: string, personId: string): Promise<boolean>;
   getPeople(workspaceId: string, personIds: readonly string[]): Promise<Person[]>;
   /** The person's email identifiers: the addresses they applied with, never CV contact (`appendContact`). */
   identifierEmails(workspaceId: string, personId: string): Promise<string[]>;
