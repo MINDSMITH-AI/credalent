@@ -41,8 +41,9 @@ Tests stub Microsoft, so these can only be seen for real. On dev, with a Microso
 1. Settings, Integrations, "Connect Outlook": consent lists reading mail and nothing about sending. It reads "Connected"; the address bar holds no code.
 2. On a job, "Bring in candidates", link a folder with a few synthetic CVs, one in a subfolder and one non-CV attachment. The count matches; the CVs arrive held with source "Outlook"; the other file is under "Needs review"; the subfolder's CV is not there.
 3. Drag one more email with a synthetic CV into the folder: it arrives within a minute or so. A minute or so means Graph notified; up to 15 minutes means only the sweep found it (check the web app's `/api/webhooks/outlook` requests answer 202).
-4. Turn the link off; a new email is not imported. Disconnect.
-5. Search the last hour's logs and traces for the file name, the sender and `eyJ`: nothing.
+4. Check two things no test can, as only Microsoft answers them: that a subscription is accepted with the folder id percent-encoded in its `resource` (no refusal in the logs, and mail arrives within a minute), also for a second job on the same folder (a 409 there means that job is read by the sweep alone); and what the job shows after the linked folder is moved to Deleted Items (its id stays, so expect it to be read on; if that is wrong for the owner, it needs a ticket).
+5. Turn the link off; a new email is not imported. Disconnect.
+6. Search the last hour's logs and traces for the file name, the sender and `eyJ`: nothing.
 
 ## Rotating and turning off
 

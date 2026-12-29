@@ -26,10 +26,12 @@ describe('a refused read', () => {
   });
 
   it.each([
-    [400, 'badRequest'],
-    [500, 'syncStateNotFound'],
-  ])('%i %s: a failure, and the body is not logged', async (status, code) => {
-    await expect(refused(status, code)).rejects.toMatchObject({ kind: 'failed' });
+    [400, 'badRequest', 'failed'],
+    [403, 'accessDenied', 'failed'],
+    [500, 'syncStateNotFound', 'busy'],
+    [502, 'anything', 'busy'],
+  ])('%i %s: %s, and the body is not logged', async (status, code, kind) => {
+    await expect(refused(status, code)).rejects.toMatchObject({ kind });
     expect(JSON.stringify(vi.mocked(log.warn).mock.calls)).not.toContain('example.com');
   });
 });

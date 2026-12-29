@@ -75,14 +75,20 @@ const PAGE = 2;
 /** Graph's subscriptions, by id, and whether it refuses to make or renew one. */
 type Subscription = { resource: string; notificationUrl: string; clientState: string; expirationDateTime: string };
 const subscriptions = new Map<string, Subscription>();
-let refusesSubscriptions = false;
+/** The status Graph refuses to make or renew one with. */
+let refusesSubscriptions: false | number = false;
+/** Run once, before Graph answers the next subscription request. */
+let onSubscription: null | (() => Promise<unknown>) = null;
 let notifications: ReturnType<typeof createOutlookNotifications>;
 let sweep: ReturnType<typeof createOutlookSweep>;
 
 async function subscription(url: URL, init: RequestInit): Promise<Response> {
   const id = url.pathname.split('/')[3];
   if (init.method === 'DELETE') return new Response(null, { status: subscriptions.delete(id ?? '') ? 204 : 404 });
-  if (refusesSubscriptions) return new Response(null, { status: 403 });
+  const during = onSubscription;
+  onSubscription = null;
+  await during?.();
+  if (refusesSubscriptions) return new Response(null, { status: refusesSubscriptions });
   const body = JSON.parse(String(init.body)) as Subscription;
   if (init.method === 'PATCH') {
     const found = subscriptions.get(id ?? '');
@@ -337,6 +343,7 @@ beforeEach(() => {
   requests = [];
   unreachable = null;
   refusesSubscriptions = false;
+  onSubscription = null;
   onContent = async () => {};
 });
 
@@ -566,7 +573,7 @@ describe('what stops a read', () => {
     expect(await arrivals(jobId)).toEqual([]);
   });
 
-  it('the owner no longer works on the job: nothing is read', async () => {
+  it('the owner no longer works on the job: nothing is read, and the job says so', async () => {
     const jobId = await linked();
     await admin.execute(sql`update workspaces.member set role = 'hiring_owner' where user_id = ${LAYLA}
       and workspace_id = ${w1}`);
@@ -574,6 +581,7 @@ describe('what stops a read', () => {
     await admin.execute(sql`update workspaces.member set role = 'admin' where user_id = ${LAYLA}
       and workspace_id = ${w1}`);
     expect(requests).toEqual([]);
+    expect((await card(jobId)).link).toMatchObject({ problem: 'owner_unavailable' });
   });
 
   it('stopped while it is read: nothing is filed', async () => {
@@ -759,27 +767,82 @@ describe('Scenario: New mail is imported (AIV-P2-175)', () => {
 });
 
 describe('Scenario: Sync stops visibly (AIV-P2-175)', () => {
-  it('a lapsed subscription that cannot be remade stops the reading and says so, with the last check', async () => {
+  it('a lapsed subscription that cannot be remade says so, and the sweep still reads the folder', async () => {
     const { jobId, folderId } = await following();
-    const checked = (await card(jobId)).link?.lastCheckedAt;
-    refusesSubscriptions = true;
+    refusesSubscriptions = 403;
     later(7 * DAY);
     receive(folderId);
     await sweep();
     await drain(jobId);
-    expect((await card(jobId)).link).toMatchObject({ problem: 'reconnect', lastCheckedAt: checked });
-    expect(await applications(jobId)).toHaveLength(1);
+    expect((await card(jobId)).link).toMatchObject({ problem: 'reconnect', lastCheckedAt: clock });
+    expect(await applications(jobId)).toHaveLength(2);
+  });
+
+  it.each([429, 503, 500])('a Microsoft answering %i says nothing about reconnecting', async (status) => {
+    const { jobId, folderId } = await following();
+    refusesSubscriptions = status;
+    later(7 * DAY);
+    receive(folderId);
+    await sweep();
+    await drain(jobId);
+    expect((await card(jobId)).link).toMatchObject({ problem: null });
+    expect(await applications(jobId)).toHaveLength(2);
   });
 
   it('a failed renewal that has not lapsed keeps reading', async () => {
     const { jobId, folderId } = await following();
-    refusesSubscriptions = true;
+    refusesSubscriptions = 403;
     later(5 * DAY + 60_000);
     receive(folderId);
     await sweep();
     await drain(jobId);
     expect((await card(jobId)).link).toMatchObject({ problem: null });
     expect(await applications(jobId)).toHaveLength(2);
+  });
+});
+
+/** The subscription the job's link holds. */
+const stored = async (jobId: string) =>
+  (
+    await rows<{ subscription_id: string; subscription_expires_at: string }>(
+      sql`select subscription_id, subscription_expires_at from intake.outlook_links where job_id = ${jobId}`,
+    )
+  )[0];
+
+describe('two runs at once', () => {
+  // SAFETY: mutation check: saved the subscription guarded on the cursor, as the other writes are -> this test failed
+  it('a renewal while another run moved the cursor keeps the live subscription', async () => {
+    const { jobId, subscriptionId } = await following();
+    later(5 * DAY + 60_000);
+    onSubscription = () =>
+      admin.execute(sql`update intake.outlook_links set cursor = cursor || '&moved=1' where job_id = ${jobId}`);
+    await deliver(jobId);
+    expect(subscriptions.has(subscriptionId)).toBe(true);
+    const row = await stored(jobId);
+    expect(row?.subscription_id).toBe(subscriptionId);
+    expect(new Date(row?.subscription_expires_at ?? 0).getTime()).toBe(clock.getTime() + 6 * DAY);
+  });
+
+  // SAFETY: mutation check: dropped the unsubscribe of the one not kept -> this test failed
+  it('two that both make one leave only the one the link holds', async () => {
+    const { jobId, subscriptionId, made } = await following();
+    subscriptions.delete(subscriptionId);
+    later(6 * DAY);
+    onSubscription = () => deliver(jobId);
+    await deliver(jobId);
+    const live = [...subscriptions].filter(([, s]) => s.notificationUrl === made.notificationUrl).map(([id]) => id);
+    expect(live).toEqual([(await stored(jobId))?.subscription_id]);
+  });
+});
+
+describe('the sweep', () => {
+  it('goes on past a workspace that fails', async () => {
+    await following();
+    const run = createOutlookSweep({ db: app, workspaceIds: async () => ['not-a-workspace', w1], now: () => clock });
+    later(15 * 60_000);
+    const { links, failed } = await run();
+    expect(failed).toBe(1);
+    expect(links).toBeGreaterThan(0);
   });
 });
 

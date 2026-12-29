@@ -58,7 +58,7 @@ async function get(
     });
   } catch (error) {
     log.warn({ area: 'outlook', 'error.type': error instanceof Error ? error.name : 'unknown' }, 'mail request failed');
-    throw new OutlookMailError('failed');
+    throw new OutlookMailError('busy');
   }
   if (response.ok) return response;
   log.warn({ area: 'outlook', 'http.status_code': response.status }, 'mail request refused');
@@ -70,7 +70,7 @@ async function get(
   if (response.status === 404) throw new OutlookMailError('gone');
   if (response.status === 410) throw new OutlookMailError('stale');
   const wait = Number(response.headers.get('retry-after'));
-  if (response.status === 429 || response.status === 503)
+  if (response.status === 429 || response.status >= 500)
     throw new OutlookMailError('busy', Number.isFinite(wait) && wait > 0 ? Math.min(wait, 3600) : 300);
   throw new OutlookMailError('failed');
 }

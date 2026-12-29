@@ -118,6 +118,7 @@ it("a colleague's folder is not named", () => {
 it.each([
   ['folder_gone', 'This folder is no longer there.'],
   ['unreachable', 'Could not reach Outlook. Try again.'],
+  ['owner_unavailable', 'Whoever linked this folder can no longer add to this job.'],
 ] as const)('a read that stopped says why (%s), with an icon', (problem, message) => {
   const { container } = show(linked({ problem }));
   expect(screen.getByRole('alert').textContent).toContain(message);

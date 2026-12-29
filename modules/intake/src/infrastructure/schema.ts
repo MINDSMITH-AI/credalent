@@ -423,7 +423,10 @@ export const outlookLink = intake
     (t) => [
       primaryKey({ name: 'outlook_links_pkey', columns: [t.workspaceId, t.jobId] }),
       // Must list exactly OUTLOOK_PROBLEMS (domain/outlook.ts).
-      check('outlook_links_problem_check', sql`${t.problem} in ('reconnect', 'folder_gone', 'unreachable')`),
+      check(
+        'outlook_links_problem_check',
+        sql`${t.problem} in ('reconnect', 'folder_gone', 'unreachable', 'owner_unavailable')`,
+      ),
       tenantPolicy('outlook_links_tenant_isolation', t.workspaceId),
       jobScopePolicy('outlook_links_job_scope', t.jobId),
     ],

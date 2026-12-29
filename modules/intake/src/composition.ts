@@ -2,6 +2,7 @@
 import type { AuditContract } from '@credalent/audit';
 import type { CandidatesContract, PeopleInReach, ReachedPerson } from '@credalent/candidates';
 import type { Handler } from '@credalent/db/consumer';
+import { log } from '@credalent/observability';
 import { enqueue, type EventDefinition } from '@credalent/db/outbox';
 import type { Db, Tx } from '@credalent/db';
 import { asWholeWorkspace, withWorkspace } from '@credalent/db/with-workspace';
@@ -412,14 +413,21 @@ export function createOutlookSweep(config: { db: Db; workspaceIds: () => Promise
     const at = now();
     const window = `sweep:${Math.floor(at.getTime() / OUTLOOK_SWEEP_MS)}`;
     let links = 0;
+    let failed = 0;
     for (const workspaceId of await config.workspaceIds())
-      await withWorkspace(config.db, workspaceId, async (tx) => {
-        for (const jobId of await outlookLinkedJobs(tx, workspaceId)) {
-          await publishSync(tx, workspaceId, jobId, at, undefined, window);
-          links++;
-        }
-      });
-    return { links };
+      try {
+        links += await withWorkspace(config.db, workspaceId, async (tx) => {
+          const jobIds = await outlookLinkedJobs(tx, workspaceId);
+          for (const jobId of jobIds) await publishSync(tx, workspaceId, jobId, at, undefined, window);
+          return jobIds.length;
+        });
+      } catch (error) {
+        // One workspace's failure is not the others': the next pass tries it again.
+        failed++;
+        const type = error instanceof Error ? error.name : 'unknown';
+        log.warn({ area: 'outlook', workspaceId, 'error.type': type }, 'sweep of a workspace failed');
+      }
+    return { links, failed };
   };
 }
 

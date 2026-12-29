@@ -18,7 +18,7 @@ export const needsAdmin = (error: string, description = '') =>
 // The linked folder (AIV-P2-174).
 
 /** Why the last read of a linked folder stopped. */
-export const OUTLOOK_PROBLEMS = ['reconnect', 'folder_gone', 'unreachable'] as const;
+export const OUTLOOK_PROBLEMS = ['reconnect', 'folder_gone', 'unreachable', 'owner_unavailable'] as const;
 export type OutlookProblem = (typeof OUTLOOK_PROBLEMS)[number];
 
 /** One job's linked folder. `folderName` is the recruiter's own text: shown to them only, never logged. */

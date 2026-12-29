@@ -1,0 +1,2 @@
+ALTER TABLE "intake"."outlook_links" DROP CONSTRAINT "outlook_links_problem_check";--> statement-breakpoint
+ALTER TABLE "intake"."outlook_links" ADD CONSTRAINT "outlook_links_problem_check" CHECK ("intake"."outlook_links"."problem" in ('reconnect', 'folder_gone', 'unreachable', 'owner_unavailable'));

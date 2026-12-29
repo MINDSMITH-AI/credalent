@@ -64,6 +64,23 @@ export function outlookLinkStore(tx: Tx): OutlookLinkStore {
         .returning({ jobId: outlookLink.jobId });
       return moved.length > 0;
     },
+    async saveSubscription(link, made) {
+      const saved = await tx
+        .update(outlookLink)
+        .set(made)
+        .where(
+          and(
+            onJob(link.workspaceId, link.jobId),
+            eq(outlookLink.userId, link.userId),
+            eq(outlookLink.folderId, link.folderId),
+            link.subscriptionId === null
+              ? isNull(outlookLink.subscriptionId)
+              : eq(outlookLink.subscriptionId, link.subscriptionId),
+          ),
+        )
+        .returning({ jobId: outlookLink.jobId });
+      return saved.length > 0;
+    },
     async remove(workspaceId, jobId) {
       await tx.delete(outlookLink).where(onJob(workspaceId, jobId));
     },
