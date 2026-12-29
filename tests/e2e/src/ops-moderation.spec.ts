@@ -14,14 +14,15 @@ import { approvedWorkspace, PIA, THEO } from './workspaces.ts';
 // moderation". Each run makes its own synthetic workspace (the ticket's Sample Logistics LLC, stamped) and publishes two
 // flagged listings through the contracts. It runs in the "publish" project (playwright.config.ts): a published listing
 // joins the candidate site, whose specs count its jobs. Each listing is unpublished by the end. OUTBOUND is on here, so
-// each "Ask for a fix" or "Remove" queues the owner's email; nothing is delivered.
+// "Remove" and the appeal's answer each queue the owner's email; nothing is delivered. "Ask for a fix" is proven in
+// moderation.test.ts, listingModerated.test.ts and Moderation.test.tsx (AGENTS.md 2.8).
 
 type Made = {
   workspace: string;
   workspaceId: string;
   owner: string;
   ownerUserId: string;
-  jobs: Record<'warehouse' | 'fee' | 'forklift', { id: string; title: string }>;
+  jobs: Record<'warehouse' | 'fee', { id: string; title: string }>;
 };
 
 /** The workspace, its owner and two published flagged listings, through the contracts as seed.ts makes the cast. */
@@ -69,7 +70,6 @@ async function flaggedListings(stamp: string): Promise<Made> {
       jobs: {
         warehouse: await publish(`Warehouse Supervisor ${stamp}`, 'Send your CV with a recent photo. Age limit of 30.'),
         fee: await publish(`Logistics Coordinator ${stamp}`, 'Applicants pay a AED 200 processing fee.'),
-        forklift: await publish(`Forklift Driver ${stamp}`, 'Photo required with every application.'),
       },
     };
   } finally {
@@ -182,23 +182,6 @@ test("Feature: Moderation queue: decide, Remove never deletes, and #189's search
     await expect(visitor.locator('script[type="application/ld+json"]')).toHaveCount(1);
     await expect(visitor.locator('meta[name="robots"]')).toHaveCount(0);
     expect(await (await request.get('/sitemap.xml')).text()).toContain(feeHref);
-
-    // Scenario: Ask for a fix: the owner is emailed, and the listing stays published.
-    const forklift = `${made.jobs.forklift.title} · ${made.workspace}`;
-    const fix = card(page, forklift);
-    await fix.getByText('Ask for a fix', { exact: true }).click();
-    await fix
-      .getByRole('textbox', { name: 'Message to the owner (required)' })
-      .fill('Please take out the photo request.');
-    await fix.getByRole('textbox', { name: 'Reason (required, shown to the owner)' }).fill('A photo is not evidence.');
-    await fix.getByRole('button', { name: `Review decision for ${forklift}` }).click();
-    const asking = page.getByRole('dialog', { name: `Ask the owner to fix ${forklift}?` });
-    await expect(asking).toContainText('The owner is emailed your message and reason.');
-    await asking.getByRole('button', { name: 'Confirm' }).click();
-    await expect(asking).toBeHidden();
-    await expect(card(page, forklift)).toHaveCount(0);
-    expect((await moderationEmails(made, made.jobs.forklift.id)).length).toBe(1);
-    expect((await request.get(await jobHref(visitor, made.jobs.forklift.title))).status()).toBe(200);
 
     // Scenario: Remove unpublishes (a missing reason is refused in Moderation.test.tsx).
     const remove = card(page, warehouse);
