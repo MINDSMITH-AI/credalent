@@ -1,5 +1,5 @@
 import { useTranslations } from '@credalent/i18n/react';
-import { Button, Dialog, DialogFooter } from '@credalent/ui';
+import { Button, Dialog, DialogFooter, onePress } from '@credalent/ui';
 import type { WithdrawModel } from '../domain/withdraw.ts';
 
 // AIV-P3-014: "Withdraw application" on a row of My applications. The CDash artboard draws no such control; it is the
@@ -27,7 +27,7 @@ export function WithdrawApplication({ id, title, model }: { id: string; title: s
         <Button type="button" onClick={() => model.onOpenChange(id, false)} disabled={model.pending}>
           {t('cancel')}
         </Button>
-        <Button type="button" variant="primary" onClick={model.onConfirm} aria-busy={model.pending || undefined}>
+        <Button type="button" variant="primary" {...onePress(model.onConfirm)} aria-busy={model.pending || undefined}>
           {model.pending ? t('withdrawing') : t('withdrawConfirm')}
         </Button>
       </DialogFooter>

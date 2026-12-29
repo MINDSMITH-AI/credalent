@@ -40,3 +40,21 @@ export async function tap(target: Element, pointerType = 'touch'): Promise<void>
   // What the click started has answered before the next tap.
   await act(async () => {});
 }
+
+/** `it.each` cases for one gesture: the press that opens, and the one that then lands where the confirm appeared. */
+export const doublePresses = [
+  [
+    'double click',
+    async (opener: Element, confirm: () => Element) => {
+      fireEvent.click(opener, { detail: 1 });
+      fireEvent.click(confirm(), { detail: 2 });
+    },
+  ],
+  [
+    'double tap',
+    async (opener: Element, confirm: () => Element) => {
+      await tap(opener);
+      await tap(confirm());
+    },
+  ],
+] as const;

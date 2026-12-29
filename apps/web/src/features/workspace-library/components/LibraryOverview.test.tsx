@@ -1,9 +1,11 @@
 // @vitest-environment jsdom
 import { intlConfig } from '@credalent/i18n';
 import { IntlProvider } from '@credalent/i18n/react';
+import { doublePresses, tap } from '@credalent/ui/testing';
 import type { Library, LibraryEntry } from '@credalent/jobs';
 import { cleanup, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { useState } from 'react';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import type { PolicyView, RemoveView } from '../domain/policy.ts';
 import { LibraryOverview } from './LibraryOverview.tsx';
@@ -179,4 +181,28 @@ describe('The evidence policy', () => {
     expect(within(section).getByText('Code repository')).toBeTruthy();
     expect(within(section).getByText('Proprietary code, Confidential material')).toBeTruthy();
   });
+});
+
+// AIV-P1-768: at 390 px the confirm button can sit where the button that opened the dialog was.
+const confirm = () => within(screen.getByRole('dialog')).getByRole('button', { name: 'Remove' });
+
+// SAFETY: mutation check: `onePress` taken off "Remove" -> both cases failed
+it.each(doublePresses)('a %s on a template\'s "Remove" opens the dialog and applies nothing', async (_, gesture) => {
+  const onConfirm = vi.fn(async () => {});
+  function Page() {
+    const [target, setTarget] = useState<RemoveView['target']>(null);
+    const view: RemoveView = { ...remove, target, onAsk: setTarget, onCancel: () => setTarget(null), onConfirm };
+    return <LibraryOverview library={library} canManage remove={view} policy={policy} />;
+  }
+  render(
+    <IntlProvider {...intl}>
+      <Page />
+    </IntlProvider>,
+  );
+  await gesture(screen.getByRole('button', { name: 'Remove Applied AI engineer, Senior' }), confirm);
+  expect(screen.getByRole('dialog')).toBeTruthy();
+  expect(onConfirm).not.toHaveBeenCalled();
+  // A later, separate press.
+  await tap(confirm(), 'mouse');
+  expect(onConfirm).toHaveBeenCalledOnce();
 });
