@@ -14,7 +14,13 @@ import {
 import { z } from 'zod';
 import { IntakeError } from '../domain/application.ts';
 import { CHANNEL_DAILY_CAP, CHANNEL_WORDING_KEY } from '../domain/channel.ts';
-import { fitFileName, OutlookMailError, type OutlookLink, type OutlookProblem } from '../domain/outlook.ts';
+import {
+  fitFileName,
+  OUTLOOK_FOLDER_ID,
+  OutlookMailError,
+  type OutlookLink,
+  type OutlookProblem,
+} from '../domain/outlook.ts';
 import type { ChannelUseCases } from './channels.ts';
 import type { InTx, OutlookAccess, OutlookStatus } from './outlook.ts';
 
@@ -79,9 +85,10 @@ type FolderPorts = {
   now(): Date;
 };
 
+const folderIdSchema = z.string().max(600).regex(OUTLOOK_FOLDER_ID);
 const linkSchema = z.strictObject({
   jobId: z.uuid(),
-  folderId: z.string().min(1).max(600),
+  folderId: folderIdSchema,
   rightToProcessConfirmed: z.literal(true),
   wordingKey: z.literal(CHANNEL_WORDING_KEY),
 });
@@ -147,7 +154,7 @@ export function outlookFolderUseCases(ports: FolderPorts) {
     /** The preview: the folder's name and count. Nothing is imported or read beyond them. */
     previewOutlookFolder: (inWorkspace: InWorkspace, jobId: string, folderId: string) =>
       withMailbox(inWorkspace, jobId, async (token) => ({
-        ...(await mail.folder(token, folderId)),
+        ...(await mail.folder(token, folderIdSchema.parse(folderId))),
         dailyCap: CHANNEL_DAILY_CAP,
       })),
 
@@ -274,12 +281,19 @@ export async function syncOutlookFolder(
       // SAFETY: mutation check: dropped this comparison -> outlook-import.test.ts "stopped while it is read" failed
       if (!current || current.link.folderId !== link.folderId || current.link.userId !== link.userId)
         throw new Superseded();
-      await intake.receiveChannelArrival(current.ctx, {
-        jobId,
-        channel: 'outlook',
-        ...arrival,
-        data: new Uint8Array(arrival.data),
-      });
+      await intake
+        .receiveChannelArrival(current.ctx, {
+          jobId,
+          channel: 'outlook',
+          ...arrival,
+          data: new Uint8Array(arrival.data),
+        })
+        .catch((error: unknown) => {
+          // shortcut: an attachment whose content changed under the same id keeps its first version and is not listed
+          // under Needs review, which has no reason for it; add one if Microsoft is ever seen to do this.
+          // Skipped, or its page would be read for ever.
+          if (!(error instanceof IntakeError && error.code === 'idempotency_conflict')) throw error;
+        });
     });
 
   try {

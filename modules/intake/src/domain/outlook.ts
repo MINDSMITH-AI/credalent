@@ -61,3 +61,6 @@ export function fitFileName(name: string): string {
   const extension = dot < 0 ? '' : trimmed.slice(dot).slice(0, 11);
   return trimmed.slice(0, 255 - extension.length) + extension;
 }
+
+/** Microsoft's folder ids are base64. Anything else, `..` above all, could name the whole mailbox in the address. */
+export const OUTLOOK_FOLDER_ID = /^[A-Za-z0-9_=-]+$/;

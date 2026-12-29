@@ -102,6 +102,8 @@ export function useOutlookFolderController(
       onOpenChange: setStopOpen,
       async onConfirm() {
         await services.unlink(jobId);
+        // Or it opens again over the next folder that is linked.
+        setStopOpen(false);
         onRefresh();
       },
     },

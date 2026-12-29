@@ -12,7 +12,11 @@ import type { OutlookFolderAnswers } from '../domain/outlook.ts';
 
 const CHANNEL_WORDING_KEY = 'channels.rightToProcess.v1';
 const jobSchema = z.uuid();
-const folderSchema = z.string().min(1).max(600);
+// Microsoft's own id, never a path (the module refuses anything else too).
+const folderSchema = z
+  .string()
+  .max(600)
+  .regex(/^[A-Za-z0-9_=-]+$/);
 
 export async function listOutlookFolders(jobId: string): ReturnType<OutlookFolderAnswers['folders']> {
   return getOutlook().listOutlookFolders(workspaceSteps(), jobSchema.parse(jobId));

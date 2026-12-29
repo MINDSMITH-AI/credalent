@@ -375,10 +375,21 @@ function outlookConnections(config: {
     stopLinks: (ctx, userId) =>
       asWholeWorkspace(ctx.tx, async () => {
         const channels = channelStore(ctx.tx);
+        const off: string[] = [];
         for (const jobId of await removeOutlookLinksOf(ctx.tx, ctx.workspaceId, userId)) {
           const row = (await channels.switches(ctx.workspaceId, jobId)).find((c) => c.channel === 'outlook');
-          if (row) await channels.saveSwitch({ ...row, enabled: false });
+          if (!row?.enabled) continue;
+          await channels.saveSwitch({ ...row, enabled: false });
+          off.push(jobId);
         }
+        return async () => {
+          for (const jobId of off)
+            await audit.record(member(ctx), {
+              action: 'intake.channel_disabled',
+              subject: { type: 'job', id: jobId },
+              after: { jobId, channel: 'outlook' },
+            });
+        };
       }),
     resumeLinks: async (ctx) => {
       for (const jobId of await outlookJobsOf(ctx.tx, ctx.workspaceId, ctx.userId))
@@ -445,9 +456,11 @@ export function createOutlookSyncHandler(config: {
   const ports: OutlookSyncPorts = {
     linksFor: outlookLinkStore,
     context: config.context,
+    // A closed job takes no more CVs, so its mailbox is not opened.
+    // SAFETY: mutation check: dropped the stage test -> outlook-import.test.ts "a closed job" failed
     jobResource: async (ctx, jobId) => {
       const job = await config.jobs.getJob(ctx, jobId);
-      return job && { jobId: job.id, clientId: job.clientId };
+      return job && job.stage !== 'closed' ? { jobId: job.id, clientId: job.clientId } : null;
     },
     mayFile: config.mayFile,
     intake: config.intake,

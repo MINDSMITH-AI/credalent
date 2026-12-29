@@ -55,8 +55,16 @@ async function get(token: string, url: string): Promise<Response> {
   const wait = Number(response.headers.get('retry-after'));
   if (response.status === 429 || response.status === 503)
     throw new OutlookMailError('busy', Number.isFinite(wait) && wait > 0 ? Math.min(wait, 3600) : 300);
+  // A forgotten cursor is not always a 410. Only the error's code is read: the rest can quote the mail.
+  if (response.status >= 400 && response.status < 500) {
+    const body = errorSchema.safeParse(await response.json().catch(() => null));
+    if (body.success && STALE_CODES.includes(body.data.error.code.toLowerCase())) throw new OutlookMailError('stale');
+  }
   throw new OutlookMailError('failed');
 }
+
+const errorSchema = z.object({ error: z.object({ code: z.string() }) });
+const STALE_CODES = ['syncstatenotfound', 'resyncrequired'];
 
 async function json<T extends z.ZodType>(token: string, url: string, schema: T): Promise<z.output<T>> {
   const response = await get(token, url);
@@ -120,6 +128,8 @@ export function createOutlookMail(): OutlookMail {
 
     async attachments(token, folderId, messageId) {
       const url = `${inFolder(folderId, messageId)}?$select=id,name,isInline`;
+      // shortcut: the 50 first attachments of an email are taken, the rest are not read or listed; raise or list them if
+      // an application email ever carries more.
       return (await all(token, url, attachmentSchema, 50)).map((a) => ({
         id: a.id,
         name: a.name ?? '',

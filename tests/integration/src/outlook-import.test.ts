@@ -11,8 +11,8 @@ import { createDb, withWorkspace, type Db } from '@credalent/db';
 import { handleWith, plainSteps } from '@credalent/db/consumer';
 import { createBlobStore, createFiles, readFileStateAsSystem } from '@credalent/files/composition';
 import { CHANNEL_DAILY_CAP, CHANNEL_WORDING_KEY, type IntakeContract } from '@credalent/intake';
-import { createIntake, createOutlook, createOutlookSyncHandler } from '@credalent/intake/composition';
-import type { JobsContract } from '@credalent/jobs';
+import { createIntake, createOutlook, createOutlookSyncHandler, personErasure } from '@credalent/intake/composition';
+import { assertJobOpen, type JobsContract } from '@credalent/jobs';
 import { createJobs } from '@credalent/jobs/composition';
 import {
   ForbiddenError,
@@ -39,6 +39,7 @@ const user = (n: number) => `0190d4a2-0000-7000-8000-${String(n).padStart(12, '0
 const LAYLA = user(1);
 const HANA = user(2);
 const ZAID = user(3);
+const RANA = user(4); // a recruiter in a group that works on one job
 const GRAPH = 'https://graph.microsoft.com/v1.0';
 
 type Attachment = { id: string; name: string; data?: string; type?: 'item' | 'reference'; inline?: boolean };
@@ -218,7 +219,13 @@ beforeAll(async () => {
   });
   app = createDb(urlFor('aivera_app'), { max: 3 });
   const audit = createAudit(app);
-  workspaces = createWorkspaces(app, audit);
+  workspaces = createWorkspaces(
+    app,
+    audit,
+    () => clock,
+    async (ctx, jobId) => assertJobOpen(await jobs.getJob(ctx, jobId)),
+    async (ctx) => (await jobs.listJobs(ctx)).map((job) => ({ jobId: job.id, clientId: job.clientId })),
+  );
   const sharedKey = new StorageSharedKeyCredential(azurite.getAccountName(), azurite.getAccountKey());
   const storage = new BlobServiceClient(azurite.getBlobEndpoint(), sharedKey);
   for (const name of ['uploads-quarantine', 'cvs', 'evidence']) await storage.createContainer(name);
@@ -278,7 +285,8 @@ beforeAll(async () => {
   w2 = await newWorkspace('Meridian Talent');
   await withWorkspace(app, w1, (tx) =>
     tx.execute(sql`insert into workspaces.member (workspace_id, user_id, role, status)
-      values (${w1}, ${HANA}, 'hiring_owner', 'active'), (${w1}, ${ZAID}, 'recruiter', 'active')`),
+      values (${w1}, ${HANA}, 'hiring_owner', 'active'), (${w1}, ${ZAID}, 'recruiter', 'active'),
+      (${w1}, ${RANA}, 'recruiter', 'active')`),
   );
   vi.stubGlobal('fetch', microsoft);
   const started = await as(LAYLA, (ctx) => outlook.startOutlookConnect(ctx));
@@ -440,13 +448,13 @@ describe('Scenario: Who may link', () => {
     const jobId = await newJob();
     const folderId = folder();
     for (const attempt of [
-      outlook.listOutlookFolders(steps(HANA), jobId),
-      outlook.previewOutlookFolder(steps(HANA), jobId, folderId),
-      link(jobId, folderId, HANA),
-      as(HANA, (ctx) => outlook.jobOutlook(ctx, jobId)),
-      as(HANA, (ctx) => outlook.unlinkOutlookFolder(ctx, jobId)),
+      () => outlook.listOutlookFolders(steps(HANA), jobId),
+      () => outlook.previewOutlookFolder(steps(HANA), jobId, folderId),
+      () => link(jobId, folderId, HANA),
+      () => as(HANA, (ctx) => outlook.jobOutlook(ctx, jobId)),
+      () => as(HANA, (ctx) => outlook.unlinkOutlookFolder(ctx, jobId)),
     ])
-      await expect(attempt).rejects.toThrow(ForbiddenError);
+      await expect(attempt()).rejects.toThrow(ForbiddenError);
     expect(requests).toEqual([]);
   });
 
@@ -460,6 +468,39 @@ describe('Scenario: Who may link', () => {
     });
     await as(ZAID, (ctx) => outlook.unlinkOutlookFolder(ctx, jobId));
     expect((await card(jobId)).link).toBeNull();
+  });
+
+  // SAFETY: mutation check: dropped `onJob` before the mailbox is asked -> this test failed
+  it('a recruiter who does not work on the job can neither link it nor read a folder for it', async () => {
+    const hers = await newJob();
+    const other = await newJob();
+    await as(LAYLA, (ctx) =>
+      workspaces.createGroup(ctx, { name: 'Falcon Pay desk', leaderUserId: RANA, jobIds: [hers] }),
+    );
+    const started = await as(RANA, (ctx) => outlook.startOutlookConnect(ctx));
+    const state = new URL(started?.url ?? '').searchParams.get('state') ?? '';
+    const answer = { state, verifier: started?.verifier ?? '', code: 'code-value' };
+    expect(await outlook.finishOutlookConnect(steps(RANA), answer)).toBe('connected');
+    const folderId = folder();
+    requests = [];
+    for (const attempt of [
+      () => outlook.listOutlookFolders(steps(RANA), other),
+      () => outlook.previewOutlookFolder(steps(RANA), other, folderId),
+      () => link(other, folderId, RANA),
+    ])
+      await expect(attempt()).rejects.toThrow();
+    expect(requests).toEqual([]);
+    expect((await card(other)).link).toBeNull();
+    // Her own job she may link.
+    expect(await link(hers, folderId, RANA)).toBeNull();
+  });
+
+  // SAFETY: mutation check: accepted any folder id -> this test failed
+  it.each(['..', '.', 'a/b', 'x?$select=body'])('%s is not a folder id', async (folderId) => {
+    const jobId = await newJob();
+    await expect(outlook.previewOutlookFolder(steps(LAYLA), jobId, folderId)).rejects.toThrow();
+    await expect(link(jobId, folderId)).rejects.toThrow();
+    expect(requests).toEqual([]);
   });
 
   it('a job has one folder', async () => {
@@ -502,6 +543,90 @@ describe('what stops a read', () => {
     await drain(jobId);
     expect(await arrivals(jobId)).toEqual([]);
   });
+
+  it('the job is closed: its mailbox is not opened', async () => {
+    const jobId = await linked();
+    await admin.execute(sql`update jobs.job set stage = 'closed' where id = ${jobId}`);
+    await drain(jobId);
+    expect(requests).toEqual([]);
+  });
+
+  it('an attachment that changed under its id is skipped, and the folder is read on', async () => {
+    const jobId = await newJob();
+    const changed = email({ name: 'cv.pdf', data: cv() });
+    const folderId = folder(changed);
+    await link(jobId, folderId);
+    await drain(jobId);
+    (changed.attachments[0] as Attachment).data = cv();
+    mailbox.set(folderId, [changed, email({ name: 'other.pdf', data: cv() })]);
+    await as(LAYLA, (ctx) => outlook.unlinkOutlookFolder(ctx, jobId));
+    await link(jobId, folderId);
+    await drain(jobId);
+    expect(await arrivals(jobId)).toHaveLength(2);
+    expect((await card(jobId)).link).toMatchObject({ importing: false, problem: null });
+  });
+});
+
+/** A job whose folder held one CV, filed and then erased with its person. */
+async function erased() {
+  const jobId = await newJob();
+  const folderId = folder(email({ name: 'cv.pdf', data: cv() }));
+  await link(jobId, folderId);
+  await drain(jobId);
+  const [filed] = await rows<{ person_id: string }>(
+    sql`select person_id from intake.application where job_id = ${jobId}`,
+  );
+  await withWorkspace(app, w1, (tx) => personErasure.erase(tx, w1, filed?.person_id ?? ''));
+  expect(await applications(jobId)).toEqual([]);
+  requests = [];
+  return { jobId, folderId };
+}
+const gone = async (jobId: string) => {
+  expect(requests.some((u) => u.pathname.endsWith('$value'))).toBe(true);
+  expect(await applications(jobId)).toEqual([]);
+  expect(
+    await rows(sql`select status, sha256, file_name, file_type, size_bytes, file_id, source_id, accepted_at
+    from intake.channel_arrivals where job_id = ${jobId}`),
+  ).toEqual([
+    {
+      status: 'dismissed',
+      sha256: '',
+      file_name: null,
+      file_type: '',
+      size_bytes: 0,
+      file_id: null,
+      source_id: null,
+      accepted_at: null,
+    },
+  ]);
+};
+
+describe("Feature: an erased person's CV is not imported again (ADR-034)", () => {
+  it('it is not filed again when Microsoft forgets the cursor and the folder is read from the start', async () => {
+    const { jobId } = await erased();
+    unreachable = { status: 410 };
+    await deliver(jobId);
+    unreachable = null;
+    requests = [];
+    await drain(jobId);
+    await gone(jobId);
+  });
+
+  it('it is not filed again when the folder is linked anew', async () => {
+    const { jobId, folderId } = await erased();
+    await as(LAYLA, (ctx) => outlook.unlinkOutlookFolder(ctx, jobId));
+    await link(jobId, folderId);
+    await drain(jobId);
+    await gone(jobId);
+    expect((await card(jobId)).link).toMatchObject({ added: 0, listed: 0 });
+    // The intake itself answers for a tombstone, whatever bytes come under its id.
+    const [kept] = await rows<{ external_id: string }>(
+      sql`select external_id from intake.channel_arrivals where job_id = ${jobId}`,
+    );
+    const again = { jobId, channel: 'outlook' as const, externalId: kept?.external_id ?? '', fileName: 'cv.pdf' };
+    const answer = as(LAYLA, (ctx) => intake.receiveChannelArrival(ctx, { ...again, data: Buffer.from(cv()) }));
+    await expect(answer).resolves.toMatchObject({ status: 'dismissed' });
+  });
 });
 
 /** No WHERE clause: row-level security alone decides. */
@@ -519,6 +644,21 @@ describe('isolation', () => {
   });
 });
 
+describe('the demo seed reset', () => {
+  it('a purge of the synthetic workspace leaves no linked folder and no token', async () => {
+    const jobId = await newJob();
+    await link(jobId, folder());
+    await as(LAYLA, (ctx) => intake.purgeSyntheticApplications(ctx), w1);
+    // SAFETY: mutation check: dropped the links delete from `deleteAll` -> this test failed
+    expect(await rows(sql`select 1 from intake.outlook_links where workspace_id = ${w1}`)).toEqual([]);
+    expect(await rows(sql`select 1 from intake.outlook_connections where workspace_id = ${w1}`)).toEqual([]);
+    const started = await as(LAYLA, (ctx) => outlook.startOutlookConnect(ctx));
+    const state = new URL(started?.url ?? '').searchParams.get('state') ?? '';
+    const answer = { state, verifier: started?.verifier ?? '', code: 'code-value' };
+    await outlook.finishOutlookConnect(steps(LAYLA), answer);
+  });
+});
+
 describe('Scenario: Disconnect', () => {
   it('stops her folder links and turns their switches off; applications stay', async () => {
     const jobId = await newJob();
@@ -529,6 +669,11 @@ describe('Scenario: Disconnect', () => {
     expect(await rows(sql`select enabled from intake.channel_switches where job_id = ${jobId}`)).toEqual([
       { enabled: false },
     ]);
+    // SAFETY: mutation check: dropped the switches' audit -> this test failed
+    expect(
+      await rows(sql`select action from audit.entry where subject_id = ${jobId} and action like 'intake.channel%'
+      order by seq`),
+    ).toEqual([{ action: 'intake.channel_enabled' }, { action: 'intake.channel_disabled' }]);
     expect(await applications(jobId)).toHaveLength(1);
   });
 });

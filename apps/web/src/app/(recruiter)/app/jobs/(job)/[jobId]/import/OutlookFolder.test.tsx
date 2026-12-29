@@ -105,6 +105,8 @@ it('a linked folder shows progress and what was added, and stops only after a pr
   expect(actions.unlinkOutlookFolder).not.toHaveBeenCalled();
   await userEvent.click(screen.getAllByRole('button', { name: 'Stop importing' }).at(-1) as HTMLElement);
   expect(actions.unlinkOutlookFolder).toHaveBeenCalledWith('job-1');
+  // Closed, or it would open again over the next folder that is linked.
+  await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
 });
 
 it("a colleague's folder is not named", () => {
