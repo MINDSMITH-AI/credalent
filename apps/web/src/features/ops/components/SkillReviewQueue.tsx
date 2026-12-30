@@ -169,11 +169,11 @@ const queueColumns = (
       <RowActions
         actions={[
           {
-            id: 'approve',
-            label: t('approve.label'),
-            name: t('approve.action', { name: row.name }),
-            icon: <Check aria-hidden="true" className="size-4" />,
-            link: <Link href={skillApproveHref(row.id) as Route} />,
+            id: 'reject',
+            label: t('reject.label'),
+            name: t('reject.action', { name: row.name }),
+            icon: <X aria-hidden="true" className="size-4" />,
+            onClick: () => onOpen('reject', row),
           },
           {
             id: 'merge',
@@ -183,11 +183,11 @@ const queueColumns = (
             onClick: () => onOpen('merge', row),
           },
           {
-            id: 'reject',
-            label: t('reject.label'),
-            name: t('reject.action', { name: row.name }),
-            icon: <X aria-hidden="true" className="size-4" />,
-            onClick: () => onOpen('reject', row),
+            id: 'approve',
+            label: t('approve.label'),
+            name: t('approve.action', { name: row.name }),
+            icon: <Check aria-hidden="true" className="size-4" />,
+            link: <Link href={skillApproveHref(row.id) as Route} />,
           },
         ]}
       />
@@ -196,7 +196,8 @@ const queueColumns = (
 ];
 
 /**
- * The pending proposals as the console's table: one row each, three icon decisions, 10 a page (AIV-P1-727). Reject is
+ * The pending proposals as the console's table: one row each, three icon decisions, 10 a page (AIV-P1-727), drawn
+ * Reject, Merge, Approve: the dismissive one first, each opening its form before anything changes (AIV-P2-248). Reject is
  * the cross, not a bin: a rejected proposal is kept, so its name stays quiet for 90 days.
  */
 export function SkillReviewQueue({

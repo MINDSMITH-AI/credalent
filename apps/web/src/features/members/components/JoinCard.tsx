@@ -3,7 +3,6 @@
 import { useTimeZone, useTranslations, zoneLabel } from '@credalent/i18n/react';
 import {
   Button,
-  ButtonRow,
   Card,
   Chip,
   DataTable,
@@ -175,29 +174,25 @@ function Requests({ view }: { view: JoinView }) {
       rows={view.rows.map((row) => ({
         ...row,
         actions: (
-          <ButtonRow
-            cancel={
-              <Button
-                size="compact"
-                variant="ghost"
-                disabled={view.pending}
-                aria-label={t('noTo', { person: row.label })}
-                onClick={() => view.onNo(row)}
-              >
-                {t('no')}
-              </Button>
-            }
-            main={
-              <Button
-                size="compact"
-                disabled={view.pending}
-                aria-label={t('yesTo', { person: row.label })}
-                onClick={() => view.onAdd(row)}
-              >
-                {t('yes')}
-              </Button>
-            }
-          />
+          <span className="flex justify-end gap-2">
+            <Button
+              size="compact"
+              variant="ghost"
+              disabled={view.pending}
+              aria-label={t('noTo', { person: row.label })}
+              onClick={() => view.onNo(row)}
+            >
+              {t('no')}
+            </Button>
+            <Button
+              size="compact"
+              disabled={view.pending}
+              aria-label={t('yesTo', { person: row.label })}
+              onClick={() => view.onAdd(row)}
+            >
+              {t('yes')}
+            </Button>
+          </span>
         ),
       }))}
       getRowId={(row) => row.id}

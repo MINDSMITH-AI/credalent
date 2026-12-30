@@ -13,6 +13,15 @@ export function RoleRequestActions({ request, view }: { request: RoleRequestReco
   return (
     <div className="flex flex-col items-start gap-2">
       <div className="flex items-center gap-2">
+        <Button
+          size="compact"
+          variant="secondary"
+          disabled={view.handling}
+          aria-label={t('handleName', who)}
+          onClick={view.onHandle}
+        >
+          {t('handle')}
+        </Button>
         <ReasonedChange
           size="compact"
           labels={{
@@ -38,15 +47,6 @@ export function RoleRequestActions({ request, view }: { request: RoleRequestReco
           onConfirm={view.onDecline}
           done={null}
         />
-        <Button
-          size="compact"
-          variant="secondary"
-          disabled={view.handling}
-          aria-label={t('handleName', who)}
-          onClick={view.onHandle}
-        >
-          {t('handle')}
-        </Button>
       </div>
       {view.failed && (
         <div role="alert">

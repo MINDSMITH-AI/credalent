@@ -2,16 +2,7 @@
 
 import { defaultLocale, formatMoney } from '@credalent/i18n';
 import { useTimeZone, useTranslations, zoneLabel } from '@credalent/i18n/react';
-import {
-  Button,
-  ButtonRow,
-  Chip,
-  DataTable,
-  Pager,
-  PreviewConfirmCard,
-  ValueBasis,
-  type DataTableColumn,
-} from '@credalent/ui';
+import { Button, Chip, DataTable, Pager, PreviewConfirmCard, ValueBasis, type DataTableColumn } from '@credalent/ui';
 import { sendTime } from '@credalent/notifications';
 import { Hourglass } from 'lucide-react';
 import { useState, type ReactNode } from 'react';
@@ -181,27 +172,23 @@ export function SecondPersonRequests(view: SecondPersonView) {
         </Button>
       </div>
     ) : (
-      <ButtonRow
-        cancel={
-          <Button
-            size="compact"
-            variant="ghost"
-            aria-label={t('refuseLabel', { what: what(request) })}
-            onClick={() => view.onOpen(request, 'refuse')}
-          >
-            {t('refuse')}
-          </Button>
-        }
-        main={
-          <Button
-            size="compact"
-            aria-label={t('agreeLabel', { what: what(request) })}
-            onClick={() => view.onOpen(request, 'agree')}
-          >
-            {t('agree')}
-          </Button>
-        }
-      />
+      <div className="flex justify-end gap-2">
+        <Button
+          size="compact"
+          variant="ghost"
+          aria-label={t('refuseLabel', { what: what(request) })}
+          onClick={() => view.onOpen(request, 'refuse')}
+        >
+          {t('refuse')}
+        </Button>
+        <Button
+          size="compact"
+          aria-label={t('agreeLabel', { what: what(request) })}
+          onClick={() => view.onOpen(request, 'agree')}
+        >
+          {t('agree')}
+        </Button>
+      </div>
     ),
   }));
   const columns = cells.map((column) => ({ ...column, header: t(`columns.${column.id}`) }));

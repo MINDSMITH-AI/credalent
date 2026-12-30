@@ -14,19 +14,22 @@ const repoRoot = join(import.meta.dirname, '..', '..', '..');
  * shared footer's children, also through a constant or as a link styled with `buttonClassName`.
  *
  * AIV-P2-248: a decision pair is also flagged when the accepting action is drawn before the declining one, also in a
- * table cell or card, as two buttons, two self-closing components or two calls side by side. It knows the two by a
- * message key (`t('agree')`, `t('noTo')`), a `change="approve"` prop or a `preview('refuse')` argument.
+ * table cell or card, as two buttons, two trigger components (named `…Button`, `…Change`, `…ChangeClient`), two
+ * `preview()` calls or two ButtonRow slots. It knows the two by a whole message key segment (`t('agree')`, `t('noTo')`),
+ * a `change="approve"` prop or a `preview('refuse')` argument. A declining action with no accepting one passes.
  *
  * shortcut: it reads the source and knows a button only by "cancel" in its source, `primary` in its variant and the
  * decision words above. These pass: a hand-made row in the right order with a primary and no Cancel (a left-aligned
  * "Decline", then primary "Save"); a wrong-ordered row with none of those words ("Submit now", "Close"; "Take back",
- * "Keep"); a button inside a component wrapper such as Tooltip; a component with children that is not a button; a row
- * split over components or mapped from data; and alignment. Check those in review, and move to a render-level check if
+ * "Keep"); a button inside a component wrapper such as Tooltip; a trigger component with another name or with
+ * children; an answer held in a constant; a row split over components or mapped from data; and alignment. Check those in review, and move to a render-level check if
  * one slips through.
  *
  * ALLOWED holds what is not such a row, counted per file, so a second one in the same file still fails.
  */
 const ALLOWED: Record<string, number> = {
+  // Held until "Mark handled" has a preview (AIV-P2-248): it acts at once, so it does not take the safe place.
+  'apps/web/src/features/ops/components/RoleRequestActions.tsx': 1,
   // A page header's or page summary's actions.
   'apps/web/src/features/ranking/components/RankingSummary.tsx': 1,
   'apps/web/src/features/calibrate/components/Calibrate.tsx': 1,
@@ -48,23 +51,31 @@ type Found = { main: boolean; cancel: boolean };
 
 // A decision's two answers, by the message key or the value that names them (AIV-P2-248).
 const answer = (words: string) =>
-  new RegExp(
-    `(?:\\bt\\w*\\(\\s*'(?:\\w+\\.)*|\\bchange="|\\bpreview\\(\\s*')(?:${words})(?:Label|Name|For|To)?(?=['".])`,
-  );
+  new RegExp(`(?:\\bt\\w*\\(\\s*'(?:\\w+\\.)*|\\bchange="|\\bpreview\\(\\s*')(?:${words})(?:Label|To)?(?=['".])`);
 const ACCEPT = answer('agree|accept|approve|allow|yes|handle');
 const DECLINE = answer('refuse|decline|reject|deny|no');
 
 const SHARED = new Set(['ButtonRow', 'DialogFooter', 'FormFooter']);
 const BUTTONS = new Set(['Button', 'IconButton', 'LockedButton', 'Submit', 'button']);
 
-/** A decision's answer in the other's slot: ButtonRow draws `cancel` first and `main` last. */
+type Answer = 'accept' | 'decline' | null;
+
+const answered = (text: string): Answer => (DECLINE.test(text) ? 'decline' : ACCEPT.test(text) ? 'accept' : null);
+
+const acceptFirst = (found: Answer[]) => {
+  const accept = found.indexOf('accept');
+  return accept >= 0 && found.lastIndexOf('decline') > accept;
+};
+
+/** ButtonRow's slots in the order it draws them: an accepting answer in an earlier one than a declining one. */
 const swapped = (open: ts.JsxOpeningLikeElement) =>
-  open.attributes.properties.some((property) => {
-    if (!ts.isJsxAttribute(property) || !property.initializer) return false;
-    const slot = property.name.getText();
-    const text = property.initializer.getText();
-    return (slot === 'main' && DECLINE.test(text)) || (slot === 'cancel' && ACCEPT.test(text) && !DECLINE.test(text));
-  });
+  acceptFirst(
+    ['start', 'cancel', 'secondary', 'main'].map((slot) =>
+      answered(
+        open.attributes.properties.find((p) => ts.isJsxAttribute(p) && p.name.getText() === slot)?.getText() ?? '',
+      ),
+    ),
+  );
 
 function offendingRows(file: string, source: string): number[] {
   const tree = ts.createSourceFile(file, source, ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);
@@ -138,21 +149,15 @@ function offendingRows(file: string, source: string): number[] {
       return places(property.initializer, new Set()).some((b) => (slot === 'cancel' ? b.main : b.cancel));
     });
 
-  /** What a child answers, if it is one button, one self-closing component or one call; a wider block is not. */
-  const answers = (node: ts.Node): 'accept' | 'decline' | null => {
-    const one =
+  /** What a child answers, if it is one button, a trigger component or a `preview()` call. */
+  const answers = (node: ts.Node): Answer => {
+    const trigger =
       places(node, new Set()).length === 1 ||
-      ts.isJsxSelfClosingElement(node) ||
-      (ts.isJsxExpression(node) && !!node.expression && ts.isCallExpression(node.expression));
-    if (!one) return null;
-    const text = node.getText();
-    return DECLINE.test(text) ? 'decline' : ACCEPT.test(text) ? 'accept' : null;
+      (ts.isJsxSelfClosingElement(node) && /(Button|Change|ChangeClient)$/.test(node.tagName.getText())) ||
+      (ts.isJsxExpression(node) && !!node.expression && node.expression.getText().startsWith('preview('));
+    return trigger ? answered(node.getText()) : null;
   };
-  const acceptFirst = (row: readonly ts.Node[]) => {
-    const found = row.map(answers);
-    const accept = found.indexOf('accept');
-    return accept >= 0 && found.lastIndexOf('decline') > accept;
-  };
+
   const lines: number[] = [];
   const flag = (node: ts.Node) => lines.push(tree.getLineAndCharacterOfPosition(node.getStart()).line + 1);
   const visit = (node: ts.Node) => {
@@ -166,7 +171,7 @@ function offendingRows(file: string, source: string): number[] {
       const found = drawn.flat();
       const wrong = SHARED.has(tag)
         ? node.children.some(holdsButton)
-        : acceptFirst(node.children) ||
+        : acceptFirst(node.children.map(answers)) ||
           (drawn.length > 1 && (found.some((b) => b.cancel) || found.slice(0, -1).some((b) => b.main)));
       if (wrong) flag(node);
     }
@@ -212,14 +217,19 @@ describe('The button order cannot drift (AIV-P2-243)', () => {
       'by their labels': `<div><Button aria-label={t('yesTo', { person })}>A</Button><Button aria-label={t('noTo')}>B</Button></div>`,
       'two components': `<div><StatusChange change="approve" /><StatusChange change="reject" /></div>`,
       'two calls': `<div>{preview('approve', 'primary')}{preview('refuse', 'secondary')}</div>`,
-      'a component for the declining one': `<div><Button>{t('handle')}</Button><Reasoned labels={{ open: t('decline.open') }} /></div>`,
+      'a component for the declining one': `<div><Button>{t('handle')}</Button><ReasonedChange labels={{ open: t('decline.open') }} /></div>`,
       'accept named cancel': `<ButtonRow cancel={${agree}} main={${refuse}} />`,
-      'decline named main': `<ButtonRow main={${refuse}} />`,
+      'decline named main': `<ButtonRow secondary={${agree}} main={${refuse}} />`,
     };
     for (const [name, jsx] of Object.entries(bad)) expect(rows(jsx), name).toBeGreaterThan(0);
     expect(rows(`<div>${refuse}${agree}</div>`)).toBe(0);
     expect(rows(`<ButtonRow cancel={${refuse}} main={${agree}} />`)).toBe(0);
     expect(rows(`<div><Button>{t('notifications')}</Button><Button>{t('noGaps')}</Button></div>`)).toBe(0);
+    // A dialog that only declines, radios that answer a question, and "noName", which is no "no".
+    const dialog = `<DialogFooter cancel={<Button>{t('cancel')}</Button>} main={<Button variant="primary">{t('decline.confirm')}</Button>} />`;
+    expect(rows(dialog)).toBe(0);
+    expect(rows(`<div><Radio label={t('yes')} /><Radio label={t('no')} /></div>`)).toBe(0);
+    expect(rows(`<div><Button>{t('agree')}</Button><Button>{t('noName')}</Button></div>`)).toBe(0);
   });
 
   it('sees the rows it is there to stop', () => {
