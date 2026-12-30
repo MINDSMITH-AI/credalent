@@ -9,7 +9,7 @@ import { needsHref, NEEDS_PAGES, newsHref, type BellPanel } from '../domain/bell
 /** Opens the operator's own bell (AIV-P2-230): its rows in words. Reading only, besides the time it was opened. */
 export async function openBell(): Promise<BellPanel> {
   await platformOperator('console.open');
-  const { needs, news, more, failed, waiting, seenAt, email, now } = await openOperatorBell();
+  const { needs, news, more, failed, waiting, approvals, seenAt, email, now } = await openOperatorBell();
   const t = await getTranslations(defaultLocale, defaultTimeZone);
   const age = ageIn(t, defaultTimeZone, now);
   const company = (name: string | null) => name ?? t('ops.bell.unknownCompany');
@@ -47,6 +47,7 @@ export async function openBell(): Promise<BellPanel> {
     }),
     unread: failed.map((source) => t('ops.bell.unread', { source: t(`ops.bell.source.${source}`) })),
     waiting,
+    approvals,
     email,
   };
 }

@@ -47,6 +47,7 @@ beforeEach(() => {
     ],
     more: { support: 2 },
     waiting: 7,
+    approvals: 2,
     failed: ['listing'],
     seenAt: at,
     email: true,

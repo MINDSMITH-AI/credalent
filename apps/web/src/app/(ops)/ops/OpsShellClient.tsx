@@ -57,6 +57,7 @@ export function OpsShellClient({
     label: t(id === 'home' ? 'nav.overview' : `nav.${id}`),
     icon: opsNavIcons[id],
     ...(id === 'support' && { count: supportOpen ?? undefined }),
+    ...(id === 'approvals' && { count: bell.count?.approvals ?? undefined }),
   });
   const shown = (id: (typeof OPS_NAV_GROUPS)[number]['items'][number]) =>
     id === 'home' || (allowed.includes(id) && (billing || !isBillingSection(id)));

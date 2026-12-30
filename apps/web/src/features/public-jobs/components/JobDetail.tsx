@@ -186,6 +186,7 @@ export function JobDetail(props: JobDetailProps) {
         <Card
           as="aside"
           tone="dock"
+          data-apply-bar
           aria-labelledby="apply-card"
           className="sticky bottom-0 z-10 lg:top-6 lg:bottom-auto lg:flex-[4]"
           contentClassName="flex flex-col gap-2 lg:gap-3"

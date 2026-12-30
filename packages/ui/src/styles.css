@@ -334,6 +334,42 @@ body:has([data-assistant-launcher]) {
 html:has([data-page-bar]) {
   scroll-padding-block-end: 5rem;
 }
+/* Toasts (Toast.tsx) sit beside the sidebar and above whatever holds the foot of the window: the page's bottom bar, the
+   bulk bar (9rem, as the scroll padding below) and, on a phone, the assistant's icon. */
+[data-toasts] {
+  inset-block-end: var(--page-bar, 0px);
+}
+@media (width < 40rem) {
+  [data-toasts] {
+    inset-block-end: max(4rem, var(--page-bar, 0px));
+  }
+}
+/* A toast slides in from the edge it sits at. */
+@media (prefers-reduced-motion: no-preference) {
+  [data-toasts] > li {
+    transition:
+      opacity var(--motion-duration) var(--motion-ease),
+      translate var(--motion-duration) var(--motion-ease);
+    @starting-style {
+      opacity: 0;
+      translate: -1.5rem 0;
+    }
+  }
+}
+body:has([data-bulk-bar]) [data-toasts] {
+  inset-block-end: 9rem;
+}
+/* The job page's Apply bar, which from 1024 px is a card at the side; with a closing date it is about 164 px high. */
+@media (width < 64rem) {
+  body:has([data-apply-bar]) [data-toasts] {
+    inset-block-end: 10rem;
+  }
+}
+@media (width >= 64rem) {
+  body:has([data-page-scroll]) [data-toasts] {
+    inset-inline-start: var(--shell-rail);
+  }
+}
 @media print {
   [data-page-bar] {
     display: none;

@@ -75,6 +75,7 @@ export function OperatorBell({ view }: { view: OperatorBellView }) {
   return (
     <Dialog
       side
+      flush
       title={t('title')}
       closeLabel={t('close')}
       open={view.open}
@@ -86,86 +87,84 @@ export function OperatorBell({ view }: { view: OperatorBellView }) {
         />
       }
     >
-      <div className="-mx-8">
-        {panel === null && <Empty title={t('loading')} loading />}
-        {panel === 'error' && (
-          <Empty
-            title={t('errorTitle')}
-            error={{
-              icon: <X className="size-4.5" />,
-              retryLabel: t('retry'),
-              onRetry: view.onRetry,
-              lost: t('errorLost'),
-            }}
-          />
-        )}
-        {panel && panel !== 'error' && (
-          <>
-            {panel.unread.length > 0 && (
-              <div role="alert" className="px-5 pb-4 text-body text-err-text">
-                {panel.unread.map((line) => (
-                  <p key={line}>{line}</p>
-                ))}
-              </div>
-            )}
-            {panel.needs.length > 0 && (
-              <section aria-label={t('needsYou')}>
-                <h3 className={eyebrow}>{t('needsYou')}</h3>
-                <ul>
-                  {rows(panel.needs)}
-                  {panel.more.map(({ kind, count: left, href }) => (
-                    <li key={kind} className="border-t border-border px-5">
-                      <Link
-                        href={href as Route}
-                        onClick={close}
-                        className="inline-flex min-h-11 items-center text-label font-bold text-action-text hover:underline"
-                      >
-                        {t('more', { count: left, source: t(`source.${kind}`) })}
-                      </Link>
-                    </li>
-                  ))}
-                </ul>
-              </section>
-            )}
-            {panel.news.length > 0 && (
-              <section aria-label={t('goodToKnow')}>
-                <h3 className={eyebrow}>{t('goodToKnow')}</h3>
-                <ul>{rows(panel.news)}</ul>
-              </section>
-            )}
-            {!panel.needs.length && !panel.news.length && !panel.unread.length && (
-              <Empty
-                level={3}
-                tile={
-                  <Tile tone="ok">
-                    <Check className="size-4.5" />
-                  </Tile>
-                }
-                title={t('emptyTitle')}
-              >
-                {t('emptyBody')}
-              </Empty>
-            )}
-            <div className="border-t border-border px-5 py-3">
-              <Checkbox
-                label={t('email')}
-                aria-describedby="bell-email-line"
-                checked={panel.email}
-                disabled={view.emailPending}
-                onChange={(event) => view.onEmail(event.target.checked)}
-              />
-              <p id="bell-email-line" className="text-meta text-text-2">
-                {t('emailLine', { zone: zoneLabel(timeZone) })}
-              </p>
-              {view.emailFailed && (
-                <p role="alert" className="mt-1 text-body text-err-text">
-                  {t('emailFailed')}
-                </p>
-              )}
+      {panel === null && <Empty title={t('loading')} loading />}
+      {panel === 'error' && (
+        <Empty
+          title={t('errorTitle')}
+          error={{
+            icon: <X className="size-4.5" />,
+            retryLabel: t('retry'),
+            onRetry: view.onRetry,
+            lost: t('errorLost'),
+          }}
+        />
+      )}
+      {panel && panel !== 'error' && (
+        <>
+          {panel.unread.length > 0 && (
+            <div role="alert" className="px-5 pb-4 text-body text-err-text">
+              {panel.unread.map((line) => (
+                <p key={line}>{line}</p>
+              ))}
             </div>
-          </>
-        )}
-      </div>
+          )}
+          {panel.needs.length > 0 && (
+            <section aria-label={t('needsYou')}>
+              <h3 className={eyebrow}>{t('needsYou')}</h3>
+              <ul>
+                {rows(panel.needs)}
+                {panel.more.map(({ kind, count: left, href }) => (
+                  <li key={kind} className="border-t border-border px-5">
+                    <Link
+                      href={href as Route}
+                      onClick={close}
+                      className="inline-flex min-h-11 items-center text-label font-bold text-action-text hover:underline"
+                    >
+                      {t('more', { count: left, source: t(`source.${kind}`) })}
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          )}
+          {panel.news.length > 0 && (
+            <section aria-label={t('goodToKnow')}>
+              <h3 className={eyebrow}>{t('goodToKnow')}</h3>
+              <ul>{rows(panel.news)}</ul>
+            </section>
+          )}
+          {!panel.needs.length && !panel.news.length && !panel.unread.length && (
+            <Empty
+              level={3}
+              tile={
+                <Tile tone="ok">
+                  <Check className="size-4.5" />
+                </Tile>
+              }
+              title={t('emptyTitle')}
+            >
+              {t('emptyBody')}
+            </Empty>
+          )}
+          <div className="border-t border-border px-5 py-3">
+            <Checkbox
+              label={t('email')}
+              aria-describedby="bell-email-line"
+              checked={panel.email}
+              disabled={view.emailPending}
+              onChange={(event) => view.onEmail(event.target.checked)}
+            />
+            <p id="bell-email-line" className="text-meta text-text-2">
+              {t('emailLine', { zone: zoneLabel(timeZone) })}
+            </p>
+            {view.emailFailed && (
+              <p role="alert" className="mt-1 text-body text-err-text">
+                {t('emailFailed')}
+              </p>
+            )}
+          </div>
+        </>
+      )}
     </Dialog>
   );
 }
