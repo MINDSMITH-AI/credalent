@@ -2221,12 +2221,21 @@ export async function listDeletedPlans(): Promise<DeletedPlanRow[]> {
   const plans = await (await plansFor()).plans.deletedPlans();
   const names = await deleterNames(plans.flatMap((plan) => (plan.deleted ? [plan.deleted.by] : [])));
   return plans
+    .toSorted((a, b) => (b.deleted?.at ?? '').localeCompare(a.deleted?.at ?? ''))
     .flatMap(({ id, name, audience, deleted }) =>
       deleted
-        ? [{ id, name, audience, at: deleted.at, by: names.get(deleted.by) ?? null, reason: deleted.reason }]
+        ? [
+            {
+              id,
+              name,
+              audience,
+              at: gulfDay(new Date(deleted.at)),
+              by: names.get(deleted.by) ?? null,
+              reason: deleted.reason,
+            },
+          ]
         : [],
-    )
-    .toSorted((a, b) => b.at.localeCompare(a.at));
+    );
 }
 
 /** How many workspaces keep the plan, and whether it is the default (which cannot be deleted). Writes nothing. */
@@ -2286,7 +2295,7 @@ export async function listDeletedSubscriptions(): Promise<DeletedSubscriptionRow
     // A purged workspace has no name left: its row still says what was deleted.
     customer: customers.get(workspaceId) ?? workspaceId,
     planName,
-    at: deletedAt,
+    at: gulfDay(new Date(deletedAt)),
     by: names.get(deletedBy) ?? null,
     reason,
   }));

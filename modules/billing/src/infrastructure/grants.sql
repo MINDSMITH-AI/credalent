@@ -12,7 +12,7 @@ REVOKE DELETE, TRUNCATE ON billing.plan FROM aivera_app;
 REVOKE UPDATE ON billing.plan FROM aivera_app;
 GRANT UPDATE (name, description, pricing, price_amount_minor, yearly_price_amount_minor, currency, period, vat,
   trial_days, members_included, members_unlimited, live_jobs, live_jobs_unlimited, extra_member_amount_minor,
-  eligibility, ends_after_months, on_sale_from, visibility, status, is_default, updated_at, ever_on_sale, deleted_at,
+  eligibility, ends_after_months, on_sale_from, visibility, status, is_default, updated_at, deleted_at,
   deleted_by, delete_reason) ON billing.plan TO aivera_app;
 
 -- What a plan says about each feature (AIV-P5-040): never updated. A draft's edit deletes and inserts the rows again;
@@ -29,7 +29,7 @@ REVOKE UPDATE, DELETE, TRUNCATE ON billing.vat_version, billing.vat_rule FROM ai
 -- (below) and a plan change is one too. What changes is its end (AIV-P5-079, set or taken back) and its soft delete
 -- (AIV-P2-240): the app may set these columns only.
 REVOKE UPDATE, DELETE, TRUNCATE ON billing.workspace_subscription FROM aivera_app;
-GRANT UPDATE (status, ends_on, deleted_at, deleted_by, delete_reason) ON billing.workspace_subscription TO aivera_app;
+GRANT UPDATE (status, ends_on, trial_ended_on, deleted_at, deleted_by, delete_reason) ON billing.workspace_subscription TO aivera_app;
 
 -- Its add-ons and overrides (AIV-P5-041) are saved with it: insert and read only until AIV-P5-057 (#1366) changes them.
 GRANT SELECT, INSERT ON billing.subscription_addon, billing.subscription_override TO aivera_app;

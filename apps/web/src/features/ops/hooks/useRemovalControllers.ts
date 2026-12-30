@@ -31,8 +31,11 @@ export function useRestorePlanController(planId: string, onDone: () => void) {
   return useReasonedAction({ confirm: (reason) => restorePlan({ planId, reason }), onDone });
 }
 
-export function useRestoreSubscriptionController(workspaceId: string, subscriptionId: string) {
-  return useReasonedAction({ confirm: (reason) => restoreSubscription({ workspaceId, subscriptionId, reason }) });
+export function useRestoreSubscriptionController(workspaceId: string, subscriptionId: string, onDone: () => void) {
+  return useReasonedAction({
+    confirm: (reason) => restoreSubscription({ workspaceId, subscriptionId, reason }),
+    onDone,
+  });
 }
 
 export function useDeleteSubscriptionController({ workspaceId, offered }: { workspaceId: string; offered: boolean }) {
@@ -47,6 +50,7 @@ export function useDeleteSubscriptionController({ workspaceId, offered }: { work
 export function useCancelEndController({ workspaceId, ending }: { workspaceId: string; ending: PlannedEnd | null }) {
   const view = useReasonedAction({
     confirm: (reason) => cancelSubscriptionEnd({ workspaceId, endsOn: ending?.endsOn ?? '', reason }),
+    again: ending !== null,
   });
   return { ...view, ending };
 }

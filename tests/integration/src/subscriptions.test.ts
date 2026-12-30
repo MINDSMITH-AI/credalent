@@ -1413,6 +1413,25 @@ describe('Taking back an end, a trial that comes back, and a deleted plan (AIV-P
 
   // SAFETY: mutation check: removed `|| plan.deleted` from checkWorkspaceSubscription -> this test failed (subscribed)
   // SAFETY: mutation check: dropped `OR OLD.ever_on_sale` from the plan_on_sale_frozen trigger -> this test failed
+
+  it('keeps a trial extended between the delete and the restore for the next delete', async () => {
+    const id = await newWorkspace();
+    const set = (day: string) =>
+      admin.execute(sql`update workspaces.workspace set trial_ends_on = ${day} where id = ${id}`);
+    await set('2027-03-10');
+    const { id: subscriptionId } = await subscribe(id, '0190d4a2-0000-7000-8000-00000000b007');
+    const removal = { operatorId: PIA, workspaceId: id, subscriptionId, reason };
+    await consoleWith().deleteSubscription(removal);
+    await set('2027-03-20');
+    // A purged workspace takes nothing back.
+    expect(await code(consoleWith().restoreSubscription({ ...removal, workspaceId: GHOST }))).toBe(
+      'workspace_not_found',
+    );
+    await consoleWith().restoreSubscription(removal);
+    expect(await trialOf(id)).toBeNull();
+    await consoleWith().deleteSubscription(removal);
+    expect(await trialOf(id)).toBe('2027-03-20');
+  });
   it('a deleted plan stays with its workspaces and takes no new one; restored, it is a frozen draft', async () => {
     const plans = createPlans(app, audit, () => now);
     // Team itself: the last test of the file, so no other one needs it after.

@@ -154,10 +154,10 @@ export function workspaceSubscriptionStore(
         );
       return row ?? null;
     },
-    async undelete(subscriptionId) {
+    async undelete(subscriptionId, trialEndedOn) {
       await tx
         .update(workspaceSubscription)
-        .set({ deletedAt: null, deletedBy: null, deleteReason: null })
+        .set({ deletedAt: null, deletedBy: null, deleteReason: null, ...(trialEndedOn && { trialEndedOn }) })
         .where(eq(workspaceSubscription.id, subscriptionId));
     },
   };

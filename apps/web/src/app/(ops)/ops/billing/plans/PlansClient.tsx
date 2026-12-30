@@ -16,7 +16,6 @@ import type { ReactNode } from 'react';
 import { DefaultPlanClient } from './DefaultPlanClient.tsx';
 import { PutOnSaleClient } from './PutOnSaleClient.tsx';
 
-/** The plans as plain data from the server page; the row actions are built here so they can report back to the list. */
 function DeletePlanFlow(props: Parameters<typeof useDeletePlanController>[0]) {
   return <DeletePlan {...useDeletePlanController(props)} />;
 }
@@ -35,6 +34,7 @@ function RestorePlanFlow({ id, name, onDone }: { id: string; name: string; onDon
   );
 }
 
+/** The plans as plain data from the server page; the row actions are built here so they can report back to the list. */
 export function PlansClient({
   plans,
   deleted,

@@ -37,7 +37,7 @@ const columnsOf = ({
       ),
   },
   { id: 'what', header: whatHeader, nowrap: true, cell: (row) => row.what },
-  { id: 'at', header: t('columns.at'), nowrap: true, cell: (row) => t('on', { date: atNoon(row.at.slice(0, 10)) }) },
+  { id: 'at', header: t('columns.at'), nowrap: true, cell: (row) => t('on', { date: atNoon(row.at) }) },
   { id: 'by', header: t('columns.by'), nowrap: true, cell: (row) => row.by ?? t('unknown') },
   {
     id: 'actions',

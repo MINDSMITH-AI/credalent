@@ -86,7 +86,7 @@ export type WorkspaceSubscriptionStore = {
   markDeleted(subscriptionId: string, deletion: { at: Date; by: string; reason: string }): Promise<void>;
   /** This workspace's soft-deleted subscription with this id. */
   deletedById(subscriptionId: string): Promise<{ planId: string; trialEndedOn: string | null } | null>;
-  undelete(subscriptionId: string): Promise<void>;
+  undelete(subscriptionId: string, trialEndedOn: string | null): Promise<void>;
 };
 
 /** One soft-deleted subscription, for the operator's "Deleted" list: opaque ids, a plan name, when and why. */
@@ -613,10 +613,11 @@ export function subscriptionUseCases({
 
     /**
      * Brings a deleted subscription back, with its drafts; the trial ends again. Throws `SubscriptionError`
-     * (`not_deleted`, `workspace_has_subscription`, `reason_required`, `reason_has_contact`).
+     * (`workspace_not_found`, `not_deleted`, `workspace_has_subscription`, `reason_required`, `reason_has_contact`).
      */
     async restoreSubscription({ operatorId, reason, workspaceId, subscriptionId }: SubscriptionRemovalInput) {
       const note = checkReason(reason);
+      if (!(await workspaceExists(workspaceId))) throw new SubscriptionError('workspace_not_found');
       await inTransaction(workspaceId, async (store) => {
         await store.lockInvoices();
         await store.lockChanges(subscriptionId);
@@ -624,8 +625,8 @@ export function subscriptionUseCases({
         if (!deleted) throw new SubscriptionError('not_deleted');
         // The partial unique index holds this too, against a subscription created at the same moment.
         if (await store.byWorkspace(workspaceId)) throw new SubscriptionError('workspace_has_subscription');
-        await store.undelete(subscriptionId);
-        await onSubscribed(store.tx, workspaceId);
+        // The day it clears now (one extended since the delete) is the one a later delete gives back.
+        await store.undelete(subscriptionId, (await onSubscribed(store.tx, workspaceId)) ?? null);
         const entry = {
           action: 'subscription.restored',
           subject: { type: 'workspace', id: workspaceId },

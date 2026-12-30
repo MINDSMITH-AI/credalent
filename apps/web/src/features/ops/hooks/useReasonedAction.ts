@@ -14,12 +14,15 @@ export function useReasonedAction<P = undefined>({
   confirm,
   onDone,
   blocked,
+  again = false,
 }: {
   load?: () => Promise<Result<P>>;
   confirm: (reason: string, preview: P | null) => Promise<Result<unknown>>;
   onDone?: () => void;
   /** A preview that says the change cannot be made. */
   blocked?: (preview: P) => boolean;
+  /** True once the change can be made anew: the last success notice is then dropped. */
+  again?: boolean;
 }): RemovalView<P> {
   const router = useRouter();
   const [open, setOpen] = useState(false);
@@ -27,6 +30,11 @@ export function useReasonedAction<P = undefined>({
   const [preview, setPreview] = useState<P | null>(null);
   const [failure, setFailure] = useState<string | null>(null);
   const [done, setDone] = useState(false);
+  const [was, setWas] = useState(again);
+  if (was !== again) {
+    setWas(again);
+    if (again) setDone(false);
+  }
   // An answer for a card closed or reopened since is dropped.
   const asked = useRef(0);
   return {

@@ -135,9 +135,7 @@ describe('the Deleted list', () => {
       <DeletedList
         caption="Deleted plans"
         whatHeader="Plan for"
-        rows={[
-          { id: 'p1', name: 'Team', what: 'Workspace plans', at: '2026-12-30T08:00:00.000Z', by: null, reason: REASON },
-        ]}
+        rows={[{ id: 'p1', name: 'Team', what: 'Workspace plans', at: '2026-12-30', by: null, reason: REASON }]}
         renderRestore={() => <button type="button">Restore</button>}
       />,
     );

@@ -18,7 +18,7 @@ export type PlannedEnd = { planName: string; endsOn: string; renewsOn: string };
 
 export type PlanDeletionPreview = { name: string; workspaces: number; isDefault: boolean };
 
-/** One row of a "Deleted" list; `at` is an ISO time, `by` the operator's name. */
+/** One row of a "Deleted" list; `at` is the Gulf day, `by` the operator's name. */
 export type DeletedRow = {
   id: string;
   name: string;

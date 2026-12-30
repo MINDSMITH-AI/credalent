@@ -2787,8 +2787,10 @@
           "not_deleted": "This subscription is not deleted.",
           "reason_required": "Give a reason of at least 10 characters.",
           "reason_has_contact": "Leave contact details out of the reason.",
-          "other": "That did not go through."
-        }
+          "other": "That did not go through.",
+          "workspace_not_found": "This workspace no longer exists."
+        },
+        "done": "Subscription restored."
       }
     },
     "title": "Credalent operations",
@@ -5595,7 +5597,7 @@
         "pending": "Deleting…",
         "hint": "At least 10 characters. Recorded in the audit log. No contact details.",
         "done": "{name} was deleted.",
-        "restored": "{name} was restored as a draft.",
+        "restored": "Plan restored: {name} is a draft.",
         "restoreBody": "It comes back as a draft. A plan that was on sale before keeps its content.",
         "caption": "Deleted plans",
         "audience": "Plan for"

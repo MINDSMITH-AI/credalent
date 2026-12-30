@@ -195,7 +195,7 @@ export function BillingOverview({
               }
             />
           )}
-          <p className="text-meta text-text-2">{t('exclVat')}</p>
+          {shows === 'current' && <p className="text-meta text-text-2">{t('exclVat')}</p>}
         </section>
         <section className="flex flex-col gap-3">
           <div className="flex flex-wrap items-center justify-between gap-3">

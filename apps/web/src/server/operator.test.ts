@@ -27,8 +27,17 @@ import {
   saveCataloguePack,
   teamList,
   waitingRequests,
+  cancelWorkspaceSubscriptionEnd,
   changeDraftPlan,
   countWorkspacesPerFeature,
+  deleteWorkspaceSubscription,
+  listDeletedPlans,
+  listDeletedSubscriptions,
+  previewPlanDeletion,
+  previewSubscriptionDeletion,
+  removePlan,
+  restoreDeletedPlan,
+  restoreWorkspaceSubscription,
   createDraftPlan,
   applyStatusChange,
   changeWorkspacePlan,
@@ -2687,6 +2696,10 @@ describe('plans (AIV-P5-027)', () => {
   it('Scenario: The pilot shows no plans: not found, and nothing is read or written', async () => {
     session.mockResolvedValue(PIA);
     pilot.on = true;
+    await expect(listDeletedPlans()).rejects.toThrow('404');
+    await expect(previewPlanDeletion('plan-1')).rejects.toThrow('404');
+    await expect(removePlan('plan-1', 'Made by mistake')).rejects.toThrow('404');
+    await expect(restoreDeletedPlan('plan-1', 'Made by mistake')).rejects.toThrow('404');
     await expect(listPlans()).rejects.toThrow('404');
     await expect(changeDraftPlan(change)).rejects.toThrow('404');
     expect(planContract.editDraftPlan).not.toHaveBeenCalled();
@@ -2747,6 +2760,12 @@ describe('subscriptions (AIV-P5-028)', () => {
   it('Scenario: The pilot shows no subscriptions: not found, and nothing is computed or written', async () => {
     session.mockResolvedValue(PIA);
     pilot.on = true;
+    const removal = { workspaceId: 'w-1', subscriptionId: 'sub-1', reason: 'Made by mistake' };
+    await expect(listDeletedSubscriptions()).rejects.toThrow('404');
+    await expect(previewSubscriptionDeletion('w-1')).rejects.toThrow('404');
+    await expect(deleteWorkspaceSubscription(removal)).rejects.toThrow('404');
+    await expect(restoreWorkspaceSubscription(removal)).rejects.toThrow('404');
+    await expect(cancelWorkspaceSubscriptionEnd({ ...removal, endsOn: '2027-01-01' })).rejects.toThrow('404');
     await expect(previewWorkspaceSubscription(choice)).rejects.toThrow('404');
     await expect(startWorkspaceSubscription(KEY, choice)).rejects.toThrow('404');
     await expect(giveComplimentaryPlus(gift)).rejects.toThrow('404');
