@@ -1,8 +1,9 @@
 // @vitest-environment jsdom
 import { intlConfig } from '@credalent/i18n';
 import { IntlProvider } from '@credalent/i18n/react';
-import { cleanup, render, screen } from '@testing-library/react';
+import { cleanup, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import axe from 'axe-core';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import type { ReviewView, RubricDecisionView } from '../domain/rubric.ts';
 import { RubricDecision, RubricDecisionActions } from './RubricDecision.tsx';
@@ -50,7 +51,8 @@ const decision = (more: Partial<RubricDecisionView> = {}): RubricDecisionView =>
   onSend: vi.fn(),
   ...more,
 });
-type Shown = Parameters<typeof RubricDecision>[0] & { canSend: boolean };
+type Shown = Parameters<typeof RubricDecision>[0] &
+  Pick<Parameters<typeof RubricDecisionActions>[0], 'flagged'> & { canSend: boolean };
 // The panel and its head buttons, as RubricEditable places them (AIV-P1-508).
 const show = (more: Partial<Shown> = {}) => {
   const props: Shown = {
@@ -60,6 +62,7 @@ const show = (more: Partial<Shown> = {}) => {
     canReturn: true,
     canSend: false,
     withOwner: false,
+    flagged: [],
     ...more,
   };
   return render(
@@ -93,6 +96,44 @@ describe('Scenario: Approve (AIV-P1-014)', () => {
     await userEvent.type(screen.getByRole('textbox', { name: 'Reason, recorded in the audit log' }), 'M');
     expect(d.onReason).toHaveBeenCalledWith('M');
     expect(d.onApprove).not.toHaveBeenCalled();
+  });
+
+  // AIV-P1-773 Scenario: The recruiter is told the text will be public, and decides.
+  it('quotes each flagged description line in the preview, and still lets her confirm', async () => {
+    const d = decision({ approving: true, reason: 'Matches the job description' });
+    show({
+      decision: d,
+      flagged: [
+        {
+          line: 'Male candidates only, aged 25 to 35, single, Arab nationals preferred.',
+          asks: ['gender', 'age', 'marital', 'nationality'],
+        },
+        { line: 'Attach a recent photo.', asks: ['photo'] },
+      ],
+    });
+    const card = screen.getByRole('dialog', { name: 'Preview: approve scoring guide version 2' });
+    expect(card.textContent).toContain(
+      'Candidates who can see this job read these lines as written. They ask for something other than the work. Consider removing them.',
+    );
+    expect(
+      within(card)
+        .getAllByRole('listitem')
+        .map((li) => li.textContent),
+    ).toEqual(
+      expect.arrayContaining([
+        '“Male candidates only, aged 25 to 35, single, Arab nationals preferred.” asks for a gender, an age, a marital status, and a nationality.',
+        '“Attach a recent photo.” asks for a photo.',
+      ]),
+    );
+    expect((await axe.run(card)).violations).toEqual([]);
+    // A warning only: nothing is blocked, the person decides.
+    await userEvent.click(screen.getByRole('button', { name: 'Confirm approval' }));
+    expect(d.onApprove).toHaveBeenCalledOnce();
+  });
+
+  it('with no flagged line the preview says nothing about the description', () => {
+    show({ decision: decision({ approving: true }) });
+    expect(screen.queryByText(/as written/)).toBeNull();
   });
 
   it('only Confirm approves; Cancel closes the preview and approves nothing', async () => {

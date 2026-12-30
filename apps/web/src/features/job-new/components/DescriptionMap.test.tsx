@@ -90,6 +90,61 @@ describe('Scenario: A line left out is struck through, and why is said under the
   });
 });
 
+// AIV-P1-773 Scenario: The line is named on the review step. Synthetic text only.
+describe('Scenario: A line that asks for a protected trait is quoted under "Left out, and why"', () => {
+  const line = 'Male candidates only, aged 25 to 35, single, Arab nationals preferred.';
+  const photo = 'Attach a recent photo.';
+  it('quotes it, says what it asks about and that the description is published as written, and passes axe', async () => {
+    const { container } = show(
+      drafted({
+        leftOutNonSkill: true,
+        guardNotes: [
+          { kind: 'protected', line, asks: ['gender', 'age', 'marital', 'nationality'], dropped: ['Regional fit'] },
+          { kind: 'protected', line: photo, asks: ['photo'], dropped: [] },
+        ],
+      }),
+      `${text} ${line} ${photo}`,
+    );
+    expect(screen.getByRole('heading', { name: 'Left out, and why' })).toBeTruthy();
+    expect(
+      screen.getByText(
+        `Left out of scoring: “${line}” It asks for a gender, an age, a marital status, and a nationality, which says nothing about the work. Also left out: Regional fit, which rested on this line alone.`,
+      ),
+    ).toBeTruthy();
+    expect(
+      screen.getByText(
+        'Left out of scoring: “Attach a recent photo.” It asks for a photo, which says nothing about the work.',
+      ),
+    ).toBeTruthy();
+    // Said once, for both lines, and true whether or not the job is listed: a suggestion, not an order.
+    expect(
+      screen.getAllByText('They ask for something other than the work. Consider removing them.', {
+        exact: false,
+      }),
+    ).toHaveLength(1);
+    expect(container.textContent).toContain(
+      'Where candidates can see this job’s description, they read these lines as written.',
+    );
+    // Struck through in the description, and the generic "left out a line" text is not added.
+    expect([...container.querySelectorAll('s')].map((s) => s.textContent)).toEqual([line, photo]);
+    expect(screen.queryByText(/such as a nationality or an age/)).toBeNull();
+    expect((await axe.run(container, { rules: { 'color-contrast': { enabled: false } } })).violations).toEqual([]);
+  });
+
+  it('a line left out for two reasons is listed once for each', () => {
+    const both = 'Male candidates with 5+ years experience only.';
+    show(
+      drafted({
+        guardNotes: [
+          { kind: 'left_out', line: both, reason: 'years' },
+          { kind: 'protected', line: both, asks: ['gender'], dropped: [] },
+        ],
+      }),
+    );
+    expect(screen.getAllByRole('listitem').filter((li) => li.textContent?.includes(both))).toHaveLength(2);
+  });
+});
+
 describe('Feature: Left out, and why (AIV-P1-484, AIV-P1-697)', () => {
   it('names each line left out with its reason, without the generic text', () => {
     show(
