@@ -69,6 +69,36 @@ describe('RequestAnswers', () => {
     expect(within(rowOf('Test strategy')).queryByRole('link')).toBeNull();
   });
 
+  it('Scenario: The answer says the next step: read, a claim, ask an independent source, never only "used"', async () => {
+    const { container } = draw(
+      <RequestAnswers answers={{ ...answered, rows: [row({ status: 'claim', next: 'source' })] }} retryHref="/x" />,
+    );
+    const e2e = within(rowOf('End-to-end testing'));
+    expect(e2e.getByText('Read, counts as a claim')).toBeTruthy();
+    expect(e2e.queryByText('Used as evidence')).toBeNull();
+    expect(e2e.getByText(/counts zero until an independent source confirms it\. Next step: ask one/)).toBeTruthy();
+    expect(e2e.getByRole('link', { name: 'See End-to-end testing' })).toBeTruthy();
+    expect((await axe.run(container, { rules: { 'color-contrast': { enabled: false } } })).violations).toEqual([]);
+  });
+
+  it('never tells a recruiter to ask a source about a note, or about a certificate its issuer confirmed', () => {
+    draw(
+      <RequestAnswers
+        answers={{
+          ...answered,
+          rows: [
+            row({ answer: 'note', status: 'claim', next: 'work' }),
+            row({ competencyId: 'api', name: 'API testing', status: 'claim', next: 'issued' }),
+          ],
+        }}
+        retryHref="/x"
+      />,
+    );
+    expect(within(rowOf('End-to-end testing')).getByText(/nothing to inspect behind a note/)).toBeTruthy();
+    expect(within(rowOf('API testing')).getByText(/^The issuer confirmed it is held/)).toBeTruthy();
+    expect(screen.queryByText(/until an independent source/)).toBeNull();
+  });
+
   it('Scenario: A hiring owner sees the status, not the file: no name and no Inspect', () => {
     const owner = { ...answered, rows: answered.rows.map((r) => ({ ...r, fileName: null, href: null })) };
     draw(<RequestAnswers answers={owner} retryHref="/x" />);

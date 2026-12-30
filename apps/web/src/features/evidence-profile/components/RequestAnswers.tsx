@@ -13,9 +13,10 @@ import { CredentialForm, type CredentialAction } from './ReviewForm.tsx';
 // shortcut: the waiting line dates the request "6 Dec 2026" (medium date) where the ticket writes "6 Dec"; drop the year
 // if recruiters find it noisy.
 
-// "Used as evidence" is a fact, not a verdict: an answer is a claim that counts zero until a second source confirms it.
+// Neutral, not a verdict: an answer read only as a claim counts zero and says the next step (AIV-P1-777).
 const BADGE: Record<NonNullable<AnswerRow['status']>, StatusBadgeStatus> = {
   used: 'informational',
+  claim: 'informational',
   contradicts: 'contradiction',
   not_inspected: 'needsValidation',
 };
@@ -49,6 +50,7 @@ function Answer({
         <span className="text-meta text-text-2">
           {row.answeredAt && row.answer ? t('given', { what, at: row.answeredAt }) : what}
         </span>
+        {row.next && <span className="text-meta text-text-2">{t(`next.${row.next}`)}</span>}
         {row.asked && (
           <span className="text-meta text-text-2">
             {t(`asked.${row.asked.state}`, { what: asks(row.asked.for), at: row.asked.at })}
@@ -64,7 +66,7 @@ function Answer({
         )}
       </span>
       {row.status && <StatusBadge status={BADGE[row.status]} label={t(`status.${row.status}`)} />}
-      {row.status === 'used' && !row.linkItem && (
+      {(row.status === 'used' || row.status === 'claim') && !row.linkItem && (
         <a
           href={`#${competencyAnchor(row.competencyId)}`}
           className="inline-flex min-h-11 items-center text-meta text-text underline underline-offset-2 pointer-coarse:min-h-11"

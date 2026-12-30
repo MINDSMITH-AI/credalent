@@ -6,10 +6,11 @@ import type { AsksFor, EvidenceItemView, RequestAnswers } from '@credalent/evide
 
 /**
  * What the evidence made of one answer: `contradicts` when an item from it is in a contradiction no person has resolved
- * (AIV-P1-275), `used` when the assessment cites an item from it, `not_inspected` when nothing cites it yet; null for
+ * (AIV-P1-275), `used` when an item from it backs a score, `claim` when the assessment cites it only as a claim, which
+ * counts zero until an independent source confirms it (AIV-P1-087), `not_inspected` when nothing cites it yet; null for
  * "I cannot share this" and an unanswered row.
  */
-export type AnswerStatus = 'used' | 'contradicts' | 'not_inspected' | null;
+export type AnswerStatus = 'used' | 'claim' | 'contradicts' | 'not_inspected' | null;
 
 export type AnswerRow = {
   competencyId: string;
@@ -23,6 +24,11 @@ export type AnswerRow = {
   href: string | null;
   answeredAt: Date | null;
   status: AnswerStatus;
+  /**
+   * For `claim`, what would come next: `source`, an independent one; `work`, the work itself (only notes, which no source
+   * can lift); `issued`, a certificate its issuer already confirmed, which alone still counts zero.
+   */
+  next?: 'source' | 'work' | 'issued';
   /** What was asked for by name (AIV-P1-561), and where it stands. */
   asked?: {
     for: AsksFor;
@@ -42,6 +48,10 @@ export type AnswersView = {
   claims?: { id: string; text: string }[];
 };
 
+/** What she wrote on the upload page: nothing to inspect behind it (`claimOnly` in the evidence mapping). */
+const isNote = ({ source }: EvidenceItemView) =>
+  source.kind === 'portal_submission' && source.url === null && source.blobFileId === null;
+
 /** The rows in the scoring guide's order, then the link items'; a competency the approved guide does not name is left out. */
 export function answerRows(
   answers: RequestAnswers,
@@ -50,7 +60,6 @@ export function answerRows(
   evidence: readonly EvidenceItemView[],
   fileNames: ReadonlyMap<string, string>,
 ): AnswersView {
-  const cited = new Set(results.flatMap((r) => [...r.proven.itemIds, ...r.claimItemIds]));
   const order = [...names.keys()];
   const rows = answers.rows
     .filter((r) => r.linkItem || names.has(r.competencyId))
@@ -61,14 +70,20 @@ export function answerRows(
     .map((r): AnswerRow => {
       const sources = new Set(r.sourceIds);
       const made = evidence.filter((i) => sources.has(i.source.id));
+      // Its own competency's result: work backing another does not count here. A link item names none, so any.
+      const own = r.linkItem ? results : results.filter((c) => c.competencyId === r.competencyId);
+      const backing = new Set(own.flatMap((c) => c.proven.itemIds));
+      const claimed = made.filter((i) => own.some((c) => c.claimItemIds.includes(i.id)));
       const status: AnswerStatus =
         // Any answer that became evidence has a status, even beside "I cannot share this" (a note with it, say).
         r.answer === 'file' || r.answer === 'link' || r.answer === 'note' || r.sourceIds.length > 0
           ? made.some((i) => i.openContradiction)
             ? 'contradicts'
-            : made.some((i) => cited.has(i.id))
+            : made.some((i) => backing.has(i.id))
               ? 'used'
-              : 'not_inspected'
+              : claimed.length > 0
+                ? 'claim'
+                : 'not_inspected'
           : null;
       return {
         competencyId: r.competencyId,
@@ -80,6 +95,13 @@ export function answerRows(
         href: r.fileId ? `/api/files/${r.fileId}/link` : r.link,
         answeredAt: r.answeredAt,
         status,
+        ...(status === 'claim' && {
+          next: r.credential?.confirmed
+            ? ('issued' as const)
+            : r.answer !== 'file' && r.answer !== 'link' && claimed.every(isNote)
+              ? ('work' as const)
+              : ('source' as const),
+        }),
         ...(r.asksFor && {
           asked: {
             for: r.asksFor,
