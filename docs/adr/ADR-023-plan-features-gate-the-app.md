@@ -55,7 +55,7 @@ Gating the app on a paid plan touches the safety rules: paying never changes ran
 
 `data.location` leaves the feature master: every workspace's data is in UAE North ([ADR-033](ADR-033-data-location-uae-north-only.md)).
 
-Feature keys never change once a plan uses them; renaming a feature changes its label only (artboard 5.1).
+Feature keys never change once a plan uses them; renaming a feature changes its label only (artboard 5.1). 22. **A plan or a subscription made by mistake is soft-deleted: hidden, never erased** (AIV-P2-240, #2127; owner, 30 Dec 2026). Each keeps who, when and why, and its audit entry. - A deleted plan leaves the lists and every picker. Workspaces already on it keep it, with their terms, renewals and invoices. The default plan cannot be deleted. A restored plan is a draft, and one that was ever on sale stays frozen (point 18): it can be put on sale again, not edited. - A deleted subscription counts nowhere: the workspace reads the default plan at once (or the trial that subscribing cleared, if it still runs), and its draft invoices are hidden with it. It is refused once any invoice of it holds a number ([ADR-032](ADR-032-workspace-tax-invoices.md) point 3): end it instead. It can be restored while the workspace has no other subscription. - A planned end whose day has not arrived can be taken back. - The same permission as creating or ending the thing (`plans.manage`, `subscription.change`), with a reason.
 
 ## Consequences
 

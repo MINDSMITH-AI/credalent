@@ -14,8 +14,8 @@ BEGIN
       RAISE EXCEPTION 'plan_on_sale_frozen' USING ERRCODE = 'check_violation', CONSTRAINT = 'plan_on_sale_frozen';
     END IF;
   END IF;
-  -- The plans already on sale get the mark at their next write, so no backfill is needed.
-  IF NEW.status = 'on_sale' OR (TG_OP = 'UPDATE' AND OLD.status = 'on_sale') THEN
+  -- A plan already on sale gets the mark at its next write (its delete, before any restore): no backfill.
+  IF NEW.status = 'on_sale' THEN
     NEW.ever_on_sale := true;
   END IF;
   RETURN NEW;

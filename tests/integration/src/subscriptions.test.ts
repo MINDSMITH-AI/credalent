@@ -1424,6 +1424,10 @@ describe('Taking back an end, a trial that comes back, and a deleted plan (AIV-P
     const before = await read();
     expect((await plans.previewDeletePlan(planId)).workspaces).toBe(on + 1);
 
+    // A plan put on sale before migration 0033 has no mark yet: its next write sets it, with no backfill.
+    await admin.execute(sql`alter table billing.plan disable trigger plan_on_sale_frozen`);
+    await admin.execute(sql`update billing.plan set ever_on_sale = false where id = ${planId}`);
+    await admin.execute(sql`alter table billing.plan enable trigger plan_on_sale_frozen`);
     await plans.deletePlan({ operatorId: PIA, planId, reason });
 
     expect((await plans.list()).map((p) => p.id)).not.toContain(planId);
