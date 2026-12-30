@@ -152,6 +152,15 @@ describe('Scenario: A job that asks applicants to pay (the payment rule, #530)',
     'Free of any application fee',
   ])('does not match "%s"', (phrase) => expect(asksApplicantsToPay(phrase)).toBe(false));
 
+  // SAFETY: mutation check: dropped the cut at the last sentence end -> these failed
+  it.each([
+    'We are not an agency.\r\n\r\nA processing fee of AED 200 applies.',
+    'Weekend work is not required.\n  - A processing fee of AED 200 applies.',
+    'No remote work. A processing fee of AED 200 applies.',
+  ])('a "no" in the sentence before does not excuse a fee: "%s"', (text) =>
+    expect(asksApplicantsToPay(text)).toBe(true),
+  );
+
   it('reads the description, and keeps a flagged listing out of the sitemap', () => {
     const flagged = { ...job, slug: 'x-1', description: 'Applicants pay a AED 200 processing fee' };
     expect(listingAsksToPay(flagged)).toBe(true);
@@ -216,6 +225,7 @@ describe('Scenario: A listing that asks for a photo (#530)', () => {
   it.each([
     'Photographer for product shoots',
     'Experience with photo editing in Photoshop',
+    'Help with photo - editing and retouching.',
     'Bring photo ID on your first day',
     'Upload product photos to the catalogue',
     'Do not send a photo',

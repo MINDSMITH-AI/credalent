@@ -32,12 +32,15 @@ const NEGATION = /\b(?:no|not|never|without|zero|free of|don't|doesn't|won't)\b/
  */
 export const oneSpaced = (text: string): string => text.replace(/\s+/g, ' ');
 
+// A "no" excuses a match within 30 characters of it and in the same sentence: "We are not an agency. A processing fee
+// of AED 200 applies." asks for a fee.
 const matches = (patterns: readonly RegExp[], raw: string): boolean => {
   const text = oneSpaced(raw);
   return patterns.some((pattern) =>
-    [...text.matchAll(pattern)].some(
-      (m) => !NEGATION.test(text.slice(Math.max(0, m.index - 30), m.index + m[0].length)),
-    ),
+    [...text.matchAll(pattern)].some((m) => {
+      const before = text.slice(Math.max(0, m.index - 30), m.index).replace(/^.*[.!?] /, '');
+      return !NEGATION.test(before + m[0]);
+    }),
   );
 };
 
@@ -50,7 +53,7 @@ export const asksApplicantsToPay = (text: string): boolean => matches(PAYS_PATTE
 // shortcut: English phrasings only; a match only puts the listing in the moderation queue, never takes it down.
 // "Upload photos to the product catalogue" still matches: a thing's photo worded as a person's would be. Extend the
 // lists as the queue shows real cases.
-const PHOTO = String.raw`(?:photo(?:graph)?|picture|headshot|selfie)s?\b(?![ -]{0,2}(?:id|identification|editing|retouching|library|editor|desk)\b)(?! per\b)(?! of (?!you\b|your|(?:(?:the|an?|each|every|job) ){0,3}(?:applicants?|candidates?)\b))`;
+const PHOTO = String.raw`(?:photo(?:graph)?|picture|headshot|selfie)s?\b(?![ -]{0,3}(?:id|identification|editing|retouching|library|editor|desk)\b)(?! per\b)(?! of (?!you\b|your|(?:(?:the|an?|each|every|job) ){0,3}(?:applicants?|candidates?)\b))`;
 const ADJECTIVES = String.raw`(?:(?:a|an|your|one|two|recent|current|clear|passport|passport[ -]sized?|full[ -]length|colou?r|professional|personal) ){0,3}`;
 const PHOTO_PATTERNS = [
   // "Send your CV with a recent photo", "attach a passport-size photo", "share your photo".

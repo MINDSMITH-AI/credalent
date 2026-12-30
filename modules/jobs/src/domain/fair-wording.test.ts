@@ -242,6 +242,8 @@ describe('protectedTraits', () => {
     it.each(leads.flatMap((lead) => [[lead, 'tabs', '\t'] as const, [lead, 'spaces', ' '] as const]))(
       'a run of whitespace after "%s" (%s)',
       (lead, _name, space) => {
+        // A short run first: the old patterns failed here in seconds, where the longest one would hang the suite.
+        expect(timed(`${lead}${space.repeat(800)}x`)).toBeLessThan(500);
         // One run to the limit, then the same lead again and again with a short run after each.
         const one = `${lead}${space.repeat(LIMIT - lead.length - 1)}x`;
         const many = `${`${lead}${space.repeat(40)}`.repeat(Math.floor(LIMIT / (lead.length + 40)))}x`;
