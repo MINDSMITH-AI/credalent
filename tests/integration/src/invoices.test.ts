@@ -26,6 +26,7 @@ import {
 import { createDb, withWorkspace, type Db } from '@credalent/db';
 import { sql } from 'drizzle-orm';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { transactionsOf, transactionsView } from '../../../apps/web/src/features/ops/domain/transactions.ts';
 
 // AIV-P5-046 to AIV-P5-051 and AIV-P5-069: invoices and credit notes on real PostgreSQL, as the non-owner aivera_app
 // role. Synthetic cast only: each customer is a workspace id here.
@@ -1019,5 +1020,66 @@ describe('Soft delete of a subscription made by mistake (AIV-P2-240)', () => {
     expect(await code(remove(demo))).toBe('invoiced');
     expect(await code(subscriptions().previewDeleteSubscription(demo))).toBe('invoiced');
     expect(await rows(demo)).toEqual([{ reason: null, by: null }]);
+  });
+});
+
+// AIV-P2-246: the console's Transactions page is made from each company's invoices, read under its own row-level security.
+describe('Transactions (AIV-P2-246)', () => {
+  // SAFETY: mutation check: the draft exclusion removed from transactionsOf -> this test failed
+  // SAFETY: mutation check: the company filter removed from transactionsView -> this test failed
+  it('lists two companies’ issued invoices, a credit note and a payment, and no draft or undone send', async () => {
+    await invoices.saveSettings({ operatorId: PIA, reason: 'Registered for VAT', settings: SETTINGS });
+    const falcon = await customer();
+    const palm = await customer();
+    const paid = await sent(falcon, 100_000);
+    await invoices.markPaid({
+      operatorId: PIA,
+      workspaceId: falcon,
+      id: paid,
+      requestKey: key(),
+      paidOn: '2026-12-01',
+      reference: 'TT-88',
+    });
+    const [line] = (await get(falcon, paid)).lines;
+    const choice = [{ lineId: line?.id ?? '', quantity: 1 }];
+    const { version } = await get(falcon, paid);
+    await invoices.credit({
+      operatorId: PIA,
+      workspaceId: falcon,
+      id: paid,
+      choice,
+      requestKey: key(),
+      version,
+      reason: 'The workshop was not held',
+      totalMinor: (await invoices.previewCredit({ workspaceId: falcon, id: paid, choice })).totalMinor,
+    });
+    await sent(palm, 200_000);
+    // A send taken back keeps its number and is a draft again; another draft was never sent.
+    const undone = await draft(palm, 300_000);
+    await send(palm, undone);
+    await invoices.undoSend({ operatorId: PIA, workspaceId: palm, id: undone });
+    expect((await get(palm, undone)).number).not.toBeNull();
+    await draft(falcon, 400_000);
+
+    // As the console reads them: each company in its own transaction, with its name.
+    const read = [
+      ...(await invoices.listOf(falcon)).map((row) => ({ ...row, customer: 'QA Blue Falcon' })),
+      ...(await invoices.listOf(palm)).map((row) => ({ ...row, customer: 'QA Palm Tech' })),
+    ];
+    // Before any date filter, which would hide a draft anyway: it has no day.
+    expect(transactionsOf(read)).toHaveLength(4);
+    const view = (company?: string) =>
+      transactionsView(read, { from: '2026-12-01', to: '2026-12-31', page: 1, ...(company && { company }) });
+    const listed = (company?: string) => view(company).rows.map((one) => [one.row.customer, one.type, one.amountMinor]);
+    expect(listed(falcon)).toEqual([
+      // The credit note came on the paid day, so it is counted.
+      ['QA Blue Falcon', 'payment', 0],
+      ['QA Blue Falcon', 'credit_note', -105_000],
+      ['QA Blue Falcon', 'invoice', 105_000],
+    ]);
+    expect(view(falcon).totals).toEqual({ invoicedMinor: 105_000, creditedMinor: 105_000, paidMinor: 0 });
+    expect(listed(palm)).toEqual([['QA Palm Tech', 'invoice', 210_000]]);
+    expect(view().total).toBe(4);
+    expect(view().totals).toEqual({ invoicedMinor: 315_000, creditedMinor: 105_000, paidMinor: 0 });
   });
 });

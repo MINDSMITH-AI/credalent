@@ -245,3 +245,18 @@ export function creditOf(
   const vatMinor = whole ? vatLeft : Math.min(totals.vatMinor, vatLeft);
   return { lines, whole, totals: { ...totals, vatMinor, totalMinor: totals.subtotalMinor + vatMinor } };
 }
+
+/**
+ * What a payment marked on `paidOn` amounts to (AIV-P2-246). The paid amount is not stored and there are no part
+ * payments (owner, 30 Dec 2026), so it is the invoice total less the credit notes issued on or before that day.
+ */
+export function paidMinor(
+  totalMinor: number,
+  paidOn: string,
+  notes: readonly { issuedOn: string | null; totalMinor: number }[],
+): number {
+  return notes.reduce(
+    (left, note) => (note.issuedOn && note.issuedOn <= paidOn ? left - note.totalMinor : left),
+    totalMinor,
+  );
+}

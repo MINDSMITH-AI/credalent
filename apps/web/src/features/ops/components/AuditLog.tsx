@@ -16,7 +16,6 @@ import {
   Pager,
   Toolbar,
   ToolbarSearch,
-  ToolbarSelect,
   type ChipTone,
   type DataTableColumn,
 } from '@credalent/ui';
@@ -39,6 +38,7 @@ import { useState, type FormEvent, type MouseEvent, type Ref } from 'react';
 import { auditHref, auditQuery, type AuditLogView, type AuditRow, type BadDays } from '../domain/audit.ts';
 import { idEnding } from '../domain/subscriptions.ts';
 import { workspaceHref } from '../domain/workspaces.ts';
+import { FormSelect } from './FormSelect.tsx';
 
 const EXAMPLE_DAY = new Date('2026-12-08T00:00:00Z');
 
@@ -305,28 +305,6 @@ export function AuditLog({ filters, table, dates }: AuditLogView & { dates?: Dat
         }
       />
     </div>
-  );
-}
-
-/** A select with its label inside that submits with the GET form: the shared ToolbarSelect plus a hidden field. */
-function FormSelect({
-  name,
-  label,
-  value: initial,
-  options,
-}: {
-  name: string;
-  label: string;
-  value: string;
-  options: { value: string; label: string }[];
-}) {
-  const [value, setValue] = useState(initial);
-  return (
-    <>
-      <ToolbarSelect label={label} value={value} options={options} onValueChange={setValue} />
-      {/* An empty value is dropped by the page, so a cleared filter leaves the URL clean. */}
-      <input type="hidden" name={name} value={value} />
-    </>
   );
 }
 

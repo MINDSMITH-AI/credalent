@@ -99,7 +99,7 @@ describe('The console shell', () => {
   // AIV-P1-770: the feature master and Countries and VAT are master data, so the menu has no item of their own for them.
   it('with the pilot off, links the billing pages after Customers, and marks Master data on the lists it holds', () => {
     show('/ops/billing/features', true);
-    expect(groups()[2]).toEqual(['Subscription', 'Billing', 'Invoices', 'Plans']);
+    expect(groups()[2]).toEqual(['Subscription', 'Billing', 'Invoices', 'Transactions', 'Plans']);
     expect(groups().map(([name]) => name)).toEqual([
       'Platform',
       'Customers',

@@ -940,6 +940,18 @@ describe('each operator role reaches only its own part of the console', () => {
     expect(invoiceCall).not.toHaveBeenCalled();
   });
 
+  // AIV-P2-246: what the Transactions page reads. Only the Owner may, and a refusal carries no amount.
+  // SAFETY: mutation check: removed `await platformOperator(…)` from billingConsole -> this test failed
+  it('gives a role without the billing permission no transaction and reads no invoice', async () => {
+    invoiceCall.mockClear();
+    for (const role of ['admin', 'sales', 'marketing', 'support', 'quality', 'view_only'] as const) {
+      roles.set('rania.k@example.com', role);
+      for (const read of [() => m.listInvoices(), () => m.invoiceCustomers(), () => m.billingToday()])
+        await expect(read(), role).rejects.toThrow('403');
+    }
+    expect(invoiceCall).not.toHaveBeenCalled();
+  });
+
   // AIV-P2-245. SAFETY: mutation check: listCompanyInvoices read `listInvoices` and kept every row -> this test failed
   it('reads one company’s invoices alone, under the name its page read', async () => {
     roles.set('rania.k@example.com', 'owner');

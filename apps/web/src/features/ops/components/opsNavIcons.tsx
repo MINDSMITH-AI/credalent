@@ -70,6 +70,8 @@ export const opsNavIcons: Record<OpsSection | BillingSection | 'home', ReactNode
       <path d="M14 2v4a2 2 0 0 0 2 2h4M8 13h8M8 17h5" />
     </>
   ),
+  // Money in and out: two opposite arrows (lucide "arrow-left-right").
+  transactions: <path d="M8 3 4 7l4 4M4 7h16M16 21l4-4-4-4M20 17H4" />,
   plans: (
     <>
       <path d="m12 2 9 5v10l-9 5-9-5V7z" />

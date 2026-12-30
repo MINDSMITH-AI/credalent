@@ -395,6 +395,7 @@ export {
   MAX_QUANTITY,
   MAX_UNIT_MINOR,
   dueOn,
+  paidMinor,
   totalsOf,
   UNDO_SECONDS,
 } from '../domain/invoice.ts';

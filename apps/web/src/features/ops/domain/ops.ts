@@ -59,11 +59,15 @@ const OPS_SECTION_PAGES: Record<
  * is off: with it on they are not found (ADR-023 point 1), so the sidebar offers no way to them. The feature master and
  * Countries and VAT are master data: its hub links them, not the menu (owner, 29 Dec 2026, AIV-P1-770).
  */
-export const BILLING_SECTIONS = ['billing', 'invoices', 'plans'] as const;
+export const BILLING_SECTIONS = ['billing', 'invoices', 'transactions', 'plans'] as const;
 export type BillingSection = (typeof BILLING_SECTIONS)[number];
-const BILLING_SECTION_PAGES: Record<BillingSection, '/ops/billing' | '/ops/billing/invoices' | '/ops/billing/plans'> = {
+const BILLING_SECTION_PAGES: Record<
+  BillingSection,
+  '/ops/billing' | '/ops/billing/invoices' | '/ops/billing/transactions' | '/ops/billing/plans'
+> = {
   billing: '/ops/billing',
   invoices: '/ops/billing/invoices',
+  transactions: '/ops/billing/transactions',
   plans: '/ops/billing/plans',
 };
 
@@ -79,7 +83,7 @@ export const OPS_PAGES = { home: '/ops', ...OPS_SECTION_PAGES, ...BILLING_SECTIO
 export const OPS_NAV_GROUPS = [
   { id: 'platform', items: ['home', 'business'] },
   { id: 'customers', items: ['workspaces', 'approvals', 'requests'] },
-  { id: 'subscription', items: ['billing', 'invoices', 'plans'] },
+  { id: 'subscription', items: ['billing', 'invoices', 'transactions', 'plans'] },
   { id: 'messages', items: ['support', 'notifications'] },
   { id: 'trust', items: ['moderation', 'privacy'] },
   { id: 'quality', items: ['master-data', 'quality'] },
@@ -104,6 +108,7 @@ const SECTION_ACTIONS: Record<OpsSection | BillingSection, OperatorAction> = {
   health: 'events.requeue',
   billing: 'subscription.change',
   invoices: 'subscription.change',
+  transactions: 'subscription.change',
   plans: 'plans.manage',
 };
 
