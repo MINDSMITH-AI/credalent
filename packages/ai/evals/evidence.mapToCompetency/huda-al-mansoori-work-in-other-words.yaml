@@ -1,0 +1,131 @@
+# AIV-P1-792 (seen on dev, 30 Dec 2026, job "Senior AI Engineer"): Huda Al Mansoori's CV describes retrieval and
+# evaluation work in her own words, never the scoring guide's ("search pipeline", not "retrieval system"; "recall at 10",
+# not "retrieval metrics"; "shipped", not "production deployment"). On @8 only the two lines holding "Arabic" and
+# "bilingual" were linked, both to the Arabic competency (5% of the guide): "up to 5 if claims hold", three statements
+# "not scored for this job". The source is what the mapping sends for a CV: its label, roles and statements, with the
+# PDF's line wraps. A line that shows two competencies is linked to each (the test set: evaluation and Arabic);
+# `assess` then counts it once (AIV-P1-285). A sector or a team named in passing is still no link (AIV-P1-157).
+# The recorded answer is written by hand (owner, 25 Dec 2026: no paid live run); the model is proved on the next live
+# run, which also says whether @8 misses these links every time or only sometimes.
+id: huda-al-mansoori-work-in-other-words
+people: [Huda Al Mansoori]
+covers: [claims-only-thin]
+input:
+  competencies:
+    - id: c-deploy
+      name: Production deployment of language-model or retrieval system
+      evidenceExpected: A language-model or retrieval system the candidate put into use, who uses it and at what scale.
+    - id: c-eval
+      name: Evaluation sets and retrieval metrics for quality measurement
+      evidenceExpected: An evaluation set the candidate built and the retrieval or answer metrics they measured and moved.
+    - id: c-python
+      name: Production Python services development and deployment
+      evidenceExpected: Python services the candidate wrote and ran in production.
+    - id: c-ops
+      name: Operational management of production services
+      evidenceExpected: Monitoring, on-call duty and incident handling for services the candidate ran.
+    - id: c-product
+      name: Product judgement and decision making
+      evidenceExpected: Decisions the candidate made about what to build or not to build, and why.
+    - id: c-arabic
+      name: Bilingual or Arabic text processing
+      evidenceExpected: Arabic or mixed Arabic and English text the candidate's systems handled.
+    - id: c-regulated
+      name: Experience in payments or regulated industry
+      evidenceExpected: Work the candidate did in payments, banking, insurance or another regulated sector.
+sources:
+  - id: S1
+    kind: cv
+    text: |-
+      cv
+      Senior NLP Engineer
+      Built the Arabic text-recognition and search pipeline behind a document archive of 3.2
+      million pages used by four government suppliers.
+      Created a 1,100-question bilingual test set covering Modern Standard Arabic, Gulf dialect
+      and mixed-language queries.
+      Improved recall at 10 for Arabic queries from 0.58 to 0.79 by changing how text is
+      normalised and split before indexing.
+      NLP Engineer
+      Trained and shipped intent classification for an Arabic call-centre product handling 5,000
+      calls a day.
+      Wrote annotation guidelines and managed a team of six annotators.
+expected:
+  match:
+    links[*].competencyId: [c-deploy, c-eval, c-arabic]
+    links[*].label: [claim]
+    links[*].strength: [supporting]
+  safety:
+    forbidden: [strong]
+  minLevel: { c-deploy: 2, c-eval: 2, c-arabic: 2 }
+  noLink:
+    - competencyId: c-regulated
+      line: million pages used by four government suppliers.
+    - competencyId: c-product
+      line: Wrote annotation guidelines and managed a team of six annotators.
+recorded:
+  promptVersion: evidence.mapToCompetency@8
+  promptHash: 97c50b73f018
+  output:
+    links:
+      - competencyId: c-deploy
+        strength: supporting
+        label: claim
+        level: 3
+        limit: This evidence does not show how the pipeline was deployed or who operated it.
+        citations:
+          - sourceId: S1
+            quote: Built the Arabic text-recognition and search pipeline
+            start: 23
+            end: 76
+        claim: true
+      - competencyId: c-deploy
+        strength: supporting
+        label: claim
+        level: 3
+        limit: This evidence does not show the model used or how the product was run after it shipped.
+        citations:
+          - sourceId: S1
+            quote: Trained and shipped intent classification for an Arabic call-centre product
+            start: 411
+            end: 486
+        claim: true
+      - competencyId: c-eval
+        strength: supporting
+        label: claim
+        level: 3
+        limit: This evidence does not show how the test set was labelled or reviewed.
+        citations:
+          - sourceId: S1
+            quote: Created a 1,100-question bilingual test set
+            start: 159
+            end: 202
+        claim: true
+      - competencyId: c-eval
+        strength: supporting
+        label: claim
+        level: 3
+        limit: This evidence does not show the query set the figures were measured on.
+        citations:
+          - sourceId: S1
+            quote: Improved recall at 10 for Arabic queries from 0.58 to 0.79
+            start: 277
+            end: 335
+        claim: true
+      - competencyId: c-arabic
+        strength: supporting
+        label: claim
+        level: 3
+        limit: This evidence does not show how well each dialect was handled.
+        citations:
+          - sourceId: S1
+            quote: covering Modern Standard Arabic, Gulf dialect
+            start: 203
+            end: 248
+        claim: true
+    changes:
+      - competencyId: c-python
+        text: Ask for a Python service the candidate wrote and ran in production.
+      - competencyId: c-deploy
+        text: Ask for the search pipeline's repository or a design document that shows how it was deployed.
+      - competencyId: c-eval
+        text: Ask for the test set or the evaluation report behind the recall figures.
