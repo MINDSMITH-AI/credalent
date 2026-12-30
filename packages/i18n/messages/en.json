@@ -7352,7 +7352,7 @@
           "checks": "Degraded: checks failing",
           "emailsFailing": "Degraded: emails failing",
           "emailsBouncing": "Degraded: emails bouncing",
-          "emailsStuck": "Degraded: emails not going out",
+          "emailsStuck": "Degraded: {count, plural, one {# email} other {# emails}} not going out",
           "senders": "Degraded: {count, plural, one {one sender} other {# senders}}"
         }
       },
@@ -7366,6 +7366,7 @@
         },
         "allFrom": "All emails from {workspace}",
         "sender": "More than 3% of {workspace}’s emails bounced.",
+        "stuck": "{template}: {count, plural, one {# email} other {# emails}} not sent {minutes} minutes after {count, plural, one {it was} other {they were}} due.",
         "delivered": "“Delivered” means sent with no failure or bounce reported since.",
         "empty": "No email sent in the last 7 days."
       },

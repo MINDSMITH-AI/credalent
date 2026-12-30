@@ -379,6 +379,10 @@ export async function handOverRequestEmail(
   );
 }
 
+/** An unsent email this long past due is asked for again; this long past due it is given up (AIV-P2-242). */
+export const RETRY_UNSENT_AFTER_MS = 60 * 60_000;
+export const GIVE_UP_UNSENT_AFTER_MS = 3 * 24 * 60 * 60_000;
+
 /** ACS's answer to one send: accepted with its message id, or refused for good (400, 422; see acs.ts). */
 export type SendResult = { accepted: true; providerMessageId: string } | { accepted: false };
 
@@ -402,11 +406,20 @@ export type SendPorts = {
  * (cancelQueued) waits for and then finds sent; ACS is called with none open; the outcome is stored in a second one.
  * A send that throws puts the row back to `queued`, so the retries leave it open to "Undo send".
  */
-// shortcut: a row left `sending` by a worker that died mid-send is never sent again (the row's status is the dedup, since
-// a relay resend of the message must not send twice); it needs a person until ACS repeatability (AIV-P1-423) makes a resend safe.
-export async function sendQueued(ports: SendPorts, steps: Steps, messageId: string): Promise<void> {
+// shortcut: a row left `sending` (the worker died mid-send, or could not store the outcome) is never sent again, since ACS
+// may have accepted it: it ends `failed` on the last delivery. Resend it once ACS repeatability (AIV-P1-423) makes that safe.
+export async function sendQueued(ports: SendPorts, steps: Steps, messageId: string, last = false): Promise<void> {
   const claimed = await steps.read(async (tx) => {
     const row = await ports.find(tx, messageId);
+    if (row?.status === 'sending') {
+      // Another copy may still be sending it: wait, and never complete this one, or a failed send is never retried.
+      if (!last) throw new Error('The email is being sent by another delivery');
+      // SAFETY: mutation check: `sending` rows made sendable here -> "ends a row left sending, and never sends it" failed
+      await ports.mark(tx, row.id, { status: 'failed' });
+      await ports.publishNotDelivered(tx, row, 'failed');
+      ports.logSent(row, 'failed');
+      return undefined;
+    }
     if (row?.status !== 'queued') return undefined;
     // SAFETY: an email about an application goes only while it stands, checked when it goes, not when it was queued.
     if (!(await ports.stillDue(tx, row))) {

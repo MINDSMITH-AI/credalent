@@ -17,6 +17,7 @@ import {
 } from '@credalent/notifications';
 import {
   createEmailHandler,
+  createUnsentEmailSweep,
   createNotifications,
   handleEventGrid,
   NOTIFICATIONS_QUEUE,
@@ -95,7 +96,7 @@ const notDelivered = async (messageId: string) => [
 ];
 
 /** One relay pass, and every envelope it sent handed to the worker's consumer for the notifications queue. */
-async function relayAndConsume(copies = 1, relayAt = new Date(NOW.getTime() + 1000)) {
+async function relayAndConsume(copies = 1, relayAt = new Date(NOW.getTime() + 1000), deliveryCount = 1) {
   const sent: Envelope[] = [];
   await createRelay({
     db: relayDb,
@@ -135,7 +136,7 @@ async function relayAndConsume(copies = 1, relayAt = new Date(NOW.getTime() + 10
   for (const envelope of sent) {
     const delivery: Delivery = {
       body: envelope,
-      deliveryCount: 1,
+      deliveryCount,
       complete: async () => void settled.push('complete'),
       abandon: async () => void settled.push('abandon'),
       deadLetter: async (reason) => void settled.push(`deadLetter: ${reason}`),
@@ -219,9 +220,23 @@ describe('Scenario: An email is queued in the transaction and sent by the worker
   // SAFETY: mutation check: sendQueued took a `sending` row as sendable -> this test failed (ACS was called twice)
   it('two copies of one message in flight send the email once', async () => {
     const { messageId } = await confirm(evidenceRequest());
-    expect(await relayAndConsume(2)).toEqual(['complete', 'complete']);
+    // The second copy waits (AIV-P2-242): completing it would leave nothing to retry a send that then fails.
+    expect((await relayAndConsume(2)).toSorted()).toEqual(['abandon', 'complete']);
     expect((await row(messageId))?.status).toBe('sent');
     expect(acsCalls).toHaveLength(1);
+  });
+
+  it('ends a row left sending, and never sends it (AIV-P2-242)', async () => {
+    const { messageId } = await confirm();
+    // The worker died between claiming the row and storing the outcome.
+    await admin.execute(sql`update notifications.message set status = 'sending' where id = ${messageId}`);
+    expect(await relayAndConsume()).toEqual(['abandon']);
+    expect((await row(messageId))?.status).toBe('sending');
+    await admin.execute(sql`update notifications.outbox set sent_at = null where dedupe_key = ${`email:${messageId}`}`);
+    expect(await relayAndConsume(1, undefined, 10)).toEqual(['complete']);
+    expect((await row(messageId))?.status).toBe('failed');
+    expect(acsCalls).toHaveLength(0);
+    expect(await notDelivered(messageId)).toHaveLength(1);
   });
 
   it('stores the address and bodies sealed, never in the clear', async () => {
@@ -592,7 +607,8 @@ describe('Scenario: A send scheduled for tomorrow at 09:00', () => {
 
   it('a redelivered scheduled message sends the email once', async () => {
     const { messageId } = await schedule(await applicant('round2_shortlist'));
-    expect(await relayAndConsume(2, AFTER_NINE)).toEqual(['complete', 'complete']);
+    // The copy that finds it sending waits (AIV-P2-242).
+    expect((await relayAndConsume(2, AFTER_NINE)).toSorted()).toEqual(['abandon', 'complete']);
     expect((await row(messageId))?.status).toBe('sent');
     expect(acsCalls).toHaveLength(1);
   });
@@ -692,5 +708,53 @@ describe('A workspace shows its own time zone in its emails', () => {
     await relayAndConsume();
     const content = acsCalls.at(-1)?.body.content as { plainText: string };
     expect(content.plainText).toContain('10:30 London time');
+  });
+});
+
+/** The sweep at `NOW`, over the workspaces it is given. */
+const sweep = (workspaceIds = [W1]) =>
+  createUnsentEmailSweep({ db: app, workspaceIds: async () => workspaceIds, now: () => NOW })();
+
+describe('Scenario: The unsent email sweep (AIV-P2-242)', () => {
+  const HOUR = 3_600_000;
+  // Its event is taken as sent and lost: only the sweep can bring the row back.
+  const lost = async (hoursDue: number, status = 'queued', workspaceId = W1) => {
+    const { messageId } = await confirm(evidenceRequest(), workspaceId);
+    await admin.execute(
+      sql`update notifications.message set status = ${status}, created_at = ${new Date(NOW.getTime() - hoursDue * HOUR).toISOString()} where id = ${messageId}`,
+    );
+    await admin.execute(sql`update notifications.outbox set sent_at = now() where sent_at is null`);
+    return messageId;
+  };
+
+  // SAFETY: mutation check: the retry's dedupeKey made unique per run -> this test failed (retried twice)
+  it('asks once a day for an email due over an hour ago, which is then sent once', async () => {
+    await admin.execute(
+      sql`update notifications.message set status = 'cancelled' where status in ('queued', 'sending')`,
+    );
+    const recent = await lost(0.5);
+    const late = await lost(2);
+    expect(await sweep()).toEqual({ retried: 1, ended: 0 });
+    expect(await sweep()).toEqual({ retried: 0, ended: 0 });
+    expect(await relayAndConsume(1, new Date(NOW.getTime() + 1000))).toEqual(['complete']);
+    expect((await row(late))?.status).toBe('sent');
+    expect((await row(recent))?.status).toBe('queued');
+    expect(acsCalls).toHaveLength(1);
+  });
+
+  it('gives up after 3 days, reported and never sent, and leaves a workspace it is not given', async () => {
+    await admin.execute(
+      sql`update notifications.message set status = 'cancelled' where status in ('queued', 'sending')`,
+    );
+    const old = [await lost(96), await lost(96, 'sending')];
+    const paused = await lost(96, 'queued', W2);
+    expect(await sweep()).toEqual({ retried: 0, ended: 2 });
+    for (const messageId of old) {
+      expect((await row(messageId))?.status).toBe('failed');
+      expect(await notDelivered(messageId)).toHaveLength(1);
+    }
+    expect((await row(paused))?.status).toBe('queued');
+    await relayAndConsume();
+    expect(acsCalls).toHaveLength(0);
   });
 });

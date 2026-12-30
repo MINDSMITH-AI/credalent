@@ -235,6 +235,7 @@ const { evaluateCatalogue, runBudget } = await import('@credalent/ai/evals');
 const { EmailNotDeliveredV1, EmailQueuedV1 } = await import('@credalent/notifications');
 const {
   createEmailHandler,
+  createUnsentEmailSweep,
   createInboxHandlers,
   createCandidateNotificationPurge,
   createNeedsYouSweep,
@@ -1328,6 +1329,21 @@ const releaseHeld = systemConsumer(
         ),
     ),
 );
+// An email that never left is asked for again, or ended (AIV-P2-242). Not a suspended workspace's, nor one whose held
+// messages are still going back on their queues.
+const sweepUnsentEmails = systemConsumer(
+  'retry or end unsent emails: every workspace not suspended and holding nothing, in its own transaction, under its RLS',
+  createUnsentEmailSweep({
+    db: appDb,
+    now,
+    workspaceIds: async () => {
+      const ids: string[] = [];
+      for (const { id, status } of await createWorkspaceDirectory(appDb).listStatuses())
+        if (status !== 'suspended' && !(await held.waiting(id))) ids.push(id);
+      return ids;
+    },
+  }),
+);
 const NOTIFY_EVERY_MS = 60_000;
 let notifiedAt = 0;
 
@@ -1497,6 +1513,17 @@ while (!stop.signal.aborted) {
       log.info(await tellScorecardsDue(), 'scorecard due notifications swept');
     } catch (error) {
       log.error({ 'error.type': error instanceof Error ? error.name : 'unknown' }, 'scorecard due sweep failed');
+    }
+    try {
+      const swept = await sweepUnsentEmails();
+      // Counts only (AGENTS.md 1.2).
+      if (swept.retried || swept.ended)
+        log.warn(
+          { 'credalent.notifications.queued': swept.retried, 'credalent.notifications.failed': swept.ended },
+          'unsent emails swept',
+        );
+    } catch (error) {
+      log.error({ 'error.type': error instanceof Error ? error.name : 'unknown' }, 'unsent email sweep failed');
     }
   }
   if (now().getTime() - notifiedAt >= NOTIFY_EVERY_MS) {
