@@ -18,7 +18,7 @@ import type { IntakeContract } from '@credalent/intake';
 import { createInsights, createHireHandler, createShortlistHandler } from '@credalent/insights/composition';
 import { createDecisionStageHandler, createIntake, readApplicationIdAsSystem } from '@credalent/intake/composition';
 import type { JobsContract } from '@credalent/jobs';
-import { createApprovedRubricReads, createJobs } from '@credalent/jobs/composition';
+import { createApprovedRubricReads, createJobs, readJobHiringOwnerAsSystem } from '@credalent/jobs/composition';
 import { ForbiddenError, type WorkspaceContext, type WorkspacesContract } from '@credalent/workspaces';
 import { createWorkspaces } from '@credalent/workspaces/composition';
 import { sql } from 'drizzle-orm';
@@ -466,6 +466,9 @@ describe('Feature: Record hire completion and count interviews per completed hir
     // AIV-P2-154: the "Hired" filter's read: this workspace's hires, for admins and recruiters only.
     expect(await as(ZAID, w1, (ctx) => decisions.listHiredCandidateIds(ctx))).toEqual([sara]);
     expect(await as(OMAR, w2, (ctx) => decisions.listHiredCandidateIds(ctx))).toEqual([]);
+    // One job's hire, for whoever may view its candidates: the profile's "Hired".
+    expect(await as(HASSAN, w1, (ctx) => decisions.listHiredCandidateIds(ctx, jobId))).toEqual([sara]);
+    expect(await as(OMAR, w2, (ctx) => decisions.listHiredCandidateIds(ctx, jobId))).toEqual([]);
     // SAFETY: mutation check: removed authorize from listHiredCandidateIds -> the refusal below failed
     await expect(as(HASSAN, w1, (ctx) => decisions.listHiredCandidateIds(ctx))).rejects.toThrow(ForbiddenError);
     // Row-level security alone: no filter, in W2's scope.
@@ -511,7 +514,11 @@ const envelopeOf = async (type: string): Promise<Envelope> => {
 const toInsights = async (type: string) => {
   const event = type === 'DecisionChanged.v1' ? DecisionChangedV1 : DecisionsRecordedV1;
   const settled: string[] = [];
-  const handler = createShortlistHandler({ event, decisionsOf: readDecisionsAsSystem });
+  const handler = createShortlistHandler({
+    event,
+    decisionsOf: readDecisionsAsSystem,
+    hiringOwnerOf: readJobHiringOwnerAsSystem,
+  });
   await createConsumer({ db: app, queue: 'assessment', handlers: [handler], now: () => NOW }).handle({
     body: await envelopeOf(type),
     deliveryCount: 1,

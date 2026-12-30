@@ -38,6 +38,7 @@ import {
   Stat,
   ValueBasis,
   type MenuItem,
+  StatusBadge,
 } from '@credalent/ui';
 import { ArrowLeftRight } from 'lucide-react';
 import type { Route } from 'next';
@@ -105,6 +106,7 @@ export function GlanceSummary({
   row,
   rows,
   name,
+  hired = false,
   cvFacts,
   actions,
   requestedAt = null,
@@ -115,6 +117,8 @@ export function GlanceSummary({
   row: CandidateRow | null;
   rows: CandidateRow[];
   name: string;
+  /** Their hire is recorded for the job: the headline, with no suggestion beside it. */
+  hired?: boolean | undefined;
   cvFacts: Facts | null;
   /** "Choose for interview", "Add to shortlist" and "Request evidence", as the page offers them. */
   actions: ReactNode;
@@ -146,7 +150,11 @@ export function GlanceSummary({
           });
   const score = row?.score ?? null;
   // A recorded decision is the headline: no suggestion to act on, and no "waiting" line (AIV-P1-689).
-  const decided = row?.stage === 'round2_shortlist' || row?.stage === 'not_advanced' ? row.stage : null;
+  const decided = hired
+    ? 'hired'
+    : row?.stage === 'round2_shortlist' || row?.stage === 'not_advanced'
+      ? row.stage
+      : null;
   const percent = score && verifiedPercent(score);
   const top = score !== null && topPick(rows) === row?.personId;
   // `rows` are the job's people still on it: the ranking page's count, assessed or not (AIV-P1-488).
@@ -198,12 +206,16 @@ export function GlanceSummary({
           <div className="flex min-w-0 flex-[1_1_320px] flex-col gap-3">
             <p className="flex flex-wrap items-center gap-2">
               {/* "Too little is inspected" and "Top pick" never show together. */}
-              {top && line !== 'moreEvidence' && (
+              {top && !hired && line !== 'moreEvidence' && (
                 // The top pick is a Chip with its word: the highlighter exception list is frozen (AIV-P1-384).
                 <Chip tone="ink">{t('evidenceProfile.simple.topPick')}</Chip>
               )}
               {/* SAFETY: a suggestion orders attention; it rejects, contacts and hides no one (AGENTS.md 1.5). */}
-              <ReviewBadge review={suggestion(score)} label={t(`ranking.suggestion.${suggestion(score)}`)} />
+              {hired ? (
+                <StatusBadge status="supported" label={t('people.all.only.hired')} />
+              ) : (
+                <ReviewBadge review={suggestion(score)} label={t(`ranking.suggestion.${suggestion(score)}`)} />
+              )}
             </p>
             <p className="font-display text-title font-bold">
               {decided
@@ -236,7 +248,12 @@ export function GlanceSummary({
       ) : (
         <Card>
           <p className="flex flex-wrap items-center gap-2 text-body text-text">
-            {row?.noEvidence ? (
+            {hired ? (
+              <>
+                <StatusBadge status="supported" label={t('people.all.only.hired')} />
+                {t('evidenceProfile.simple.decided.hired', { name })}
+              </>
+            ) : row?.noEvidence ? (
               // AIV-P1-325: assessed, nothing cited: no match, and the suggestion the Ranking gives it.
               <>
                 <ReviewBadge review="moreEvidence" label={t('ranking.suggestion.moreEvidence')} />

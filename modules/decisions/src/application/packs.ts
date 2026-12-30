@@ -332,7 +332,15 @@ export function packUseCases(ports: Ports) {
       return { added: fresh.length };
     },
 
-    async listHiredCandidateIds(ctx: WorkspaceContext): Promise<string[]> {
+    async listHiredCandidateIds(ctx: WorkspaceContext, jobId?: string): Promise<string[]> {
+      if (jobId !== undefined) {
+        const job = await ports.job(ctx, jobId);
+        if (!job) return [];
+        await authorize(ctx, 'candidate.view', job);
+        return (await storeFor(ctx.tx).listHired(ctx.workspaceId))
+          .filter((h) => h.jobId === job.jobId)
+          .map((h) => h.candidateId);
+      }
       // No job named: admins and recruiters only, as the people list it narrows.
       await authorize(ctx, 'candidate.view', JOBS_IN_REACH);
       const hired = await storeFor(ctx.tx).listHired(ctx.workspaceId);

@@ -85,9 +85,11 @@ const interviewHandlers = createInterviewHandlers({
 
 type Decided = { candidateId: string; decision: 'advance' | 'hold' | 'do_not_advance'; decidedAt: Date };
 const packDecisions = new Map<string, Decided[]>();
+let hiringOwner: string | null = HASSAN;
 const shortlistHandler = createShortlistHandler({
   event: DecisionsRecordedV1,
   decisionsOf: async (_tx, _workspaceId, packId) => packDecisions.get(packId) ?? [],
+  hiringOwnerOf: async () => hiringOwner,
 }) as Handler<unknown>;
 
 /** Schedules (and, when `held`, completes) an interview on `jobId` in `workspaceId` through the consumer. */
@@ -177,6 +179,25 @@ describe('Scenario: A projection is labelled as an estimate', () => {
 });
 
 describe('Scenario: An observed value carries its sample', () => {
+  // SAFETY: mutation check: removed hasHiringOwner from shortlistCounts' where -> this test failed (100%, 1 of 1)
+  it('a decision on a job with no hiring owner is nobody agreeing: not yet available', async () => {
+    const packId = uuid();
+    packDecisions.set(packId, [{ candidateId: uuid(), decision: 'advance', decidedAt: NOW }]);
+    hiringOwner = null;
+    try {
+      await deliver([shortlistHandler], envelope('DecisionsRecorded.v1', w1, { packId, jobId: SENIOR_AI }));
+    } finally {
+      hiringOwner = HASSAN;
+    }
+    expect(await count(`insights.shortlist_decision where pack_id = '${packId}'`)).toBe(1);
+    // SAFETY: mutation check: set has_hiring_owner in the conflict update -> this test failed (an owner assigned later agreed)
+    await deliver([shortlistHandler], envelope('DecisionsRecorded.v1', w1, { packId, jobId: SENIOR_AI }));
+    expect((await metric(ZAID, w1, 'shortlist_acceptance_rate')).actual).toEqual({
+      basis: 'not_yet_available',
+      value: null,
+    });
+  });
+
   it('9 submitted, 7 agreed to interview: 78%, observed, 7 of 9, small sample', async () => {
     const packId = uuid();
     const decisions = [...Array<'advance'>(7).fill('advance'), 'hold', 'do_not_advance'] as const;
