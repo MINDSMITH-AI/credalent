@@ -87,7 +87,7 @@ export function RoundPlanEditor({ view }: { view: RoundPlanView }) {
                   )}
                 </div>
                 <div className="flex flex-wrap gap-4">
-                  <div className="flex min-w-0 flex-[2_1_240px] flex-col gap-1.5">
+                  <div className="flex min-w-0 flex-[2_1_240px] flex-col gap-2">
                     <Label htmlFor={`round-${key}-name`}>{t('name')}</Label>
                     <Input
                       id={`round-${key}-name`}
@@ -101,7 +101,7 @@ export function RoundPlanEditor({ view }: { view: RoundPlanView }) {
                       {t('nameHint', { round: label })}
                     </p>
                   </div>
-                  <div className="flex min-w-0 flex-[1_1_180px] flex-col gap-1.5">
+                  <div className="flex min-w-0 flex-[1_1_180px] flex-col gap-2">
                     <Label htmlFor={`round-${key}-format`}>{t('format')}</Label>
                     <Select
                       id={`round-${key}-format`}

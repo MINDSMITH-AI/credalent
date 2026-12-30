@@ -36,7 +36,7 @@ export function JobFactsFields({
       : { defaultValue: values[name] ?? '' }),
   });
   const row = (name: Field, control: React.ReactNode) => (
-    <div className="flex min-w-32 flex-1 flex-col gap-1.5">
+    <div className="flex min-w-32 flex-1 flex-col gap-2">
       <Label htmlFor={`${id}-${name}`}>{t(name)}</Label>
       {control}
       {errors[name] && <FieldError id={`${id}-${name}-error`}>{t(`errors.${errors[name]}`)}</FieldError>}
@@ -53,7 +53,7 @@ export function JobFactsFields({
         setTyped((now) => ({ ...now, [name]: value }));
       }}
     >
-      <legend className="mb-1.5 text-body font-bold text-text">{t('legend')}</legend>
+      <legend className="mb-2 text-body font-bold text-text">{t('legend')}</legend>
       <p className="text-meta text-text-2">{t('private')}</p>
       {failing.length > 0 && (
         <div role="alert">

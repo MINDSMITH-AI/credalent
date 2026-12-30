@@ -42,7 +42,7 @@ export function EmailList({
             {emails.map((e) => (
               <li
                 key={e.messageId}
-                className="flex flex-wrap items-center gap-x-4 gap-y-1.5 border-t border-border py-3 first:border-t-0"
+                className="flex flex-wrap items-center gap-x-4 gap-y-2 border-t border-border py-3 first:border-t-0"
               >
                 <span className="min-w-0 flex-[1_1_220px] text-body text-text">
                   {t('candidateProfile.emails.line', {

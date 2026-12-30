@@ -56,7 +56,7 @@ export function NotificationBell({ view }: { view: BellView }) {
           <Link
             href="/app/notifications"
             onClick={() => view.onOpenChange(false)}
-            className="inline-flex min-h-11 items-center gap-1.5 text-label font-bold text-action-text hover:underline"
+            className="inline-flex min-h-11 items-center gap-2 text-label font-bold text-action-text hover:underline"
           >
             {t('seeAll')}
             <ArrowRight aria-hidden="true" className="size-4 rtl:rotate-180" />

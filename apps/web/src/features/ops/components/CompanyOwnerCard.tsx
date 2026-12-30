@@ -27,7 +27,7 @@ export function CompanyOwnerCard(view: OwnerCardView) {
         ? 'asked'
         : 'form';
   return (
-    <Card id="owner" title={t('title')} level={2} contentClassName="flex flex-col gap-3.5">
+    <Card id="owner" title={t('title')} level={2} contentClassName="flex flex-col gap-4">
       <p className="text-body text-text">{t('lead')}</p>
       {card.waiting && (
         <Note lead={t('waitingLead')}>

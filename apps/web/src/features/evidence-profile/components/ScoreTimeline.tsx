@@ -94,14 +94,14 @@ export function ScoreTimeline({ steps, headingId }: { steps: HistoryView; headin
   const change = delta(current);
   return (
     <Card>
-      <section aria-labelledby={headingId} className="flex flex-col gap-3.5">
+      <section aria-labelledby={headingId} className="flex flex-col gap-4">
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div className="flex flex-col gap-1">
             <h2 id={headingId} tabIndex={-1} className="scroll-mt-6 font-display text-section text-text">
               {tTime('title')}
             </h2>
           </div>
-          <p className="flex items-baseline gap-2.5">
+          <p className="flex items-baseline gap-3">
             {/* One assessment has no change to draw: its score and date (no "63 → 63 on one day"). */}
             <span className="font-display text-title font-bold text-text tabular-nums">
               {ordered.length === 1 ? last.to : tTime('range', { from, to: last.to })}
@@ -165,7 +165,7 @@ export function ScoreTimeline({ steps, headingId }: { steps: HistoryView; headin
                       type="button"
                       aria-pressed={i === at}
                       onClick={() => setPicked(i)}
-                      className="flex min-h-11 min-w-0 cursor-pointer flex-col items-center gap-0.5 rounded-card px-1 pb-2 text-center text-text"
+                      className="flex min-h-11 min-w-0 cursor-pointer flex-col items-center gap-1 rounded-card px-1 pb-2 text-center text-text"
                     >
                       <span
                         className={`mb-1 grid size-10 place-items-center rounded-full border-2 border-score-fill ${
@@ -193,7 +193,7 @@ export function ScoreTimeline({ steps, headingId }: { steps: HistoryView; headin
           </div>
         </div>
         <Card tone="inset" contentClassName="flex flex-col gap-2">
-          <div className="flex flex-wrap items-baseline gap-x-3.5 gap-y-1">
+          <div className="flex flex-wrap items-baseline gap-x-4 gap-y-1">
             <b className="text-card text-text">
               {tTime('stepTitle', { title: title(current), date: tTime('on', { at: new Date(current.at) }) })}
             </b>
@@ -214,7 +214,7 @@ export function ScoreTimeline({ steps, headingId }: { steps: HistoryView; headin
                     : tTime('chipDown', { n: -change })}
             </Chip>
           </div>
-          <ul className="flex list-disc flex-col gap-1 ps-4.5 text-body text-text">
+          <ul className="flex list-disc flex-col gap-1 ps-5 text-body text-text">
             {current.kind === 'assessed' ? (
               <li>
                 {current.from === null

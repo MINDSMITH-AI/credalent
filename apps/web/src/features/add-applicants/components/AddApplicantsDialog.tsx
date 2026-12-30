@@ -297,7 +297,7 @@ export function AddApplicantsDialog(props: AddApplicantsDialogProps) {
                 {t('review')}
               </h3>
               {/* <output> carries the status role: the count is announced, not every percent of every row. */}
-              <output className={`flex items-center gap-1.5 text-body ${allReady ? 'text-ok-text' : 'text-text-2'}`}>
+              <output className={`flex items-center gap-2 text-body ${allReady ? 'text-ok-text' : 'text-text-2'}`}>
                 {props.unsavedCount > 0 && (
                   <>
                     {allReady && <CircleCheck aria-hidden="true" className="size-5" />}
@@ -367,7 +367,7 @@ export function AddApplicantsDialog(props: AddApplicantsDialogProps) {
           </section>
         )}
         {!sheetMode && props.over > 0 && (
-          <p role="alert" className="flex items-center gap-1.5 text-meta font-bold text-err-text">
+          <p role="alert" className="flex items-center gap-2 text-meta font-bold text-err-text">
             {errorIcon}
             {t('over', { count: props.over, max: props.max })}
           </p>
@@ -390,7 +390,7 @@ export function AddApplicantsDialog(props: AddApplicantsDialogProps) {
         <DialogFooter>
           <div className={`flex w-full flex-col gap-2 ${error || result?.ok ? '' : '-mb-2'}`}>
             {error && (
-              <p role="alert" className="flex items-center gap-1.5 text-meta font-bold text-err-text">
+              <p role="alert" className="flex items-center gap-2 text-meta font-bold text-err-text">
                 {errorIcon}
                 {error}
               </p>

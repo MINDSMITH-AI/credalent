@@ -26,7 +26,7 @@ function stepColumns(t: T, format: Format, missing: ReactNode): DataTableColumn<
         if (s.id === 'visited') return <span className="text-text-2">{t('people.start')}</span>;
         if (s.of100 === null) return missing;
         return (
-          <span className="flex min-w-32 items-center gap-2.5">
+          <span className="flex min-w-32 items-center gap-3">
             <span aria-hidden="true" className="h-4 flex-1 rounded-e-xs bg-surface-subtle">
               <span className="block h-full rounded-e-xs bg-action" style={{ width: `${Math.min(s.of100, 100)}%` }} />
             </span>
@@ -147,7 +147,7 @@ export function HowPeopleCome({ view }: { view: HowPeopleComeView }) {
           />
         )}
       </Card>
-      <div className="grid gap-3.5 sm:grid-cols-2 xl:grid-cols-4">
+      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
         {card(
           t('people.trialsRunning'),
           trials && number(trials.running),

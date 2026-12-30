@@ -42,7 +42,7 @@ export function CompetencyList({
   };
   if (narrow)
     return (
-      <div className="flex flex-col gap-1.5">
+      <div className="flex flex-col gap-2">
         <label htmlFor="competency-picker" className="text-label font-bold text-text">
           {t('scorecard.list.title')}
         </label>

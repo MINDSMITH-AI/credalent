@@ -107,7 +107,7 @@ export function ScorecardHeader({
 function Rounds({ view, submitted }: { view: Ready; submitted: boolean }) {
   const t = useTranslations();
   // A quiet line, not four cards: the rounds never imply that one follows the other by itself (AIV-P1-714).
-  const step = 'flex items-center gap-2 rounded-full border px-3 py-1.5';
+  const step = 'flex items-center gap-2 rounded-full border px-3 py-2';
   const dot = 'grid size-5 flex-none place-items-center rounded-full';
   const current = view.round - 1;
   // A plan never drops a round with interviews, but one planned before plans existed may sit past a shorter plan.

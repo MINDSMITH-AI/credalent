@@ -22,7 +22,7 @@ function ScaleLines({ id }: { id: string }) {
       <dl className="flex flex-col gap-1">
         {RATINGS.toReversed().map((r) => line(t(`scorecard.ratings.${r}`), t(`scorecard.ratingEffects.${r}`)))}
       </dl>
-      <p className="mt-1.5 font-bold text-text">{t('scorecard.scale.marks')}</p>
+      <p className="mt-2 font-bold text-text">{t('scorecard.scale.marks')}</p>
       <dl className="flex flex-col gap-1">
         {MARKS.map((m) => line(t(`scorecard.marks.${m}`), t(`scorecard.markEffects.${m}`)))}
       </dl>
@@ -35,7 +35,7 @@ export function RatingScale() {
   const t = useTranslations();
   return (
     <Card>
-      <section aria-labelledby="rating-scale-title" className="flex flex-col gap-2.5">
+      <section aria-labelledby="rating-scale-title" className="flex flex-col gap-3">
         <h2 id="rating-scale-title" className="font-display text-section text-text">
           {t('scorecard.scale.title')}
         </h2>
@@ -52,7 +52,7 @@ export function RatingScale() {
 export function RatingHelp() {
   const t = useTranslations();
   return (
-    <div className="flex flex-col gap-1.5">
+    <div className="flex flex-col gap-2">
       <p id="rating-not-shown" className="max-w-[72ch] text-meta text-text">
         <strong className="font-bold">
           {t('scorecard.ratingLabel', { rating: t('scorecard.ratings.not_shown') })}

@@ -64,7 +64,7 @@ function Detail({ reading }: { reading: MetricReading }) {
           ? t('noBaseline')
           : null;
   return (
-    <span className="flex flex-col gap-0.5">
+    <span className="flex flex-col gap-1">
       <span>{t(`definitions.${reading.key as Key}`)}</span>
       {sample && samples.includes(reading.key) && (
         <span className="tabular-nums">{t(`sample.${reading.key as 'shortlist_acceptance_rate'}`, sample)}</span>

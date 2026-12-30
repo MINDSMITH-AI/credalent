@@ -102,7 +102,7 @@ export function FormSection({
 
 /** The two columns of an editor's cards on a wide screen, stacked below `lg`. */
 export function EditorColumns({ columns, children }: { columns: string; children: ReactNode }) {
-  return <div className={`grid items-start gap-6 ${columns}`}>{children}</div>;
+  return <div className={`grid grid-cols-1 items-start gap-6 ${columns}`}>{children}</div>;
 }
 
 /** An editor table's frame: the shared Card, flush, its content scrolling sideways when the table is wider. */
@@ -116,9 +116,9 @@ export function TableFrame({ children, ...props }: CardProps) {
 /** Spread on an editor table: its buttons take the dense size on a fine pointer, as in a DataTable. */
 export const dense = { 'data-dense': true } as const;
 export const th =
-  'bg-surface-subtle px-3 py-3.5 text-start text-label font-bold whitespace-nowrap text-text-2 first:ps-6 last:pe-6';
+  'bg-surface-subtle px-3 py-4 text-start text-label font-bold whitespace-nowrap text-text-2 first:ps-6 last:pe-6';
 // No colour here: a cell that needs one (text-2 for an empty table) sets it, without two colours fighting.
-export const td = 'border-t border-border px-3 py-3.5 align-middle text-body first:ps-6 last:pe-6';
+export const td = 'border-t border-border px-3 py-4 align-middle text-body first:ps-6 last:pe-6';
 
 /** A column header's ⓘ: the whole explanation is its accessible name, the tooltip shows it on hover, focus and tap. */
 export function InfoTip({ text }: { text: string }) {
@@ -225,7 +225,7 @@ export function LevelsTable({
                 <td className={`${td} tabular-nums`}>{level}</td>
                 <td className={td}>
                   {pill ? (
-                    <span className="inline-flex rounded-tag bg-brand-subtle px-2.5 py-1 text-chip text-brand-text">
+                    <span className="inline-flex rounded-tag bg-brand-subtle px-3 py-1 text-chip text-brand-text">
                       {t('levelName', { level })}
                     </span>
                   ) : (
@@ -233,7 +233,7 @@ export function LevelsTable({
                   )}
                 </td>
                 <td className={`${td} py-2`}>
-                  <div className="flex flex-col gap-1.5">
+                  <div className="flex flex-col gap-2">
                     <Textarea
                       id={id}
                       rows={2}

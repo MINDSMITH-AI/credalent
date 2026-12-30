@@ -173,7 +173,7 @@ export function JobDetail(props: JobDetailProps) {
             <h2 id="judged" className={section}>
               {t('candidate.job.judgedTitle')}
             </h2>
-            <ul className="flex list-disc flex-col gap-1.5 ps-5 text-text">
+            <ul className="flex list-disc flex-col gap-2 ps-5 text-text">
               <li>{t('candidate.job.judgedWork')}</li>
               <li>{t('candidate.job.judgedClaims')}</li>
               <li>{t('candidate.job.judgedPerson')}</li>

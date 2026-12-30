@@ -295,7 +295,7 @@ function Done({ view, name }: { view: TimeOfferView; name: string }) {
       {link && (
         <div className="flex flex-col gap-3">
           <p>{o('once', { name })}</p>
-          <div className="flex flex-col gap-1.5">
+          <div className="flex flex-col gap-2">
             <Label htmlFor={id}>{o('link')}</Label>
             <div className="flex gap-2">
               <Input ref={focusOnOpen} id={id} readOnly value={link.url} className="flex-1" />

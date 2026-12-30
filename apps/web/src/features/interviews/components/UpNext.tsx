@@ -29,7 +29,7 @@ export function UpNext({
   const first = next?.rows[0];
   if (!next || !first)
     return (
-      <Card as="section" aria-label={c('next.label')} contentClassName="flex flex-col gap-1.5">
+      <Card as="section" aria-label={c('next.label')} contentClassName="flex flex-col gap-2">
         <h2 className="font-display text-section">{c('next.none')}</h2>
         {canSchedule && <p className="text-body text-text-2">{c('next.noneHelp')}</p>}
       </Card>
@@ -52,7 +52,7 @@ export function UpNext({
       ) : (
         <Stat value={String(until.value)} caption={c(`next.units.${until.unit}`, { value: until.value })} />
       )}
-      <div className="flex min-w-60 flex-1 flex-col gap-1.5">
+      <div className="flex min-w-60 flex-1 flex-col gap-2">
         {/* Goes to the interview on the calendar and in "Selected". */}
         <button type="button" onClick={() => onGoTo(next)} className="cursor-pointer text-start">
           <span className="block text-eyebrow uppercase text-text-3">

@@ -42,7 +42,7 @@ export function Competency({
   const scaleIds = withScale ? 'rating-not-shown rating-scale' : 'rating-scale';
   return (
     <Card>
-      <section aria-labelledby={`competency-${id}`} className="flex flex-col gap-3.5">
+      <section aria-labelledby={`competency-${id}`} className="flex flex-col gap-4">
         <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
           {/* Focusable, so the live page can move the focus here when it changes question (AIV-P1-514). */}
           <h2 id={`competency-${id}`} tabIndex={-1} className="flex-[1_1_220px] font-display text-section text-text">
@@ -62,14 +62,14 @@ export function Competency({
             </Accordion>
           )}
           {competency.description && (
-            <p className="flex max-w-[72ch] flex-col gap-0.5 text-body text-text">
+            <p className="flex max-w-[72ch] flex-col gap-1 text-body text-text">
               <span className="text-meta font-bold">{t('scorecard.guide.forCandidate')}</span>
               {competency.description}
             </p>
           )}
         </div>
         <div className={hide === 'questions' ? 'hidden' : 'contents'}>
-          <div className="flex flex-col gap-1.5">
+          <div className="flex flex-col gap-2">
             <span className="text-meta font-bold text-text">{t('scorecard.questions')}</span>
             {competency.questions.length === 0 && (
               <p className="text-meta text-text-2">
@@ -123,7 +123,7 @@ export function Competency({
               })}
             </ol>
             {!!competency.codeQuestions?.length && (
-              <div className="flex max-w-[72ch] flex-col gap-1.5 text-body text-text">
+              <div className="flex max-w-[72ch] flex-col gap-2 text-body text-text">
                 <span id={`code-questions-${id}`} className="text-meta font-bold text-text-2">
                   {t('scorecard.codeQuestions')}
                 </span>
@@ -160,7 +160,7 @@ export function Competency({
             ) : (
               <p className="text-meta text-text-2">{t('scorecard.guide.noLiveTask')}</p>
             ))}
-          <div className="-mx-4 flex flex-col gap-2 border-t border-border px-4 pt-3.5">
+          <div className="-mx-4 flex flex-col gap-2 border-t border-border px-4 pt-4">
             <SegmentedControl
               legend={
                 <>
@@ -181,7 +181,7 @@ export function Competency({
                 {t('scorecard.notAssessed')}
               </p>
             )}
-            <div className="flex flex-col gap-1.5">
+            <div className="flex flex-col gap-2">
               <Label htmlFor={`note-${id}`}>{t('scorecard.note')}</Label>
               <Textarea
                 id={`note-${id}`}

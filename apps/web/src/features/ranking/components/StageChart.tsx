@@ -58,7 +58,7 @@ export function StageChart({ rows, anyAssessed }: { rows: CandidateRow[]; anyAss
       className="min-w-0"
       contentClassName="flex flex-col gap-2 pt-5"
     >
-      <div className="flex flex-col gap-0.5 px-5">
+      <div className="flex flex-col gap-1 px-5">
         <h2 id="stage-chart" className="font-display text-section text-text">
           {t('stageChart.title')}
         </h2>

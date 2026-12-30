@@ -251,7 +251,7 @@ export function Rubric({
                 </summary>
                 <dl className="mt-2 flex flex-col gap-3">
                   {STRENGTHS.map((s) => (
-                    <div key={s} className="flex flex-col gap-0.5">
+                    <div key={s} className="flex flex-col gap-1">
                       <dt>
                         <StrengthMeter strength={s} label={tEvidence(`strength.${s}`)} />
                       </dt>

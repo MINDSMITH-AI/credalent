@@ -87,7 +87,7 @@ const featureColumns = (
         {row.routes.slice(0, SHOWN_ROUTES).map((route) => (
           <li
             key={route}
-            className="whitespace-nowrap rounded-tag bg-surface-subtle px-1.5 py-0.5 font-mono text-chip text-text"
+            className="whitespace-nowrap rounded-tag bg-surface-subtle px-2 py-1 font-mono text-chip text-text"
           >
             {route}
           </li>
@@ -199,7 +199,7 @@ export function FeatureMaster({
             </h2>
             <ul className="flex flex-wrap items-center gap-4 text-meta text-text-2">
               {(['included', 'addon', 'not_included'] as const).map((kind) => (
-                <li key={kind} className="flex items-center gap-1.5">
+                <li key={kind} className="flex items-center gap-2">
                   <span aria-hidden="true">
                     <Mark kind={kind} label="" />
                   </span>

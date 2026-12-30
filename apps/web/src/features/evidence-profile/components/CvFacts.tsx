@@ -25,11 +25,11 @@ export function CvFacts({ facts }: { facts: Facts }) {
   const t = useTranslations('candidateProfile.cvFacts');
   const { current, span, unscored } = facts;
   return (
-    <div className="flex flex-col gap-1.5 text-meta text-text-2">
+    <div className="flex flex-col gap-2 text-meta text-text-2">
       {(current.length > 0 || span) && (
         <p className="flex items-start gap-2">
-          <span className="mt-0.75 flex">{briefcase}</span>
-          <span className="flex min-w-0 flex-col gap-0.5">
+          <span className="mt-1 flex">{briefcase}</span>
+          <span className="flex min-w-0 flex-col gap-1">
             {current.map((position) => (
               <span key={position.role + position.dates} className="text-text">
                 {t('current', position)}
@@ -53,7 +53,7 @@ export function CvFacts({ facts }: { facts: Facts }) {
               {lines}
               {t('unscored', { count: unscored.count })}
             </summary>
-            <ul className="mt-1 flex max-w-[72ch] list-disc flex-col gap-1 ps-4.5 text-text">
+            <ul className="mt-1 flex max-w-[72ch] list-disc flex-col gap-1 ps-5 text-text">
               {unscored.lines.map((line) => (
                 <li key={line.id}>{line.text}</li>
               ))}

@@ -8,8 +8,8 @@ import type { ApplyLinkView, Listing } from '../domain/applyLink.ts';
 import { ApplicationDaysFields } from './ApplicationDaysFields.tsx';
 
 const Problem = ({ id, children }: { id?: string; children: string }) => (
-  <p id={id} role="alert" className="flex items-start gap-1.5 text-meta text-err-text">
-    <AlertTriangle className="mt-0.5 size-4 flex-none" aria-hidden="true" />
+  <p id={id} role="alert" className="flex items-start gap-2 text-meta text-err-text">
+    <AlertTriangle className="size-4 flex-none" aria-hidden="true" />
     {children}
   </p>
 );
@@ -42,7 +42,7 @@ export function ApplyLinkPopover({
       trigger={<IconButton variant="secondary" label={t('open')} icon={<Link2 className="size-4" />} />}
     >
       {url ? (
-        <div className="flex flex-col gap-1.5">
+        <div className="flex flex-col gap-2">
           <Label htmlFor={`${ids}-url`}>{t('link')}</Label>
           <div className="flex items-center gap-2">
             <Input

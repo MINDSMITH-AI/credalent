@@ -14,7 +14,7 @@ export function EmailSettings({ choices, model }: { choices: EmailChoices; model
     <Card as="section" level={2} title={t('title')}>
       <ul>
         {EMAIL_SUBJECTS.map((subject) => (
-          <li key={subject} className="border-t border-border py-1.5">
+          <li key={subject} className="border-t border-border py-2">
             <Checkbox
               className="w-full justify-between"
               label={<span className="order-first flex-1 font-bold">{t(`subject.${subject}`)}</span>}

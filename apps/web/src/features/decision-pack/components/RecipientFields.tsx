@@ -33,7 +33,7 @@ export function RecipientFields({
           : t('person', { n: i + 1 });
         return (
           <Card as="fieldset" tone="inset" key={row.key} legend={legend} contentClassName="flex flex-col gap-3">
-            <div className="flex flex-col gap-1.5">
+            <div className="flex flex-col gap-2">
               <Label htmlFor={`${id}-name`}>{t('clientName')}</Label>
               <Input
                 id={`${id}-name`}
@@ -50,7 +50,7 @@ export function RecipientFields({
               </span>
               {errors.name && error(`${id}-name-error`, t('nameRequired'))}
             </div>
-            <div className="flex flex-col gap-1.5">
+            <div className="flex flex-col gap-2">
               <Label htmlFor={`${id}-email`}>{t('clientEmail')}</Label>
               <Input
                 id={`${id}-email`}

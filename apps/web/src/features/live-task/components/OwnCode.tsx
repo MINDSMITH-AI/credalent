@@ -16,7 +16,7 @@ export function CodeLabel({ code: { path, startLine, endLine } }: { code: CodeRa
 export function OwnCode({ code }: { code: NonNullable<TaskPage['code']> }) {
   const labelId = useId();
   return (
-    <div className="flex min-w-0 flex-col gap-1.5">
+    <div className="flex min-w-0 flex-col gap-2">
       <p id={labelId} className="font-mono text-meta wrap-anywhere">
         <CodeLabel code={code} />
       </p>

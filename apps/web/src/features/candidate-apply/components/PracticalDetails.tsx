@@ -50,7 +50,7 @@ export function PracticalDetails({
     <div className="flex flex-col gap-5">
       {asks.includes('salary') && (
         <>
-          <fieldset className="flex flex-col gap-1.5" aria-describedby={`${id}-salary-why`}>
+          <fieldset className="flex flex-col gap-2" aria-describedby={`${id}-salary-why`}>
             <legend className="text-label text-text">{t('salary')}</legend>
             <p id={`${id}-salary-why`} className="text-meta text-text-2">
               {t('salaryWhy')}

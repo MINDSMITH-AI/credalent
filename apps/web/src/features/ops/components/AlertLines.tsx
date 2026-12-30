@@ -43,7 +43,7 @@ export function AlertLinesCard(view: AlertLinesView) {
         <p className="text-meta text-text-2">{tl('intro')}</p>
         <dl>
           {LINE_KEYS.map((key) => (
-            <div key={key} className="flex justify-between gap-4 border-t border-border py-2.5">
+            <div key={key} className="flex justify-between gap-4 border-t border-border py-3">
               <dt className="text-text-2">{tl(WORDS[key].line)}</dt>
               <dd className="shrink-0 text-end font-bold whitespace-nowrap tabular-nums">
                 {value(key, view.lines[key])}

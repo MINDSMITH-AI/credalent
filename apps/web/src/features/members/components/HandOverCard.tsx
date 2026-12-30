@@ -44,9 +44,9 @@ export function HandOverCard({
     if (choosing) chooser.current?.querySelector<HTMLElement>('[role="combobox"]')?.focus();
   }, [choosing]);
   return (
-    <Card className="flex flex-col gap-3.5">
+    <Card className="flex flex-col gap-4">
       <div className="flex flex-wrap items-start justify-between gap-3">
-        <div className="flex min-w-0 flex-col gap-0.5">
+        <div className="flex min-w-0 flex-col gap-1">
           <h2 className="font-display text-section text-text">{t('title')}</h2>
           <p className="text-text-2">{t('lead', { owner: card.owner })}</p>
         </div>
@@ -59,7 +59,7 @@ export function HandOverCard({
       {step === 'ended' && <p className="text-text">{t('ended', name)}</p>}
       {mayChoose && choosing && card.admins.length === 0 && <p className="text-text-2">{t('noAdmins')}</p>}
       {mayChoose && choosing && chosen && (
-        <div ref={chooser} className="flex flex-wrap items-center gap-3 border-t border-border pt-3.5">
+        <div ref={chooser} className="flex flex-wrap items-center gap-3 border-t border-border pt-4">
           <Select
             aria-label={t('newOwner')}
             value={selected}
@@ -82,7 +82,7 @@ export function HandOverCard({
         </div>
       )}
       {step === 'asked' && (
-        <div className="flex flex-wrap items-center gap-3 border-t border-border pt-3.5">
+        <div className="flex flex-wrap items-center gap-3 border-t border-border pt-4">
           <p className="min-w-45 flex-1 text-text">{t('asked', name)}</p>
           <Button disabled={pending} onClick={() => onSend({ intent: 'end' })}>
             {t('takeBack')}
@@ -90,7 +90,7 @@ export function HandOverCard({
         </div>
       )}
       {step === 'accept' && (
-        <div className="flex flex-wrap items-center gap-3 border-t border-border pt-3.5">
+        <div className="flex flex-wrap items-center gap-3 border-t border-border pt-4">
           <p className="min-w-45 flex-1 text-text">{t('askedYou', name)}</p>
           <Button variant="ghost" disabled={pending} onClick={() => onSend({ intent: 'end' })}>
             {t('decline')}
@@ -101,7 +101,7 @@ export function HandOverCard({
         </div>
       )}
       {step === 'undo' && card.undoEnds && (
-        <div className="flex flex-wrap items-center gap-3 border-t border-border pt-3.5">
+        <div className="flex flex-wrap items-center gap-3 border-t border-border pt-4">
           <p className="min-w-45 flex-1 text-text">{t('undoUntil', { ...name, date: new Date(card.undoEnds) })}</p>
           <Button variant="ghost" disabled={pending} onClick={() => onSend({ intent: 'end' })}>
             {t('giveUp')}
@@ -112,7 +112,7 @@ export function HandOverCard({
         </div>
       )}
       {step === 'wait' && card.undoEnds && (
-        <p className="border-t border-border pt-3.5 text-text">
+        <p className="border-t border-border pt-4 text-text">
           {t('waitUndo', { ...name, date: new Date(card.undoEnds) })}
         </p>
       )}

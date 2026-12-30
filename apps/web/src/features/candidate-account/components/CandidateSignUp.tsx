@@ -136,7 +136,7 @@ function Profile({ next, workTypes, plusPrice, action, state, pending }: Candida
       {/* Validated on the server (the same zod schema), so each message comes from i18n, next to its field. Keyed on
           the result, so a refused submit shows the fields again with what was typed. */}
       <form key={JSON.stringify(state)} action={action} noValidate className="flex flex-col gap-4">
-        <div className="flex flex-col gap-1.5">
+        <div className="flex flex-col gap-2">
           <Label htmlFor="signup-fullName">{t('candidate.signup.fullName')}</Label>
           <Input
             id="signup-fullName"
@@ -150,7 +150,7 @@ function Profile({ next, workTypes, plusPrice, action, state, pending }: Candida
           />
           {error('fullName')}
         </div>
-        <div className="flex flex-col gap-1.5">
+        <div className="flex flex-col gap-2">
           <Label htmlFor="signup-workType">{t('candidate.signup.workType')}</Label>
           <Select
             id="signup-workType"

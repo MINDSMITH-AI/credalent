@@ -73,7 +73,7 @@ export function Notifications({ items, choices, now, model, question }: Notifica
             return (
               rows.length > 0 && (
                 <section key={group} aria-labelledby={`group-${group}`}>
-                  <h2 id={`group-${group}`} className="border-t border-border px-5 pt-3.5 pb-2 text-label text-text-2">
+                  <h2 id={`group-${group}`} className="border-t border-border px-5 pt-4 pb-2 text-label text-text-2">
                     {t(`tabs.${group}`)}
                   </h2>
                   <ul>
@@ -100,12 +100,12 @@ export function Notifications({ items, choices, now, model, question }: Notifica
           )}
           <output className="block empty:hidden">
             {model.cleared && (
-              <span className="mx-5 my-3 flex items-center justify-between gap-3 rounded-control bg-panel px-3.5 py-1 text-on-panel">
+              <span className="mx-5 my-3 flex items-center justify-between gap-3 rounded-control bg-panel px-4 py-1 text-on-panel">
                 {t('cleared')}
                 <button
                   type="button"
                   onClick={() => model.onUndo()}
-                  className="inline-flex min-h-11 cursor-pointer items-center px-1.5 font-bold underline"
+                  className="inline-flex min-h-11 cursor-pointer items-center px-2 font-bold underline"
                 >
                   {t('undo')}
                 </button>
@@ -142,18 +142,18 @@ function Row({ item, now, primary, model }: RowProps) {
   const title = item.words?.replaceAll('{job}', () => item.jobTitle) ?? own;
   return (
     <li
-      className={`grid grid-cols-[auto_minmax(0,1fr)_auto] items-start gap-3.5 border-t border-border px-5 py-4 ${item.isNew ? 'bg-brand-subtle' : ''}`}
+      className={`grid grid-cols-[auto_minmax(0,1fr)_auto] items-start gap-4 border-t border-border px-5 py-4 ${item.isNew ? 'bg-brand-subtle' : ''}`}
     >
       <Tile tone={item.subject === 'proof_asked' ? 'warn' : 'brand'}>
         <Icon aria-hidden="true" className="size-4.5" />
       </Tile>
       <div className="min-w-0">
         <p className="font-bold">
-          {item.isNew && <span className="me-1.5 text-meta text-brand-text">{t('new')}</span>}
+          {item.isNew && <span className="me-2 text-meta text-brand-text">{t('new')}</span>}
           {title}
         </p>
         <div className="text-meta text-text-2">{detail}</div>
-        <div className="mt-2.5 flex flex-wrap items-center gap-2.5">
+        <div className="mt-3 flex flex-wrap items-center gap-3">
           {action && (
             <Link
               href={action.href as Route}
@@ -225,7 +225,7 @@ function words(
             <p className="whitespace-pre-line">{t('answer.asked', { text: item.question ?? t('answer.removed') })}</p>
             {item.answers.map((answer, i) => (
               // Answers are appended only, so their place is their key.
-              <p key={i} className="mt-1.5 text-body whitespace-pre-line text-text">
+              <p key={i} className="mt-2 text-body whitespace-pre-line text-text">
                 {answer ?? t('answer.removed')}
               </p>
             ))}

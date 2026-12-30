@@ -63,7 +63,7 @@ export function CompetencyEvidence({
       {!evidence || evidence.items.length === 0 ? (
         <p className="text-body text-text-2">{t('candidateProfile.noEvidence')}</p>
       ) : (
-        <ul className="flex max-w-[72ch] flex-col gap-1.5 text-body text-text">
+        <ul className="flex max-w-[72ch] flex-col gap-2 text-body text-text">
           {evidence.items.map((item) => (
             <li key={item.id} className="flex flex-wrap items-center gap-x-3 gap-y-1">
               {/* SAFETY: the highlighter marks only what the proven level rests on; a claim stays plain (AGENTS.md 1.6). */}
@@ -87,12 +87,9 @@ export function CompetencyEvidence({
       )}
       {evidence && <LimitLine card={evidence} />}
       {evidence && evidence.sources.length > 0 && (
-        <ul
-          aria-label={t('candidateProfile.sources')}
-          className="flex flex-wrap gap-x-4.5 gap-y-1.5 text-meta text-text-2"
-        >
+        <ul aria-label={t('candidateProfile.sources')} className="flex flex-wrap gap-x-5 gap-y-2 text-meta text-text-2">
           {evidence.sources.map((chip) => (
-            <li key={chip.key} className="inline-flex items-center gap-1.5">
+            <li key={chip.key} className="inline-flex items-center gap-2">
               {linkIcon}
               <span>
                 {chip.kind === 'check' ? (

@@ -44,7 +44,7 @@ export function ConsentSection({ model }: { model: ConsentModel }) {
       <p className="max-w-[62ch] text-lead leading-6">{c('intro')}</p>
       {!model.started && (
         <>
-          <div className="flex flex-col gap-1.5">
+          <div className="flex flex-col gap-2">
             <RadioGroup
               legend={c('transcriptionQuestion')}
               name="transcription"
@@ -61,7 +61,7 @@ export function ConsentSection({ model }: { model: ConsentModel }) {
               {c('transcriptionDetail')}
             </p>
           </div>
-          <div className="flex flex-col gap-1.5">
+          <div className="flex flex-col gap-2">
             <RadioGroup
               legend={c('challengesQuestion')}
               name="challenges"

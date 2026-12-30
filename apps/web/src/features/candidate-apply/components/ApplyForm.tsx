@@ -68,7 +68,7 @@ function Heading({ title, slug, lead }: { title: string; slug: string; lead?: st
   return (
     <PageHeader
       breadcrumb={
-        <nav aria-label={t('breadcrumb')} className="flex flex-wrap gap-1.5 text-meta text-brand-text">
+        <nav aria-label={t('breadcrumb')} className="flex flex-wrap gap-2 text-meta text-brand-text">
           <Link href="/jobs" className="underline underline-offset-3">
             {t('jobs')}
           </Link>
@@ -150,7 +150,7 @@ export function ApplyForm({ title, slug, competencies, email, model }: Props) {
             {t('about')}
           </h2>
           <div className="flex flex-wrap gap-4">
-            <div className="flex min-w-0 flex-[1_1_220px] flex-col gap-1.5">
+            <div className="flex min-w-0 flex-[1_1_220px] flex-col gap-2">
               <Label htmlFor={`${id}-name`}>{t('fullName')}</Label>
               <Input
                 id={`${id}-name`}
@@ -165,11 +165,11 @@ export function ApplyForm({ title, slug, competencies, email, model }: Props) {
               />
               {errors.fullName && <Message id={`${id}-name-error`}>{t(`errors.${errors.fullName}`)}</Message>}
             </div>
-            <div className="flex min-w-0 flex-[1_1_220px] flex-col gap-1.5">
+            <div className="flex min-w-0 flex-[1_1_220px] flex-col gap-2">
               <Label htmlFor={`${id}-email`}>{t('email')}</Label>
               <Input id={`${id}-email`} type="email" className="min-h-11" readOnly value={email} />
             </div>
-            <div className="flex min-w-0 flex-[1_1_220px] flex-col gap-1.5">
+            <div className="flex min-w-0 flex-[1_1_220px] flex-col gap-2">
               <Label htmlFor={`${id}-location`}>
                 {t('location')} <Optional />
               </Label>
@@ -216,7 +216,7 @@ export function ApplyForm({ title, slug, competencies, email, model }: Props) {
           </h2>
           <p className="text-text-2">{t('workIntro')}</p>
           {competencies.map((competency, index) => (
-            <div key={competency.name} className="flex min-w-0 flex-col gap-1.5">
+            <div key={competency.name} className="flex min-w-0 flex-col gap-2">
               <Label htmlFor={`${id}-link-${index}`}>
                 {competency.name} <Optional />
               </Label>
@@ -256,7 +256,7 @@ export function ApplyForm({ title, slug, competencies, email, model }: Props) {
             disabled={sending}
           />
         </Card>
-        <div className="flex flex-col gap-1.5">
+        <div className="flex flex-col gap-2">
           <p className="text-text-2">{t('aiDisclosure')}</p>
           <Checkbox
             className="min-h-11! items-start py-2"

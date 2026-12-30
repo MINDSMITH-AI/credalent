@@ -43,7 +43,7 @@ export function CloseJob({ view, reopen }: { view: CloseJobView; reopen: boolean
       onConfirm={view.onConfirm}
       onCancel={() => {}}
     >
-      <div className="flex flex-col gap-1.5">
+      <div className="flex flex-col gap-2">
         <Label htmlFor={reasonId}>{t('reason')}</Label>
         <Textarea
           id={reasonId}
@@ -62,7 +62,7 @@ export function CloseJob({ view, reopen }: { view: CloseJobView; reopen: boolean
         )}
       </div>
       {reopen && (
-        <div className="flex flex-col gap-1.5">
+        <div className="flex flex-col gap-2">
           <ApplicationDaysFields
             closeOn={view.closeOn}
             onChange={(_field, day) => view.onCloseOnChange(day)}

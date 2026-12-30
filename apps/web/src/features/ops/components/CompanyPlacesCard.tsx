@@ -40,7 +40,7 @@ export function CompanyPlacesCard(view: PlacesCardView) {
   // An Admin's request already waits: one at a time per company, so it is shown in place of the number to choose.
   if (!places.alone && places.waiting !== null)
     return (
-      <Card title={t('title')} level={2} contentClassName="flex flex-col gap-3.5">
+      <Card title={t('title')} level={2} contentClassName="flex flex-col gap-4">
         <p className="text-body text-text">{t.rich('used', { used: places.used, places: places.places, b: bold })}</p>
         <Note as="output" lead={t('waitingLead')}>
           {t('waitingFor', { count: places.waiting })}
@@ -50,7 +50,7 @@ export function CompanyPlacesCard(view: PlacesCardView) {
   const changed = members !== places.places;
   const refusal = error && error !== 'reason_required' ? error : null;
   return (
-    <Card title={t('title')} level={2} contentClassName="flex flex-col gap-3.5">
+    <Card title={t('title')} level={2} contentClassName="flex flex-col gap-4">
       <p className="text-body text-text">{t.rich('used', { used: places.used, places: places.places, b: bold })}</p>
       <div className="flex items-center justify-between gap-3 text-body text-text">
         <span id="places-can-have">{t('canHave')}</span>

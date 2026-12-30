@@ -203,7 +203,7 @@ export function RecordSection({
                   onConfirm={record.onConfirm}
                   onCancel={record.onCancel}
                 >
-                  <div className="mb-3 flex flex-col gap-1.5">
+                  <div className="mb-3 flex flex-col gap-2">
                     <Label htmlFor={`${fieldId}-starting`}>{t('preview.starting')}</Label>
                     <Textarea
                       ref={focusOnMount}
@@ -241,7 +241,7 @@ export function RecordSection({
                                   })
                                 : t('preview.hold')}
                           </span>
-                          <div className="mt-1 flex flex-col gap-1.5">
+                          <div className="mt-1 flex flex-col gap-2">
                             <Label htmlFor={reasonId}>{t('preview.reason', { name })}</Label>
                             <Textarea
                               // A confirm with this reason missing moves the focus here; the ref runs when it becomes this one's.

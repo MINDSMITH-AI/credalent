@@ -293,8 +293,9 @@ export async function onOperatorTeam(email: string, role: OperatorRole) {
 export const THEO = 'theo.platform@example.com';
 
 /**
- * Theo Platform, the second Owner, agrees to the oldest request waiting for a second person whose words match `what`
- * (AIV-P2-200), in a browser context of his own: the home's "Agree", then the preview's.
+ * Theo Platform, the second Owner, agrees to the newest request waiting for a second person whose words match `what`
+ * (AIV-P2-200), in a browser context of his own: the home's "Agree", then the preview's. The list is oldest first, and
+ * an attempt that ran out of time leaves its own request there, which a retry must not agree to in place of its own.
  */
 export async function secondPersonAgrees(browser: Browser, baseURL: string, what: RegExp | string) {
   const context = await browser.newContext({ baseURL });
@@ -305,7 +306,7 @@ export async function secondPersonAgrees(browser: Browser, baseURL: string, what
     const escaped = typeof what === 'string' ? what.replaceAll(/[.*+?^${}()|[\]\\]/g, '\\$&') : what.source;
     await page
       .getByRole('button', { name: new RegExp(`^Agree: .*${escaped}`) })
-      .first()
+      .last()
       .click();
     const preview = page.getByRole('dialog', { name: /^Agree: / });
     await preview.getByRole('button', { name: 'Agree', exact: true }).click();

@@ -370,7 +370,7 @@ export function PlanForm(view: PlanFormView) {
                 {(d) => <Input id={id('reason')} required maxLength={500} {...bind('reason')} {...aria('reason', d)} />}
               </FieldRow>
             )}
-            <div className="flex flex-wrap items-center gap-x-6 gap-y-2.5 border-y border-border py-3.5">
+            <div className="flex flex-wrap items-center gap-x-6 gap-y-3 border-y border-border py-4">
               <div className="flex min-w-0 flex-[1_1_320px] flex-col">
                 <span className="text-body font-bold text-text">{t('new.ranking.title')}</span>
                 <span className="text-meta text-text-2">{t('new.ranking.body')}</span>

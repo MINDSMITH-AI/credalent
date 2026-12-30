@@ -103,7 +103,7 @@ export function WhatIf(props: WhatIfProps) {
           </div>
         </Card>
         <div className="flex min-w-0 flex-col gap-5">
-          <div className="grid gap-3.5 md:grid-cols-3">
+          <div className="grid gap-4 md:grid-cols-3">
             {result(t('whatIf.sales', { month: next }), projection.salesMinor, view.salesMinor)}
             {result(
               t('whatIf.profitIn', { month: next }),

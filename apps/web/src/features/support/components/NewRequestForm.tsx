@@ -149,7 +149,7 @@ export function NewRequestForm({ view, problems, follow }: Props) {
         </form>
         <div className="flex flex-col gap-5">
           <Card title={t('added.title')} level={2}>
-            <dl className="flex flex-col gap-2.5 text-label">
+            <dl className="flex flex-col gap-3 text-label">
               <Fact label={t('added.page')}>{context?.page ?? t('added.none')}</Fact>
               {context?.jobId && <Fact label={t('added.job')}>{t('added.jobOfPage')}</Fact>}
               <Fact label={t('added.browser')}>{context?.browser ?? t('added.none')}</Fact>

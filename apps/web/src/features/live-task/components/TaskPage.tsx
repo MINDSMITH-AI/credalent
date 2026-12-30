@@ -54,7 +54,7 @@ export function TaskPage({ model, heading: Heading = 'h1' }: { model: TaskPageMo
   const code = model.format === 'code';
   return (
     <>
-      <div className="flex flex-col gap-2.5">
+      <div className="flex flex-col gap-3">
         <Heading className={Heading === 'h1' ? portalTitle : portalTitleInApp}>{page.title}</Heading>
         <p className={lead}>{t('lead', { jobTitle: page.jobTitle })}</p>
       </div>
@@ -78,7 +78,7 @@ export function TaskPage({ model, heading: Heading = 'h1' }: { model: TaskPageMo
         </div>
       </Card>
       {page.options && (
-        <div className="flex flex-col gap-1.5">
+        <div className="flex flex-col gap-2">
           <RadioGroup
             legend={t('options')}
             name="warm-up-answer"
@@ -97,7 +97,7 @@ export function TaskPage({ model, heading: Heading = 'h1' }: { model: TaskPageMo
             value={model.format}
             onValueChange={(value) => model.onFormat(value as AnswerFormat)}
           />
-          <div className="flex flex-col gap-1.5">
+          <div className="flex flex-col gap-2">
             <Label htmlFor={answerId}>{t('answer')}</Label>
             <Textarea
               id={answerId}
@@ -117,7 +117,7 @@ export function TaskPage({ model, heading: Heading = 'h1' }: { model: TaskPageMo
             </p>
           </div>
           {page.aiPolicy === 'allowed_with_disclosure' && (
-            <div className="flex flex-col gap-1.5">
+            <div className="flex flex-col gap-2">
               <Label htmlFor={disclosureId}>{t('disclosure')}</Label>
               <Input
                 id={disclosureId}
@@ -182,7 +182,7 @@ function Assistant({ model }: { model: TaskPageModel }) {
           ))}
         </ol>
       )}
-      <div className="flex flex-col gap-1.5">
+      <div className="flex flex-col gap-2">
         <Label htmlFor={promptId}>{t('prompt')}</Label>
         <Textarea
           id={promptId}

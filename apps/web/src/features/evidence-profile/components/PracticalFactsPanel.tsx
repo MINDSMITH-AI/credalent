@@ -131,7 +131,7 @@ function FactsDialog({ view, label }: { view: FactsView; label: string }) {
           void view.onSubmit();
         }}
       >
-        <fieldset className="flex flex-col gap-1.5">
+        <fieldset className="flex flex-col gap-2">
           <legend className="text-label text-text">{t('fields.salary')}</legend>
           <div className="flex flex-wrap gap-2">
             <span className="flex min-w-28 flex-1 flex-col gap-1">

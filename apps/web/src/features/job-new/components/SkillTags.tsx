@@ -53,18 +53,18 @@ export function SkillTags({ competency, tags, options, onAdd, onRemove, onPick }
     <div
       className={
         empty
-          ? 'flex flex-col items-start gap-1.5 rounded-control border border-warn-border bg-warn-bg p-3'
-          : 'flex flex-col items-start gap-1.5'
+          ? 'flex flex-col items-start gap-2 rounded-control border border-warn-border bg-warn-bg p-3'
+          : 'flex flex-col items-start gap-2'
       }
     >
       {empty && (
-        <p className="flex items-center gap-1.5 text-meta font-bold text-warn-text">
+        <p className="flex items-center gap-2 text-meta font-bold text-warn-text">
           <TriangleAlert aria-hidden="true" className="size-3.5 shrink-0" />
           {t(offered.length > 0 ? 'noneSuggested' : 'none')}
         </p>
       )}
       {kept.length > 0 && (
-        <ul aria-label={t('listLabel', { competency })} className="flex flex-wrap gap-1.5">
+        <ul aria-label={t('listLabel', { competency })} className="flex flex-wrap gap-2">
           {kept.map((tag) => (
             <li key={tag.name}>
               <Chip className="max-w-full">
@@ -74,7 +74,7 @@ export function SkillTags({ competency, tags, options, onAdd, onRemove, onPick }
                   variant="ghost"
                   label={t('remove', { name: tag.name })}
                   icon={<X aria-hidden="true" className="size-3.5" />}
-                  className="-my-1.5 -me-2"
+                  className="-my-2 -me-2"
                   onClick={() => onRemove(tag.name)}
                 />
               </Chip>
@@ -95,8 +95,8 @@ export function SkillTags({ competency, tags, options, onAdd, onRemove, onPick }
         </Button>
       )}
       {offered.length > 0 && (empty || unfolded) && (
-        <div id={picks} className="flex flex-wrap items-center gap-1.5">
-          <ul aria-label={t('suggestedLabel', { competency })} className="flex flex-wrap gap-1.5">
+        <div id={picks} className="flex flex-wrap items-center gap-2">
+          <ul aria-label={t('suggestedLabel', { competency })} className="flex flex-wrap gap-2">
             {offered.map((tag) => (
               <li key={tag.name}>
                 <Button

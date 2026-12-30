@@ -316,7 +316,7 @@ function Card({ view }: { view: RequestPreviewView }) {
         />
       )}
       {/* AIV-P1-517: the person's reason is the audit note of each request; Send waits for it. */}
-      <div className="mt-3 flex flex-col gap-1.5">
+      <div className="mt-3 flex flex-col gap-2">
         <Label htmlFor={reasonId}>{t('reason')}</Label>
         <Textarea
           id={reasonId}
@@ -371,7 +371,7 @@ function Message({ person, label, view }: { person: PreviewPerson; label: string
     person.templateAsk !== null &&
     (person.source === 'template' || sendsTemplateUnedited(person.message, person.templateAsk));
   return (
-    <li className="flex flex-col gap-1.5">
+    <li className="flex flex-col gap-2">
       <Label htmlFor={id}>{label}</Label>
       {noted && (
         <span id={noteId} className="text-meta text-text-2">
@@ -402,7 +402,7 @@ function Items({ person, view }: { person: PreviewPerson; view: RequestPreviewVi
   const { claims, asks, links, listedProfile, confirmLogin } = person;
   const { form } = view;
   return (
-    <section aria-labelledby={id} className="mt-3 flex flex-col gap-1.5">
+    <section aria-labelledby={id} className="mt-3 flex flex-col gap-2">
       <h3 id={id} className="text-meta font-bold text-text">
         {t('items.title')}
       </h3>

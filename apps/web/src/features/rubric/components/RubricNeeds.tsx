@@ -152,18 +152,18 @@ function CompetencyNeed({
       }
     >
       <div className="grid gap-4 md:grid-cols-3">
-        <div className="flex flex-col gap-1.5">
+        <div className="flex flex-col gap-2">
           <h3 className="text-eyebrow text-text-3 uppercase">{t('target')}</h3>
           <LevelMeter level={c.levelNeeded} label={tp('level', { level: c.levelNeeded })} />
           {isLevel(c.levelNeeded) && (
             <span className="text-meta text-text-2">{t(`levelMeaning.${c.levelNeeded}`)}</span>
           )}
         </div>
-        <div className="flex flex-col gap-1.5">
+        <div className="flex flex-col gap-2">
           <h3 className="text-eyebrow text-text-3 uppercase">{t('counts')}</h3>
           <span className="text-meta text-text-2">{c.evidenceExpected}</span>
         </div>
-        <div className="flex flex-col gap-1.5">
+        <div className="flex flex-col gap-2">
           <h3 className="text-eyebrow text-text-3 uppercase">{t('notCounted')}</h3>
           <span className="text-meta text-text-2">{t('notCountedList')}</span>
         </div>
@@ -189,7 +189,7 @@ function GuideDisclosure({ guide }: { guide: CompetencyGuide }) {
         {PROFICIENCY_LEVELS.map(
           (level) =>
             levels?.[level] && (
-              <div key={level} className="flex flex-col gap-0.5">
+              <div key={level} className="flex flex-col gap-1">
                 <dt className="text-meta font-bold">{tp('level', { level })}</dt>
                 <dd className="text-meta text-text-2">{levels[level]}</dd>
               </div>
@@ -198,7 +198,7 @@ function GuideDisclosure({ guide }: { guide: CompetencyGuide }) {
         {(['indicators', 'negativeIndicators'] as const).map(
           (field) =>
             guide[field].length > 0 && (
-              <div key={field} className="flex flex-col gap-0.5">
+              <div key={field} className="flex flex-col gap-1">
                 <dt className="text-meta font-bold">{t(field)}</dt>
                 <dd className="text-meta text-text-2">
                   <ul className="list-disc ps-5">
@@ -210,7 +210,7 @@ function GuideDisclosure({ guide }: { guide: CompetencyGuide }) {
               </div>
             ),
         )}
-        <div className="flex flex-col gap-0.5">
+        <div className="flex flex-col gap-1">
           <dt className="text-meta font-bold">{t('codeAnchors')}</dt>
           {anchors ? (
             ANCHOR_LEVELS.map((level) => (

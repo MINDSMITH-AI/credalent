@@ -148,11 +148,11 @@ function ShareLinkFields({ view, link }: { view: RequestPreviewView; link: NonNu
   }, [link.how]);
   return (
     <div className="mt-3 flex flex-col gap-3">
-      <div className="flex flex-col gap-1.5">
+      <div className="flex flex-col gap-2">
         <Label htmlFor={linkId}>{t('link.linkLabel')}</Label>
         <Input id={linkId} readOnly value={link.url} />
       </div>
-      <div className="flex flex-col gap-1.5">
+      <div className="flex flex-col gap-2">
         <Label htmlFor={textId}>{t('share.textLabel')}</Label>
         <Textarea id={textId} readOnly rows={3} value={link.text} />
         <span className="text-meta text-text-2">{t('share.noName')}</span>

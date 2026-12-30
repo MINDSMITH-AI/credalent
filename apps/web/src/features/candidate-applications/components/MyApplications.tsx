@@ -96,7 +96,7 @@ export function MyApplications({ firstName, applications, withdraw, alreadyPlus 
             {applications.map((a) => (
               <li
                 key={a.id}
-                className="flex flex-wrap items-center gap-x-6 gap-y-2.5 border-t border-border py-4 last:pb-0"
+                className="flex flex-wrap items-center gap-x-6 gap-y-3 border-t border-border py-4 last:pb-0"
               >
                 <div className="min-w-0 flex-1 basis-64">
                   <h3 className="font-bold">{a.title}</h3>

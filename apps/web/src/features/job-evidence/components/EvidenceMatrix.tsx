@@ -213,7 +213,7 @@ function NextStep({
       as="section"
       aria-labelledby="evidence-next-step"
       className="max-w-[60ch]"
-      contentClassName="flex flex-col gap-2.5"
+      contentClassName="flex flex-col gap-3"
     >
       <h2 id="evidence-next-step" className="font-display text-card text-text">
         {ready.unbacked > 0 ? t('next.unbacked', { count: ready.unbacked }) : t('next.title')}
