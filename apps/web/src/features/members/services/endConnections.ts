@@ -20,6 +20,8 @@ export async function endConnections(
 ): Promise<void> {
   const grants = await getOAuth().revokeGrantsOf(userId, ctx);
   await getTeams().endTeamsConnection(ctx, userId, why);
+  // shortcut: the Outlook subscriptions it returns are not removed here, after commit, so Microsoft announces to a
+  // link that no longer exists until they lapse (6 days at most); queue their removal if that noise matters.
   await getOutlook().endOutlookConnection(ctx, userId, why);
   for (const grantId of grants)
     await getAudit().record(

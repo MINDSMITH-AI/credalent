@@ -18,6 +18,8 @@ import {
   fitFileName,
   OUTLOOK_FOLDER_ID,
   OutlookMailError,
+  renewalDue,
+  SUBSCRIPTION_MS,
   type OutlookLink,
   type OutlookProblem,
 } from '../domain/outlook.ts';
@@ -30,6 +32,8 @@ export type OutlookLinkStore = {
   insert(link: OutlookLink): Promise<void>;
   /** Writes `change` only while the cursor is still `from` and the member the same; false otherwise. */
   advance(link: OutlookLink, change: Partial<OutlookLink>): Promise<boolean>;
+  /** Saved only while the link holds the subscription it was read with, whatever the cursor has done since. */
+  saveSubscription(link: OutlookLink, made: { subscriptionId: string; subscriptionExpiresAt: Date }): Promise<boolean>;
   remove(workspaceId: string, jobId: string): Promise<void>;
   /** What the job's Outlook arrivals since `since` came to. */
   arrived(workspaceId: string, jobId: string, since: Date): Promise<{ added: number; listed: number }>;
@@ -49,6 +53,13 @@ export type OutlookMail = {
     cursor: string | null,
   ): Promise<{ withAttachments: string[]; cursor: string; more: boolean }>;
   attachments(token: string, folderId: string, messageId: string): Promise<OutlookAttachment[]>;
+  subscribe(
+    token: string,
+    folderId: string,
+    notice: { url: string; clientState: string; expiresAt: Date },
+  ): Promise<{ id: string; expiresAt: Date }>;
+  renew(token: string, subscriptionId: string, expiresAt: Date): Promise<Date>;
+  unsubscribe(token: string, subscriptionId: string): Promise<void>;
   /** At most `maxBytes + 1` bytes, so a file over the limit is seen as one. */
   content(token: string, folderId: string, messageId: string, attachmentId: string, maxBytes: number): Promise<Buffer>;
 };
@@ -71,6 +82,9 @@ export type JobOutlook = {
   };
 };
 
+/** Work done once the transaction that asked for it committed: Microsoft is never asked inside one. */
+export type AfterCommit = () => Promise<void>;
+
 type FolderPorts = {
   linksFor(tx: Tx): OutlookLinkStore;
   authorize(ctx: WorkspaceContext, action: Action, resource?: typeof JOBS_IN_REACH): Promise<void>;
@@ -81,7 +95,9 @@ type FolderPorts = {
   access(inTx: InTx, workspaceId: string, userId: string): Promise<OutlookAccess>;
   mail: OutlookMail;
   setChannel: ChannelUseCases['setChannel'];
-  publishSync(tx: Tx, workspaceId: string, jobId: string, at: Date, notBefore?: Date): Promise<void>;
+  /** Removes the caller's own subscriptions with their own token, after commit. */
+  unsubscribe(ctx: WorkspaceContext, subscriptionIds: string[]): Promise<AfterCommit>;
+  publishSync(tx: Tx, workspaceId: string, jobId: string, at: Date): Promise<void>;
   now(): Date;
 };
 
@@ -186,6 +202,8 @@ export function outlookFolderUseCases(ports: FolderPorts) {
           importedAt: null,
           lastCheckedAt: null,
           problem: null,
+          subscriptionId: null,
+          subscriptionExpiresAt: null,
         });
         await ports.publishSync(ctx.tx, ctx.workspaceId, input.jobId, now());
         // Last: it refuses a closed job (rolling the link back) and writes the audit entry.
@@ -200,11 +218,19 @@ export function outlookFolderUseCases(ports: FolderPorts) {
       });
     },
 
-    /** "Stop importing": the link goes and the channel is off. A colleague may too; their token is not used. */
-    async unlinkOutlookFolder(ctx: WorkspaceContext, jobId: string): Promise<void> {
+    /**
+     * "Stop importing": the link goes and the channel is off. Run what it returns after commit: it removes the owner's
+     * subscription. A colleague may stop it too; the owner's token is not used, and the subscription lapses.
+     */
+    async unlinkOutlookFolder(ctx: WorkspaceContext, jobId: string): Promise<AfterCommit> {
       await ports.onJob(ctx, jobId);
-      await linksFor(ctx.tx).remove(ctx.workspaceId, jobId);
+      const store = linksFor(ctx.tx);
+      const link = await store.find(ctx.workspaceId, jobId);
+      const own = link?.userId === ctx.userId && link.subscriptionId ? [link.subscriptionId] : [];
+      const cleanup = await ports.unsubscribe(ctx, own);
+      await store.remove(ctx.workspaceId, jobId);
       await ports.setChannel(ctx, { jobId, channel: 'outlook', enabled: false });
+      return cleanup;
     },
   };
 }
@@ -219,7 +245,12 @@ export type OutlookSyncPorts = {
   intake: Pick<ChannelUseCases, 'jobChannels' | 'receiveChannelArrival'>;
   access(inTx: InTx, workspaceId: string, userId: string): Promise<OutlookAccess>;
   mail: OutlookMail;
-  publishSync(tx: Tx, workspaceId: string, jobId: string, at: Date, notBefore?: Date): Promise<void>;
+  publishSync(tx: Tx, workspaceId: string, jobId: string, at: Date, retry?: boolean): Promise<void>;
+  /** Where Graph posts what changed; undefined where Microsoft cannot reach the app, and the sweep alone reads. */
+  webhook?: {
+    url(workspaceId: string, jobId: string): string;
+    clientState(workspaceId: string, jobId: string): string;
+  };
   /** The worker's slots, taken only while a file is stored: a slow mailbox must not hold one (AIV-P1-552). */
   slots: ReturnType<typeof limiter>;
   maxBytes: number;
@@ -245,7 +276,7 @@ export async function syncOutlookFolder(
 ): Promise<void> {
   const { linksFor, mail, intake, now } = ports;
 
-  /** The link, only while every right to read it still holds. */
+  /** The link, while it may be read; `ownerOut` when only its owner no longer may, which the job says. */
   const readable = async (tx: Tx) => {
     const link = await linksFor(tx).find(workspaceId, jobId);
     const ctx = link && (await ports.context(tx, workspaceId));
@@ -253,22 +284,26 @@ export async function syncOutlookFolder(
     const job = await ports.jobResource(ctx, jobId);
     // SAFETY: mutation check: dropped `mayFile` -> outlook-import.test.ts "no longer works on the job" failed; dropped
     // the channel switch -> "turned off" failed
-    if (!job || !(await ports.mayFile(tx, workspaceId, link.userId, job))) return null;
+    if (!job) return null;
+    const ownerOut = !(await ports.mayFile(tx, workspaceId, link.userId, job));
     if (!(await intake.jobChannels(ctx, jobId)).on.includes('outlook')) return null;
-    return { link, ctx };
+    return { link, ctx, ownerOut };
   };
 
   const found = await steps.read(readable);
   if (!found) return;
-  const { link } = found;
+  const { link, ownerOut } = found;
 
   /** Records how this run ended; `retryAt` queues it again. */
   const stop = (problem: OutlookProblem, retryAt?: Date) =>
     steps.write(async (tx) => {
       if (!(await linksFor(tx).advance(link, { problem }))) return;
-      if (retryAt) await ports.publishSync(tx, workspaceId, jobId, now(), retryAt);
+      if (retryAt) await ports.publishSync(tx, workspaceId, jobId, retryAt, true);
     });
   const later = (seconds: number) => new Date(now().getTime() + seconds * 1000);
+
+  // SAFETY: mutation check: dropped this -> outlook-import.test.ts "and the job says so" failed
+  if (ownerOut) return stop('owner_unavailable');
 
   const granted = await ports.access((work) => steps.read(work), workspaceId, link.userId);
   if (granted === 'none') return;
@@ -276,13 +311,67 @@ export async function syncOutlookFolder(
   if (granted === 'failed') return stop('unreachable', later(300));
   const { token } = granted;
 
+  /**
+   * Makes or renews the folder's subscription. False when mail is no longer announced: it lapsed and Microsoft would not
+   * make another. The folder is still read (the sweep), and the job says so rather than look as if all is well.
+   */
+  async function subscribed(): Promise<boolean> {
+    const { webhook } = ports;
+    if (!webhook || !renewalDue(link.subscriptionExpiresAt, now())) return true;
+    const expiresAt = new Date(now().getTime() + SUBSCRIPTION_MS);
+    const create = () =>
+      mail.subscribe(token, link.folderId, {
+        url: webhook.url(workspaceId, jobId),
+        clientState: webhook.clientState(workspaceId, jobId),
+        expiresAt,
+      });
+    try {
+      let id = link.subscriptionId;
+      let until: Date | null = null;
+      if (id) {
+        try {
+          until = await mail.renew(token, id, expiresAt);
+        } catch (error) {
+          if (!(error instanceof OutlookMailError && error.kind === 'gone')) throw error;
+        }
+      }
+      let created = false;
+      if (!id || !until) {
+        // shortcut: if Microsoft refuses a second subscription for a folder linked to two jobs (409), that job is read
+        // by the sweep alone, every 15 minutes, and says nothing; subscribe once per folder if that delay matters.
+        ({ id, expiresAt: until } = await create());
+        created = true;
+      }
+      const kept = await steps.read((tx) =>
+        linksFor(tx).saveSubscription(link, { subscriptionId: id, subscriptionExpiresAt: until }),
+      );
+      // The link ended, or another run subscribed first: only what this run made is taken back.
+      // SAFETY: mutation check: dropped this unsubscribe -> outlook-import.test.ts "only the one the link holds" failed
+      if (!kept && created) await mail.unsubscribe(token, id);
+      return true;
+    } catch (error) {
+      if (!(error instanceof OutlookMailError)) throw error;
+      // Busy or down says nothing about the subscription, and neither does a 409 (another job holds the folder's one),
+      // which reconnecting cannot fix: the next run asks again.
+      if (error.kind === 'busy' || error.kind === 'conflict') return true;
+      return !link.subscriptionExpiresAt || link.subscriptionExpiresAt > now();
+    }
+  }
+
+  const announced = await subscribed();
+
   /** One arrival in a transaction of its own, only while the link is still this one. It writes to Blob inside it. */
   const file = (arrival: { externalId: string; fileName: string; data: Buffer }) =>
     ports.slots(() =>
       steps.read(async (tx) => {
         const current = await readable(tx);
         // SAFETY: mutation check: dropped this comparison -> outlook-import.test.ts "stopped while it is read" failed
-        if (!current || current.link.folderId !== link.folderId || current.link.userId !== link.userId)
+        if (
+          !current ||
+          current.ownerOut ||
+          current.link.folderId !== link.folderId ||
+          current.link.userId !== link.userId
+        )
           throw new Superseded();
         await intake
           .receiveChannelArrival(current.ctx, {
@@ -330,7 +419,8 @@ export async function syncOutlookFolder(
         processedEmails: link.importedAt ? link.processedEmails : link.processedEmails + page.withAttachments.length,
         importedAt: link.importedAt ?? (page.more ? null : now()),
         lastCheckedAt: page.more ? link.lastCheckedAt : now(),
-        problem: null,
+        // SAFETY: mutation check: wrote null -> outlook-import.test.ts "cannot be remade" failed
+        problem: announced ? null : 'reconnect',
       });
       if (moved && page.more) await ports.publishSync(tx, workspaceId, jobId, now());
     });
@@ -346,7 +436,7 @@ export async function syncOutlookFolder(
       // Delayed: a later page that is always stale would otherwise start again with no pause.
       return steps.write(async (tx) => {
         if (await linksFor(tx).advance(link, { cursor: null }))
-          await ports.publishSync(tx, workspaceId, jobId, now(), later(300));
+          await ports.publishSync(tx, workspaceId, jobId, later(300), true);
       });
     }
     return stop('unreachable', later(error.retryAfterSeconds));

@@ -47,12 +47,20 @@ export type OutlookConnectionPorts = {
     note?: string,
   ): Promise<void>;
   /**
-   * Deletes the member's folder links and turns their jobs' Outlook switch off (AIV-P2-174). Returns the audit of the
-   * switches, written once nothing else is left to change (AGENTS.md 3.6).
+   * Deletes the member's folder links and turns their jobs' Outlook switch off (AIV-P2-174). Returns their
+   * subscriptions (AIV-P2-175), and the audit of the switches, written once nothing else is left to change
+   * (AGENTS.md 3.6).
    */
-  stopLinks(ctx: WorkspaceContext, userId: string): Promise<() => Promise<void>>;
-  /** Reads the member's linked folders again after a new consent. */
-  resumeLinks(ctx: WorkspaceContext): Promise<void>;
+  stopLinks(
+    ctx: WorkspaceContext,
+    userId: string,
+  ): Promise<{ subscriptionIds: string[]; audited: () => Promise<void> }>;
+  unsubscribe(accessToken: string, subscriptionId: string): Promise<void>;
+  /**
+   * Reads the member's linked folders again after a new consent, each with a new subscription: a renewal would keep the
+   * old `clientState`, which a replaced key no longer accepts. Returns the old subscription ids.
+   */
+  resumeLinks(ctx: WorkspaceContext): Promise<string[]>;
   now(): Date;
 };
 
@@ -66,11 +74,24 @@ export function outlookConnectionUseCases(ports: OutlookConnectionPorts) {
   // The same people by a read action, so they see and can end their connection while the workspace takes no new work.
   const own = (ctx: WorkspaceContext) => ports.authorize(ctx, 'file.download', JOBS_IN_REACH);
 
+  /** What removes `ids` with the connection's own token, to run after commit. Best effort: they lapse anyway. */
+  function cleanup(sealed: string | null | undefined, ids: string[]) {
+    const token = sealed && microsoft?.vault.open(sealed);
+    return async () => {
+      if (!microsoft || !token || ids.length === 0) return;
+      const access = await microsoft.auth.refresh(token);
+      if (typeof access === 'string') return;
+      for (const id of ids) await ports.unsubscribe(access.accessToken, id).catch(() => undefined);
+    };
+  }
+
   async function remove(ctx: WorkspaceContext, userId: string, note?: string) {
-    const auditSwitches = await ports.stopLinks(ctx, userId);
+    const found = await connectionsFor(ctx.tx).find(ctx.workspaceId, userId);
+    const links = await ports.stopLinks(ctx, userId);
     const removed = await connectionsFor(ctx.tx).remove(ctx.workspaceId, userId);
-    await auditSwitches();
+    await links.audited();
     if (removed) await audit(ctx, 'intake.outlook_disconnected', userId, note);
+    return cleanup(found?.sealedRefreshToken, links.subscriptionIds);
   }
 
   return {
@@ -124,7 +145,7 @@ export function outlookConnectionUseCases(ports: OutlookConnectionPorts) {
         return needsAdmin(answer.error ?? '', answer.description) ? 'admin_consent' : 'failed';
       const grant = await auth.exchange({ code: answer.code, verifier: answer.verifier });
       if (typeof grant === 'string') return grant;
-      await inWorkspace(async (ctx) => {
+      const replaced = await inWorkspace(async (ctx) => {
         await connecting(ctx);
         await connectionsFor(ctx.tx).save({
           workspaceId: ctx.workspaceId,
@@ -132,9 +153,13 @@ export function outlookConnectionUseCases(ports: OutlookConnectionPorts) {
           sealedRefreshToken: vault.seal(grant.refreshToken),
           connectedAt: now(),
         });
-        await ports.resumeLinks(ctx);
+        const ids = await ports.resumeLinks(ctx);
         await audit(ctx, 'intake.outlook_connected', ctx.userId);
+        return ids;
       });
+      // Best effort, after commit: one left behind lapses. Until then the webhook refuses it after a key change; on an
+      // ordinary reconnect its notices are still accepted and only queue a read, deduplicated.
+      for (const id of replaced) await ports.unsubscribe(grant.accessToken, id).catch(() => undefined);
       return 'connected';
     },
 
@@ -161,10 +186,19 @@ export function outlookConnectionUseCases(ports: OutlookConnectionPorts) {
       return { token: access.accessToken };
     },
 
-    /** "Disconnect": the member's own stored tokens go. Applications already filed stay. */
+    /** The caller's own subscriptions, to remove after commit. */
+    async unsubscribeOwn(ctx: WorkspaceContext, ids: string[]) {
+      const found = await connectionsFor(ctx.tx).find(ctx.workspaceId, ctx.userId);
+      return cleanup(found?.sealedRefreshToken, ids);
+    },
+
+    /**
+     * "Disconnect": the member's own stored tokens go. Applications already filed stay. Run what it returns after commit:
+     * it removes their subscriptions.
+     */
     async disconnectOutlook(ctx: WorkspaceContext) {
       await own(ctx);
-      await remove(ctx, ctx.userId);
+      return remove(ctx, ctx.userId);
     },
 
     /** The member leaves the workspace, or no longer adds CVs: in the caller's transaction, which authorised it. */
