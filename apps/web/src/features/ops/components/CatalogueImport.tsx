@@ -37,7 +37,13 @@ function Refusal({ refusal }: { refusal: ImportRefusal }) {
             {refusal.code === 'invalid' ? (
               t('importExport.errors.badField', { field: refusal.detail ?? 'none' })
             ) : (
-              <RefusalText error={{ ok: false, error: refusal.code === 'stale' ? 'failed' : refusal.code }} />
+              <RefusalText
+                error={{
+                  ok: false,
+                  error: refusal.code === 'stale' ? 'failed' : refusal.code,
+                  ...(refusal.blockedBy && { blockedBy: refusal.blockedBy }),
+                }}
+              />
             )}
           </>
         ) : refusal.error === 'invalid' ? (

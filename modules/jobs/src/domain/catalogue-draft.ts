@@ -495,12 +495,22 @@ export function assertStands(
   } else if (entry.entry === 'competency') {
     const pack = draft.packs.find((p) => p.key === entry.packKey);
     if (pack && isArchived(pack)) throw new CatalogueError('restore_kit', { blockedBy: pack.label.en });
+    const own = pack?.competencies.find((c) => c.position === entry.position);
+    // Skill links name a kit competency by its kit and name, and no index backs it: an archived twin stays archived.
+    if (
+      own &&
+      pack?.competencies.some(
+        (c) => !isArchived(c) && c.position !== own.position && nameKey(c.name) === nameKey(own.name),
+      )
+    )
+      throw new CatalogueError('name_taken');
     const others = pack?.competencies.filter((c) => isOffered(c) && c.position !== entry.position) ?? [];
-    const core = pack?.competencies.find((c) => c.position === entry.position)?.core ?? [];
+    const core = own?.core ?? [];
     if (core.some((t) => others.filter((c) => c.core.includes(t)).length >= CORE_LIMIT))
       throw new CatalogueError('core_limit');
   } else if (entry.entry === 'skill' && to === 'published') {
     const skill = draft.skills.find((k) => k.key === entry.skill);
+    // shortcut: its name only, not its own aliases; `resolveSkill` answers `ambiguous` and never guesses.
     const other = skill && findSkillDuplicate(draft.skills.filter(isOffered), skill.name, skill.key);
     if (other) throw new CatalogueError('live_duplicate', { blockedBy: other.name });
   }

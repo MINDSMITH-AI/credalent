@@ -449,6 +449,8 @@ const importStates = async (states: {
   competencies?: Record<string, EntryState>;
   jobTypes?: Record<string, EntryState>;
   kit?: Record<string, EntryState>;
+  /** A job type's changed content, saved by the import before its state moves. */
+  evidence?: Record<string, string>;
 }) => {
   const catalogue = await createCatalogueReads(app).getPublishedCatalogue();
   const file = catalogueFile(catalogue, 'all') as unknown as Record<string, { key: string; state: EntryState }[]> & {
@@ -463,7 +465,10 @@ const importStates = async (states: {
       ...file,
       families: set(file['families'] ?? [], states.families),
       competencies: set(file['competencies'] ?? [], states.competencies),
-      jobTypes: set(file['jobTypes'] ?? [], states.jobTypes),
+      jobTypes: set(file['jobTypes'] ?? [], states.jobTypes).map((t) => ({
+        ...t,
+        ...(states.evidence?.[t.key] && { evidence: states.evidence[t.key] }),
+      })),
       packs: file.packs.map((p) => ({
         ...p,
         competencies: p.competencies.map((c) => ({ ...c, state: states.kit?.[c.name] ?? c.state })),
@@ -541,12 +546,28 @@ describe('Feature: Publishing restored entries', () => {
   // SAFETY: mutation check: restored the import's old order of state moves -> this test and the next failed
   it('Scenario: An import publishes a restored family and competency before the job type that needs them', async () => {
     await restoreDraft([family, competency, jobType]);
+    // A refused import names what is in the way.
+    await expect(importStates({ jobTypes: { scout_engineer: 'published' } })).rejects.toMatchObject({
+      code: 'restore_family',
+      blockedBy: 'Scouting',
+    });
     await importStates({
       families: { scout_family: 'published' },
       competencies: { scout_skill: 'published' },
       jobTypes: { scout_engineer: 'published' },
+      evidence: { scout_engineer: 'Field notes and maps' },
     });
     expect(await scoutStates()).toEqual(['published', 'published', 'published']);
+    const saved = (await published()).jobTypes.find((t) => t.key === 'scout_engineer');
+    expect(saved?.evidence.en).toBe('Field notes and maps');
+  });
+
+  it('Scenario: An import archives a competency with the job type that uses it, never one a live job type needs', async () => {
+    await expect(importStates({ competencies: { scout_skill: 'archived' } })).rejects.toMatchObject({
+      code: 'competency_in_use',
+    });
+    await importStates({ competencies: { scout_skill: 'archived' }, jobTypes: { scout_engineer: 'archived' } });
+    expect(await scoutStates()).toEqual(['published', 'archived', 'archived']);
   });
 
   it('Scenario: An import archives a kit competency before it publishes another, so the end state is checked', async () => {

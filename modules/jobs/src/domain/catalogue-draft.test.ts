@@ -593,6 +593,7 @@ describe('Feature: Restore archived master data', () => {
           state,
           competencies: Array.from({ length: others + 1 }, (_, position) => ({
             ...first,
+            name: `Skill ${position}`,
             position,
             state: position === 0 ? ('archived' as const) : ('published' as const),
             core: ['software_engineering'],
@@ -605,6 +606,28 @@ describe('Feature: Restore archived master data', () => {
     expect(check(3)).toBe('saved');
     expect(check(4)).toEqual({ code: 'core_limit' });
     expect(check(0, 'archived')).toEqual({ code: 'restore_kit' });
+  });
+
+  // SAFETY: mutation check: removed the name check from the competency branch of assertStands -> this test failed
+  it('refuses a kit competency whose name another one of the kit that is not archived already has', () => {
+    const first = pack.competencies[0] as (typeof pack.competencies)[number];
+    const twins = (other: 'published' | 'draft' | 'archived') => ({
+      ...v1,
+      packs: [
+        {
+          ...pack,
+          competencies: [
+            { ...first, position: 0, state: 'archived' as const },
+            { ...first, position: 1, name: `  ${first.name.toUpperCase()}`, state: other },
+          ],
+        },
+      ],
+    });
+    const check = (other: 'published' | 'draft' | 'archived') =>
+      refusal(() => assertStands(twins(other), { entry: 'competency', packKey: pack.key, position: 0 }, 'draft'));
+    expect(check('published')).toEqual({ code: 'name_taken' });
+    expect(check('draft')).toEqual({ code: 'name_taken' });
+    expect(check('archived')).toBe('saved');
   });
 
   it('asks for a reason of 10 to 500 characters', () => {

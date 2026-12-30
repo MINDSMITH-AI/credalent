@@ -28,13 +28,22 @@ export class CatalogueImportError extends Error {
   readonly entry: string;
   readonly code: CatalogueErrorCode | 'invalid';
   readonly detail: string | null;
-  constructor(group: FileGroup, entry: string, code: CatalogueErrorCode | 'invalid', detail: string | null) {
+  /** The entry in the way, for the refusals that name one (catalogue data). */
+  readonly blockedBy: string | null;
+  constructor(
+    group: FileGroup,
+    entry: string,
+    code: CatalogueErrorCode | 'invalid',
+    detail: string | null,
+    blockedBy: string | null = null,
+  ) {
     super(`Catalogue import: ${group} ${code}`);
     this.name = 'CatalogueImportError';
     this.group = group;
     this.entry = entry;
     this.code = code;
     this.detail = detail;
+    this.blockedBy = blockedBy;
   }
 }
 
@@ -104,7 +113,7 @@ export async function applyCatalogueFile(
       revision += 1;
     } catch (error) {
       if (error instanceof CatalogueError)
-        throw new CatalogueImportError(group, entry, error.code, error.field ?? null);
+        throw new CatalogueImportError(group, entry, error.code, error.field ?? null, error.blockedBy);
       // The field only, never the validator's words: the page shows it to the operator.
       if (error instanceof z.ZodError)
         throw new CatalogueImportError(group, entry, 'invalid', fieldPath(error.issues[0]?.path ?? []) || null);
@@ -154,6 +163,49 @@ export async function applyCatalogueFile(
       }),
     );
   }
+
+  // State moves. What others rest on is published before them (families and competencies, then job types) and archived
+  // after them, and within skills and a kit the archives go first, so a file whose end state is valid is not refused on
+  // the way. Each move is checked, not the end state: a file that publishes a draft job type and archives its live family
+  // passes.
+  // shortcut: a kit competency whose content changes is saved before the moves, so a fifth core draft edited in the file
+  // that archives another is still refused (`core_limit`), as before; save contents after the archives if it matters.
+  type Address = EntryStateInput extends infer I
+    ? I extends unknown
+      ? Omit<I, 'version' | 'revision' | 'to' | 'reason'>
+      : never
+    : never;
+  const move = async (
+    group: FileGroup,
+    entry: string,
+    from: EntryState | undefined,
+    to: EntryState,
+    address: Address,
+  ) => {
+    // Only an operator restores: a file from before the archive leaves the entry archived, as it leaves its content.
+    if (from === undefined || from === to || from === 'archived') return;
+    await save(group, entry, (at) =>
+      editor.setEntryState(operatorId, { ...at, ...address, to, reason } as EntryStateInput),
+    );
+  };
+  const moveFamilies = async (list: NonNullable<typeof file.families>) => {
+    for (const e of list)
+      await move('families', e.key, now.families?.find((f) => f.key === e.key)?.state, e.state, {
+        entry: 'family',
+        family: e.key,
+      });
+  };
+  const moveCompetencies = async (list: NonNullable<typeof file.competencies>) => {
+    for (const e of list)
+      await move('competencies', e.key, now.competencies?.find((c) => c.key === e.key)?.state, e.state, {
+        entry: 'platformCompetency',
+        competency: e.key,
+      });
+  };
+  // Families and competencies are published before the job type saves, which ask for both to be offered.
+  ({ draft, now } = await current());
+  await moveFamilies(live(file.families ?? []));
+  await moveCompetencies(live(file.competencies ?? []));
 
   ({ draft, now } = await current());
   // The job types in order, with each one this import adds: the next new one goes after it.
@@ -272,43 +324,8 @@ export async function applyCatalogueFile(
     );
   }
 
-  // States. What others rest on is published before them (families, competencies, then job types) and archived after
-  // them, and within skills and a kit the archives go first, so the end state the file asks for is what is checked.
+  // States.
   ({ draft, now } = await current());
-  type Address = EntryStateInput extends infer I
-    ? I extends unknown
-      ? Omit<I, 'version' | 'revision' | 'to' | 'reason'>
-      : never
-    : never;
-  const move = async (
-    group: FileGroup,
-    entry: string,
-    from: EntryState | undefined,
-    to: EntryState,
-    address: Address,
-  ) => {
-    // Only an operator restores: a file from before the archive leaves the entry archived, as it leaves its content.
-    if (from === undefined || from === to || from === 'archived') return;
-    await save(group, entry, (at) =>
-      editor.setEntryState(operatorId, { ...at, ...address, to, reason } as EntryStateInput),
-    );
-  };
-  const moveFamilies = async (list: NonNullable<typeof file.families>) => {
-    for (const e of list)
-      await move('families', e.key, now.families?.find((f) => f.key === e.key)?.state, e.state, {
-        entry: 'family',
-        family: e.key,
-      });
-  };
-  const moveCompetencies = async (list: NonNullable<typeof file.competencies>) => {
-    for (const e of list)
-      await move('competencies', e.key, now.competencies?.find((c) => c.key === e.key)?.state, e.state, {
-        entry: 'platformCompetency',
-        competency: e.key,
-      });
-  };
-  await moveFamilies(live(file.families ?? []));
-  await moveCompetencies(live(file.competencies ?? []));
   for (const e of [...onlyArchived(file.skills ?? []), ...live(file.skills ?? [])])
     await move('skills', e.key, now.skills?.find((k) => k.key === e.key)?.state, e.state, {
       entry: 'skill',

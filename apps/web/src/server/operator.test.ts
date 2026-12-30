@@ -1469,6 +1469,26 @@ describe('agreeRequest', () => {
     expect(setEntryState).not.toHaveBeenCalled();
   });
 
+  // AIV-P2-244: the roles without master_data.edit are those without master_data.publish.
+  it.each(['admin', 'view_only', 'support'] as const)(
+    'a %s cannot restore: 403, nothing asked and nothing applied',
+    async (role) => {
+      roles.set('tom.b@example.com', role);
+      session.mockResolvedValue(TOM);
+      const input = {
+        version: 3,
+        revision: 0,
+        entry: 'skill',
+        skill: 'kubernetes',
+        to: 'draft',
+        reason: 'x'.repeat(10),
+      };
+      await expect(setCatalogueEntryState(input as never)).rejects.toThrow('NEXT_HTTP_ERROR_FALLBACK;403');
+      expect(approvals.ask).not.toHaveBeenCalled();
+      expect(setEntryState).not.toHaveBeenCalled();
+    },
+  );
+
   it('the preview reads what a master data request would change, from its stored input, as the person who asked', async () => {
     const input = { version: 3, revision: 0, adding: true, key: 'fintech', label: 'Fintech' };
     const change = { group: 'packs', kind: 'added', id: 'fintech', name: 'Fintech', fields: [] };
