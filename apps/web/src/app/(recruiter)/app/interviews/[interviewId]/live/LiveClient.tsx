@@ -1,6 +1,10 @@
 'use client';
 
+import { useTranslations } from '@credalent/i18n/react';
+import { Button } from '@credalent/ui';
 import { useState } from 'react';
+import { MeetingLinkDialog } from '@/features/interviews/components/MeetingLinkDialog.tsx';
+import { useMeetingLinkController } from '@/features/interviews/hooks/useMeetingLinkController.ts';
 import { withOrigin, type Trail } from '@/features/interviews/domain/origin.ts';
 import { useAskAssistant } from '@/features/assistant';
 import type { LiveTaskView } from '@/features/live-task/domain/liveTask.ts';
@@ -30,6 +34,8 @@ export function LiveClient({
 }) {
   const scorecard = useScorecardController(data, trail?.back);
   const effect = useScoreEffectController(data, scorecard.draft);
+  const t = useTranslations('interviews');
+  const link = useMeetingLinkController();
   const [current, setCurrent] = useState(0);
   const [previewOpen, setPreviewOpen] = useState(false);
   // Null for members who may not ask: no assistant strip then.
@@ -68,6 +74,26 @@ export function LiveClient({
         )
       }
       quietEnd={previewOpen}
+      meetingLink={
+        // Admins and recruiters on the job set it; the interviews module decides again.
+        data.mayPlan && !data.submitted && !data.meetingUrl && !data.meetingTool ? (
+          <div>
+            <Button
+              onClick={() =>
+                link.onOpen({
+                  id: data.interviewId,
+                  candidate: data.candidate,
+                  job: data.job,
+                  meetingUrl: data.meetingUrl,
+                })
+              }
+            >
+              {t('meetingLink.add')}
+            </Button>
+            <MeetingLinkDialog view={link} />
+          </div>
+        ) : null
+      }
       effect={data.canEdit && first && <ScoreEffect state={effect} first={first.name} live />}
     />
   );

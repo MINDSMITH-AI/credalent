@@ -31,9 +31,10 @@ export function LiveTaskClient({
     canReveal: data.canEdit,
     mode,
     sendTo,
-    competencies: data.competencies.map(({ competencyId, name, liveTask }) => ({
+    competencies: data.competencies.map(({ competencyId, name, liveTask, other }) => ({
       competencyId,
       name,
+      other,
       guideTask: liveTask && {
         title: name,
         scenario: liveTask.scenario,

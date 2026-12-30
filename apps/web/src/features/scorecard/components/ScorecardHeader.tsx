@@ -86,7 +86,8 @@ export function ScorecardHeader({
                   onClick={() => view.onSaveAndGo(liveHref)}
                 >
                   {/* Credalent is never told a call started (it runs in their meeting software), so it never "resumes". */}
-                  {t('scorecard.startLive')}
+                  {/* With no meeting link there is no video to promise (AIV-P1-784). */}
+                  {t(view.meetingTool || view.meetingUrl ? 'scorecard.startLive' : 'scorecard.openLive')}
                 </Button>
               )}
               <Button disabled={view.saving === 'saving' || leaveBlocked} onClick={view.onSaveAndClose}>

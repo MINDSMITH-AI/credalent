@@ -1,7 +1,9 @@
 'use client';
 
 import { useTranslations } from '@credalent/i18n/react';
+import { useRouter } from 'next/navigation';
 import { useMemo, useState } from 'react';
+import { useQuestionsController } from '@/features/evidence-profile';
 import { withOrigin, type Trail } from '@/features/interviews/domain/origin.ts';
 import { PlanNextOutcomeLine, PlanNextRound } from '@/features/interviews/components/PlanNextRound.tsx';
 import { usePlanNextController } from '@/features/interviews/hooks/usePlanNextController.ts';
@@ -60,6 +62,12 @@ export function ScorecardClient({
   const effect = useScoreEffectController(data, scorecard.draft);
   const starter = useStartController();
   const planNext = usePlanNextController();
+  const router = useRouter();
+  const questions = useQuestionsController(
+    { candidateId: data.candidateId, jobId: data.jobId },
+    { status: 'not_suggested' },
+    () => router.refresh(),
+  );
   const start = {
     pending: starter.pending,
     onStart: () => void scorecard.onSaveThen(() => starter.onStart(data.interviewId, from)),
@@ -96,6 +104,16 @@ export function ScorecardClient({
       quietSubmit={proposalsOpen || taskPreviewOpen}
       canAsk={canAsk}
       planNext={data.nextRound && <PlanNextRound offer={data.nextRound} view={planNext} variant="primary" />}
+      // Questions come from the assessment's gaps, so there are none to suggest before it.
+      suggest={
+        data.canEdit && data.assessed
+          ? {
+              pending: questions.pending,
+              says: questions.problem ?? (questions.view.status === 'no_gaps' ? 'no_gaps' : null),
+              onSuggest: questions.onSuggest,
+            }
+          : undefined
+      }
       planNextOutcome={<PlanNextOutcomeLine view={planNext} jobId={data.jobId} />}
       leaveBlocked={summaryBusy}
       findings={findingsOf(history)}

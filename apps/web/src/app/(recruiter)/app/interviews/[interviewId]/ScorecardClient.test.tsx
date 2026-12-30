@@ -22,7 +22,9 @@ const fake = vi.hoisted(() => ({
   refresh: vi.fn(),
   fill: vi.fn(),
   plan: vi.fn(),
+  suggest: vi.fn(),
 }));
+vi.mock('@/features/evidence-profile/services/suggestQuestions.ts', () => ({ suggestQuestions: fake.suggest }));
 vi.mock('@/features/interviews/services/planNextRound.ts', () => ({ planNextRound: fake.plan }));
 vi.mock('@/features/scorecard/services/saveDraft.ts', () => ({ saveScorecardDraft: fake.save }));
 vi.mock('@/features/scorecard/services/submitScorecard.ts', () => ({ submitScorecard: fake.submit }));
@@ -860,7 +862,7 @@ describe('beside the meeting summary (AIV-P1-115, AIV-P2-097)', () => {
     expect(primary('Submit scorecard')).toBe(true);
   });
 
-  // SAFETY: mutation check: dropped `|| leaveBlocked` from "Start video interview" -> this test failed
+  // SAFETY: mutation check: dropped `|| leaveBlocked` from the live page's button -> this test failed
   it('waits for a running fill before it leaves for the live page or the list (AIV-P1-196)', async () => {
     const user = userEvent.setup();
     const filling = Promise.withResolvers<{ panel: ReturnType<typeof summary>; draft: null }>();
@@ -868,7 +870,7 @@ describe('beside the meeting summary (AIV-P1-115, AIV-P2-097)', () => {
     withSummary('proposed');
     notes();
     await user.click(screen.getByRole('button', { name: 'Fill the scorecard' }));
-    const start = screen.getByRole('button', { name: 'Start video interview' }) as HTMLButtonElement;
+    const start = screen.getByRole('button', { name: 'Open the live page' }) as HTMLButtonElement;
     const close = screen.getByRole('button', { name: 'Save and close' }) as HTMLButtonElement;
     await waitFor(() => expect(start.disabled).toBe(true));
     expect(close.disabled).toBe(true);
@@ -1243,6 +1245,56 @@ describe('Scenario: The submit names a missing recommendation and previews it wi
   });
 });
 
+const page = (over: Partial<ScorecardData>) => (
+  <IntlProvider {...intl}>
+    <ScorecardClient data={data(over)} />
+  </IntlProvider>
+);
+
+// AIV-P1-784, F113.
+describe('Scenario: "No guide yet" is resolved from the scorecard', () => {
+  const bare = competencies.map((c) => ({ ...c, questions: [] }));
+  const none = { guide: null, competencies: bare, draft: startingDraft(bare, null) };
+  // SAFETY: mutation check: the new questions replaced the draft, not joined it -> this test failed (the note was gone)
+  it('suggests questions on a click, and they join the form with the unsaved note and rating kept', async () => {
+    fake.suggest.mockResolvedValue({ status: 'suggested', resultId: 'r1', stale: false, gaps: [] });
+    const user = userEvent.setup();
+    const { rerender } = render(page(none));
+    expect(fake.suggest).not.toHaveBeenCalled();
+    await user.type(within(card('Cost and reliability')).getByLabelText('What you saw or heard'), NOTE);
+    await user.click(within(rating('Cost and reliability')).getByRole('radio', { name: 'Clearly shown' }));
+    await user.click(screen.getByRole('button', { name: 'Suggest questions' }));
+    expect(fake.suggest).toHaveBeenCalledExactlyOnceWith({ candidateId: data().candidateId, jobId: data().jobId });
+    await waitFor(() => expect(fake.refresh).toHaveBeenCalled());
+    // The page reads them again and hands them to the open form.
+    rerender(page({ guide: null }));
+    expect(
+      within(card('Cost and reliability')).getByText(
+        'In the March incident, what did you do in the first thirty minutes?',
+      ),
+    ).toBeTruthy();
+    expect(noteOf('Cost and reliability')).toBe(NOTE);
+    expect(
+      (within(rating('Cost and reliability')).getByRole('radio', { name: 'Clearly shown' }) as HTMLInputElement)
+        .checked,
+    ).toBe(true);
+    expect(screen.queryByText(/^No guide yet\./)).toBeNull();
+  });
+
+  it('says why none came, and offers nothing to who may not fill it in or before an assessment', async () => {
+    fake.suggest.mockResolvedValue({ status: 'waiting' });
+    render(page(none));
+    await userEvent.click(screen.getByRole('button', { name: 'Suggest questions' }));
+    expect(await screen.findByText(/^Today’s AI allowance is used up\./)).toBeTruthy();
+    for (const over of [{ canEdit: false }, { assessed: null }]) {
+      cleanup();
+      render(page({ ...none, ...over }));
+      expect(screen.getByText(/^No guide yet\./)).toBeTruthy();
+      expect(screen.queryByRole('button', { name: 'Suggest questions' })).toBeNull();
+    }
+  });
+});
+
 // AIV-P1-784, F123.
 describe('Scenario: Round 1 leads to Round 2 on the confirmation', () => {
   const done = {
@@ -1464,11 +1516,11 @@ describe('the note limit', () => {
 });
 
 describe('Scenario: A video round offers the live interview page (AIV-P1-196)', () => {
-  it('offers "Start video interview" for an open video round only, saving the draft before it opens the page', async () => {
+  it('offers the live page for an open video round only, saving the draft before it opens the page', async () => {
     const saving = Promise.withResolvers<boolean>();
     fake.save.mockReturnValue(saving.promise);
     show();
-    await userEvent.click(screen.getByRole('button', { name: 'Start video interview' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Open the live page' }));
     // SAFETY: mutation check: pushed before awaiting the save in saveAndGo -> this test failed
     expect(fake.push).not.toHaveBeenCalled();
     saving.resolve(true);
@@ -1476,10 +1528,16 @@ describe('Scenario: A video round offers the live interview page (AIV-P1-196)', 
     cleanup();
     // In person or by phone (AIV-P2-095): no call, so no live page.
     show({ video: false });
-    expect(screen.queryByRole('button', { name: 'Start video interview' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Open the live page' })).toBeNull();
     cleanup();
     show({ submitted: true, canEdit: false });
-    expect(screen.queryByRole('button', { name: 'Start video interview' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Open the live page' })).toBeNull();
+  });
+
+  it('says "video" only with a meeting link (AIV-P1-784)', () => {
+    show({ meetingTool: 'teams', meetingUrl: 'https://teams.live.com/meet/9300000000000' });
+    expect(screen.getByRole('button', { name: 'Start video interview' })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Open the live page' })).toBeNull();
   });
 });
 
@@ -1535,7 +1593,7 @@ describe('Scenario: The scorecard returns to where it was opened from (AIV-P1-71
     await userEvent.click(screen.getByRole('button', { name: 'Save and close' }));
     await waitFor(() => expect(fake.push).toHaveBeenCalledWith(`/app/jobs/${d.jobId}/interviews`));
     fake.push.mockClear();
-    await userEvent.click(screen.getByRole('button', { name: 'Start video interview' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Open the live page' }));
     await waitFor(() =>
       expect(fake.push).toHaveBeenCalledWith(`/app/interviews/${d.interviewId}/live?from=${encodeOrigin(origin)}`),
     );
@@ -1645,7 +1703,7 @@ describe('Scenario: A shorter, focused interview scorecard (AIV-P1-714)', () => 
   });
 
   it('says "No guide yet" and still lets the interviewer rate and take notes', () => {
-    show({ guide: null });
+    show({ guide: null, competencies: competencies.map((c) => ({ ...c, questions: [] })) });
     expect(screen.getByText(/^No guide yet\./)).toBeTruthy();
     expect(within(rating('Retrieval and evaluation')).getAllByRole('radio')).toHaveLength(4);
   });
@@ -1677,14 +1735,14 @@ describe('Scenario: A shorter, focused interview scorecard (AIV-P1-714)', () => 
   });
 
   // AIV-P1-774: marking or rating starts no call, so the button never turns into "Resume".
-  it('a Video round still offers "Start video interview" after a mark and a rating', async () => {
+  it('a Video round still offers the live page after a mark and a rating', async () => {
     const user = userEvent.setup();
     show();
     const [notAsked] = within(card('Retrieval and evaluation')).getAllByRole('radio', { name: 'Not asked' });
     if (!notAsked) throw new Error('fixture');
     await user.click(notAsked);
     await user.click(within(rating('Retrieval and evaluation')).getByRole('radio', { name: 'Partly shown' }));
-    expect(screen.getByRole('button', { name: 'Start video interview' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Open the live page' })).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'Resume video interview' })).toBeNull();
     cleanup();
     show({ video: false });

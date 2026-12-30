@@ -54,6 +54,7 @@ export function LiveInterview({
   canAsk = false,
   challenges,
   quietEnd = false,
+  meetingLink,
 }: {
   view: Ready;
   /** The member may ask Credalent: the assistant strip shows (AIV-P1-514). */
@@ -70,6 +71,8 @@ export function LiveInterview({
   effect?: ReactNode;
   /** "Live challenges" (AIV-P2-102), for who holds the scorecard. */
   challenges?: ReactNode;
+  /** "Add meeting link" where there is none, for who may set it (AIV-P1-784). */
+  meetingLink?: ReactNode;
   /** A challenge's preview card is open: its button is the view's one primary, so "End interview and review" steps back. */
   quietEnd?: boolean;
 }) {
@@ -160,6 +163,7 @@ export function LiveInterview({
               : t('scorecard.live.callEmpty')}{' '}
           {t('scorecard.live.callPrivacy')}
         </Note>
+        {meetingLink}
         {canAsk && (
           <Agent
             prompt={t('interviews.agent.ask')}

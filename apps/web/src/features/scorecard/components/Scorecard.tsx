@@ -198,6 +198,7 @@ export function Scorecard({
   canAsk = false,
   planNext,
   planNextOutcome,
+  suggest,
 }: {
   view: Ready;
   /** The tab and competency shown (`useScorecardLayout`). */
@@ -205,6 +206,8 @@ export function Scorecard({
   /** "Plan Round 2" on the submitted scorecard (AIV-P1-784). */
   planNext?: ReactNode;
   planNextOutcome?: ReactNode;
+  /** "Suggest questions" where there is no guide yet (AIV-P1-784), for who fills the scorecard in. */
+  suggest?: { pending: boolean; says: 'waiting' | 'failed' | 'no_gaps' | null; onSuggest: () => void } | undefined;
   /** The member may ask Credalent (useAskAssistant is not null): the assistant strip shows. */
   canAsk?: boolean;
   /** Each competency's Not shown findings from the score history (AIV-P1-473). */
@@ -304,7 +307,21 @@ export function Scorecard({
                 : t(ready.guide.status === 'no_gaps' ? 'scorecard.guide.noGaps' : 'scorecard.guide.failed')}
             </p>
           )}
-          {!ready.guide && <p className="text-body text-text-2">{t('scorecard.guide.none')}</p>}
+          {/* With questions suggested there is something to ask, guide or not. */}
+          {!ready.guide && competencies.every((c) => c.questions.length === 0) && (
+            <div className="flex flex-wrap items-center gap-3">
+              <p className="text-body text-text-2">{t('scorecard.guide.none')}</p>
+              {suggest && (
+                <Button size="compact" disabled={suggest.pending} onClick={suggest.onSuggest}>
+                  {t(suggest.pending ? 'scorecard.guide.suggesting' : 'scorecard.guide.suggest')}
+                </Button>
+              )}
+              {/* Mounted empty, so what it says is announced. */}
+              <output className="text-body text-text empty:hidden">
+                {suggest?.says && t(`scorecard.guide.said.${suggest.says}`)}
+              </output>
+            </div>
+          )}
           <div className="grid items-start gap-5 min-[1100px]:grid-cols-[250px_minmax(0,1fr)_300px]">
             <div>
               {current && (

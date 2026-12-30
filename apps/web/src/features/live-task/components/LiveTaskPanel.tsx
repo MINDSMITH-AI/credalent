@@ -25,6 +25,8 @@
 //   panel's list (the files are read when asked for) that lists the lines the evidence cites in the candidate's own files, each with its
 //   competency and question; its preview shows the lines as the candidate will see them, with no variant, library or
 //   warm-up controls, since the lines and the question are the candidate's own evidence;
+// - "Write a task" (AIV-P1-784) opens the same preview card with the competency and the task to write: neither the guide
+//   nor the library may have one, and an interviewer is never stuck; its words are the interviewer's, checked by the server;
 // - an AI-allowed task shows "AI use allowed for this task. Using it is not a mark against the candidate." and the AI
 //   helper's trail as it is sent: each prompt and reply under its time from opening, in ink, with no status colour.
 import { useTranslations } from '@credalent/i18n/react';
@@ -37,13 +39,14 @@ import {
   Menu,
   PreviewBanner,
   SegmentedControl,
+  Select,
   Textarea,
   type MenuItem,
 } from '@credalent/ui';
 import { BookmarkPlus, Ellipsis, RefreshCw, Shuffle, Undo2 } from 'lucide-react';
 import { useId } from 'react';
 import { CodeLabel, OwnCode } from './OwnCode.tsx';
-import { AI_POLICIES, MINUTES_MAX, MINUTES_MIN, TITLE_MAX } from '@credalent/interviews';
+import { AI_POLICIES, MINUTES_MAX, MINUTES_MIN, SCENARIO_MAX, TITLE_MAX } from '@credalent/interviews';
 import {
   minSec,
   parseOptions,
@@ -65,9 +68,12 @@ export function LiveTaskPanel({ model }: { model: LiveTaskModel }) {
   const headingId = useId();
   const libraryId = useId();
   const ownCodeId = useId();
+  const ownForId = useId();
+  const ownTextId = useId();
   const nameOf = (competencyId: string) => model.competencies.find((c) => c.competencyId === competencyId)?.name ?? '';
   const guideTasks = model.competencies.filter((c) => c.guideTask);
   const { preview } = model;
+  const own = preview?.source.kind === 'own';
   const send = model.mode === 'send';
   // A task goes to the candidate's page only on a yes to live tasks (AIV-P2-102).
   const refused = send && model.sendTo.tasks !== 'agreed';
@@ -77,7 +83,7 @@ export function LiveTaskPanel({ model }: { model: LiveTaskModel }) {
         { id: 'another', label: t('makeAnother'), icon: icon(RefreshCw), onSelect: () => void model.onVariant() },
         { id: 'original', label: t('useOriginal'), icon: icon(Undo2), onSelect: model.onOriginal },
       ]
-    : !preview || preview.code
+    : !preview || preview.code || preview.source.kind === 'own'
       ? []
       : [
           ...(preview.source.kind === 'guide'
@@ -126,6 +132,13 @@ export function LiveTaskPanel({ model }: { model: LiveTaskModel }) {
                 {t('pick')}
               </Button>
             </li>
+            {model.competencies.some((c) => !c.other) && (
+              <li>
+                <Button size="compact" disabled={model.busy} onClick={model.onWrite}>
+                  {t('own.open')}
+                </Button>
+              </li>
+            )}
             <li>
               <Button size="compact" disabled={model.busy} onClick={() => void model.onOwnCode()}>
                 {t('ownCode.title')}
@@ -212,7 +225,8 @@ export function LiveTaskPanel({ model }: { model: LiveTaskModel }) {
                 aiPolicy: preview.aiPolicy,
                 minutes: preview.minutes,
                 options: parseOptions(model.optionsText),
-              }).success
+              }).success ||
+              (own && !preview.scenario.trim())
             }
             onConfirm={model.onConfirm}
             onCancel={model.onCancel}
@@ -265,6 +279,39 @@ export function LiveTaskPanel({ model }: { model: LiveTaskModel }) {
                     ))}
                   </section>
                 </div>
+              ) : own ? (
+                <>
+                  <div className="flex flex-col gap-2">
+                    <Label htmlFor={ownForId}>{t('own.competency')}</Label>
+                    <Select
+                      id={ownForId}
+                      value={preview.source.competencyId}
+                      onChange={(event) => model.onChange({ competencyId: event.target.value })}
+                    >
+                      {model.competencies
+                        .filter((c) => !c.other)
+                        .map((c) => (
+                          <option key={c.competencyId} value={c.competencyId}>
+                            {c.name}
+                          </option>
+                        ))}
+                    </Select>
+                  </div>
+                  <div className="flex flex-col gap-2">
+                    <Label htmlFor={ownTextId}>{t('own.scenario')}</Label>
+                    <Textarea
+                      id={ownTextId}
+                      rows={5}
+                      maxLength={SCENARIO_MAX}
+                      value={preview.scenario}
+                      aria-describedby={`${ownTextId}-hint`}
+                      onChange={(event) => model.onChange({ scenario: event.target.value })}
+                    />
+                    <p id={`${ownTextId}-hint`} className="text-meta text-text-2">
+                      {t('own.hint')}
+                    </p>
+                  </div>
+                </>
               ) : (
                 <p className="max-w-[72ch] whitespace-pre-line">{preview.scenario}</p>
               )}

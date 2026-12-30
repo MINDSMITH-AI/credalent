@@ -20,8 +20,8 @@ export type MeetingLinkResult = { ok: true } | { ok: false; error: MeetingLinkEr
 /** The meeting-link dialog: the controller hook builds it and the list only renders it. */
 export type MeetingLinkView = {
   /** The interview the dialog is open for; null while closed. */
-  row: InterviewRow | null;
-  onOpen: (row: InterviewRow) => void;
+  row: Pick<InterviewRow, 'id' | 'candidate' | 'job' | 'meetingUrl'> | null;
+  onOpen: (row: NonNullable<MeetingLinkView['row']>) => void;
   onClose: () => void;
   url: string;
   onUrlChange: (url: string) => void;
