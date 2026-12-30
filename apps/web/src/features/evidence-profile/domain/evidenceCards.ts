@@ -34,7 +34,7 @@ export type SourceChip = { key: string } & (
  * A provenance as shown: `interviewer` for an interviewer's summary or note counted as submitted (AIV-P1-115), "Shown in
  * interview" (owner decision of 12 Dec 2026, AIV-P1-472): one interviewer's word, never inspected, proven or verified.
  */
-export type ShownProvenance = Provenance | 'interviewer';
+export type ShownProvenance = Provenance | 'interviewer' | 'referee';
 
 export type EvidenceCard = {
   competencyId: string;
@@ -136,6 +136,9 @@ const stronger = (a: EvidenceItemView, b: EvidenceItemView) =>
 const shown = (i: EvidenceItemView, verified: boolean, backs: boolean): ShownProvenance => {
   if (i.source.kind === 'interview_note' && (i.provenance === 'submitted' || i.provenance === 'corroborated'))
     return 'interviewer';
+  // SAFETY: mutation check: removed the reference_call case -> 'a reference call reads as a referee's account' failed
+  // A referee's word, noted by the recruiter, was never "Sent by the candidate" (AIV-P2-116).
+  if (i.source.kind === 'reference_call' && i.provenance === 'submitted') return 'referee';
   if (i.provenance !== 'corroborated') return i.provenance;
   if (!backs) return 'claim';
   return verified ? 'corroborated' : 'submitted';
