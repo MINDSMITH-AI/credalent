@@ -22,10 +22,11 @@ export async function previewScorecardRatings(input: unknown): Promise<EffectPre
   try {
     const result = await inActiveWorkspace((ctx) => getInterviews().previewScorecardRatings(ctx, interviewId, ratings));
     if (!result) forbidden();
-    const { previewId, backedScore, changes } = result.value;
+    const { previewId, backedScore, upperBound, changes } = result.value;
     return {
       previewId,
       backedScore,
+      upperBound,
       changes: changes.map(({ competencyId, from, to }) => ({ competencyId, from, to })),
     };
   } catch (error) {

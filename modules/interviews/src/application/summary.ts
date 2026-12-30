@@ -65,6 +65,8 @@ type State = { strength: 'strong' | 'medium' | 'supporting' | 'claim' | null; pr
 export type ScorePreview = {
   previewId: string;
   backedScore: { from: number; to: number };
+  /** "Up to N if claims hold": a Not shown lowers it, so it is never read from the assessment before. */
+  upperBound: { from: number; to: number };
   changes: { competencyId: string; from: State; to: State; replaces: Rating | null }[];
 };
 

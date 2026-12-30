@@ -11,7 +11,7 @@ import type { SummaryPanel } from '@/features/interview-summary/domain/summary.t
 import type { LiveTaskView } from '@/features/live-task/domain/liveTask.ts';
 import { Scorecard } from '@/features/scorecard/components/Scorecard.tsx';
 import { EffectLines, ScoreEffect } from '@/features/scorecard/components/ScoreEffect.tsx';
-import type { ScorecardData } from '@/features/scorecard/domain/scorecard.ts';
+import type { ScorecardData, Tab } from '@/features/scorecard/domain/scorecard.ts';
 import { useScoreEffectController } from '@/features/scorecard/hooks/useScoreEffectController.ts';
 import { useScorecardLayout } from '@/features/scorecard/hooks/useScorecardLayout.ts';
 import { useScorecardController } from '@/features/scorecard/hooks/useScorecardController.ts';
@@ -33,6 +33,7 @@ export function ScorecardClient({
   liveAllowed = true,
   trail,
   from,
+  tab,
 }: {
   data: ScorecardData;
   summary?: SummaryPanel | null;
@@ -44,6 +45,8 @@ export function ScorecardClient({
   /** Where the page was opened from, resolved on the server (AIV-P1-710), and its token for the live page. */
   trail?: Trail;
   from?: string;
+  /** The tab to open on: "End interview and review" opens Review and submit (AIV-P1-784). */
+  tab?: Tab;
 }) {
   const t = useTranslations('scorecard');
   const [proposalsOpen, setProposalsOpen] = useState(summary?.summary?.status === 'proposed');
@@ -58,7 +61,11 @@ export function ScorecardClient({
     pending: starter.pending,
     onStart: () => void scorecard.onSaveThen(() => starter.onStart(data.interviewId, from)),
   };
-  const layout = useScorecardLayout({ refused: scorecard.focusNote, liveTasks: liveTasks?.length ?? 0 });
+  const layout = useScorecardLayout({
+    refused: scorecard.focusNote,
+    liveTasks: liveTasks?.length ?? 0,
+    ...(tab && { start: tab }),
+  });
   const [first] = data.competencies;
   // Who holds the scorecard knows its ratings from the form; a recruiter, who never gets the draft, from the server's
   // ids of what the interviewer rated (AIV-P2-106).
@@ -103,11 +110,8 @@ export function ScorecardClient({
       }
       proposed={
         effect.status === 'ready'
-          ? {
-              backed: effect.backedScore.to,
-              // Claims count zero in the backed score; the ceiling only holds (AGENTS.md 1.6).
-              upTo: Math.max(effect.backedScore.to, data.assessed?.upperBound ?? 0),
-            }
+          ? // Both from the preview: a Not shown lowers the "up to" as well (AIV-P1-784).
+            { backed: effect.backedScore.to, upTo: effect.upTo }
           : null
       }
       liveTask={liveTasks && <LiveTaskClient data={data} tasks={liveTasks} onPreviewOpen={setTaskPreviewOpen} />}

@@ -237,11 +237,17 @@ export function ReviewStage({
               {view.unrated && (
                 // Nothing is submitted until "Submit anyway": an unrated competency stays a gap (AIV-P1-172).
                 <div role="alert" className="flex flex-col gap-3 rounded-control border border-border-strong p-3">
-                  <p className="text-body font-normal text-text">{t('scorecard.unrated.ask', view.unrated)}</p>
+                  <p className="text-body font-normal text-text">
+                    {t('scorecard.unrated.ask', {
+                      count: view.unrated.count,
+                      of: view.unrated.of,
+                      missing: view.unrated.noRecommendation ? 'recommendation' : 'none',
+                    })}
+                  </p>
                   <ButtonRow
                     cancel={
                       <Button variant="secondary" onClick={view.onRateThem}>
-                        {t('scorecard.unrated.rateThem')}
+                        {t(view.unrated.count > 0 ? 'scorecard.unrated.rateThem' : 'scorecard.unrated.goBack')}
                       </Button>
                     }
                     main={
@@ -274,6 +280,21 @@ export function ReviewStage({
                 <div className="flex flex-col gap-3">
                   <span className="font-bold">{t('scorecard.confirm.adds')}</span>
                   {confirmBody}
+                  {proposed && (
+                    <ScoreLine
+                      label={t('scorecard.effect.after')}
+                      score={proposed}
+                      basis={<ValueBasis basis="observed" label={t('ranking.observed')} />}
+                    />
+                  )}
+                  <div className="flex flex-col gap-1">
+                    <span className="font-bold">{t('scorecard.recommendation')}</span>
+                    <span>
+                      {view.draft.recommendation
+                        ? t(`scorecard.recommendations.${view.draft.recommendation}`, { round: view.round })
+                        : t('scorecard.confirm.noRecommendation')}
+                    </span>
+                  </div>
                 </div>
               </PreviewConfirmCard>
               {view.previewBlock && (

@@ -46,6 +46,7 @@ type Ready = Extract<ScorecardView, { status: 'ready' }>;
 export function LiveInterview({
   view,
   scorecardHref,
+  reviewHref,
   trail = PLAIN_TRAIL,
   current,
   onCurrent,
@@ -58,6 +59,8 @@ export function LiveInterview({
   /** The member may ask Credalent: the assistant strip shows (AIV-P1-514). */
   canAsk?: boolean;
   scorecardHref: string;
+  /** "End interview and review": the scorecard on its Review and submit tab (AIV-P1-784). */
+  reviewHref: string;
   /** Where the page was opened from (AIV-P1-710). */
   trail?: Trail;
   /** The question being asked: an index into the round's own competencies. */
@@ -93,12 +96,12 @@ export function LiveInterview({
     <Button
       variant={quietEnd ? 'secondary' : 'primary'}
       disabled={view.saving === 'saving'}
-      onClick={() => view.onSaveAndGo(scorecardHref)}
+      onClick={() => view.onSaveAndGo(reviewHref)}
     >
       {t('scorecard.live.end')}
     </Button>
   ) : (
-    <Link href={scorecard} className={buttonClassName('primary')}>
+    <Link href={reviewHref as Route} className={buttonClassName('primary')}>
       {t('scorecard.live.end')}
     </Link>
   );

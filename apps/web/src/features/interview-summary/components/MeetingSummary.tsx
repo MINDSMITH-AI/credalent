@@ -81,7 +81,7 @@ export function MeetingSummary({ view }: { view: MeetingSummaryView }) {
   return (
     <Card>
       <section aria-labelledby="meeting-summary-title" className="flex flex-col gap-4">
-        <h2 id="meeting-summary-title" className="font-display text-section text-text">
+        <h2 id="meeting-summary-title" tabIndex={-1} className="font-display text-section text-text">
           {t('interviewSummary.title')}
         </h2>
         {/* Stays mounted so a change of its text is announced. */}
@@ -133,13 +133,16 @@ function SummaryBox({ view }: { view: MeetingSummaryView }) {
   const over = view.text.trim().length > SUMMARY_MAX_CHARS;
   return (
     <div className="flex flex-col gap-2">
-      <FilePicker
-        label={t('interviewSummary.upload')}
-        hint={t('interviewSummary.uploadHint')}
-        accept=".txt,.vtt,.docx,text/plain,text/vtt,application/vnd.openxmlformats-officedocument.wordprocessingml.document"
-        disabled={view.busy}
-        onSelect={([file]) => file && view.onFile(file)}
-      />
+      {/* The scorecard's "Upload transcript" brings this into view (useScorecardLayout). */}
+      <div id="meeting-upload">
+        <FilePicker
+          label={t('interviewSummary.upload')}
+          hint={t('interviewSummary.uploadHint')}
+          accept=".txt,.vtt,.docx,text/plain,text/vtt,application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+          disabled={view.busy}
+          onSelect={([file]) => file && view.onFile(file)}
+        />
+      </div>
       {view.speakers.length > 0 && (
         <div className="flex flex-col gap-2">
           <RadioGroup

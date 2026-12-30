@@ -39,7 +39,8 @@ export function useScorecardController(data: ScorecardData, back = '/app/intervi
   // "Submit scorecard" was chosen: from then on the form says what still blocks it.
   const [checked, setChecked] = useState(false);
   const [outcome, setOutcome] = useState<SubmitOutcome | 'submitting' | null>(null);
-  // "3 of 7 competencies are not rated. Submit anyway?": the preview id to submit with once confirmed (AIV-P1-172).
+  // "3 of 7 competencies are not rated. Submit anyway?", or no recommendation is chosen: the preview id to submit with
+  // once confirmed (AIV-P1-172, AIV-P1-784).
   const [unratedAsk, setUnratedAsk] = useState<{ previewId: string | null } | null>(null);
   // "This interview is scheduled for Wed 16 Dec, 10:30. Submit the scorecard now?": the preview id to carry on with (AIV-P1-487).
   const [earlyAsk, setEarlyAsk] = useState<{ previewId: string | null } | null>(null);
@@ -115,6 +116,8 @@ export function useScorecardController(data: ScorecardData, back = '/app/intervi
     setDraft(next);
     setDirty(true);
     setFocusNote(null);
+    // Both were asked about the draft before this change.
+    setUnratedAsk(null);
     setConfirming(null);
     clearTimeout(timer.current);
     timer.current = setTimeout(() => void save(), AUTOSAVE_MS);
@@ -170,8 +173,12 @@ export function useScorecardController(data: ScorecardData, back = '/app/intervi
     onSaveAndGo: saveAndGo,
     /** Saves, then runs `go`: what leaves the page reads the draft. */
     onSaveThen: saveThen,
-    /** "N of M competencies are not rated. Submit anyway?" while it waits for the person; null otherwise. */
-    unrated: unratedAsk && { count: unratedCount(draft, others), of: draft.competencies.length - others.size },
+    /** What "Submit anyway?" asks about while it waits for the person; null otherwise. */
+    unrated: unratedAsk && {
+      count: unratedCount(draft, others),
+      of: draft.competencies.length - others.size,
+      noRecommendation: draft.recommendation === null,
+    },
     /** The interview has not started yet: the ask comes before anything else is checked; null otherwise. */
     early: earlyAsk && data.scheduledAt,
     onNotYet: () => setEarlyAsk(null),
@@ -214,8 +221,10 @@ export function useScorecardController(data: ScorecardData, back = '/app/intervi
     // SAFETY: a scorecard for an interview that has not happened yet is sent only once the person says so (AIV-P1-487).
     if (!earlyConfirmed && data.scheduledAt && new Date(data.scheduledAt) > new Date())
       return setEarlyAsk({ previewId });
-    // SAFETY: a competency left unrated stays a gap; nothing is submitted until the person confirms that.
-    if (!unratedConfirmed && unratedCount(latest.current, others) > 0) return setUnratedAsk({ previewId });
+    // SAFETY: a competency left unrated stays a gap, and a missing recommendation is named; nothing is submitted until
+    // the person confirms that.
+    if (!unratedConfirmed && (unratedCount(latest.current, others) > 0 || latest.current.recommendation === null))
+      return setUnratedAsk({ previewId });
     // SAFETY: nothing is sent until the person confirms the preview (AGENTS.md 1.5).
     setConfirming({ previewId });
   }
