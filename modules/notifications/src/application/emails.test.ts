@@ -375,7 +375,7 @@ describe('an email that is not delivered', () => {
   it('a final refusal marks the row failed and publishes EmailNotDelivered.v1 in the same transaction', async () => {
     const p = sendPorts(false);
     await sendQueued(p, stepsOver(ctx.tx), 'm1');
-    expect(p.mark).toHaveBeenCalledWith(ctx.tx, 'm1', { status: 'failed' });
+    expect(p.mark).toHaveBeenCalledWith(ctx.tx, 'm1', { status: 'failed' }, ['sending']);
     expect(p.publishNotDelivered).toHaveBeenCalledExactlyOnceWith(
       ctx.tx,
       expect.objectContaining({ id: 'm1' }),

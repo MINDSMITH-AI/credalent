@@ -245,6 +245,7 @@ const { evaluateCatalogue, runBudget } = await import('@credalent/ai/evals');
 const { EmailNotDeliveredV1, EmailQueuedV1 } = await import('@credalent/notifications');
 const {
   createEmailHandler,
+  createUnsentEmailSweep,
   createInboxHandlers,
   createCandidateNotificationPurge,
   createNeedsYouSweep,
@@ -1387,6 +1388,21 @@ const releaseHeld = systemConsumer(
         ),
     ),
 );
+// An email that never left is ended and reported, never sent late (AIV-P2-242).
+const sweepUnsentEmails = systemConsumer(
+  'end unsent emails: every workspace not suspended, just reactivated or holding messages, in its own transaction, under its RLS',
+  createUnsentEmailSweep({
+    db: appDb,
+    now,
+    statuses: () => createWorkspaceDirectory(appDb).listStatuses(),
+    reactivatedSince: async (since) =>
+      // shortcut: the newest 50 reactivations (listPlatformNews); more than that in a day needs its own read.
+      (await createAudit(appDb, now).listPlatformNews(['workspace.reactivated'], since)).flatMap((entry) =>
+        entry.subject ? [entry.subject.id] : [],
+      ),
+    holding: held.waiting,
+  }),
+);
 const NOTIFY_EVERY_MS = 60_000;
 let notifiedAt = 0;
 
@@ -1578,6 +1594,14 @@ while (!stop.signal.aborted) {
       log.info(await tellScorecardsDue(), 'scorecard due notifications swept');
     } catch (error) {
       log.error({ 'error.type': error instanceof Error ? error.name : 'unknown' }, 'scorecard due sweep failed');
+    }
+    try {
+      const swept = await sweepUnsentEmails();
+      // Counts only (AGENTS.md 1.2).
+      if (swept.ended || swept.failed)
+        log.warn({ 'credalent.notifications.failed': swept.ended }, 'unsent emails ended');
+    } catch (error) {
+      log.error({ 'error.type': error instanceof Error ? error.name : 'unknown' }, 'unsent email sweep failed');
     }
   }
   if (now().getTime() - notifiedAt >= NOTIFY_EVERY_MS) {

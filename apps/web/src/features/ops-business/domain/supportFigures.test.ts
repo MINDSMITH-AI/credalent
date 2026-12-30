@@ -85,11 +85,10 @@ describe('supportFiguresView', () => {
     ]);
   });
 
-  it('still calls a company on trial on its last UTC day, just after midnight Gulf time', () => {
+  it('still calls a company on trial on its last day', () => {
     const view = supportFiguresView(
       emptyBook({
-        today: '2026-12-31',
-        trialToday: '2026-12-30',
+        today: '2026-12-30',
         companies: [aCompany('trial', { trialEndsOn: '2026-12-30' })],
         requests: [aRequest('2026-12-10', { workspaceId: 'trial' })],
       }),

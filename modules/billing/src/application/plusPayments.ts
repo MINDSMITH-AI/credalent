@@ -1,5 +1,6 @@
 import type { NewPlatformEntry } from '@credalent/audit';
-import { gulfDay, plusNetMinor } from '../domain/sales.ts';
+import { gulfDay } from '@credalent/i18n/gulf-day';
+import { plusNetMinor } from '../domain/sales.ts';
 import {
   entitlementsAt,
   planFromStripe,
@@ -289,7 +290,7 @@ async function saveChange(
     subject: { type: 'candidate_account', id: candidateAccountId },
     ...(note && { note }),
     before: { status: row.status },
-    after: { status: next.status, subscriptionEndsOn: next.currentPeriodEnd.toISOString().slice(0, 10) },
+    after: { status: next.status, subscriptionEndsOn: gulfDay(next.currentPeriodEnd) },
   });
 }
 

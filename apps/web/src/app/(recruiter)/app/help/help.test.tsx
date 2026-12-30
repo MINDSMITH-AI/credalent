@@ -57,13 +57,13 @@ describe('Help and support', () => {
     expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('How can we help, Layla?');
     expect(screen.getByText(/Monday to Friday, 09:00 to 18:00\./)).toBeTruthy();
     expect(screen.getByRole('link', { name: 'Ask us' }).getAttribute('href')).toBe('/app/help/new');
-    const answer = button('An email did not arrive');
+    const answer = button('An email may not have arrived');
     expect(answer.getAttribute('aria-expanded')).toBe('false');
     answer.focus();
     await user.keyboard('{Enter}');
     expect(answer.getAttribute('aria-expanded')).toBe('true');
     await user.type(screen.getByRole('searchbox', { name: 'Search for help' }), 'weight');
-    expect(screen.queryByRole('button', { name: 'An email did not arrive' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'An email may not have arrived' })).toBeNull();
     expect(button('Change a weight after approval')).toBeTruthy();
     await user.type(screen.getByRole('searchbox'), ' payroll');
     expect(screen.getByText(/No common answer matches/)).toBeTruthy();

@@ -127,11 +127,10 @@ describe('businessHomeView', () => {
     ]);
   });
 
-  it('still names a trial on its last UTC day just after midnight Gulf time', () => {
+  it('still names a trial on its last day', () => {
     const view = businessHomeView(
       book({
-        today: '2026-12-27',
-        trialToday: '2026-12-26',
+        today: '2026-12-26',
         companies: [company('today', [], { trialEndsOn: '2026-12-26' })],
       }),
     );

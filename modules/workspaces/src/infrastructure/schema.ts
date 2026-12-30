@@ -58,7 +58,7 @@ export const workspace = workspaces
       aiDailyTokenBudget: integer('ai_daily_token_budget'),
       // AIV-P5-056: the places of a trial an operator started; read only while `trial_ends_on` has not passed.
       trialSeats: integer('trial_seats'),
-      // The trial's last day (UTC); null when the workspace is not on trial (AIV-P5-057). AIV-P5-056 (#1364) starts one.
+      // The trial's last day (a Gulf day); null when the workspace is not on trial (AIV-P5-057). AIV-P5-056 (#1364) starts one.
       trialEndsOn: date('trial_ends_on', { mode: 'string' }),
       // Days operators added to it, 30 at most (MAX_TRIAL_EXTENSION_DAYS, domain/trial.ts).
       trialExtendedDays: integer('trial_extended_days').notNull().default(0),

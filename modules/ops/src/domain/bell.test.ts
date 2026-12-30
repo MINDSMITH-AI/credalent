@@ -134,7 +134,17 @@ const workspace = (fields: Partial<BellWorkspace>): BellWorkspace => ({
 const trial = (trialEndsOn: string, status = 'active') =>
   trialItems([workspace({ trialEndsOn, status })], NOW).map((i) => i.what);
 
+/** What the bell says at `now` of a trial whose last day is 14 January, and from when. */
+const saidAt = (now: string) =>
+  trialItems([workspace({ trialEndsOn: '2027-01-14' })], new Date(now)).map((i) => [i.what, i.at.toISOString()]);
+
 describe('Trials', () => {
+  // SAFETY: mutation check: ended the trial at UTC midnight -> this test failed
+  it('says a trial ended from Gulf midnight after its last day', () => {
+    expect(saidAt('2027-01-14T19:59:00Z')).toEqual([['trial_ending', '2027-01-06T20:00:00.000Z']]);
+    expect(saidAt('2027-01-14T20:00:00Z')).toEqual([['trial_ended', '2027-01-14T20:00:00.000Z']]);
+  });
+
   it('are told of from 7 days before the last day until 30 days after they end', () => {
     expect(trial('2027-01-13')).toEqual([]);
     expect(trial('2027-01-12')).toEqual(['trial_ending']);

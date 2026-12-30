@@ -176,7 +176,7 @@ it('a candidate who chose an interview time, and one whose offered times are gon
   expect(screen.getAllByRole('listitem').map((r) => r.textContent?.replace(WAITING, ''))).toEqual([
     'Huda Al Mansoori chose an interview timeSenior AI Engineer. Booked for Wed 9 Dec, 10:00 Gulf time.Open interviews',
     'Offer an applicant new interview timesSenior AI Engineer. The times you offered are no longer available.Open interviews',
-    'Offer Daniel Novak new interview timesSenior AI Engineer. The email with the times was not delivered.Open interviews',
+    'Offer Daniel Novak new interview timesSenior AI Engineer. The email with the times may not have arrived.Open interviews',
   ]);
 });
 
@@ -250,7 +250,7 @@ describe('An evidence request not delivered (AIV-P1-170)', () => {
     showWith([sara, { ...sara, key: 'a', requestId: 'r2', candidate: null, failure: 'failed', age: 0 }], resend);
     expect(screen.getAllByRole('listitem').map((r) => r.textContent?.replace(WAITING, ''))).toEqual([
       'Evidence request not delivered: Sara Al QahtaniSenior AI Engineer. The email bounced.Send again',
-      'Evidence request not delivered: an applicantSenior AI Engineer. The email could not be delivered.Send again',
+      'Evidence request not delivered: an applicantSenior AI Engineer. The email may not have arrived.Send again',
     ]);
     // The name carries the candidate, so no two buttons read alike (AIV-P1-497).
     const [first] = screen.getAllByRole('button', {

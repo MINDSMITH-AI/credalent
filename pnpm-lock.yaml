@@ -441,6 +441,9 @@ importers:
       '@credalent/db':
         specifier: workspace:*
         version: link:../../packages/db
+      '@credalent/i18n':
+        specifier: workspace:*
+        version: link:../../packages/i18n
       '@credalent/observability':
         specifier: workspace:*
         version: link:../../packages/observability
@@ -960,6 +963,9 @@ importers:
       '@credalent/db':
         specifier: workspace:*
         version: link:../../packages/db
+      '@credalent/i18n':
+        specifier: workspace:*
+        version: link:../../packages/i18n
       drizzle-orm:
         specifier: 0.45.4
         version: 0.45.4(@opentelemetry/api@1.10.0)(@types/pg@8.15.6)(postgres@4.3.0)
@@ -1028,6 +1034,9 @@ importers:
       '@credalent/db':
         specifier: workspace:*
         version: link:../../packages/db
+      '@credalent/i18n':
+        specifier: workspace:*
+        version: link:../../packages/i18n
       drizzle-orm:
         specifier: 0.45.4
         version: 0.45.4(@opentelemetry/api@1.10.0)(@types/pg@8.15.6)(postgres@4.3.0)
@@ -1503,6 +1512,9 @@ importers:
       '@credalent/files':
         specifier: workspace:*
         version: link:../../modules/files
+      '@credalent/i18n':
+        specifier: workspace:*
+        version: link:../../packages/i18n
       '@credalent/identity':
         specifier: workspace:*
         version: link:../../modules/identity

@@ -4,7 +4,7 @@ import type { EndSubscriptionPreview, EndSubscriptionView, PlanRefusal } from '.
 import { reasonReady } from '../domain/workspaces.ts';
 import { confirmSubscriptionEnd, previewSubscriptionEnd } from '../services/account.ts';
 
-/** `today` is the server's UTC day, so the form and the server refuse the same past days. */
+/** `today` is the server's Gulf day, so the form and the server refuse the same past days. */
 export type EndingSubscription = { workspaceId: string; today: string; ended: boolean };
 
 /**

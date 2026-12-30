@@ -399,6 +399,7 @@ export function CandidateProfile({
           cvFacts={view.cvFacts}
           requestedAt={actions?.requestedAt}
           requestState={actions?.requestState}
+          requestFailure={actions?.requestFailure}
           actions={
             actions && (
               <GlanceActions
