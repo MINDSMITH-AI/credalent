@@ -3,7 +3,6 @@ import type { Book, Company } from './domain/book.ts';
 
 export const emptyBook = (over: Partial<Book> = {}): Book => ({
   today: '2026-12-26',
-  trialToday: '2026-12-26',
   pilot: true,
   money: false,
   companies: [],

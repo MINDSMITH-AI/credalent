@@ -1,4 +1,5 @@
 import { defaultLocale, defaultTimeZone, getTranslations } from '@credalent/i18n';
+import { gulfDay } from '@credalent/i18n/gulf-day';
 import type { Metadata } from 'next';
 import { z } from 'zod';
 import {
@@ -36,12 +37,5 @@ export default async function NewSubscriptionPage({ searchParams }: PageProps<'/
     listFeatureMaster(),
     searchParams.then((params) => chosenWorkspace(params.workspace)),
   ]);
-  return (
-    <SubscriptionFormClient
-      plans={plans}
-      features={features}
-      today={new Date().toISOString().slice(0, 10)}
-      workspace={workspace}
-    />
-  );
+  return <SubscriptionFormClient plans={plans} features={features} today={gulfDay(new Date())} workspace={workspace} />;
 }

@@ -109,6 +109,7 @@ export function GlanceSummary({
   actions,
   requestedAt = null,
   requestState = null,
+  requestFailure = null,
 }: {
   /** The candidate's ranking row; null or unscored while the assessment is not ready. */
   row: CandidateRow | null;
@@ -121,6 +122,7 @@ export function GlanceSummary({
   requestedAt?: string | null | undefined;
   /** The open request's status chip state (AIV-P2-163): an answer or an undelivered email replaces the waiting line. */
   requestState?: RequestState | null | undefined;
+  requestFailure?: 'failed' | 'bounced' | null | undefined;
 }) {
   const t = useTranslations();
   const tRank = useTranslations('ranking');
@@ -136,7 +138,7 @@ export function GlanceSummary({
           link: answersLink,
         })
       : requestState === 'notDelivered'
-        ? t('evidenceProfile.simple.notDelivered', { firstName })
+        ? t('evidenceProfile.simple.notDelivered', { firstName, failure: requestFailure ?? 'failed' })
         : requestedAt &&
           t('evidenceProfile.simple.waiting', {
             date: format.dateTime(new Date(requestedAt), { day: 'numeric', month: 'short' }),

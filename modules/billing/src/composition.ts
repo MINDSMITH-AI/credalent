@@ -9,6 +9,7 @@ import type { Handler } from '@credalent/db/consumer';
 import type { EventDefinition } from '@credalent/db/outbox';
 import { uuidv7 } from '@credalent/db/uuidv7';
 import { withCandidateAccount, withWorkspace } from '@credalent/db/with-workspace';
+import { gulfDay } from '@credalent/i18n/gulf-day';
 import { billingUseCases } from './application/entitlements.ts';
 import { plusPaymentUseCases, type PaymentGateway } from './application/plusPayments.ts';
 import { entitlementUseCases, type EntitlementPorts } from './application/workspaceEntitlements.ts';
@@ -241,8 +242,8 @@ export function createEntitlements(
 }
 
 const entitlementStore = (tx: Tx, now: () => Date) => ({
-  // The plan and members in force on the clock's UTC day, so a plan change applies from its day (AIV-P5-057).
-  subscription: (workspaceId: string) => findSubscriptionExtras(tx, workspaceId, now().toISOString().slice(0, 10)),
+  // The plan and members in force on the clock's Gulf day, so a plan change applies from its day (AIV-P5-057).
+  subscription: (workspaceId: string) => findSubscriptionExtras(tx, workspaceId, gulfDay(now())),
   plan: (id: string) => findPlan(tx, id),
   defaultPlan: () => findDefaultPlan(tx),
   master: () => listFeatures(tx),

@@ -4,7 +4,7 @@ import { SubscriptionForm } from '@/features/ops/components/SubscriptionForm.tsx
 import type { Feature, Plan } from '@/features/ops/domain/subscriptions.ts';
 import { useSubscriptionFormController } from '@/features/ops/hooks/useSubscriptionFormController.ts';
 
-/** The plans, the feature master and the server's UTC day as plain data from the server page. */
+/** The plans, the feature master and the server's Gulf day as plain data from the server page. */
 export function SubscriptionFormClient({
   plans,
   today,

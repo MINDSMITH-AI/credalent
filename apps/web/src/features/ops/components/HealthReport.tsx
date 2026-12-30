@@ -3,7 +3,13 @@
 import { useTranslations } from '@credalent/i18n/react';
 import { Card, CardHead, Chip, DataTable, ValueBasis, type ChipTone, type DataTableColumn } from '@credalent/ui';
 import type { ReactNode } from 'react';
-import type { DeliveryRow, HealthView, ServiceState, Waiting } from '../domain/health.ts';
+import {
+  EMAIL_STUCK_MINUTES,
+  type DeliveryRow,
+  type HealthView,
+  type ServiceState,
+  type Waiting,
+} from '../domain/health.ts';
 
 // AIV-P5-023: "System health" at /ops/health, from the AHealth artboard (docs/01-design/artboards/AHealth.dc.html): the
 // title and lead, the "Services", "Email delivery" and "Background work" cards. Deviations:
@@ -17,6 +23,7 @@ import type { DeliveryRow, HealthView, ServiceState, Waiting } from '../domain/h
 //   worked out by sweeps when they go, so only these can be counted ahead;
 // - the two sites never read "Down": with the database unreachable this page is the maintenance page instead, and
 //   nothing else here can see them fail;
+// - a line under "Email delivery" for each template with emails stuck (AIV-P2-242), with the count and no recipient;
 // - a line under "Email delivery" says what "Delivered" means, and CVs waiting for the next day's AI budget have their
 //   own line under "Background work";
 // - the shared DataTable's look: figures start-aligned (the artboard right-aligns them), and one card a row on a phone
@@ -45,8 +52,8 @@ function StateChip({ state }: { state: ServiceState }) {
     >
       {state.kind !== 'degraded'
         ? t(state.kind)
-        : state.reason === 'senders'
-          ? t('degraded.senders', { count: state.count })
+        : state.reason === 'senders' || state.reason === 'emailsStuck'
+          ? t(`degraded.${state.reason}`, { count: state.count })
           : t(`degraded.${state.reason}`)}
     </Chip>
   );
@@ -93,6 +100,11 @@ export function HealthReport({ view }: { view: HealthView }) {
         <div className="flex flex-col gap-1 px-6 pb-4 text-meta text-text-2 max-sm:px-4">
           {senders.map((workspace) => (
             <p key={workspace}>{t('email.sender', { workspace })}</p>
+          ))}
+          {view.stuck.map(({ template, count }) => (
+            <p key={template}>
+              {t('email.stuck', { template: t(`templates.${template}`), count, minutes: EMAIL_STUCK_MINUTES })}
+            </p>
           ))}
           <p>{t('email.delivered')}</p>
         </div>

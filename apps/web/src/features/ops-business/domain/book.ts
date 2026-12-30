@@ -32,8 +32,6 @@ export type ShownMonth = Omit<BusinessMonth, 'goals'> & {
 export type Book = {
   /** Today's Gulf day, `YYYY-MM-DD`. */
   today: string;
-  /** Trials are counted on the UTC day (AIV-P5-056), which is a day behind `today` from midnight to 04:00 Gulf. */
-  trialToday: string;
   /** While on, no price or sale is in the book. */
   pilot: boolean;
   /** Whether the reader may see profit, cash and costs: otherwise those parts of `months` are null. */

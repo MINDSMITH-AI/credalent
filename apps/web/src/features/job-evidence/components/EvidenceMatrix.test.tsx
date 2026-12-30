@@ -255,7 +255,7 @@ describe('EvidenceMatrix', () => {
     ['arjun', 'Request evidence from Arjun Menon', 'button'],
     ['priya', 'View draft for Priya Nair', 'button'],
     ['sara', 'View status of Sara Al Qahtani’s request', 'link'],
-    ['bounced', 'Check email: Hala Saleh’s request was not delivered, send it again from My desk', 'link'],
+    ['bounced', 'Check email: Hala Saleh’s request may not have arrived, send it again from My desk', 'link'],
     ['replied', 'Review reply from Noor Haddad', 'link'],
   ] as const)('Scenario Outline: %s gets one action, %s', (id, name, role) => {
     const extra = byBiggestGap(columns, [

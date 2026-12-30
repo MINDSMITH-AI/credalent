@@ -2169,7 +2169,7 @@ export async function startWorkspaceSubscription(
 }
 
 /**
- * A workspace's subscription today (null without one), the plans it can move to and the clock's UTC day (AIV-P5-057).
+ * A workspace's subscription today (null without one), the plans it can move to and the clock's Gulf day (AIV-P5-057).
  * Metadata only. Null while the pilot runs, which shows no plan or trial (ADR-023 point 1): no account actions then.
  */
 export async function getWorkspaceSubscription(
@@ -2182,7 +2182,7 @@ export async function getWorkspaceSubscription(
     subscriptionConsole().subscriptionOf(workspaceId),
     getPlans().list(),
   ]);
-  return { subscription, plans, today: clock().toISOString().slice(0, 10) };
+  return { subscription, plans, today: gulfDay(clock()) };
 }
 
 /** What changing a workspace's plan or seats would do, every amount computed on the server. Writes nothing. */
@@ -3357,7 +3357,6 @@ export const businessBook = cache(async (): Promise<Book> => {
   const examples = new Set(companies.filter((company) => company.example).map((company) => company.id));
   return {
     today,
-    trialToday: now.toISOString().slice(0, 10),
     pilot,
     money,
     companies,

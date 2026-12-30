@@ -58,14 +58,14 @@ export const healthOf = (activeDays: number | null): Health =>
   activeDays === null ? 'unknown' : activeDays === 0 ? 'may_leave' : activeDays < 3 ? 'watch' : 'healthy';
 
 /** Every company paying today or on a trial, most urgent first, then by what it pays. */
-function companyRows({ companies, today, trialToday }: Book) {
+function companyRows({ companies, today }: Book) {
   return companies
     .flatMap((company) => {
       const terms = termsOf(company, today);
       const netMinor = terms && terms.netMinor > 0 ? terms.netMinor : null;
       const trialDaysLeft =
-        netMinor === null && company.trialEndsOn !== null && company.trialEndsOn >= trialToday
-          ? daysBetween(trialToday, company.trialEndsOn)
+        netMinor === null && company.trialEndsOn !== null && company.trialEndsOn >= today
+          ? daysBetween(today, company.trialEndsOn)
           : null;
       if (netMinor === null && trialDaysLeft === null) return [];
       const { id, name, members, jobs, activeDays } = company;

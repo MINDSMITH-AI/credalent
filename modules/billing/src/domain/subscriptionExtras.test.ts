@@ -151,8 +151,10 @@ describe('the plan value comes back when an override ends', () => {
   const at = (iso: string) => liveOverrides([members], new Date(iso));
 
   // SAFETY: mutation check: made liveOverrides return every override -> this test failed (the ended one was still live)
-  it('is on through 31 March and gone from 1 April (UTC), with no job run', () => {
-    expect(at('2027-03-31T23:59:59Z')).toEqual([members]);
+  // SAFETY: mutation check: read the UTC day in liveOverrides -> this test failed (live at 20:00 UTC)
+  it('is on through 31 March and gone from Gulf midnight, with no job run', () => {
+    expect(at('2027-03-31T19:59:00Z')).toEqual([members]);
+    expect(at('2027-03-31T20:00:00Z')).toEqual([]);
     expect(at('2027-04-01T00:00:00Z')).toEqual([]);
   });
 });

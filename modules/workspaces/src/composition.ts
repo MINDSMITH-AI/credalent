@@ -621,6 +621,20 @@ export function createHeldMessages(db: Db, now: () => Date) {
           .onConflictDoUpdate({ target: [heldMessage.queue, heldMessage.messageId], set: { heldAt: now() } });
       }),
     release,
+    /** True while any message of the workspace is still held: its emails wait on purpose (AIV-P2-242). */
+    waiting: (workspaceId: string) =>
+      withWorkspace(
+        db,
+        workspaceId,
+        async (tx) =>
+          (
+            await tx
+              .select({ id: heldMessage.messageId })
+              .from(heldMessage)
+              .where(eq(heldMessage.workspaceId, workspaceId))
+              .limit(1)
+          ).length > 0,
+      ),
     /** `release` for each workspace; one that fails is reported and does not stop the others. */
     async releaseAll(
       workspaceIds: string[],
