@@ -270,6 +270,7 @@ export type CreateJobInput = Pick<Job, 'title' | 'jobType' | 'description' | 'sy
       | 'workPattern'
       | 'notes'
       | 'facts'
+      | 'applicationsCloseOn'
     >
   >;
 
@@ -569,6 +570,16 @@ export function jobsUseCases({
       after,
     });
 
+  /** A job added with a close day (AIV-P1-775) records it as a change of days does, from none. */
+  const auditNewDays = async (ctx: WorkspaceContext, job: Job) => {
+    if (job.applicationsCloseOn === null) return;
+    await auditDays(
+      ctx,
+      { ...job, applicationsCloseOn: null },
+      { applicationsOpenOn: null, applicationsCloseOn: job.applicationsCloseOn },
+    );
+  };
+
   /** Takes a published job off the candidate site and audits it; the caller has authorised and locked the job. */
   async function takeDown(ctx: WorkspaceContext, job: Job) {
     await unlist({ storeFor, publishListingChange }, ctx, job, now());
@@ -648,8 +659,7 @@ export function jobsUseCases({
       stageChangedAt: now(),
       closedAt: null,
       nextDeadline: null,
-      applicationsOpenOn: null,
-      applicationsCloseOn: null,
+      ...validApplicationDays({ applicationsOpenOn: null, applicationsCloseOn: input.applicationsCloseOn ?? null }),
       seniority: validSeniority(input.seniority ?? null),
       // Its public address from the day it exists (AIV-P1-668); no listing, so no page, until a guide is approved.
       publicSlug: slugFor(title, newId().slice(-12)),
@@ -713,6 +723,7 @@ export function jobsUseCases({
           ...(connector && { via: 'connector', client: connector.client, tool: connector.tool }),
         },
       });
+      await auditNewDays(ctx, job);
       return job;
     },
 
@@ -777,6 +788,7 @@ export function jobsUseCases({
           skillKeys: skills.map((s) => s.skillKey).join(','),
         },
       });
+      await auditNewDays(ctx, job);
       // The last statement before commit (AGENTS.md 3.6): the file's id only, never its name or content.
       if (sourceFileId)
         await audit(ctx, {
@@ -968,6 +980,8 @@ export function jobsUseCases({
         ...(input.seniority !== undefined && { seniority: validSeniority(input.seniority) }),
         ...(input.team !== undefined && { team: input.team?.trim() || null }),
         ...(input.facts !== undefined && { facts: validFacts(input.facts) }),
+        // Checked against WORK_PATTERNS by the job table's constraint.
+        ...(input.workPattern !== undefined && { workPattern: input.workPattern }),
         ...days,
       };
       const changed = changedDetails(job, next);

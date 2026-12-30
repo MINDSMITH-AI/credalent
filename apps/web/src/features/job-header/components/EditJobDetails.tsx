@@ -10,7 +10,7 @@ import { useId } from 'react';
 import { JobFactsFields } from '@/features/job-new/index.ts';
 import { factErrors, type FactValues } from '@/features/job-new/domain/jobFacts.ts';
 import { DESCRIPTION_MAX, TEXT_MAX } from '@/features/job-new/domain/jobNew.ts';
-import { SENIORITY_LEVELS, SENIORITY_TRACKS, type EditDetailsView } from '../domain/editDetails.ts';
+import { SENIORITY_LEVELS, SENIORITY_TRACKS, WORK_PATTERNS, type EditDetailsView } from '../domain/editDetails.ts';
 import { jobPageHref } from '../domain/jobHeader.ts';
 import { ApplicationDaysFields } from './ApplicationDaysFields.tsx';
 import { ListedWordingNote } from './ListedWordingNote.tsx';
@@ -124,6 +124,24 @@ export function EditJobDetails({
             value={view.values.team}
             onChange={(event) => view.onChange('team', event.target.value)}
           />
+        </div>
+        <div className="flex flex-col gap-2">
+          <Label htmlFor={`${id}-work-mode`}>
+            {tNew('paste.workMode')}
+            <span className="ms-1 font-normal text-text-2">{tNew('optional')}</span>
+          </Label>
+          <Select
+            id={`${id}-work-mode`}
+            value={view.values.workPattern}
+            onChange={(event) => view.onChange('workPattern', event.target.value)}
+          >
+            <option value="">{tNew('paste.workModeNotStated')}</option>
+            {WORK_PATTERNS.map((mode) => (
+              <option key={mode} value={mode}>
+                {tNew(`paste.workModes.${mode}`)}
+              </option>
+            ))}
+          </Select>
         </div>
         <JobFactsFields values={view.values} onChange={view.onChange} invalid={view.failed === 'facts'} />
         {/* AIV-P1-556: the seniority, as Add a job sets it; one track's levels only. */}

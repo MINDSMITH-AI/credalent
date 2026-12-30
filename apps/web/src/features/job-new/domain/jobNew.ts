@@ -26,6 +26,8 @@ const FIELDS = [
   // AIV-P1-670: the work mode (on_site, hybrid, remote; '' is not stated) and the recruiter's own notes.
   'workMode',
   'notes',
+  // AIV-P1-775: the day public applications close; '' is no limit.
+  'applicationsCloseOn',
   // AIV-P1-687: the other details the description states, saved as one value on the job.
   ...FACT_FIELDS,
 ] as const;
@@ -88,6 +90,7 @@ const newJobForm = (catalogue: CatalogueContent) =>
       hiringOwnerUserId: optionalId,
       workMode: z.union([z.literal('').transform(() => null), z.enum(WORK_PATTERNS)]),
       notes: optional(NOTES_MAX),
+      applicationsCloseOn: z.union([z.literal('').transform(() => null), z.iso.date()]),
       ...(Object.fromEntries(FACT_FIELDS.map((f) => [f, z.string().default('')])) as Record<
         keyof FactValues,
         z.ZodDefault<z.ZodString>
@@ -294,6 +297,7 @@ export type DetailsValues = Partial<
     | 'workMode'
     | 'clientId'
     | 'team'
+    | 'applicationsCloseOn'
     | 'seniorityTrack'
     | 'seniorityLevel'
     | (typeof FACT_FIELDS)[number]

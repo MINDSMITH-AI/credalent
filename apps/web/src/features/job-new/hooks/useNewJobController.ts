@@ -128,7 +128,13 @@ export function useNewJobController(defaultJobType: string, catalogue: Catalogue
           // Held in state, not in the page: the level's select shows only once the track is set.
           if (name === 'seniorityTrack' || name === 'seniorityLevel') continue;
           const field = el.elements.namedItem(name) as HTMLInputElement | HTMLSelectElement | null;
-          if (field && !field.value) field.value = value;
+          if (!field || field.value) continue;
+          field.value = value;
+          // As if chosen or typed: a Select shows it, and the fields' own messages and the kept draft follow (AIV-P1-775).
+          field.dispatchEvent(new Event('change', { bubbles: true }));
+          field.dispatchEvent(new Event('input', { bubbles: true }));
+          // A day read from the text can be wrong or gone by: the card opens so she sees it before saving.
+          if (name === 'applicationsCloseOn') setDetailsOpen(true);
         }
       if (el) setValues(formValues(new FormData(el)));
       if (read.status === 'read' && read.values.title && !title.trim()) setTitle(read.values.title);

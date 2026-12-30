@@ -76,7 +76,8 @@ export function RubricEditable({
   const view = approverView(rubric, link);
   return (
     <>
-      {justSaved && <JobSaved />}
+      {/* It calls the guide a draft to approve, so it goes once a version is approved (AIV-P1-775). */}
+      {justSaved && !rubric.history.some((v) => v.status === 'approved') && <JobSaved />}
       <Rubric
         // An editor keeps reading the version in force, as edit mode does (AIV-P1-013); the hiring owner reads what was sent.
         state={{ status: 'ready', rubric: approver && !canEdit ? view.rubric : rubric }}

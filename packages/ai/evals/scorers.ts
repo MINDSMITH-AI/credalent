@@ -1,6 +1,6 @@
 import { isDeepStrictEqual } from 'node:util';
 import { z } from 'zod';
-import { checkOutput, findQuote, type SourceKind } from '../src/citations.ts';
+import { checkOutput, findCited, findQuote, type SourceKind } from '../src/citations.ts';
 import { CONTACT_EXTRACTION_TASKS, redactSources } from '../src/identifiers.ts';
 import { identifiersOf, onlyForm, type GoldenCase, type SuggestionFault } from './golden.ts';
 
@@ -47,22 +47,23 @@ function codeShown(cited: unknown, byId: ReadonlyMap<string, string>): boolean {
 
 /**
  * A statement is valid when it cites at least one source (a quote, or lines of code), every cited id was given, and every
- * quote occurs in that source, matched as the citation contract matches it (citations.ts findQuote), and every cited
+ * quote occurs in that source, matched as the citation contract matches it (citations.ts findCited), and every cited
  * line is one the source shows. Must be 100% (AGENTS.md 1.6).
  */
 export function citationValidity(output: unknown, sources: Sources, statementPaths: string[] = []): Ratio {
-  const byId = new Map(sources.map((source) => [source.id, source.text]));
+  const byId = new Map(sources.map((source) => [source.id, source]));
+  const texts = new Map(sources.map((source) => [source.id, source.text]));
   const perStatement = statements(output, statementPaths).map(({ path, statement }) => {
     const citations = citationsOf(statement);
     const code = Array.isArray(statement['code']) ? statement['code'] : [];
     if (citations.length === 0 && code.length === 0) return [`${path}: cites nothing`];
-    const unread = code.flatMap((cited, i) => (codeShown(cited, byId) ? [] : [`${path}.code[${i}]: lines not shown`]));
+    const unread = code.flatMap((cited, i) => (codeShown(cited, texts) ? [] : [`${path}.code[${i}]: lines not shown`]));
     const misquoted = citations.flatMap((citation, i) => {
       const sourceId = isRecord(citation) ? citation['sourceId'] : undefined;
       const quote = isRecord(citation) ? citation['quote'] : undefined;
-      const text = typeof sourceId === 'string' ? byId.get(sourceId) : undefined;
-      if (text === undefined) return [`${path}.citations[${i}]: unknown source ${String(sourceId)}`];
-      if (typeof quote !== 'string' || !findQuote(text, quote))
+      const source = typeof sourceId === 'string' ? byId.get(sourceId) : undefined;
+      if (!source) return [`${path}.citations[${i}]: unknown source ${String(sourceId)}`];
+      if (typeof quote !== 'string' || !findCited(source, quote))
         return [`${path}.citations[${i}]: quote not in ${sourceId}`];
       return [];
     });

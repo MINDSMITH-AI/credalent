@@ -19,4 +19,13 @@ describe('useCloseJobController', () => {
     });
     expect(hook.result.current.atLimit).toBe(atLimit);
   });
+
+  // AIV-P1-775 (F2)
+  it('drops the reason error as soon as a reason is typed', async () => {
+    const hook = renderHook(() => useCloseJobController(JOB, false, '', '', { closeJob: vi.fn() }));
+    await act(async () => void (await hook.result.current.onConfirm()));
+    expect(hook.result.current.reasonError).toBe(true);
+    act(() => hook.result.current.onReasonChange('The role is filled.'));
+    expect(hook.result.current.reasonError).toBe(false);
+  });
 });

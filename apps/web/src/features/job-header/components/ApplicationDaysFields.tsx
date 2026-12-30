@@ -1,6 +1,7 @@
 import { useTranslations } from '@credalent/i18n/react';
 import { Input, Label } from '@credalent/ui';
 import { useId } from 'react';
+import { PastCloseNote } from '@/features/job-new';
 
 type Field = 'applicationsOpenOn' | 'applicationsCloseOn';
 
@@ -50,13 +51,15 @@ export function ApplicationDaysFields({
           <Input
             id={`${id}-close`}
             type="date"
-            aria-describedby={invalid && errorId ? `${id}-help ${errorId}` : `${id}-help`}
+            aria-describedby={invalid && errorId ? `${id}-help ${errorId}` : `${id}-help ${id}-past`}
             aria-invalid={invalid || undefined}
             value={closeOn}
             onChange={(event) => onChange('applicationsCloseOn', event.target.value)}
           />
         </div>
       </div>
+      {/* Not beside a refusal that already says so. */}
+      <PastCloseNote id={`${id}-past`} day={invalid ? '' : closeOn} />
     </fieldset>
   );
 }
