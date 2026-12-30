@@ -48,7 +48,7 @@ import { firstNameOf } from '@/features/evidence-requests/domain/request.ts';
 import { formatScore, scoreOf } from '@/features/ranking/domain/score.ts';
 import { rankOf, type CandidateRow, type Skill } from '@/features/ranking/domain/ranking.ts';
 import {
-  assessedRows,
+  countedAssessed,
   gap,
   strengths,
   suggestion,
@@ -150,7 +150,7 @@ export function GlanceSummary({
   const percent = score && verifiedPercent(score);
   const top = score !== null && topPick(rows) === row?.personId;
   // `rows` are the job's people still on it: the ranking page's count, assessed or not (AIV-P1-488).
-  const notAssessed = rows.length - assessedRows(rows).length;
+  const notAssessed = rows.length - countedAssessed(rows);
   const figures: (readonly [label: string, value: string | null, detail?: string | undefined])[] = score
     ? [
         [

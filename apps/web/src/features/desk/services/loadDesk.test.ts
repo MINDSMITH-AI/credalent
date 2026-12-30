@@ -1,3 +1,4 @@
+import { ForbiddenError } from '@credalent/workspaces';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { loadDesk } from './loadDesk.ts';
 
@@ -27,6 +28,7 @@ const fake = vi.hoisted(() => ({
   requests: vi.fn(async (): Promise<unknown[]> => []),
   undelivered: vi.fn(async (): Promise<unknown[]> => []),
   cvStatuses: vi.fn(async (): Promise<unknown[]> => []),
+  asked: vi.fn(),
   interviews: vi.fn(async (): Promise<unknown[]> => []),
   other: { role: 'recruiter', status: 'active' },
   offers: vi.fn(async (): Promise<unknown[]> => []),
@@ -70,7 +72,11 @@ vi.mock('@/server/evidence', () => ({
     listOpenRequestsForJobs: (_c: unknown, ids: string[]) => forJobs(fake.requests, ids),
     listAnsweredRequests: async () => [],
     listUndeliveredRequests: fake.undelivered,
-    listCvStatusesForJobs: (_c: unknown, of: Map<string, string[]>) => forJobs(fake.cvStatuses, of.keys()),
+    listCvStatusesForJobs: (_c: unknown, of: Map<string, string[]>) => {
+      fake.asked(of);
+      return forJobs(fake.cvStatuses, of.keys());
+    },
+    listCvStatuses: fake.cvStatuses,
   }),
 }));
 vi.mock('@/server/intake', () => ({
@@ -186,6 +192,49 @@ describe('loadDesk first pass and round cards', () => {
       { id: 'pk1', jobId: 'qa', status: 'decided', preparedAt: at, links: { active: 1, expired: 0, revoked: 0 } },
     ]);
     expect(kinds((await loadDesk())?.you)).not.toContain('roundDone');
+  });
+});
+
+describe('loadDesk counts', () => {
+  it.each(['recruiter', 'hiring_owner'])(
+    'AIV-P1-776: an empty result on an unreadable CV is not counted as assessed (%s)',
+    async (role) => {
+      setUp(role);
+      fake.rankings.mockResolvedValue({
+        qa: {
+          status: 'ranked',
+          rubricVersionId: 'v1',
+          rows: [row('priya', 82, 60), { ...row('ali', 0, 0), notYetScored: true }],
+        },
+      });
+      fake.cvStatuses.mockResolvedValue([
+        { candidateId: 'ali', cv: { sourceId: 's', fileId: 'f', status: 'unreadable' }, mappingFailed: null },
+      ]);
+      expect((await loadDesk())?.jobs?.[0]).toMatchObject({ jobId: 'qa', assessed: 1 });
+      // The recruiter's one read holds the empty result beside the Inbox's people.
+      if (role === 'recruiter') expect(fake.asked.mock.calls[0]?.[0].get('qa')).toEqual(['new', 'ali']);
+    },
+  );
+});
+
+describe('loadDesk: a hiring owner and a person merged away', () => {
+  // AIV-P1-776: `listRankings` keeps their result, but they have no application, and evidence refuses such a person.
+  // SAFETY: mutation check: passed every ranking row to assessedRankings -> this test failed (ForbiddenError)
+  it('never asks for their CV status, and the desk loads', async () => {
+    setUp('hiring_owner');
+    fake.rankings.mockResolvedValue({
+      qa: {
+        status: 'ranked',
+        rubricVersionId: 'v1',
+        rows: [row('priya', 82, 60), { ...row('gone', 0, 0), notYetScored: true }],
+      },
+    });
+    fake.cvStatuses.mockImplementation(async (...args: unknown[]) => {
+      if ((args[2] as string[] | undefined)?.includes('gone')) throw new ForbiddenError();
+      return [];
+    });
+    expect((await loadDesk())?.jobs?.[0]).toMatchObject({ jobId: 'qa', assessed: 1 });
+    expect(fake.cvStatuses).not.toHaveBeenCalled();
   });
 });
 

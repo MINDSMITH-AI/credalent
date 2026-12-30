@@ -38,7 +38,7 @@ const h = vi.hoisted(() => ({
   record: vi.fn(),
   jobs: { getJob: vi.fn() },
   intake: { listApplicationsForJob: vi.fn() },
-  assessment: { listRanking: vi.fn(), getLatestAssessment: vi.fn(), countAssessed: vi.fn() },
+  assessment: { listRanking: vi.fn(), getLatestAssessment: vi.fn() },
   evidence: { listEvidenceForCandidate: vi.fn(), listCvStatuses: vi.fn(), countPendingReads: vi.fn() },
   approvedRubric: vi.fn(),
 }));
@@ -186,9 +186,6 @@ beforeEach(() => {
   });
   seedRanking(25);
   // Everyone assessed and nothing pending unless a test says otherwise (AIV-P1-246).
-  h.assessment.countAssessed.mockImplementation(async (_ctx: unknown, [jobId]: string[]) => ({
-    [jobId ?? '']: ((await h.intake.listApplicationsForJob()) as unknown[]).length,
-  }));
   h.evidence.listCvStatuses.mockImplementation(async (_ctx: unknown, _jobId: string, ids: string[]) =>
     ids.map((candidateId) => ({
       candidateId,
@@ -317,6 +314,9 @@ describe('get_ranking', () => {
   });
 
   it('Scenario: A job with no assessments yet', async () => {
+    // Held (AIV-P2-160): nobody is assessing them until a person picks them.
+    const applicants = (await h.intake.listApplicationsForJob()) as object[];
+    h.intake.listApplicationsForJob.mockResolvedValue(applicants.map((a) => ({ ...a, held: true })));
     h.assessment.listRanking.mockResolvedValue({ status: 'ranked', rubricVersionId: RUBRIC, rows: [] });
     const result = await getRanking.call(caller, { jobId: PLATFORM });
     expect(result.structuredContent).toMatchObject({ candidates: [], basis: 'not_yet_available', total: 0 });
@@ -680,9 +680,14 @@ function seedApplicants(n: number, status: (i: number) => string | null = () => 
       };
     }),
   );
+  assessedCount(n);
 }
 const assessedCount = (n: number) =>
-  h.assessment.countAssessed.mockImplementation(async (_ctx: unknown, [jobId]: string[]) => ({ [jobId ?? '']: n }));
+  h.assessment.listRanking.mockResolvedValue({
+    status: 'ranked',
+    rubricVersionId: RUBRIC,
+    rows: Array.from({ length: n }, (_, i) => row(i + 1, 50, 60, null)),
+  });
 const observed = (value: number) => ({ value, basis: 'observed' });
 
 describe('get_job_progress', () => {
@@ -774,7 +779,6 @@ describe('get_ranking: still being assessed (AIV-P1-246)', () => {
         displayName: `Synthetic Applicant ${n}`,
       })),
     ]);
-    assessedCount(9);
     h.evidence.listCvStatuses.mockImplementation(async (_ctx: unknown, _jobId: string, ids: string[]) =>
       ids.map((candidateId, i) => ({
         candidateId,
@@ -799,7 +803,6 @@ describe('get_ranking: still being assessed (AIV-P1-246)', () => {
 
   it('no line while the scoring guide waits for approval: nothing is ranked yet', async () => {
     h.assessment.listRanking.mockResolvedValue({ status: 'awaiting_rubric' });
-    assessedCount(0);
     const result = await getRanking.call(caller, { jobId: SENIOR_AI });
     expect(text(result)).toBe('Nothing is ranked until the job’s scoring guide is approved in Credalent.');
   });

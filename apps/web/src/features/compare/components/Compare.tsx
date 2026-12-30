@@ -34,6 +34,8 @@
 //   page has one h1 and one breadcrumb;
 // - printed (AIV-P1-165), the actions and assistant strip are left out and a line under the subtitle reads
 //   "Prepared <date> · Confidential": a hand-off the browser prints, nothing sent or generated;
+// - the table's header band starts at the card's top edge; the artboard leaves card padding above its white header,
+//   which under the grey band read as an empty strip (AIV-P1-776);
 // - the sidebar, search and top bar are the shell's.
 
 import { useTranslations } from '@credalent/i18n/react';
@@ -178,7 +180,8 @@ export function Compare({
         )}
         <Card className="min-w-0">
           {/* Every column's name is a link and every ★ a stop, so the keyboard reaches (and scrolls to) each one. */}
-          <div className="-mx-6 overflow-x-auto print:overflow-visible">
+          {/* AIV-P1-776: the header band starts at the card's edge, with no empty strip of card padding above it. */}
+          <div className="-mx-6 -mt-6 overflow-x-auto max-sm:-mt-4 print:overflow-visible">
             <table aria-label={t('compare.simple.tableLabel')} className="w-full border-collapse text-start text-body">
               <thead>
                 <tr className="bg-surface-subtle text-label text-text-2">

@@ -22,7 +22,7 @@ const fake = vi.hoisted(() => ({
   approvedRubric: vi.fn(),
   snapshot: vi.fn(),
   latest: vi.fn(),
-  countAssessed: vi.fn(),
+  ranking: vi.fn(),
   cvStatuses: vi.fn(),
   questions: vi.fn(),
   evidence: vi.fn(),
@@ -48,7 +48,7 @@ vi.mock('@/server/assessment', () => ({
   readSnapshotAsSystem: fake.snapshot,
   getAssessment: () => ({
     getLatestAssessment: fake.latest,
-    countAssessed: fake.countAssessed,
+    listRanking: fake.ranking,
     getSuggestedQuestions: fake.questions,
     scoreHistory: fake.history,
   }),
@@ -124,7 +124,10 @@ beforeEach(() => {
   fake.approvedRubric.mockResolvedValue(RUBRIC);
   fake.clientName.mockResolvedValue(null);
   fake.latest.mockResolvedValue(null);
-  fake.countAssessed.mockResolvedValue({ [JOB]: 2 });
+  fake.ranking.mockResolvedValue({
+    status: 'ranked',
+    rows: ['p1', 'p2'].map((candidateId) => ({ candidateId, notYetScored: false })),
+  });
   fake.cvStatuses.mockResolvedValue([]);
   fake.questions.mockResolvedValue(null);
   fake.evidence.mockResolvedValue([]);
@@ -621,7 +624,7 @@ describe('card text (AIV-P2-011) and loadPackPreview (AIV-P1-116)', () => {
       ],
     });
     // The counts and levels are this job's, for the pack's members only.
-    expect(fake.countAssessed).toHaveBeenCalledWith(fake.ctx, [JOB]);
+    expect(fake.ranking).toHaveBeenCalledWith(fake.ctx, JOB);
     expect(fake.cvStatuses).toHaveBeenCalledWith(fake.ctx, JOB, ['p1', 'p2']);
     // Once for the page's current scores (AIV-P1-287), once for the preview's levels.
     expect(fake.latest.mock.calls.map(([, c, j]) => [c, j])).toEqual([

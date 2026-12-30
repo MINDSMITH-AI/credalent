@@ -68,6 +68,8 @@ vi.mock('@/server/evidence', () => ({
     listEvidenceForCandidate: fake.evidence,
     getCvParse: fake.cvParse,
     listCvStatuses: fake.statuses,
+    listCvStatusesForJobs: async (c: unknown, of: Map<string, string[]>) =>
+      new Map(await Promise.all([...of].map(async ([job, ids]) => [job, await fake.statuses(c, job, ids)] as const))),
     listCandidateCvs: fake.storedCvs,
     getEvidenceMapping: fake.mapping,
     listReferences: fake.references,
@@ -252,6 +254,22 @@ describe('loadProfile: someone removed from the job (AIV-P1-465)', () => {
     fake.ranking.mockResolvedValue({ status: 'ranked', rubricVersionId: VERSION, rows: [row] });
     const profile = await loadProfile(SARA, JOB);
     expect(profile).toMatchObject({ fit: { status: 'scored', rank: 1, ranked: 4, notAssessed: 3 } });
+  });
+
+  it('AIV-P1-776: counts an empty result on an unreadable CV as not assessed', async () => {
+    assessed();
+    fake.list.mockResolvedValue([sara, { ...sara, applicationId: 'a2', personId: 'p2' }]);
+    fake.ranking.mockResolvedValue({
+      status: 'ranked',
+      rubricVersionId: VERSION,
+      rows: [row, { ...row, candidateId: 'p2', rank: 2, notYetScored: true }],
+    });
+    fake.statuses.mockImplementation(async (_ctx: unknown, _job: string, ids: string[]) =>
+      ids.includes('p2')
+        ? [{ candidateId: 'p2', cv: { sourceId: 's', fileId: 'f', status: 'unreadable' }, mappingFailed: null }]
+        : [],
+    );
+    expect(await loadProfile(SARA, JOB)).toMatchObject({ fit: { rank: 1, ranked: 2, notAssessed: 1 } });
   });
 
   it('her own profile once removed keeps her scores and holds no position', async () => {

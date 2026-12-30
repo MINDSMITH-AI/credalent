@@ -2,6 +2,7 @@ import 'server-only';
 import { log } from '@credalent/observability';
 import { ForbiddenError, JOB_SCOPED_ROLES } from '@credalent/workspaces';
 import { z } from 'zod';
+import { assessedRankings } from '@/server/assessed';
 import { getAssessment } from '@/server/assessment';
 import { getIdentity } from '@/server/auth';
 import { getIntake } from '@/server/intake';
@@ -44,7 +45,9 @@ export async function loadCalibrate(jobId: string): Promise<CalibrateData | 'not
     const names = new Map(applicants.map((a) => [a.personId, a.displayName] as const));
     // Not assessed = listed with no row in the ranking; not yet scored = a row with no evidence (as the ranking page counts).
     const ranking = await getAssessment().listRanking(ctx, jobId);
-    const rows = onJobRanking(ranking.status === 'ranked' ? ranking.rows : [], applicants);
+    // An empty result on an unreadable CV is not assessed (AIV-P1-776).
+    const assessed = (await assessedRankings(ctx, { [jobId]: ranking })).get(jobId) ?? [];
+    const rows = onJobRanking(assessed, applicants);
     const notAssessed = listedCount(applicants) - rows.length;
     const notScored = rows.filter((r) => r.notYetScored).length;
     // "Propose" and "Keep" are for whoever may change the scoring guide; assessment checks it again (AIV-P2-072).
