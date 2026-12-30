@@ -42,21 +42,25 @@ const links = (over: Partial<ClientLinks> = {}): ClientLinks => ({
   ...over,
 });
 
-function Harness({ value }: { value: ClientLinks }) {
+function Harness({ value, decided = false }: { value: ClientLinks; decided?: boolean }) {
   const view = useShareController({ jobId: id(1), packId: id(2) }, value.hiringOwner);
   return (
     <>
-      <ShareWithClient view={view} links={value} pack={{ job: 'Senior AI Engineer', count: 3, competencies: 4 }} />
+      <ShareWithClient
+        view={view}
+        links={value}
+        pack={{ job: 'Senior AI Engineer', count: 3, competencies: 4, decided }}
+      />
       <LinkedOnce view={view} />
       <ClientLinksList view={view} links={value} />
     </>
   );
 }
 
-async function open(value = links()) {
+async function open(value = links(), decided = false) {
   render(
     <IntlProvider {...intl}>
-      <Harness value={value} />
+      <Harness value={value} decided={decided} />
     </IntlProvider>,
   );
   await userEvent.click(screen.getByRole('button', { name: 'Share pack' }));
@@ -69,6 +73,14 @@ async function open(value = links()) {
   return dialog;
 }
 const row = (dialog: HTMLElement, name: string) => within(dialog).getByRole('group', { name });
+
+describe('AIV-P1-778: a decided pack asks for no decision', () => {
+  it('previews the email with the decisions, not a request for one', async () => {
+    const dialog = await open(links(), true);
+    expect(dialog.textContent).toContain('Shortlist with decisions: Senior AI Engineer');
+    expect(dialog.textContent).not.toMatch(/your decision|choose who/i);
+  });
+});
 
 describe('Scenario: The hiring owner is offered first', () => {
   it('lists Hassan Barakat, hiring owner, first, removable', async () => {

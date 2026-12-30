@@ -15,6 +15,7 @@ const draft: KeptDraft = {
     location: '',
     hiringOwnerUserId: '',
     workMode: '',
+    applicationsCloseOn: '',
     notes: '',
     seniorityTrack: 'individual',
     seniorityLevel: 'senior',

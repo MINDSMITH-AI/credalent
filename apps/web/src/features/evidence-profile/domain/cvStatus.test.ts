@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { cvView, inProgressCv, IN_PROGRESS, readTally } from './cvStatus.ts';
+import { cvView, inProgressCv, IN_PROGRESS, readTally, assessedResults } from './cvStatus.ts';
 
 // AIV-P1-167: a mapping the content filter refused has its own state and never a retry.
 const JOB = { jobId: 'job-1', rubricApproved: true };
@@ -135,6 +135,17 @@ describe('Feature: Stored CV claims reach the page, and an unread CV says so (AI
     });
   });
 
+  // AIV-P1-776. SAFETY: mutation check: counted `p.read` without `!gaveNothing(p)` -> this test failed (16 of 16)
+  it('reads 15 of 16 when the unreadable CV also has a result citing nothing', () => {
+    const read = Array.from({ length: 15 }, () => ({ read: true, cv: null }));
+    expect(readTally([...read, { read: true, cv: 'unreadable' }])).toEqual({
+      count: 15,
+      total: 16,
+      unread: 1,
+      all: 'no',
+    });
+  });
+
   it('Scenario: The job does not claim every CV was read', () => {
     expect(
       readTally([
@@ -185,5 +196,32 @@ describe('a held person (only the CV read) is never "being assessed"', () => {
 
   it('a spent AI budget stays visible with "Try again"', () => {
     expect(heldCv('parsed', 'budget')).toMatchObject({ state: 'budgetUsed', retry: { kind: 'mapping' } });
+  });
+});
+
+const status = (candidateId: string, read: 'parsed' | 'unreadable', mappingFailed: 'failed' | null = null) => ({
+  candidateId,
+  cv: { sourceId: 's', fileId: 'f', status: read },
+  mappingFailed,
+});
+
+describe('AIV-P1-776: who counts as assessed', () => {
+  it('leaves out a result citing nothing whose CV could not be read, and keeps a scored one', () => {
+    const results = [
+      { candidateId: 'sara', notYetScored: false },
+      { candidateId: 'omar', notYetScored: true },
+      { candidateId: 'karim', notYetScored: true },
+    ];
+    const statuses = [status('sara', 'unreadable'), status('omar', 'parsed'), status('karim', 'unreadable')];
+    expect(assessedResults(results, statuses).map((r) => r.candidateId)).toEqual(['sara', 'omar']);
+    // A read still waiting past its limit is "not read yet", never "could not be read" (AIV-P1-705).
+    const stuck = [
+      {
+        candidateId: 'karim',
+        cv: { sourceId: 's', fileId: 'f', status: 'failed' as const, stuck: true as const },
+        mappingFailed: null,
+      },
+    ];
+    expect(assessedResults(results, stuck)).toHaveLength(3);
   });
 });

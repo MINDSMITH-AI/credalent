@@ -1,9 +1,11 @@
 import 'server-only';
 import { createAudit } from '@credalent/audit/composition';
+import type { JobRanking } from '@credalent/assessment';
 import type { InsightsContract, RoleEvidence } from '@credalent/insights';
 import { createInsights } from '@credalent/insights/composition';
 import type { WorkspaceContext } from '@credalent/workspaces';
 import { evidenceFound } from '@/features/job-header/domain/jobHeader.ts';
+import { assessedRankings } from './assessed';
 import { getAssessment } from './assessment';
 import { getDb } from './db';
 import { getApprovedRubricReads, getJobs } from './jobs';
@@ -17,7 +19,8 @@ import { getWorkspaces } from './workspace';
  */
 export async function rolesEvidence(ctx: WorkspaceContext): Promise<RoleEvidence[]> {
   const jobs = (await getJobs().listJobsForDesk(ctx)).filter((job) => job.stage !== 'closed' && job.rubric.approved);
-  const roles: RoleEvidence[] = [];
+  const roles: Omit<RoleEvidence, 'found'>[] = [];
+  const rankings: Record<string, JobRanking> = {};
   // One after another: the reads share the request's transaction.
   // shortcut: three reads per approved job; batch them when a workspace runs more than a few dozen open jobs.
   for (const job of jobs) {
@@ -25,16 +28,17 @@ export async function rolesEvidence(ctx: WorkspaceContext): Promise<RoleEvidence
     if (matrix.status !== 'ranked') continue;
     const rubric = await getApprovedRubricReads().approvedRubric(ctx.tx, ctx.workspaceId, job.id);
     if (rubric?.id !== matrix.rubricVersionId) continue;
-    const ranking = await getAssessment().listRanking(ctx, job.id);
+    rankings[job.id] = await getAssessment().listRanking(ctx, job.id);
     roles.push({
       jobId: job.id,
       jobTitle: job.title,
-      found: evidenceFound(ranking.status === 'ranked' ? ranking.rows : []),
       competencies: rubric.competencies.map((c) => ({ id: c.id, name: c.name, weightPercent: c.weightPercent })),
       ranked: matrix.rows,
     });
   }
-  return roles;
+  // As the Jobs list: an empty result on an unreadable CV is not assessed (AIV-P1-776).
+  const assessed = await assessedRankings(ctx, rankings);
+  return roles.map((role) => ({ ...role, found: evidenceFound(assessed.get(role.jobId) ?? []) }));
 }
 
 let insights: InsightsContract | undefined;

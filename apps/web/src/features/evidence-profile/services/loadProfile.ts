@@ -9,8 +9,10 @@ import { log } from '@credalent/observability';
 import { JOB_SCOPED_ROLES, type WorkspaceContext } from '@credalent/workspaces';
 import { unstable_rethrow } from 'next/navigation';
 import { z } from 'zod';
+import { assessedRankings } from '@/server/assessed';
 import { getAssessment } from '@/server/assessment';
 import { getIdentity } from '@/server/auth';
+import { getDecisions } from '@/server/decisions';
 import { getEvidence } from '@/server/evidence';
 import { getFiles } from '@/server/files';
 import { getIntake } from '@/server/intake';
@@ -30,7 +32,7 @@ import { citation, evidenceCards, sourceNotes, type SourceNoteView } from '../do
 import { filesReadOf } from '../domain/filesRead.ts';
 import { isReferable, referenceHref } from '../domain/references.ts';
 import { needRows } from '../domain/needs.ts';
-import type { Fit, ProfileData } from '../domain/profile.ts';
+import type { Fit, ProfileData, ProfileExplanation } from '../domain/profile.ts';
 import { addedLinkState, unreadCvLinks, type AddedLink } from '../domain/workLinks.ts';
 
 const notInProgress = (cv: CvView | null) => (cv && !inProgressCv(cv) ? cv : null);
@@ -129,8 +131,6 @@ async function addedLinksOf(
  * the 403 page (`inActiveWorkspace`). A hiring owner or interviewer granted the job reads the cited excerpts and the
  * sources' names, never a link to an uploaded file nor the "Unusual content" quotes (AGENTS.md 1.9).
  */
-// shortcut: the explanation loads with the page, so the first view of a new snapshot waits for the model (cached after,
-// AIV-P1-033); stream it under Suspense if pilot recruiters wait on it.
 export async function loadProfile(
   candidateId: string,
   jobId: string | undefined,
@@ -191,6 +191,10 @@ export async function loadProfile(
       .filter((c) => !['fork', 'check_live', 'checking'].includes(c.check.outcome))
       .map((c) => c.repository);
     const filesRead = filesReadOf(checks, new Map(rubric?.competencies.map((c) => [c.id, c.name] as const)));
+    // Only someone advanced can be recorded as hired, so nobody else's profile asks.
+    const hired =
+      applicant.stage === 'round2_shortlist' &&
+      (await getDecisions().listHiredCandidateIds(ctx, job)).includes(candidateId);
     const base = {
       ...(references.length && { references }),
       ...(githubChecks.length && { githubChecks }),
@@ -202,6 +206,7 @@ export async function loadProfile(
       client: await clientName(ctx, found.clientId),
       name: applicant.displayName,
       stage: applicant.stage,
+      ...(hired && { hired: true as const }),
       ...(interview && { interview }),
       archived: Boolean(applicant.archivedAt),
       ...(applicant.held && { held: true as const }),
@@ -251,6 +256,8 @@ export async function loadProfile(
     // profile shows their scores and no position.
     const onJob = onJobRanking(ranking.rows, applicants);
     const removed = applicant.stage === 'removed';
+    // For the counts only: ranks and rows are the ranking's own (AIV-P1-776).
+    const assessedOnJob = (await assessedRankings(ctx, { [job]: { ...ranking, rows: onJob } })).get(job) ?? [];
     const row = (removed ? ranking.rows : onJob).find((r) => r.candidateId === candidateId);
     if (!row) return { ...base, fit: { status: 'not_scored' }, ...none, cv: cv(true) };
     const latest = await getAssessment().getLatestAssessment(ctx, candidateId, job);
@@ -280,7 +287,7 @@ export async function loadProfile(
           competencyCount: row.competencyCount,
           // Everyone the ranking page lists, so "#1 of 4" matches it; those with no assessment are said apart (AIV-P1-488).
           ranked: listedCount(applicants),
-          notAssessed: listedCount(applicants) - onJob.length,
+          notAssessed: listedCount(applicants) - assessedOnJob.length,
           // Claims that widen "up to": a CV line counted on another competency is one claim, not two (AIV-P1-285).
           openClaims: results.filter((c) => (c.countedLevel ?? c.claimedLevel) > c.proven.level).length,
           // From the rows `listRanking` authorised above: the same rule and rows as the ranking's own line.
@@ -357,7 +364,11 @@ export async function loadProfile(
   if (!result) return null;
   const profile = result.value;
   if (typeof profile === 'string' || profile.fit.status !== 'scored') return profile;
-  return { ...profile, explanation: await explanationOf(workspaceId, candidateId, job) };
+  // Not awaited: the score and evidence show while the model writes, and the explanation streams in (AIV-P1-779).
+  const explanation = explanationOf(workspaceId, candidateId, job);
+  // A refusal it rethrows is raised where the page reads it; this only stops Node calling it unhandled before then.
+  explanation.catch(() => {});
+  return { ...profile, explanation };
 }
 
 /** Each required skill's state and what was asked of it (AIV-P1-564), as the evidence module says who may read it. */
@@ -385,11 +396,7 @@ async function skillGapsOf(ctx: WorkspaceContext, jobId: string, candidateId: st
  * failure of these steps (a pool timeout, a database error) other than a refusal shows the profile with "Explanation
  * unavailable, try again"; a model failure gives the template, as before (AIV-P1-033).
  */
-async function explanationOf(
-  workspaceId: string,
-  candidateId: string,
-  jobId: string,
-): Promise<ProfileData['explanation']> {
+async function explanationOf(workspaceId: string, candidateId: string, jobId: string): Promise<ProfileExplanation> {
   try {
     const explanation = await getAssessment().explainRanking(workspaceSteps(workspaceId), candidateId, jobId);
     return explanation && { source: explanation.source, statements: explanation.statements };

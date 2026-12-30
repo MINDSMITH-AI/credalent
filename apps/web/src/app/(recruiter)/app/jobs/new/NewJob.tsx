@@ -109,6 +109,8 @@ function AddJob({
         onStartAgain={unsaved.onStartAgain}
         onSaveDraft={unsaved.onSaveDraft}
         draftSaved={unsaved.draftSaved}
+        draftNotKept={unsaved.draftNotKept}
+        closeDay={job.values.applicationsCloseOn}
         leaving={unsaved.leaving}
         onStay={unsaved.onStay}
         onLeave={unsaved.onLeave}

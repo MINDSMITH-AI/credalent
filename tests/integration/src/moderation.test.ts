@@ -505,3 +505,21 @@ describe('Feature: Appeal a moderation decision', () => {
     expect(await waiting(decisionId)).toBeUndefined();
   });
 });
+
+// AIV-P1-773: synthetic text only. Last in the file, so the listing it publishes joins no other test's queue.
+describe('Scenario: Operator moderation covers the same kinds (AIV-P1-773)', () => {
+  it('suggests a listing that asks for a gender, an age range, a marital status and a nationality, and only a decision changes it', async () => {
+    const title = 'QA Automation Engineer';
+    const jobId = await published(title, 'Male candidates only, aged 25 to 35, single, Arab nationals preferred.');
+    const flags = [{ rule: 'age', limit: 35 }, { rule: 'gender' }, { rule: 'marital' }, { rule: 'nationality' }];
+    expect((await queue()).find((l) => l.title === title)?.flags).toEqual(flags);
+    // Reading the queue changes nothing: still published, with the description as the recruiter wrote it.
+    const listed = await publicJob(jobId);
+    expect(listed?.open && listed.job.description).toBe(
+      'Male candidates only, aged 25 to 35, single, Arab nationals preferred.',
+    );
+    await moderation.decideListing({ ...on(jobId, flags as ListingFlag[]), decision: 'no_problem' });
+    expect((await queue()).map((l) => l.title)).not.toContain(title);
+    expect(await isPublished(jobId)).toBe(true);
+  });
+});

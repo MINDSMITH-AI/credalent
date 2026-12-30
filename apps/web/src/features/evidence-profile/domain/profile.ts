@@ -53,6 +53,9 @@ export type Fit =
         removed?: true;
       });
 
+export type ProfileExplanation =
+  { source: 'ai' | 'template'; statements: ExplanationStatement[] } | 'unavailable' | null;
+
 /** The top of the candidate evidence profile (AIV-P1-043) as the page hands it to the browser: plain data. */
 export type ProfileData = {
   skillSources?: Record<string, { name: string; limit: string; quote?: string }>;
@@ -66,6 +69,8 @@ export type ProfileData = {
   /** Null only if the person record is gone. */
   name: string | null;
   stage: Stage;
+  /** Their hire is recorded for this job, which is no intake stage. */
+  hired?: true;
   /** The application's current interview round, so the profile names the stage the ranking does (AIV-P1-321). */
   interview?: RowInterview;
   /** Archived (AIV-P2-140): the "Archived" badge; the profile and its history stay as they are. */
@@ -81,9 +86,9 @@ export type ProfileData = {
   canRateAi: boolean;
   /**
    * "Why they are ranked here" (AIV-P1-033); null when there is no result on the approved rubric version; `unavailable`
-   * when it could not be read or stored this time (AIV-P1-421).
+   * when it could not be read or stored this time (AIV-P1-421). A promise while the page streams it in (AIV-P1-779).
    */
-  explanation: { source: 'ai' | 'template'; statements: ExplanationStatement[] } | 'unavailable' | null;
+  explanation: ProfileExplanation | Promise<ProfileExplanation>;
   /** "Competency by competency" (AIV-P1-045), heaviest first; empty with no result on the approved rubric version. */
   competencies: EvidenceCard[];
   references?: ReferenceView[];

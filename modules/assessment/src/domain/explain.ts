@@ -177,6 +177,7 @@ const CLAIM_CREDIT = /\b(?:back(?:s|ed|ing)?|check(?:s|ed)?|support(?:s|ed)?)\b/
  * only when the facts do and not of a claim, never calls anything verified, proven or confirmed, and never says a claim
  * is checked, backed or supported.
  */
+// Changing what is refused here: bump the rules number of EXPLAIN_REFUSED (@credalent/ai), or refused snapshots stay so.
 // shortcut: a competency name the model writes out literally, instead of through its placeholder, is not checked here;
 // the live judge's rubric ("says only what its source shows") is the backstop. Check names against the rubric if it slips.
 export const statementAllowed = (raw: string, facts: Pick<Facts, 'heaviest' | 'counts'>): boolean => {

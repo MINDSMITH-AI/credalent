@@ -151,6 +151,8 @@ export type AddPeopleView = {
   addresses: string[];
   /** Shown once the field was left or sending was tried. */
   problems: { address: string; problem: AddressProblem }[];
+  /** An address is refused, whether or not `problems` shows it yet. */
+  refused: boolean;
   role: AddRole;
   onRole: (role: AddRole) => void;
   /** The roles offered: a group's leader adds recruiters and interviewers only. */

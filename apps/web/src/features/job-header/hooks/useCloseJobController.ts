@@ -39,9 +39,13 @@ export function useCloseJobController(
     },
     reason,
     onReasonChange: setTyped,
-    reasonError,
+    // Gone as soon as a reason is typed (AIV-P1-775).
+    reasonError: reasonError && !reason.trim(),
     closeOn,
-    onCloseOnChange: setCloseOn,
+    onCloseOnChange: (day) => {
+      setCloseOn(day);
+      setDayError(null);
+    },
     dayError,
     atLimit,
     async onConfirm() {

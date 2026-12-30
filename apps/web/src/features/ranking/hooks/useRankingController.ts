@@ -20,7 +20,7 @@ import {
 import { compareHref } from '@/features/compare/domain/compare.ts';
 import { messageHref } from '@/features/message-candidates/domain/message.ts';
 import { compareState, parseSelected } from '../domain/selection.ts';
-import { assessedRows, suggestionCounts } from '../domain/simple.ts';
+import { assessedRows, countedAssessed, suggestionCounts } from '../domain/simple.ts';
 import { listParams, parseListState, sortRows, type RankingSort } from '../domain/listState.ts';
 import { pageCount, pageOf } from '../domain/review.ts';
 import { replaceListInUrl, replaceSelectedInUrl, revealRankedRow } from '../services/selectionUrl.ts';
@@ -109,7 +109,10 @@ export function useRankingController({
     // Of every row, not the filtered ones: the banner is about how the whole ranking was ordered (AIV-P1-165 §9).
     orderBasis: orderBasis(rows),
     claimsBand: claimsBandOf(rows),
+    /** Rows in the ranked table. */
     assessed: assessed.length,
+    /** The heading's and the footer's "N assessed". */
+    counted: countedAssessed(rows),
     /** Not assessed yet: named under the table with "Assess fully", never dropped (AGENTS.md 1.5). */
     notAssessed: rows.filter((row) => !row.score && !row.noEvidence),
     assessing,

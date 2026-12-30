@@ -747,6 +747,9 @@ describe('Scenario: A likely duplicate needs a person (AIV-P1-018)', () => {
       'Possible duplicate of Omar Al Suwaidi from “VP of Product”: same email and phone.Merge?' +
         'Possible duplicate of Omar Al Suwaidi from “Staff Backend Engineer”: same name.Merge?',
     );
+    // AIV-P1-776: one prompt with the number, opened to reach each "Merge?".
+    await userEvent.click(within(notAssessed()).getByText('2 possible duplicates'));
+    expect(within(notAssessed()).getByText('2 possible duplicates').closest('details')?.open).toBe(true);
     const [first, second] = screen.getAllByRole('button', { name: 'Merge?' });
     if (!first || !second) throw new Error('two Merge? buttons');
     // Each "Merge?" is described by its own flag, so a screen reader can tell them apart.
@@ -2604,6 +2607,59 @@ describe('Scenario: Ranking names everyone who is not assessed', () => {
     expect(screen.getAllByRole('button', { name: 'Assess fully: Mark Reyes' }).length).toBeGreaterThan(0);
     await userEvent.click(screen.getByRole('button', { name: 'Assess all 2' }));
     expect(screen.getByRole('dialog', { name: /^Assess 2 people fully for this job/ })).toBeTruthy();
+  });
+});
+
+describe('AIV-P1-776: the list and its counts tell the truth', () => {
+  it('counts an unreadable CV with a result citing nothing in neither figure', () => {
+    showRanking([
+      scoredRow(1, 'Sara Al Qahtani', 68, 84, []),
+      { ...unscored(2, { state: 'unreadable', retry: null }), noEvidence: true },
+    ]);
+    const summary = screen.getByRole('region', { name: /leads on backed evidence/ });
+    expect(summary.textContent).toContain('Candidates assessed1 of 2');
+    expect(summary.textContent).toContain('1 of 2 read against the 6 competencies · 1 could not be read');
+  });
+
+  it('keeps a chosen person with an unreadable CV in the ranked table, outside the assessed count', () => {
+    showRanking([
+      scoredRow(1, 'Sara Al Qahtani', 68, 84, []),
+      {
+        ...unscored(2, { state: 'unreadable', retry: null }),
+        name: 'Karim Nasser',
+        stage: 'interview',
+        noEvidence: true,
+      },
+    ]);
+    const ranked = screen.getByRole('table', { name: 'Ranked candidates' });
+    expect(within(ranked).getAllByText('Karim Nasser').length).toBeGreaterThan(0);
+    expect(screen.getByRole('heading', { name: '1 assessed for this job, highest first' })).toBeTruthy();
+  });
+
+  it('keeps the unapproved scoring guide note above the not assessed list', () => {
+    showRanking([heldRow(1, 'Fatima Al Hammadi')], true);
+    const note = screen.getByRole('link', { name: 'Send scoring guide for approval' });
+    const list = screen.getByRole('heading', { name: /not assessed yet$/ });
+    expect(note.compareDocumentPosition(list) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
+  // SAFETY: mutation check: dropped the unreadable filter from "Assess all" -> this test failed ("Assess all 3")
+  it('leaves an unreadable CV out of "Assess all" and keeps its own "Assess fully"', async () => {
+    showRanking([
+      heldRow(1, 'Fatima Al Hammadi'),
+      heldRow(2, 'Mark Reyes'),
+      { ...heldRow(3, 'Karim Nasser'), cv: { state: 'unreadable' as const, retry: null, held: true as const } },
+    ]);
+    expect(screen.getAllByRole('button', { name: 'Assess fully: Karim Nasser' }).length).toBeGreaterThan(0);
+    await userEvent.click(screen.getByRole('button', { name: 'Assess all 2' }));
+    expect(screen.getByRole('dialog').textContent).not.toContain('Karim Nasser');
+  });
+
+  it('puts "Assess all" before the empty table while nobody is assessed', () => {
+    showRanking([heldRow(1, 'Fatima Al Hammadi'), heldRow(2, 'Mark Reyes')]);
+    const all = screen.getByRole('button', { name: 'Assess all 2' });
+    const ranked = screen.getByRole('table', { name: 'Ranked candidates' });
+    expect(all.compareDocumentPosition(ranked) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 });
 

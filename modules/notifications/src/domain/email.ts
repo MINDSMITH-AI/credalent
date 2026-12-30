@@ -295,6 +295,8 @@ export const packSharedData = z.strictObject({
   answerBy: z.iso.date().optional(),
   /** "Hello Huda,": the recipient's name as the recruiter gave it (AIV-P1-551); absent, "Hello,". */
   recipientName: z.string().trim().min(1).max(120).optional(),
+  /** Every person in the pack has a recorded decision: the email then asks the reader to decide nothing. */
+  decided: z.boolean().optional(),
 });
 export type PackSharedData = z.infer<typeof packSharedData>;
 

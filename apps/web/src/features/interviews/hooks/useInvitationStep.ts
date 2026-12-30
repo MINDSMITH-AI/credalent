@@ -3,11 +3,12 @@ import { copyText } from '@/features/members';
 import type { InterviewRow } from '../domain/interviews.ts';
 import type { InvitationDraft, InvitationError } from '../domain/invitation.ts';
 import type { ScheduleView } from '../domain/schedule.ts';
-import { sendInterviewInvitation } from '../services/interviewInvitation.ts';
+import { invitationRecipient, sendInterviewInvitation } from '../services/interviewInvitation.ts';
 import { createInterviewLink } from '../services/interviewLink.ts';
 
 export type InvitationServices = {
   sendInterviewInvitation?: typeof sendInterviewInvitation;
+  invitationRecipient?: typeof invitationRecipient;
   createInterviewLink?: typeof createInterviewLink;
   copyText?: typeof copyText;
 };
@@ -22,7 +23,6 @@ export const invitationDraft = (of: InterviewRow, scheduledAt: string, interview
   interviewer,
   scheduledAt,
   competencies: of.competencies,
-  meetingTool: of.meetingTool,
   moved: of.moved || (of.scheduledAt !== null && of.scheduledAt !== scheduledAt),
 });
 
@@ -36,12 +36,22 @@ export function useInvitationStep(services: InvitationServices, canInvite: boole
   const [error, setError] = useState<InvitationError | null>(null);
   const [created, setCreated] = useState<ScheduleView['created']>(null);
   const [copied, setCopied] = useState<ScheduleView['copied']>(null);
+  // Kept with the draft it was read for, so a late answer never shows one candidate's address on another's preview.
+  const [read, setRead] = useState<{ for: InvitationDraft; stored: ScheduleView['stored'] } | null>(null);
   return {
     invitation,
     error,
     created,
     copied,
-    show: setInvitation,
+    stored: read && read.for === invitation ? read.stored : null,
+    show(draft: InvitationDraft) {
+      setInvitation(draft);
+      const of = { interviewId: draft.interviewId, scheduledAt: draft.scheduledAt };
+      void (services.invitationRecipient ?? invitationRecipient)(of).then(
+        (stored) => setRead({ for: draft, stored: stored ?? 'unread' }),
+        () => setRead({ for: draft, stored: 'unread' }),
+      );
+    },
     reset() {
       setInvitation(null);
       setError(null);

@@ -24,6 +24,7 @@ import type { CvRetryView } from '@/features/evidence-profile/domain/cvStatus.ts
 import { profileHref } from '@/features/evidence-profile/domain/profile.ts';
 import { encodeOrigin } from '@/features/interviews/domain/origin.ts';
 import { RequestStatusChip } from '@/features/evidence-requests';
+import { messageHref } from '@/features/message-candidates/domain/message.ts';
 import { mentionedCount, reviewsAnswer, type InboxRow } from '../domain/inbox.ts';
 
 // The profile's breadcrumb leads back to the Inbox when it was opened from here (AIV-P1-E23).
@@ -128,7 +129,7 @@ function CvBar({ row, name, retry }: BarProps) {
     return (
       <>
         <Chip tone="warn" icon={<TriangleAlert aria-hidden="true" className="size-4" />}>
-          {t(`cv.${cv.status}`)}
+          {t(cv.status === 'needs_look' && cv.unreadable ? 'cv.unreadable' : `cv.${cv.status}`)}
         </Chip>
         <ValueBasis basis="not-available" label={t('cv.basis')} />
         {cv.retrySourceId && retry && (
@@ -211,6 +212,18 @@ function NextStep({
 }) {
   const t = useTranslations('inbox');
   const review = reviewsAnswer(row);
+  const tCv = useTranslations('evidence.cvStatus');
+  // AIV-P1-776: nothing to assess in a file that could not be read. The link opens the message; a person sends it.
+  if (row.cv?.status === 'needs_look' && row.cv.unreadable)
+    return (
+      <Link
+        href={messageHref(row.jobId, { selected: [row.applicationId] }) as Route}
+        aria-label={tCv('anotherCvFor', { name })}
+        className={buttonClassName('secondary')}
+      >
+        {tCv('anotherCv')}
+      </Link>
+    );
   // A control named "Assess fully" opens that preview; it is never a link to somewhere else.
   if (row.firstPass.status !== 'done' || (onAssess && !review && row.firstPass.nextStep === 'assess_fully'))
     return onAssess ? (

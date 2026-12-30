@@ -68,6 +68,8 @@ vi.mock('@/server/evidence', () => ({
     listEvidenceForCandidate: fake.evidence,
     getCvParse: fake.cvParse,
     listCvStatuses: fake.statuses,
+    listCvStatusesForJobs: async (c: unknown, of: Map<string, string[]>) =>
+      new Map(await Promise.all([...of].map(async ([job, ids]) => [job, await fake.statuses(c, job, ids)] as const))),
     listCandidateCvs: fake.storedCvs,
     getEvidenceMapping: fake.mapping,
     listReferences: fake.references,
@@ -89,6 +91,8 @@ vi.mock('@/server/files', () => ({
 vi.mock('@/server/intake', () => ({
   getIntake: () => ({ listApplicationsForJob: fake.list, listAddedLinks: fake.added, filesOfPerson: fake.files }),
 }));
+const hired = vi.hoisted(() => vi.fn(async (): Promise<string[]> => []));
+vi.mock('@/server/decisions', () => ({ getDecisions: () => ({ listHiredCandidateIds: hired }) }));
 vi.mock('@/server/auth', () => ({ getIdentity: () => ({ getUser: fake.user }) }));
 vi.mock('@/server/assessment', () => ({
   getAssessment: () => ({ listRanking: fake.ranking, getLatestAssessment: fake.latest, explainRanking: fake.explain }),
@@ -201,6 +205,12 @@ afterEach(() => {
   fake.storage = true;
 });
 
+/** The profile with its streamed explanation arrived, as the page shows it in the end. */
+const ready = async (loading: ReturnType<typeof loadProfile>) => {
+  const profile = await loading;
+  return profile && typeof profile === 'object' ? { ...profile, explanation: await profile.explanation } : profile;
+};
+
 describe('loadProfile: someone removed from the job (AIV-P1-465)', () => {
   // SAFETY: mutation check: read `ranking.rows` instead of `onJob` for the rank and total -> this test failed (rank 2 of 2)
   it('another candidate removed above her: Sara reads #1 of 1, with her status line', async () => {
@@ -246,6 +256,22 @@ describe('loadProfile: someone removed from the job (AIV-P1-465)', () => {
     fake.ranking.mockResolvedValue({ status: 'ranked', rubricVersionId: VERSION, rows: [row] });
     const profile = await loadProfile(SARA, JOB);
     expect(profile).toMatchObject({ fit: { status: 'scored', rank: 1, ranked: 4, notAssessed: 3 } });
+  });
+
+  it('AIV-P1-776: counts an empty result on an unreadable CV as not assessed', async () => {
+    assessed();
+    fake.list.mockResolvedValue([sara, { ...sara, applicationId: 'a2', personId: 'p2' }]);
+    fake.ranking.mockResolvedValue({
+      status: 'ranked',
+      rubricVersionId: VERSION,
+      rows: [row, { ...row, candidateId: 'p2', rank: 2, notYetScored: true }],
+    });
+    fake.statuses.mockImplementation(async (_ctx: unknown, _job: string, ids: string[]) =>
+      ids.includes('p2')
+        ? [{ candidateId: 'p2', cv: { sourceId: 's', fileId: 'f', status: 'unreadable' }, mappingFailed: null }]
+        : [],
+    );
+    expect(await loadProfile(SARA, JOB)).toMatchObject({ fit: { rank: 1, ranked: 2, notAssessed: 1 } });
   });
 
   it('her own profile once removed keeps her scores and holds no position', async () => {
@@ -472,7 +498,7 @@ describe('loadProfile', () => {
 
   it("Scenario: Sara's fit: the ranking row, the candidates ranked, her open claims and the explanation", async () => {
     assessed();
-    expect(await loadProfile(SARA, JOB)).toEqual({
+    expect(await ready(loadProfile(SARA, JOB))).toEqual({
       jobId: JOB,
       jobTitle: 'Senior AI Engineer',
       client: null,
@@ -533,7 +559,7 @@ describe('loadProfile', () => {
       openDuringExplain = fake.open;
       return { resultId: 'r1', source: 'ai', statements };
     });
-    expect(await loadProfile(SARA, JOB)).toMatchObject({ explanation: { source: 'ai', statements } });
+    expect(await ready(loadProfile(SARA, JOB))).toMatchObject({ explanation: { source: 'ai', statements } });
     expect(openDuringExplain).toBe(false);
     // Pinned to the workspace the profile was read in, not the one active when the steps start.
     expect(fake.pinned).toBe(ctx.workspaceId);
@@ -543,7 +569,7 @@ describe('loadProfile', () => {
   it('Scenario: the explanation steps fail (a pool timeout): the profile without the explanation, nothing about the candidate logged', async () => {
     assessed();
     fake.explain.mockRejectedValue(new Error('Sara Al Qahtani: no connection was free'));
-    const profile = await loadProfile(SARA, JOB);
+    const profile = await ready(loadProfile(SARA, JOB));
     expect(profile).toMatchObject({ name: 'Sara Al Qahtani', fit: { status: 'scored' }, explanation: 'unavailable' });
     expect(fake.warn).toHaveBeenCalledExactlyOnceWith(
       { area: 'evidence-profile', 'error.type': 'Error' },
@@ -555,7 +581,14 @@ describe('loadProfile', () => {
   it('a refusal in the explanation steps is still the 403 page, not the fallback', async () => {
     assessed();
     fake.explain.mockRejectedValue(new Error('NEXT_HTTP_ERROR_FALLBACK;403'));
-    await expect(loadProfile(SARA, JOB)).rejects.toThrow('NEXT_HTTP_ERROR_FALLBACK;403');
+    await expect(ready(loadProfile(SARA, JOB))).rejects.toThrow('NEXT_HTTP_ERROR_FALLBACK;403');
+  });
+
+  // SAFETY: mutation check: awaited explanationOf in loadProfile again -> this test failed (timed out)
+  it('AIV-P1-779: the score and evidence do not wait for the model', async () => {
+    assessed();
+    fake.explain.mockReturnValue(new Promise(() => {}));
+    expect(await loadProfile(SARA, JOB)).toMatchObject({ fit: { status: 'scored' }, competencies: [card] });
   });
 
   it('Scenario: Unusual content: the fit and the card are the same with the note as without it', async () => {
@@ -784,6 +817,21 @@ describe('loadProfile', () => {
 });
 
 // AIV-P1-256: the Fit card's status is computed by the ranking's own rule from the ranking's own rows.
+describe('loadProfile: a recorded hire', () => {
+  // mutation check: dropped `hired` from the profile's base -> this test failed
+  it('is on the profile of the person hired for this job, and asked only of someone advanced', async () => {
+    assessed();
+    hired.mockResolvedValue([SARA]);
+    fake.list.mockResolvedValue([{ ...sara, stage: 'round2_shortlist' }]);
+    expect(await loadProfile(SARA, JOB)).toMatchObject({ hired: true });
+    expect(hired).toHaveBeenCalledWith(ctx, JOB);
+    hired.mockClear();
+    fake.list.mockResolvedValue([sara]);
+    expect(await loadProfile(SARA, JOB)).not.toHaveProperty('hired');
+    expect(hired).not.toHaveBeenCalled();
+  });
+});
+
 describe('loadProfile: the status line', () => {
   const band = { from: 40, to: 49, width: 10, measured: new Date('2026-12-04T08:00:00.000Z') };
   const paper = { ...row, backedScore: 0, upperBound: 47, meetsNeed: 0, band };

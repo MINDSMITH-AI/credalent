@@ -6,7 +6,8 @@ import { loadRoles } from './loadHistory.ts';
 // PostgreSQL in tests/integration/src/jobs.test.ts.
 const SARA = '0190d4a2-0000-7000-8000-00000000c001';
 const ctx = { userId: 'u1', workspaceId: '0190d4a2-0000-7000-8000-000000000001', role: 'hiring_owner', tx: {} };
-const fake = vi.hoisted(() => ({ jobs: vi.fn(), applicants: vi.fn(), ranking: vi.fn() }));
+const fake = vi.hoisted(() => ({ jobs: vi.fn(), applicants: vi.fn(), ranking: vi.fn(), statuses: vi.fn() }));
+vi.mock('@/server/evidence', () => ({ getEvidence: () => ({ listCvStatuses: fake.statuses }) }));
 vi.mock('@/server/workspace', () => ({
   inActiveWorkspace: async (fn: (c: typeof ctx) => Promise<unknown>) => ({ value: await fn(ctx) }),
 }));
@@ -72,6 +73,20 @@ describe('loadRoles', () => {
     });
     // No ranking is read for a job the person did not apply to.
     expect(fake.ranking).not.toHaveBeenCalledWith(ctx, 'j-other');
+  });
+
+  it('AIV-P1-776: counts an empty result on an unreadable CV as not assessed', async () => {
+    fake.ranking.mockResolvedValue({
+      status: 'ranked',
+      rows: [
+        { candidateId: SARA, rank: 1, backedScore: 46, upperBound: 63, meetsNeed: 3, competencyCount: 6 },
+        { candidateId: 'x', rank: 2, notYetScored: true },
+      ],
+    });
+    fake.statuses.mockResolvedValue([
+      { candidateId: 'x', cv: { sourceId: 's', fileId: 'f', status: 'unreadable' }, mappingFailed: null },
+    ]);
+    expect((await loadRoles(SARA))?.jobs[0]?.fit).toMatchObject({ rank: 1, ranked: 2, notAssessed: 1 });
   });
 
   // SAFETY: mutation check: read `ranking.rows` instead of `onJobRanking(...)` in loadRoles -> this test failed (rank 2 of 2)

@@ -71,7 +71,8 @@ export function useAddPeopleController({
 
   const typed = parseAddresses(emails);
   const problems = addressProblems(typed, new Set([...onTeam, ...joined]));
-  const addresses = [...new Set(typed)];
+  // What would be sent once the rest is removed: a repeated address counts once, a refused one not at all.
+  const addresses = [...new Set(typed)].filter((a) => !problems.some((p) => p.address === a && p.problem !== 'twice'));
   const scoped = JOB_SCOPED.includes(role);
   // An admin gives a hiring owner or interviewer their jobs, not a group; whoever a leader adds is always in theirs.
   const group = role === 'recruiter' || leads ? (groups.find((g) => g.value === groupId) ?? null) : null;
@@ -104,6 +105,7 @@ export function useAddPeopleController({
     onBlur: () => setChecked(true),
     addresses,
     problems: checked ? problems : [],
+    refused: problems.length > 0,
     role,
     onRole: (next) => {
       setRole(next);

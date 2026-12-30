@@ -2,18 +2,27 @@
 // put a listing in front of a person and never change it (AGENTS.md 1.5).
 import { z } from 'zod';
 import { JobError } from './job.ts';
-import { ageLimitIn, asksApplicantsToPay, asksForPhoto, publicWords, type PublicWords } from './seo.ts';
+import { protectedLines, traitsOf } from './fair-wording.ts';
+import { asksApplicantsToPay, publicWords, type PublicWords } from './seo.ts';
 
-/** What a rule found: a photo request, an upper age limit, or a request that applicants pay. */
-export type ListingFlag = { rule: 'photo' } | { rule: 'age'; limit: number } | { rule: 'pay' };
+/**
+ * What a rule found: a photo request, an upper age limit, a gender, marital status or nationality asked for
+ * (AIV-P1-773), or a request that applicants pay.
+ */
+export type ListingFlag =
+  { rule: 'photo' | 'gender' | 'marital' | 'nationality' | 'pay' } | { rule: 'age'; limit: number };
 
 /** Every rule that matches the listing's public words, in the order the suggestion fixes them; empty when none does. */
 export function listingFlags(job: PublicWords): ListingFlag[] {
   const text = publicWords(job);
-  const limit = ageLimitIn(text);
+  // Line by line, as Add a job reads the description (AIV-P1-773): the first age limit stated is the one named.
+  const lines = protectedLines(text);
+  const traits = new Set(lines.flatMap((l) => l.asks));
+  const limit = lines.map((l) => traitsOf(l.line).ageLimit).find((age) => age !== null);
   const flags: ListingFlag[] = [];
-  if (asksForPhoto(text)) flags.push({ rule: 'photo' });
-  if (limit !== null) flags.push({ rule: 'age', limit });
+  if (traits.has('photo')) flags.push({ rule: 'photo' });
+  if (limit) flags.push({ rule: 'age', limit });
+  for (const rule of ['gender', 'marital', 'nationality'] as const) if (traits.has(rule)) flags.push({ rule });
   if (asksApplicantsToPay(text)) flags.push({ rule: 'pay' });
   return flags;
 }
@@ -21,9 +30,8 @@ export function listingFlags(job: PublicWords): ListingFlag[] {
 /** The flags a person was shown, sent back with their decision so a listing changed since is refused. */
 export const shownFlagsSchema = z.array(
   z.discriminatedUnion('rule', [
-    z.strictObject({ rule: z.literal('photo') }),
+    z.strictObject({ rule: z.enum(['photo', 'gender', 'marital', 'nationality', 'pay']) }),
     z.strictObject({ rule: z.literal('age'), limit: z.int().min(18).max(70) }),
-    z.strictObject({ rule: z.literal('pay') }),
   ]),
 );
 

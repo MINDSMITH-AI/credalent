@@ -1815,6 +1815,7 @@
     "editDetails": "Edit job details",
     "submit": "Draft competencies",
     "drafting": "Drafting competencies…",
+    "draftingTime": "This usually takes about a minute.",
     "submitting": "Saving the job and scoring guide…",
     "discardTitle": "Discard this job?",
     "discardBody": "What you typed is not saved.",
@@ -1824,6 +1825,7 @@
     "startAgain": "Start again",
     "saveDraft": "Save draft",
     "draftSaved": "Draft kept in this browser tab until you close it. It is not shared, and no job exists until you save the job.",
+    "draftNotKept": "This browser could not keep your draft. It will be lost if you close or reload this page.",
     "leaveTitle": "Leave without saving?",
     "leaveBody": "What you typed is not saved.",
     "stay": "Stay",
@@ -1976,6 +1978,8 @@
     "redraftRenamed": "Renamed “{from}” to “{to}”.",
     "renamed": "Renamed “{from}” to “{to}”, so it is judged on work shown, not time spent.",
     "leftOutGuard": "Left out: “{line}” {reason}",
+    "leftOutProtected": "Left out of scoring: “{line}” It asks for {asks}, which says nothing about the work.",
+    "leftOutWith": "Also left out: {names}, which rested on this line alone.",
     "leftOutReason": {
       "pedigree": "It asks for a kind of employer or school, not a competency.",
       "years": "It asks for years, not work.",
@@ -2078,6 +2082,7 @@
     "inJobs": "In {count} jobs",
     "notAssessedElsewhere": "{count, plural, one {# more job} other {# more jobs}}",
     "otherJob": "{job} · {stage} · {backed} of 100 backed by evidence · up to {upTo} if claims hold",
+    "otherJobNotScored": "{job} · {stage} · Not yet scored",
     "empty": "No one in a live process yet",
     "addJob": "Add a job",
     "loading": "Loading candidates…",
@@ -2243,6 +2248,7 @@
     "cv": {
       "reading": "Reading CV…",
       "needs_look": "CV needs a look",
+      "unreadable": "CV could not be read",
       "not_read": "CV not read yet",
       "basis": "Score: not yet available",
       "retry": "Try again",
@@ -5095,14 +5101,20 @@
         "photo": "Asks for a photo. It is not evidence of ability to do the job.",
         "age": "States an age limit of {age}. It is not evidence of ability to do the job.",
         "photoAge": "Asks for a photo and states an age limit of {age}. Neither is evidence of ability to do the job.",
+        "gender": "Asks for a gender. It is not evidence of ability to do the job.",
+        "marital": "Asks about marital status. It is not evidence of ability to do the job.",
+        "nationality": "Asks for a nationality. It is not evidence of ability to do the job.",
         "pay": "Asks applicants to pay. A job must cost them nothing."
       },
       "fix": {
-        "photo": "the photo request",
-        "age": "the age limit",
-        "pay": "the request to pay"
+        "photo": "Remove the photo request.",
+        "age": "Remove the age limit.",
+        "gender": "Remove the gender requirement.",
+        "marital": "Remove the marital status requirement.",
+        "nationality": "Remove the nationality requirement.",
+        "pay": "Remove the request to pay."
       },
-      "suggested": "{count, plural, one {Suggested: Remove {first}.} =2 {Suggested: Remove {first}, then remove {second}.} other {Suggested: Remove {first}, then remove {second}, then remove {third}.}}",
+      "suggested": "Suggested:",
       "decision": "Decision",
       "chooseDecision": "Choose a decision.",
       "choices": {
@@ -8147,6 +8159,8 @@
     "closedOn": "Applications closed on {day, date, fullDate}",
     "orderError": "The closing day cannot be before the opening day.",
     "pastError": "Choose a closing day that is today or later.",
+    "pastWarning": "This day has passed. Applications would already be closed.",
+    "closeHelp": "Applications from Credalent jobs close at the end of this day. Leave it empty for no limit.",
     "lateSend": "Applications for this job closed on {day, date, fullDate}. Your application was not sent."
   },
   "jobHeader": {
@@ -8542,6 +8556,19 @@
       "basis": "Applications received, not page visits. An application that arrived by two sources shows under both, so the sources can add up to more than the total. The source is never used in scoring or ranking."
     }
   },
+  "fairWording": {
+    "traits": {
+      "gender": "a gender",
+      "age": "an age",
+      "marital": "a marital status",
+      "nationality": "a nationality",
+      "photo": "a photo"
+    },
+    "listed": "{count, plural, one {Candidates who can see this job read this line as written.} other {Candidates who can see this job read these lines as written.}}",
+    "listedDescription": "{count, plural, one {Where candidates can see this job’s description, they read this line as written.} other {Where candidates can see this job’s description, they read these lines as written.}}",
+    "consider": "{count, plural, one {It asks for something other than the work. Consider removing it.} other {They ask for something other than the work. Consider removing them.}}",
+    "line": "“{line}” asks for {asks}."
+  },
   "proficiency": {
     "level": "{level, select, 1 {Foundation} 2 {Developing} 3 {Proficient} 4 {Advanced} 5 {Expert} other {{level}}} ({level} of 5)"
   },
@@ -8800,6 +8827,7 @@
         "zoom": "Your interview is a Zoom call. You can join from your browser."
       },
       "pageLead": "Your interview page shows the time, a few guidelines and the link to join the call. Keep it open beside the call.",
+      "pageLeadNoLink": "Your interview page shows the time and a few guidelines.",
       "button": "Open your interview page",
       "reply": "<hl>Reply to this email</hl> if this time does not suit you."
     },
@@ -8825,7 +8853,7 @@
       "can": {
         "admin": "manage members and workspace settings, and see every job and every candidate in the workspace.",
         "recruiter": "create jobs, draft scoring guides, and assess candidates on the jobs you see.",
-        "hiring_owner": "approve the scoring guide for {scope}, review its shortlist, and record the hiring decision.",
+        "hiring_owner": "approve the scoring guide for {scope} and review its shortlist.",
         "interviewer": "see the candidates you interview for {scope}, and submit your scorecards."
       },
       "cannot": {
@@ -8894,7 +8922,14 @@
       "greetingNoName": "Hello,",
       "count": "The shortlist for {jobTitle} has {count, plural, one {# candidate} other {# candidates}}. Open it to choose who to interview.",
       "confidential": "It is for your use only: please do not forward this email or the link.",
-      "signOff": "Best wishes,"
+      "signOff": "Best wishes,",
+      "decided": {
+        "subject": "Shortlist with decisions: {jobTitle}",
+        "status": "Decisions recorded",
+        "heading": "The shortlist has its decisions",
+        "intro": "{sender} at {workspace} shared a shortlist of {count} for {jobTitle}. A decision is recorded for each person. Open it to read them.",
+        "callout": "Credalent recommends. A person decided. No candidate is contacted from the shortlist page."
+      }
     },
     "packResults": {
       "subject": "Interview results: {jobTitle}",
@@ -9305,8 +9340,10 @@
     },
     "picker": {
       "legend": "Jobs this person works on",
+      "added": "added {added, date, fullDate}, {added, time, clock} {zone}",
+      "sameTitle": "{title} ({detail})",
       "allOfClient": "All of {client} jobs",
-      "noJobs": "There are no jobs yet. Add a job first, then invite its hiring owner."
+      "noJobs": "There are no open jobs."
     },
     "invite": {
       "errors": {
@@ -9603,7 +9640,7 @@
       "will": {
         "admin": "They will see every job and can add people.",
         "recruiter": "They will work on jobs from start to finish, and cannot add people.",
-        "hiring_owner": "They will only see jobs they decide on.",
+        "hiring_owner": "They will only see the jobs they are given.",
         "interviewer": "They will only see their interviews."
       },
       "place": {
@@ -10368,7 +10405,7 @@
         "scorecards": "Fill in the scorecards",
         "notesGiven": "Add notes on those candidates"
       },
-      "decide": "You decide. Credalent only suggests, and never rejects anyone."
+      "decide": "People decide. Credalent only suggests, and never rejects anyone."
     },
     "team": {
       "title": "Join the Credalent team",
@@ -10562,7 +10599,7 @@
       "api": "API",
       "outlook": "Outlook"
     },
-    "status": "{ready} of {total} ready{failed, plural, =0 {} other { · # could not be used}}",
+    "status": "{ready} of {total} uploaded{failed, plural, =0 {} other { · # could not be used}}",
     "files": "{count, plural, one {# file} other {# files}}",
     "remove": "Remove {name}",
     "retry": "Try again {name}",
@@ -10612,7 +10649,7 @@
       "uploading": "Uploading… {percent}%",
       "checking": "Checking…",
       "slow": "Still checking…",
-      "done": "Ready",
+      "done": "Uploaded",
       "error": "Not added",
       "created": "Added",
       "sourceAdded": "Same CV, source added"
@@ -10863,6 +10900,7 @@
     "interviews": {
       "label": "Interview results",
       "none": "No scorecard submitted yet",
+      "early": "{round}: scorecard submitted before the scheduled time. Any ratings that change the score counted when it was submitted. Any recommendation counts from the scheduled time.",
       "round": "{round} · {count, plural, one {# scorecard} other {# scorecards}}",
       "separator": " · ",
       "recommendation": " · Recommendation: {recommendation}",
@@ -10901,7 +10939,7 @@
       "back": "Back to the pack",
       "prepared": "Prepared {date, date, fullDate} · Confidential",
       "strengths": "Backed by their work",
-      "risks": "Still their word: test in the interview",
+      "risks": "Not shown at the needed level yet: ask in the interview",
       "noStrengths": "No competency reaches the needed level on inspected work yet.",
       "noProven": "No inspected work yet. A gap to close, not a reason to pass.",
       "candidates": "The candidates",
@@ -11327,6 +11365,7 @@
       "source": "{source} · checked {date, date, dayMonth}"
     },
     "duplicates": {
+      "several": "{count} possible duplicates",
       "merged": "{count, plural, one {# duplicate merged} other {# duplicates merged}}",
       "possible": "Possible duplicate of {name}: {basis}.",
       "possibleFrom": "Possible duplicate of {name} from “{job}”: {basis}.",
@@ -11759,7 +11798,8 @@
       "answered": "{firstName} answered your evidence request. <link>Review the answers</link>.",
       "notDelivered": "{failure, select, bounced {The evidence request to {firstName} was not delivered. Check the address and send again.} other {The evidence request to {firstName} may not have arrived. Check the address and send again. Sending again may give {firstName} two copies.}}",
       "decided": {
-        "round2_shortlist": "{name} is on the Round 2 shortlist, by a recorded decision.",
+        "hired": "{name} was hired for this job.",
+        "round2_shortlist": "{name} was advanced to the next round, by a recorded decision.",
         "not_advanced": "{name} was not advanced, by a recorded decision."
       }
     }
@@ -11834,6 +11874,7 @@
     "whyTitle": "Why they are ranked here",
     "withoutAi": "Summary written from the evidence",
     "noExplanation": "No explanation is available yet.",
+    "explanationLoading": "Writing the explanation",
     "explanationUnavailable": "Explanation unavailable, try again",
     "markLabel": "cited evidence",
     "source": "Source: {label}",
@@ -12424,6 +12465,10 @@
       "title": "Preview: invitation to {name}",
       "unnamed": "the candidate",
       "notSent": "Not sent yet",
+      "to": "To",
+      "toReading": "Reading…",
+      "toNone": "No email address on record",
+      "toUnread": "Could not be read, and neither could the call details",
       "subject": "Subject:",
       "consequence": "{name} gets this email from you.",
       "send": "Send invitation",
@@ -12765,7 +12810,7 @@
     "suggestOnProfile": "Suggest questions on the candidate profile",
     "ownQuestions": "Your own questions on this competency",
     "guide": {
-      "generated": "Round {round} guide generated from {gaps, plural, one {# evidence gap} other {# evidence gaps}}.",
+      "generated": "Round {round} guide generated with questions for {gaps, plural, one {# competency} other {# competencies}}.",
       "noGaps": "No open gaps. Use the structured questions for this round.",
       "failed": "Guide could not be generated. Write your own questions on each competency.",
       "forCandidate": "What the candidate is told",
@@ -12827,7 +12872,8 @@
     "submit": "Submit scorecard",
     "waits": {
       "pending": "Submitting waits for the preview of your ratings.",
-      "unavailable": "Submitting needs the preview of your ratings, which is unavailable now."
+      "unavailable": "Submitting needs the preview of your ratings, which is unavailable now.",
+      "notHeld": "Start the interview before you submit."
     },
     "noteCount": "{count, number} of {max, number} characters",
     "rateOrMark": "Rate at least one competency before submitting, or mark its questions Not asked or Not answered. Leave the rest unrated: they stay gaps.",
@@ -12891,6 +12937,9 @@
       "score": "From {from} to {to} of 100 backed by evidence.",
       "scoreStays": "Stays at {score} of 100 backed by evidence.",
       "unavailable": "Preview unavailable. Your rating is kept and will be applied when you submit.",
+      "notStarted": "This interview has not been marked as started, so your ratings cannot be previewed or submitted yet. Your rating is kept as a draft.",
+      "start": "Start interview",
+      "startOnScorecard": "Start it from the scorecard.",
       "title": "Score if you submit now",
       "now": "now",
       "after": "after",
@@ -12928,7 +12977,6 @@
     "yourCall": "You record the outcome. Submitting is logged.",
     "clearMark": "Clear mark",
     "clearMarkFor": "Clear mark: {question}",
-    "resumeLive": "Resume video interview",
     "questionOf": "Question {number} of {of}",
     "answerGuide": "What a strong or weak answer shows",
     "viewEvidence": "View supporting evidence",
@@ -12951,7 +12999,8 @@
       "rated": "Rated",
       "open": "Not rated yet",
       "untested": "Not tested",
-      "left": "{count, plural, =0 {All questions covered} one {# question left} other {# questions left}}"
+      "left": "{count, plural, =0 {All questions covered} one {# question left} other {# questions left}}",
+      "noQuestion": "No question written yet"
     },
     "nav": {
       "previous": "Previous",
@@ -14207,7 +14256,7 @@
         "hiring_manager_hours_per_hire": "Hiring owner hours per hire"
       },
       "definitions": {
-        "shortlist_acceptance_rate": "Submitted candidates the hiring owner agreed to interview",
+        "shortlist_acceptance_rate": "Submitted candidates advanced, on jobs with a hiring owner",
         "evidence_coverage": "Assessed people with at least one competency backed by evidence, every job with an approved scoring guide",
         "time_to_decision": "Shortlist to go or no-go, median",
         "candidates_interviewed_per_completed_hire": "Different people interviewed for each hire. Interviews per completed hire counts every interview.",
@@ -15636,6 +15685,7 @@
     "label": "Notification",
     "region": "Notifications (F8)",
     "title": "{count, plural, one {New notification} other {# new notifications}}",
+    "body": "See what happened and what needs you.",
     "view": "View",
     "viewAlt": "Open your notifications from the bell at the top of the page",
     "close": "Close"

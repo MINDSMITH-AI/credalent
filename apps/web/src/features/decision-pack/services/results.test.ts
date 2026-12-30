@@ -79,6 +79,7 @@ const pack = (backedScore = 75) => ({
       now: null,
       decision: 'advance',
       scorecards: [],
+      early: [],
       summary: {
         status: 'ready',
         summary: { strengths: [{ text: 'Built it.', citations: [quote] }], risks: [], round1: null },

@@ -26,6 +26,8 @@ const state = vi.hoisted(() => ({
   queued: [] as { to: string; data: Record<string, unknown> }[],
   claims: [] as unknown[],
   logged: [] as unknown[],
+  jobs: [] as Record<string, unknown>[],
+  agencyClients: null as { id: string; name: string }[] | null,
 }));
 
 const workspaces = {
@@ -73,11 +75,12 @@ const workspaces = {
     { userId: 'u-ayesha', status: 'active' },
     { userId: 'u-gone', status: 'removed' },
   ],
-  listClients: async () => [],
-  getWorkspace: async () => ({ type: 'in_house', name: 'Gulf Talent Partners' }),
+  listClients: async () => state.agencyClients ?? [],
+  getWorkspace: async () => ({ type: state.agencyClients ? 'agency' : 'in_house', name: 'Gulf Talent Partners' }),
   getSettings: async () => ({ invitationDays: 7 }),
 };
 vi.mock('@/server/workspace', () => ({
+  workspaceTimeZone: async () => 'Asia/Dubai',
   getWorkspaces: () => workspaces,
   // As the real one: a refusal inside renders the 403 page.
   inActiveWorkspace: async (fn: (c: typeof ctx) => Promise<unknown>) => {
@@ -99,7 +102,7 @@ vi.mock('@/server/features', () => ({
   },
 }));
 vi.mock('@/server/jobs', () => ({
-  getJobs: () => ({ listJobs: async () => [{ id: QA_JOB, title: 'QA Automation Engineer' }] }),
+  getJobs: () => ({ listJobs: async () => state.jobs }),
 }));
 vi.mock('@/server/auth', () => ({
   getIdentity: () => ({
@@ -155,6 +158,8 @@ const two = (changes: Partial<AddPeopleInput> = {}): AddPeopleInput => ({
 });
 
 beforeEach(() => {
+  state.agencyClients = null;
+  state.jobs = [{ id: QA_JOB, title: 'QA Automation Engineer', stage: 'intake', clientId: null }];
   vi.clearAllMocks();
   Object.assign(state, {
     outbound: true,
@@ -401,5 +406,40 @@ describe("the page's data", () => {
     // A job they may only look at is not offered for an interviewer: the server would refuse it.
     const looks = await loadAddPeople({ ...ctx, role: 'recruiter', reach: { lookJobIds: [QA_JOB] } } as never);
     expect(looks.groups[0]?.jobs).toEqual([]);
+  });
+});
+
+const job = (id: string, title: string, more: object = {}) => ({
+  id,
+  title,
+  stage: 'intake',
+  clientId: null,
+  location: null,
+  createdAt: new Date('2026-12-01T06:00:00Z'),
+  ...more,
+});
+
+describe('AIV-P1-778 F35: Add people offers the right jobs', () => {
+  it('leaves out a closed job and tells two open jobs of one title apart', async () => {
+    state.jobs = [
+      job('j1', 'Data Engineer', { location: 'Dubai' }),
+      job('j2', 'Data engineer', { createdAt: new Date('2026-12-09T10:30:00Z') }),
+      job('j3', 'Product Designer', { stage: 'closed' }),
+      job('j4', 'QA Automation Engineer'),
+    ];
+    expect((await loadAddPeople(ctx as never)).jobs.map((j) => j.label)).toEqual([
+      'Data Engineer (Dubai · added 1 December 2026, 10:00 Gulf time)',
+      'Data engineer (added 9 December 2026, 14:30 Gulf time)',
+      'QA Automation Engineer',
+    ]);
+  });
+
+  it('names the client of an agency’s same-titled job', async () => {
+    state.agencyClients = [{ id: 'c1', name: 'Demo Payments' }];
+    state.jobs = [job('j1', 'Data Engineer', { clientId: 'c1' }), job('j2', 'Data Engineer')];
+    expect((await loadAddPeople(ctx as never)).jobs.map((j) => j.label)).toEqual([
+      'Data Engineer (Demo Payments · added 1 December 2026, 10:00 Gulf time)',
+      'Data Engineer (added 1 December 2026, 10:00 Gulf time)',
+    ]);
   });
 });

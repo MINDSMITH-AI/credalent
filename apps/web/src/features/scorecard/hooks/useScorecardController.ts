@@ -147,6 +147,8 @@ export function useScorecardController(data: ScorecardData, back = '/app/intervi
     onSaveAndClose: () => saveAndGo(back),
     /** Saves, then opens `href` (AIV-P1-196): the next page reads the draft, so the last change is in it first. */
     onSaveAndGo: saveAndGo,
+    /** Saves, then runs `go`: what leaves the page reads the draft. */
+    onSaveThen: saveThen,
     /** "N of M competencies are not rated. Submit anyway?" while it waits for the person; null otherwise. */
     unrated: unratedAsk && { count: unratedCount(draft, others), of: draft.competencies.length - others.size },
     /** The interview has not started yet: the ask comes before anything else is checked; null otherwise. */
@@ -161,13 +163,17 @@ export function useScorecardController(data: ScorecardData, back = '/app/intervi
     onSubmit: (previewId: string | null) => submit(previewId, false, false),
   };
 
-  async function saveAndGo(href: string) {
+  function saveAndGo(href: string) {
+    return saveThen(() => router.push(href as Route));
+  }
+
+  async function saveThen(go: () => void) {
     // A page that read the draft before this save would autosave its older copy over it, so a change made while the
     // save ran is saved too before leaving.
     for (;;) {
       const sent = latest.current;
       if ((await save()) !== true) return;
-      if (latest.current === sent) return router.push(href as Route);
+      if (latest.current === sent) return go();
     }
   }
 

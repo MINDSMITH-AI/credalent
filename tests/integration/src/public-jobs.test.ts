@@ -325,6 +325,16 @@ describe('Feature: Application open and close dates on a job', () => {
         ...change,
       });
     });
+  const workPattern = async () => (await asAyesha((ctx) => dated.getJob(ctx, sre)))?.workPattern;
+  const setWorkMode = (userId: string, mode: 'hybrid' | 'remote') =>
+    workspaces.withWorkspace({ userId }, meridian, (ctx) =>
+      dated.updateJobDetails(ctx, sre, {
+        title: 'Senior AI Engineer',
+        description: 'Senior AI Engineer, synthetic.',
+        location: null,
+        workPattern: mode,
+      }),
+    );
   const listedAt = async (wallClock: string) => {
     now = dubai(wallClock);
     return (await site.listPublicJobs()).some((j) => j.slug === slug);
@@ -499,6 +509,44 @@ describe('Feature: Application open and close dates on a job', () => {
     );
     expect([...updated]).toEqual([]);
     expect(await days()).toEqual({ applicationsOpenOn: '2026-12-14', applicationsCloseOn: '2027-01-15' });
+  });
+
+  // AIV-P1-775. SAFETY: mutation check: `workPattern` left out of changedDetails -> this test failed (no audit entry)
+  it('Scenario: Work mode after creation: changed and audited by a recruiter, refused to an interviewer', async () => {
+    await setWorkMode(AYESHA, 'hybrid');
+    expect(await workPattern()).toBe('hybrid');
+    expect(await site.findPublicJob(slug)).toMatchObject({ job: { workPattern: 'hybrid' } });
+    expect((await entries()).at(-1)).toMatchObject({
+      action: 'job.details_updated',
+      actor_id: AYESHA,
+      after: { changed: 'workPattern' },
+    });
+    // Left out keeps it, and writes nothing.
+    const before = await entries();
+    await edit({});
+    expect(await workPattern()).toBe('hybrid');
+    expect(await entries()).toEqual(before);
+    await expect(setWorkMode(RAMI, 'remote')).rejects.toThrow(ForbiddenError);
+    expect(await workPattern()).toBe('hybrid');
+  });
+
+  // AIV-P1-775: the day Add a job posts is stored with the new job and audited as a change of days is.
+  it('Scenario: A new job keeps the close day it was added with', async () => {
+    const job = await asAyesha((ctx) =>
+      dated.createJob(ctx, {
+        title: 'Platform Engineer',
+        jobType: 'ai_llm_engineering',
+        description: 'Platform Engineer, synthetic.',
+        synthetic: true,
+        applicationsCloseOn: '2027-01-31',
+      }),
+    );
+    expect(job.applicationsCloseOn).toBe('2027-01-31');
+    expect((await asAyesha((ctx) => dated.getJob(ctx, job.id)))?.applicationsCloseOn).toBe('2027-01-31');
+    const actions = await admin.execute<{ action: string }>(
+      sql`select action from audit.entry where subject_id = ${job.id} order by seq`,
+    );
+    expect(actions.map((a) => a.action)).toContain('job.application_dates_changed');
   });
 });
 

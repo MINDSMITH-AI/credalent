@@ -22,6 +22,7 @@ const saved = {
   seniorityTrack: '',
   seniorityLevel: '',
   team: '',
+  workPattern: '',
   ...factsToValues(null),
 };
 const open = () => {

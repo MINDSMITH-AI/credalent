@@ -336,8 +336,24 @@ describe("Scenario: Assess fully is the held profile's primary action", () => {
 });
 
 describe('Scenario: A recorded decision is the headline (AIV-P1-689)', () => {
+  // mutation check: ignored `hired` in the summary line -> this test failed ("was advanced to the next round" stayed)
+  it('says a hired person is hired, with no suggestion beside it', () => {
+    const hired: CandidateRow = { ...row('Huda Al Mansoori', 30, 5, null), stage: 'round2_shortlist' };
+    show(<GlanceSummary row={hired} rows={[hired]} name="Huda Al Mansoori" hired cvFacts={null} actions={null} />);
+    const summary = within(screen.getByRole('region', { name: 'At a glance' }));
+    summary.getByText('Huda Al Mansoori was hired for this job.');
+    summary.getByText('Hired');
+    expect(summary.queryByText(/Needs evidence|Needs more evidence|Top pick|advanced/)).toBeNull();
+    cleanup();
+    const unscored = { ...hired, score: null, noEvidence: true as const };
+    show(
+      <GlanceSummary row={unscored} rows={[unscored]} name="Huda Al Mansoori" hired cvFacts={null} actions={null} />,
+    );
+    screen.getByText('Huda Al Mansoori was hired for this job.');
+  });
+
   // SAFETY: mutation check: ignored `decided` in the summary line -> this test failed ("Evidence requested" stayed)
-  it('says the person is on the Round 2 shortlist, not that a request is waited on', () => {
+  it('says the person was advanced, not that a request is waited on', () => {
     const advanced: CandidateRow = { ...row('Fatima Al Hammadi', 21, 0, null), stage: 'round2_shortlist' };
     show(
       <GlanceSummary
@@ -350,7 +366,7 @@ describe('Scenario: A recorded decision is the headline (AIV-P1-689)', () => {
       />,
     );
     const summary = within(screen.getByRole('region', { name: 'At a glance' }));
-    summary.getByText('Fatima Al Hammadi is on the Round 2 shortlist, by a recorded decision.');
+    summary.getByText('Fatima Al Hammadi was advanced to the next round, by a recorded decision.');
     expect(summary.queryByText(/Waiting for Fatima|Request evidence from/)).toBeNull();
   });
 });

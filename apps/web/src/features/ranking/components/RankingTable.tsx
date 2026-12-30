@@ -114,6 +114,7 @@ export type RankingTableView =
       total: number;
       /** Every assessed candidate: the table's whole, "Showing N of {assessed}" (AIV-P1-322). */
       assessed: number;
+      counted: number;
       /** Applicants not assessed yet, named under the table (AGENTS.md 1.5). */
       notAssessed: CandidateRow[];
       /** Every row whose CV is being read or assessed: "Assessing N CVs". */
@@ -336,6 +337,9 @@ export function RankingTable({
         column.id === 'lastScored' ? t('lastScoredIn', { timeZone: zoneLabel(timeZone) }) : t(`columns.${column.id}`),
     }));
 
+  const notAssessed = ready && ready.notAssessed.length > 0 && (
+    <NotAssessed rows={ready.notAssessed} view={ready} duplicates={duplicates} retry={retry} assess={assess} />
+  );
   return (
     <section aria-labelledby="ranking-table-title" className="flex flex-col gap-4 self-stretch">
       {ready?.awaitingRubric && (
@@ -347,10 +351,12 @@ export function RankingTable({
           </Link>
         </Note>
       )}
+      {/* AIV-P1-776: with nobody assessed these are the page's work, so "Assess all" comes before the empty table. */}
+      {ready?.assessed === 0 && notAssessed}
       {duplicates && <SuccessBanner>{duplicates.done && t(`duplicates.done.${duplicates.done}`)}</SuccessBanner>}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h2 id="ranking-table-title" className="font-display text-section text-text">
-          {ready && ready.assessed > 0 ? t('simple.everyone', { count: ready.assessed }) : t('caption')}
+          {ready && ready.assessed > 0 ? t('simple.everyone', { count: ready.counted }) : t('caption')}
         </h2>
         {ready?.canExport && ready.assessed === 0 && <ExportLink view={ready} />}
       </div>
@@ -453,9 +459,7 @@ export function RankingTable({
       {selection && ready && (
         <Bulk ready={ready} selection={selection} choose={choose} pack={pack} request={request} open={openPreview} />
       )}
-      {ready && ready.notAssessed.length > 0 && (
-        <NotAssessed rows={ready.notAssessed} view={ready} duplicates={duplicates} retry={retry} assess={assess} />
-      )}
+      {ready && ready.assessed > 0 && notAssessed}
     </section>
   );
 }
@@ -477,7 +481,7 @@ function Footer({ view }: { view: Ready }) {
               from: view.from + 1,
               to: view.from + view.rows.length,
               shown,
-              assessed: view.assessed,
+              assessed: view.counted,
             })
       }
       label={tp('label')}
@@ -556,7 +560,10 @@ function NotAssessed({
     assess,
   );
   const held = rows.flatMap((row) =>
-    row.held && row.assess && !assess?.queued.has(row.assess.candidateId) ? [{ ...row.assess, name: row.name }] : [],
+    // SAFETY: a CV that could not be read is never taken into "Assess all" (AIV-P1-776); its row keeps its own button.
+    row.held && row.assess && row.cv?.state !== 'unreadable' && !assess?.queued.has(row.assess.candidateId)
+      ? [{ ...row.assess, name: row.name }]
+      : [],
   );
   return (
     <section aria-labelledby="not-assessed" className="flex flex-col gap-2">

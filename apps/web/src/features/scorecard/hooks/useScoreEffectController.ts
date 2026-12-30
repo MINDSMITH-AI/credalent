@@ -25,8 +25,9 @@ export function useScoreEffectController(data: ScorecardData, draft: ScorecardDr
     : [];
   // The ratings as a string: typing a note changes the draft, not what is previewed. A new snapshot (the page refreshed
   // after "preview again", AIV-P2-006) is previewed afresh, whatever the ratings.
-  const key = JSON.stringify([rated, data.assessed?.at ?? null]);
-  const [shown, setShown] = useState<{ key: string; effect: EffectPreview | null } | null>(null);
+  // Starting the interview is previewed afresh too.
+  const key = JSON.stringify([rated, data.assessed?.at ?? null, data.started]);
+  const [shown, setShown] = useState<{ key: string; effect: EffectPreview | 'notHeld' | null } | null>(null);
   const { interviewId } = data;
 
   useEffect(() => {
@@ -48,6 +49,7 @@ export function useScoreEffectController(data: ScorecardData, draft: ScorecardDr
   if (rated.length === 0) return { status: 'empty' };
   if (shown?.key !== key) return { status: 'pending' };
   if (!shown.effect) return { status: 'unavailable' };
+  if (shown.effect === 'notHeld') return { status: 'notHeld' };
   return {
     status: 'ready',
     lines: effectLines(rated, shown.effect, data.competencies),

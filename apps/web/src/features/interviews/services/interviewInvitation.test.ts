@@ -3,7 +3,7 @@ import { InterviewError } from '@credalent/interviews';
 import { log } from '@credalent/observability';
 import { ForbiddenError } from '@credalent/workspaces';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { sendInterviewInvitation } from './interviewInvitation.ts';
+import { invitationRecipient, sendInterviewInvitation } from './interviewInvitation.ts';
 
 // AIV-P2-090: "Send invitation" from the preview. The modules are replaced; the one-invitation-per-slot index and the
 // audit log are proven against PostgreSQL in tests/integration/src/notifications.test.ts. Synthetic cast (personas.md).
@@ -120,6 +120,43 @@ beforeEach(() => {
   fake.person.mockResolvedValue({ id: SARA, displayName: 'Sara Al Qahtani', emails: ['sara.al.qahtani@example.com'] });
   fake.queueEmail.mockImplementation(async () => void writes.push('email'));
   fake.record.mockImplementation(async () => void writes.push('audit'));
+});
+
+describe('invitationRecipient (AIV-P1-774)', () => {
+  const of = { interviewId: INTERVIEW, scheduledAt: AT };
+
+  it('gives an admin or recruiter the address the send uses, writing and logging nothing', async () => {
+    const logged = [vi.spyOn(log, 'info'), vi.spyOn(log, 'warn'), vi.spyOn(log, 'error')];
+    expect(await invitationRecipient(of)).toEqual({ email: 'sara.al.qahtani@example.com', meetingTool: null });
+    expect(fake.authorize).toHaveBeenCalledWith(expect.anything(), 'interview.schedule', {
+      jobId: 'j-ai',
+      clientId: null,
+    });
+    for (const call of logged) expect(call).not.toHaveBeenCalled();
+    expect(writes).toEqual([]);
+  });
+
+  // SAFETY: mutation check: removed the authorize call from bookedInterview -> this test failed (resolved the address)
+  it('refuses anyone who may not schedule on the job, before the address is read', async () => {
+    fake.authorize.mockRejectedValueOnce(new ForbiddenError());
+    await expect(invitationRecipient(of)).rejects.toThrow('403');
+    expect(fake.person).not.toHaveBeenCalled();
+  });
+
+  it('gives the call tool as the interview stores it now', async () => {
+    fake.interview.mockResolvedValueOnce(scheduled({ meetingTool: 'teams' }));
+    expect(await invitationRecipient(of)).toMatchObject({ meetingTool: 'teams' });
+  });
+
+  it('has no email with none on record, says a moved or past slot, and is null for a malformed input', async () => {
+    fake.person.mockResolvedValueOnce({ id: SARA, displayName: 'Sara Al Qahtani', emails: [] });
+    expect(await invitationRecipient(of)).toEqual({ email: null, meetingTool: null });
+    expect(await invitationRecipient({ ...of, scheduledAt: '2099-12-09T07:00:00.000Z' })).toBe('changed');
+    const past = '2020-01-01T07:00:00.000Z';
+    fake.interview.mockResolvedValueOnce(scheduled({ scheduledAt: new Date(past) }));
+    expect(await invitationRecipient({ ...of, scheduledAt: past })).toBe('pastTime');
+    expect(await invitationRecipient({ interviewId: 'x' })).toBeNull();
+  });
 });
 
 describe('sendInterviewInvitation', () => {

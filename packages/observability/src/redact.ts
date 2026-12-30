@@ -71,6 +71,8 @@ const ALLOWED = [
   'credalent.ai.proxies_dropped',
   // Drafted competencies the same-line check joined into one (AIV-P1-485): a count, never a name or a quote.
   'credalent.ai.same_line_merged',
+  // Drafted items dropped for resting only on a request for a protected trait (AIV-P1-773): a count, never a name or a quote.
+  'credalent.ai.traits_dropped',
   // Meeting-summary findings dropped for resting on hearsay that names no work (AIV-P1-153): a count, never a quote.
   'credalent.ai.hearsay_dropped',
   // Which schema rules a rejected answer broke (AIV-P1-082): `path:code` pairs, pattern-checked by packages/ai

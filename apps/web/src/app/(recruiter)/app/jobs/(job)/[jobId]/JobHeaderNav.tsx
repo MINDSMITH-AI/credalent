@@ -1,6 +1,7 @@
 'use client';
 
 import { useTranslations } from '@credalent/i18n/react';
+import { listedLines } from '@credalent/jobs';
 import { useSearchParams } from 'next/navigation';
 import type { ApplicationLinksView } from '@/features/application-links';
 import { AddApplicantsDialog, useAddApplicantsController } from '@/features/add-applicants';
@@ -71,6 +72,7 @@ export function JobHeaderNav({
     seniorityTrack: view.seniority?.track ?? '',
     seniorityLevel: view.seniority?.level ?? '',
     team: view.team ?? '',
+    workPattern: view.workPattern ?? '',
     ...factsToValues(view.facts),
   };
   const details = useEditDetailsController(view.jobId, saved);
@@ -115,7 +117,19 @@ export function JobHeaderNav({
                 client: view.client,
               })}
             />
-            {open && <EditJobDetails view={details} jobId={view.jobId} published={view.published} />}
+            {open && (
+              <EditJobDetails
+                view={details}
+                jobId={view.jobId}
+                published={view.published}
+                // A listed job's edit is public as soon as it is saved (AIV-P1-773): the lines as she types them.
+                flagged={
+                  view.published
+                    ? listedLines(details.values.title, details.values.description, view.client !== null)
+                    : []
+                }
+              />
+            )}
             <CloseJob view={close} reopen={view.closed} />
           </>
         )

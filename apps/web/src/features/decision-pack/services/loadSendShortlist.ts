@@ -6,10 +6,12 @@ import { ForbiddenError, type WorkspaceContext } from '@credalent/workspaces';
 import { forbidden } from 'next/navigation';
 import { z } from 'zod';
 import { liveRows, toCandidateRows } from '@/features/ranking/domain/ranking.ts';
+import { assessedResults } from '@/features/evidence-profile/domain/cvStatus.ts';
 import { assessedRows } from '@/features/ranking/domain/simple.ts';
 import { getAssessment } from '@/server/assessment';
 import { getIdentity } from '@/server/auth';
 import { getDecisions } from '@/server/decisions';
+import { getEvidence } from '@/server/evidence';
 import { getIntake } from '@/server/intake';
 import { getInterviews } from '@/server/interviews';
 import { getApprovedRubricReads, getJobs } from '@/server/jobs';
@@ -53,8 +55,11 @@ export async function shortlistIn(
   const names = new Map(
     rubric?.id === ranking.rubricVersionId ? rubric.competencies.map((c) => [c.id, c.name] as const) : [],
   );
+  // A result citing nothing on an unreadable CV is not assessed (AIV-P1-776); read only when a result cites nothing.
+  const empty = ranking.rows.filter((r) => r.notYetScored).map((r) => r.candidateId);
+  const statuses = empty.length ? await getEvidence().listCvStatuses(ctx, jobId, empty) : [];
   // A removed application (AIV-P1-465) is off the job: it is neither offered nor sent.
-  const rows = liveRows(toCandidateRows(applicants, ranking.rows, (id) => names.get(id)));
+  const rows = liveRows(toCandidateRows(applicants, assessedResults(ranking.rows, statuses), (id) => names.get(id)));
   // "3 not assessed yet" (AIV-P1-471): on the job, with no result; a headline never judges them.
   return {
     rows: shortlistRows(rows),

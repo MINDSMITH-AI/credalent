@@ -49,7 +49,7 @@ vi.mock('@/server/files', () => ({ getFiles: () => ({ files: { fileNames: fake.f
 vi.mock('@/server/interviews', () => ({ getInterviews: () => ({ listInterviews: fake.interviews }) }));
 vi.mock('@/server/jobs', () => ({
   getApprovedRubricReads: () => ({ approvedRubric: fake.rubric }),
-  getJobs: () => ({ listJobs: fake.jobs, getJob: fake.job }),
+  getJobs: () => ({ listJobs: fake.jobs, getJob: fake.job, listMustHaveTerms: async () => new Map() }),
 }));
 vi.mock('@/server/people', () => ({
   getCandidates: () => ({ detectDuplicates: fake.detect, previewMerge: fake.preview }),
@@ -131,6 +131,67 @@ describe('loadRanking: each row says its own status while CVs are read (AIV-P1-1
     fake.fileNames.mockResolvedValue(new Map());
   });
 
+  // AIV-P1-776: an older readable CV or a work link may still be there, so the one-person action stays.
+  it('offers "Assess fully" on a held person whose newest CV gave nothing, and another CV when it was declined', async () => {
+    setUp();
+    fake.list.mockResolvedValue([sara, { ...unnamed(3), held: true }, { ...unnamed(2), held: true }]);
+    fake.statuses.mockResolvedValue([
+      { candidateId: 'p2', cv: cv('refused'), mappingFailed: null },
+      { candidateId: 'p3', cv: cv('unreadable'), mappingFailed: null },
+    ]);
+    expect((await assessTargets()).map((t) => t.candidateId).toSorted()).toEqual(['p2', 'p3']);
+    const data = await loadRanking(JOB);
+    const refused = data && data !== 'notFound' ? data.rows.find((row) => row.personId === 'p2') : undefined;
+    expect(refused?.cv).toMatchObject({ state: 'refused', anotherCv: `/app/jobs/${JOB}/message?selected=a2` });
+  });
+
+  // SAFETY: mutation check: kept `noEvidence` on the row -> this test failed
+  it('AIV-P1-776: a result citing nothing on a CV that could not be read is not assessed yet', async () => {
+    setUp();
+    fake.ranking.mockResolvedValue({
+      status: 'ranked',
+      rubricVersionId: VERSION,
+      rows: [{ ...ranked, candidateId: 'p3', notYetScored: true }],
+    });
+    const data = await loadRanking(JOB);
+    const row = data && data !== 'notFound' ? data.rows.find((r) => r.personId === 'p3') : undefined;
+    expect(row).toMatchObject({ score: null, cv: { state: 'unreadable' } });
+    expect(row?.noEvidence).toBeUndefined();
+  });
+
+  // AIV-P1-776: a corrupt replacement CV never costs a chosen person their row and its actions.
+  // SAFETY: mutation check: dropped `chosen ||` -> these tests failed
+  it.each(['interview', 'round2_shortlist', 'not_advanced'])(
+    'keeps someone at %s in the ranked rows when their newest CV gave nothing',
+    async (stage) => {
+      setUp();
+      fake.list.mockResolvedValue([sara, { ...unnamed(3), stage }]);
+      fake.ranking.mockResolvedValue({
+        status: 'ranked',
+        rubricVersionId: VERSION,
+        rows: [{ ...ranked, candidateId: 'p3', notYetScored: true }],
+      });
+      const data = await loadRanking(JOB);
+      const row = data && data !== 'notFound' ? data.rows.find((r) => r.personId === 'p3') : undefined;
+      expect(row).toMatchObject({ noEvidence: true, stage, cv: { state: 'unreadable' } });
+    },
+  );
+
+  // SAFETY: mutation check: dropped `inPack.has(row.personId) ||` -> this test failed
+  it('AIV-P1-776: keeps someone in a ready pack in the ranked rows when their newest CV gave nothing', async () => {
+    setUp();
+    fake.list.mockResolvedValue([sara, unnamed(3)]);
+    fake.ranking.mockResolvedValue({
+      status: 'ranked',
+      rubricVersionId: VERSION,
+      rows: [{ ...ranked, candidateId: 'p3', notYetScored: true }],
+    });
+    fake.packs.mockResolvedValueOnce([{ id: 'k1', name: 'Round 2', status: 'ready', candidateIds: ['p3'] }]);
+    const data = await loadRanking(JOB);
+    const row = data && data !== 'notFound' ? data.rows.find((r) => r.personId === 'p3') : undefined;
+    expect(row).toMatchObject({ inPack: true, noEvidence: true, cv: { state: 'unreadable' } });
+  });
+
   it('reading, unreadable, failed, waiting, could not assess and no CV; "Try again" only where it can help', async () => {
     setUp();
     const data = await loadRanking(JOB);
@@ -143,6 +204,8 @@ describe('loadRanking: each row says its own status while CVs are read (AIV-P1-1
     expect(byId.get('p3')?.cv).toEqual({
       state: 'unreadable',
       retry: { kind: 'reassess', candidateId: 'p3', jobId: JOB },
+      // AIV-P1-776: and the message asking for another CV, as the profile offers it.
+      anotherCv: `/app/jobs/${JOB}/message?selected=a3`,
     });
     expect(byId.get('p4')?.cv).toEqual({ state: 'failed', retry: { kind: 'cv', sourceId: 's-failed', jobId: JOB } });
     expect(byId.get('p5')?.cv).toEqual({ state: 'waiting', retry: null });

@@ -61,11 +61,20 @@ export type ScreenId = NavigationEntry['id'];
 export const inMenu = (screen: Screen, capabilities: readonly Capability[]) =>
   screen.menu === undefined || capabilities.includes(screen.menu);
 
+/**
+ * The sidebar entry to light for a section: Settings for a member on Groups whose menu has no Team entry (a group's
+ * leader who is not an admin).
+ */
+export const litInMenu = (id: ScreenId | undefined, capabilities: readonly Capability[]): ScreenId | undefined =>
+  id === 'team' && !capabilities.includes('admin') ? 'settings' : id;
+
 export const canOpen = (screen: Screen, capabilities: readonly Capability[], flags: ReadonlySet<string>) =>
   capabilities.includes(screen.capability) && (screen.flag === null || flags.has(screen.flag));
 
 /** The section a path belongs to: the longest map path that is the path itself or a parent of it. */
 export function activeScreen(pathname: string): ScreenId | undefined {
+  // Groups is a Team tab whose address is not under Team's.
+  if (pathname === '/app/settings/groups' || pathname.startsWith('/app/settings/groups/')) return 'team';
   return navigation
     .filter(({ path }) => pathname === path || pathname.startsWith(`${path}/`))
     .toSorted((a, b) => b.path.length - a.path.length)[0]?.id;

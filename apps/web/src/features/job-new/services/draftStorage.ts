@@ -18,11 +18,13 @@ function read(at: string): KeptDraft | null {
   }
 }
 
-function write(at: string, draft: KeptDraft): void {
+function write(at: string, draft: KeptDraft): boolean {
   try {
     sessionStorage.setItem(at, JSON.stringify(draft));
+    return true;
   } catch {
     // Storage full or blocked: the page still works, only a refresh loses the draft.
+    return false;
   }
 }
 

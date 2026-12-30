@@ -50,7 +50,7 @@ describe('Toast tones (AIV-P2-247)', () => {
         </ToastProvider>,
       );
       const toast = baseElement.querySelector('li') as HTMLElement;
-      expect(toast.className).toContain(tone === 'info' ? 'bg-surface-subtle' : `bg-${tone}-bg`);
+      expect(toast.querySelector(tone === 'info' ? '.bg-brand-subtle' : `.bg-${tone}-bg`)).not.toBeNull();
       expect(toast.querySelector('svg[aria-hidden="true"]')).toBeTruthy();
       expect(toast.textContent).toContain('Needs you');
       // News nobody asked for is announced politely.

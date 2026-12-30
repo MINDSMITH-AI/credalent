@@ -64,6 +64,10 @@ describe('interview-invitation template', () => {
     const { text } = await renderEmail('interview-invitation', { ...data, meetingTool: null }, ctx);
     expect(text).not.toContain('Your interview is a');
     expect(text).toContain('Open your interview page:');
+    // AIV-P1-774: nor a link to join a call that nobody set up.
+    expect(text).toContain('Your interview page shows the time and a few guidelines.');
+    expect(text).not.toMatch(/join the call|beside the call/);
+    expect((await renderEmail('interview-invitation', data, ctx)).text).toContain('the link to join the call');
   });
 
   it('renders the HTML with the delete-data link, the reply highlighted and the interview page button', async () => {

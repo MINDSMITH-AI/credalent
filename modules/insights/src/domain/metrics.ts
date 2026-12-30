@@ -123,7 +123,8 @@ export const METRICS: { [K in MetricKey]: Definition<K> } = {
         : value;
     },
   },
-  // Submitted candidates the hiring manager agreed to interview: pack members decided `advance` / members decided.
+  // Submitted candidates the hiring manager agreed to interview: pack members decided `advance` / members decided, on jobs
+  // that had a hiring owner.
   shortlist_acceptance_rate: {
     format: 'percent',
     illustrativeBaseline: null,

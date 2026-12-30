@@ -65,6 +65,7 @@ const show = (more: Partial<Parameters<typeof RubricEditable>[0]> = {}) =>
         link={null}
         outbound={false}
         saved={false}
+        flagged={[]}
         {...more}
       />
     </IntlProvider>,
@@ -90,6 +91,19 @@ describe('The head Approve and the assistant strip', () => {
   });
 });
 
+// AIV-P1-773 (S5 of the review): the lines the page found reach the approval preview through this component.
+// SAFETY: mutation check: `flagged` not passed on to RubricDecisionActions -> this test failed.
+describe('Scenario: The recruiter is told the text will be public, and decides', () => {
+  it('"Approve scoring guide" opens a preview that quotes the flagged line', async () => {
+    ask = null;
+    show({ flagged: [{ line: 'Women only.', asks: ['gender'] }] });
+    await userEvent.click(screen.getByRole('button', { name: 'Approve scoring guide' }));
+    const card = screen.getByRole('dialog', { name: 'Preview: approve scoring guide version 1' });
+    expect(card.textContent).toContain('“Women only.” asks for a gender.');
+    expect(screen.getByRole('button', { name: 'Confirm approval' })).toBeTruthy();
+  });
+});
+
 describe('With outbound email off (AIV-P1-165)', () => {
   const owner = { hiringOwner: 'Huda Al Mansoori' };
 
@@ -103,5 +117,24 @@ describe('With outbound email off (AIV-P1-165)', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Edit scoring guide' }));
     expect(screen.getByRole('button', { name: 'Save' })).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'Send changes for approval' })).toBeNull();
+  });
+});
+
+// AIV-P1-775 (F11). SAFETY: mutation check: the approved check removed -> this test failed
+describe('Scenario: The banner follows the guide', () => {
+  const banner = /marked as a draft/;
+  it('shows after the save while version 1 is a draft, and goes once it is approved', () => {
+    ask = null;
+    show({ saved: true });
+    expect(screen.getByText(banner)).toBeTruthy();
+    cleanup();
+    show({
+      saved: true,
+      rubric: {
+        ...rubric,
+        history: [{ version: 1, status: 'approved', approved: null, note: null, returnNote: null }],
+      },
+    });
+    expect(screen.queryByText(banner)).toBeNull();
   });
 });

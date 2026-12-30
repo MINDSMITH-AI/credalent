@@ -1,5 +1,6 @@
 // The rows the bell and the page share (R-Bell, R-Notify). Deviations from the artboards, listed once for both:
-// - Buttons on "Needs you" rows are not primary: one primary button per view (DESIGN.md).
+// - A row's action is a text link, not a button: a column of buttons outweighed the news, and one primary button per
+//   view (DESIGN.md). It keeps its 44 px target.
 // - "Support replied" has a brand tile, not the assistant's violet, which is the assistant's alone (DESIGN.md).
 // - "Support replied" quotes no message text and "New: skills in the scoring guide" (operator messages) is not shown:
 //   a notification stores ids only (ADR-028 point 5); operator messages arrive with AIV-P2-190.
@@ -9,7 +10,7 @@
 // - The clear button is 44 px, not 32 px (DESIGN.md target size), and a new row also says "New" to a screen reader.
 // - "Cleared" with "Undo" sits above the rows, where it is in view however long the list is.
 import { useTranslations } from '@credalent/i18n/react';
-import { Button, buttonClassName, Chip, Empty, Tile, type TileTone } from '@credalent/ui';
+import { Button, Chip, Empty, Tile, type TileTone } from '@credalent/ui';
 import { Briefcase, Calendar, Check, Clock, LifeBuoy, Mail, Megaphone, Send, Upload, X } from 'lucide-react';
 import type { Route } from 'next';
 import Link from 'next/link';
@@ -47,11 +48,11 @@ function Row({ row, actions }: { row: NotificationView; actions: NotificationAct
           {row.title}
         </p>
         <p className="mt-1 text-body text-text-2">{row.line}</p>
-        <div className="mt-3 flex flex-wrap items-center gap-3">
+        <div className="-mb-3 flex flex-wrap items-center gap-x-3">
           <Link
             href={row.action.href as Route}
             onClick={() => actions.onOpen(row.id)}
-            className={buttonClassName('secondary', 'compact')}
+            className="inline-flex min-h-11 items-center text-label font-bold text-action-text hover:underline"
           >
             {row.action.label}
           </Link>

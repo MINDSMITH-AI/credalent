@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react';
+import { fireEvent, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import { Accordion, AccordionGroup } from './Accordion.tsx';
@@ -58,5 +58,33 @@ describe('AccordionGroup', () => {
     expect(one.getAttribute('aria-expanded')).toBe('false');
     await userEvent.keyboard(' ');
     expect(two.getAttribute('aria-expanded')).toBe('false');
+  });
+
+  // AIV-P1-778 (F40).
+  it('with `rowToggles`, opens from anywhere on the row, but not from its action', async () => {
+    render(
+      <Accordion
+        title="Members"
+        meta="4 people"
+        toggleLabel="Show details, Members"
+        rowToggles
+        action={<a href="#invite">Invite</a>}
+      >
+        <p>Body</p>
+      </Accordion>,
+    );
+    const toggle = screen.getByRole('button', { name: 'Show details, Members' });
+    await userEvent.click(screen.getByRole('link', { name: 'Invite' }));
+    expect(toggle.getAttribute('aria-expanded')).toBe('false');
+    // A click that ends a selection of the row's words leaves it as it is.
+    window.getSelection()?.selectAllChildren(screen.getByText('4 people'));
+    fireEvent.click(screen.getByText('4 people'));
+    expect(toggle.getAttribute('aria-expanded')).toBe('false');
+    window.getSelection()?.removeAllRanges();
+    await userEvent.click(screen.getByText('4 people'));
+    expect(toggle.getAttribute('aria-expanded')).toBe('true');
+    // The chevron itself toggles once, not twice through the row.
+    await userEvent.click(toggle);
+    expect(toggle.getAttribute('aria-expanded')).toBe('false');
   });
 });

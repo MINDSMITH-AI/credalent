@@ -5,7 +5,7 @@ import { Accordion, Button, buttonClassName, Card } from '@credalent/ui';
 import type { Route } from 'next';
 import Link from 'next/link';
 import type { ReactNode } from 'react';
-import { liveCoverage, othersOf } from '../domain/scorecard.ts';
+import { liveCoverage, othersOf, unratedCount } from '../domain/scorecard.ts';
 import type { Ready } from './Scorecard.tsx';
 
 /**
@@ -27,8 +27,10 @@ export function SummaryZone({
   onReview: () => void;
 }) {
   const t = useTranslations();
-  const cover = liveCoverage(view.draft, othersOf(view.competencies));
-  const left = cover.competencies - cover.rated;
+  const others = othersOf(view.competencies);
+  const cover = liveCoverage(view.draft, others);
+  // The count the review and the submit ask use: one marked as not tested is not left to rate.
+  const left = unratedCount(view.draft, others);
   return (
     <div className="flex min-w-0 flex-col gap-4">
       <Card>

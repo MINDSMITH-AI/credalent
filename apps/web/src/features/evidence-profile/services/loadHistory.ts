@@ -4,6 +4,7 @@ import type { RankingRow } from '@credalent/assessment';
 import type { Stage } from '@credalent/intake';
 import type { WorkspaceContext } from '@credalent/workspaces';
 import { z } from 'zod';
+import { assessedRankings } from '@/server/assessed';
 import { getAssessment } from '@/server/assessment';
 import { getIdentity } from '@/server/auth';
 import { getIntake } from '@/server/intake';
@@ -111,6 +112,10 @@ export async function loadRoles(candidateId: string): Promise<RolesView | null> 
       // The job's ranking without anyone removed (AIV-P1-465), numbered again; a removed application holds no position.
       const onJob = ranking.status === 'ranked' ? onJobRanking(ranking.rows, applicants) : [];
       const row = onJob.find((r) => r.candidateId === candidateId);
+      const counted =
+        ranking.status === 'ranked'
+          ? ((await assessedRankings(ctx, { [job.id]: { ...ranking, rows: onJob } })).get(job.id) ?? [])
+          : [];
       const fit: RoleFit =
         applicant.stage === 'removed' || applicant.stage === 'withdrawn'
           ? { status: applicant.stage }
@@ -124,7 +129,7 @@ export async function loadRoles(candidateId: string): Promise<RolesView | null> 
                   ...tiedRank(row, bandPositions(onJob)),
                   // Everyone the ranking page lists, as the profile's fit line counts (AIV-P1-488).
                   ranked: listedCount(applicants),
-                  notAssessed: listedCount(applicants) - onJob.length,
+                  notAssessed: listedCount(applicants) - counted.length,
                 }
               : { status: 'not_scored' };
       applied.push({ jobId: job.id, title: job.title, fit });
