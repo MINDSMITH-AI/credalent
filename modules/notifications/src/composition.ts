@@ -774,6 +774,7 @@ export function createEmailHandler(config: {
           send,
           mark,
           // The recipient appears only as its HMAC (AGENTS.md 1.2).
+          // `row` is as it was found: one ended from `sending` was never refused.
           logSent: (row, status) =>
             log.info(
               {
@@ -785,7 +786,9 @@ export function createEmailHandler(config: {
                 ? 'email sent'
                 : status === 'cancelled'
                   ? 'email not sent: turned off, or its application or job no longer stands'
-                  : 'email refused by ACS',
+                  : row.status === 'sending'
+                    ? 'email ended while sending: not confirmed as sent'
+                    : 'email refused by ACS',
             ),
           publishNotDelivered: publishNotDelivered(now),
           // The candidate's own switch first (AIV-P2-193), then whether the application still stands.

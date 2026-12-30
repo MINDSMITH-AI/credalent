@@ -6343,7 +6343,7 @@
             "name": "An email came back",
             "tell": "Recruiter",
             "limit": "Once for each job",
-            "words": "An email did not arrive for {job}"
+            "words": "An email may not have arrived for {job}"
           },
           "candidate_received": {
             "name": "We received your application",
@@ -8918,8 +8918,8 @@
         "cv_received": "New candidates came in",
         "scorecard_due": "A scorecard is due",
         "interview_booked": "An interview was booked",
-        "email_not_delivered": "An email did not arrive",
-        "candidate_email_not_delivered": "An email did not arrive",
+        "email_not_delivered": "An email may not have arrived",
+        "candidate_email_not_delivered": "An email may not have arrived",
         "support_reply": "Support replied to you",
         "operator_message": "A message from Credalent",
         "problem_fixed": "A problem you follow was fixed",
@@ -10242,7 +10242,7 @@
     "timesGoneContext": "{job}. The times you offered are no longer available.",
     "openInterviews": "Open interviews",
     "openInterviewsFor": "Open interviews: {named, select, yes {{name}} other {an applicant}}, {job}",
-    "timesUndeliveredContext": "{job}. The email with the times was not delivered.",
+    "timesUndeliveredContext": "{job}. The email with the times may not have arrived.",
     "showDetail": "Show detail: {title}",
     "agent": {
       "prompt": "Ask Credalent, or let your agent do it",
@@ -10729,7 +10729,7 @@
       "reviewSend": "{count, plural, one {Review and send it} other {Review and send them}}",
       "emailsSent": "{count, plural, one {Decision email sent to # person.} other {Decision emails sent to # people.}}",
       "emailsScheduled": "{count, plural, one {Decision email scheduled for # person.} other {Decision emails scheduled for # people.}}",
-      "emailsNotDelivered": "{count, plural, one {# decision email was not delivered.} other {# decision emails were not delivered.}}",
+      "emailsNotDelivered": "{count, plural, one {# decision email may not have arrived.} other {# decision emails may not have arrived.}}",
       "seeNotDelivered": "See who"
     },
     "note": {
@@ -11504,7 +11504,7 @@
       "detail": "Full detail",
       "waiting": "Evidence requested {date}. Waiting for {firstName}.",
       "answered": "{firstName} answered your evidence request. <link>Review the answers</link>.",
-      "notDelivered": "The evidence request to {firstName} was not delivered. Check the address and send again.",
+      "notDelivered": "{failure, select, bounced {The evidence request to {firstName} was not delivered. Check the address and send again.} other {The evidence request to {firstName} may not have arrived. Check the address and send again. Sending again may give {firstName} two copies.}}",
       "decided": {
         "round2_shortlist": "{name} is on the Round 2 shortlist, by a recorded decision.",
         "not_advanced": "{name} was not advanced, by a recorded decision."
@@ -12921,7 +12921,7 @@
       "viewStatus": "View status",
       "viewStatusName": "View status of {name}’s request",
       "checkEmail": "Check email",
-      "checkEmailName": "Check email: {name}’s request was not delivered, send it again from My desk",
+      "checkEmailName": "Check email: {name}’s request may not have arrived, send it again from My desk",
       "reviewReply": "Review reply",
       "reviewReplyName": "Review reply from {name}",
       "requestName": "Request evidence from {name}",
@@ -15208,8 +15208,8 @@
     "noAnswer": "No common answer matches. Choose “Ask us”.",
     "answers": {
       "email": {
-        "title": "An email did not arrive",
-        "body": "For an evidence request, My desk says it was not delivered. Check the address, correct it if it is wrong, then choose “Send again”."
+        "title": "An email may not have arrived",
+        "body": "For an evidence request, My desk says it bounced or may not have arrived. Check the address, correct it if it is wrong, then choose “Send again”. If it did not bounce, the person may get two copies."
       },
       "weights": {
         "title": "Change a weight after approval",
@@ -15446,12 +15446,12 @@
         "action": "Open interview"
       },
       "email_not_delivered": {
-        "title": "{count, plural, one {An email did not arrive} other {# emails did not arrive}}",
+        "title": "{count, plural, one {An email may not have arrived} other {# emails may not have arrived}}",
         "line": "{name, select, none {{job}. Check the address, then send again.} other {{name}, {job}. Check the address, then send again.}}",
         "action": "Open"
       },
       "candidate_email_not_delivered": {
-        "title": "{count, plural, one {An email did not arrive} other {# emails did not arrive}}",
+        "title": "{count, plural, one {An email may not have arrived} other {# emails may not have arrived}}",
         "line": "{name, select, none {{job}. Check the address, then send again.} other {{name}, {job}. Check the address, then send again.}}",
         "action": "Open"
       },
