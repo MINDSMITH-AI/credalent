@@ -1,3 +1,5 @@
+import 'server-only';
+
 /** The body, or null once it passes `max`: the declared length is not trusted. */
 // shortcut: leaving the loop cancels the stream, so a client still sending an over-limit chunked body may see the
 // connection close before it reads the 413 (nothing is stored; untested behind the Azure ingress). Drain a bounded
