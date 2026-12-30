@@ -51,13 +51,16 @@ const web = vi.hoisted(() => {
   // The app's env is read by the portal My applications uses; nothing here connects with this URL.
   process.env['APP_ENV'] = 'local';
   process.env['DATABASE_URL'] = 'postgres://unused:unused@localhost:1/unused';
-  return { db: (): unknown => null, pilot: false, outbound: null as unknown };
+  return { db: (): unknown => null, pilot: false, outbound: null as unknown, session: null as string | null };
 });
 vi.mock('../../../apps/web/src/server/db.ts', () => ({ getDb: () => web.db(), getSideDb: () => web.db() }));
 vi.mock('../../../apps/web/src/server/auth.ts', () => ({
   getIdentity: () => ({ getUser: async () => ({ email: 'sara.alqahtani@example.com', displayName: null }) }),
 }));
-vi.mock('../../../apps/web/src/server/flags.ts', () => ({ pilotMode: () => web.pilot }));
+vi.mock('../../../apps/web/src/server/flags.ts', () => ({ pilotMode: () => web.pilot, candidateSite: () => {} }));
+vi.mock('../../../apps/web/src/server/candidateAuth.ts', () => ({
+  getCandidateSessionUserId: async () => web.session,
+}));
 vi.mock('../../../apps/web/src/server/notifications.ts', () => ({ getNotifications: () => web.outbound }));
 
 type Item = {
@@ -277,6 +280,27 @@ describe('Feature: See what happened with my applications (AIV-P2-193)', () => {
     expect(await ofSubject('interview')).toEqual([]);
     await clearMyNotification(SARA, row?.id ?? '', true);
     expect(await ofSubject('interview')).toHaveLength(1);
+  });
+
+  // SAFETY: mutation check: the route read a fixed account (SARA) in place of the session's -> this test failed
+  it('Scenario (AIV-P2-247): the count route answers my own number and nothing else, marks nothing seen, and refuses no session', async () => {
+    const { GET } = (await import(
+      join(import.meta.dirname, '../../../apps/web/src/app/(candidate)/candidates/bell/route.ts')
+    )) as { GET(): Promise<Response> };
+    const read = async (session: string | null) => {
+      web.session = session;
+      const response = await GET();
+      return [response.status, await response.json(), response.headers.get('cache-control')];
+    };
+    const before = (await readMyNotifications(SARA)).items;
+    const needsMe = before.filter((i) => i.needsYou).length;
+    expect(needsMe).toBeGreaterThan(0);
+    expect(await read(SARA)).toEqual([200, { waiting: needsMe }, 'private, no-store']);
+    expect(await read(OTHER)).toEqual([200, { waiting: 0 }, 'private, no-store']);
+    expect(await read(null)).toEqual([401, { error: 'unauthorised' }, null]);
+    expect((await readMyNotifications(SARA)).items.map((i) => [i.id, i.isNew])).toEqual(
+      before.map((i) => [i.id, i.isNew]),
+    );
   });
 
   // SAFETY: mutation check: an allow-all policy added to notifications.candidate_notification -> this test failed
