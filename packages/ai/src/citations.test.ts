@@ -27,6 +27,7 @@ import {
 } from './client';
 import { draftCompetenciesSchema } from './prompts/jobs.draftCompetencies.ts';
 import { detectUnusualContent } from './untrusted';
+import { redactSources } from './identifiers.ts';
 import { fakeProvider, type AiProvider } from './providers';
 
 // Schemas use .nullable(), never .optional(): Azure's strict structured outputs require every property.
@@ -154,6 +155,52 @@ describe('Scenario: A cited answer passes and gets offsets', () => {
     expect(structuredSpan()?.attributes['credalent.ai.template_version']).toBe(
       'test.strengths@1+citations@2+untrusted@1+retry@2+catalogue@3',
     );
+  });
+
+  describe('a CV line the PDF broke inside a word', () => {
+    const list = z.object({ items: z.array(cited(z.object({ text: z.string() }))) });
+    const read = (text: string, quote: string, kind: Source['kind'] = 'cv') => {
+      const answer = JSON.stringify({ items: [{ text: 'x', citations: [{ sourceId: 'S1', quote }] }] });
+      return checkOutput('evidence.parseCv', answer, list, [{ id: 'cv', kind, text }]).items[0]?.citations[0];
+    };
+    const line = 'Built the pipeline used by 9,000 m\nerchants across\nthe Gulf, and b\nlock a release.';
+    const quote = 'Built the pipeline used by 9,000 merchants across the Gulf, and block a release.';
+
+    // SAFETY: mutation check: `broken` always undefined -> this test failed (the CV line was refused)
+    it('is found, with its place in the file and its words closed again', () => {
+      expect(read(`Intro\n${line}\nEnd`, quote)).toEqual({
+        sourceId: 'cv',
+        quote: 'Built the pipeline used by 9,000 merchants across\nthe Gulf, and block a release.',
+        start: 6,
+        end: 6 + line.length,
+      });
+    });
+
+    // SAFETY: mutation check: dropped the `clean` check -> this test failed (the name and the trait came back whole)
+    it.each([
+      ['Work led by Sa\nra across the Gulf', 'Work led by Sara across the Gulf'],
+      ['Nation\nality: Jordanian', 'Nationality: Jordanian'],
+    ])('refuses %j, whose closed words are ones the model may not quote', (text, asked) => {
+      const cvs: Source[] = [{ id: 'cv', kind: 'cv', text }];
+      const answer = JSON.stringify({ items: [{ text: 'x', citations: [{ sourceId: 'S1', quote: asked }] }] });
+      const redaction = redactSources(cvs, { names: ['Sara Al Qahtani'], emails: [], phones: [] }, true);
+      expect(() => checkOutput('evidence.parseCv', answer, list, cvs, undefined, redaction)).toThrow(InvalidCitation);
+    });
+
+    // SAFETY: mutation check: dropped the kind test -> "job_description" failed; let WORD_BREAK take any letter and
+    // blank lines -> "JavaScript" and "PythonScala" failed; returned without the exact comparison -> "m erchants" failed
+    it.each([
+      ['top univer\nsity in the Gulf', 'top university in the Gulf', 'job_description'],
+      ['Skills\nJava\nScript writing', 'JavaScript writing', 'cv'],
+      ['Python\n\n\nscala', 'Pythonscala', 'cv'],
+      ['9,000 m erchants\nand more', '9,000 merchants', 'cv'],
+      ['raised it by 9\n00 users\nand more', 'raised it by 900 users', 'cv'],
+      [line, '9,000 mer chants', 'cv'],
+      [line, '9,000 merchants in the Gulf', 'cv'],
+      ['\u2022 python\n\u2022 scala\nand more', 'pythonscala', 'cv'],
+    ] as const)('refuses %j quoted as "%s" (%s)', (text, asked, kind) => {
+      expect(() => read(text, asked, kind)).toThrow(InvalidCitation);
+    });
   });
 
   it('matches a quote with collapsed whitespace, and never an empty quote', () => {

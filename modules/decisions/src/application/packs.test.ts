@@ -138,6 +138,29 @@ describe('purgeSyntheticPacks (AIV-P2-089)', () => {
   });
 });
 
+describe('listHiredCandidateIds for one job: the profile\'s "Hired"', () => {
+  const hires = [
+    { candidateId: SARA, jobId: JOB.jobId },
+    { candidateId: ARJUN, jobId: 'another-job' },
+  ];
+
+  // SAFETY: mutation check: dropped the job filter -> this test failed (the hire of another job was listed)
+  it("lists that job's hire only, and nothing for a job the member cannot see", async () => {
+    const { useCases, store, ports } = setup();
+    store.listHired.mockResolvedValue(hires);
+    expect(await useCases.listHiredCandidateIds(ctxAs('hiring_owner'), JOB.jobId)).toEqual([SARA]);
+    expect(ports.authorize).toHaveBeenCalledWith(ctxAs('hiring_owner'), 'candidate.view', JOB);
+    expect(await useCases.listHiredCandidateIds(ctxAs('hiring_owner'), 'another-job')).toEqual([]);
+  });
+
+  // SAFETY: mutation check: removed the job form's authorize -> this test failed (it answered)
+  it('is refused to a member who may not view the candidates of the job', async () => {
+    const { useCases, store } = setup({ authorize: vi.fn(async () => Promise.reject(new Error('refused'))) });
+    await expect(useCases.listHiredCandidateIds(ctxAs('interviewer'), JOB.jobId)).rejects.toThrow('refused');
+    expect(store.listHired).not.toHaveBeenCalled();
+  });
+});
+
 describe('createPack', () => {
   it('stores a ready pack on the approved rubric version with a snapshot per member, and announces it', async () => {
     const { useCases, store, ports } = setup();

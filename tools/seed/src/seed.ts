@@ -649,7 +649,8 @@ async function seedWorkspace(
   // with the other synthetic data if insights ever lists across workspaces.
   await asRecruiter(async (ctx) => {
     const write = readModelWriter(ctx.tx);
-    const jobIds = new Map((await jobs.listJobs(ctx)).map((j) => [j.title, j.id]));
+    const listed = await jobs.listJobs(ctx);
+    const jobIds = new Map(listed.map((j) => [j.title, j.id]));
     const ready = [...plan.decidedPacks, { job: 'Senior AI Engineer', name: PACK.name, readyAt: PACK.preparedAt }];
     for (const r of ready) {
       const jobId = jobIds.get(r.job);
@@ -665,6 +666,7 @@ async function seedWorkspace(
           jobId,
           accepted: d.decision === 'advance',
           held: d.decision === 'hold',
+          hasHiringOwner: Boolean(listed.find((j) => j.id === jobId)?.hiringOwnerUserId),
           decidedAt: d.decidedAt,
         })),
       );
