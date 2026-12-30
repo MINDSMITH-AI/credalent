@@ -120,13 +120,16 @@ export async function outlookLinkedJobs(tx: Tx, workspaceId: string) {
   return rows.map((r) => r.jobId);
 }
 
-/** Forgets the member's subscriptions, so each folder gets a new one: their job ids and the old subscription ids. */
-export async function forgetOutlookSubscriptions(tx: Tx, workspaceId: string, userId: string) {
+/**
+ * Forgets the member's subscriptions, so each folder gets a new one: their job ids and the old subscription ids. The
+ * expiry becomes `now`, not null: a new one Microsoft refuses then reads as lapsed, and the job says so.
+ */
+export async function forgetOutlookSubscriptions(tx: Tx, workspaceId: string, userId: string, now: Date) {
   const theirs = and(eq(outlookLink.workspaceId, workspaceId), eq(outlookLink.userId, userId));
   const found = await tx
     .select({ jobId: outlookLink.jobId, subscriptionId: outlookLink.subscriptionId })
     .from(outlookLink)
     .where(theirs);
-  await tx.update(outlookLink).set({ subscriptionId: null, subscriptionExpiresAt: null }).where(theirs);
+  await tx.update(outlookLink).set({ subscriptionId: null, subscriptionExpiresAt: now }).where(theirs);
   return found;
 }

@@ -83,6 +83,8 @@ type Subscription = { resource: string; notificationUrl: string; clientState: st
 const subscriptions = new Map<string, Subscription>();
 /** The status Graph refuses to make or renew one with. */
 let refusesSubscriptions: false | number = false;
+/** Graph fails to delete one. */
+let failsDelete = false;
 /** Run once, before Graph answers the next subscription request. */
 let onSubscription: null | (() => Promise<unknown>) = null;
 let notifications: ReturnType<typeof createOutlookNotifications>;
@@ -90,6 +92,7 @@ let sweep: ReturnType<typeof createOutlookSweep>;
 
 async function subscription(url: URL, init: RequestInit): Promise<Response> {
   const id = url.pathname.split('/')[3];
+  if (init.method === 'DELETE' && failsDelete) return new Response(null, { status: 500 });
   if (init.method === 'DELETE') return new Response(null, { status: subscriptions.delete(id ?? '') ? 204 : 404 });
   const during = onSubscription;
   onSubscription = null;
@@ -354,12 +357,12 @@ beforeAll(async () => {
   await connect();
 });
 
-async function connect() {
-  const started = await as(LAYLA, (ctx) => outlook.startOutlookConnect(ctx));
+async function connect(userId = LAYLA) {
+  const started = await as(userId, (ctx) => outlook.startOutlookConnect(ctx));
   if (!started) throw new Error('not started');
   const { url, verifier } = started;
   const state = new URL(url).searchParams.get('state') ?? '';
-  expect(await outlook.finishOutlookConnect(steps(LAYLA), { state, verifier, code: 'code-value' })).toBe('connected');
+  expect(await outlook.finishOutlookConnect(steps(userId), { state, verifier, code: 'code-value' })).toBe('connected');
 }
 
 beforeEach(() => {
@@ -372,6 +375,7 @@ beforeEach(() => {
   staleLaterPages = false;
   slotsTaken = 0;
   wrongSide = [];
+  failsDelete = false;
 });
 
 afterAll(async () => {
@@ -831,6 +835,37 @@ describe('Scenario: New mail is imported (AIV-P2-175)', () => {
     expect(stored?.id).not.toBe(subscriptionId);
     const made = subscriptions.get(stored?.id ?? '');
     expect(await notifications.notified(w1, jobId, [made?.clientState ?? ''])).toBe('accepted');
+  });
+
+  // SAFETY: mutation check: dropped the userId filter in `forgetOutlookSubscriptions` -> this test failed
+  it("connecting again leaves a colleague's subscription as it is", async () => {
+    await connect(ZAID);
+    const jobId = await newJob();
+    await link(jobId, folder(email({ name: 'cv.pdf', data: cv() })), ZAID);
+    await drain(jobId);
+    const stored = () =>
+      rows(sql`select subscription_id, subscription_expires_at from intake.outlook_links where job_id = ${jobId}`);
+    const before = await stored();
+    expect(before).toEqual([expect.objectContaining({ subscription_id: expect.any(String) })]);
+    await connect();
+    expect(await stored()).toEqual(before);
+    await as(ZAID, (ctx) => outlook.disconnectOutlook(ctx));
+  });
+
+  // SAFETY: mutation check: removed the catch on `unsubscribe` -> this test failed
+  it('connects even when Microsoft fails to delete the old subscription', async () => {
+    await following();
+    failsDelete = true;
+    await connect();
+  });
+
+  // SAFETY: mutation check: forgot the expiry as null -> this test failed
+  it('a new subscription Microsoft refuses after connecting again says so', async () => {
+    const { jobId } = await following();
+    refusesSubscriptions = 403;
+    await connect();
+    await drain(jobId);
+    expect((await card(jobId)).link).toMatchObject({ problem: 'reconnect' });
   });
 });
 

@@ -471,7 +471,7 @@ function outlookConnections(config: {
       }),
     unsubscribe: (token, id) => createOutlookMail().unsubscribe(token, id),
     resumeLinks: async (ctx) => {
-      const links = await forgetOutlookSubscriptions(ctx.tx, ctx.workspaceId, ctx.userId);
+      const links = await forgetOutlookSubscriptions(ctx.tx, ctx.workspaceId, ctx.userId, now());
       for (const { jobId } of links) await publishSync(ctx.tx, ctx.workspaceId, jobId, now());
       return links.flatMap(({ subscriptionId }) => subscriptionId ?? []);
     },

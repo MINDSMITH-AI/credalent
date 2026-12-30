@@ -157,7 +157,8 @@ export function outlookConnectionUseCases(ports: OutlookConnectionPorts) {
         await audit(ctx, 'intake.outlook_connected', ctx.userId);
         return ids;
       });
-      // Best effort, after commit: one left behind is refused by the webhook and lapses.
+      // Best effort, after commit: one left behind lapses. Until then the webhook refuses it after a key change; on an
+      // ordinary reconnect its notices are still accepted and only queue a read, deduplicated.
       for (const id of replaced) await ports.unsubscribe(grant.accessToken, id).catch(() => undefined);
       return 'connected';
     },
