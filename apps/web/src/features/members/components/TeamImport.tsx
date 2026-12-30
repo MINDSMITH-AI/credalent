@@ -293,17 +293,23 @@ export function TeamImport({ view, outbound }: { view: TeamImportPageView; outbo
           )}
         </div>
       </PreviewConfirmCard>
-      <FormFooter>
-        <Link href={TEAM} className={buttonClassName('ghost')}>
-          {tm('add.back')}
-        </Link>
-        {here && !list.sending && short === 0 && (
-          <Button variant="primary" disabled={count === 0 || view.pending} onClick={view.onPreview}>
-            <SendIcon />
-            {tm(outbound ? 'add.send' : 'add.makeLinks', { count })}
-          </Button>
-        )}
-      </FormFooter>
+      <FormFooter
+        cancel={
+          <Link href={TEAM} className={buttonClassName('ghost')}>
+            {tm('add.back')}
+          </Link>
+        }
+        main={
+          here &&
+          !list.sending &&
+          short === 0 && (
+            <Button variant="primary" disabled={count === 0 || view.pending} onClick={view.onPreview}>
+              <SendIcon />
+              {tm(outbound ? 'add.send' : 'add.makeLinks', { count })}
+            </Button>
+          )
+        }
+      />
     </div>
   );
 }

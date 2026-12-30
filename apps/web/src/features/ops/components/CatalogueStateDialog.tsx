@@ -58,22 +58,25 @@ export function CatalogueStateDialog({ view }: { view: EditorViewModel }) {
               />
             )}
           </Field>
-          <DialogFooter>
+          <DialogFooter
+            cancel={<Button onClick={view.onClose}>{t('cancel')}</Button>}
+            main={
+              <Button type="submit" variant="primary" disabled={view.pending}>
+                {view.draft.asks
+                  ? view.pending
+                    ? ta('asking')
+                    : ta('changeState')
+                  : view.pending
+                    ? t('state.saving')
+                    : t('state.save')}
+              </Button>
+            }
+          >
             {view.error && !reasonRefused && (
               <div role="alert" className="w-full text-body font-bold text-err-text">
                 <RefusalText error={view.error} jobTypes={jobTypes} />
               </div>
             )}
-            <Button onClick={view.onClose}>{t('cancel')}</Button>
-            <Button type="submit" variant="primary" disabled={view.pending}>
-              {view.draft.asks
-                ? view.pending
-                  ? ta('asking')
-                  : ta('changeState')
-                : view.pending
-                  ? t('state.saving')
-                  : t('state.save')}
-            </Button>
           </DialogFooter>
         </form>
       )}

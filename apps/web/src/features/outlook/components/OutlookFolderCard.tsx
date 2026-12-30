@@ -145,23 +145,28 @@ export function OutlookFolderCard({
               onChange={(event) => dialog.onConfirmedChange(event.target.checked)}
             />
           )}
-          <DialogFooter>
+          <DialogFooter
+            cancel={
+              <Button variant="ghost" disabled={dialog.pending} onClick={() => dialog.onOpenChange(false)}>
+                {tc('cancel')}
+              </Button>
+            }
+            main={
+              <Button
+                type="submit"
+                variant="primary"
+                disabled={!dialog.preview || !dialog.confirmed}
+                aria-busy={dialog.pending || undefined}
+              >
+                {dialog.pending ? t('importingNow') : t('import')}
+              </Button>
+            }
+          >
             {dialog.problem && (
               <p role="alert" className="w-full text-meta font-bold text-err-text">
                 {t(`problem.${dialog.problem}`)}
               </p>
             )}
-            <Button variant="ghost" disabled={dialog.pending} onClick={() => dialog.onOpenChange(false)}>
-              {tc('cancel')}
-            </Button>
-            <Button
-              type="submit"
-              variant="primary"
-              disabled={!dialog.preview || !dialog.confirmed}
-              aria-busy={dialog.pending || undefined}
-            >
-              {dialog.pending ? t('importingNow') : t('import')}
-            </Button>
           </DialogFooter>
         </form>
       </Dialog>

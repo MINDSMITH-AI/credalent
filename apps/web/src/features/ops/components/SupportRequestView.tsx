@@ -15,6 +15,7 @@
 import { useTimeZone, useTranslations, zoneLabel } from '@credalent/i18n/react';
 import { STATUSES, type Rating } from '@credalent/support';
 import {
+  ButtonRow,
   Breadcrumb,
   Button,
   Card,
@@ -296,25 +297,28 @@ function Composer({
             </ul>
           )}
         </Dialog>
-        <div className="flex flex-wrap gap-2">
-          {note ? (
-            <Button variant="primary" disabled={reply.pending} onClick={reply.onNote}>
-              {tForm('save')}
-            </Button>
-          ) : (
-            <>
-              {!candidate && (
-                <Button variant="secondary" disabled={reply.pending} onClick={() => reply.onSend(false)}>
-                  {t('sendWait')}
-                </Button>
-              )}
+        <ButtonRow
+          secondary={
+            !note &&
+            !candidate && (
+              <Button variant="secondary" disabled={reply.pending} onClick={() => reply.onSend(false)}>
+                {t('sendWait')}
+              </Button>
+            )
+          }
+          main={
+            note ? (
+              <Button variant="primary" disabled={reply.pending} onClick={reply.onNote}>
+                {tForm('save')}
+              </Button>
+            ) : (
               <Button variant="primary" disabled={reply.pending} onClick={() => reply.onSend(true)}>
                 <Send aria-hidden="true" className="size-4 rtl:-scale-x-100" />
                 {t('sendSolve')}
               </Button>
-            </>
-          )}
-        </div>
+            )
+          }
+        />
       </div>
     </form>
   );

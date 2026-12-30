@@ -116,14 +116,16 @@ describe('PreviewConfirmCard', () => {
     expect(onConfirm).not.toHaveBeenCalled();
   });
 
-  // SAFETY: mutation check: put Cancel before the action in the dialog -> this test failed
-  it('Scenario: Buttons read the action, then Edit, then Cancel, in the dialog and the banner', async () => {
+  // SAFETY: mutation check: put Confirm in the cancel slot and Cancel in the main slot -> this test failed
+  it('Scenario: Buttons read Cancel, then Edit, then the action, right-aligned, in the dialog and the banner', async () => {
     const { dialog } = await openPreview();
-    expect(buttonOrder(dialog)).toEqual(['Confirm move', 'Edit', 'Cancel']);
+    expect(buttonOrder(dialog)).toEqual(['Cancel', 'Edit', 'Confirm move']);
+    const row = screen.getByRole('button', { name: 'Confirm move' }).parentElement;
+    expect(row?.className.split(' ')).toContain('justify-end');
     const { container } = render(
       <PreviewBanner {...labels} title="Preview" onConfirm={() => {}} onEdit={() => {}} onCancel={() => {}} />,
     );
-    expect(buttonOrder(container)).toEqual(['Confirm move', 'Edit', 'Cancel']);
+    expect(buttonOrder(container)).toEqual(['Cancel', 'Edit', 'Confirm move']);
   });
 
   // SAFETY: mutation check: dropped onOpenAutoFocus -> this test failed (focus went to Confirm move)
@@ -291,20 +293,23 @@ describe('PreviewBanner', () => {
     expect(screen.queryByRole('button', { name: 'Edit' })).toBeNull(); // no onEdit, no Edit
     await userEvent.tab();
     await userEvent.tab();
+    await userEvent.tab();
     expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Send 3 requests' }));
     await userEvent.keyboard('{Escape}');
     expect(onCancel).toHaveBeenCalledTimes(1);
     expect(onConfirm).not.toHaveBeenCalled();
   });
 
-  it('a secondary action sits between Confirm and Cancel, and keyboard order follows it', async () => {
+  it('a secondary action sits between Cancel and Confirm, and keyboard order follows it', async () => {
     render(<Bulk secondaryAction={<a href="#portal">See what they will see</a>} />);
     const region = screen.getByRole('region', { name: 'Preview: evidence request to 3 people' });
     const order = [...region.querySelectorAll('button, a')].map((e) => e.textContent);
-    expect(order).toEqual(['Send 3 requests', 'See what they will see', 'Cancel']);
-    screen.getByRole('button', { name: 'Send 3 requests' }).focus();
+    expect(order).toEqual(['Cancel', 'See what they will see', 'Send 3 requests']);
+    screen.getByRole('button', { name: 'Cancel' }).focus();
     await userEvent.tab();
     expect(document.activeElement).toBe(screen.getByRole('link', { name: 'See what they will see' }));
+    await userEvent.tab();
+    expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Send 3 requests' }));
   });
 
   it('an assistant proposal carries the violet "Suggested by Credalent" chip and no footer sentence (AIV-P1-463)', () => {

@@ -185,14 +185,17 @@ export function ReferenceForm({ data, view }: { data: ReferenceFormData; view: R
                   ? t(`errors.${view.failure}`)
                   : undefined
             }
-          >
-            <Button variant="ghost" onClick={view.onCancel} disabled={isSubmitting}>
-              {t('cancel')}
-            </Button>
-            <Button variant="primary" type="submit" disabled={isSubmitting}>
-              {isSubmitting ? t('saving') : tForm('save')}
-            </Button>
-          </FormFooter>
+            cancel={
+              <Button variant="ghost" onClick={view.onCancel} disabled={isSubmitting}>
+                {t('cancel')}
+              </Button>
+            }
+            main={
+              <Button variant="primary" type="submit" disabled={isSubmitting}>
+                {isSubmitting ? t('saving') : tForm('save')}
+              </Button>
+            }
+          />
           <LeaveDialog open={guard.asking} onKeepEditing={guard.onKeepEditing} onDiscard={guard.onDiscard} />
         </form>
       )}

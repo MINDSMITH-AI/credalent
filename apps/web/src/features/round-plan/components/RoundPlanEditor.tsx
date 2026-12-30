@@ -151,11 +151,15 @@ export function RoundPlanEditor({ view }: { view: RoundPlanView }) {
             {/* The workspace's rounds are their page's one form: Save is in the page's bottom bar (AIV-P1-761). A
                 job's rounds are one section of its Interviews tab, so their Save stays with them. */}
             {view.jobId === null ? (
-              <FormFooter error={barError || undefined} unsaved={view.dirty ? tForm('unsaved') : undefined}>
-                <Button variant="primary" disabled={view.saving} onClick={view.onSave}>
-                  {tForm('save')}
-                </Button>
-              </FormFooter>
+              <FormFooter
+                error={barError || undefined}
+                unsaved={view.dirty ? tForm('unsaved') : undefined}
+                main={
+                  <Button variant="primary" disabled={view.saving} onClick={view.onSave}>
+                    {tForm('save')}
+                  </Button>
+                }
+              />
             ) : (
               <Button disabled={view.saving} onClick={view.onSave}>
                 {tForm('save')}

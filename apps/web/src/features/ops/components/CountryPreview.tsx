@@ -93,20 +93,25 @@ export function CountryPreview({ choice, current, name, request, ...view }: Coun
           {reverseCharge && <ReverseChargePlaceholder label={t('placeholder.label')} text={t('placeholder.text')} />}
         </div>
       </Card>
-      <FormFooter error={view.failed && t('errors.failed')}>
-        <Button variant="ghost" onClick={view.onBack}>
-          {t('preview.back')}
-        </Button>
-        {staleBy ? (
-          <Button variant="primary" onClick={view.onLoadLatest}>
-            {t('stale.load')}
+      <FormFooter
+        error={view.failed && t('errors.failed')}
+        cancel={
+          <Button variant="ghost" onClick={view.onBack}>
+            {t('preview.back')}
           </Button>
-        ) : (
-          <Button variant="primary" disabled={view.saving} onClick={view.onSave}>
-            {t(view.saving ? 'preview.saving' : 'preview.save')}
-          </Button>
-        )}
-      </FormFooter>
+        }
+        main={
+          staleBy ? (
+            <Button variant="primary" onClick={view.onLoadLatest}>
+              {t('stale.load')}
+            </Button>
+          ) : (
+            <Button variant="primary" disabled={view.saving} onClick={view.onSave}>
+              {t(view.saving ? 'preview.saving' : 'preview.save')}
+            </Button>
+          )
+        }
+      />
     </div>
   );
 }

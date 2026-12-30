@@ -197,7 +197,18 @@ export function EditJobDetails({
           invalid={view.failed === 'daysOrder'}
           errorId={`${id}-failed`}
         />
-        <DialogFooter>
+        <DialogFooter
+          cancel={
+            <DialogClose asChild>
+              <Button type="button">{tCard('cancel')}</Button>
+            </DialogClose>
+          }
+          main={
+            <Button type="submit" variant="primary">
+              {view.pending ? t('saving') : tForm('save')}
+            </Button>
+          }
+        >
           {failed && (
             <p id={`${id}-failed`} role="alert" className="w-full text-meta text-err-text">
               {failed === 'saveForbidden'
@@ -211,12 +222,6 @@ export function EditJobDetails({
                       : t('failed')}
             </p>
           )}
-          <DialogClose asChild>
-            <Button type="button">{tCard('cancel')}</Button>
-          </DialogClose>
-          <Button type="submit" variant="primary">
-            {view.pending ? t('saving') : tForm('save')}
-          </Button>
         </DialogFooter>
       </form>
     </Dialog>

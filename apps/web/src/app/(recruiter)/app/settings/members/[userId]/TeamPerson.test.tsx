@@ -257,7 +257,7 @@ describe('Scenario: Pause and resume', () => {
     expect(misnamed(document.body)).toEqual([]);
     expect((await axe.run(preview, { rules: { 'color-contrast': { enabled: false } } })).violations).toEqual([]);
     expect(actions.pause).not.toHaveBeenCalled();
-    await userEvent.tab({ shift: true });
+    await userEvent.tab();
     expect(document.activeElement?.textContent).toBe('Pause access');
     await userEvent.keyboard('{Enter}');
     expect(actions.pause).toHaveBeenCalledExactlyOnceWith({ userId: 'olivia', intent: 'pause' });

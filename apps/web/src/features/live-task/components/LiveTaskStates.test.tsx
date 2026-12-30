@@ -146,20 +146,20 @@ describe('Scenario: The task preview’s actions fit its narrow card (AIV-P1-724
   it('the primary keeps its words; the others are in the menu', async () => {
     const onVariant = vi.fn();
     wrap(<LiveTaskPanel model={panel(null, { onVariant })} />);
-    expect(shown()).toEqual(['Reveal and copy link', 'More actions', 'Cancel']);
+    expect(shown()).toEqual(['Cancel', 'More actions', 'Reveal and copy link']);
     expect(await inMenu()).toEqual(['Save to library', 'Make a variant for this candidate']);
     await userEvent.click(screen.getByRole('menuitem', { name: 'Make a variant for this candidate' }));
     expect(onVariant).toHaveBeenCalledOnce();
     cleanup();
     const variant = { title: 'Fix it', scenario: 'Declines rose.', quote: 'Declines rose', evidence: [] };
     wrap(<LiveTaskPanel model={panel(null, { variant })} />);
-    expect(shown()).toEqual(['Use this variant', 'More actions', 'Cancel']);
+    expect(shown()).toEqual(['Cancel', 'More actions', 'Use this variant']);
     expect(await inMenu()).toEqual(['Make another', 'Use the original']);
   });
 
   it('while a variant is drafted the card says so in place of the menu', () => {
     wrap(<LiveTaskPanel model={panel(null, { busy: true, drafting: true })} />);
-    expect(shown()).toEqual(['Reveal and copy link', 'Making a variant…', 'Cancel']);
+    expect(shown()).toEqual(['Cancel', 'Making a variant…', 'Reveal and copy link']);
   });
 });
 

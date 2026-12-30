@@ -49,24 +49,31 @@ export function MeetingLinkDialog({ view }: { view: MeetingLinkView }) {
               {t('meetingLink.help')}
             </p>
           </div>
-          <DialogFooter>
+          <DialogFooter
+            cancel={
+              <Button type="button" onClick={view.onClose} disabled={view.pending}>
+                {t('meetingLink.cancel')}
+              </Button>
+            }
+            start={
+              row.meetingUrl && (
+                <Button type="button" variant="ghost" onClick={view.onRemove} disabled={view.pending}>
+                  {t('meetingLink.remove')}
+                </Button>
+              )
+            }
+            main={
+              <Button type="submit" variant="primary" disabled={view.pending}>
+                {view.pending ? t('meetingLink.saving') : tForm('save')}
+              </Button>
+            }
+          >
             {view.error && (
               // The message names what is wanted; it never repeats what was pasted (AGENTS.md 1.2).
               <p id={`${id}-error`} role="alert" className="w-full text-meta font-bold text-err-text">
                 {t(`meetingLink.errors.${view.error}`)}
               </p>
             )}
-            {row.meetingUrl && (
-              <Button type="button" variant="ghost" onClick={view.onRemove} disabled={view.pending}>
-                {t('meetingLink.remove')}
-              </Button>
-            )}
-            <Button type="button" onClick={view.onClose} disabled={view.pending}>
-              {t('meetingLink.cancel')}
-            </Button>
-            <Button type="submit" variant="primary" disabled={view.pending}>
-              {view.pending ? t('meetingLink.saving') : tForm('save')}
-            </Button>
           </DialogFooter>
         </form>
       )}

@@ -4,6 +4,7 @@ import { RATINGS } from '@credalent/support';
 import { defaultLocale, formatDate, formatDateTime } from '@credalent/i18n';
 import { useTimeZone, useTranslations } from '@credalent/i18n/react';
 import {
+  ButtonRow,
   Breadcrumb,
   Button,
   Card,
@@ -180,17 +181,24 @@ export function RequestView({
         <div className="flex flex-col gap-5">
           {fixed && (
             <Card title={t('solved.title')} level={2} contentClassName="flex flex-wrap gap-2">
-              <Button
-                variant={accessWaits ? 'secondary' : 'primary'}
-                onClick={() => view.onSolved(true)}
-                disabled={view.pending}
-              >
-                <Check aria-hidden="true" className="size-4" />
-                {t('solved.yes')}
-              </Button>
-              <Button onClick={() => view.onSolved(false)} disabled={view.pending}>
-                {t('solved.no')}
-              </Button>
+              <ButtonRow
+                className="w-full"
+                secondary={
+                  <Button onClick={() => view.onSolved(false)} disabled={view.pending}>
+                    {t('solved.no')}
+                  </Button>
+                }
+                main={
+                  <Button
+                    variant={accessWaits ? 'secondary' : 'primary'}
+                    onClick={() => view.onSolved(true)}
+                    disabled={view.pending}
+                  >
+                    <Check aria-hidden="true" className="size-4" />
+                    {t('solved.yes')}
+                  </Button>
+                }
+              />
               {request.closesAt && (
                 <p className="w-full text-meta text-text-3">
                   {t('solved.closes', { date: formatDate(request.closesAt, defaultLocale, zone) })}
@@ -235,14 +243,18 @@ export function RequestView({
         description={t('removeDialog.body')}
         closeLabel={t('removeDialog.closeLabel')}
       >
-        <DialogFooter>
-          <DialogClose asChild>
-            <Button>{th('cancel')}</Button>
-          </DialogClose>
-          <Button variant="destructive" onClick={() => void view.onRemove()} disabled={view.pending}>
-            {t('remove')}
-          </Button>
-        </DialogFooter>
+        <DialogFooter
+          cancel={
+            <DialogClose asChild>
+              <Button>{th('cancel')}</Button>
+            </DialogClose>
+          }
+          main={
+            <Button variant="destructive" onClick={() => void view.onRemove()} disabled={view.pending}>
+              {t('remove')}
+            </Button>
+          }
+        />
       </Dialog>
     </div>
   );

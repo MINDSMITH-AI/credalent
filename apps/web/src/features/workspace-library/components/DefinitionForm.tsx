@@ -200,14 +200,20 @@ export function DefinitionForm({
           />
         ))}
       </Section>
-      <FormFooter error={refusal ? t(`errors.${refusal}`) : undefined} unsaved={form.dirty ? t('unsaved') : undefined}>
-        <Button variant="ghost" onClick={form.onCancel}>
-          {tForm('cancel')}
-        </Button>
-        <Button type="submit" variant="primary" disabled={pending}>
-          {pending ? t('saving') : tForm('save')}
-        </Button>
-      </FormFooter>
+      <FormFooter
+        error={refusal ? t(`errors.${refusal}`) : undefined}
+        unsaved={form.dirty ? t('unsaved') : undefined}
+        cancel={
+          <Button variant="ghost" onClick={form.onCancel}>
+            {tForm('cancel')}
+          </Button>
+        }
+        main={
+          <Button type="submit" variant="primary" disabled={pending}>
+            {pending ? t('saving') : tForm('save')}
+          </Button>
+        }
+      />
       <LeaveDialog open={form.guard.asking} onKeepEditing={form.guard.onKeepEditing} onDiscard={form.guard.onDiscard} />
     </form>
   );

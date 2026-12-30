@@ -153,14 +153,18 @@ export function ClientsList({ view }: { view: ClientsView }) {
               {t(`errors.${view.renaming.error}`)}
             </p>
           )}
-          <DialogFooter>
-            <DialogClose asChild>
-              <Button>{t('cancel')}</Button>
-            </DialogClose>
-            <Button type="submit" variant="primary" disabled={view.pending}>
-              {tForm('save')}
-            </Button>
-          </DialogFooter>
+          <DialogFooter
+            cancel={
+              <DialogClose asChild>
+                <Button>{t('cancel')}</Button>
+              </DialogClose>
+            }
+            main={
+              <Button type="submit" variant="primary" disabled={view.pending}>
+                {tForm('save')}
+              </Button>
+            }
+          />
         </form>
       </Dialog>
 
@@ -172,14 +176,18 @@ export function ClientsList({ view }: { view: ClientsView }) {
         description={t('archiveBody')}
         closeLabel={t('close')}
       >
-        <DialogFooter>
-          <DialogClose asChild>
-            <Button>{t('cancel')}</Button>
-          </DialogClose>
-          <Button {...onePress(() => void view.onArchive())} disabled={view.pending}>
-            {t('archive')}
-          </Button>
-        </DialogFooter>
+        <DialogFooter
+          cancel={
+            <DialogClose asChild>
+              <Button>{t('cancel')}</Button>
+            </DialogClose>
+          }
+          main={
+            <Button {...onePress(() => void view.onArchive())} disabled={view.pending}>
+              {t('archive')}
+            </Button>
+          }
+        />
       </Dialog>
     </div>
   );

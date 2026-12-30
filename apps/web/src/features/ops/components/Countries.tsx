@@ -226,7 +226,7 @@ function CountryLists({ countries, history, onOpen }: CountriesView) {
           stack={{ title: 'change' }}
         />
       </section>
-      <FormFooter>{add}</FormFooter>
+      <FormFooter main={add} />
     </>
   );
 }

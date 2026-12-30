@@ -7,7 +7,7 @@
 // AIV-P1-698 (artboard 3.2c): the suggestions fold to one line with a count; a competency with no skill shows them open, with
 // "Add all". The description's words behind a tag are listed in the open row (CompetencyItem), not under each chip.
 import { useTranslations } from '@credalent/i18n/react';
-import { Button, Chip, IconButton, Input } from '@credalent/ui';
+import { ButtonRow, Button, Chip, IconButton, Input } from '@credalent/ui';
 import { Plus, TriangleAlert, X } from 'lucide-react';
 import { useId, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
@@ -149,12 +149,19 @@ export function SkillTags({ competency, tags, options, onAdd, onRemove, onPick }
               </option>
             ))}
           </datalist>
-          <Button type="submit" size="compact">
-            {t('add')}
-          </Button>
-          <Button size="compact" onClick={close}>
-            {t('cancel')}
-          </Button>
+          <ButtonRow
+            className="ms-auto"
+            cancel={
+              <Button size="compact" onClick={close}>
+                {t('cancel')}
+              </Button>
+            }
+            main={
+              <Button type="submit" size="compact">
+                {t('add')}
+              </Button>
+            }
+          />
         </form>
       ) : (
         <Button ref={add} size="compact" aria-label={t('addTo', { competency })} onClick={() => setAdding(true)}>
