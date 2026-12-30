@@ -9,6 +9,7 @@ import { uuidv7 } from '@credalent/db/uuidv7';
 import { assertJobOpen, type JobsContract } from '@credalent/jobs';
 import type { Action, JobResource, WorkspaceContext, WorkspacesContract } from '@credalent/workspaces';
 import {
+  addingTo,
   applicationUseCases,
   type AddExistingPorts,
   type InterviewPorts,
@@ -18,7 +19,15 @@ import {
 import { channelUseCases, type ChannelPorts } from './application/channels.ts';
 import { outlookConnectionUseCases, type OutlookConnectionPorts } from './application/outlook.ts';
 import { createOutlookAuth, type OutlookAppSettings } from './infrastructure/outlookGraph.ts';
-import { outlookConnectionStore } from './infrastructure/outlookRepository.ts';
+import {
+  outlookConnectionStore,
+  outlookJobsOf,
+  outlookLinkStore,
+  removeOutlookLinksOf,
+} from './infrastructure/outlookRepository.ts';
+import { createOutlookMail } from './infrastructure/outlookMail.ts';
+import { outlookFolderUseCases, syncOutlookFolder, type OutlookSyncPorts } from './application/outlookImport.ts';
+import { UPLOAD_LIMITS } from '@credalent/files';
 import { createOutlookVault } from './infrastructure/outlookVault.ts';
 import { applyDecisions, type DecisionStagePorts } from './application/decisions.ts';
 import { practicalFactsUseCases, recordCandidateFacts } from './application/practicalFacts.ts';
@@ -37,6 +46,7 @@ import {
   ApplicationReceivedV1,
   ApplicationReleasedV1,
   SheetImportRequestedV1,
+  OutlookSyncRequestedV1,
   type ApplicationReads,
   type IntakeContract,
   type Stage,
@@ -335,17 +345,25 @@ export const createChannelFileHandler = (config: {
   },
 });
 
-/**
- * A recruiter's own Outlook (AIV-P2-173). `settings` undefined: the app has no Microsoft app registration or key for it
- * yet, so nothing can be connected or read.
- */
-export function createOutlook(config: {
+type OutlookSettings = (OutlookAppSettings & { encryptionKey: string }) | undefined;
+
+/** Queues the next read of a job's folder; each request is a message of its own. */
+const publishSync = (tx: Tx, workspaceId: string, jobId: string, at: Date, notBefore?: Date) =>
+  enqueue(tx, outbox, OutlookSyncRequestedV1, {
+    workspaceId,
+    payload: { jobId },
+    dedupeKey: `outlook-sync:${jobId}:${uuidv7()}`,
+    occurredAt: at,
+    ...(notBefore && { notBefore }),
+  });
+
+function outlookConnections(config: {
   workspaces: Pick<WorkspacesContract, 'authorize'>;
   audit: Pick<AuditContract, 'record'>;
-  settings: (OutlookAppSettings & { encryptionKey: string }) | undefined;
-  now?: () => Date;
+  settings: OutlookSettings;
+  now: () => Date;
 }) {
-  const { workspaces, audit, settings } = config;
+  const { workspaces, audit, settings, now } = config;
   const ports: OutlookConnectionPorts = {
     connectionsFor: outlookConnectionStore,
     authorize: (ctx, action, resource) => workspaces.authorize(ctx, action, resource),
@@ -353,9 +371,114 @@ export function createOutlook(config: {
     audit: async (ctx, action, userId, note) => {
       await audit.record(member(ctx), { action, subject: { type: 'member', id: userId }, ...(note && { note }) });
     },
-    now: config.now ?? (() => new Date()),
+    // Past a recruiter's group reach, so no link of theirs is left behind. A subscription lapses by itself.
+    stopLinks: (ctx, userId) =>
+      asWholeWorkspace(ctx.tx, async () => {
+        const channels = channelStore(ctx.tx);
+        const off: string[] = [];
+        for (const jobId of await removeOutlookLinksOf(ctx.tx, ctx.workspaceId, userId)) {
+          const row = (await channels.switches(ctx.workspaceId, jobId)).find((c) => c.channel === 'outlook');
+          if (!row?.enabled) continue;
+          await channels.saveSwitch({ ...row, enabled: false });
+          off.push(jobId);
+        }
+        return async () => {
+          for (const jobId of off)
+            await audit.record(member(ctx), {
+              action: 'intake.channel_disabled',
+              subject: { type: 'job', id: jobId },
+              after: { jobId, channel: 'outlook' },
+            });
+        };
+      }),
+    resumeLinks: async (ctx) => {
+      for (const jobId of await outlookJobsOf(ctx.tx, ctx.workspaceId, ctx.userId))
+        await publishSync(ctx.tx, ctx.workspaceId, jobId, now());
+    },
+    now,
   };
   return outlookConnectionUseCases(ports);
+}
+
+/**
+ * A recruiter's own Outlook (AIV-P2-173, AIV-P2-174). `settings` undefined: the app has no Microsoft app registration or
+ * key for it yet, so nothing can be connected or read.
+ */
+export function createOutlook(config: {
+  workspaces: Pick<WorkspacesContract, 'authorize'>;
+  audit: Pick<AuditContract, 'record'>;
+  jobs: Pick<JobsContract, 'getJob'>;
+  intake: Pick<IntakeContract, 'setChannel'>;
+  settings: OutlookSettings;
+  now?: () => Date;
+}) {
+  const { workspaces, jobs, intake } = config;
+  const now = config.now ?? (() => new Date());
+  const connections = outlookConnections({ ...config, now });
+  const authorize = (ctx: WorkspaceContext, action: Action, resource?: JobResource) =>
+    workspaces.authorize(ctx, action, resource);
+  const jobResource = async (ctx: WorkspaceContext, jobId: string) => {
+    const job = await jobs.getJob(ctx, jobId);
+    return job && { jobId: job.id, clientId: job.clientId };
+  };
+  return {
+    ...connections,
+    ...outlookFolderUseCases({
+      linksFor: outlookLinkStore,
+      authorize,
+      jobResource,
+      onJob: addingTo({ authorize, jobResource }),
+      status: connections.getOutlookStatus,
+      access: connections.outlookAccess,
+      mail: createOutlookMail(),
+      setChannel: (ctx, input) => intake.setChannel(ctx, input),
+      publishSync,
+      now,
+    }),
+  };
+}
+
+/**
+ * The worker's handler for a requested folder read (AIV-P2-174). `context` is `channelContextAsSystem`; `mayFile` asks
+ * whether the mailbox's owner still recruits and works on the job; `intake` is wired with file storage.
+ */
+export function createOutlookSyncHandler(config: {
+  workspaces: Pick<WorkspacesContract, 'authorize'>;
+  audit: Pick<AuditContract, 'record'>;
+  jobs: Pick<JobsContract, 'getJob'>;
+  intake: OutlookSyncPorts['intake'];
+  context: OutlookSyncPorts['context'];
+  mayFile: OutlookSyncPorts['mayFile'];
+  slots: OutlookSyncPorts['slots'];
+  settings: OutlookSettings;
+  now?: () => Date;
+}): Handler<{ jobId: string }> {
+  const now = config.now ?? (() => new Date());
+  const ports: OutlookSyncPorts = {
+    linksFor: outlookLinkStore,
+    context: config.context,
+    // A closed job takes no more CVs, so its mailbox is not opened.
+    // SAFETY: mutation check: dropped the stage test -> outlook-import.test.ts "a closed job" failed
+    jobResource: async (ctx, jobId) => {
+      const job = await config.jobs.getJob(ctx, jobId);
+      return job && job.stage !== 'closed' ? { jobId: job.id, clientId: job.clientId } : null;
+    },
+    mayFile: config.mayFile,
+    intake: config.intake,
+    access: outlookConnections({ ...config, now }).outlookAccess,
+    mail: createOutlookMail(),
+    publishSync,
+    slots: config.slots,
+    maxBytes: UPLOAD_LIMITS.cv.maxBytes,
+    now,
+  };
+  return {
+    event: OutlookSyncRequestedV1,
+    inbox,
+    consumer: 'intake.outlook-sync',
+    // Not `holdsWhileCalling`: the run takes a slot itself, for each file it stores.
+    run: (steps, { jobId }, envelope) => syncOutlookFolder(ports, steps, envelope.workspaceId, jobId),
+  };
 }
 
 /** The audit scope of a member's own command. */

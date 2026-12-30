@@ -670,6 +670,10 @@ async function seed(
     // A member's Outlook connection (intake.outlook_connections, AIV-P2-173), as stored.
     await ctx.tx.execute(sql`insert into intake.outlook_connections (workspace_id, user_id, sealed_refresh_token,
       connected_at) values (${workspaceId}, ${ctx.userId}, 'v1.sealed', now())`);
+    // And the job's linked folder (intake.outlook_links, AIV-P2-174).
+    await ctx.tx.execute(sql`insert into intake.outlook_links (workspace_id, job_id, user_id, folder_id, folder_name,
+      linked_at, total_emails, processed_emails) values (${workspaceId}, ${job.id}, ${ctx.userId}, 'f1', 'Applications',
+      now(), 0, 0)`);
     // An invitation to a job (intake.job_invitations, AIV-P2-023), as the module stores it.
     await ctx.tx.execute(sql`insert into intake.job_invitations (id, workspace_id, person_id, job_id, token_hash,
       created_by, created_at, expires_at) values (gen_random_uuid(), ${workspaceId}, ${personId}, ${job.id},

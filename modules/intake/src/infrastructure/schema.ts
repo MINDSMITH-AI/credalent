@@ -20,6 +20,7 @@ import {
 } from 'drizzle-orm/pg-core';
 import { REMOVAL_REASONS, SOURCES, STAGES } from '../domain/application.ts';
 import { ARRIVAL_STATUSES, CHANNELS, REVIEW_REASONS } from '../domain/channel.ts';
+import { OUTLOOK_PROBLEMS } from '../domain/outlook.ts';
 import { INVITATION_ANSWERS } from '../domain/invitation.ts';
 import type { FactSources } from '../domain/practicalFacts.ts';
 import { SHEET_STATUSES, type SheetMapping, type SheetRow, type SheetUnreadable } from '../domain/sheet.ts';
@@ -394,6 +395,35 @@ export const outlookConnection = intake
     (t) => [
       primaryKey({ columns: [t.workspaceId, t.userId] }),
       tenantPolicy('outlook_connections_tenant_isolation', t.workspaceId),
+    ],
+  )
+  .enableRLS();
+
+// One job's linked Outlook folder (AIV-P2-174). folder_name is the recruiter's own text and cursor is Microsoft's link:
+// never log a row (AGENTS.md 1.2).
+export const outlookLink = intake
+  .table(
+    'outlook_links',
+    {
+      workspaceId: uuid('workspace_id').notNull(),
+      jobId: uuid('job_id').notNull(),
+      userId: uuid('user_id').notNull(),
+      folderId: text('folder_id').notNull(),
+      folderName: text('folder_name').notNull(),
+      linkedAt: timestamp('linked_at', { withTimezone: true }).notNull(),
+      cursor: text(),
+      totalEmails: integer('total_emails').notNull(),
+      processedEmails: integer('processed_emails').notNull(),
+      importedAt: timestamp('imported_at', { withTimezone: true }),
+      lastCheckedAt: timestamp('last_checked_at', { withTimezone: true }),
+      problem: text({ enum: OUTLOOK_PROBLEMS }),
+    },
+    (t) => [
+      primaryKey({ name: 'outlook_links_pkey', columns: [t.workspaceId, t.jobId] }),
+      // Must list exactly OUTLOOK_PROBLEMS (domain/outlook.ts).
+      check('outlook_links_problem_check', sql`${t.problem} in ('reconnect', 'folder_gone', 'unreachable')`),
+      tenantPolicy('outlook_links_tenant_isolation', t.workspaceId),
+      jobScopePolicy('outlook_links_job_scope', t.jobId),
     ],
   )
   .enableRLS();

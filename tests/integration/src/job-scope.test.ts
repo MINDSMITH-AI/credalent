@@ -50,6 +50,7 @@ const TABLES = [
   'intake.channel_switches',
   'intake.import_batches',
   'intake.job_invitations',
+  'intake.outlook_links',
   'intake.sheet_imports',
   'intake.upload_links',
   'interviews.interview',

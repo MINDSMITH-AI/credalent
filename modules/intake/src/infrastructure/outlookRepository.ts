@@ -1,7 +1,8 @@
 import type { Tx } from '@credalent/db/client';
-import { and, eq } from 'drizzle-orm';
+import { and, count, eq, gte, isNull } from 'drizzle-orm';
 import type { OutlookConnectionStore } from '../application/outlook.ts';
-import { outlookConnection } from './schema.ts';
+import type { OutlookLinkStore } from '../application/outlookImport.ts';
+import { channelArrival, outlookConnection, outlookLink } from './schema.ts';
 
 const own = (workspaceId: string, userId: string) =>
   and(eq(outlookConnection.workspaceId, workspaceId), eq(outlookConnection.userId, userId));
@@ -33,4 +34,71 @@ export function outlookConnectionStore(tx: Tx): OutlookConnectionStore {
       return removed.length > 0;
     },
   };
+}
+
+const onJob = (workspaceId: string, jobId: string) =>
+  and(eq(outlookLink.workspaceId, workspaceId), eq(outlookLink.jobId, jobId));
+
+/** Linked folders, with the same two layers of isolation. */
+export function outlookLinkStore(tx: Tx): OutlookLinkStore {
+  return {
+    async find(workspaceId, jobId) {
+      const [row] = await tx.select().from(outlookLink).where(onJob(workspaceId, jobId));
+      return row ?? null;
+    },
+    async insert(link) {
+      await tx.insert(outlookLink).values(link);
+    },
+    async advance(link, change) {
+      const moved = await tx
+        .update(outlookLink)
+        .set(change)
+        .where(
+          and(
+            onJob(link.workspaceId, link.jobId),
+            eq(outlookLink.userId, link.userId),
+            eq(outlookLink.folderId, link.folderId),
+            link.cursor === null ? isNull(outlookLink.cursor) : eq(outlookLink.cursor, link.cursor),
+          ),
+        )
+        .returning({ jobId: outlookLink.jobId });
+      return moved.length > 0;
+    },
+    async remove(workspaceId, jobId) {
+      await tx.delete(outlookLink).where(onJob(workspaceId, jobId));
+    },
+    async arrived(workspaceId, jobId, since) {
+      const rows = await tx
+        .select({ status: channelArrival.status, n: count() })
+        .from(channelArrival)
+        .where(
+          and(
+            eq(channelArrival.workspaceId, workspaceId),
+            eq(channelArrival.jobId, jobId),
+            eq(channelArrival.channel, 'outlook'),
+            gte(channelArrival.receivedAt, since),
+          ),
+        )
+        .groupBy(channelArrival.status);
+      const of = (status: string) => rows.find((r) => r.status === status)?.n ?? 0;
+      return { added: of('filed'), listed: of('review') };
+    },
+  };
+}
+
+/** The member's linked folders, deleted: their job ids. */
+export async function removeOutlookLinksOf(tx: Tx, workspaceId: string, userId: string) {
+  const removed = await tx
+    .delete(outlookLink)
+    .where(and(eq(outlookLink.workspaceId, workspaceId), eq(outlookLink.userId, userId)))
+    .returning({ jobId: outlookLink.jobId });
+  return removed.map((r) => r.jobId);
+}
+
+export async function outlookJobsOf(tx: Tx, workspaceId: string, userId: string) {
+  const rows = await tx
+    .select({ jobId: outlookLink.jobId })
+    .from(outlookLink)
+    .where(and(eq(outlookLink.workspaceId, workspaceId), eq(outlookLink.userId, userId)));
+  return rows.map((r) => r.jobId);
 }

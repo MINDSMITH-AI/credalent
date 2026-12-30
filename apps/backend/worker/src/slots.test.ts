@@ -130,6 +130,7 @@ it('these open short transactions and call outside between them', () => {
     'evidence.mapping',
     'evidence.repository.read',
     'evidence.search.index',
+    'intake.outlook-sync',
     'interviews.teams.transcript',
     'notifications.send',
     // Calls nothing outside: its second transaction records why a person was not invited (AIV-P2-211).
