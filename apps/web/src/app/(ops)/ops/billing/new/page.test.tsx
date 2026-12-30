@@ -25,6 +25,7 @@ const GULF = '0190d4a2-0000-7000-8000-0000000000a1';
 const open = async (query: Record<string, string> = {}) =>
   (await NewSubscriptionPage({ searchParams: Promise.resolve(query) } as PageProps<'/ops/billing/new'>)).props as {
     workspace: unknown;
+    today: string;
   };
 
 describe('the create a subscription page (server)', () => {
@@ -59,5 +60,19 @@ describe('the create a subscription page (server)', () => {
     facts.mockResolvedValue({ id: GULF, name: 'Gulf Talent Partners' });
     account.mockResolvedValue({ subscription: {} });
     expect((await open({ workspace: GULF })).workspace).toBeNull();
+  });
+
+  // SAFETY: mutation check: offered the UTC day -> this test failed (30 December)
+  it.each([
+    ['2026-12-30T19:59:00Z', '2026-12-30'],
+    ['2026-12-30T20:00:00Z', '2026-12-31'],
+    ['2026-12-31T00:00:00Z', '2026-12-31'],
+  ])('at %s offers %s, the Gulf day, as the start day', async (at, today) => {
+    vi.useFakeTimers({ toFake: ['Date'], now: new Date(at) });
+    try {
+      expect(await open()).toMatchObject({ today });
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });

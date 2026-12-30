@@ -87,7 +87,7 @@ export type ChangePlanView = {
 export type EndSubscriptionView = {
   /** An end is recorded: only the confirmation of it stays, with no way to open the dialog again. */
   ended: boolean;
-  /** The server's UTC day: the earliest day a subscription can end. */
+  /** The server's Gulf day: the earliest day a subscription can end. */
   today: string;
   open: boolean;
   onOpenChange: (open: boolean) => void;

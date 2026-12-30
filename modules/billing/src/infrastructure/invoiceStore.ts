@@ -2,10 +2,10 @@ import type { AuditContract } from '@credalent/audit';
 import type { Tx } from '@credalent/db/client';
 import { lockInTransaction } from '@credalent/db/with-workspace';
 import { and, asc, desc, eq, getTableColumns, inArray, isNotNull, isNull, notInArray, or, sql } from 'drizzle-orm';
+import { gulfDay } from '@credalent/i18n/gulf-day';
 import type { InvoiceStore, StoredInvoice } from '../application/invoices.ts';
 import type { BillingDetails, FinanceSettings } from '../domain/billingDetails.ts';
 import type { StoredLine } from '../domain/invoice.ts';
-import { gulfDay } from '../domain/sales.ts';
 import { VAT_COUNTRY } from '../domain/workspaceSubscription.ts';
 import {
   billingDetails,

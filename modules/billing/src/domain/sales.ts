@@ -30,12 +30,6 @@ export type PlusSales = {
   example: boolean;
 };
 
-/**
- * The Gulf calendar day of `at`: UTC+4 all year, so a fixed offset is exact. `@credalent/ops` has the same; it is not
- * imported, because ops may read billing and the two would then depend on each other.
- */
-export const gulfDay = (at: Date): string => new Date(at.getTime() + 4 * 3_600_000).toISOString().slice(0, 10);
-
 /** Plus a month without the VAT it includes, at the UAE rate in force on `day`. Throws `SubscriptionError('vat_missing')`. */
 export const plusNetMinor = (rules: readonly VatTreatment[], day: string): number =>
   Math.round((PLUS_PRICE.amountMinor * 10_000) / (10_000 + (vatOn(rules, VAT_COUNTRY, day).rateBp ?? 0)));

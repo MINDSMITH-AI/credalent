@@ -1,5 +1,6 @@
 // What a workspace may use (AIV-P5-042, ADR-023): the plan it reads, then its add-ons, then its live overrides. Pure.
 // Paying never changes ranking: nothing that scores or ranks imports this (AGENTS.md 1.8).
+import { gulfDay } from '@credalent/i18n/gulf-day';
 import type { Feature } from './feature.ts';
 import { withinLimit, type Limit, type Money, type Plan } from './plan.ts';
 import { liveOverrides, type Override } from './subscriptionExtras.ts';
@@ -58,9 +59,9 @@ export type EntitlementAnswer = 'allowed' | 'feature_not_in_plan' | 'quota_reach
 export type EntitlementSubscription = {
   planId: string;
   members: number;
-  /** A UTC day, `YYYY-MM-DD`: nothing is read from the subscription before it. */
+  /** A Gulf day, `YYYY-MM-DD`: nothing is read from the subscription before it. */
   startsOn: string;
-  /** The first UTC day it no longer counts; absent or null while it has no end. An operator records it (AIV-P5-079). */
+  /** The first Gulf day it no longer counts; absent or null while it has no end. An operator records it (AIV-P5-079). */
   endsOn?: string | null;
   addOns: readonly string[];
   overrides: readonly Override[];
@@ -71,7 +72,7 @@ export function subscriptionRuns(
   { startsOn, endsOn }: Pick<EntitlementSubscription, 'startsOn' | 'endsOn'>,
   now: Date,
 ): boolean {
-  const today = now.toISOString().slice(0, 10);
+  const today = gulfDay(now);
   return startsOn <= today && (!endsOn || today < endsOn);
 }
 

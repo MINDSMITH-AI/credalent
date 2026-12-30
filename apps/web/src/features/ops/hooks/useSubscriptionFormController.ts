@@ -24,7 +24,7 @@ import { useFocusInvalid } from './useFocusInvalid.ts';
 /**
  * "Create a subscription" (AIV-P5-028): edit, preview what happens, then create. Nothing is written until "Create
  * subscription". A workspace's first invoice is computed by the server for the preview and again when it creates; the
- * request never carries an amount. `today` is the server's UTC day, so the form and the server agree on the default start.
+ * request never carries an amount. `today` is the server's Gulf day, so the form and the server agree on the default start.
  */
 export function useSubscriptionFormController(
   plans: Plan[],

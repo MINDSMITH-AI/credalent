@@ -1,4 +1,5 @@
 import type { NewPlatformEntry } from '@credalent/audit';
+import { gulfDay } from '@credalent/i18n/gulf-day';
 import { MIN_REASON_LENGTH, type Feature } from '../domain/feature.ts';
 import {
   auditableDescription,
@@ -19,7 +20,7 @@ export type PlanStore = {
   /** The plans not deleted. */
   list(): Promise<Plan[]>;
   deleted(): Promise<Plan[]>;
-  /** Workspaces on the plan on `today` (a UTC day) or booked to move to it, in subscriptions still running. */
+  /** Workspaces on the plan on `today` (a Gulf day) or booked to move to it, in subscriptions still running. */
   workspacesOn(planId: string, today: string): Promise<number>;
   markDeleted(id: string, deletion: { at: Date; by: string; reason: string }): Promise<void>;
   /** Back as a draft. */
@@ -124,7 +125,7 @@ export function planUseCases({ inTransaction, newId, now }: Ports) {
       inTransaction(async (store) => {
         const plan = await store.find(planId);
         if (!plan || plan.deleted) throw new PlanError('not_found');
-        const workspaces = await store.workspacesOn(planId, now().toISOString().slice(0, 10));
+        const workspaces = await store.workspacesOn(planId, gulfDay(now()));
         return { name: plan.name, workspaces, isDefault: plan.isDefault };
       }),
 

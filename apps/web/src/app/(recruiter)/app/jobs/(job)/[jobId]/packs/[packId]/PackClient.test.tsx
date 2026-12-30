@@ -293,7 +293,7 @@ describe('Scenario: The pack points to the drafts', () => {
 
   it('counts a failed or bounced email as not delivered, never as sent, with a link to see who', () => {
     reopened([SARA, ARJUN, HUDA], [ARJUN]);
-    expect(screen.getByText(/Decision emails sent to 2 people\. 1 decision email was not delivered\./)).toBeTruthy();
+    expect(screen.getByText(/Decision emails sent to 2 people\. 1 decision email may not have arrived\./)).toBeTruthy();
     expect(screen.getByRole('link', { name: 'See who' }).getAttribute('href')).toBe(
       `/app/jobs/${JOB}/message?pack=${PACK}`,
     );

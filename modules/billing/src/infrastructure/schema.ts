@@ -393,7 +393,7 @@ export const workspaceSubscription = billing.table(
       .notNull()
       .references(() => vatVersion.id),
     vatRateBp: integer('vat_rate_bp').notNull(),
-    // An operator ends it on a day (AIV-P5-079): from `ends_on` (UTC) the workspace reads the default plan. It ends by
+    // An operator ends it on a day (AIV-P5-079): from `ends_on` (a Gulf day) the workspace reads the default plan. It ends by
     // being read after that day, never by a job (ADR-023 point 4), and never from the state of an invoice (point 6).
     status: text('status').$type<'active' | 'ended'>().notNull().default('active'),
     endsOn: date('ends_on', { mode: 'string' }),
@@ -483,7 +483,7 @@ export const subscriptionOverride = billing.table(
       .references(() => feature.key),
     kind: text('kind').$type<OverrideValue['kind']>().notNull(),
     numberValue: integer('number_value'),
-    // The last day it is on (UTC). It ends by being read after that day, never by a job (ADR-023 point 4).
+    // The last day it is on (a Gulf day). It ends by being read after that day, never by a job (ADR-023 point 4).
     endsOn: date('ends_on', { mode: 'string' }).notNull(),
   },
   (t) => [

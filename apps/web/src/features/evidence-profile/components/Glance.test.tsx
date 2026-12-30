@@ -262,7 +262,10 @@ describe('Scenario: The profile shows a request is waiting', () => {
 
 // AIV-P2-165 (dev check): the headline follows the request's chip, never asking again while an answer waits.
 const cvOnly = (name: string) => row(name, 21, 0, null);
-const summaryOf = (name: string, over: { requestedAt?: string; requestState: 'answered' | 'notDelivered' }) => {
+const summaryOf = (
+  name: string,
+  over: { requestedAt?: string; requestState: 'answered' | 'notDelivered'; requestFailure?: 'bounced' },
+) => {
   const person = cvOnly(name);
   show(
     <GlanceSummary
@@ -291,8 +294,16 @@ describe('Scenario: The headline says what the open request needs next', () => {
   // SAFETY: mutation check: dropped the `notDelivered` branch of the summary line -> this test failed ("Waiting for Priya" stayed)
   it('not delivered: the headline agrees with the chip, not "Waiting for Priya"', () => {
     const summary = summaryOf('Priya Nair', { requestState: 'notDelivered', requestedAt: '2026-12-11T06:00:00.000Z' });
-    summary.getByText('The evidence request to Priya was not delivered. Check the address and send again.');
+    summary.getByText(
+      'The evidence request to Priya may not have arrived. Check the address and send again. Sending again may give Priya two copies.',
+    );
     expect(summary.queryByText(/Waiting for Priya|Request evidence from/)).toBeNull();
+  });
+
+  it('bounced: the headline says it was not delivered, with no word of two copies', () => {
+    const summary = summaryOf('Priya Nair', { requestState: 'notDelivered', requestFailure: 'bounced' });
+    summary.getByText('The evidence request to Priya was not delivered. Check the address and send again.');
+    expect(summary.queryByText(/two copies/)).toBeNull();
   });
 
   it('nothing to score: the answered line stands in the card in place of "no evidence"', () => {

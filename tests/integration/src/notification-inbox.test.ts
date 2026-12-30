@@ -1040,7 +1040,7 @@ describe('Feature: Email what needs me when I have not seen it (AIV-P2-183)', ()
     clock = gulf(18, '09:00');
     expect((await emailSweep()).queued).toBe(1);
     const [first] = await messages();
-    expect(first?.text).toContain('- An email did not arrive');
+    expect(first?.text).toContain('- An email may not have arrived');
     expect(first?.text).toContain('- Support replied to you');
     expect(first?.text).toContain(`${ORIGIN}/app/notifications`);
     expect(`${first?.subject}${first?.text}`).not.toMatch(new RegExp(`${SARA}|Sara`));

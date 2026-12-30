@@ -84,6 +84,8 @@ export type ProfileActions = {
    * email was not delivered (AIV-P2-165). Absent or null with no open request, and for a read-only viewer (nothing for them to do).
    */
   requestState?: RequestState | null;
+  /** Why the open request's email is `notDelivered`; a failure other than a bounce may still have arrived. */
+  requestFailure?: 'failed' | 'bounced' | null;
   /** Per competency nothing backs (AIV-P1-455): its request preview, asking for that competency; absent when not offered. */
   requestCompetency?: ((competencyId: string) => void) | null;
   /** Per required skill with a gap, not asked yet (AIV-P1-564): its request preview. */
