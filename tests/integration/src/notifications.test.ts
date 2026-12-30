@@ -55,6 +55,8 @@ let acsCalls: { url: string; headers: Record<string, string>; body: Record<strin
 let acsStatus: number;
 /** Runs while ACS is being called. */
 let duringSend: (() => Promise<unknown>) | undefined;
+/** How each delivery of the running `relayAndConsume` ended, as they end. */
+let settled: string[] = [];
 
 const urlFor = (role: string) =>
   `postgres://${role}:local_dev_only@${container.getHost()}:${container.getPort()}/${container.getDatabase()}`;
@@ -141,7 +143,7 @@ async function relayAndConsume(copies = 1, relayAt = new Date(NOW.getTime() + 10
     handlers: [handler as Handler<unknown>],
     now: () => NOW,
   });
-  const settled: string[] = [];
+  settled = [];
   for (const envelope of sent) {
     const delivery: Delivery = {
       body: envelope,
@@ -231,6 +233,8 @@ describe('Scenario: An email is queued in the transaction and sent by the worker
   it('two copies of one message in flight send the email once', async () => {
     const { messageId } = await confirm(evidenceRequest());
     // The second copy waits (AIV-P2-242): completing it would leave nothing to retry a send that then fails.
+    // The first send lasts until the second copy is turned away, however fast either runs.
+    duringSend = () => vi.waitFor(() => expect(settled).toContain('abandon'), { timeout: 10_000 });
     const warned = vi.spyOn(log, 'warn');
     expect((await relayAndConsume(2)).toSorted()).toEqual(['abandon', 'complete']);
     expect(warned).not.toHaveBeenCalled();
