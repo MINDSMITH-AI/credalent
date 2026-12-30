@@ -10,6 +10,8 @@
 // - The actions are icons with tooltips, as in the other console tables.
 // - The page head's breadcrumb "Messages / Notifications" is left out, as on the other console pages.
 // - "Write a message" is in the page's bottom bar, not in the header (DESIGN.md "List pages", AIV-P1-765).
+// - On a company's Messages tab (AIV-P2-245, on no artboard) the week's figures are left out, as they are everyone's,
+//   and a "Sent to" column says whether it went to all companies or to this one.
 import { useFormatter, useTimeZone, useTranslations, zoneLabel } from '@credalent/i18n/react';
 import {
   Card,
@@ -42,7 +44,7 @@ import { KindChip } from './KindChip.tsx';
 
 const PAGE = 10;
 
-function Figures({ week }: { week: MessagesView['week'] }) {
+function Figures({ week }: { week: NonNullable<MessagesView['week']> }) {
   const t = useTranslations('ops.messages.figures');
   const share = (part: number | null) =>
     week.counted && part !== null ? t('percent', { value: part / week.counted }) : null;
@@ -180,6 +182,14 @@ function Details({ row }: { row: Row }) {
 function Message({ row }: { row: Row }) {
   return <span className="block max-w-44 truncate font-bold text-text">{row.title}</span>;
 }
+function SentTo({ row }: { row: Row }) {
+  const t = useTranslations('ops.messages.sentTo');
+  // For a chosen list, the others are counted: this company is one of them.
+  if (row.scope === 'chosen')
+    return t('chosen', { others: (row.companies?.names.length ?? 1) + (row.companies?.more ?? 0) - 1 });
+  return t(row.scope);
+}
+const sentToCell = (row: Row) => <SentTo row={row} />;
 function To({ row }: { row: Row }) {
   const t = useTranslations('ops.messages');
   if (row.status === 'held' && row.sent) return t('told', { count: row.sent });
@@ -203,7 +213,16 @@ const cells: (Omit<DataTableColumn<Row>, 'header'> & {
   { id: 'action', nowrap: true, actions: true, cell: (row) => <Actions row={row} /> },
 ];
 
-export function MessagesList({ view, actions }: { view: MessagesView; actions: MessagesActions }) {
+export function MessagesList({
+  view,
+  actions,
+  company,
+}: {
+  view: MessagesView;
+  actions: MessagesActions;
+  /** The company whose tab this is (AIV-P2-245): its address. */
+  company?: string;
+}) {
   const t = useTranslations('ops.messages');
   const tp = useTranslations('pager');
   const tc = useTranslations('tableCards');
@@ -213,7 +232,13 @@ export function MessagesList({ view, actions }: { view: MessagesView; actions: M
   const [openId, setOpenId] = useState<string | null>(null);
 
   const columns: DataTableColumn<Row>[] = [
-    ...cells.map((cell) => ({ ...cell, header: t(`columns.${cell.id}`, { zone }) })),
+    ...cells.flatMap((cell) => [
+      // "Sent to" sits beside how many it reached.
+      ...(company && cell.id === 'to'
+        ? [{ id: 'sentTo', header: t('columns.sentTo'), nowrap: true, cell: sentToCell }]
+        : []),
+      { ...cell, header: t(`columns.${cell.id}`, { zone }) },
+    ]),
     detailsColumn<Row>(
       t('columns.details'),
       (open) => t(open ? 'hideDetails' : 'showDetails'),
@@ -225,7 +250,7 @@ export function MessagesList({ view, actions }: { view: MessagesView; actions: M
   const shown: Row[] = rows.map((row) => ({ ...row, onEnd: actions.onEnd }));
   return (
     <div className="flex flex-col gap-5">
-      <Figures week={week} />
+      {week && <Figures week={week} />}
       {held && <Note tone="warn" lead={t('heldNote')} />}
       {stopped && <Note tone="warn" lead={t('stoppedNote')} />}
       {actions.error && <Note as="output" tone="err" lead={t(`errors.${actions.error}`)} />}
@@ -242,7 +267,7 @@ export function MessagesList({ view, actions }: { view: MessagesView; actions: M
         rows={shown}
         getRowId={(row) => row.id}
         renderDetails={(row) => row.id === openId && <Details row={row} />}
-        emptyMessage={t(filter === 'all' ? 'empty' : 'noMatch')}
+        emptyMessage={t(filter !== 'all' ? 'noMatch' : company ? 'emptyCompany' : 'empty')}
         stackBelow={{
           title: 'message',
           action: 'action',
@@ -255,7 +280,7 @@ export function MessagesList({ view, actions }: { view: MessagesView; actions: M
             <Pager
               page={page - 1}
               pages={pages}
-              hrefFor={(to) => messagesHref(filter, to + 1)}
+              hrefFor={(to) => messagesHref(filter, to + 1, company)}
               renderLink={(href, props) => <Link href={href as Route} {...props} />}
               summary={tp('summary', { from: (page - 1) * PAGE + 1, to: (page - 1) * PAGE + rows.length, total })}
               label={tp('label')}

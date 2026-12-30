@@ -38,8 +38,9 @@ export type MessagesView = {
   filter: MessageFilter;
   page: number;
   total: number;
-  /** `counted`: the people of the messages whose seen and pressed are summed (the small ones are left out). */
-  week: { messages: number; sent: number; counted: number; seen: number | null; pressed: number | null };
+  /** `counted`: the people of the messages whose seen and pressed are summed (the small ones are left out).
+   * Absent on a company's tab: the week's figures are everyone's. */
+  week?: { messages: number; sent: number; counted: number; seen: number | null; pressed: number | null };
   /** A held message, on this page or another: one nobody was told yet, and one that stopped part way. */
   held: boolean;
   stopped: boolean;
@@ -47,9 +48,10 @@ export type MessagesView = {
 
 export const MESSAGE_FILTERS = ['all', 'live', 'planned', 'sent'] as const;
 export type MessageFilter = (typeof MESSAGE_FILTERS)[number];
-export const messagesHref = (filter: MessageFilter, page = 1) => {
+/** `base`: the console's list, or one company's Messages tab. */
+export const messagesHref = (filter: MessageFilter, page = 1, base = '/ops/notifications') => {
   const query = new URLSearchParams({ ...(filter !== 'all' && { filter }), ...(page > 1 && { page: String(page) }) });
-  return `/ops/notifications${query.size ? `?${query}` : ''}`;
+  return `${base}${query.size ? `?${query}` : ''}`;
 };
 export const composeHref = (how: 'edit' | 'from', id: string) => `/ops/notifications/new?${how}=${id}`;
 

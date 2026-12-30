@@ -76,6 +76,20 @@ export const pageCount = (total: number) => Math.max(1, Math.ceil(total / PAGE_S
 
 export const workspaceHref = (id: string) => `/ops/workspaces/${id}` as const;
 
+/** A company page's tabs, in their order; each is its own address under the company (AIV-P2-245). */
+export const COMPANY_TABS = [
+  'overview',
+  'people',
+  'subscription',
+  'invoices',
+  'support',
+  'messages',
+  'activity',
+] as const;
+export type CompanyTab = (typeof COMPANY_TABS)[number];
+export const companyTabHref = (id: string, tab: CompanyTab) =>
+  tab === 'overview' ? workspaceHref(id) : `${workspaceHref(id)}/${tab}`;
+
 /** The status change request (AIV-P2-037), validated again by the server action; the operator comes from the session. */
 export const statusChangeSchema = z
   .object({

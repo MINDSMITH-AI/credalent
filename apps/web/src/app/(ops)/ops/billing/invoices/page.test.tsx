@@ -49,7 +49,7 @@ describe('the invoice pages (server)', () => {
   it.each([
     ['Billing', () => BillingPage()],
     ['Invoices', () => InvoicesPage(props)],
-    ['Create an invoice', () => NewInvoicePage()],
+    ['Create an invoice', () => NewInvoicePage(props as never)],
     ['One invoice', () => InvoicePage(props)],
     ['Finance settings', () => FinanceSettingsPage()],
     ['Billing details', () => BillingDetailsPage(props)],

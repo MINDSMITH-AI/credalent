@@ -3,7 +3,8 @@ import type { ReactElement } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import WorkspacePage from './page.tsx';
 
-// AIV-P2-036 (ADR-012 point 8): opening a workspace is recorded on the server before the page renders. Synthetic ids.
+// AIV-P2-036 (ADR-012 point 8): opening a workspace is recorded on the server before the page renders. The heading, the
+// status change and the tabs are the layout's (../layout.test.tsx). Synthetic ids.
 const PIA = '0190d4a2-0000-7000-8000-00000000a001';
 const GULF = '0190d4a2-0000-7000-8000-0000000000b2';
 const operator = vi.fn<() => Promise<{ userId: string; role: OperatorRole }>>();
@@ -15,15 +16,12 @@ const supportAccessPanel = vi.fn(async (id: string) => ({ workspaceId: id }));
 
 const FIRST_ADMIN = { id: 'invitation-1', email: 'omar.agency@example.com', expiresAt: new Date(0), expired: true };
 const getFirstAdminInvitation = vi.fn(async (_id: string) => FIRST_ADMIN);
-const statusChangeWaiting = vi.fn(async (_id: string, _change: string) => false);
 vi.mock('@/server/operator', () => ({
   platformOperator: () => operator(),
   getWorkspaceFacts: (id: string) => getWorkspaceFacts(id),
   getAudit: () => ({ recordPlatform }),
   listOperatorActions: async () => [],
-  getWorkspaceSubscription: async () => null,
   supportAccessPanel: (id: string) => supportAccessPanel(id),
-  statusChangeWaiting: (id: string, change: string) => statusChangeWaiting(id, change),
   getFirstAdminInvitation: (id: string) => getFirstAdminInvitation(id),
 }));
 vi.mock('next/navigation', () => ({
@@ -33,6 +31,7 @@ vi.mock('next/navigation', () => ({
 }));
 
 const open = (id: string) => WorkspacePage({ params: Promise.resolve({ id }) } as PageProps<'/ops/workspaces/[id]'>);
+type Detail = ReactElement<{ children: [ReactElement | false, ReactElement<{ canChange: boolean }>, unknown] }>;
 
 beforeEach(() => {
   vi.clearAllMocks();
@@ -40,7 +39,7 @@ beforeEach(() => {
 });
 
 describe('the workspace detail page (server)', () => {
-  // SAFETY: mutation check: removed the recordPlatform call from the detail page -> this test failed
+  // SAFETY: mutation check: removed the recordPlatform call from openCompany -> this test failed
   it('Scenario: Opening a workspace: writes "ops.workspace_viewed" with her user id and the workspace id', async () => {
     await open(GULF);
     expect(recordPlatform).toHaveBeenCalledExactlyOnceWith({
@@ -65,40 +64,25 @@ describe('the workspace detail page (server)', () => {
     ['support', false],
   ] as const)('%s: given the first admin’s invitation of this workspace: %s', async (role, offered) => {
     operator.mockResolvedValue({ userId: PIA, role });
-    type Props = { children: [unknown, { props: { children: [ReactElement | false] } }] };
-    const first = ((await open(GULF)) as ReactElement<Props>).props.children[1].props.children[0];
+    const first = ((await open(GULF)) as Detail).props.children[0];
     expect(first && first.props).toEqual(offered && { workspaceId: GULF, invitation: FIRST_ADMIN });
     expect(getFirstAdminInvitation.mock.calls).toEqual(offered ? [[GULF]] : []);
   });
 
-  it('passes on that the change already waits for a second person (AIV-P2-237)', async () => {
-    statusChangeWaiting.mockResolvedValueOnce(true);
-    type Page = ReactElement<{ children: [ReactElement<{ waiting: boolean }>] }>;
-    expect(((await open(GULF)) as Page).props.children[0].props.waiting).toBe(true);
-    expect(statusChangeWaiting).toHaveBeenCalledWith(GULF, 'suspend');
-  });
-
   // AIV-P2-199: the page offers only what the role may do; the server refuses the rest whatever the page shows.
   it.each([
-    ['owner', true, true],
-    ['admin', true, true],
-    ['support', false, false],
-    ['view_only', false, false],
-  ] as const)('%s: "Suspend" offered %s, the AI limit form %s', async (role, suspend, limit) => {
+    ['owner', true],
+    ['admin', true],
+    ['support', false],
+    ['view_only', false],
+  ] as const)('%s: the AI limit form %s', async (role, limit) => {
     operator.mockResolvedValue({ userId: PIA, role });
-    type Node = ReactElement<{
-      change?: string;
-      waiting?: boolean;
-      children?: [unknown, ReactElement<{ canChange: boolean }>, unknown];
-    }>;
-    const [header, detail] = ((await open(GULF)) as ReactElement<{ children: [Node, Node] }>).props.children;
-    expect(header.props.change).toBe(suspend ? 'suspend' : undefined);
-    expect(detail.props.children?.[1].props.canChange).toBe(limit);
+    expect(((await open(GULF)) as Detail).props.children[1].props.canChange).toBe(limit);
     // Support access is offered to, and read for, only a role that may look inside (AIV-P5-060).
     expect(supportAccessPanel.mock.calls.length).toBe(operatorMay(role, 'workspace.look_inside') ? 1 : 0);
   });
 
-  // SAFETY: mutation check: removed `await platformOperator()` from the detail page -> this test failed (facts read)
+  // SAFETY: mutation check: removed `await platformOperator()` from openCompany -> this test failed (facts read)
   it('Scenario: Non-operators are refused: a 403 before any workspace is read or recorded', async () => {
     operator.mockRejectedValue(new Error('NEXT_HTTP_ERROR_FALLBACK;403'));
     await expect(open(GULF)).rejects.toThrow('NEXT_HTTP_ERROR_FALLBACK;403');

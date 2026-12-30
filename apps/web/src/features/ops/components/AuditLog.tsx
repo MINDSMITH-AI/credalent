@@ -180,7 +180,7 @@ export function AuditLog({ filters, table, dates }: AuditLogView & { dates?: Dat
     } as const;
   };
   const ready = table.status === 'ready' ? table : null;
-  const page = filters?.params.cursor ? 1 : 0;
+  const page = filters?.params.cursor || ready?.firstHref ? 1 : 0;
 
   return (
     <div className="flex flex-col gap-4">
@@ -283,14 +283,16 @@ export function AuditLog({ filters, table, dates }: AuditLogView & { dates?: Dat
         footer={
           !bad &&
           ready &&
-          (ready.nextHref || filters?.params.cursor) && (
+          (ready.nextHref || page > 0) && (
             <Pager
               page={page}
               pages={ready.nextHref ? page + 2 : page + 1}
               // shortcut: keyset paging keeps no earlier cursor, so Previous goes to the first page and the count is
               // "this page and the next"; carry the cursor trail in the URL if operators need the exact page.
               hrefFor={(to) =>
-                to > page && ready.nextHref ? ready.nextHref : auditHref({ ...filters?.params, cursor: undefined })
+                to > page && ready.nextHref
+                  ? ready.nextHref
+                  : (ready.firstHref ?? auditHref({ ...filters?.params, cursor: undefined }))
               }
               renderLink={(href, props) => <Link href={href as Route} {...props} />}
               label={tp('label')}

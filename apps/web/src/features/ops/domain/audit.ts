@@ -87,5 +87,7 @@ export type AuditLogView = {
         filtered: boolean;
         /** The next page's URL, or null on the last page. */
         nextHref: string | null;
+        /** The first page's URL, given on a later page where there is no filter form (a company's Activity tab). */
+        firstHref?: string | undefined;
       };
 };

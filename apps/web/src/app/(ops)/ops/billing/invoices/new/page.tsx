@@ -12,8 +12,10 @@ export async function generateMetadata(): Promise<Metadata> {
 }
 
 // Create an invoice (AIV-P5-049): pick the customer; its draft then opens. Operators only, not found in the pilot.
-export default async function NewInvoicePage() {
+// `workspace` is the company chosen already, from its page (AIV-P2-245): an opaque id, used only if it is a customer's.
+export default async function NewInvoicePage({ searchParams }: PageProps<'/ops/billing/invoices/new'>) {
   await platformOperator('subscription.change');
+  const { workspace } = await searchParams;
   const [customers, t] = await Promise.all([invoiceCustomers(), getTranslations(defaultLocale, defaultTimeZone)]);
   return (
     <>
@@ -31,7 +33,10 @@ export default async function NewInvoicePage() {
         }
         title={t('ops.invoices.start.title')}
       />
-      <StartInvoiceClient customers={customers.toSorted((a, b) => a.name.localeCompare(b.name))} />
+      <StartInvoiceClient
+        customers={customers.toSorted((a, b) => a.name.localeCompare(b.name))}
+        chosen={customers.find(({ id }) => id === workspace)?.id ?? ''}
+      />
     </>
   );
 }
