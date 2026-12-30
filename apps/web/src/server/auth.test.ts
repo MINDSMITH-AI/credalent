@@ -4,6 +4,7 @@ import { decode, encode } from 'next-auth/jwt';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   authConfig,
+  authTimeVerdict,
   browserSessionCookie,
   freshGoogleSignIn,
   secondFactorAt,
@@ -720,5 +721,41 @@ describe('session cookie, Google freshness and secret rotation (AIV-P1-399)', ()
   it('a candidate session copied into the recruiter cookie does not open', async () => {
     const candidate = await sealed({ sub: 'user-1' }, 'c'.repeat(32), '__Host-credalent-candidate');
     await expect(decode({ token: candidate, secret: settings.secret, salt: SALT })).rejects.toThrow();
+  });
+});
+
+// AIV-P1-772: how a tenant token's auth_time reads against the start of the attempt. The sign-in itself, through the
+// Auth.js handlers on both sides, is candidateAuthFlow.test.ts.
+describe('auth_time against the start of the sign-in attempt (AIV-P1-772)', () => {
+  const START = 1_765_000_000;
+
+  // Scenario: Every way in behaves alike.
+  // SAFETY: mutation check: removed prompt 'login' from the tenant provider -> this test failed
+  it('the tenant provider asks for the password again by default, on both sides', () => {
+    const candidate = { cookie: 'c', flowCookies: 'f', basePath: '/b', signInPage: '/s' };
+    for (const { providers } of [authConfig(settings), authConfig(settings, false, candidate)])
+      expect(providers[0]).toMatchObject({ id: 'entra', authorization: { params: { prompt: 'login' } } });
+  });
+
+  // SAFETY: mutation check: compared auth_time with now minus 15 minutes, not the attempt's start -> the stale rows failed
+  // SAFETY: mutation check: removed the `future` verdict -> the future and milliseconds rows failed
+  it.each([
+    ['at the start', 'fresh', START, 30],
+    ['ten seconds of clock difference before the start', 'fresh', START - 10, 40],
+    ['a minute ahead of now', 'fresh', START + 90, -60],
+    ['ten minutes before the start', 'stale', START - 600, 630],
+    ['just past the clock difference', 'stale', START - 11, 41],
+    ['more than a minute ahead of now', 'future', START + 91, -61],
+    ['milliseconds, not seconds', 'future', START * 1000, START + 30 - START * 1000],
+    ['absent', 'missing', undefined, undefined],
+    ['a string', 'malformed', String(START), undefined],
+    ['a fraction', 'malformed', START + 0.5, undefined],
+    ['zero', 'malformed', 0, undefined],
+  ])('%s reads %s', (_case, verdict, authTime, age) => {
+    expect(authTimeVerdict(authTime, START, START + 30)).toEqual({ verdict, ...(age !== undefined && { age }) });
+  });
+
+  it('with no readable start, a well-formed auth_time is not fresh', () => {
+    expect(authTimeVerdict(START, null, START + 30)).toEqual({ verdict: 'no_start', age: 30 });
   });
 });

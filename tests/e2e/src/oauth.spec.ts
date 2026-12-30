@@ -96,7 +96,7 @@ test('Scenario Outline: "Create workspace" keeps a consent in progress through s
   await expect(page).toHaveURL(/\/sign-in\?next=%2Foauth%2Fconsent/);
   await page.getByRole('link', { name: 'Create a workspace' }).click();
   await page.getByRole('link', { name: 'Continue with email' }).click();
-  await expect(page.getByText('Prompt: create', { exact: true })).toBeVisible();
+  await expect(page.getByText('Prompt: login', { exact: true })).toBeVisible();
   const email = `nadia+consent-signup-${Date.now()}@example.com`;
   await page.getByLabel('Email', { exact: true }).fill(email);
   await page.getByRole('button', { name: 'Continue' }).click();

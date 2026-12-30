@@ -36,7 +36,7 @@ export default async function SignUpPage({ searchParams }: PageProps<'/signup'>)
         title: t('signUp.title'),
         lead: t('signUp.lead'),
         start: t('signUp.start'),
-        next: t('signIn.passwordNote'),
+        next: t('signUp.next'),
         haveAccount: t('signUp.haveAccount'),
         signIn: t('signUp.signIn'),
         google: t('signIn.google'),

@@ -41,4 +41,11 @@ describe('/signup/start', () => {
     expect(set).toHaveBeenCalledWith(expect.objectContaining({ name: '__Host-credalent-remember', maxAge: 0 }));
     expect(signIn).toHaveBeenCalledWith('entra', { redirectTo: '/app' }, expect.anything());
   });
+
+  // AIV-P1-772, Scenarios: Sign-up asks for authentication, Privacy: the same request as sign-in, with no email.
+  // SAFETY: mutation check: sent { prompt: 'create' } from the /signup/start route -> this test failed
+  it('uses the same request as sign-in, and sends nothing else', async () => {
+    await start({ 'sec-fetch-mode': 'navigate' });
+    expect(signIn).toHaveBeenCalledWith('entra', { redirectTo: '/app' }, { prompt: 'login' });
+  });
 });

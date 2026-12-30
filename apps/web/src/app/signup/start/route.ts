@@ -1,7 +1,7 @@
 import type { Route } from 'next';
 import { cookies } from 'next/headers';
 import { redirect } from 'next/navigation';
-import { rememberCookie, safeNext, SIGN_UP_PARAMS, signUpRedirect } from '@/features/sign-in/domain/signIn.ts';
+import { authorizationParams, rememberCookie, safeNext, signUpRedirect } from '@/features/sign-in/domain/signIn.ts';
 import { authConfigured, getSessionUserId, signIn } from '@/server/auth';
 import { publicEntry } from '@/server/publicEntry';
 
@@ -23,7 +23,7 @@ export const GET = publicEntry(
     if (target) redirect(target as Route);
     // A "Keep me signed in" left by an earlier sign-in on this browser must not give this sign-up a 30-day session.
     (await cookies()).set(rememberCookie(false));
-    await signIn('entra', { redirectTo: next }, SIGN_UP_PARAMS);
+    await signIn('entra', { redirectTo: next }, authorizationParams(undefined));
     return undefined; // Not reached: signIn redirects by throwing.
   },
 );

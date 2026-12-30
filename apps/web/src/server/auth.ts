@@ -205,6 +205,28 @@ const GOOGLE_AUTH_MAX_AGE = 5 * 60;
 export const freshGoogleSignIn = (authTime: number | undefined, now: number): boolean =>
   authTime === undefined || now - authTime <= GOOGLE_AUTH_MAX_AGE;
 
+// How far the tenant's clock and ours may differ, in seconds (AIV-P1-772): ahead of now, and before the attempt's start.
+const AUTH_TIME_AHEAD = 60;
+const AUTH_TIME_BEFORE_START = 10;
+
+/**
+ * How the tenant token's `auth_time` reads against the start of this sign-in attempt (AIV-P1-772), and its age in
+ * seconds when it is a number. Fresh: a whole number of seconds, at most a minute ahead of now and no earlier than
+ * ten seconds before the attempt started. `no_start`: the attempt's start could not be read. Exported for its test.
+ */
+export function authTimeVerdict(
+  authTime: unknown,
+  startedAt: number | null,
+  now: number,
+): { verdict: 'missing' | 'malformed' | 'future' | 'no_start' | 'stale' | 'fresh'; age?: number } {
+  if (authTime === undefined) return { verdict: 'missing' };
+  if (typeof authTime !== 'number' || !Number.isInteger(authTime) || authTime <= 0) return { verdict: 'malformed' };
+  const age = now - authTime;
+  if (age < -AUTH_TIME_AHEAD) return { verdict: 'future', age };
+  if (startedAt === null) return { verdict: 'no_start', age };
+  return { verdict: authTime < startedAt - AUTH_TIME_BEFORE_START ? 'stale' : 'fresh', age };
+}
+
 /**
  * Drops `Expires` and `Max-Age` from the session cookie a response sets when its token was signed in without "Keep me
  * signed in" (AIV-P1-399), so the browser ends the session when it closes. Auth.js always dates the cookie; only its
@@ -278,15 +300,25 @@ const flowCookies = (prefix: string) => {
   };
 };
 
+/** The side's PKCE cookie, which Auth.js seals when a sign-in attempt starts and reads on its callback. */
+export const pkceCookie = (side: SignInSide): string => flowCookies(side.flowCookies).pkceCodeVerifier.name;
+
 /**
  * Exported for its test (auth.test.ts): the logger and the refusal path must never print personal data, and the
- * session length follows "Keep me signed in". `remember` is that choice, read from the sign-in request.
+ * session length follows "Keep me signed in". `remember` is that choice, read from the sign-in request; `pkce` is the
+ * request's PKCE cookie, whose issue time is when this attempt started (AIV-P1-772).
  */
 export function authConfig(
   auth: NonNullable<WebEnv['auth']>,
   remember = false,
   side: SignInSide = RECRUITER,
+  pkce?: string,
 ): NextAuthConfig {
+  // Auth.js seals the cookie for 15 minutes under its own name; unreadable or expired, there is no start.
+  const attemptStartedAt = async (): Promise<number | null> => {
+    const sealed = await decode({ token: pkce ?? '', secret: auth.secret, salt: pkceCookie(side) }).catch(() => null);
+    return typeof sealed?.iat === 'number' ? sealed.iat : null;
+  };
   return {
     secret: auth.secret,
     basePath: side.basePath,
@@ -300,7 +332,8 @@ export function authConfig(
         issuer: auth.issuer,
         clientId: auth.clientId,
         clientSecret: auth.clientSecret,
-        authorization: { params: { scope: 'openid profile email' } },
+        // AIV-P1-772: every sign-in at the tenant asks for the password again, as the provider's own default.
+        authorization: { params: { scope: 'openid profile email', prompt: 'login' } },
         checks: ['pkce', 'state', 'nonce'],
         // Auth.js fetches metadata from `${issuer}/.well-known/...`; External ID serves it on the subdomain host.
         [customFetch]: (input: string | URL | Request, init?: RequestInit) =>
@@ -357,6 +390,18 @@ export function authConfig(
         if (!claims.success) return false;
         // AIV-P1-399: Google was asked for a fresh sign-in (max_age=0); an older one is someone's open Google session.
         if (account?.provider === 'google' && !freshGoogleSignIn(claims.data.auth_time, nowSeconds())) return false;
+        // AIV-P1-772: every way into the tenant ends here. The verdict is always logged (a word and an age in seconds,
+        // nobody named); with AUTH_ENTRA_REQUIRE_AUTH_TIME only a fresh one signs in.
+        // shortcut: off by default, because the tenant sends `auth_time` only as an optional claim; turn it on per
+        // environment once its sign-ins log "fresh" (docs/runbooks/recruiter-sign-in.md).
+        if (account?.provider !== 'google') {
+          const { verdict, age } = authTimeVerdict(Object(profile).auth_time, await attemptStartedAt(), nowSeconds());
+          log.info(
+            { area: 'auth', 'auth.auth_time': verdict, ...(age !== undefined && { 'auth.auth_time_age': age }) },
+            'auth_time',
+          );
+          if (auth.requireAuthTime === true && verdict !== 'fresh') return false;
+        }
         try {
           const found = await getIdentity().upsertUserFromIdToken({
             issuer: claims.data.iss,
@@ -458,7 +503,12 @@ const recruiterAuth = NextAuth((request) => {
   // Callers check authConfigured() first; reaching here without settings is a bug, not a user error.
   if (!settings) throw new Error('Recruiter sign-in is not configured.');
   // Only the sign-in callback request uses it (startSignIn sets it); everywhere else the token already holds the choice.
-  return authConfig(settings, request?.cookies.get(REMEMBER_COOKIE)?.value === '1');
+  return authConfig(
+    settings,
+    request?.cookies.get(REMEMBER_COOKIE)?.value === '1',
+    RECRUITER,
+    request?.cookies.get(pkceCookie(RECRUITER))?.value,
+  );
 });
 
 export const { auth, signIn, signOut } = recruiterAuth;

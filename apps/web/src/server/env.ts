@@ -62,6 +62,10 @@ const webEnvSchema = z
     // AIV-P1-396: the `acr` value the tenant's Conditional Access sets after a second factor, when its ID token does not
     // list "mfa" in `amr` (docs/runbooks/operator-console.md). Unset, only `amr` counts.
     AUTH_ENTRA_MFA_ACR: z.string().min(1).optional(),
+    // AIV-P1-772: "1" signs a person in at the tenant only when its ID token's `auth_time` is from this attempt, on both
+    // sides. Unset, the verdict is only logged. Turn it on once the tenant sends the claim
+    // (docs/runbooks/recruiter-sign-in.md, owner step), or nobody can sign in there.
+    AUTH_ENTRA_REQUIRE_AUTH_TIME: z.literal('1').optional(),
     // Candidate sign-in (AIV-P0-011, docs/runbooks/candidate-sign-in.md): the same tenant and session secret, the
     // candidate app registration. Needs the recruiter settings too; optional everywhere until the candidate site ships.
     AUTH_ENTRA_CANDIDATE_CLIENT_ID: z.string().min(1).optional(),
@@ -230,6 +234,7 @@ const webEnvSchema = z
         AUTH_ENTRA_TENANT_ID: tenantId,
         AUTH_ENTRA_ISSUER: mock,
         AUTH_ENTRA_MFA_ACR: mfaAcr,
+        AUTH_ENTRA_REQUIRE_AUTH_TIME: requireAuthTime,
         AUTH_ENTRA_CANDIDATE_CLIENT_ID: candidateClientId,
         AUTH_ENTRA_CANDIDATE_CLIENT_SECRET: candidateClientSecret,
         CANDIDATE_AUTH_SECRET: candidateSecret,
@@ -250,6 +255,7 @@ const webEnvSchema = z
               issuer: mock ?? `https://${tenantId}.ciamlogin.com/${tenantId}/v2.0`,
               discovery: `${discoveryBase}/.well-known/openid-configuration`,
               ...(mfaAcr && { mfaAcr }),
+              ...(requireAuthTime && { requireAuthTime: true }),
               google:
                 googleClientId && googleClientSecret
                   ? { clientId: googleClientId, clientSecret: googleClientSecret, issuer: googleIssuer }

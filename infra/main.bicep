@@ -41,6 +41,9 @@ param teamsClientId string = ''
 param outlookEnabled bool = false
 @description('AUTH_ENTRA_MFA_ACR (AIV-P1-396): the tenant\'s second-factor acr, when its ID token does not list mfa in amr; empty leaves it unset (docs/runbooks/apply-auth-hardening.md).')
 param entraMfaAcr string = ''
+
+@description('AUTH_ENTRA_REQUIRE_AUTH_TIME (AIV-P1-772): sign a person in at the tenant only when the ID token\'s auth_time is from that attempt. True only once both app registrations send that optional claim and the app\'s log reads fresh (docs/runbooks/recruiter-sign-in.md), or nobody can sign in there.')
+param entraRequireAuthTime bool = false
 @description('Defender for Storage malware scanning on uploads (AIV-P0-016). Off in dev because of its cost (owner, 20 Nov 2026); the pilot and production set it true.')
 param malwareScanning bool = false
 @description('ADMIN_SECOND_FACTOR (AIV-P1-396): false waives the second factor for a workspace admin on dev and test; the pilot sets true and the app refuses off there.')
@@ -257,6 +260,7 @@ module web 'modules/web.bicep' = {
     teamsClientId: teamsClientId
     outlookEnabled: outlookEnabled
     entraMfaAcr: entraMfaAcr
+    entraRequireAuthTime: entraRequireAuthTime
     blobUrl: blobUrl
     malwareScanning: malwareScanning
     adminSecondFactor: adminSecondFactor

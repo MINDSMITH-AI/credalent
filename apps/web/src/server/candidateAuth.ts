@@ -3,7 +3,7 @@ import NextAuth from 'next-auth';
 import { cookies } from 'next/headers';
 import type { NextFetchEvent, NextRequest } from 'next/server';
 import { CANDIDATE_SIGN_IN, candidateSafeNext } from '@/features/candidate-sign-in/domain/candidateSignIn.ts';
-import { authConfig, browserSessionCookie, type SignInSide } from './auth';
+import { authConfig, browserSessionCookie, pkceCookie, type SignInSide } from './auth';
 import { env } from './env';
 
 // Candidate sign-in (AIV-P0-011, ADR-009): the same External ID tenant as recruiters, through the candidate app
@@ -21,12 +21,12 @@ export const CANDIDATE_SIDE: SignInSide = {
 
 export const candidateAuthConfigured = (): boolean => env().candidateAuth !== null;
 
-const candidateAuth = NextAuth(() => {
+const candidateAuth = NextAuth((request) => {
   const settings = env().candidateAuth;
   // Callers check candidateAuthConfigured() first; reaching here without settings is a bug, not a user error.
   if (!settings) throw new Error('Candidate sign-in is not configured.');
   // Never "Keep me signed in": that choice (and its cookie) belongs to the recruiter sign-in; candidates get 8 hours from sign-in.
-  return authConfig(settings, false, CANDIDATE_SIDE);
+  return authConfig(settings, false, CANDIDATE_SIDE, request?.cookies.get(pkceCookie(CANDIDATE_SIDE))?.value);
 });
 
 export const { auth, signIn, signOut } = candidateAuth;
