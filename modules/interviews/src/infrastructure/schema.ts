@@ -236,12 +236,16 @@ export const summaryProposals = interviews
       // Must list exactly PROPOSAL_NOTES (domain/transcript.ts); a dropped finding fills nothing.
       check(
         'summary_proposals_note_check',
-        sql`${t.note} in ('led_by_interviewer', 'unclear') and ${t.finding} = 'not_mentioned' or ${t.note} is null`,
+        sql`${t.note} in ('led_by_interviewer', 'unclear', 'said_no') and ${t.finding} = 'not_mentioned' or ${t.note} is null`,
       ),
       // SAFETY: never Strong: a summary is the interviewer's word (AGENTS.md 1.6).
       check('summary_proposals_strength_check', sql`${t.proposedStrength} in ('claim', 'medium')`),
-      // A finding about the summary cites its excerpt; one the summary does not cover has none.
-      check('summary_proposals_excerpt_check', sql`(${t.finding} = 'not_mentioned') = (${t.excerpt} is null)`),
+      // A finding about the summary cites its excerpt; one the summary does not cover has none, but for the
+      // candidate's own no, quoted with no rating (AIV-P1-784).
+      check(
+        'summary_proposals_excerpt_check',
+        sql`(${t.finding} = 'not_mentioned' and ${t.note} is distinct from 'said_no') = (${t.excerpt} is null)`,
+      ),
       tenantPolicy('summary_proposals_tenant_isolation', t.workspaceId),
       parentScopePolicy('summary_proposals_job_scope', t.summaryId, meetingSummaries),
     ],

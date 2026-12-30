@@ -278,7 +278,8 @@ export const liveCoverage = (draft: ScorecardDraft, others: ReadonlySet<string> 
 
 /** What the live page may do for this candidate (AIV-P2-102): a task goes to their page only on a yes to live tasks. */
 export const sendState = (consent: ScorecardData['consent']) => ({
-  agreed: consent?.challenges === true,
+  // SAFETY: no answer is not a yes, and never said to be a no (AIV-P1-784).
+  tasks: consent ? (consent.challenges ? ('agreed' as const) : ('declined' as const)) : ('unanswered' as const),
   longer: consent?.extraTime === true,
 });
 

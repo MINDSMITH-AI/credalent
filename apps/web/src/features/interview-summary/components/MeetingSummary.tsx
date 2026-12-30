@@ -41,7 +41,9 @@ import { TeamsTranscript } from './TeamsTranscript.tsx';
 //   button) show under the upload once a timed transcript with speakers is read; the ticket names no artboard for it;
 // - AIV-P2-101: a stored transcript's excerpt starts with its time ("14:17 ·"), and a finding dropped by its line's role
 //   reads "Answer led by the interviewer · not counted" or "Unclear in the transcript"; "To verify", "Check against the
-//   CV" and "Request evidence" on an unclear finding are not built yet (issue #756).
+//   CV" and "Request evidence" on an unclear finding are not built yet (issue #756);
+// - AIV-P1-784: a candidate's own clear no is quoted with the question and no rating to tick, and the competencies the
+//   round does not plan are named under the list.
 
 export type MeetingSummaryView = {
   panel: SummaryPanel;
@@ -117,7 +119,7 @@ export function MeetingSummary({ view }: { view: MeetingSummaryView }) {
           />
         )}
         {status === 'proposed' && summary ? (
-          <Proposals view={view} proposals={summary.proposals} />
+          <Proposals view={view} proposals={summary.proposals} notPlanned={summary.notPlanned} />
         ) : (
           !waitingOnWorker && <SummaryBox view={view} />
         )}
@@ -183,7 +185,15 @@ function SummaryBox({ view }: { view: MeetingSummaryView }) {
   );
 }
 
-function Proposals({ view, proposals }: { view: MeetingSummaryView; proposals: SummaryProposal[] }) {
+function Proposals({
+  view,
+  proposals,
+  notPlanned,
+}: {
+  view: MeetingSummaryView;
+  proposals: SummaryProposal[];
+  notPlanned: string[];
+}) {
   const t = useTranslations();
   const count = view.included.length;
   return (
@@ -211,15 +221,46 @@ function Proposals({ view, proposals }: { view: MeetingSummaryView; proposals: S
             </li>
           ))}
         </ul>
+        {notPlanned.length > 0 && (
+          <p className="mt-4 text-text-2">{t('interviewSummary.notPlanned', { names: notPlanned.join(', ') })}</p>
+        )}
         {count === 0 && <p className="mt-4 text-text-2">{t('interviewSummary.nothingIncluded')}</p>}
       </PreviewBanner>
     </div>
   );
 }
 
+/** The quoted words, with their time in a stored transcript. */
+function Excerpt({ proposal: { atMs, competencyId }, excerpt }: { proposal: SummaryProposal; excerpt: string }) {
+  const t = useTranslations();
+  return (
+    <q className="text-body text-text">
+      {atMs !== null && <span className="tabular-nums">{`${clock(atMs)} · `}</span>}
+      <EvidenceHighlight
+        text={excerpt}
+        citations={[{ start: 0, end: excerpt.length, sourceId: competencyId }]}
+        markLabel={t('candidateProfile.markLabel')}
+        source={t('interviewSummary.excerptSource')}
+      />
+    </q>
+  );
+}
+
 function Proposal({ view, proposal }: { view: MeetingSummaryView; proposal: SummaryProposal }) {
   const t = useTranslations();
-  const { competencyId, name, finding, excerpt, atMs, note } = proposal;
+  const { competencyId, name, finding, excerpt, note } = proposal;
+  // SAFETY: the candidate's own no is quoted with no rating and no tick box: the interviewer decides (AGENTS.md 1.5).
+  if (note === 'said_no' && excerpt)
+    return (
+      <div className="flex flex-col gap-2">
+        <span className="font-bold">{t('interviewSummary.notes.said_no', { name })}</span>
+        {proposal.question && (
+          <span className="text-meta text-text-2">{t('interviewSummary.asked', { question: proposal.question })}</span>
+        )}
+        <Excerpt proposal={proposal} excerpt={excerpt} />
+        <span className="text-meta text-text">{t('interviewSummary.saidNoHint')}</span>
+      </div>
+    );
   if (finding === 'not_mentioned' || !excerpt)
     return <span>{t(note ? `interviewSummary.notes.${note}` : 'interviewSummary.notCovered', { name })}</span>;
   const lowers = lowersEvidence(finding);
@@ -231,15 +272,7 @@ function Proposal({ view, proposal }: { view: MeetingSummaryView; proposal: Summ
       <span className="font-bold">
         {t('interviewSummary.rating', { name, rating: t(`scorecard.ratings.${finding}`) })}
       </span>
-      <q className="text-body text-text">
-        {atMs !== null && <span className="tabular-nums">{`${clock(atMs)} · `}</span>}
-        <EvidenceHighlight
-          text={excerpt}
-          citations={[{ start: 0, end: excerpt.length, sourceId: competencyId }]}
-          markLabel={t('candidateProfile.markLabel')}
-          source={t('interviewSummary.excerptSource')}
-        />
-      </q>
+      <Excerpt proposal={proposal} excerpt={excerpt} />
       {(lowers || rated) && (
         <span id={noteId} className="text-meta text-text">
           {[lowers && t('interviewSummary.lowers'), rated && t('interviewSummary.alreadyRated')]

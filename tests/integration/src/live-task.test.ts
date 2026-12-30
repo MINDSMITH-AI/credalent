@@ -1185,7 +1185,9 @@ describe('Scenario: Send a task after a preview (AIV-P2-102)', () => {
     const token = await pageLink(interviewId);
     await admin.execute(sql`delete from interviews.candidate_consents where interview_id = ${interviewId}`);
     await pages.pollTask(token);
-    await expect(send(interviewId)).rejects.toMatchObject({ code: 'no_task_consent' });
+    // Not a refusal, and said as that (AIV-P1-784).
+    // SAFETY: mutation check: removed the consent check from create -> this test failed (the send was stored)
+    await expect(send(interviewId)).rejects.toMatchObject({ code: 'task_consent_unanswered' });
     expect(await attempts()).toHaveLength(0);
   });
 });

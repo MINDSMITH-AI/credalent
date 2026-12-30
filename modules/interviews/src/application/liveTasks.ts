@@ -325,7 +325,8 @@ export function liveTaskUseCases(ports: LiveTaskPorts) {
       if (!seen || at.getTime() - seen.getTime() > PAGE_OPEN_MS) throw new InterviewError('page_not_open');
     }
     // SAFETY: the page takes a task only from a candidate who said yes to live tasks: no answer is not a yes here.
-    if (toPage && !consent?.challenges) throw new InterviewError('no_task_consent');
+    // A no was refused in `revealable`, so here it is no answer, said as that (AIV-P1-784).
+    if (toPage && !consent?.challenges) throw new InterviewError('task_consent_unanswered');
     // SAFETY: a warm-up is never a competency's only task: a written one was sent on it first.
     if (input.options && !earlier.some((a) => a.competencyId === picked.competencyId && !isWarmUp(a)))
       throw new InterviewError('warm_up_only');

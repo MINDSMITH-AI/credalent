@@ -3,6 +3,7 @@ import { intlConfig } from '@credalent/i18n';
 import { IntlProvider } from '@credalent/i18n/react';
 import { cleanup, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import axe from 'axe-core';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { errorKey, includedByDefault, type SummaryPanel, type SummaryProposal } from '../domain/summary.ts';
 import { MeetingSummary, type MeetingSummaryView } from './MeetingSummary.tsx';
@@ -25,6 +26,7 @@ const RETRIEVAL: SummaryProposal = {
   excerpt: QUOTE,
   atMs: null,
   note: null,
+  question: null,
 };
 const COST: SummaryProposal = {
   competencyId: 'c-cost',
@@ -33,6 +35,7 @@ const COST: SummaryProposal = {
   excerpt: null,
   atMs: null,
   note: null,
+  question: null,
 };
 const panelOf = (
   status: NonNullable<SummaryPanel['summary']>['status'] | null,
@@ -42,7 +45,7 @@ const panelOf = (
   interviewId: 'i-1',
   canRateAi: false,
   teams: null,
-  summary: status && { summaryId: 's-1', status, unusual: false, proposals, rated: [], ...more },
+  summary: status && { summaryId: 's-1', status, unusual: false, proposals, notPlanned: [], rated: [], ...more },
 });
 
 function show(panel: SummaryPanel, more: Partial<MeetingSummaryView> = {}) {
@@ -119,7 +122,7 @@ describe('the Teams transcript (AIV-P2-100)', () => {
   });
 
   it.each([
-    ['no_consent', 'The candidate did not agree to transcription. Notes only.'],
+    ['no_consent', 'The candidate has not agreed to transcription. Notes only.'],
     ['not_allowed', 'Allow Teams transcripts in Settings to fetch them, or upload the file.'],
     ['no_transcript', 'Teams has no transcript for this meeting. Was transcription turned on?'],
     ['access_removed', 'Teams access was removed by your Microsoft 365 admin.'],
@@ -186,7 +189,7 @@ describe('the summary box', () => {
   it('a kept transcript says it is deleted after 30 days; no consent says notes only', () => {
     show(panelOf(null), { kept: true, error: 'no_transcription_consent' });
     expect(screen.getByText('Transcript kept by speaker. It is deleted after 30 days.')).toBeTruthy();
-    expect(screen.getByRole('alert').textContent).toBe('The candidate did not agree to transcription. Notes only.');
+    expect(screen.getByRole('alert').textContent).toBe('The candidate has not agreed to transcription. Notes only.');
   });
 
   it.each([
@@ -333,5 +336,38 @@ describe('proposals from a stored transcript', () => {
     expect(screen.getByText('Cost and reliability: Answer led by the interviewer · not counted')).toBeTruthy();
     expect(screen.getByText('Python service engineering: Unclear in the transcript')).toBeTruthy();
     expect(screen.getAllByRole('checkbox')).toHaveLength(1);
+  });
+});
+
+describe('Scenario: A clear no is shown to the interviewer (AIV-P1-784)', () => {
+  it('quotes it with its question and no tick box, and names the competencies the round does not plan', async () => {
+    const view = show(
+      panelOf(
+        'proposed',
+        [
+          RETRIEVAL,
+          {
+            ...COST,
+            note: 'said_no',
+            excerpt: 'No, I have never owned one.',
+            question: 'Did you own the cost dashboards?',
+          },
+        ],
+        { notPlanned: ['Python service engineering', 'Working with product'] },
+      ),
+    );
+    expect(screen.getByText('Cost and reliability: the candidate said no')).toBeTruthy();
+    expect(screen.getByText('Asked: “Did you own the cost dashboards?”')).toBeTruthy();
+    expect(screen.getByText('No, I have never owned one.')).toBeTruthy();
+    expect(screen.queryByText(/Cost and reliability: not covered/)).toBeNull();
+    // SAFETY: mutation check: removed the said_no branch from Proposal -> this test failed ("not covered", no quote)
+    expect(screen.getAllByRole('checkbox')).toHaveLength(1);
+    expect(view.included).toEqual(['c-retrieval']);
+    expect(
+      screen.getByText(
+        'Not looked at, because this round does not plan them: Python service engineering, Working with product.',
+      ),
+    ).toBeTruthy();
+    expect((await axe.run(document.body, { rules: { region: { enabled: false } } })).violations).toEqual([]);
   });
 });
