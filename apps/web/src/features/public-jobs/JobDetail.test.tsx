@@ -156,6 +156,10 @@ describe('JobDetail (AIV-P3-005)', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Try again' }));
     expect(onRetry).toHaveBeenCalledOnce();
     expect(screen.getByRole('link', { name: 'See all jobs' })).toHaveProperty('pathname', '/jobs');
+    // AIV-P2-248: the way back first, "Try again" last.
+    screen.getByRole('link', { name: 'See all jobs' }).focus();
+    await userEvent.tab();
+    expect(document.activeElement?.textContent).toBe('Try again');
   });
 });
 

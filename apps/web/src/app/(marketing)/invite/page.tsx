@@ -48,11 +48,11 @@ export default async function InvitePage({ searchParams }: PageProps<'/invite'>)
   if (!found || !token.success || view === 'invalid')
     return (
       <StatusPage title={t('members.accept.invalidTitle')} body={t('members.accept.invalid')}>
-        <Link href="/sign-in" className={buttonClassName('primary')}>
-          {t('access.signIn')}
-        </Link>
         <Link href="/" className={buttonClassName('secondary')}>
           {t('access.goToCredalent')}
+        </Link>
+        <Link href="/sign-in" className={buttonClassName('primary')}>
+          {t('access.signIn')}
         </Link>
       </StatusPage>
     );

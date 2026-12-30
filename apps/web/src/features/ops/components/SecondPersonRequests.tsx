@@ -175,18 +175,18 @@ export function SecondPersonRequests(view: SecondPersonView) {
       <div className="flex justify-end gap-2">
         <Button
           size="compact"
-          aria-label={t('agreeLabel', { what: what(request) })}
-          onClick={() => view.onOpen(request, 'agree')}
-        >
-          {t('agree')}
-        </Button>
-        <Button
-          size="compact"
           variant="ghost"
           aria-label={t('refuseLabel', { what: what(request) })}
           onClick={() => view.onOpen(request, 'refuse')}
         >
           {t('refuse')}
+        </Button>
+        <Button
+          size="compact"
+          aria-label={t('agreeLabel', { what: what(request) })}
+          onClick={() => view.onOpen(request, 'agree')}
+        >
+          {t('agree')}
         </Button>
       </div>
     ),

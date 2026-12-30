@@ -106,6 +106,14 @@ describe('/invite', () => {
     },
   );
 
+  it('an invalid invitation draws "Sign in" last (AIV-P2-248)', async () => {
+    fake.found = invitation('expired');
+    const page = await open();
+    render(await StatusPage(page.props as never));
+    const links = within(screen.getByRole('main')).getAllByRole('link');
+    expect(links.map((link) => link.textContent)).toEqual(['Go to Credalent', 'Sign in']);
+  });
+
   // Scenario: Only methods that work.
   it('a visitor sees who invited them to what, email sign-in back to this link, and no Microsoft', async () => {
     fake.found = invitation('open');

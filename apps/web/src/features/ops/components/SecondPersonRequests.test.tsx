@@ -96,6 +96,15 @@ describe('Take back my own request', () => {
     expect(screen.queryByRole('button', { name: /Take back/ })).toBeNull();
   });
 
+  it('"Refuse" comes before "Agree", on screen and for Tab (AIV-P2-248)', async () => {
+    render(<List requests={[request()]} />);
+    const [refuse, agree] = screen.getAllByRole('button', { name: /^(Agree|Refuse)/ });
+    expect([refuse?.textContent, agree?.textContent]).toEqual(['Refuse', 'Agree']);
+    refuse?.focus();
+    await userEvent.tab();
+    expect(document.activeElement).toBe(agree);
+  });
+
   it('Scenario: Take it back: the preview names the change, nothing is sent until Confirm, by keyboard, no axe violation', async () => {
     const onConfirm = vi.fn(async () => true);
     const { baseElement } = render(<List requests={[request({ mine: true })]} onConfirm={onConfirm} />);
@@ -152,7 +161,7 @@ describe('Take back my own request', () => {
       within(screen.getByRole('table'))
         .getAllByRole('cell')
         .map((c) => c.textContent),
-    ).toEqual(['Suspend the workspace Gulf Talent Partners', 'Pia Platform', '27 Dec, 09:00 Gulf time', 'AgreeRefuse']);
+    ).toEqual(['Suspend the workspace Gulf Talent Partners', 'Pia Platform', '27 Dec, 09:00 Gulf time', 'RefuseAgree']);
     screen.getByRole('button', { name: 'Agree: Suspend the workspace Gulf Talent Partners' }).focus();
     await userEvent.keyboard('{Enter}');
     const dialog = screen.getByRole('dialog', { name: 'Agree: Suspend the workspace Gulf Talent Partners?' });

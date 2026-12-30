@@ -42,17 +42,17 @@ export default async function Forbidden() {
     >
       {!userId && <SignInLink label={t('access.signIn')} />}
       {userId && (
-        <Link href="/app" className={buttonClassName('primary')}>
-          {t('access.backToDesk')}
-        </Link>
-      )}
-      <OtherWorkspaces label={t('access.switchWorkspace')} others={others} />
-      {userId && (
         <form action={signOut}>
           <button type="submit" className={buttonClassName('secondary')}>
             {t('access.signOut')}
           </button>
         </form>
+      )}
+      <OtherWorkspaces label={t('access.switchWorkspace')} others={others} />
+      {userId && (
+        <Link href="/app" className={buttonClassName('primary')}>
+          {t('access.backToDesk')}
+        </Link>
       )}
     </StatusPage>
   );

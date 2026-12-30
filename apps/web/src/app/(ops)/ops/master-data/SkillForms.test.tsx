@@ -96,6 +96,22 @@ function Queue({ rows }: { rows: ReturnType<typeof proposalRows> }) {
   return <SkillReviewQueue view={useSkillReviewController(rows, draft)} />;
 }
 
+describe('Scenario: A proposal waits in the review queue (AIV-P2-248)', () => {
+  it('draws "Reject", "Merge", then "Approve", on screen and for Tab', async () => {
+    const proposal = { id: 'p1', name: 'Passage grading', excerpt: null, nearest: [], categoryGuess: null };
+    show(<Queue rows={[{ ...proposal, proposedAt: new Date('2026-12-20T06:00:00Z') }] as never} />);
+    const row = screen.getByRole('row', { name: /Passage grading/ });
+    const reject = within(row).getByRole('button', { name: 'Reject Passage grading' });
+    const merge = within(row).getByRole('button', { name: 'Merge Passage grading' });
+    const approve = within(row).getByRole('link', { name: 'Approve Passage grading' });
+    reject.focus();
+    await userEvent.tab();
+    expect(document.activeElement).toBe(merge);
+    await userEvent.tab();
+    expect(document.activeElement).toBe(approve);
+  });
+});
+
 describe('Scenario: The Skills library lists each skill (AIV-P1-558, AIV-P1-683)', () => {
   it('shows name, category, key and status, with Edit and the ⋯ menu', () => {
     show(<List />);

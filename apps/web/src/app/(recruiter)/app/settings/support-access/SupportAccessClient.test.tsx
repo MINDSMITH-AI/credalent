@@ -47,6 +47,16 @@ const violations = async () =>
   (await axe.run(document.body, { rules: { region: { enabled: false } } })).violations.map((v) => v.id);
 
 describe('the admin approves after a preview', () => {
+  it('"Refuse" comes before "Approve for 24 hours", on screen and for Tab (AIV-P2-248)', async () => {
+    const user = userEvent.setup();
+    show();
+    const [refuse, approve] = screen.getAllByRole('button');
+    expect([refuse?.textContent, approve?.textContent]).toEqual(['Refuse', 'Approve for 24 hours']);
+    refuse?.focus();
+    await user.tab();
+    expect(document.activeElement).toBe(approve);
+  });
+
   it('shows the reason, previews the end time and what support can open, and sends only on confirm', async () => {
     const user = userEvent.setup();
     show();
