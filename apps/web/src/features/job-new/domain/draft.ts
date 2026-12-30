@@ -624,6 +624,8 @@ export const keptDraftSchema = z.object({
     )
     // A draft kept before AIV-P1-670 has no work mode or notes.
     .and(z.object({ workMode: z.string().default(''), notes: z.string().default('') }))
+    // A draft kept before AIV-P1-775 has no close day.
+    .and(z.object({ applicationsCloseOn: z.string().default('') }))
     // A draft kept before AIV-P1-556 has no seniority: not set.
     .and(z.object({ seniorityTrack: z.string().default(''), seniorityLevel: z.string().default('') }))
     // A draft kept before AIV-P1-687 has none of the job's other details.

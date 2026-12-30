@@ -72,6 +72,7 @@ export function JobHeaderNav({
     seniorityTrack: view.seniority?.track ?? '',
     seniorityLevel: view.seniority?.level ?? '',
     team: view.team ?? '',
+    workPattern: view.workPattern ?? '',
     ...factsToValues(view.facts),
   };
   const details = useEditDetailsController(view.jobId, saved);

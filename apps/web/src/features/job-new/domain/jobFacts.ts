@@ -108,6 +108,10 @@ export function factsFromValues(values: Posted): JobFacts | null | 'invalid' {
   return 'errors' in result ? 'invalid' : result.facts;
 }
 
+// The model may label a fact with a key ("on_call"): shown, and then saved, in words (AIV-P1-775).
+const inWords = (label: string) =>
+  label.includes('_') ? label.replaceAll('_', ' ').replace(/^./, (first) => first.toUpperCase()) : label;
+
 export function factsToValues(facts: JobFacts | null | undefined): FactValues {
   const salary = facts?.salary;
   const major = (minor: number) => String(minor / minorPerMajor(salary?.currency ?? 'XXX'));
@@ -124,6 +128,6 @@ export function factsToValues(facts: JobFacts | null | undefined): FactValues {
     languages: facts?.languages?.join(', ') ?? '',
     visa: facts?.visa ?? '',
     interviewRounds: facts?.interviewRounds?.join('\n') ?? '',
-    otherFacts: facts?.other?.map((o) => `${o.label}: ${o.value.replaceAll('\n', ' ')}`).join('\n') ?? '',
+    otherFacts: facts?.other?.map((o) => `${inWords(o.label)}: ${o.value.replaceAll('\n', ' ')}`).join('\n') ?? '',
   };
 }

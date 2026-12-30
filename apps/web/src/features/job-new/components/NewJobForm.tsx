@@ -30,6 +30,8 @@
 // - AIV-P1-154: a line under "Job type" says which job types the pilot covers; the artboard has no such line.
 // - AIV-P1-698 (artboard 3.2c): once there is a draft the job card sits above the summary and the two columns ("Your
 //   description", sticky above 1100 px, and the competencies); the artboard draws no job card.
+// - AIV-P1-775: "Applications close" on the job card, a line under "Draft competencies" while drafting, and "Save draft"
+//   confirmed in the bottom bar beside its button (the bar then drops "Unsaved changes"): no artboard draws these.
 import type { ReactNode } from 'react';
 import {
   Button,
@@ -45,9 +47,12 @@ import {
   Steps,
   Textarea,
 } from '@credalent/ui';
+import { CloseDayField } from './CloseDayField.tsx';
+import { PastCloseNote } from './PastCloseNote.tsx';
 import { JobDescriptionBox } from './JobDescriptionBox.tsx';
 import { JobFactsFields } from './JobFactsFields.tsx';
-import { WORK_PATTERNS } from '@credalent/jobs';
+import { useTranslations } from '@credalent/i18n/react';
+import { dayAsDate, WORK_PATTERNS } from '@credalent/jobs';
 import { Plus } from 'lucide-react';
 import { useState } from 'react';
 import {
@@ -110,6 +115,8 @@ type NewJobLabels = {
   editDetails: string;
   submit: string;
   drafting: string;
+  /** AIV-P1-775: how long drafting usually takes, said while it runs. */
+  draftingTime: string;
   save: string;
   submitting: string;
   cancel: string;
@@ -123,6 +130,7 @@ type NewJobLabels = {
   saveDraft: string;
   /** Says the draft is kept in this browser tab until it is closed, not shared, and that no job exists yet. */
   draftSaved: string;
+  draftNotKept: string;
   unsaved: string;
   leaveTitle: string;
   leaveBody: string;
@@ -211,6 +219,9 @@ type NewJobFormProps = {
   /** "Save draft": keeps the half-made job in this browser tab (sessionStorage); creates no job (AIV-P1-507). */
   onSaveDraft: () => void;
   draftSaved: boolean;
+  draftNotKept: boolean;
+  /** "Applications close" as the form holds it now, for the row above the collapsed fields. */
+  closeDay: string;
   /** A link to another page was chosen with work unsaved: "Leave without saving?" asks (AIV-P1-481). */
   leaving: boolean;
   onStay: () => void;
@@ -288,6 +299,7 @@ export function NewJobForm(props: NewJobFormProps) {
   const { state, errors, labels, jobType, pending } = props;
   const chosen = props.jobTypes.find((t) => t.value === jobType);
   const roles = byFamily(props.jobTypes);
+  const tDays = useTranslations('applicationDates');
   const track = props.seniority.find((t) => t.value === props.seniorityTrack);
   const optional = <span className="ms-1 font-normal text-text-2">{labels.optional}</span>;
   // A field to fix is never hidden: the fields open again with their error.
@@ -359,6 +371,11 @@ export function NewJobForm(props: NewJobFormProps) {
                 >
                   {labels.editDetails}
                 </Button>
+                {/* Shown folded or open: a day read from the text may be out of date (AIV-P1-775). */}
+                {props.closeDay && (
+                  <span className="text-meta text-text-2">{tDays('closesOn', { day: dayAsDate(props.closeDay) })}</span>
+                )}
+                <PastCloseNote id={id('close-past')} day={props.closeDay} />
               </div>
             )}
             {/* Hidden, not removed: Save posts the fields and Draft reads them while they are collapsed. */}
@@ -530,6 +547,8 @@ export function NewJobForm(props: NewJobFormProps) {
                 ))}
               </Select>
 
+              <CloseDayField defaultValue={state.values.applicationsCloseOn} optional={optional} />
+
               <JobFactsFields values={state.values} invalid={errors.facts} salaryNotRead={props.salaryNotRead} />
 
               {props.hiringOwners.length ? (
@@ -576,6 +595,8 @@ export function NewJobForm(props: NewJobFormProps) {
                 {props.drafting ? labels.drafting : labels.submit}
               </Button>
             </div>
+            {/* Always there, so a screen reader hears it when drafting starts (AIV-P1-775). */}
+            <output className="block text-meta text-text-2">{props.drafting && labels.draftingTime}</output>
           </form>
         </Card>
         {props.drafted && props.summary}
@@ -603,16 +624,25 @@ export function NewJobForm(props: NewJobFormProps) {
                 is the one primary. The submit names its form, so it works from the bar. */}
             {(props.dirty || props.drafted) && (
               <FormFooter
-                unsaved={props.dirty ? labels.unsaved : undefined}
+                unsaved={props.dirty && !props.draftSaved ? labels.unsaved : undefined}
                 cancel={
                   <Button variant="ghost" onClick={props.onCancel}>
                     {labels.cancel}
                   </Button>
                 }
                 secondary={
-                  <Button onClick={props.onSaveDraft} disabled={pending}>
-                    {labels.saveDraft}
-                  </Button>
+                  <>
+                    {/* Beside the button that did it, and always there to be announced (AIV-P1-775). */}
+                    <div
+                      aria-live="polite"
+                      className={props.draftSaved || props.draftNotKept ? 'max-w-80 text-meta text-text-2' : 'sr-only'}
+                    >
+                      {props.draftSaved ? labels.draftSaved : props.draftNotKept && labels.draftNotKept}
+                    </div>
+                    <Button onClick={props.onSaveDraft} disabled={pending}>
+                      {labels.saveDraft}
+                    </Button>
+                  </>
                 }
                 main={
                   props.drafted && (
@@ -623,9 +653,6 @@ export function NewJobForm(props: NewJobFormProps) {
                 }
               />
             )}
-            <div aria-live="polite">
-              {props.draftSaved && <p className="text-meta text-text-2">{labels.draftSaved}</p>}
-            </div>
           </div>
         </div>
       </div>

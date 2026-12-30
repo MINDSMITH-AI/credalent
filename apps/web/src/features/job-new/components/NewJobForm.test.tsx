@@ -88,6 +88,8 @@ const show = (over: Partial<ComponentProps<typeof NewJobForm>> = {}) =>
         onStartAgain={vi.fn()}
         onSaveDraft={vi.fn()}
         draftSaved={false}
+        draftNotKept={false}
+        closeDay=""
         leaving={false}
         onStay={vi.fn()}
         onLeave={vi.fn()}
@@ -318,5 +320,31 @@ describe('the bottom bar', () => {
   it('has no bar until something is typed or drafted', () => {
     show({ drafted: false, dirty: false });
     expect(document.querySelector('[data-page-bar]')).toBeNull();
+  });
+});
+
+// AIV-P1-775 (F4): the status region is there before drafting, so a screen reader hears the words arrive.
+describe('Scenario: Drafting says how long it may take', () => {
+  const words = 'This usually takes about a minute.';
+  const timed = { ...labels, draftingTime: words, drafting: 'Drafting competencies…' };
+  it('says it only while drafting, in a status region', () => {
+    show({ labels: timed });
+    expect(screen.queryByText(words)).toBeNull();
+    cleanup();
+    show({ labels: timed, drafting: true });
+    expect(screen.getByText(words).closest('output')).not.toBeNull();
+  });
+});
+
+// AIV-P1-775 (F9). SAFETY: mutation check: PastCloseNote not drawn by CloseDayField -> this test failed
+describe('Scenario: A past close date is pointed out', () => {
+  it('says applications would already be closed as soon as the day is entered, and not for a day to come', () => {
+    show({ drafted: true, detailsOpen: true });
+    const close = screen.getByLabelText(/Applications close/);
+    const warning = /Applications would already be closed/;
+    fireEvent.input(close, { target: { value: '2020-01-31' } });
+    expect(screen.getByText(warning)).toBeTruthy();
+    fireEvent.input(close, { target: { value: '2999-01-31' } });
+    expect(screen.queryByText(warning)).toBeNull();
   });
 });

@@ -30,6 +30,7 @@ const view: EditDetailsView = {
     seniorityTrack: '',
     seniorityLevel: '',
     team: '',
+    workPattern: '',
     ...factsToValues(null),
   },
   onChange: vi.fn(),
@@ -134,5 +135,17 @@ describe('Edit job details (AIV-P1-207)', () => {
     (screen.getAllByRole('textbox').at(-1) as HTMLElement).focus();
     fireEvent.submit(screen.getByRole('textbox', { name: 'Job title' }).closest('form') as HTMLFormElement);
     expect(document.activeElement).toBe(screen.getByRole('textbox', { name: 'Job title' }));
+  });
+});
+
+// AIV-P1-775 (F8)
+describe('Scenario: Work mode after creation', () => {
+  it('shows the saved work mode and offers the others', () => {
+    const onChange = vi.fn();
+    show(false, { onChange, values: { ...view.values, workPattern: 'hybrid' } });
+    const select = screen.getByRole('combobox', { name: /Work mode/ });
+    expect(select.textContent).toBe('Hybrid');
+    fireEvent.change(nativeSelect(select), { target: { value: 'remote' } });
+    expect(onChange).toHaveBeenCalledWith('workPattern', 'remote');
   });
 });

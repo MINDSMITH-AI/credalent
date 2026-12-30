@@ -1,9 +1,9 @@
-import { DEADLINE_KINDS, type DeadlineKind, type NextDeadline } from '@credalent/jobs';
+import { DEADLINE_KINDS, WORK_PATTERNS, type DeadlineKind, type NextDeadline } from '@credalent/jobs';
 import { z } from 'zod';
 import { FACT_FIELDS, type FactValues } from '@/features/job-new/domain/jobFacts.ts';
 import { jobDetailsFields, TEXT_MAX } from '@/features/job-new/domain/jobNew.ts';
 
-export { SENIORITY_LEVELS, SENIORITY_TRACKS } from '@credalent/jobs';
+export { SENIORITY_LEVELS, SENIORITY_TRACKS, WORK_PATTERNS } from '@credalent/jobs';
 
 /**
  * Editing a job's title, description and location (AIV-P1-207): the add-a-job rules; the server action uses it too.
@@ -18,6 +18,8 @@ export const editDetailsSchema = z.object({
   deadlineKind: z.enum(DEADLINE_KINDS).optional(),
   applicationsOpenOn: daySchema,
   applicationsCloseOn: daySchema,
+  // AIV-P1-775: left out keeps the job's, '' is not stated.
+  workPattern: z.union([z.literal(''), z.enum(WORK_PATTERNS)]).optional(),
   // AIV-P1-556: left out keeps the job's; the jobs module checks the level is the track's.
   seniorityTrack: z.string().optional(),
   seniorityLevel: z.string().optional(),
@@ -42,6 +44,8 @@ export type DetailsValues = {
   seniorityTrack: string;
   seniorityLevel: string;
   team: string;
+  /** '' is not stated (AIV-P1-775). */
+  workPattern: string;
 } & FactValues;
 
 /** The seniority the form sent: left out keeps the job's, no track clears it (AIV-P1-556). */
