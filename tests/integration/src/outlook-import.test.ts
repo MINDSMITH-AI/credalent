@@ -71,6 +71,12 @@ const mailbox = new Map<string, Message[]>();
 let requests: URL[] = [];
 let unreachable: null | { status: number; retryAfter?: string } = null;
 let onContent: () => Promise<void> = async () => {};
+/** Every page after the first answers that its cursor is unknown. */
+let staleLaterPages = false;
+/** One of the worker's slots is held now, how often one was taken, and what happened on the wrong side of it. */
+let inSlot = false;
+let slotsTaken = 0;
+let wrongSide: string[] = [];
 const PAGE = 2;
 /** Graph's subscriptions, by id, and whether it refuses to make or renew one. */
 type Subscription = { resource: string; notificationUrl: string; clientState: string; expirationDateTime: string };
@@ -115,6 +121,8 @@ const folder = (...messages: Message[]) => {
 
 async function graph(url: URL): Promise<Response> {
   requests.push(url);
+  if (inSlot) wrongSide.push(`asked in a slot: ${url.pathname}`);
+  if (staleLaterPages && url.searchParams.has('$skiptoken')) return new Response(null, { status: 410 });
   if (unreachable)
     return new Response(null, {
       status: unreachable.status,
@@ -289,7 +297,10 @@ beforeAll(async () => {
     undefined,
     {
       fileState: readFileStateAsSystem,
-      storeFile: (ctx, file) => files.storeUpload(ctx, { ...file, purpose: 'cv' }),
+      storeFile: (ctx, file) => {
+        if (!inSlot) wrongSide.push('stored outside a slot');
+        return files.storeUpload(ctx, { ...file, purpose: 'cv' });
+      },
     },
   );
   const settings = {
@@ -307,6 +318,15 @@ beforeAll(async () => {
     context: (tx, workspaceId) => channelContextAsSystem(tx, workspaceId, audit),
     mayFile: async (tx, workspaceId, userId, job) =>
       (await recruitsAsSystem(tx, workspaceId, userId)) && (await canInterviewAsSystem(tx, workspaceId, userId, job)),
+    slots: async (work) => {
+      slotsTaken++;
+      inSlot = true;
+      try {
+        return await work();
+      } finally {
+        inSlot = false;
+      }
+    },
     settings,
     origin: 'https://app.credalent.example',
     now: () => clock,
@@ -345,6 +365,9 @@ beforeEach(() => {
   refusesSubscriptions = false;
   onSubscription = null;
   onContent = async () => {};
+  staleLaterPages = false;
+  slotsTaken = 0;
+  wrongSide = [];
 });
 
 afterAll(async () => {
@@ -405,6 +428,19 @@ describe('Scenario: Import', () => {
     const [audited] = await rows(sql`select action, after from audit.entry where action = 'intake.channel_enabled'
       and subject_id = ${jobId}`);
     expect(audited?.['after']).toMatchObject({ channel: 'outlook' });
+  });
+});
+
+describe("the worker's slots (AIV-P1-552)", () => {
+  // SAFETY: mutation check: called `steps.read` without `slots` -> this test failed
+  it('one is taken for each file stored, and never held while Microsoft is asked', async () => {
+    const jobId = await newJob();
+    await link(jobId, folder(email({ name: 'cv.pdf', data: cv() }), email({ name: 'cv.pdf', data: cv() })));
+    requests = [];
+    await drain(jobId);
+    expect(requests.length).toBeGreaterThan(0);
+    expect(slotsTaken).toBe(2);
+    expect(wrongSide).toEqual([]);
   });
 });
 
@@ -608,6 +644,20 @@ describe('what stops a read', () => {
     expect(requests.filter((u) => u.pathname.endsWith('/delta'))).toHaveLength(1);
     expect((await card(jobId)).link).toMatchObject({ problem: 'unreachable' });
     expect(new Date((await queued(jobId)).at(-1)?.due ?? 0).getTime() - clock.getTime()).toBe(300_000);
+  });
+
+  // SAFETY: mutation check: published the restart with no delay -> this test failed
+  it('a stale later page starts again after a wait, not at once', async () => {
+    const jobId = await newJob();
+    await link(jobId, folder(...[1, 2, 3].map(() => email({ name: 'cv.pdf', data: cv() }))));
+    requests = [];
+    staleLaterPages = true;
+    await deliver(jobId);
+    await deliver(jobId);
+    expect(new Date((await queued(jobId)).at(-1)?.due ?? 0).getTime() - clock.getTime()).toBe(300_000);
+    expect(await rows(sql`select cursor from intake.outlook_links where job_id = ${jobId}`)).toEqual([
+      { cursor: null },
+    ]);
   });
 
   it('an attachment that changed under its id is skipped, and the folder is read on', async () => {
