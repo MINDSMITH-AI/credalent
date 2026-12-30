@@ -47,5 +47,5 @@ Tests stub Microsoft, so these can only be seen for real. On dev, with a Microso
 
 ## Rotating and turning off
 
-- **Encryption key:** a new key cannot open the stored tokens, so each recruiter reconnects; the job says "New mail is not being imported. Reconnect Outlook." The notification secret is derived from it and follows at the next subscription renewal.
+- **Encryption key:** a new key cannot open the stored tokens, so each recruiter reconnects; the job says "New mail is not being imported. Reconnect Outlook." The notification secret is derived from it too: a renewal keeps the old one, so connecting again drops each of that recruiter's subscriptions and the next read makes a new one.
 - **Off:** apply without `OUTLOOK_ENABLED`. Applications already filed stay.

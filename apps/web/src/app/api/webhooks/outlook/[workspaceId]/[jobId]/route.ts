@@ -27,7 +27,8 @@ export const POST = publicEntry(
       });
     const at = ids.safeParse(await params);
     if (!at.success) return status(404);
-    // A route handler has no body limit: never read past the cap, whatever length was declared.
+    // A route handler has no body limit: this reads no further than the cap, whatever length was declared. The proxy
+    // (src/proxy.ts, the Front Door check) has already buffered up to Next's 10 MB before this runs.
     const body = await readBody(request, MAX_BYTES).catch(() => new Uint8Array());
     if (!body) return status(413);
     let parsed;

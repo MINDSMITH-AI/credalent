@@ -22,7 +22,7 @@ import { outlookConnectionUseCases, type OutlookConnectionPorts } from './applic
 import { createOutlookAuth, type OutlookAppSettings } from './infrastructure/outlookGraph.ts';
 import {
   outlookConnectionStore,
-  outlookJobsOf,
+  forgetOutlookSubscriptions,
   outlookLinkedJobs,
   outlookLinkStore,
   removeOutlookLinksOf,
@@ -471,8 +471,9 @@ function outlookConnections(config: {
       }),
     unsubscribe: (token, id) => createOutlookMail().unsubscribe(token, id),
     resumeLinks: async (ctx) => {
-      for (const jobId of await outlookJobsOf(ctx.tx, ctx.workspaceId, ctx.userId))
-        await publishSync(ctx.tx, ctx.workspaceId, jobId, now());
+      const links = await forgetOutlookSubscriptions(ctx.tx, ctx.workspaceId, ctx.userId);
+      for (const { jobId } of links) await publishSync(ctx.tx, ctx.workspaceId, jobId, now());
+      return links.flatMap(({ subscriptionId }) => subscriptionId ?? []);
     },
     now,
   };

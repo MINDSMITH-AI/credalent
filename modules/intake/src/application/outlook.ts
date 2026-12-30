@@ -56,8 +56,11 @@ export type OutlookConnectionPorts = {
     userId: string,
   ): Promise<{ subscriptionIds: string[]; audited: () => Promise<void> }>;
   unsubscribe(accessToken: string, subscriptionId: string): Promise<void>;
-  /** Reads the member's linked folders again after a new consent. */
-  resumeLinks(ctx: WorkspaceContext): Promise<void>;
+  /**
+   * Reads the member's linked folders again after a new consent, each with a new subscription: a renewal would keep the
+   * old `clientState`, which a replaced key no longer accepts. Returns the old subscription ids.
+   */
+  resumeLinks(ctx: WorkspaceContext): Promise<string[]>;
   now(): Date;
 };
 
@@ -142,7 +145,7 @@ export function outlookConnectionUseCases(ports: OutlookConnectionPorts) {
         return needsAdmin(answer.error ?? '', answer.description) ? 'admin_consent' : 'failed';
       const grant = await auth.exchange({ code: answer.code, verifier: answer.verifier });
       if (typeof grant === 'string') return grant;
-      await inWorkspace(async (ctx) => {
+      const replaced = await inWorkspace(async (ctx) => {
         await connecting(ctx);
         await connectionsFor(ctx.tx).save({
           workspaceId: ctx.workspaceId,
@@ -150,9 +153,12 @@ export function outlookConnectionUseCases(ports: OutlookConnectionPorts) {
           sealedRefreshToken: vault.seal(grant.refreshToken),
           connectedAt: now(),
         });
-        await ports.resumeLinks(ctx);
+        const ids = await ports.resumeLinks(ctx);
         await audit(ctx, 'intake.outlook_connected', ctx.userId);
+        return ids;
       });
+      // Best effort, after commit: one left behind is refused by the webhook and lapses.
+      for (const id of replaced) await ports.unsubscribe(grant.accessToken, id).catch(() => undefined);
       return 'connected';
     },
 

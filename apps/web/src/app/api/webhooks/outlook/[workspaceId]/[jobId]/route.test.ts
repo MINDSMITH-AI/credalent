@@ -49,6 +49,28 @@ describe('the Outlook webhook', () => {
     expect(fake.notified).not.toHaveBeenCalled();
   });
 
+  // SAFETY: mutation check: read with `request.text()` instead of `readBody` -> this test failed
+  it('stops reading a streamed body with no declared length at the cap', async () => {
+    const cancel = vi.fn();
+    let sent = 0;
+    // Ends at 1 MiB, so a handler that reads it all answers rather than hangs.
+    const body = new ReadableStream<Uint8Array>({
+      pull: (controller) =>
+        ++sent > 16 ? controller.close() : controller.enqueue(new Uint8Array(64 * 1024).fill(120)),
+      cancel,
+    });
+    const request = new Request(`https://app.credalent.example/api/webhooks/outlook/${WORKSPACE}/${JOB}`, {
+      method: 'POST',
+      body,
+      duplex: 'half',
+    } as RequestInit);
+    expect(request.headers.has('content-length')).toBe(false);
+    const response = await POST(request, { params: Promise.resolve({ workspaceId: WORKSPACE, jobId: JOB }) });
+    expect(response.status).toBe(413);
+    expect(cancel).toHaveBeenCalled();
+    expect(fake.notified).not.toHaveBeenCalled();
+  });
+
   it('refuses a huge body and a made-up job id, and is absent while the feature is off', async () => {
     expect((await post('x'.repeat(300 * 1024))).status).toBe(413);
     expect((await post(notice, '', 'nope')).status).toBe(404);

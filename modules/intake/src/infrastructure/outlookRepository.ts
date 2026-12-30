@@ -120,10 +120,13 @@ export async function outlookLinkedJobs(tx: Tx, workspaceId: string) {
   return rows.map((r) => r.jobId);
 }
 
-export async function outlookJobsOf(tx: Tx, workspaceId: string, userId: string) {
-  const rows = await tx
-    .select({ jobId: outlookLink.jobId })
+/** Forgets the member's subscriptions, so each folder gets a new one: their job ids and the old subscription ids. */
+export async function forgetOutlookSubscriptions(tx: Tx, workspaceId: string, userId: string) {
+  const theirs = and(eq(outlookLink.workspaceId, workspaceId), eq(outlookLink.userId, userId));
+  const found = await tx
+    .select({ jobId: outlookLink.jobId, subscriptionId: outlookLink.subscriptionId })
     .from(outlookLink)
-    .where(and(eq(outlookLink.workspaceId, workspaceId), eq(outlookLink.userId, userId)));
-  return rows.map((r) => r.jobId);
+    .where(theirs);
+  await tx.update(outlookLink).set({ subscriptionId: null, subscriptionExpiresAt: null }).where(theirs);
+  return found;
 }

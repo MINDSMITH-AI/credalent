@@ -351,12 +351,16 @@ beforeAll(async () => {
       (${w1}, ${RANA}, 'recruiter', 'active')`),
   );
   vi.stubGlobal('fetch', microsoft);
+  await connect();
+});
+
+async function connect() {
   const started = await as(LAYLA, (ctx) => outlook.startOutlookConnect(ctx));
   if (!started) throw new Error('not started');
   const { url, verifier } = started;
   const state = new URL(url).searchParams.get('state') ?? '';
   expect(await outlook.finishOutlookConnect(steps(LAYLA), { state, verifier, code: 'code-value' })).toBe('connected');
-});
+}
 
 beforeEach(() => {
   vi.stubGlobal('fetch', microsoft);
@@ -813,6 +817,20 @@ describe('Scenario: New mail is imported (AIV-P2-175)', () => {
     await drain(jobId);
     expect([...subscriptions.keys()].at(-1)).not.toBe(subscriptionId);
     expect((await card(jobId)).link).toMatchObject({ problem: null });
+  });
+
+  // SAFETY: mutation check: kept the stored subscription on reconnect -> this test failed
+  it('connecting again replaces the subscription, as a renewal would keep its old secret', async () => {
+    const { jobId, subscriptionId } = await following();
+    await connect();
+    expect(subscriptions.has(subscriptionId)).toBe(false);
+    await drain(jobId);
+    const [stored] = await rows<{ id: string }>(
+      sql`select subscription_id as id from intake.outlook_links where job_id = ${jobId}`,
+    );
+    expect(stored?.id).not.toBe(subscriptionId);
+    const made = subscriptions.get(stored?.id ?? '');
+    expect(await notifications.notified(w1, jobId, [made?.clientState ?? ''])).toBe('accepted');
   });
 });
 
