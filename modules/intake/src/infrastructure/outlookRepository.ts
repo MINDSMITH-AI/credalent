@@ -64,6 +64,23 @@ export function outlookLinkStore(tx: Tx): OutlookLinkStore {
         .returning({ jobId: outlookLink.jobId });
       return moved.length > 0;
     },
+    async saveSubscription(link, made) {
+      const saved = await tx
+        .update(outlookLink)
+        .set(made)
+        .where(
+          and(
+            onJob(link.workspaceId, link.jobId),
+            eq(outlookLink.userId, link.userId),
+            eq(outlookLink.folderId, link.folderId),
+            link.subscriptionId === null
+              ? isNull(outlookLink.subscriptionId)
+              : eq(outlookLink.subscriptionId, link.subscriptionId),
+          ),
+        )
+        .returning({ jobId: outlookLink.jobId });
+      return saved.length > 0;
+    },
     async remove(workspaceId, jobId) {
       await tx.delete(outlookLink).where(onJob(workspaceId, jobId));
     },
@@ -86,19 +103,33 @@ export function outlookLinkStore(tx: Tx): OutlookLinkStore {
   };
 }
 
-/** The member's linked folders, deleted: their job ids. */
+/** The member's linked folders, deleted: their job and subscription ids. */
 export async function removeOutlookLinksOf(tx: Tx, workspaceId: string, userId: string) {
   const removed = await tx
     .delete(outlookLink)
     .where(and(eq(outlookLink.workspaceId, workspaceId), eq(outlookLink.userId, userId)))
-    .returning({ jobId: outlookLink.jobId });
-  return removed.map((r) => r.jobId);
+    .returning({ jobId: outlookLink.jobId, subscriptionId: outlookLink.subscriptionId });
+  return removed;
 }
 
-export async function outlookJobsOf(tx: Tx, workspaceId: string, userId: string) {
+export async function outlookLinkedJobs(tx: Tx, workspaceId: string) {
   const rows = await tx
     .select({ jobId: outlookLink.jobId })
     .from(outlookLink)
-    .where(and(eq(outlookLink.workspaceId, workspaceId), eq(outlookLink.userId, userId)));
+    .where(eq(outlookLink.workspaceId, workspaceId));
   return rows.map((r) => r.jobId);
+}
+
+/**
+ * Forgets the member's subscriptions, so each folder gets a new one: their job ids and the old subscription ids. The
+ * expiry becomes `now`, not null: a new one Microsoft refuses then reads as lapsed, and the job says so.
+ */
+export async function forgetOutlookSubscriptions(tx: Tx, workspaceId: string, userId: string, now: Date) {
+  const theirs = and(eq(outlookLink.workspaceId, workspaceId), eq(outlookLink.userId, userId));
+  const found = await tx
+    .select({ jobId: outlookLink.jobId, subscriptionId: outlookLink.subscriptionId })
+    .from(outlookLink)
+    .where(theirs);
+  await tx.update(outlookLink).set({ subscriptionId: null, subscriptionExpiresAt: now }).where(theirs);
+  return found;
 }

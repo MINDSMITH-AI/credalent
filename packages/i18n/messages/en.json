@@ -7978,6 +7978,9 @@
       "importing": "Importing: {done} of {total} emails read.",
       "added": "{count, plural, one {# application added} other {# applications added}}",
       "listed": "{count, plural, one {# file under Needs review} other {# files under Needs review}}",
+      "notImporting": "New mail is not being imported. Reconnect Outlook.",
+      "lastChecked": "Last successful check: {when}",
+      "toSettings": "Open Settings, Integrations",
       "stop": "Stop importing",
       "stopping": "Stopping…",
       "stopTitle": "Stop importing from this folder?",
@@ -7987,6 +7990,7 @@
         "reconnect": "Reconnect Outlook in Settings, Integrations.",
         "unreachable": "Could not reach Outlook. Try again.",
         "folder_gone": "This folder is no longer there.",
+        "owner_unavailable": "New mail is not being imported. Whoever linked this folder can no longer add to this job. Stop importing, then link a folder again.",
         "already_linked": "A folder is already linked to this job.",
         "failed": "Something went wrong. Try again."
       }

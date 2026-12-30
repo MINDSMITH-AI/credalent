@@ -417,11 +417,16 @@ export const outlookLink = intake
       importedAt: timestamp('imported_at', { withTimezone: true }),
       lastCheckedAt: timestamp('last_checked_at', { withTimezone: true }),
       problem: text({ enum: OUTLOOK_PROBLEMS }),
+      subscriptionId: text('subscription_id'),
+      subscriptionExpiresAt: timestamp('subscription_expires_at', { withTimezone: true }),
     },
     (t) => [
       primaryKey({ name: 'outlook_links_pkey', columns: [t.workspaceId, t.jobId] }),
       // Must list exactly OUTLOOK_PROBLEMS (domain/outlook.ts).
-      check('outlook_links_problem_check', sql`${t.problem} in ('reconnect', 'folder_gone', 'unreachable')`),
+      check(
+        'outlook_links_problem_check',
+        sql`${t.problem} in ('reconnect', 'folder_gone', 'unreachable', 'owner_unavailable')`,
+      ),
       tenantPolicy('outlook_links_tenant_isolation', t.workspaceId),
       jobScopePolicy('outlook_links_job_scope', t.jobId),
     ],

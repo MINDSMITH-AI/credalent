@@ -39,6 +39,9 @@ const disconnect = workspaceAction('file.download', (ctx) => getOutlook().discon
 
 /** "Disconnect", after its preview: the member's own stored tokens go; applications already filed stay. */
 export async function disconnectOutlook(): Promise<void> {
-  await disconnect(undefined);
+  // After commit: Microsoft is asked to drop the member's subscriptions.
+  await (
+    await disconnect(undefined)
+  )();
   revalidatePath('/app', 'layout');
 }
