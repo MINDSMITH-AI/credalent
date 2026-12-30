@@ -551,6 +551,16 @@ describe('what stops a read', () => {
     expect(requests).toEqual([]);
   });
 
+  // SAFETY: mutation check: restarted on any stale answer -> this test failed
+  it('a stale answer to a first read waits, rather than asking again at once', async () => {
+    const jobId = await linked();
+    unreachable = { status: 410 };
+    await drain(jobId);
+    expect(requests).toHaveLength(1);
+    expect((await card(jobId)).link).toMatchObject({ problem: 'unreachable' });
+    expect(new Date((await queued(jobId)).at(-1)?.due ?? 0).getTime() - clock.getTime()).toBe(300_000);
+  });
+
   it('an attachment that changed under its id is skipped, and the folder is read on', async () => {
     const jobId = await newJob();
     const changed = email({ name: 'cv.pdf', data: cv() });

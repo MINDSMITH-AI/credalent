@@ -18,6 +18,7 @@ describe('a refused read', () => {
   it.each([
     [410, 'anything'],
     [400, 'syncStateNotFound'],
+    [404, 'syncStateNotFound'],
     [400, 'resyncRequired'],
     [403, 'SyncStateNotFound'],
   ])('%i %s: the folder is read from the start', async (status, code) => {

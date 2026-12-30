@@ -50,16 +50,16 @@ async function get(token: string, url: string): Promise<Response> {
   }
   if (response.ok) return response;
   log.warn({ area: 'outlook', 'http.status_code': response.status }, 'mail request refused');
+  // A forgotten cursor is not always a 410, and can be a 404. Only the error's code is read: the rest can quote the mail.
+  if (response.status >= 400 && response.status < 500) {
+    const body = errorSchema.safeParse(await response.json().catch(() => null));
+    if (body.success && STALE_CODES.includes(body.data.error.code.toLowerCase())) throw new OutlookMailError('stale');
+  }
   if (response.status === 404) throw new OutlookMailError('gone');
   if (response.status === 410) throw new OutlookMailError('stale');
   const wait = Number(response.headers.get('retry-after'));
   if (response.status === 429 || response.status === 503)
     throw new OutlookMailError('busy', Number.isFinite(wait) && wait > 0 ? Math.min(wait, 3600) : 300);
-  // A forgotten cursor is not always a 410. Only the error's code is read: the rest can quote the mail.
-  if (response.status >= 400 && response.status < 500) {
-    const body = errorSchema.safeParse(await response.json().catch(() => null));
-    if (body.success && STALE_CODES.includes(body.data.error.code.toLowerCase())) throw new OutlookMailError('stale');
-  }
   throw new OutlookMailError('failed');
 }
 

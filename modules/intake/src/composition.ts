@@ -474,6 +474,8 @@ export function createOutlookSyncHandler(config: {
     event: OutlookSyncRequestedV1,
     inbox,
     consumer: 'intake.outlook-sync',
+    // Filing an attachment writes it to Blob inside the job's locked transaction (`storeUpload`).
+    holdsWhileCalling: true,
     run: (steps, { jobId }, envelope) => syncOutlookFolder(ports, steps, envelope.workspaceId, jobId),
   };
 }

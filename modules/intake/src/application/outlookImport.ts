@@ -336,7 +336,8 @@ export async function syncOutlookFolder(
     if (error instanceof IntakeError && ['channel_off', 'job_closed'].includes(error.code)) return;
     if (!(error instanceof OutlookMailError)) throw error;
     if (error.kind === 'gone') return stop('folder_gone');
-    if (error.kind === 'stale') {
+    // Stale with no cursor to forget would be asked again at once, for ever: it waits like any other failure.
+    if (error.kind === 'stale' && link.cursor !== null) {
       // Microsoft no longer knows the cursor: start again, which files nothing twice.
       return steps.write(async (tx) => {
         if (await linksFor(tx).advance(link, { cursor: null })) await ports.publishSync(tx, workspaceId, jobId, now());
