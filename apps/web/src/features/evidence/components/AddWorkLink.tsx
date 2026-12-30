@@ -64,18 +64,23 @@ export function AddWorkLink({
           options={LINK_ORIGINS.map((origin) => ({ value: origin, label: t(`origins.${origin}`) }))}
         />
         <p className="text-meta text-text-2">{t('note')}</p>
-        <DialogFooter>
+        <DialogFooter
+          cancel={
+            <Button type="button" onClick={() => view.onOpenChange(false)} disabled={view.pending}>
+              {t('cancel')}
+            </Button>
+          }
+          main={
+            <Button type="submit" variant="primary" disabled={view.pending}>
+              {view.pending ? t('adding') : t('confirm')}
+            </Button>
+          }
+        >
           {view.error && (
             <p id={`${id}-error`} role="alert" className="w-full text-meta font-bold text-err-text">
               {t(`errors.${view.error}`, { name })}
             </p>
           )}
-          <Button type="button" onClick={() => view.onOpenChange(false)} disabled={view.pending}>
-            {t('cancel')}
-          </Button>
-          <Button type="submit" variant="primary" disabled={view.pending}>
-            {view.pending ? t('adding') : t('confirm')}
-          </Button>
         </DialogFooter>
       </form>
     </Dialog>

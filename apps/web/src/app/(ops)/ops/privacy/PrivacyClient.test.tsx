@@ -76,7 +76,7 @@ describe('Feature: Approve a candidate’s deletion request (AIV-P5-086)', () =>
     // By keyboard alone: focus is back on the row's button, and opens on Cancel, never on the confirmation.
     await userEvent.keyboard('{Enter}');
     expect(document.activeElement?.textContent).toBe('Cancel');
-    await userEvent.tab({ shift: true });
+    await userEvent.tab();
     await userEvent.keyboard('{Enter}');
     expect(actions.approveDeletion.mock.calls).toEqual([[row.requestId]]);
     expect(screen.queryByRole('dialog')).toBeNull();

@@ -1,5 +1,5 @@
 import { useTranslations } from '@credalent/i18n/react';
-import { Button, buttonClassName, Card, CardRadioGroup, Input, SuccessBanner } from '@credalent/ui';
+import { ButtonRow, Button, buttonClassName, Card, CardRadioGroup, Input, SuccessBanner } from '@credalent/ui';
 import { Check, X } from 'lucide-react';
 import type { Route } from 'next';
 import Link from 'next/link';
@@ -124,12 +124,14 @@ export function Sent({ view, outbound }: { view: AddPeopleView; outbound: boolea
           })}
         </ul>
       </Card>
-      <div className="flex flex-wrap gap-3">
-        <Link href={view.leads ? GROUPS : TEAM} className={buttonClassName('primary')}>
-          {t(view.leads ? 'add.backGroups' : 'add.back')}
-        </Link>
-        <Button onClick={view.onAddMore}>{t('add.more')}</Button>
-      </div>
+      <ButtonRow
+        secondary={<Button onClick={view.onAddMore}>{t('add.more')}</Button>}
+        main={
+          <Link href={view.leads ? GROUPS : TEAM} className={buttonClassName('primary')}>
+            {t(view.leads ? 'add.backGroups' : 'add.back')}
+          </Link>
+        }
+      />
     </div>
   );
 }

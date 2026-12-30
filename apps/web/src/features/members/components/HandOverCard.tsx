@@ -1,5 +1,5 @@
 import { useTranslations } from '@credalent/i18n/react';
-import { Button, Card, Select } from '@credalent/ui';
+import { ButtonRow, Button, Card, Select } from '@credalent/ui';
 import { useEffect, useRef } from 'react';
 import type { HandOverCard as HandOverData, HandOverInput } from '../domain/members.ts';
 
@@ -73,12 +73,23 @@ export function HandOverCard({
             ))}
           </Select>
           <span className="min-w-45 flex-1 text-meta text-text-2">{t('consequence')}</span>
-          <Button variant="ghost" onClick={() => onChoosing(false)}>
-            {t('cancel')}
-          </Button>
-          <Button variant="primary" disabled={pending} onClick={() => onSend({ intent: 'ask', userId: chosen.value })}>
-            {t('ask', { name: chosen.label })}
-          </Button>
+          <ButtonRow
+            className="ms-auto"
+            cancel={
+              <Button variant="ghost" onClick={() => onChoosing(false)}>
+                {t('cancel')}
+              </Button>
+            }
+            main={
+              <Button
+                variant="primary"
+                disabled={pending}
+                onClick={() => onSend({ intent: 'ask', userId: chosen.value })}
+              >
+                {t('ask', { name: chosen.label })}
+              </Button>
+            }
+          />
         </div>
       )}
       {step === 'asked' && (
@@ -92,23 +103,37 @@ export function HandOverCard({
       {step === 'accept' && (
         <div className="flex flex-wrap items-center gap-3 border-t border-border pt-4">
           <p className="min-w-45 flex-1 text-text">{t('askedYou', name)}</p>
-          <Button variant="ghost" disabled={pending} onClick={() => onSend({ intent: 'end' })}>
-            {t('decline')}
-          </Button>
-          <Button variant="primary" disabled={pending} onClick={() => onSend({ intent: 'accept' })}>
-            {t('accept')}
-          </Button>
+          <ButtonRow
+            className="ms-auto"
+            cancel={
+              <Button variant="ghost" disabled={pending} onClick={() => onSend({ intent: 'end' })}>
+                {t('decline')}
+              </Button>
+            }
+            main={
+              <Button variant="primary" disabled={pending} onClick={() => onSend({ intent: 'accept' })}>
+                {t('accept')}
+              </Button>
+            }
+          />
         </div>
       )}
       {step === 'undo' && card.undoEnds && (
         <div className="flex flex-wrap items-center gap-3 border-t border-border pt-4">
           <p className="min-w-45 flex-1 text-text">{t('undoUntil', { ...name, date: new Date(card.undoEnds) })}</p>
-          <Button variant="ghost" disabled={pending} onClick={() => onSend({ intent: 'end' })}>
-            {t('giveUp')}
-          </Button>
-          <Button disabled={pending} onClick={() => onSend({ intent: 'undo' })}>
-            {t('undo')}
-          </Button>
+          <ButtonRow
+            className="ms-auto"
+            secondary={
+              <Button variant="ghost" disabled={pending} onClick={() => onSend({ intent: 'end' })}>
+                {t('giveUp')}
+              </Button>
+            }
+            main={
+              <Button disabled={pending} onClick={() => onSend({ intent: 'undo' })}>
+                {t('undo')}
+              </Button>
+            }
+          />
         </div>
       )}
       {step === 'wait' && card.undoEnds && (

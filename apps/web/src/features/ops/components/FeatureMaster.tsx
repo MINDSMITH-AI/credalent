@@ -227,7 +227,7 @@ export function FeatureMaster({
           />
         </section>
       </div>
-      {add && <FormFooter>{add}</FormFooter>}
+      {add && <FormFooter main={add} />}
     </>
   );
 }

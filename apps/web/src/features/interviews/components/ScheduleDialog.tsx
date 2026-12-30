@@ -251,7 +251,18 @@ export function ScheduleDialog({
               {t(`schedule.${moving ? 'moveNoContactYet' : 'noContactYet'}`, { count: view.interviewerCount })}
             </p>
           )}
-          <DialogFooter>
+          <DialogFooter
+            cancel={
+              <Button type="button" onClick={view.onClose} disabled={view.pending}>
+                {t('schedule.cancel')}
+              </Button>
+            }
+            main={
+              <Button type="submit" variant="primary" disabled={view.pending}>
+                {t(`schedule.${view.pending ? (moving ? 'moving' : 'saving') : moving ? 'move' : 'save'}`)}
+              </Button>
+            }
+          >
             {view.error && (
               <p id={errorId} role="alert" className="w-full text-meta font-bold text-err-text">
                 {view.error === 'notOnJob' && view.notOnJob
@@ -282,12 +293,6 @@ export function ScheduleDialog({
                 </Button>
               </div>
             )}
-            <Button type="button" onClick={view.onClose} disabled={view.pending}>
-              {t('schedule.cancel')}
-            </Button>
-            <Button type="submit" variant="primary" disabled={view.pending}>
-              {t(`schedule.${view.pending ? (moving ? 'moving' : 'saving') : moving ? 'move' : 'save'}`)}
-            </Button>
           </DialogFooter>
         </form>
       )}

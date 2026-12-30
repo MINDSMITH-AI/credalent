@@ -63,16 +63,19 @@ export function PolicySection({
             </fieldset>
           ))}
         </div>
-        <DialogFooter>
+        <DialogFooter
+          cancel={<Button onClick={controller.onClose}>{t('cancel')}</Button>}
+          main={
+            <Button variant="primary" disabled={controller.pending} onClick={() => void controller.onSave()}>
+              {controller.pending ? t('saving') : tForm('save')}
+            </Button>
+          }
+        >
           {controller.error && (
             <p role="alert" className="w-full text-body font-bold text-err-text">
               {t(`errors.${controller.error}` as 'errors.failed')}
             </p>
           )}
-          <Button onClick={controller.onClose}>{t('cancel')}</Button>
-          <Button variant="primary" disabled={controller.pending} onClick={() => void controller.onSave()}>
-            {controller.pending ? t('saving') : tForm('save')}
-          </Button>
         </DialogFooter>
       </Dialog>
     </Card>

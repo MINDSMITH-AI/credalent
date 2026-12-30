@@ -4,7 +4,7 @@
 // "Owners are told the decision and the reason, and can appeal." It is one card under the job's header, which holds the
 // breadcrumb and the h1, on the Forms rule (label above, one primary button).
 import { useTranslations } from '@credalent/i18n/react';
-import { Button, buttonClassName, Card, Field, Note, Textarea } from '@credalent/ui';
+import { ButtonRow, Button, buttonClassName, Card, Field, Note, Textarea } from '@credalent/ui';
 import { Send } from 'lucide-react';
 import Link from 'next/link';
 import { useEffect, useRef } from 'react';
@@ -70,13 +70,15 @@ export function ListingAppeal({ page, view }: { page: AppealPage; view: AppealFo
               {t(view.problem)}
             </p>
           )}
-          <div className="flex flex-wrap gap-2">
-            <Button type="submit" variant="primary" disabled={view.pending}>
-              <Send aria-hidden="true" className="size-4" />
-              {t(view.pending ? 'sending' : 'send')}
-            </Button>
-            {back}
-          </div>
+          <ButtonRow
+            cancel={back}
+            main={
+              <Button type="submit" variant="primary" disabled={view.pending}>
+                <Send aria-hidden="true" className="size-4" />
+                {t(view.pending ? 'sending' : 'send')}
+              </Button>
+            }
+          />
         </form>
       )}
     </Card>

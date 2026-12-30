@@ -3,6 +3,7 @@
 import { useTranslations, zoneLabel, useTimeZone } from '@credalent/i18n/react';
 import { notAssessed, RECOMMENDATIONS, type Recommendation, type ScorecardDraft } from '@credalent/interviews';
 import {
+  ButtonRow,
   Button,
   buttonClassName,
   Card,
@@ -219,28 +220,36 @@ export function ReviewStage({
                   <p className="text-body font-normal text-text">
                     {t('scorecard.early.ask', { at: new Date(view.early), zone: zoneLabel(timeZone) })}
                   </p>
-                  <div className="flex flex-wrap gap-2">
-                    <Button variant="secondary" onClick={view.onNotYet}>
-                      {t('scorecard.early.notYet')}
-                    </Button>
-                    <Button variant="ghost" onClick={view.onSubmitNow}>
-                      {t('scorecard.early.submitNow')}
-                    </Button>
-                  </div>
+                  <ButtonRow
+                    cancel={
+                      <Button variant="secondary" onClick={view.onNotYet}>
+                        {t('scorecard.early.notYet')}
+                      </Button>
+                    }
+                    main={
+                      <Button variant="ghost" onClick={view.onSubmitNow}>
+                        {t('scorecard.early.submitNow')}
+                      </Button>
+                    }
+                  />
                 </div>
               )}
               {view.unrated && (
                 // Nothing is submitted until "Submit anyway": an unrated competency stays a gap (AIV-P1-172).
                 <div role="alert" className="flex flex-col gap-3 rounded-control border border-border-strong p-3">
                   <p className="text-body font-normal text-text">{t('scorecard.unrated.ask', view.unrated)}</p>
-                  <div className="flex flex-wrap gap-2">
-                    <Button variant="secondary" onClick={view.onRateThem}>
-                      {t('scorecard.unrated.rateThem')}
-                    </Button>
-                    <Button variant="ghost" onClick={view.onSubmitAnyway}>
-                      {t('scorecard.unrated.submitAnyway')}
-                    </Button>
-                  </div>
+                  <ButtonRow
+                    cancel={
+                      <Button variant="secondary" onClick={view.onRateThem}>
+                        {t('scorecard.unrated.rateThem')}
+                      </Button>
+                    }
+                    main={
+                      <Button variant="ghost" onClick={view.onSubmitAnyway}>
+                        {t('scorecard.unrated.submitAnyway')}
+                      </Button>
+                    }
+                  />
                 </div>
               )}
               {/* The preview of what this adds, in the shared dialog; only its Confirm sends anything (AGENTS.md 1.5, AIV-P1-387). */}

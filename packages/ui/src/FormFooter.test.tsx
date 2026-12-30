@@ -6,10 +6,12 @@ import { FormFooter } from './FormFooter.tsx';
 
 const bar = (props: Partial<Parameters<typeof FormFooter>[0]> = {}) =>
   render(
-    <FormFooter destructive={<Button>Archive</Button>} {...props}>
-      <Button variant="ghost">Cancel</Button>
-      <Button variant="primary">Save</Button>
-    </FormFooter>,
+    <FormFooter
+      destructive={<Button>Archive</Button>}
+      main={<Button variant="primary">Save</Button>}
+      cancel={<Button variant="ghost">Cancel</Button>}
+      {...props}
+    />,
   );
 
 describe('FormFooter', () => {

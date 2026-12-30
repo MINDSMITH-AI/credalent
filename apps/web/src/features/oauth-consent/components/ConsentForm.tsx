@@ -1,4 +1,4 @@
-import { Button, RadioGroup } from '@credalent/ui';
+import { ButtonRow, Button, RadioGroup } from '@credalent/ui';
 
 // The consent step of Credalent's authorization server (AIV-P1-224). No artboard: it sits in the SignIn artboard's
 // shell (AuthPage) with that page's type, 48 px buttons and one primary action. Deviation: no artboard exists for the
@@ -54,6 +54,7 @@ function List({ id, title, items }: { id: string; title: string; items: readonly
 }
 
 const SWITCH_FORM = 'consent-switch-account';
+const DENY_FORM = 'consent-deny';
 
 function Fields({ fields }: { fields: Readonly<Record<string, string>> }) {
   return Object.entries(fields).map(([name, value]) => <input key={name} type="hidden" name={name} value={value} />);
@@ -108,14 +109,22 @@ export function ConsentForm({
         <List id="consent-can" title={l.canTitle} items={l.can} />
         <List id="consent-cannot" title={l.cannotTitle} items={l.cannot} />
         <p className="text-meta leading-5 text-text-2">{l.region}</p>
-        <div className="flex flex-wrap gap-3">
-          <Button type="submit" name="decision" value="allow" variant="primary" size="large">
-            {l.allow}
-          </Button>
-          <Button type="submit" name="decision" value="deny" size="large">
-            {l.cancel}
-          </Button>
-        </div>
+        {/* Cancel is drawn first but posts its own form, so Enter in this one still sends Allow (AIV-P2-243). */}
+        <ButtonRow
+          cancel={
+            <Button type="submit" form={DENY_FORM} name="decision" value="deny" size="large">
+              {l.cancel}
+            </Button>
+          }
+          main={
+            <Button type="submit" name="decision" value="allow" variant="primary" size="large">
+              {l.allow}
+            </Button>
+          }
+        />
+      </form>
+      <form id={DENY_FORM} action={action} hidden>
+        <Fields fields={fields} />
       </form>
       {/* Its own form, as forms do not nest: the "Use another account" button above submits it through `form`. */}
       <form id={SWITCH_FORM} action={switchAccount} hidden>

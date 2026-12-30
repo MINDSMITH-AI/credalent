@@ -2,6 +2,7 @@
 
 import { useTimeZone, useTranslations, zoneLabel } from '@credalent/i18n/react';
 import {
+  ButtonRow,
   CardHead,
   Accordion,
   Agent,
@@ -356,14 +357,16 @@ function Form({ page, view, back }: { page: MessagePage; view: MessageView; back
                 />
               ) : (
                 !view.sent && (
-                  <div className="flex flex-wrap gap-2">
-                    {page.outbound && (
-                      <Button variant="primary" disabled={!view.canReview} onClick={() => view.onOpenChange(true)}>
-                        {t('review')}
-                      </Button>
-                    )}
-                    {back}
-                  </div>
+                  <ButtonRow
+                    cancel={back}
+                    main={
+                      page.outbound && (
+                        <Button variant="primary" disabled={!view.canReview} onClick={() => view.onOpenChange(true)}>
+                          {t('review')}
+                        </Button>
+                      )
+                    }
+                  />
                 )
               )}
               {!view.open && view.error && (

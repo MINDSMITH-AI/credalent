@@ -145,14 +145,18 @@ export function AddModelChange({ view, released }: { view: ModelChangeView; rele
               <FieldError id="model-log-failed">{t('failed')}</FieldError>
             </div>
           )}
-          <DialogFooter>
-            <Button variant="ghost" onClick={() => view.onOpenChange(false)}>
-              {t('add.cancel')}
-            </Button>
-            <Button type="submit" variant="primary" aria-busy={view.previewing || undefined}>
-              {t('add.preview')}
-            </Button>
-          </DialogFooter>
+          <DialogFooter
+            cancel={
+              <Button variant="ghost" onClick={() => view.onOpenChange(false)}>
+                {t('add.cancel')}
+              </Button>
+            }
+            main={
+              <Button type="submit" variant="primary" aria-busy={view.previewing || undefined}>
+                {t('add.preview')}
+              </Button>
+            }
+          />
         </form>
       )}
     </Dialog>

@@ -216,15 +216,17 @@ export function InterviewsClient({
       </div>
       {/* "Schedule" in the page's bottom bar (AIV-P1-765): the all-jobs page only. */}
       {withCalendar && canSchedule && (
-        <FormFooter>
-          <Button
-            variant="primary"
-            onClick={() => schedule.onPick(all.ongoing.filter((row) => row.status === 'to_schedule'))}
-          >
-            <PlusIcon />
-            {t('interviews.calendar.schedule')}
-          </Button>
-        </FormFooter>
+        <FormFooter
+          main={
+            <Button
+              variant="primary"
+              onClick={() => schedule.onPick(all.ongoing.filter((row) => row.status === 'to_schedule'))}
+            >
+              <PlusIcon />
+              {t('interviews.calendar.schedule')}
+            </Button>
+          }
+        />
       )}
       <TimeOfferDialog view={offer} />
     </TimeOfferActions>

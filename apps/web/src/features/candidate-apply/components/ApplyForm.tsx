@@ -1,5 +1,16 @@
 import { useTranslations } from '@credalent/i18n/react';
-import { Button, buttonClassName, Checkbox, FilePicker, Input, Label, Card, PageHeader, Note } from '@credalent/ui';
+import {
+  ButtonRow,
+  Button,
+  buttonClassName,
+  Checkbox,
+  FilePicker,
+  Input,
+  Label,
+  Card,
+  PageHeader,
+  Note,
+} from '@credalent/ui';
 import type { Route } from 'next';
 import Link from 'next/link';
 import { useId, type ReactNode } from 'react';
@@ -275,20 +286,24 @@ export function ApplyForm({ title, slug, competencies, email, model }: Props) {
           />
           {!values.consent && <Message id={`${id}-consent-hint`}>{t('errors.consentRequired')}</Message>}
         </div>
-        <div className="flex flex-wrap gap-2">
-          <Button
-            type="submit"
-            variant="primary"
-            size="large"
-            disabled={!values.consent || sending || upload.phase === 'uploading' || upload.phase === 'checking'}
-            aria-describedby={values.consent ? undefined : `${id}-consent-hint`}
-          >
-            {sending ? t('sending') : t('send')}
-          </Button>
-          <Link href={`/jobs/${slug}`} className={buttonClassName('ghost', 'large')}>
-            {t('cancel')}
-          </Link>
-        </div>
+        <ButtonRow
+          cancel={
+            <Link href={`/jobs/${slug}`} className={buttonClassName('ghost', 'large')}>
+              {t('cancel')}
+            </Link>
+          }
+          main={
+            <Button
+              type="submit"
+              variant="primary"
+              size="large"
+              disabled={!values.consent || sending || upload.phase === 'uploading' || upload.phase === 'checking'}
+              aria-describedby={values.consent ? undefined : `${id}-consent-hint`}
+            >
+              {sending ? t('sending') : t('send')}
+            </Button>
+          }
+        />
       </form>
     </div>
   );

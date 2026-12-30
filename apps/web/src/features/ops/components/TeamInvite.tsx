@@ -2,6 +2,7 @@
 
 import { useTranslations } from '@credalent/i18n/react';
 import {
+  ButtonRow,
   Button,
   buttonClassName,
   Card,
@@ -67,12 +68,14 @@ export function TeamInvite({ view, emails }: { view: TeamInviteView; emails: boo
             </span>
           )}
         </SuccessBanner>
-        <div className="flex flex-wrap gap-3">
-          <Link href="/ops/team" className={buttonClassName('primary')}>
-            {t('invite.back')}
-          </Link>
-          <Button onClick={view.onAddMore}>{t('invite.more')}</Button>
-        </div>
+        <ButtonRow
+          secondary={<Button onClick={view.onAddMore}>{t('invite.more')}</Button>}
+          main={
+            <Link href="/ops/team" className={buttonClassName('primary')}>
+              {t('invite.back')}
+            </Link>
+          }
+        />
       </div>
     );
   return (
@@ -154,14 +157,18 @@ export function TeamInvite({ view, emails }: { view: TeamInviteView; emails: boo
         )}
         <Card contentClassName="flex flex-col gap-4">
           <p className="text-body text-text">{t('invite.summary', { count, role })}</p>
-          <div className="flex flex-wrap gap-3">
-            <Link href="/ops/team" className={buttonClassName('ghost')}>
-              {t('cancel')}
-            </Link>
-            <Button variant="primary" className="flex-1" disabled={count === 0} onClick={view.onPreview}>
-              {view.asks ? t('invite.ask') : t('invite.send', { count })}
-            </Button>
-          </div>
+          <ButtonRow
+            cancel={
+              <Link href="/ops/team" className={buttonClassName('ghost')}>
+                {t('cancel')}
+              </Link>
+            }
+            main={
+              <Button variant="primary" className="flex-1" disabled={count === 0} onClick={view.onPreview}>
+                {view.asks ? t('invite.ask') : t('invite.send', { count })}
+              </Button>
+            }
+          />
         </Card>
       </div>
       <PreviewConfirmCard

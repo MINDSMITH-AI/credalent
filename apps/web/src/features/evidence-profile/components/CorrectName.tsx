@@ -52,18 +52,23 @@ export function CorrectName({ view }: { view: NameView }) {
             onChange={(event) => view.onReasonChange(event.target.value)}
           />
         </div>
-        <DialogFooter>
+        <DialogFooter
+          cancel={
+            <Button type="button" onClick={() => view.onOpenChange(false)} disabled={view.pending}>
+              {t('cancel')}
+            </Button>
+          }
+          main={
+            <Button type="submit" variant="primary" disabled={view.pending || !view.valid}>
+              {view.pending ? t('saving') : tForm('save')}
+            </Button>
+          }
+        >
           {view.failed && (
             <p role="alert" className="w-full text-meta font-bold text-err-text">
               {t('failed')}
             </p>
           )}
-          <Button type="button" onClick={() => view.onOpenChange(false)} disabled={view.pending}>
-            {t('cancel')}
-          </Button>
-          <Button type="submit" variant="primary" disabled={view.pending || !view.valid}>
-            {view.pending ? t('saving') : tForm('save')}
-          </Button>
         </DialogFooter>
       </form>
     </Dialog>

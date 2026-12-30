@@ -72,11 +72,13 @@ export function RoleRequestDialog({ labels, open, onOpenChange, result, pending,
           <output ref={(el) => el?.focus()} tabIndex={-1} className="block pb-4 text-body text-text">
             {labels.sent}
           </output>
-          <DialogFooter>
-            <DialogClose asChild>
-              <Button variant="primary">{labels.close}</Button>
-            </DialogClose>
-          </DialogFooter>
+          <DialogFooter
+            main={
+              <DialogClose asChild>
+                <Button variant="primary">{labels.close}</Button>
+              </DialogClose>
+            }
+          />
         </>
       ) : (
         <form noValidate onSubmit={onSubmit} className="flex flex-col gap-4">
@@ -115,15 +117,18 @@ export function RoleRequestDialog({ labels, open, onOpenChange, result, pending,
             <label htmlFor="role-request-website">{labels.honeypot}</label>
             <input id="role-request-website" name="website" type="text" tabIndex={-1} autoComplete="off" />
           </div>
-          <DialogFooter>
+          <DialogFooter
+            main={
+              <Button type="submit" variant="primary" disabled={pending}>
+                {labels.send}
+              </Button>
+            }
+          >
             {refused && (
               <p role="alert" className="w-full text-meta text-err-text">
                 {refused}
               </p>
             )}
-            <Button type="submit" variant="primary" disabled={pending}>
-              {labels.send}
-            </Button>
           </DialogFooter>
         </form>
       )}

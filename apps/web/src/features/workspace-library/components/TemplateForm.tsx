@@ -187,14 +187,17 @@ export function TemplateForm({
       <FormFooter
         error={refusal ? tf(`errors.${refusal}`) : undefined}
         unsaved={form.dirty ? tf('unsaved') : undefined}
-      >
-        <Button variant="ghost" onClick={form.onCancel}>
-          {tf('cancel')}
-        </Button>
-        <Button type="submit" variant="primary" disabled={pending}>
-          {pending ? tf('saving') : tForm('save')}
-        </Button>
-      </FormFooter>
+        cancel={
+          <Button variant="ghost" onClick={form.onCancel}>
+            {tf('cancel')}
+          </Button>
+        }
+        main={
+          <Button type="submit" variant="primary" disabled={pending}>
+            {pending ? tf('saving') : tForm('save')}
+          </Button>
+        }
+      />
       <LeaveDialog open={form.guard.asking} onKeepEditing={form.guard.onKeepEditing} onDiscard={form.guard.onDiscard} />
     </form>
   );

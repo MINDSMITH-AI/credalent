@@ -161,14 +161,19 @@ export function ProblemDialog({ view }: { view: ProblemFormView }) {
               />
             )}
           </Field>
-          <DialogFooter>
+          <DialogFooter
+            cancel={
+              <DialogClose asChild>
+                <Button variant="secondary">{tc('cancel')}</Button>
+              </DialogClose>
+            }
+            main={
+              <Button variant="primary" type="submit" disabled={view.pending}>
+                {t('open')}
+              </Button>
+            }
+          >
             <SupportError error={view.error} />
-            <DialogClose asChild>
-              <Button variant="secondary">{tc('cancel')}</Button>
-            </DialogClose>
-            <Button variant="primary" type="submit" disabled={view.pending}>
-              {t('open')}
-            </Button>
           </DialogFooter>
         </form>
       )}

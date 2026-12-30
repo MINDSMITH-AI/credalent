@@ -18,18 +18,23 @@ export function WithdrawApplication({ id, title, model }: { id: string; title: s
       // The visible words lead the name, so voice users can say what they see (WCAG 2.5.3).
       trigger={<Button aria-label={t('withdrawFor', { title })}>{t('withdraw')}</Button>}
     >
-      <DialogFooter>
+      <DialogFooter
+        cancel={
+          <Button type="button" {...onePress(() => model.onOpenChange(id, false))} disabled={model.pending}>
+            {t('cancel')}
+          </Button>
+        }
+        main={
+          <Button type="button" variant="primary" {...onePress(model.onConfirm)} aria-busy={model.pending || undefined}>
+            {model.pending ? t('withdrawing') : t('withdrawConfirm')}
+          </Button>
+        }
+      >
         {model.failed && (
           <p role="alert" className="w-full text-meta font-bold text-err-text">
             {t('withdrawFailed')}
           </p>
         )}
-        <Button type="button" {...onePress(() => model.onOpenChange(id, false))} disabled={model.pending}>
-          {t('cancel')}
-        </Button>
-        <Button type="button" variant="primary" {...onePress(model.onConfirm)} aria-busy={model.pending || undefined}>
-          {model.pending ? t('withdrawing') : t('withdrawConfirm')}
-        </Button>
       </DialogFooter>
     </Dialog>
   );

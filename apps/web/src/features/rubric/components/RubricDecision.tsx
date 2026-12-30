@@ -2,7 +2,7 @@
 
 import { useTranslations } from '@credalent/i18n/react';
 import { APPROVAL_REASON_MAX, RETURN_NOTE_MAX } from '@credalent/jobs';
-import { Button, Card, Label, Note, PreviewConfirmCard, SuccessBanner, Textarea } from '@credalent/ui';
+import { ButtonRow, Button, Card, Label, Note, PreviewConfirmCard, SuccessBanner, Textarea } from '@credalent/ui';
 import { useId } from 'react';
 import type { ReviewView, RubricDecisionView } from '../domain/rubric.ts';
 
@@ -74,18 +74,22 @@ export function RubricDecision({ review, decision, outdatedLink, canReturn, with
                   maxLength={RETURN_NOTE_MAX}
                   onChange={(e) => decision.onNote(e.target.value)}
                 />
-                <div className="flex flex-wrap gap-2">
-                  <Button
-                    variant="primary"
-                    disabled={decision.pending || !decision.note.trim()}
-                    onClick={decision.onReturn}
-                  >
-                    {t('confirmReturn', { version: review.version })}
-                  </Button>
-                  <Button variant="ghost" disabled={decision.pending} onClick={decision.onCancelReturn}>
-                    {t('cancel')}
-                  </Button>
-                </div>
+                <ButtonRow
+                  cancel={
+                    <Button variant="ghost" disabled={decision.pending} onClick={decision.onCancelReturn}>
+                      {t('cancel')}
+                    </Button>
+                  }
+                  main={
+                    <Button
+                      variant="primary"
+                      disabled={decision.pending || !decision.note.trim()}
+                      onClick={decision.onReturn}
+                    >
+                      {t('confirmReturn', { version: review.version })}
+                    </Button>
+                  }
+                />
               </div>
             )}
           </>
