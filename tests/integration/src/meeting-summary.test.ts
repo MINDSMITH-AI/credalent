@@ -443,6 +443,21 @@ describe('Scenario: Analysing a summary proposes ratings and changes nothing', (
     expect(line).not.toMatch(/strong experience|team lead|Daniel|Novak|What the summary says/);
   });
 
+  it("stores the candidate's clear no with the question and no rating, and changes no score (AIV-P1-784)", async () => {
+    const d = await daniel();
+    const before = await written(d.candidateId);
+    const no = 'No, I have never owned one.';
+    await analysed(d.interviewId, `${CLEAR}\nLina Panel: Did you own the cost dashboards?\nDaniel Novak: ${no}`);
+    expect((await read(d.interviewId, LINA)).proposals.find((p) => p.competencyId === COST)).toMatchObject({
+      finding: 'not_mentioned',
+      note: 'said_no',
+      excerpt: no,
+      reason: 'Did you own the cost dashboards?',
+      proposedStrength: null,
+    });
+    expect(await written(d.candidateId)).toEqual(before);
+  });
+
   it("names a proposal's candidate, job and prompt version for feedback on it (AIV-P1-126), and nothing for another competency", async () => {
     const d = await daniel();
     const summaryId = await submit(d.interviewId);
@@ -862,7 +877,7 @@ describe('Scenario: No consent, no transcript', () => {
     for (const agreed of answers) await consent(d.interviewId, agreed, NOW);
     await expect(store(d.interviewId)).rejects.toMatchObject({
       code: 'no_transcription_consent',
-      message: 'The candidate did not agree to transcription. Notes only.',
+      message: 'The candidate has not agreed to transcription. Notes only.',
     });
     expect(await storedLines(d.interviewId)).toBe(0);
   });

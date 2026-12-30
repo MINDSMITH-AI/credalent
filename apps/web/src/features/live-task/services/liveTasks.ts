@@ -25,6 +25,7 @@ const KNOWN: readonly string[] = [
   'task_not_started',
   'task_open',
   'no_task_consent',
+  'task_consent_unanswered',
   'page_not_open',
   'warm_up_only',
   'task_not_found',

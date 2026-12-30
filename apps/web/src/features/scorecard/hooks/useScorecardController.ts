@@ -10,6 +10,7 @@ import {
 import type { Route } from 'next';
 import { useRouter } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
+import { guardLeaving } from '@/features/forms';
 import { JOB_GONE } from '@/features/interviews/domain/origin.ts';
 import { othersOf, unratedCount, type ScorecardData, type SubmitOutcome } from '../domain/scorecard.ts';
 import { saveScorecardDraft } from '../services/saveDraft.ts';
@@ -33,6 +34,8 @@ export function useScorecardController(data: ScorecardData, back = '/app/intervi
   // SAFETY: kept with the draft it came with: a refresh reads the interview again, while the form keeps these words.
   const [interviewerUserId] = useState(data.interviewerUserId);
   const [saving, setSaving] = useState<'idle' | 'saving' | 'saved' | 'failed' | 'newInterviewer'>('idle');
+  // Typed and not stored yet: closing the tab asks first, and a link saves before it leaves (AIV-P1-784).
+  const [dirty, setDirty] = useState(false);
   // "Submit scorecard" was chosen: from then on the form says what still blocks it.
   const [checked, setChecked] = useState(false);
   const [outcome, setOutcome] = useState<SubmitOutcome | 'submitting' | null>(null);
@@ -56,14 +59,17 @@ export function useScorecardController(data: ScorecardData, back = '/app/intervi
     // shortcut: a scorecard opened on a closed job looks editable until its first save is refused (the job's page then
     // says the changes were not saved, AIV-P1-766); open it read-only if interviewers report it.
     // A throw would reach the error boundary and take the typed notes with it.
+    const sent = latest.current;
     const saved = await saveScorecardDraft({
       interviewId: data.interviewId,
-      draft: latest.current,
+      draft: sent,
       interviewerUserId,
     }).catch(() => false);
     setSaving(
       saved === true ? 'saved' : saved === false ? 'failed' : saved === 'newInterviewer' ? 'newInterviewer' : 'idle',
     );
+    // Stored, or refused for good (the form says why): either way there is nothing left to wait for.
+    if (saved !== false && latest.current === sent) setDirty(false);
     // Submitted from another tab, or by a request that answered after it had committed, or cancelled: the form says
     // which, and the page reads the closed interview.
     if (saved === 'submitted' || saved === 'closed') {
@@ -76,7 +82,21 @@ export function useScorecardController(data: ScorecardData, back = '/app/intervi
     return saved;
   };
 
-  // Leaving by another link within the autosave delay still saves what was typed.
+  // Closing or reloading the tab gets the browser's own prompt; a link saves first and stays, saying so, when that fails.
+  // Pressed again with nothing changed since, it leaves: the person has been told.
+  const told = useRef<ScorecardDraft | null>(null);
+  // No dependency list: the guard calls this render's functions, and listening again costs nothing.
+  useEffect(() =>
+    dirty
+      ? guardLeaving((href) => {
+          if (told.current === latest.current) return router.push(href as Route);
+          told.current = latest.current;
+          void saveAndGo(href);
+        })
+      : undefined,
+  );
+
+  // Leaving with Back within the autosave delay still saves what was typed.
   useEffect(
     () => () => {
       if (timer.current === undefined) return;
@@ -93,6 +113,7 @@ export function useScorecardController(data: ScorecardData, back = '/app/intervi
   const change = (next: ScorecardDraft) => {
     latest.current = next;
     setDraft(next);
+    setDirty(true);
     setFocusNote(null);
     setConfirming(null);
     clearTimeout(timer.current);

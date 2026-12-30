@@ -98,8 +98,11 @@ export function renderTranscript(lines: readonly TranscriptLine[]): { text: stri
 
 type Span = { start: number; end: number };
 
-/** Why a transcript finding fills nothing: "Answer led by the interviewer · not counted", "Unclear in the transcript". */
-export const PROPOSAL_NOTES = ['led_by_interviewer', 'unclear'] as const;
+/**
+ * Why a competency has no finding: "Answer led by the interviewer · not counted", "Unclear in the transcript", or
+ * `said_no`, the candidate's own clear no (`clearNos`), quoted for the interviewer to rate (AIV-P1-784).
+ */
+export const PROPOSAL_NOTES = ['led_by_interviewer', 'unclear', 'said_no'] as const;
 export type ProposalNote = (typeof PROPOSAL_NOTES)[number];
 
 const isQuestion = (line: TranscriptLine | undefined) => line?.role !== 'candidate' && line?.text.includes('?');
@@ -116,7 +119,7 @@ export function transcriptVerdict(
   lines: readonly TranscriptLine[],
   words: readonly Span[],
   excerpt: Span & { quote: string },
-): { verdict: 'kept'; atMs: number } | { verdict: ProposalNote | 'dropped' } {
+): { verdict: 'kept'; atMs: number } | { verdict: 'led_by_interviewer' | 'unclear' | 'dropped' } {
   const i = words.findIndex((w) => w.start <= excerpt.start && excerpt.end <= w.end);
   const line = lines[i];
   if (!line) return { verdict: 'dropped' };
