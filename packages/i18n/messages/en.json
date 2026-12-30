@@ -4624,7 +4624,8 @@
         "notApplicable": "Not applicable",
         "showDetails": "Show details",
         "hideDetails": "Hide details",
-        "detailsOf": "{label} of {task}"
+        "detailsOf": "{label} of {task}",
+        "pagerLabel": "Pages of AI eval results"
       },
       "versions": {
         "title": "By prompt version",
@@ -4667,7 +4668,8 @@
         "same": "No change",
         "showDetails": "Show AI quality signals",
         "hideDetails": "Hide AI quality signals",
-        "detailsOf": "{label} of {workspace}"
+        "detailsOf": "{label} of {workspace}",
+        "pagerLabel": "Pages of workspaces"
       },
       "reasonCount": "{reason}: {count}",
       "noReasons": "None",

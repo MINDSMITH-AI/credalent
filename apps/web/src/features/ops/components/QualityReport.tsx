@@ -412,7 +412,8 @@ function Workspaces({ rows, ranking }: { rows: WorkspaceRow[]; ranking: RankingV
             pages={pages}
             onPage={setPage}
             summary={tp('summary', { from: page * PAGE + 1, to: page * PAGE + shown.length, total: rows.length })}
-            label={tp('label')}
+            // Its own name: the eval table below has a pager too (axe landmark-unique).
+            label={t('pagerLabel')}
             previousLabel={tp('previous')}
             nextLabel={tp('next')}
             status={tp('status', { page: page + 1, pages })}
