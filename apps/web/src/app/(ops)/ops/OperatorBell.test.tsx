@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { intlConfig } from '@credalent/i18n';
 import { IntlProvider } from '@credalent/i18n/react';
-import { act, cleanup, render, screen, waitFor, within } from '@testing-library/react';
+import { act, cleanup, render, renderHook, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import axe from 'axe-core';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -61,6 +61,7 @@ const panel = (fields: Partial<BellPanel> = {}): BellPanel => ({
   more: [],
   unread: [],
   waiting: 1,
+  approvals: 1,
   email: true,
   ...fields,
 });
@@ -91,6 +92,18 @@ describe('The number', () => {
     act(() => void window.dispatchEvent(new Event('focus')));
     expect((await bell('Notifications')).textContent).toBe('');
     expect(openBell).not.toHaveBeenCalled();
+  });
+
+  it('takes the approvals from the opened panel, and reads them again when the panel cannot be read', async () => {
+    const { result } = renderHook(() => useOperatorBell());
+    await waitFor(() => expect(result.current.count?.waiting).toBe(2));
+    openBell.mockResolvedValue(panel({ approvals: 4 }));
+    act(() => result.current.onOpenChange(true));
+    await waitFor(() => expect(result.current.count?.approvals).toBe(4));
+    openBell.mockRejectedValue(new Error('down'));
+    count.mockReturnValue(Response.json({ waiting: 1, approvals: 3, partial: false }));
+    act(() => result.current.onRetry());
+    await waitFor(() => expect(result.current.count?.approvals).toBe(3));
   });
 
   it('keeps the last number when a read fails, and never says nothing when a source could not be read', async () => {

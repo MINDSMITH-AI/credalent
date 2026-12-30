@@ -74,9 +74,10 @@ export function useOperatorBell(): OperatorBellView & Pick<ReturnType<typeof use
     if (found !== 'error' && request === latest.current) {
       take(found.waiting, false);
       partial.current = found.unread.length > 0;
-      // The panel does not say how many are approvals: the last number read stays.
-      setCount((last) => ({ waiting: found.waiting, approvals: last?.approvals ?? null, partial: partial.current }));
+      setCount({ waiting: found.waiting, approvals: found.approvals, partial: partial.current });
     }
+    // Opening dropped a number that was still being read.
+    if (found === 'error') void readCount();
   };
 
   return {

@@ -3203,7 +3203,15 @@ describe('The operator bell', () => {
     expect(JSON.stringify(bell)).not.toMatch(/Oasis|published|subscription|trial/);
     expect(approvals.waiting).not.toHaveBeenCalled();
     expect(bellRead.listings).not.toHaveBeenCalled();
-    expect(await operatorBellCount()).toEqual({ waiting: 2, approvals: 0, partial: false });
+    expect(await operatorBellCount()).toEqual({ waiting: 2, approvals: null, partial: false });
+  });
+
+  // SAFETY: mutation check: removed `needs.failed.includes('approval')` from toApprove -> this test failed (0, not null)
+  it('gives the menu no number of approvals, never a zero, when the workspaces cannot be read', async () => {
+    session.mockResolvedValue(PIA);
+    bellRead.workspaces.mockRejectedValue(new Error('down'));
+    expect(await operatorBellCount()).toMatchObject({ approvals: null, partial: true });
+    expect((await openOperatorBell()).approvals).toBeNull();
   });
 
   it('names a source it could not read, logs which and never why, and does not count this as a visit', async () => {

@@ -21,6 +21,8 @@ export type BellPanel = {
   /** What could not be read, in words. */
   unread: string[];
   waiting: number;
+  /** As the count's. */
+  approvals: number | null;
   email: boolean;
 };
 
