@@ -1,10 +1,11 @@
 // @vitest-environment jsdom
 import { intlConfig } from '@credalent/i18n';
 import { IntlProvider } from '@credalent/i18n/react';
-import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { BILLING_SECTIONS, OPS_NAV_GROUPS, OPS_SECTIONS, sectionsFor } from '@/features/ops/domain/ops.ts';
+import { bellChanged } from '@/features/ops/services/bellCount.ts';
 import { OpsShellClient } from './OpsShellClient.tsx';
 
 // AIV-P1-335, AIV-P1-359: the operator console is the shared shell with its own navigation. Synthetic operator.
@@ -30,7 +31,10 @@ beforeEach(() => {
     removeEventListener: () => {},
   }));
 });
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  vi.unstubAllGlobals();
+});
 
 let intl: Awaited<ReturnType<typeof intlConfig>>;
 beforeAll(async () => {
@@ -113,6 +117,26 @@ describe('The console shell', () => {
     expect(linkTo('Plans').className.split(' ')).toEqual(expect.arrayContaining(['h-11', 'pointer-fine:h-9']));
     expect(linkTo('Plans').getAttribute('href')).toBe('/ops/billing/plans');
     expect(linkTo('Master data').getAttribute('aria-current')).toBe('page');
+  });
+
+  // AIV-P2-250: the bell's own count, so an approval that comes or goes changes the menu without a reload.
+  it('says how many approvals wait, follows one that is decided, and shows no number for none or an unread count', async () => {
+    let approvals: number | null = 2;
+    vi.stubGlobal('fetch', async () => Response.json({ waiting: 3, approvals, partial: approvals === null }));
+    show('/ops/approvals');
+    expect(await within(nav()).findByRole('link', { name: 'Approvals 2' })).toBeTruthy();
+    approvals = 1;
+    act(bellChanged);
+    expect(await within(nav()).findByRole('link', { name: 'Approvals 1' })).toBeTruthy();
+    approvals = 0;
+    act(bellChanged);
+    expect(await within(nav()).findByRole('link', { name: 'Approvals' })).toBeTruthy();
+    approvals = 3;
+    act(bellChanged);
+    expect(await within(nav()).findByRole('link', { name: 'Approvals 3' })).toBeTruthy();
+    approvals = null;
+    act(bellChanged);
+    expect(await within(nav()).findByRole('link', { name: 'Approvals' })).toBeTruthy();
   });
 
   // AIV-P2-187: the open count beside Support; none, or one that could not be read, shows no number.

@@ -67,7 +67,12 @@ export const newsHref = ({ kind, workspaceId }: { kind: NewsKind; workspaceId: s
 };
 
 /** The bell's number, and whether a source could not be read. */
-export type BellCount = { waiting: number; partial: boolean };
+export type BellCount = {
+  waiting: number;
+  /** How many of them are workspaces to approve; null when they could not be read. */
+  approvals: number | null;
+  partial: boolean;
+};
 export type OperatorBellView = {
   open: boolean;
   count: BellCount | null;

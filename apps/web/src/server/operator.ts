@@ -2784,10 +2784,17 @@ const bell = () =>
     now: clock,
   });
 
-/** The bell's number for the signed-in operator, and whether something could not be read. Checks the policy itself too. */
-export async function operatorBellCount(): Promise<{ waiting: number; partial: boolean }> {
+/**
+ * The bell's number for the signed-in operator, how many of it are workspaces to approve (the menu's number, AIV-P2-250;
+ * null when they could not be read), and whether something could not be read. Checks the policy itself too.
+ */
+export async function operatorBellCount(): Promise<{ waiting: number; approvals: number | null; partial: boolean }> {
   const { items, failed: unread } = await bell().needsYou(await platformOperator('console.open'));
-  return { waiting: items.length, partial: unread.length > 0 };
+  return {
+    waiting: items.length,
+    approvals: unread.includes('approval') ? null : items.filter((item) => item.kind === 'approval').length,
+    partial: unread.length > 0,
+  };
 }
 
 /** An item with the names it may show: the company's, or a support request's number and how a candidate's id ends. */

@@ -20,7 +20,8 @@ vi.mock('@/features/ops/services/bell.ts', () => ({
   setBellEmail: (on: boolean) => setBellEmail(on),
 }));
 const count = vi.fn<() => Response>();
-const answer = (waiting: number, partial = false) => count.mockReturnValue(Response.json({ waiting, partial }));
+const answer = (waiting: number, partial = false) =>
+  count.mockReturnValue(Response.json({ waiting, approvals: null, partial }));
 
 let intl: Awaited<ReturnType<typeof intlConfig>>;
 beforeAll(async () => {
