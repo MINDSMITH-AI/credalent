@@ -12883,8 +12883,9 @@
       "submitNow": "Submit now"
     },
     "unrated": {
-      "ask": "{count, plural, one {# of {of} competencies is not rated} other {# of {of} competencies are not rated}}. Submit anyway?",
+      "ask": "{count, plural, =0 {No recommendation is chosen} one {# of {of} competencies is not rated{missing, select, recommendation {, and no recommendation is chosen} other {}}} other {# of {of} competencies are not rated{missing, select, recommendation {, and no recommendation is chosen} other {}}}}. Submit anyway?",
       "rateThem": "Rate them",
+      "goBack": "Go back",
       "submitAnyway": "Submit anyway"
     },
     "addNote": "Write what you saw or heard before submitting: it is kept with your rating, and logged with any change it makes. For Not shown, write what you asked and what was missing.",
@@ -12915,6 +12916,7 @@
       "title": "Preview: submit this scorecard",
       "adds": "Evidence this adds, from your scorecard",
       "nothing": "Nothing is added to the evidence.",
+      "noRecommendation": "None chosen",
       "consequence": "Submitting completes the interview.",
       "confirm": "Confirm and submit",
       "pending": "Submitting…",
@@ -13005,7 +13007,8 @@
     "nav": {
       "previous": "Previous",
       "next": "Next",
-      "position": "Competency {n} of {of}"
+      "position": "Competency {n} of {of}",
+      "positionOther": "Other competency {n} of {of}"
     },
     "summary": {
       "title": "This scorecard",

@@ -317,7 +317,7 @@ test('Scenario: upload a transcript, analyse, fill the scorecard and submit it',
   await page.getByRole('button', { name: 'Submit scorecard' }).click();
   await page
     .getByRole('alert')
-    .filter({ hasText: '1 of 2 competencies is not rated. Submit anyway?' })
+    .filter({ hasText: '1 of 2 competencies is not rated, and no recommendation is chosen. Submit anyway?' })
     .getByRole('button', { name: 'Submit anyway' })
     .click();
   await page.getByRole('button', { name: 'Confirm and submit' }).click();

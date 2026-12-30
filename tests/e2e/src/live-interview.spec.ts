@@ -109,6 +109,12 @@ test('Scenario: A rating and note on the live page are on the scorecard after "E
   // Ended at once, inside the autosave delay: the button saves before the scorecard reads the draft.
   await page.getByRole('button', { name: 'End interview and review' }).click();
   await expect(page.getByRole('heading', { level: 1, name: 'Round 1 scorecard: Daniel Novak' })).toBeVisible();
+  // It opens where it says, on Review and submit (AIV-P1-784); the rating is on the guide.
+  await expect(page.getByRole('button', { name: 'Submit scorecard' })).toBeVisible();
+  await page
+    .getByRole('radiogroup', { name: 'Scorecard sections' })
+    .getByText(/^Interview guide/)
+    .click();
   await expect(card(page, 'Retrieval and evaluation').getByRole('radio', { name: 'Clearly shown' })).toBeChecked();
   await expect(card(page, 'Retrieval and evaluation').getByLabel('What you saw or heard')).toHaveValue(NOTE);
 });
