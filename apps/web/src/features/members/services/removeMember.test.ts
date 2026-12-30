@@ -71,6 +71,12 @@ const revokeGrantsOf = vi.hoisted(() => vi.fn());
 const record = vi.hoisted(() => vi.fn());
 vi.mock('@/server/oauth', () => ({ getOAuth: () => ({ revokeGrantsOf }) }));
 vi.mock('@/server/operator', () => ({ getAudit: () => ({ record }) }));
+vi.mock('@/server/outlook', () => ({
+  getOutlook: () => ({
+    endOutlookConnection: async (_ctx: unknown, userId: string, reason: string) =>
+      void calls.push(`outlook ${userId} ${reason}`),
+  }),
+}));
 vi.mock('@/server/teams', () => ({
   getTeams: () => ({
     endTeamsConnection: async (_ctx: unknown, userId: string, reason: string) =>
@@ -117,6 +123,7 @@ describe('Scenario: A removed hiring owner is not emailed', () => {
       'owner sae null',
       'revoke grants',
       `teams ${HEAD} membership_ended`,
+      `outlook ${HEAD} membership_ended`,
       'audit',
       'audit',
       `remove ${HEAD}`,
@@ -127,7 +134,13 @@ describe('Scenario: A removed hiring owner is not emailed', () => {
 describe('Scenario: Removing a member cuts their connections', () => {
   it('ends their Microsoft Teams connection in the removal transaction, before the removal (AIV-P1-198)', async () => {
     await run();
-    expect(calls.slice(-4)).toEqual([`teams ${HEAD} membership_ended`, 'audit', 'audit', `remove ${HEAD}`]);
+    expect(calls.slice(-5)).toEqual([
+      `teams ${HEAD} membership_ended`,
+      `outlook ${HEAD} membership_ended`,
+      'audit',
+      'audit',
+      `remove ${HEAD}`,
+    ]);
   });
 
   // SAFETY: mutation check: dropped the audit loop from endConnections -> this test failed

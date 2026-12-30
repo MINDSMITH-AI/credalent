@@ -129,6 +129,12 @@ vi.mock('@/server/operator', () => ({
       void calls.push(`${entry.action} ${entry.note} ${entry.after.grantId}`),
   }),
 }));
+vi.mock('@/server/outlook', () => ({
+  getOutlook: () => ({
+    endOutlookConnection: async (_ctx: unknown, userId: string, reason: string) =>
+      void calls.push(`outlook ${userId} ${reason}`),
+  }),
+}));
 vi.mock('@/server/teams', () => ({
   getTeams: () => ({
     endTeamsConnection: async (_ctx: unknown, userId: string, reason: string) =>
@@ -354,6 +360,7 @@ describe('Scenario: Changing a role', () => {
         `role ${HEAD} ${to}`,
         `revoke ${HEAD}`,
         `teams ${HEAD} role_changed`,
+        `outlook ${HEAD} role_changed`,
         'connector.grant_revoked role_changed grant-claude',
       ]);
     },

@@ -52,6 +52,8 @@ export type {
   ReviewItem,
   SetChannelInput,
 } from '../application/channels.ts';
+export { CONNECT_MINUTES as OUTLOOK_CONNECT_MINUTES } from '../domain/outlook.ts';
+export type { ConnectOutlookOutcome, OutlookStatus } from '../application/outlook.ts';
 export {
   CHOICE_REASON_MAX,
   chosenOrDecided,

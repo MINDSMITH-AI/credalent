@@ -29,6 +29,8 @@ param githubProofEnabled bool = false
 param stripeEnabled bool = false
 @description('Client id of the Microsoft Teams app registration (AIV-P1-198, docs/runbooks/microsoft-teams-app.md). Empty until the owner registers it and writes teams-client-secret and teams-token-encryption-key to the vault: Teams stays off.')
 param teamsClientId string = ''
+@description('Outlook folder import (AIV-P2-173, docs/runbooks/outlook-import.md). On only with teamsClientId (the same app registration) and once outlook-token-encryption-key is in the vault.')
+param outlookEnabled bool = false
 @description('AUTH_ENTRA_MFA_ACR (AIV-P1-396): the acr value the tenant sets after a second factor, when its ID token does not list mfa in amr (docs/runbooks/apply-auth-hardening.md). Empty leaves the setting out: only amr counts.')
 param entraMfaAcr string = ''
 @description('The uploads storage account\'s blob endpoint (modules/storage.bicep, AIV-P0-016).')
@@ -143,6 +145,21 @@ var teamsEnv = empty(teamsClientId)
       { name: 'TEAMS_TOKEN_ENCRYPTION_KEY', secretRef: 'teams-token-encryption-key' }
     ]
 
+// Outlook (AIV-P2-173): the Teams app registration, plus a key of its own that seals the mail tokens.
+var outlookOn = outlookEnabled && !empty(teamsClientId)
+var outlookSecrets = outlookOn
+  ? [
+      {
+        name: 'outlook-token-encryption-key'
+        keyVaultUrl: '${keyVaultUri}secrets/outlook-token-encryption-key'
+        identity: appIdentityId
+      }
+    ]
+  : []
+var outlookEnv = outlookOn
+  ? [{ name: 'OUTLOOK_TOKEN_ENCRYPTION_KEY', secretRef: 'outlook-token-encryption-key' }]
+  : []
+
 var googleSecrets = empty(googleClientId)
   ? []
   : [{ name: 'google-client-secret', keyVaultUrl: '${keyVaultUri}secrets/google-client-secret', identity: appIdentityId }]
@@ -208,7 +225,7 @@ resource web 'Microsoft.App/containerApps@2024-03-01' = {
         // The delete-data links' own versioned keys (AIV-P1-408). Must exist in the vault before an apply; the pilot and
         // production refuse to start without them.
         { name: 'delete-link-keys', keyVaultUrl: '${keyVaultUri}secrets/delete-link-keys', identity: appIdentityId }
-      ], candidateSecrets, googleSecrets, proofSecrets, stripeSecrets, teamsSecrets)
+      ], candidateSecrets, googleSecrets, proofSecrets, stripeSecrets, teamsSecrets, outlookSecrets)
     }
     template: {
       containers: [
@@ -255,7 +272,7 @@ resource web 'Microsoft.App/containerApps@2024-03-01' = {
             // AIV-P2-182: the worker sends the 09:00 summary, so this app leaves those emails to it.
             { name: 'NEEDS_YOU_SUMMARY', value: outbound ? 'on' : 'off' }
             { name: 'MAINTENANCE', value: maintenance ? 'on' : 'off' }
-          ], candidateEnv, googleEnv, proofEnv, stripeEnv, teamsEnv, mfaAcrEnv, aiServiceEnv, edgeEnv, webhookEnv, statusEnv)
+          ], candidateEnv, googleEnv, proofEnv, stripeEnv, teamsEnv, outlookEnv, mfaAcrEnv, aiServiceEnv, edgeEnv, webhookEnv, statusEnv)
           resources: { cpu: json('0.5'), memory: '1Gi' }
           probes: [
             { type: 'Liveness', httpGet: union(probe, { path: '/api/health' }), periodSeconds: 30 }

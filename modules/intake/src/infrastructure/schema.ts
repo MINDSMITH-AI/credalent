@@ -378,3 +378,22 @@ export const outbox = outboxTable(intake);
 
 // One row per handled message and consumer: the DecisionsRecorded.v1 stage update runs once per message (AIV-P2-012).
 export const inbox = inboxTable(intake);
+
+// A member's own delegated connection to their Outlook mail (AIV-P2-173, ADR-034), one per member and workspace. Only
+// the refresh token is kept, sealed (infrastructure/outlookVault.ts); null once Microsoft ended the access, so the row
+// reads "Reconnect Outlook". No mail address or account name. user_id is an opaque id of the identity module.
+export const outlookConnection = intake
+  .table(
+    'outlook_connections',
+    {
+      workspaceId: uuid('workspace_id').notNull(),
+      userId: uuid('user_id').notNull(),
+      sealedRefreshToken: text('sealed_refresh_token'),
+      connectedAt: timestamp('connected_at', { withTimezone: true }).notNull(),
+    },
+    (t) => [
+      primaryKey({ columns: [t.workspaceId, t.userId] }),
+      tenantPolicy('outlook_connections_tenant_isolation', t.workspaceId),
+    ],
+  )
+  .enableRLS();

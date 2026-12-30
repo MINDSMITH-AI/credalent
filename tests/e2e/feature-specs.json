@@ -63,6 +63,7 @@
   "oauth-consent": ["oauth"],
   "ops": ["ops", "ops-role-requests"],
   "ops-business": ["ops-business"],
+  "outlook": ["settings", "connector-switch"],
   "pending": [],
   "people": ["people", "archive", "add-from-candidates"],
   "pick-time": ["pick-time"],

@@ -36,6 +36,8 @@ import { Building2, Check, CreditCard, Palette, Plug, ShieldCheck, Users } from 
 import type { ApiKeyRow } from '@/features/settings/domain/apiKeys.ts';
 import { allowOutcomeOf } from '@/features/teams-connection/domain/teams.ts';
 import { getTeams } from '@/server/teams';
+import { outlookOutcomeOf } from '@/features/outlook/domain/outlook.ts';
+import { getOutlook } from '@/server/outlook';
 import { pilotMode } from '@/server/flags';
 import { BillingArea } from './BillingArea.tsx';
 import { requireScreen } from '@/features/shell/services/request.ts';
@@ -88,7 +90,8 @@ const loadApiKeys = async (ctx: WorkspaceContext): Promise<ApiKeyRow[]> => {
 // Every member who can open the screen reads; only an admin saves, and each server action re-checks (AIV-P1-052).
 export default async function SettingsPage({ searchParams }: PageProps<'/app/settings'>) {
   await requireScreen('settings');
-  const allowOutcome = allowOutcomeOf((await searchParams).transcripts);
+  const query = await searchParams;
+  const allowOutcome = allowOutcomeOf(query.transcripts);
   const result = await inActiveWorkspace(async (ctx) => {
     const workspaces = getWorkspaces();
     const workspace = await workspaces.getWorkspace(ctx);
@@ -108,6 +111,8 @@ export default async function SettingsPage({ searchParams }: PageProps<'/app/set
       connectorLock: (await featureState(ctx, 'api.connector')).lock,
       apiLock: (await featureState(ctx, 'api.access')).lock,
       apiKeys: (await allows(ctx, 'api_key.view')) ? await loadApiKeys(ctx) : null,
+      // AIV-P2-173: the member's own connection, never another's.
+      outlook: await getOutlook().getOutlookStatus(ctx),
       // AIV-P2-208: the people are on the Team pages; Settings links to the ones this member may open.
       team: await allows(ctx, 'member.invite'),
       roles: await allows(ctx, 'team.roles'),
@@ -137,6 +142,7 @@ export default async function SettingsPage({ searchParams }: PageProps<'/app/set
     brandLock,
     connectorLock,
     apiLock,
+    outlook,
   } = result.value;
   const t = await getTranslations(defaultLocale, defaultTimeZone);
   const tArea = (id: string) => t(`settings.areas.${id}.title` as 'settings.areas.workspace.title');
@@ -195,6 +201,11 @@ export default async function SettingsPage({ searchParams }: PageProps<'/app/set
             apiKeys={apiKeys}
             connectorLocked={connectorLock ? t('featureLock.reason') : null}
             keysLocked={apiLock ? t('featureLock.reason') : null}
+            outlook={{
+              available: getOutlook().available,
+              status: outlook,
+              outcome: outlookOutcomeOf(query.outlook),
+            }}
           />
         </>
       ),

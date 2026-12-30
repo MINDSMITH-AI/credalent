@@ -137,6 +137,7 @@ vi.mock('@/server/notifications', () => ({
   senderFor: async () => sender,
 }));
 vi.mock('@/server/oauth', () => ({ getOAuth: () => ({}) }));
+vi.mock('@/server/outlook', () => ({ getOutlook: () => ({}) }));
 vi.mock('@/server/teams', () => ({ getTeams: () => ({}) }));
 vi.mock('@/server/operator', () => ({ getAudit: () => ({}) }));
 vi.mock('next/cache', () => ({ revalidatePath: () => undefined }));

@@ -18,6 +18,7 @@
     "@credalent/documents": "workspace:*",
     "@credalent/files": "workspace:*",
     "@credalent/jobs": "workspace:*",
+    "@credalent/observability": "workspace:*",
     "@credalent/workspaces": "workspace:*",
     "drizzle-orm": "0.45.4",
     "read-excel-file": "9.3.28",
