@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { listedLines, protectedLines, protectedTraits } from './fair-wording.ts';
+import { listingFlags } from './moderation.ts';
 
 // AIV-P1-773: a description line that asks for a protected trait is found by rules alone, with no model.
 // SAFETY: mutation check: the gender, marital status and nationality rule each switched off in `traitsOf` in
@@ -222,5 +223,53 @@ describe('protectedTraits', () => {
       ),
     ).toHaveLength(1);
     expect(performance.now() - started).toBeLessThan(1_000);
+  });
+
+  // CodeQL "polynomial regular expression" on PR #2157: two open-ended whitespace runs side by side in one pattern.
+  // Before the fix a run of 800 tabs or spaces took about 1 s per case and eight times longer for each doubling, so a
+  // description at its 20,000 character limit would have held a request for hours.
+  describe('reads the longest description in linear time', () => {
+    const LIMIT = 20_000;
+    const listing = { title: 'T', descriptor: 'D', competencies: [] };
+    const timed = (text: string) => {
+      const started = performance.now();
+      protectedLines(text);
+      listingFlags({ ...listing, description: text });
+      return performance.now() - started;
+    };
+    const leads = ['age', 'aged', 'age limit', 'maximum age', 'send', 'photo', 'must be', 'gender:', 'candidates'];
+
+    it.each(leads.flatMap((lead) => [[lead, 'tabs', '\t'] as const, [lead, 'spaces', ' '] as const]))(
+      'a run of whitespace after "%s" (%s)',
+      (lead, _name, space) => {
+        // One run to the limit, then the same lead again and again with a short run after each.
+        const one = `${lead}${space.repeat(LIMIT - lead.length - 1)}x`;
+        const many = `${`${lead}${space.repeat(40)}`.repeat(Math.floor(LIMIT / (lead.length + 40)))}x`;
+        expect(timed(one)).toBeLessThan(500);
+        expect(timed(many)).toBeLessThan(500);
+      },
+    );
+
+    it.each([
+      ['words', 'male '],
+      ['list items', 'single , '],
+      ['labels alone on their lines', 'age:\n'],
+      ['labels and spaces', 'age: \t\n \t'],
+      ['digits', '25 '],
+      ['hyphens', 'photo - '],
+      ['articles', 'photo of the '],
+      ['sentence ends', '. ! ? '],
+      ['one character', ':'],
+    ])('a description of nothing but %s', (_name, unit) => {
+      expect(timed(unit.repeat(Math.floor(LIMIT / unit.length)))).toBeLessThan(500);
+    });
+
+    it('still reads a line whose words are far apart, and reports it as written', () => {
+      const line = `Male\t\t candidates \n`.replace('\n', '') + '   only.';
+      expect(protectedLines(`We test web apps.\n${line}`)).toEqual([
+        { line, start: 18, end: 18 + line.length, asks: ['gender'], only: true },
+      ]);
+      expect(protectedTraits('Age  limit :\t30')).toEqual(['age']);
+    });
   });
 });

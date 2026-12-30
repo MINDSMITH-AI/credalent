@@ -27,42 +27,42 @@
 // Every nationality is treated alike, UAE nationals included: how a lawful nationalisation preference may be stated
 // is the owner's to decide, so it gets the same warning and no rule of its own.
 import { COUNTRIES } from './catalogue-draft.ts';
-import { ageLimitIn, asksForPhoto } from './seo.ts';
+import { ageLimitIn, asksForPhoto, oneSpaced } from './seo.ts';
 
 export const PROTECTED_TRAITS = ['gender', 'age', 'marital', 'nationality', 'photo'] as const;
 type ProtectedTrait = (typeof PROTECTED_TRAITS)[number];
 
 const PEOPLE = String.raw`(?:candidates?|applicants?)`;
 // What comes before a value: "must be", "preferably", "the ideal candidate is a".
-const LEAD = String.raw`\b(?:(?:must|should|has\s+to|have\s+to)\s+be\s+(?:an?\s+)?|preferably\s+|${PEOPLE}\s+(?:is|are|will\s+be)\s+(?:an?\s+)?)`;
+const LEAD = String.raw`\b(?:(?:must|should|has to|have to) be (?:an? )?|preferably |${PEOPLE} (?:is|are|will be) (?:an? )?)`;
 // What comes after one: "only", "preferred", "need not apply", "will be given preference".
-const MARKER = String.raw`(?:only|preferred|required|wanted|needed|(?:(?:is|are)\s+)?not\s+welcome|need\s+not\s+apply|will\s+be\s+(?:preferred|given\s+preference))\b`;
+const MARKER = String.raw`(?:only|preferred|required|wanted|needed|(?:(?:is|are) )?not welcome|need not apply|will be (?:preferred|given preference))\b`;
 // The value ends the phrase: "must be single." and "single preferred", but not "should be single page apps".
-const END = String.raw`(?=\s*(?:[,.;)]|$|(?:and|or|only|preferred|required)\b))`;
+const END = String.raw`(?= ?(?:[,.;)]|$|(?:and|or|only|preferred|required)\b))`;
 
 /** The two demand shapes of one trait: its value after a lead-in or its label, and its value before a marker. */
 const demands = (label: string, led: string, marked: string) => [
-  new RegExp(String.raw`(?:${LEAD}|\b(?:${label})(?:\s+(?:required|preferred))?\s*[:–-]\s*)(?:${led})`, 'i'),
-  new RegExp(String.raw`\b(?:${marked})\s+${MARKER}`, 'i'),
+  new RegExp(String.raw`(?:${LEAD}|\b(?:${label})(?: (?:required|preferred))? ?[:–-] ?)(?:${led})`, 'i'),
+  new RegExp(String.raw`\b(?:${marked}) ${MARKER}`, 'i'),
 ];
 // A whole item of a comma list: "Male, 25-35 years", "aged 25 to 35, single, ...".
-const item = (value: string) => new RegExp(String.raw`(?:^|[,;(])\s*${value}\s*(?=[,;.)]|$)`, 'i');
+const item = (value: string) => new RegExp(String.raw`(?:^|[,;(]) ?${value} ?(?=[,;.)]|$)`, 'i');
 
 // Not "men's wear", "man-hours", "women-led" or a "male connector": the word on its own, about a person.
 const HARDWARE = 'connector|plug|socket|adapter|adaptor|thread|fitting|pin|header|port|jack|coupling|end|terminal';
-const SEX = String.raw`(?:males?|females?|men|women|lad(?:y|ies))\b(?!['’-])(?!\s+(?:${HARDWARE})s?\b)`;
+const SEX = String.raw`(?:males?|females?|men|women|lad(?:y|ies))\b(?!['’-])(?! (?:${HARDWARE})s?\b)`;
 // "Male or female", "men and women": both named together asks for neither.
-const BOTH = new RegExp(String.raw`\b${SEX}\s*(?:\/|or|and|&)\s*${SEX}`, 'gi');
+const BOTH = new RegExp(String.raw`\b${SEX} ?(?:\/|or|and|&) ?${SEX}`, 'gi');
 // "Two years in a male surgical ward required" describes the ward, not the applicant.
-const NOT_A_PLACE = String.raw`(?<!\b(?:in|at|on)\s+(?:an?\s+|the\s+|our\s+)?)`;
+const NOT_A_PLACE = String.raw`(?<!\b(?:in|at|on) (?:an? |the |our )?)`;
 const GENDER = [
   // "Candidates must be male", "Gender required: Male"; "Male sales executive required", "Women need not apply".
-  ...demands('gender|sex', SEX, String.raw`${NOT_A_PLACE}${SEX}(?:\s+[\w-]+){0,2}?`),
+  ...demands('gender|sex', SEX, String.raw`${NOT_A_PLACE}${SEX}(?: [\w-]+){0,2}?`),
   // "Looking for a male accountant", "We need a female receptionist", "Hiring: lady secretary", "No females", "only
   // women", "Accountant (Male)"; "Required male drivers" at the start of a line or after "urgently" only ("Skills
   // required: Ladies hairdressing" is a heading).
   new RegExp(
-    String.raw`(?:\b(?:looking\s+for\s+(?:an?\s+)?|(?:need|want|seeking)\s+an?\s+|hiring\s*:\s*|(?:no|only)\s+)|(?:^|\burgently\s+)required\s*:?\s+)${SEX}|\(\s*${SEX}(?:\s+only)?\s*\)`,
+    String.raw`(?:\b(?:looking for (?:an? )?|(?:need|want|seeking) an? |hiring ?: ?|(?:no|only) )|(?:^|\burgently )required ?:? )${SEX}|\( ?${SEX}(?: only)? ?\)`,
     'i',
   ),
 ];
@@ -70,32 +70,28 @@ const SEX_ITEM = item(SEX);
 
 const STATUS = String.raw`(?:single|(?:un)?married)\b(?!['’-])`;
 // "Must be unmarried.", "Status: Single", "Marital status: single preferred"; "Single candidates preferred".
-const MARITAL = demands(
-  String.raw`(?:marital\s+)?status`,
-  `${STATUS}${END}`,
-  String.raw`${STATUS}\s+(?:${PEOPLE}|${SEX})`,
-);
+const MARITAL = demands(String.raw`(?:marital )?status`, `${STATUS}${END}`, String.raw`${STATUS} (?:${PEOPLE}|${SEX})`);
 const STATUS_ITEM = item(STATUS);
 
 // A people, never a place on its own: "Indian only" asks for a nationality, "based in the UAE only" does not.
 const DEMONYMS =
   'emirati|saudi|qatari|kuwaiti|omani|bahraini|indian|pakistani|egyptian|jordanian|lebanese|syrian|filipino|bangladeshi|sri lankan|nepali|british|american|european|african|arab|asian|western';
 const ORIGIN = `${COUNTRIES}|asian|western`;
-const HOLDER = String.raw`(?:nationals?|citizens?|passport\s+holders?|${PEOPLE})`;
+const HOLDER = String.raw`(?:nationals?|citizens?|passport holders?|${PEOPLE})`;
 const NATIONALITY = [
   // "Must be an Arab national", "Must be Emirati", "Nationality: Indian"; "Arab nationals preferred", "UK passport
   // holders only", "Emiratis only".
   ...demands(
     'nationality',
-    String.raw`(?:${ORIGIN})\s+(?:national|citizen|passport\s+holder)\b|(?:${DEMONYMS})\b${END}`,
-    String.raw`(?:${ORIGIN})\s+${HOLDER}|(?:${DEMONYMS})s?`,
+    String.raw`(?:${ORIGIN}) (?:national|citizen|passport holder)\b|(?:${DEMONYMS})\b${END}`,
+    String.raw`(?:${ORIGIN}) ${HOLDER}|(?:${DEMONYMS})s?`,
   ),
   // "Only Filipinos need apply".
-  new RegExp(String.raw`\bonly\s+(?:${DEMONYMS})s?\s+(?:${HOLDER}|need|may|can)\b`, 'i'),
+  new RegExp(String.raw`\bonly (?:${DEMONYMS})s? (?:${HOLDER}|need|may|can)\b`, 'i'),
 ];
 
 // "25-35 years" as a list item, never "25-35 years of experience".
-const AGE_ITEM = item(String.raw`\d{2}\s*(?:-|–|to)\s*(\d{2})\s*(?:years?|yrs?)\b(?!\s+(?:old|of)\b)`);
+const AGE_ITEM = item(String.raw`\d{2} ?(?:-|–|to) ?(\d{2}) ?(?:years?|yrs?)\b(?! (?:old|of)\b)`);
 const itemAge = (line: string): number | null => {
   const age = Number(AGE_ITEM.exec(line)?.[1]);
   return age >= 18 && age <= 70 ? age : null;
@@ -105,7 +101,9 @@ const itemAge = (line: string): number | null => {
  * What one line asks for, in `PROTECTED_TRAITS` order, and the upper age it states (`ageLimitIn`'s, or a profile
  * list's). `line` is one sentence: the rules never look across a line break.
  */
-export function traitsOf(line: string): { asks: ProtectedTrait[]; ageLimit: number | null } {
+export function traitsOf(raw: string): { asks: ProtectedTrait[]; ageLimit: number | null } {
+  // One space between words, as the patterns expect (`oneSpaced`).
+  const line = oneSpaced(raw).trim();
   const people = line.replace(BOTH, ' ');
   const stated = ageLimitIn(line);
   const listed = itemAge(line);
@@ -157,18 +155,51 @@ export const onlyRequestWords = (text: string): boolean =>
  */
 export type ProtectedLine = { line: string; start: number; end: number; asks: ProtectedTrait[]; only: boolean };
 
+/**
+ * `text` cut into sentences, each as it is written and where it starts. A sentence ends at a line break, or at a full
+ * stop, "!" or "?" before a space. A label alone on its line keeps the value on the next one: "Age limit:" then "30".
+ * Plain string steps, not one pattern, so the time grows with the length of the text and no faster.
+ */
+function sentences(text: string): { line: string; start: number }[] {
+  const found: { line: string; start: number }[] = [];
+  const keep = (from: number, to: number) => {
+    const raw = text.slice(from, to);
+    const line = raw.trim();
+    if (line) found.push({ line, start: from + raw.length - raw.trimStart().length });
+  };
+  const lineEnd = (from: number) => {
+    const at = text.indexOf('\n', from);
+    return at < 0 ? text.length : at;
+  };
+  for (let from = 0; from < text.length;) {
+    let last = from;
+    let to = lineEnd(from);
+    while (to < text.length && text.slice(last, to).trimEnd().endsWith(':')) {
+      const next = lineEnd(to + 1);
+      if (!text.slice(to + 1, next).trim()) break;
+      last = to + 1;
+      to = next;
+    }
+    const chunk = text.slice(from, to);
+    let at = 0;
+    for (const stop of chunk.matchAll(/[.!?](?=\s|$)/g)) {
+      keep(from + at, from + stop.index + 1);
+      at = stop.index + 1;
+    }
+    keep(from + at, to);
+    from = to + 1;
+  }
+  return found;
+}
+
 /** Each sentence or line of `text` that asks for a protected trait, in order; a repeated line is listed once. */
 export function protectedLines(text: string): ProtectedLine[] {
   const seen = new Set<string>();
   const found: ProtectedLine[] = [];
-  // A sentence ends at a line break, or at a full stop, "!" or "?" before a space. A label alone on its line keeps the
-  // value on the next one: "Age limit:" then "30".
-  for (const m of text.matchAll(/(?::[ \t]*\n[ \t]*(?=\S)|[^\n])+?(?:[.!?](?=\s|$)|(?=\n|$))/g)) {
-    const line = m[0].trim();
-    if (!line || seen.has(line)) continue;
+  for (const { line, start } of sentences(text)) {
+    if (seen.has(line)) continue;
     seen.add(line);
     const { asks } = traitsOf(line);
-    const start = m.index + m[0].indexOf(line);
     if (asks.length) found.push({ line, start, end: start + line.length, asks, only: onlyRequestWords(line) });
   }
   return found;
