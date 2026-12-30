@@ -134,6 +134,9 @@ export function useScorecardController(data: ScorecardData, back = '/app/intervi
   const shown = useRef(asked);
   useEffect(() => {
     if (shown.current === asked || !data.canEdit) return;
+    // SAFETY: never fewer competencies than the form holds (a newer scoring guide reads as none): that would save it empty.
+    if (!latest.current.competencies.every((c) => data.competencies.some((d) => d.competencyId === c.competencyId)))
+      return;
     shown.current = asked;
     change(startingDraft(data.competencies, latest.current));
   });

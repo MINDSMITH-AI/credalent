@@ -1245,7 +1245,7 @@ describe('Scenario: The submit names a missing recommendation and previews it wi
   });
 });
 
-const page = (over: Partial<ScorecardData>) => (
+const guidePage = (over: Partial<ScorecardData>) => (
   <IntlProvider {...intl}>
     <ScorecardClient data={data(over)} />
   </IntlProvider>
@@ -1259,7 +1259,7 @@ describe('Scenario: "No guide yet" is resolved from the scorecard', () => {
   it('suggests questions on a click, and they join the form with the unsaved note and rating kept', async () => {
     fake.suggest.mockResolvedValue({ status: 'suggested', resultId: 'r1', stale: false, gaps: [] });
     const user = userEvent.setup();
-    const { rerender } = render(page(none));
+    const { rerender } = render(guidePage(none));
     expect(fake.suggest).not.toHaveBeenCalled();
     await user.type(within(card('Cost and reliability')).getByLabelText('What you saw or heard'), NOTE);
     await user.click(within(rating('Cost and reliability')).getByRole('radio', { name: 'Clearly shown' }));
@@ -1267,7 +1267,7 @@ describe('Scenario: "No guide yet" is resolved from the scorecard', () => {
     expect(fake.suggest).toHaveBeenCalledExactlyOnceWith({ candidateId: data().candidateId, jobId: data().jobId });
     await waitFor(() => expect(fake.refresh).toHaveBeenCalled());
     // The page reads them again and hands them to the open form.
-    rerender(page({ guide: null }));
+    rerender(guidePage({ guide: null }));
     expect(
       within(card('Cost and reliability')).getByText(
         'In the March incident, what did you do in the first thirty minutes?',
@@ -1281,14 +1281,38 @@ describe('Scenario: "No guide yet" is resolved from the scorecard', () => {
     expect(screen.queryByText(/^No guide yet\./)).toBeNull();
   });
 
+  // SAFETY: mutation check: rebuildDraft without the unnamed mark -> this test failed (the ignored rating counted)
+  it('"Not asked" set before there were questions stays, so an ignored rating never starts to count', async () => {
+    fake.suggest.mockResolvedValue({ status: 'suggested', resultId: 'r1', stale: false, gaps: [] });
+    const user = userEvent.setup();
+    const { rerender } = render(guidePage(none));
+    await user.click(within(rating('Cost and reliability')).getByRole('radio', { name: 'Not shown' }));
+    await user.click(within(card('Cost and reliability')).getByRole('radio', { name: 'Not asked' }));
+    await user.click(screen.getByRole('button', { name: 'Suggest questions' }));
+    rerender(guidePage({ guide: null }));
+    expect(within(card('Cost and reliability')).getByText('Not assessed in this round · stays a gap')).toBeTruthy();
+  });
+
+  // SAFETY: mutation check: merged whatever the page read -> this test failed (an empty draft was saved)
+  it('a page that reads no competencies meanwhile never empties the form', async () => {
+    vi.useFakeTimers();
+    const { rerender } = render(guidePage({}));
+    rateCost();
+    await act(() => vi.advanceTimersByTimeAsync(1500));
+    fake.save.mockClear();
+    rerender(guidePage({ competencies: [] }));
+    await act(() => vi.advanceTimersByTimeAsync(3000));
+    expect(fake.save).not.toHaveBeenCalled();
+  });
+
   it('says why none came, and offers nothing to who may not fill it in or before an assessment', async () => {
     fake.suggest.mockResolvedValue({ status: 'waiting' });
-    render(page(none));
+    render(guidePage(none));
     await userEvent.click(screen.getByRole('button', { name: 'Suggest questions' }));
     expect(await screen.findByText(/^Today’s AI allowance is used up\./)).toBeTruthy();
     for (const over of [{ canEdit: false }, { assessed: null }]) {
       cleanup();
-      render(page({ ...none, ...over }));
+      render(guidePage({ ...none, ...over }));
       expect(screen.getByText(/^No guide yet\./)).toBeTruthy();
       expect(screen.queryByRole('button', { name: 'Suggest questions' })).toBeNull();
     }

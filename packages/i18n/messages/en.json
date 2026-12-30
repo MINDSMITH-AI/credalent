@@ -14548,7 +14548,7 @@
       "open": "Write a task",
       "competency": "Competency it tests",
       "scenario": "The task",
-      "hint": "What the candidate should do, in a few sentences. Ask for nothing personal, such as age, nationality or family."
+      "hint": "What the candidate should do, in 120 words at most. Ask for nothing personal, such as age, nationality or family."
     },
     "ownCode": {
       "title": "Explain your own code",
@@ -14613,7 +14613,7 @@
       "variant_failed": "Could not make a variant. Use the original or try again.",
       "variant_duplicate": "Could not make a different variant. Edit the task or use the original.",
       "variant_invalid": "This variant cannot be revealed. Make another or use the original.",
-      "own_task_invalid": "Shorten the task, and ask for nothing personal, such as age, nationality or family."
+      "own_task_invalid": "Keep the task to 120 words, and ask for nothing personal, such as age, nationality or family."
     },
     "makeVariant": "Make a variant for this candidate",
     "variantDrafting": "Making a variant…",

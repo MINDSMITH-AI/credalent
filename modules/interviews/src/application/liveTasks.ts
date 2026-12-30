@@ -313,8 +313,13 @@ export function liveTaskUseCases(ports: LiveTaskPorts) {
     // SAFETY: a variant's text comes from the request: it must pass the rules the drafted variant passed.
     if (source.kind === 'variant' && ports.variantRules(source.scenario).length > 0)
       throw new InterviewError('variant_invalid');
-    // SAFETY: the interviewer's words pass the same rules: a task that asks the candidate for a personal trait is never sent.
-    if (source.kind === 'own' && ports.variantRules(source.scenario).length > 0)
+    // SAFETY: the interviewer's words pass the same rules: a task found to ask for a personal trait, in its title or options too, is not sent.
+    // shortcut: the rule knows phrases ("your age", "how old"), so a trait asked in other words passes, and the interviewer
+    // who writes it is the backstop; widen `asksProtectedTrait` if the pilot shows one.
+    if (
+      source.kind === 'own' &&
+      [source.scenario, input.title, ...(input.options ?? [])].some((text) => ports.variantRules(text).length > 0)
+    )
       throw new InterviewError('own_task_invalid');
     if (
       source.kind === 'variant' &&
