@@ -67,6 +67,7 @@ export async function shareWithClient(input: unknown): Promise<ShareResult | Fea
                     competencies: preview.competencies?.length ?? 0,
                     expiresAt: share.expiresAt,
                     link: `${email.origin}${sharePath(linkToken)}`,
+                    decided: preview.decided !== null,
                   },
                 },
               );

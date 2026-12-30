@@ -1,14 +1,15 @@
 import 'server-only';
+import { defaultLocale, getTranslations, zoneLabel } from '@credalent/i18n';
 import { isAdmin, onTeam, type WorkspaceContext } from '@credalent/workspaces';
 import { getIdentity } from '@/server/auth';
 import { featureState } from '@/server/features';
 import { getJobs } from '@/server/jobs';
-import { getWorkspaces } from '@/server/workspace';
+import { getWorkspaces, workspaceTimeZone } from '@/server/workspace';
 import type { GroupChoice } from '../domain/addPeople.ts';
 import type { Option, Places } from '../domain/members.ts';
 
 export type AddPeopleData = {
-  /** Every job of the workspace, for the job picker. */
+  /** The workspace's jobs that are not closed, for the job picker; two of one title say what tells them apart. */
   jobs: Option[];
   /** An agency's clients that are not archived; null for an in-house team. */
   clients: Option[] | null;
@@ -41,7 +42,6 @@ export async function teamEmails(ctx: WorkspaceContext): Promise<string[]> {
   return [...users.values()].map((user) => user.email.trim().toLowerCase());
 }
 
-const jobOption = (j: { id: string; title: string }) => ({ value: j.id, label: j.title });
 const clientOption = (c: { id: string; name: string }) => ({ value: c.id, label: c.name });
 
 /**
@@ -55,9 +55,20 @@ export async function loadAddPeople(ctx: WorkspaceContext): Promise<AddPeopleDat
   const groups = await workspaces.listGroups(ctx);
   const workspace = await workspaces.getWorkspace(ctx);
   if (!workspace) throw new Error('active workspace not found');
-  const jobs = await getJobs().listJobs(ctx);
+  const jobs = (await getJobs().listJobs(ctx)).filter((j) => j.stage !== 'closed');
   const clients = workspace.type === 'agency' ? (await workspaces.listClients(ctx)).filter((c) => !c.archivedAt) : null;
   const seats = await featureState(ctx, 'core.members');
+  const timeZone = await workspaceTimeZone(ctx);
+  const t = await getTranslations(defaultLocale, timeZone);
+  const zone = zoneLabel(timeZone);
+  const jobOption = (j: (typeof jobs)[number]) => {
+    const title = j.title.toLowerCase();
+    if (!jobs.some((other) => other.id !== j.id && other.title.toLowerCase() === title))
+      return { value: j.id, label: j.title };
+    const added = t('members.picker.added', { added: j.createdAt, zone });
+    const detail = [clients?.find((c) => c.id === j.clientId)?.name, j.location, added].filter(Boolean).join(' · ');
+    return { value: j.id, label: t('members.picker.sameTitle', { title: j.title, detail }) };
+  };
   return {
     jobs: jobs.map(jobOption),
     clients: clients?.map(clientOption) ?? null,
@@ -68,7 +79,7 @@ export async function loadAddPeople(ctx: WorkspaceContext): Promise<AddPeopleDat
       return {
         value: group.id,
         label: group.name,
-        openJobs: held.filter((j) => j.stage !== 'closed').length,
+        openJobs: held.length,
         // A leader gives nobody a job they may only look at: the server refuses it.
         jobs: held.filter((j) => !ctx.reach?.lookJobIds.includes(j.id)).map(jobOption),
         clients: clients?.filter((c) => group.clientIds.includes(c.id)).map(clientOption) ?? null,

@@ -239,6 +239,7 @@ function Pack({
                   job: pack.job,
                   count: pack.members.length,
                   competencies: pack.role?.competencies.length ?? 0,
+                  decided: pack.decided !== null,
                 }}
               />
             )}

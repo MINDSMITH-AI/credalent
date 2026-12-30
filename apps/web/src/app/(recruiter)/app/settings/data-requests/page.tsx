@@ -1,7 +1,8 @@
 import { defaultLocale, defaultTimeZone, getTranslations } from '@credalent/i18n';
-import { Card, PageLayout } from '@credalent/ui';
+import { Breadcrumb, Card, PageLayout } from '@credalent/ui';
 import { isAdmin } from '@credalent/workspaces';
 import type { Metadata } from 'next';
+import Link from 'next/link';
 import { forbidden, notFound } from 'next/navigation';
 import { requireScreen } from '@/features/shell/services/request.ts';
 import { getCorrections } from '@/server/privacyRequests';
@@ -26,7 +27,21 @@ export default async function DataRequestsPage() {
   const t = await getTranslations(defaultLocale, defaultTimeZone);
   // shortcut: every open request on one page; page them if a workspace ever holds more than a handful at once.
   return (
-    <PageLayout title={t('settings.dataRequests.title')} description={t('settings.dataRequests.description')}>
+    <PageLayout
+      breadcrumb={
+        <Breadcrumb
+          label={t('breadcrumb.label')}
+          items={[
+            <Link key="up" href="/app/settings">
+              {t('shell.nav.settings')}
+            </Link>,
+            t('settings.dataRequests.title'),
+          ]}
+        />
+      }
+      title={t('settings.dataRequests.title')}
+      description={t('settings.dataRequests.description')}
+    >
       {requests.length ? (
         <DataRequestsClient requests={requests} />
       ) : (

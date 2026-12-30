@@ -55,7 +55,7 @@ describe('"As a <role> you can"', () => {
       expect(t(`join.can.title.${role}`)).toMatch(/^As an? .+ you can$|^As the owner you can$/);
       for (const { line } of lines) expect(t(`join.can.lines.${line}`)).not.toBe('');
     }
-    expect(t('join.can.decide')).toBe('You decide. Credalent only suggests, and never rejects anyone.');
+    expect(t('join.can.decide')).toBe('People decide. Credalent only suggests, and never rejects anyone.');
   });
 });
 

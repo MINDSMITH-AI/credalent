@@ -66,6 +66,7 @@ export function SettingsAreas({
             meta={area.meta}
             leading={<Tile>{area.icon}</Tile>}
             toggleLabel={area.toggleLabel}
+            rowToggles
             open={open[area.id] ?? false}
             onOpenChange={(next) => setOpen((now) => ({ ...now, [area.id]: next }))}
             className="first:border-t-0"

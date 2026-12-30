@@ -21,7 +21,7 @@ const panel = {
   label: 'What you can do',
   title: 'As a recruiter you can',
   lines: ['Create jobs and add CVs', 'Request evidence and schedule interviews'],
-  decide: 'You decide. Credalent only suggests, and never rejects anyone.',
+  decide: 'People decide. Credalent only suggests, and never rejects anyone.',
 };
 const frame = (step: 1 | 2 | 3, children: React.ReactNode, title = 'Join Meridian Talent') => (
   <JoinPage
@@ -92,7 +92,7 @@ describe('step one, not signed in', () => {
     const aside = within(screen.getByRole('complementary', { name: 'What you can do' }));
     expect(aside.getByRole('heading', { level: 2 }).textContent).toBe('As a recruiter you can');
     expect(aside.getAllByRole('listitem').map((item) => item.textContent)).toEqual(panel.lines);
-    expect(aside.getByText('You decide. Credalent only suggests, and never rejects anyone.')).toBeTruthy();
+    expect(aside.getByText('People decide. Credalent only suggests, and never rejects anyone.')).toBeTruthy();
   });
 });
 

@@ -8849,7 +8849,7 @@
       "can": {
         "admin": "manage members and workspace settings, and see every job and every candidate in the workspace.",
         "recruiter": "create jobs, draft scoring guides, and assess candidates on the jobs you see.",
-        "hiring_owner": "approve the scoring guide for {scope}, review its shortlist, and record the hiring decision.",
+        "hiring_owner": "approve the scoring guide for {scope} and review its shortlist.",
         "interviewer": "see the candidates you interview for {scope}, and submit your scorecards."
       },
       "cannot": {
@@ -8918,7 +8918,14 @@
       "greetingNoName": "Hello,",
       "count": "The shortlist for {jobTitle} has {count, plural, one {# candidate} other {# candidates}}. Open it to choose who to interview.",
       "confidential": "It is for your use only: please do not forward this email or the link.",
-      "signOff": "Best wishes,"
+      "signOff": "Best wishes,",
+      "decided": {
+        "subject": "Shortlist with decisions: {jobTitle}",
+        "status": "Decisions recorded",
+        "heading": "The shortlist has its decisions",
+        "intro": "{sender} at {workspace} shared a shortlist of {count} for {jobTitle}. A decision is recorded for each person. Open it to read them.",
+        "callout": "Credalent recommends. A person decided. No candidate is contacted from the shortlist page."
+      }
     },
     "packResults": {
       "subject": "Interview results: {jobTitle}",
@@ -9329,8 +9336,10 @@
     },
     "picker": {
       "legend": "Jobs this person works on",
+      "added": "added {added, date, fullDate}, {added, time, clock} {zone}",
+      "sameTitle": "{title} ({detail})",
       "allOfClient": "All of {client} jobs",
-      "noJobs": "There are no jobs yet. Add a job first, then invite its hiring owner."
+      "noJobs": "There are no open jobs."
     },
     "invite": {
       "errors": {
@@ -9627,7 +9636,7 @@
       "will": {
         "admin": "They will see every job and can add people.",
         "recruiter": "They will work on jobs from start to finish, and cannot add people.",
-        "hiring_owner": "They will only see jobs they decide on.",
+        "hiring_owner": "They will only see the jobs they are given.",
         "interviewer": "They will only see their interviews."
       },
       "place": {
@@ -10392,7 +10401,7 @@
         "scorecards": "Fill in the scorecards",
         "notesGiven": "Add notes on those candidates"
       },
-      "decide": "You decide. Credalent only suggests, and never rejects anyone."
+      "decide": "People decide. Credalent only suggests, and never rejects anyone."
     },
     "team": {
       "title": "Join the Credalent team",

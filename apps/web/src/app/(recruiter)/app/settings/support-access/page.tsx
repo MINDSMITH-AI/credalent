@@ -1,6 +1,7 @@
 import { defaultLocale, defaultTimeZone, getTranslations } from '@credalent/i18n';
-import { Card, PageLayout } from '@credalent/ui';
+import { Breadcrumb, Card, PageLayout } from '@credalent/ui';
 import type { Metadata } from 'next';
+import Link from 'next/link';
 import { forbidden } from 'next/navigation';
 import { loadSupportAccess } from '@/features/settings/services/loadSupportAccess.ts';
 import { requireScreen } from '@/features/shell/services/request.ts';
@@ -21,7 +22,21 @@ export default async function SupportAccessPage() {
   if (!role || !isAdmin(role)) forbidden();
   const [request, t] = await Promise.all([loadSupportAccess(), getTranslations(defaultLocale, defaultTimeZone)]);
   return (
-    <PageLayout title={t('settings.supportAccess.title')} description={t('settings.supportAccess.description')}>
+    <PageLayout
+      breadcrumb={
+        <Breadcrumb
+          label={t('breadcrumb.label')}
+          items={[
+            <Link key="up" href="/app/settings">
+              {t('shell.nav.settings')}
+            </Link>,
+            t('settings.supportAccess.title'),
+          ]}
+        />
+      }
+      title={t('settings.supportAccess.title')}
+      description={t('settings.supportAccess.description')}
+    >
       {request ? (
         <SupportAccessClient request={request} />
       ) : (

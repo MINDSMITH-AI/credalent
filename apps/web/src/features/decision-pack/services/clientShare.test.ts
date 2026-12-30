@@ -17,6 +17,7 @@ const preview = {
   preparedFor: 'Hassan Barakat',
   members: [{ candidateId: id(20) }, { candidateId: id(21) }],
   competencies: [{}, {}, {}],
+  decided: null,
 };
 const fake = vi.hoisted(() => ({
   sharePack: vi.fn(),
@@ -117,8 +118,22 @@ describe('shareWithClient', () => {
           competencies: 3,
           expiresAt: EXPIRES,
           link: `https://credalent.example/share/${TOKEN}`,
+          decided: false,
         },
       }),
+    );
+  });
+
+  // A pack is decided for all of its people at once (`recordDecisions` refuses a partial set).
+  it.each([
+    ['is', { by: 'Alex Recruiter', at: EXPIRES }, true],
+    ['is not', null, false],
+  ])('AIV-P1-778: the email says so when the pack %s decided', async (_case, recorded, decided) => {
+    fake.preview.mockResolvedValue({ ...preview, decided: recorded });
+    await shareWithClient(input);
+    expect(fake.queueEmail).toHaveBeenCalledWith(
+      expect.anything(),
+      expect.objectContaining({ data: expect.objectContaining({ decided }) }),
     );
   });
 

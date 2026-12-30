@@ -16,7 +16,7 @@ import {
 } from '@credalent/ui';
 import type { Route } from 'next';
 import Link from 'next/link';
-import type { ReactNode } from 'react';
+import { useRef, type ReactNode } from 'react';
 import { EmailPreview } from '@/features/decision-pack';
 import { WORDS_MAX, type AddPeopleView } from '../domain/addPeople.ts';
 import { GROUPS, RoleCards, RoleLists, Sent, TEAM } from './AddPeopleParts.tsx';
@@ -41,8 +41,9 @@ import { JobPicker } from './JobPicker.tsx';
  *   owner sees the plan (ADR-029 point 9), and the owner, who adds people too, needs somewhere to turn.
  * - The primary button opens the shared preview card first (who is added, and the email as it leaves); "See the email"
  *   opens that same preview and is a button, not a link to the email artboard. Nothing is sent before Confirm.
- * - Problems with an address are named under the field once it is left or sending is tried, and "Choose the jobs" under
- *   the checkboxes; the artboard draws neither. The words field counts its characters.
+ * - Problems with an address are named under the field once it is left or sending is tried, and "Choose the jobs" above
+ *   the checkboxes. When sending is tried, the focus goes to the field or checkbox that stops it; the artboard draws none of
+ *   this. The words field counts its characters.
  * - Cancel and the send button are in the page's bottom bar (`FormFooter`, DESIGN.md "Bottom bar"), not in the summary
  *   card where the artboard draws them: the newer rule wins. "Send N invitations" keeps its verb; "See the email" stays
  *   in the card.
@@ -62,6 +63,8 @@ export function AddPeople({ view, outbound }: Props) {
   const t = useTranslations('members');
   const tPlaces = useTranslations('members.places');
   const tForms = useTranslations('forms');
+  const emailField = useRef<HTMLInputElement>(null);
+  const jobChoice = useRef<HTMLFormElement>(null);
   if (view.result) return <Sent view={view} outbound={outbound} />;
   const count = view.addresses.length;
   const role = t(`roles.${view.role}`);
@@ -72,6 +75,19 @@ export function AddPeople({ view, outbound }: Props) {
     ...(clients ?? []).filter((c) => view.access.clientIds.includes(c.value)),
     ...jobs.filter((j) => view.access.jobIds.includes(j.value)),
   ].map((option) => option.label);
+  // When the preview does not open, what stops it is brought into view and focused: a refused address first, as it is
+  // the higher on the page, then the job choice.
+  const preview = () => {
+    view.onPreview();
+    const jobMissing = view.scoped && view.access.jobIds.length + view.access.clientIds.length === 0;
+    const target = view.refused
+      ? emailField.current
+      : jobMissing
+        ? jobChoice.current?.querySelector<HTMLElement>('input, button')
+        : null;
+    target?.scrollIntoView?.({ block: 'center' });
+    target?.focus({ preventScroll: true });
+  };
   return (
     <div className="grid items-start gap-5 lg:grid-cols-2">
       <div className="flex flex-col gap-5">
@@ -94,6 +110,7 @@ export function AddPeople({ view, outbound }: Props) {
             {(control) => (
               <Input
                 {...control}
+                ref={emailField}
                 type="text"
                 inputMode="email"
                 autoComplete="off"
@@ -113,8 +130,14 @@ export function AddPeople({ view, outbound }: Props) {
           <Card contentClassName="flex flex-col gap-3">
             <h2 className="text-card font-bold text-text">{t('add.see')}</h2>
             {view.leads && <GroupSelect view={view} />}
+            {view.jobsMissing && (
+              <p id="add-jobs-error" role="alert" className="text-body text-err-text">
+                {t('invite.errors.jobsRequired')}
+              </p>
+            )}
             {/* The picker's checkboxes are its own; their ticks are read here on every change. */}
             <form
+              ref={jobChoice}
               key={view.leads ? view.group?.value : undefined}
               onSubmit={(event) => event.preventDefault()}
               onChange={(event) => {
@@ -124,11 +147,6 @@ export function AddPeople({ view, outbound }: Props) {
             >
               <JobPicker jobs={jobs} clients={clients} errorId={view.jobsMissing ? 'add-jobs-error' : undefined} />
             </form>
-            {view.jobsMissing && (
-              <p id="add-jobs-error" role="alert" className="text-body text-err-text">
-                {t('invite.errors.jobsRequired')}
-              </p>
-            )}
           </Card>
         )}
         <Card>
@@ -174,7 +192,7 @@ export function AddPeople({ view, outbound }: Props) {
             </div>
           )}
           {outbound && (
-            <Button variant="ghost" className="self-start" disabled={count === 0 || full} onClick={view.onPreview}>
+            <Button variant="ghost" className="self-start" disabled={count === 0 || full} onClick={preview}>
               {t('add.seeEmail')}
             </Button>
           )}
@@ -224,7 +242,7 @@ export function AddPeople({ view, outbound }: Props) {
           </Link>
         }
         main={
-          <Button variant="primary" disabled={count === 0 || full} onClick={view.onPreview}>
+          <Button variant="primary" disabled={count === 0 || full} onClick={preview}>
             <SendIcon />
             {send}
           </Button>

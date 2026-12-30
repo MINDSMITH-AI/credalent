@@ -556,3 +556,16 @@ describe('Recruiter app shell', () => {
     vi.useRealTimers();
   });
 });
+
+// AIV-P1-778: Groups lights Team, which a group's leader who is not an admin has no entry for.
+describe('the lit entry on Groups', () => {
+  it.each([
+    ['a recruiter', ['member', 'recruiter'], 'Settings'],
+    ['an admin', ['member', 'recruiter', 'admin'], 'Team'],
+  ] as const)('%s reads %s', (_who, capabilities, name) => {
+    pathname = '/app/settings/groups';
+    renderShell({ capabilities: [...capabilities] });
+    const current = screen.getAllByRole('link').filter((link) => link.getAttribute('aria-current') === 'page');
+    expect(current.map((link) => link.textContent)).toEqual([name]);
+  });
+});
