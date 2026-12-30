@@ -1002,14 +1002,14 @@ describe('each operator role reaches only its own part of the console', () => {
     }
   });
 
-  // AIV-P2-238: trials are counted on the UTC day (AIV-P5-056), the rest of the book on the Gulf day.
-  it('gives the book both days: the Gulf one, and the UTC one for trials', async () => {
+  // AIV-P2-241: the whole book, trials included, is counted on the Gulf day.
+  it('counts the book on the Gulf day, not the UTC one', async () => {
     supportConsole.openCounts.mockResolvedValue({});
     ai.usage.mockResolvedValue({ dailyBudget: 0, days: [] });
     roles.set('rania.k@example.com', 'owner');
     vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-12-29T20:30:00Z') });
     try {
-      expect(await m.businessBook()).toMatchObject({ today: '2026-12-30', trialToday: '2026-12-29' });
+      expect(await m.businessBook()).toMatchObject({ today: '2026-12-30' });
     } finally {
       vi.useRealTimers();
     }
@@ -1064,6 +1064,17 @@ describe('each operator role reaches only its own part of the console', () => {
     expect(await dashboardReads()).toEqual({ workspaces: undefined, ai: undefined, catalogue: undefined });
     expect(listStatuses).not.toHaveBeenCalled();
     expect(catalogue.getEditor).not.toHaveBeenCalled();
+  });
+
+  // SAFETY: mutation check: gave the UTC day as today -> this test failed (30 December)
+  it('gives a workspace’s account actions the Gulf day as today, from 20:00 UTC', async () => {
+    roles.set('rania.k@example.com', 'owner');
+    vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-12-30T20:00:00Z') });
+    try {
+      expect(await getWorkspaceSubscription(DEMO)).toMatchObject({ today: '2026-12-31' });
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('plans and prices of a workspace are not read for a role that may not change a subscription', async () => {

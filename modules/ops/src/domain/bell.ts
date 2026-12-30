@@ -56,7 +56,7 @@ export type BellWorkspace = {
   name: string;
   status: string;
   createdAt: Date;
-  /** A UTC calendar day; null without a trial. */
+  /** A Gulf calendar day; null without a trial. */
   trialEndsOn: string | null;
 };
 /** An open support request as the index holds it: ids and times, nothing anyone typed. */
@@ -241,9 +241,10 @@ export function entryItems(entries: readonly BellEntry[], kinds: readonly NewsKi
 export const trialItems = (workspaces: readonly BellWorkspace[], now: Date): NewsItem[] =>
   workspaces.flatMap(({ id, status, trialEndsOn }): NewsItem[] => {
     if (status !== 'active' || !trialEndsOn) return [];
-    // The trial works through its last day (UTC) and is over when the next one starts.
-    const over = new Date(Date.parse(trialEndsOn) + DAY);
-    const soon = new Date(Date.parse(trialEndsOn) - TRIAL_SOON_DAYS * DAY);
+    // The trial works through its last Gulf day and is over at the next Gulf midnight.
+    const lastDayStarts = Date.parse(`${trialEndsOn}T00:00:00+04:00`);
+    const over = new Date(lastDayStarts + DAY);
+    const soon = new Date(lastDayStarts - TRIAL_SOON_DAYS * DAY);
     if (over <= now)
       return over >= newsSince(now) ? [{ kind: 'trial', what: 'trial_ended', at: over, workspaceId: id }] : [];
     return soon <= now ? [{ kind: 'trial', what: 'trial_ending', at: soon, workspaceId: id }] : [];

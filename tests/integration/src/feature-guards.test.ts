@@ -19,6 +19,7 @@ import { createApprovedRubricReads, createJobs } from '@credalent/jobs/compositi
 import { createCompanyPeople, createWorkspaces, settingsAsSystem } from '@credalent/workspaces/composition';
 import { sql } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
+import { gulfDay } from '@credalent/i18n/gulf-day';
 import {
   createFeatureGate,
   firstEvidenceCheck,
@@ -207,7 +208,7 @@ beforeAll(async () => {
         planId,
         members: fields.membersIncluded as number,
         period: 'monthly',
-        startsOn: new Date().toISOString().slice(0, 10),
+        startsOn: gulfDay(new Date()),
         payment: 'invoice',
         addOns: [],
         overrides: [],

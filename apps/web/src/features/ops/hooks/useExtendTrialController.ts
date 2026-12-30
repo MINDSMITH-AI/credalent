@@ -15,7 +15,7 @@ export type CurrentTrial = {
   name: string;
   endsOn: string;
   extendedDays: number;
-  /** The server's UTC day, so the preview and the server start from the same one. */
+  /** The server's Gulf day, so the preview and the server start from the same one. */
   today: string;
 };
 

@@ -82,7 +82,8 @@ export type {
   Source,
   VisitCount,
 } from '../domain/business.ts';
-export { gulfDay, gulfMonth } from '../application/business.ts';
+export { gulfDay } from '@credalent/i18n/gulf-day';
+export { gulfMonth } from '../application/business.ts';
 export type { SaveMonthInput, SetDecisionInput } from '../application/business.ts';
 
 /**

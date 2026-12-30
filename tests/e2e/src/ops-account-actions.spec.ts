@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test';
+import { gulfDay } from '@credalent/i18n/gulf-day';
 import { signIn, signInOperator } from './auth.ts';
 import { choose } from './choose.ts';
 import { expectAccessible } from './gallery.ts';
@@ -9,7 +10,7 @@ import { approvedWorkspace, onTrial, PIA, teamOnSale } from './workspaces.ts';
 // ranking are proven in tests/integration/src/subscriptions.test.ts and ops-status.test.ts; the dialogs' states in
 // AccountActions.test.tsx. Synthetic names only.
 
-const day = (offset: number) => new Date(Date.now() + offset * 86_400_000).toISOString().slice(0, 10);
+const day = (offset: number) => gulfDay(new Date(Date.now() + offset * 86_400_000));
 
 test('J0: the operator changes a plan’s seats after a preview with a reason', async ({ page }) => {
   const stamp = `${Date.now()}`;

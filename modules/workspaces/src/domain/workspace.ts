@@ -63,7 +63,7 @@ export type Workspace = {
   synthetic: boolean;
   status: WorkspaceStatus;
   createdAt: Date;
-  /** The trial's last day (UTC, `YYYY-MM-DD`); null for a workspace not on trial, or one that has subscribed. */
+  /** The trial's last day (a Gulf day, `YYYY-MM-DD`); null for a workspace not on trial, or one that has subscribed. */
   trialEndsOn: string | null;
   /** The places of a trial an operator started (AIV-P5-056); null or absent otherwise. Read only while the trial runs. */
   trialSeats?: number | null;

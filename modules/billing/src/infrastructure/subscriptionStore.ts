@@ -2,6 +2,7 @@ import type { AuditContract } from '@credalent/audit';
 import type { Tx } from '@credalent/db/client';
 import { lockInTransaction } from '@credalent/db/with-workspace';
 import { and, asc, count, desc, eq, gt, inArray, isNotNull, isNull, lte, or, sql } from 'drizzle-orm';
+import { gulfDay } from '@credalent/i18n/gulf-day';
 import type {
   ComplimentaryStore,
   DeletedSubscription,
@@ -198,7 +199,8 @@ const readChanges = async (tx: Tx, subscriptionId: string): Promise<Change[]> =>
     planId,
     members,
     effectiveOn,
-    recordedOn: createdAt.toISOString().slice(0, 10),
+    // So a change superseded by one made from 00:00 Gulf on its own due day has applied (ADR-023 point 23).
+    recordedOn: gulfDay(createdAt),
   }));
 };
 
@@ -247,7 +249,7 @@ export async function countWorkspacesByPlan(tx: Tx, today: string): Promise<Reco
  * counted, because billing holds no list of workspaces; count in SQL, or from the directory, past a few hundred.
  */
 export async function countWorkspacesByFeature(tx: Tx, now: Date): Promise<Record<string, number>> {
-  const today = now.toISOString().slice(0, 10);
+  const today = gulfDay(now);
   const rows = await tx
     .select({ workspaceId: workspaceSubscription.workspaceId })
     .from(workspaceSubscription)
