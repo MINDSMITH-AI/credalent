@@ -946,14 +946,19 @@ describe('each operator role reaches only its own part of the console', () => {
     invoiceCall.mockClear();
     // Two companies, so a read of every company's would show.
     const both = { total: 2, summaries: [summary, { ...summary, id: 'w-2' }] };
-    listSummaries.mockResolvedValue(both);
-    invoiceCall.mockImplementation(async (name, id) => (name === 'listOf' ? [{ id: `invoice of ${String(id)}` }] : []));
-    expect(await m.listCompanyInvoices({ id: DEMO, name: 'QA Blue Falcon' })).toEqual([
-      { id: `invoice of ${DEMO}`, customer: 'QA Blue Falcon' },
-    ]);
-    expect(invoiceCall.mock.calls).toEqual([['listOf', DEMO]]);
-    invoiceCall.mockImplementation(async () => []);
-    listSummaries.mockResolvedValue({ total: 1, summaries: [summary] });
+    try {
+      listSummaries.mockResolvedValue(both);
+      invoiceCall.mockImplementation(async (name, id) =>
+        name === 'listOf' ? [{ id: `invoice of ${String(id)}` }] : [],
+      );
+      expect(await m.listCompanyInvoices({ id: DEMO, name: 'QA Blue Falcon' })).toEqual([
+        { id: `invoice of ${DEMO}`, customer: 'QA Blue Falcon' },
+      ]);
+      expect(invoiceCall.mock.calls).toEqual([['listOf', DEMO]]);
+    } finally {
+      invoiceCall.mockImplementation(async () => []);
+      listSummaries.mockResolvedValue({ total: 1, summaries: [summary] });
+    }
   });
 
   it('a country is saved in AED under its own name, whatever the request says, by the signed-in operator', async () => {
@@ -4229,16 +4234,21 @@ describe('Feature: Search from the console top bar (AIV-P5-063)', () => {
       stopped: false,
     }));
     const week = vi.fn(async () => ({}));
-    Object.assign(news, { list, week });
-    listSummaries.mockClear();
-    asRole('admin');
-    getSummary.mockImplementation(async (id: string) => ({ ...summary, id, name: `Company ${id}` }));
-    const found = await operatorModule.listMessages({ filter: 'all', page: 1, workspaceId: 'e' });
-    expect(list).toHaveBeenCalledWith({ filter: 'all', page: 1, workspaceId: 'e' });
-    expect(week).not.toHaveBeenCalled();
-    expect(found.week).toBeNull();
-    expect(found.rows[0]?.companies).toEqual({ names: ['Company e', 'Company a', 'Company b'], more: 2 });
-    getSummary.mockImplementation(async () => summary);
+    const before = { ...news };
+    try {
+      Object.assign(news, { list, week });
+      listSummaries.mockClear();
+      asRole('admin');
+      getSummary.mockImplementation(async (id: string) => ({ ...summary, id, name: `Company ${id}` }));
+      const found = await operatorModule.listMessages({ filter: 'all', page: 1, workspaceId: 'e' });
+      expect(list).toHaveBeenCalledWith({ filter: 'all', page: 1, workspaceId: 'e' });
+      expect(week).not.toHaveBeenCalled();
+      expect(found.week).toBeNull();
+      expect(found.rows[0]?.companies).toEqual({ names: ['Company e', 'Company a', 'Company b'], more: 2 });
+    } finally {
+      getSummary.mockImplementation(async () => summary);
+      Object.assign(news, before);
+    }
   });
 
   it('looks an email address or a phone number up nowhere', async () => {

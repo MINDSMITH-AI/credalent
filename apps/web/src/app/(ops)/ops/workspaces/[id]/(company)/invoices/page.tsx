@@ -6,7 +6,7 @@ import Link from 'next/link';
 import { CompanyInvoices } from '@/features/ops/components/CompanyInvoices.tsx';
 import { PAGE_SIZE } from '@/features/ops/domain/masterData.ts';
 import { companyTabHref } from '@/features/ops/domain/workspaces.ts';
-import { listCompanyInvoices, platformOperator } from '@/server/operator';
+import { billingConsole, listCompanyInvoices, platformOperator } from '@/server/operator';
 import { openCompany } from '../openCompany.ts';
 
 export async function generateMetadata(): Promise<Metadata> {
@@ -21,6 +21,8 @@ export default async function CompanyInvoicesPage({
   searchParams,
 }: PageProps<'/ops/workspaces/[id]/invoices'>) {
   await platformOperator('subscription.change');
+  // The layout's not found does not stop this page running: without this the pilot would log a view.
+  await billingConsole('subscription.change');
   const query = await searchParams;
   const { workspace } = await openCompany(params);
   const rows = await listCompanyInvoices(workspace);

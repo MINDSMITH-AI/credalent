@@ -11,6 +11,7 @@ const FALCON = '0190d4a2-0000-7000-8000-0000000000b2';
 const CURSOR = '0190d4a2-0000-7000-8000-0000000000c3';
 const server = vi.hoisted(() => ({
   platformOperator: vi.fn(async () => ({ userId: 'op', role: 'owner' })),
+  billingConsole: vi.fn(async () => ({ userId: 'op' })),
   getWorkspaceFacts: vi.fn(async () => ({ id: '0190d4a2-0000-7000-8000-0000000000b2', name: 'QA Blue Falcon' })),
   recordPlatform: vi.fn(async () => undefined),
   supportQueue: vi.fn(async () => ({})),
@@ -51,12 +52,14 @@ describe.each([
   });
 });
 
-// SAFETY: mutation check: skip on page param restored -> test failed
+// SAFETY: mutation check: gave openCompany the query and skipped its record on `page` -> "records a view whatever the
+// address carries" failed for Invoices and payments
 describe.each([
   ['Support', SupportPage, { filter: 'all' }],
   ['Messages', MessagesPage, { page: '1' }],
   ['Activity', ActivityPage, { cursor: CURSOR }],
   ['Invoices and payments', InvoicesPage, { page: '1' }],
+  ['Subscription', SubscriptionPage, { page: '1' }],
 ] as const)('the log and the %s tab', (_tab, page, within) => {
   it('records a view whatever the address carries', async () => {
     await open(page as Page, within);
@@ -65,5 +68,17 @@ describe.each([
       action: 'ops.workspace_viewed',
       subject: { type: 'workspace', id: FALCON },
     });
+  });
+});
+
+// SAFETY: mutation check: removed billingConsole from the two pages -> both cases failed (a view was recorded)
+describe.each([
+  ['Subscription', SubscriptionPage],
+  ['Invoices and payments', InvoicesPage],
+] as const)('the %s tab in the pilot', (_tab, page) => {
+  it('is not found, and records no view', async () => {
+    server.billingConsole.mockRejectedValueOnce(new Error('404'));
+    await expect(open(page as Page)).rejects.toThrow('404');
+    expect(server.recordPlatform).not.toHaveBeenCalled();
   });
 });

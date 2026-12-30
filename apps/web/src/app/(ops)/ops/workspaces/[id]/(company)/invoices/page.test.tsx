@@ -10,6 +10,7 @@ const rows = Array.from({ length: 12 }, (_, i) => rowFixture({ id: `row-${i}` })
 const listCompanyInvoices = vi.hoisted(() => vi.fn());
 vi.mock('@/server/operator', () => ({
   platformOperator: async () => ({ userId: 'op', role: 'owner' }),
+  billingConsole: async () => ({ userId: 'op' }),
   getWorkspaceFacts: async () => ({ id: FALCON, name: 'QA Blue Falcon' }),
   getAudit: () => ({ recordPlatform: async () => undefined }),
   listCompanyInvoices,

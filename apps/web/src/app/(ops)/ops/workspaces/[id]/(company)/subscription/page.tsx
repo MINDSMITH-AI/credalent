@@ -4,6 +4,7 @@ import { notFound } from 'next/navigation';
 import { BillingDetailsCard } from '@/features/ops/components/BillingDetailsCard.tsx';
 import { sellablePlans, type Plan } from '@/features/ops/domain/subscriptions.ts';
 import {
+  billingConsole,
   getBillingDetails,
   getWorkspaceSubscription,
   listDeletedSubscriptions,
@@ -30,6 +31,8 @@ const planOptions = (plans: Plan[], current: { planId: string; planName: string 
 // A company's subscription with its actions, who is billed, and what was deleted (AIV-P2-245).
 export default async function CompanySubscriptionPage({ params }: PageProps<'/ops/workspaces/[id]/subscription'>) {
   await platformOperator('subscription.change');
+  // The layout's not found does not stop this page running: without this the pilot would log a view.
+  await billingConsole('subscription.change');
   const { workspace } = await openCompany(params);
   const [account, billing, deleted, t] = await Promise.all([
     getWorkspaceSubscription(workspace.id),

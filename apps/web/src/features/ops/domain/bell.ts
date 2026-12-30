@@ -1,5 +1,6 @@
 // The operator bell's rows as the panel shows them (AIV-P2-230). Pure: no React, no I/O (ADR-003).
 import type { NeedsKind, NewsKind } from '@credalent/ops';
+import { companyTabHref } from './workspaces.ts';
 
 export type BellRow = {
   key: string;
@@ -56,9 +57,14 @@ const NEWS_PAGES: Partial<Record<NewsKind, string>> = {
   evaluation: '/ops/master-data/evaluations',
   team: '/ops/team',
 };
+/** What a company's news is acted on from its Subscription tab (AIV-P2-245); the rest from its Overview. */
+const SUBSCRIPTION_NEWS: readonly NewsKind[] = ['subscription', 'trial'];
 /** Everything else is about one company. */
-export const newsHref = ({ kind, workspaceId }: { kind: NewsKind; workspaceId: string | null }): string =>
-  NEWS_PAGES[kind] ?? (workspaceId ? `/ops/workspaces/${workspaceId}` : '/ops/workspaces');
+export const newsHref = ({ kind, workspaceId }: { kind: NewsKind; workspaceId: string | null }): string => {
+  if (NEWS_PAGES[kind]) return NEWS_PAGES[kind];
+  if (!workspaceId) return '/ops/workspaces';
+  return companyTabHref(workspaceId, SUBSCRIPTION_NEWS.includes(kind) ? 'subscription' : 'overview');
+};
 
 /** The bell's number, and whether a source could not be read. */
 export type BellCount = { waiting: number; partial: boolean };
