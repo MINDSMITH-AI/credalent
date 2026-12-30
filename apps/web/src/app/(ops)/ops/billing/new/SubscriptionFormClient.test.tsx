@@ -349,7 +349,7 @@ describe('The form goes where the operator has to look (AIV-P2-238)', () => {
     Reflect.deleteProperty(Element.prototype, 'scrollIntoView');
     await user.click(screen.getByRole('button', { name: 'Create subscription' }));
     expect((await screen.findByRole('link', { name: 'See the workspace' })).getAttribute('href')).toBe(
-      '/ops/workspaces/0190d4a2-0000-7000-8000-0000000000a1',
+      '/ops/workspaces/0190d4a2-0000-7000-8000-0000000000a1/subscription',
     );
   });
 });

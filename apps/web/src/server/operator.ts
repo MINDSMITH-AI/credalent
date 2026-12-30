@@ -541,11 +541,11 @@ export async function changeFirstAdminAddress(input: {
 }
 
 /** One workspace's facts with its last 7 UTC days of AI tokens, or null when there is none. Checks the policy too. */
-export async function getWorkspaceFacts(workspaceId: string): Promise<WorkspaceFacts | null> {
+export const getWorkspaceFacts = cache(async (workspaceId: string): Promise<WorkspaceFacts | null> => {
   await platformOperator('workspaces.view');
   const summary = await opsReads().workspaces.getSummary(workspaceId);
   return summary && withFacts(summary, 7);
-}
+});
 
 /**
  * Sets a workspace's daily AI budget (null: the platform default), audited with the operator from the session in the
@@ -3508,12 +3508,13 @@ const byIssue = (a: InvoiceListRow, b: InvoiceListRow) =>
     ? (b.number ?? '').localeCompare(a.number ?? '') || b.periodFrom.localeCompare(a.periodFrom)
     : (b.issuedOn ?? '9').localeCompare(a.issuedOn ?? '9');
 
-/** One company's invoices and credit notes (AIV-P2-245), ordered as `listInvoices`. Null for no such workspace. */
-export async function listCompanyInvoices(workspaceId: string): Promise<InvoiceListRow[] | null> {
+/**
+ * One company's invoices and credit notes (AIV-P2-245), ordered as `listInvoices`. The caller has read the company, so
+ * its name is not looked up again; the id scopes the read (row-level security).
+ */
+export async function listCompanyInvoices({ id, name }: { id: string; name: string }): Promise<InvoiceListRow[]> {
   await invoiceConsole();
-  const customer = (await invoiceCustomers()).find((c) => c.id === workspaceId)?.name;
-  if (!customer) return null;
-  return (await getInvoices().listOf(workspaceId)).map((row) => ({ ...row, customer })).toSorted(byIssue);
+  return (await getInvoices().listOf(id)).map((row) => ({ ...row, customer: name })).toSorted(byIssue);
 }
 
 type InvoiceRefIds = { workspaceId: string; id: string };

@@ -11,9 +11,11 @@ import { AuditLog } from './AuditLog.tsx';
 import { CompanyInvoices } from './CompanyInvoices.tsx';
 import { CompanyTabs } from './CompanyTabs.tsx';
 import { MessagesList } from './MessagesList.tsx';
+import { NewRequestDialog } from './SupportDialogs.tsx';
 import { SupportList } from './SupportList.tsx';
 
 // AIV-P2-245: what a company's tabs draw. Synthetic company names.
+const FALCON = '0190d4a2-0000-7000-8000-0000000000b2';
 const COMPANY = '/ops/workspaces/0190d4a2-0000-7000-8000-0000000000b2';
 vi.mock('next/navigation', () => ({
   usePathname: () => '/ops/workspaces/0190d4a2-0000-7000-8000-0000000000b2/invoices',
@@ -125,22 +127,22 @@ it('says for each message whether it went to all companies or to this one, witho
   expect(await violations(container)).toEqual([]);
 });
 
+const noRequests: SupportQueue = {
+  filter: 'all',
+  page: 1,
+  total: 0,
+  pageSize: 10,
+  counts: { all: 0, new: 0, mine: 0, waiting: 0, solved: 0 },
+  rows: [],
+  team: [{ id: 'op', name: 'Pia Platform', open: 4 }],
+  me: 'op',
+  figures: { answeredOnTime: null, firstAnswerMinutes: null, solvedInOneReply: null, ratings: null },
+  problems: [],
+};
 it('shows a company’s requests without the team or today’s figures, and says when there are none', async () => {
-  const queue: SupportQueue = {
-    filter: 'all',
-    page: 1,
-    total: 0,
-    pageSize: 10,
-    counts: { all: 0, new: 0, mine: 0, waiting: 0, solved: 0 },
-    rows: [],
-    team: [{ id: 'op', name: 'Pia Platform', open: 4 }],
-    me: 'op',
-    figures: { answeredOnTime: null, firstAnswerMinutes: null, solvedInOneReply: null, ratings: null },
-    problems: [],
-  };
   const { container } = show(
     <SupportList
-      queue={queue}
+      queue={noRequests}
       taking={false}
       notice={null}
       onTake={vi.fn()}
@@ -154,6 +156,23 @@ it('shows a company’s requests without the team or today’s figures, and says
   expect(await violations(container)).toEqual([]);
 });
 
+// SAFETY: mutation check: chose the text from `counts.all` alone -> this test failed
+it('says only that none is open when the company has solved requests', () => {
+  show(
+    <SupportList
+      queue={{ ...noRequests, counts: { ...noRequests.counts, solved: 3 } }}
+      taking={false}
+      notice={null}
+      onTake={vi.fn()}
+      onAssign={vi.fn()}
+      onFilterChange={vi.fn()}
+      company={`${COMPANY}/support`}
+    />,
+  );
+  expect(screen.getByText('No open requests from this company.')).toBeTruthy();
+  expect(screen.queryByText('No requests from this company yet.')).toBeNull();
+});
+
 it('leads back to the first page of a company’s activity from a later one', () => {
   show(
     <AuditLog
@@ -161,4 +180,34 @@ it('leads back to the first page of a company’s activity from a later one', ()
     />,
   );
   expect(screen.getByRole('link', { name: 'Previous page' }).getAttribute('href')).toBe(`${COMPANY}/activity`);
+});
+
+// SAFETY: mutation check: left the dialog's select enabled -> this test failed
+it('the dialog’s company select is locked when the company is fixed', () => {
+  show(
+    <NewRequestDialog
+      view={{
+        open: true,
+        fixed: true,
+        form: {
+          requestKey: 'k',
+          workspaceId: FALCON,
+          memberEmail: '',
+          subject: 'broken',
+          stuck: 'slow',
+          title: '',
+          text: '',
+        },
+        workspaces: [{ id: FALCON, name: 'QA Blue Falcon' }],
+        error: null,
+        pending: false,
+        onOpenChange: vi.fn(),
+        onChange: vi.fn(),
+        onSubmit: vi.fn(),
+      }}
+    />,
+  );
+  const select = screen.getByRole('combobox', { name: 'Workspace' });
+  expect(select.hasAttribute('disabled') || select.getAttribute('aria-disabled') === 'true').toBe(true);
+  expect(select.textContent).toContain('QA Blue Falcon');
 });

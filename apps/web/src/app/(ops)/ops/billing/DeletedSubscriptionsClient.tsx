@@ -5,7 +5,7 @@ import { SuccessBanner } from '@credalent/ui';
 import { useState } from 'react';
 import { DeletedList } from '@/features/ops/components/DeletedList.tsx';
 import { RestoreDeleted } from '@/features/ops/components/RestoreDeleted.tsx';
-import { workspaceHref } from '@/features/ops/domain/workspaces.ts';
+import { companyTabHref } from '@/features/ops/domain/workspaces.ts';
 import { useRestoreSubscriptionController } from '@/features/ops/hooks/useRemovalControllers.ts';
 import type { DeletedSubscriptionRow } from '@/server/operator';
 
@@ -44,7 +44,7 @@ export function DeletedSubscriptionsClient({ rows }: { rows: DeletedSubscription
         rows={rows.map(({ id, workspaceId, customer, planName, at, by, reason }) => ({
           id,
           name: customer,
-          href: workspaceHref(workspaceId),
+          href: companyTabHref(workspaceId, 'subscription'),
           what: planName,
           at,
           by,

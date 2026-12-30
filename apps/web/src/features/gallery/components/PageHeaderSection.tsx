@@ -42,7 +42,7 @@ export function PageHeaderSection() {
         <PageHeader
           as="h2"
           title={h.title}
-          tabs={<PageTabs label={h.toolbar} tabs={[...h.pageTabs]} current="#pageheader" />}
+          tabs={<PageTabs label={h.pageTabsLabel} tabs={[...h.pageTabs]} current="#pageheader" />}
         />
       </State>
       <State title={h.breadcrumb.title}>

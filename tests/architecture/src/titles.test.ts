@@ -41,7 +41,7 @@ describe('browser titles (AIV-P1-336)', () => {
     expect(pages.filter((p) => !titled(p)).map(rel)).toEqual([]);
   });
 
-  // SAFETY: mutation check: removed generateMetadata from ops/workspaces/[id]/page.tsx -> this test failed
+  // SAFETY: mutation check: removed generateMetadata from ops/workspaces/[id]/(company)/(overview)/page.tsx -> this test failed
   it('every detail page (a dynamic segment) names its own entity', () => {
     expect(
       pages.filter((p) => /\[[^\].][^\]]*\]/.test(rel(p)) && !hasTitle(p) && !NO_ENTITY.includes(rel(p))).map(rel),

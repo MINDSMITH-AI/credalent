@@ -3,7 +3,6 @@ import { buttonClassName, FormFooter } from '@credalent/ui';
 import { Plus } from 'lucide-react';
 import type { Metadata, Route } from 'next';
 import Link from 'next/link';
-import { notFound } from 'next/navigation';
 import { CompanyInvoices } from '@/features/ops/components/CompanyInvoices.tsx';
 import { PAGE_SIZE } from '@/features/ops/domain/masterData.ts';
 import { companyTabHref } from '@/features/ops/domain/workspaces.ts';
@@ -22,12 +21,12 @@ export default async function CompanyInvoicesPage({
   searchParams,
 }: PageProps<'/ops/workspaces/[id]/invoices'>) {
   await platformOperator('subscription.change');
-  const { workspace } = await openCompany(params);
-  const rows = await listCompanyInvoices(workspace.id);
-  if (!rows) notFound();
+  const query = await searchParams;
+  const { workspace } = await openCompany(params, query);
+  const rows = await listCompanyInvoices(workspace);
   const pages = Math.max(1, Math.ceil(rows.length / PAGE_SIZE));
   // A page past the end, or none, is one that exists.
-  const page = Math.min(pages, Math.max(1, Math.trunc(Number((await searchParams).page)) || 1));
+  const page = Math.min(pages, Math.max(1, Math.trunc(Number(query.page)) || 1));
   const t = await getTranslations(defaultLocale, defaultTimeZone);
   return (
     <>

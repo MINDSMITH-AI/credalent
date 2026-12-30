@@ -12,14 +12,16 @@ export async function generateMetadata(): Promise<Metadata> {
   return { title: t('ops.workspaces.tabs.messages') };
 }
 
-// The messages a company was sent: by name, to everyone, or about a known problem that reached it (AIV-P2-245).
+// A company's messages (AIV-P2-245): those naming it, every one to all companies (also one sent before the company
+// existed, and planned ones), and a known problem's once it has been delivered to the company.
 export default async function CompanyMessagesPage({
   params,
   searchParams,
 }: PageProps<'/ops/workspaces/[id]/messages'>) {
   await platformOperator('news.write');
-  const { workspace } = await openCompany(params);
-  const query = messagesQuery.parse(await searchParams);
+  const asked = await searchParams;
+  const { workspace } = await openCompany(params, asked);
+  const query = messagesQuery.parse(asked);
   const found = await listMessages({ ...query, workspaceId: workspace.id });
   return (
     <CompanyMessagesClient

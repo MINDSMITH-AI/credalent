@@ -23,8 +23,9 @@ export default async function CompanyActivityPage({
   searchParams,
 }: PageProps<'/ops/workspaces/[id]/activity'>) {
   await platformOperator('audit.read');
-  const { workspace } = await openCompany(params);
-  const { cursor } = query.parse(await searchParams);
+  const asked = await searchParams;
+  const { workspace } = await openCompany(params, asked);
+  const { cursor } = query.parse(asked);
   const [utc, { rows, nextCursor }] = await Promise.all([
     intlConfig(defaultLocale, 'UTC'),
     listPlatformAudit(toEntryQuery({ target: workspace.id, cursor })),

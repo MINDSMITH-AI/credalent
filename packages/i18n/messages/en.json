@@ -6045,7 +6045,8 @@
         "tellTitle": "Tell the rest?",
         "tellBody": "Only those not told yet hear."
       },
-      "emptyCompany": "No requests from this company yet."
+      "emptyCompany": "No requests from this company yet.",
+      "emptyCompanyOpen": "No open requests from this company."
     },
     "supportSetup": {
       "title": "Setup",

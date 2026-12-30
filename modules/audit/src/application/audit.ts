@@ -103,6 +103,8 @@ export function auditUseCases({
     async listPlatformEntries(query: PlatformEntryQuery = {}): Promise<PlatformEntryPage> {
       // Throws a ZodError before any query: a page size over 50, a malformed cursor, an unknown key.
       const filter = platformEntryQuerySchema.parse(query);
+      // shortcut: a `targetId` is matched against `before` and `after ->> 'workspaceId'` too (0135), a scan of the whole
+      // table; add expression indexes on both when the log makes a company's Activity tab slow.
       const entries = await readPlatform(filter);
       return { entries, nextCursor: entries.length === filter.pageSize ? (entries.at(-1)?.id ?? null) : null };
     },

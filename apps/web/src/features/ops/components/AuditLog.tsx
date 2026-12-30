@@ -294,7 +294,7 @@ export function AuditLog({ filters, table, dates }: AuditLogView & { dates?: Dat
                   ? ready.nextHref
                   : (ready.firstHref ?? auditHref({ ...filters?.params, cursor: undefined }))
               }
-              renderLink={(href, props) => <Link href={href as Route} {...props} />}
+              renderLink={(href, props) => <Link href={href as Route} prefetch={false} {...props} />}
               label={tp('label')}
               previousLabel={tp('previous')}
               nextLabel={tp('next')}

@@ -140,6 +140,7 @@ export const sample = {
       alsoLabel: 'Your agent can also:',
     },
     tabsTitle: 'With page tabs',
+    pageTabsLabel: 'Company pages',
     pageTabs: [
       { href: '#pageheader', label: 'Overview' },
       { href: '#people', label: 'People' },

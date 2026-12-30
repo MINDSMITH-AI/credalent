@@ -181,7 +181,16 @@ export function SupportList({ queue, taking, notice, onTake, onAssign, onFilterC
           columns={columns}
           rows={shown}
           getRowId={(row) => row.id}
-          emptyMessage={t(filter !== 'solved' && counts.all === 0 ? (company ? 'emptyCompany' : 'empty') : 'noMatch')}
+          // `counts.all` is the open ones only, so a company with solved requests has had some.
+          emptyMessage={t(
+            filter === 'solved' || counts.all > 0
+              ? 'noMatch'
+              : !company
+                ? 'empty'
+                : counts.solved > 0
+                  ? 'emptyCompanyOpen'
+                  : 'emptyCompany',
+          )}
           stackBelow={{
             title: 'request',
             action: 'holder',
@@ -195,7 +204,7 @@ export function SupportList({ queue, taking, notice, onTake, onAssign, onFilterC
                 page={page - 1}
                 pages={pages}
                 hrefFor={(to) => supportHref(filter, to + 1, company)}
-                renderLink={(href, props) => <Link href={href as Route} {...props} />}
+                renderLink={(href, props) => <Link href={href as Route} prefetch={false} {...props} />}
                 summary={tp('summary', {
                   from: (page - 1) * pageSize + 1,
                   to: (page - 1) * pageSize + rows.length,

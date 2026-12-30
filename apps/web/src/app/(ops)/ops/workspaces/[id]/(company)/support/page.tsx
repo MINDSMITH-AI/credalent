@@ -15,8 +15,9 @@ export async function generateMetadata(): Promise<Metadata> {
 // A company's requests, open and solved (AIV-P2-245). A candidate's question belongs to no company, so none is here.
 export default async function CompanySupportPage({ params, searchParams }: PageProps<'/ops/workspaces/[id]/support'>) {
   await platformOperator('support.answer');
-  const { workspace } = await openCompany(params);
-  const queue = await supportQueue({ ...queueParamsSchema.parse(await searchParams), workspaceId: workspace.id });
+  const query = await searchParams;
+  const { workspace } = await openCompany(params, query);
+  const queue = await supportQueue({ ...queueParamsSchema.parse(query), workspaceId: workspace.id });
   return (
     <CompanySupportClient queue={queue} workspaceId={workspace.id} base={companyTabHref(workspace.id, 'support')} />
   );

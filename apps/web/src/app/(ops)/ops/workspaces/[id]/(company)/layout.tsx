@@ -23,6 +23,10 @@ import { StatusChangeClient } from '../../../StatusChangeClient.tsx';
  * - No artboard draws tabs; they are the console's page tabs, as under Business.
  * - "Invoices and payments", "Support" and "Messages" are on neither workspace artboard.
  * - "Export workspace data" on AWorkspace.dc.html is not built (owner: no data export).
+ * - Artboard 2.2 draws "Account actions" on the detail page: that card and the billing details are on the Subscription
+ *   tab, so every price is behind that tab's permission and pilot gate (ticket's tab table).
+ * - A tab's start button is in the bottom bar (DESIGN.md "Bottom bar"), not top right as the ticket's sketch draws;
+ *   "Start a subscription" is a secondary button inside its card, as that card already had it.
  */
 export default async function CompanyLayout({ children, params }: LayoutProps<'/ops/workspaces/[id]'>) {
   const { role } = await platformOperator('workspaces.view');

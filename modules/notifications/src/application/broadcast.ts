@@ -253,7 +253,7 @@ export function broadcastConsole(ports: {
     }: { filter?: ListFilter; page?: number; workspaceId?: string } = {}) {
       // One company's (AIV-P2-245): to everyone, to it by name, or already told (a known problem's). Another
       // company's by name is never among them.
-      // SAFETY: mutation check: made this `undefined` -> "a company's messages: to it and to all" failed
+      // SAFETY: mutation check: made this `undefined` -> "a company’s messages: to everyone, to it by name, and a known problem’s once it was told" failed
       const company =
         workspaceId === undefined
           ? undefined

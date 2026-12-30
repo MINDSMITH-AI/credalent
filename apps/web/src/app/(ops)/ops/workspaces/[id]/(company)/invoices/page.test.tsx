@@ -36,7 +36,7 @@ describe('the Invoices tab', () => {
   ])('page %s shows page %i with %i rows', async (asked, page, shown) => {
     const { table } = await open(asked);
     expect([table.page, table.pages, table.rows.length, table.total]).toEqual([page, 2, shown, 12]);
-    expect(listCompanyInvoices).toHaveBeenCalledWith(FALCON);
+    expect(listCompanyInvoices).toHaveBeenCalledWith({ id: FALCON, name: 'QA Blue Falcon' });
   });
 
   it('starts an invoice with the company chosen', async () => {

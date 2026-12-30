@@ -281,7 +281,7 @@ export function MessagesList({
               page={page - 1}
               pages={pages}
               hrefFor={(to) => messagesHref(filter, to + 1, company)}
-              renderLink={(href, props) => <Link href={href as Route} {...props} />}
+              renderLink={(href, props) => <Link href={href as Route} prefetch={false} {...props} />}
               summary={tp('summary', { from: (page - 1) * PAGE + 1, to: (page - 1) * PAGE + rows.length, total })}
               label={tp('label')}
               previousLabel={tp('previous')}

@@ -37,7 +37,7 @@ import {
   type PlanChangeRequest,
   type PlanResult,
 } from '../domain/account.ts';
-import { workspaceHref } from '../domain/workspaces.ts';
+import { companyTabHref } from '../domain/workspaces.ts';
 
 /** An expected refusal comes back as its code; anything else is a failure the dialog names. */
 const answered = async <T>(work: () => Promise<T>): Promise<PlanResult<T>> => {
@@ -59,7 +59,7 @@ export async function confirmWorkspacePlanChange(input: ConfirmPlanChangeRequest
   await platformOperator('subscription.change');
   const { requestKey, basedOn, effectiveOn, reason, ...fields } = confirmPlanChangeSchema.parse(input);
   const result = await answered(() => changeWorkspacePlan({ requestKey, basedOn, effectiveOn, reason, fields }));
-  if (result.ok) revalidatePath(workspaceHref(fields.workspaceId));
+  if (result.ok) revalidatePath(companyTabHref(fields.workspaceId, 'subscription'));
   return result;
 }
 
@@ -76,7 +76,7 @@ export async function confirmSubscriptionEnd(input: ConfirmEndSubscriptionReques
   await platformOperator('subscription.change');
   const { reason, ...fields } = confirmEndSubscriptionSchema.parse(input);
   const result = await answered(() => endWorkspaceSubscription({ reason, fields }));
-  if (result.ok) revalidatePath(workspaceHref(fields.workspaceId));
+  if (result.ok) revalidatePath(companyTabHref(fields.workspaceId, 'subscription'));
   return result;
 }
 
@@ -84,7 +84,7 @@ export async function extendTrialOfWorkspace(input: ExtendTrialRequest): Promise
   await platformOperator('trial.extend');
   const change = extendTrialSchema.parse(input);
   await extendWorkspaceTrial(change);
-  revalidatePath(workspaceHref(change.workspaceId));
+  revalidatePath(companyTabHref(change.workspaceId, 'subscription'));
 }
 
 /** What soft-deleting the workspace's subscription would do (AIV-P2-240). Writes nothing. */
@@ -95,7 +95,7 @@ export async function previewSubscriptionRemoval(workspaceId: string): Promise<P
 }
 
 const changedSubscription = (workspaceId: string) => {
-  revalidatePath(workspaceHref(workspaceId));
+  revalidatePath(companyTabHref(workspaceId, 'subscription'));
   revalidatePath('/ops/billing');
 };
 

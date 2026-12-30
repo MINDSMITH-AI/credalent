@@ -79,7 +79,8 @@ export interface AuditContract {
   /**
    * The platform audit log for the operator console (ADR-012 point 8, AIV-P2-053): opaque ids, action, reason, time and
    * platform values, newest first, at most 50 a page. Filters by action, operator, target id and a time range (`from`
-   * inclusive, `to` exclusive); pass the previous page's `nextCursor` as `cursor`. Reads through the database function
+   * inclusive, `to` exclusive); the target matches an entry's subject or the `workspaceId` in its values, so a
+   * company's id finds what is filed under an invoice, subscription or support request too (AIV-P2-245); pass the previous page's `nextCursor` as `cursor`. Reads through the database function
    * `audit.list_platform_entries`, so `aivera_app` still has no privilege on the table. Throws a `ZodError` for invalid
    * input before any query. Console code only (architecture rule `platform-audit-read-console-only`).
    */

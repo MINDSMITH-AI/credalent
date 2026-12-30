@@ -63,7 +63,7 @@ export function CompanyInvoices({
             page={page - 1}
             pages={pages}
             hrefFor={(to) => `${base}?page=${to + 1}`}
-            renderLink={(href, props) => <Link href={href as Route} {...props} />}
+            renderLink={(href, props) => <Link href={href as Route} prefetch={false} {...props} />}
             summary={tp('summary', { from: (page - 1) * pageSize + 1, to: (page - 1) * pageSize + rows.length, total })}
             label={tp('label')}
             previousLabel={tp('previous')}

@@ -18,7 +18,7 @@ import Link from 'next/link';
 import { useState, type ReactNode } from 'react';
 import type { BillingOverviewView, SubscriptionRow } from '../domain/billingOverview.ts';
 import { aed, atNoon, INVOICES_PAGE } from '../domain/invoices.ts';
-import { workspaceHref } from '../domain/workspaces.ts';
+import { companyTabHref } from '../domain/workspaces.ts';
 import { useInvoiceColumns } from './InvoicesList.tsx';
 
 const PAGE = 10;
@@ -38,7 +38,7 @@ const columns = (t: ReturnType<typeof useTranslations<'ops.billing'>>): DataTabl
     header: t('columns.customer'),
     cell: (row) => (
       <Link
-        href={workspaceHref(row.workspaceId) as Route}
+        href={companyTabHref(row.workspaceId, 'subscription') as Route}
         className="font-bold text-text underline-offset-4 hover:underline"
       >
         {row.customer}
