@@ -737,8 +737,16 @@ const identity = createIdentity(appDb, { trustedIssuer: 'worker: reads display n
 );
 // Packs made ready (time to decision, AIV-P2-026) and recorded hires (AIV-P2-032) on the decisions events' own queue.
 (CONSUMERS[PACK_SUMMARY_QUEUE] ??= []).push(
-  createShortlistHandler({ event: DecisionsRecordedV1, decisionsOf: readDecisionsAsSystem }),
-  createShortlistHandler({ event: DecisionChangedV1, decisionsOf: readDecisionsAsSystem }),
+  createShortlistHandler({
+    event: DecisionsRecordedV1,
+    decisionsOf: readDecisionsAsSystem,
+    hiringOwnerOf: readJobHiringOwnerAsSystem,
+  }),
+  createShortlistHandler({
+    event: DecisionChangedV1,
+    decisionsOf: readDecisionsAsSystem,
+    hiringOwnerOf: readJobHiringOwnerAsSystem,
+  }),
   createPackReadyHandler({ event: PackReadyV1 }),
   createHireHandler({ event: HireCompletedV1, applicationOf: readApplicationIdAsSystem }),
 );

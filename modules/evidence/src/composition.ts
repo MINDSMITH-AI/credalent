@@ -1938,7 +1938,7 @@ export function createFileReadHandlers(config: {
     readLocally,
     sha256: (data) => createHash('sha256').update(data).digest('hex'),
     readLinks: readDocumentLinks,
-    // Every stored CV claim is a slice of the CV text at its citation's offsets, so no placeholder reaches a recruiter.
+    // Every stored CV claim is the CV's own text at its citation's offsets (a word a line end broke is closed), so no placeholder reaches a recruiter.
     extract: async (workspaceId, _candidateId, sourceId, text, names, applicant) =>
       config.ai.generateStructured({
         ...parseCvRequest([{ id: sourceId, kind: 'cv', text }]),

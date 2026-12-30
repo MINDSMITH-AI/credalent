@@ -104,7 +104,8 @@ export function createInterviewHandlers(config: {
 
 /**
  * The worker job that keeps `insights.shortlist_decision` from the decisions module's `DecisionsRecorded.v1`: one row
- * per decided member, accepted when the hiring owner chose `advance`. `decisionsOf` is the decisions composition's
+ * per decided member, accepted when the decision is `advance`, and whether the job has a hiring owner, whose decision
+ * the recruiter records: only those count in the acceptance rate. `decisionsOf` is the decisions composition's
  * `readDecisionsAsSystem`. It runs beside intake's stage job on the same event (`createConsumer` runs every handler
  * of a type).
  */
@@ -115,6 +116,8 @@ export function createShortlistHandler(config: {
     workspaceId: string,
     packId: string,
   ): Promise<{ candidateId: string; decision: 'advance' | 'hold' | 'do_not_advance'; decidedAt: Date }[]>;
+  /** The jobs composition's `readJobHiringOwnerAsSystem`. */
+  hiringOwnerOf(tx: Tx, workspaceId: string, jobId: string): Promise<string | null>;
 }): Handler<{ packId: string; jobId: string }> {
   return {
     event: config.event,
@@ -122,6 +125,7 @@ export function createShortlistHandler(config: {
     consumer: `insights.shortlist.${config.event.type === 'DecisionsRecorded.v1' ? 'decisions-recorded' : 'decision-changed'}`,
     async handle(tx, { packId, jobId }, { workspaceId }) {
       const decisions = await config.decisionsOf(tx, workspaceId, packId);
+      const hasHiringOwner = (await config.hiringOwnerOf(tx, workspaceId, jobId)) !== null;
       await readModelWriter(tx).shortlistDecided(
         decisions.map((d) => ({
           workspaceId,
@@ -130,6 +134,7 @@ export function createShortlistHandler(config: {
           jobId,
           accepted: d.decision === 'advance',
           held: d.decision === 'hold',
+          hasHiringOwner,
           decidedAt: d.decidedAt,
         })),
       );

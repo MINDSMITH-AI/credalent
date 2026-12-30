@@ -303,7 +303,7 @@ export function CandidateProfile({
           <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
             <span>
               {[view.jobTitle, view.client].flatMap((part) => (part ? [`${part} · `] : []))}
-              <StageLine row={view} />
+              {view.hired ? t('people.all.only.hired') : <StageLine row={view} />}
             </span>
             {/* AIV-P2-140: the profile still opens for an archived person; the icon and the word say so. */}
             {view.archived && <Chip icon={<ArchiveIcon />}>{t('candidateProfile.archived')}</Chip>}
@@ -396,6 +396,7 @@ export function CandidateProfile({
           row={glance.row}
           rows={glance.rows}
           name={name}
+          hired={view.hired}
           cvFacts={view.cvFacts}
           requestedAt={actions?.requestedAt}
           requestState={actions?.requestState}
@@ -412,6 +413,7 @@ export function CandidateProfile({
                 // A candidate with no evidence to score has nothing backed either: Request evidence leads (AIV-P1-325),
                 // unless a request already waits for them (AIV-P1-466) or their answer waits to be reviewed (AIV-P2-165).
                 nothingBacked={
+                  !view.hired &&
                   !actions.requestedAt &&
                   actions.requestState !== 'answered' &&
                   (glance.row?.noEvidence === true || score?.backedScore === 0)
