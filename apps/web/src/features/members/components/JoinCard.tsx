@@ -177,20 +177,20 @@ function Requests({ view }: { view: JoinView }) {
           <span className="flex justify-end gap-2">
             <Button
               size="compact"
+              disabled={view.pending}
+              aria-label={t('yesTo', { person: row.label })}
+              onClick={() => view.onAdd(row)}
+            >
+              {t('yes')}
+            </Button>
+            <Button
+              size="compact"
               variant="ghost"
               disabled={view.pending}
               aria-label={t('noTo', { person: row.label })}
               onClick={() => view.onNo(row)}
             >
               {t('no')}
-            </Button>
-            <Button
-              size="compact"
-              disabled={view.pending}
-              aria-label={t('yesTo', { person: row.label })}
-              onClick={() => view.onAdd(row)}
-            >
-              {t('yes')}
             </Button>
           </span>
         ),

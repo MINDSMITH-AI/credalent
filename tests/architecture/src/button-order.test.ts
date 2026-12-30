@@ -15,21 +15,25 @@ const repoRoot = join(import.meta.dirname, '..', '..', '..');
  *
  * AIV-P2-248: a decision pair is also flagged when the accepting action is drawn before the declining one, also in a
  * table cell or card, as two buttons, two trigger components (named `…Button`, `…Change`, `…ChangeClient`), two
- * `preview()` calls or two ButtonRow slots. It knows the two by a whole message key segment (`t('agree')`, `t('noTo')`),
- * a `change="approve"` prop or a `preview('refuse')` argument. A declining action with no accepting one passes.
+ * `preview()` calls or two ButtonRow slots. It knows the two by a whole message key segment (`t('agree')`,
+ * `t('noTo')`), a `change="approve"` prop or a `preview('refuse')` argument. A declining action with no accepting one
+ * passes.
  *
  * shortcut: it reads the source and knows a button only by "cancel" in its source, `primary` in its variant and the
  * decision words above. These pass: a hand-made row in the right order with a primary and no Cancel (a left-aligned
  * "Decline", then primary "Save"); a wrong-ordered row with none of those words ("Submit now", "Close"; "Take back",
- * "Keep"); a button inside a component wrapper such as Tooltip; a trigger component with another name or with
- * children; an answer held in a constant; a row split over components or mapped from data; and alignment. Check those in review, and move to a render-level check if
- * one slips through.
+ * "Keep"); a key chosen inside the call (`t(ok ? 'agree' : 'refuse')`) or a template key; a `preview()` helper under
+ * another name; a button inside a component wrapper such as Tooltip; a trigger component with another name or with
+ * children; an answer held in a constant; a row split over components or mapped from data; and alignment. Check those
+ * in review, and move to a render-level check if one slips through.
  *
  * ALLOWED holds what is not such a row, counted per file, so a second one in the same file still fails.
  */
 const ALLOWED: Record<string, number> = {
   // Held until "Mark handled" has a preview (AIV-P2-248): it acts at once, so it does not take the safe place.
   'apps/web/src/features/ops/components/RoleRequestActions.tsx': 1,
+  // Held until "No" has a confirmation (AIV-P2-248): it answers at once, so it does not take the safe place.
+  'apps/web/src/features/members/components/JoinCard.tsx': 1,
   // A page header's or page summary's actions.
   'apps/web/src/features/ranking/components/RankingSummary.tsx': 1,
   'apps/web/src/features/calibrate/components/Calibrate.tsx': 1,
