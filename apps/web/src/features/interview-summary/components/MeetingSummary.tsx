@@ -81,7 +81,7 @@ export function MeetingSummary({ view }: { view: MeetingSummaryView }) {
   return (
     <Card>
       <section aria-labelledby="meeting-summary-title" className="flex flex-col gap-4">
-        <h2 id="meeting-summary-title" className="font-display text-section text-text">
+        <h2 id="meeting-summary-title" tabIndex={-1} className="font-display text-section text-text">
           {t('interviewSummary.title')}
         </h2>
         {/* Stays mounted so a change of its text is announced. */}

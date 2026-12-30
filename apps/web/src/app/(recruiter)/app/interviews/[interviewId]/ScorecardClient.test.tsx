@@ -1111,9 +1111,9 @@ describe('a member who may not change the scorecard (AIV-P2-005)', () => {
 });
 
 /** Retrieval rated Clearly shown (previewed), Cost and reliability not tested. */
-async function ready(user: ReturnType<typeof userEvent.setup>, note = NOTE) {
+async function ready(user: ReturnType<typeof userEvent.setup>, note = NOTE, over: Partial<ScorecardData> = {}) {
   fake.preview.mockResolvedValue(RATED['Clearly shown']);
-  show();
+  show(over);
   await user.click(within(rating('Retrieval and evaluation')).getByRole('radio', { name: 'Clearly shown' }));
   if (note) await user.type(within(card('Retrieval and evaluation')).getByLabelText('What you saw or heard'), note);
   for (const button of within(card('Cost and reliability')).getAllByRole('radio', { name: 'Not asked' }))
@@ -1192,9 +1192,21 @@ describe('Scenario: The submit names a missing recommendation and previews it wi
     expect(screen.getByRole('alert').textContent).toContain('No recommendation is chosen. Submit anyway?');
     await user.click(screen.getByRole('button', { name: 'Go back' }));
     expect(screen.queryByRole('dialog')).toBeNull();
+    expect(screen.queryByText(/No recommendation is chosen/)).toBeNull();
     await user.click(screen.getByRole('button', { name: 'Submit scorecard' }));
     await user.click(screen.getByRole('button', { name: 'Submit anyway' }));
     expect(within(screen.getByRole('dialog')).getByText('None chosen')).toBeTruthy();
+    expect(fake.submit).not.toHaveBeenCalled();
+  });
+
+  // SAFETY: mutation check: left the ask open in change -> this test failed ("No recommendation is chosen", untrue)
+  it('choosing one while it asks takes the question away', async () => {
+    const user = userEvent.setup();
+    await ready(user, NOTE, none);
+    await user.click(screen.getByRole('button', { name: 'Submit scorecard' }));
+    expect(screen.getByText(/No recommendation is chosen/)).toBeTruthy();
+    await user.click(screen.getByRole('radio', { name: 'Ask for more evidence first' }));
+    expect(screen.queryByText(/No recommendation is chosen/)).toBeNull();
     expect(fake.submit).not.toHaveBeenCalled();
   });
 
@@ -1249,6 +1261,12 @@ describe('Scenario: The same count everywhere, and links that land where they sa
     withSummary('filled');
     await userEvent.click(screen.getByRole('button', { name: 'Upload transcript' }));
     expect(document.activeElement).toBe(screen.getByRole('button', { name: /^Upload transcript \(/ }));
+  });
+
+  it('"Upload transcript" goes to the panel’s title while a summary waits for a decision', async () => {
+    withSummary('proposed');
+    await userEvent.click(screen.getByRole('button', { name: 'Upload transcript' }));
+    expect(document.activeElement).toBe(screen.getByRole('heading', { name: 'Meeting summary' }));
   });
 
   it('opens on Review and submit when the live interview ended', () => {
