@@ -64,7 +64,8 @@ const finish = async () => {
 
 test('Scenarios: add, edit and delete are live at once, and recruiters follow', async ({ page, browser, baseURL }) => {
   // One journey through an operator and a recruiter, in one test so a retry never splits it: longer than the default.
-  test.setTimeout(120_000);
+  // At the end of an hour-long run it passed 120 s with half its saves made (run 52656941704).
+  test.setTimeout(240_000);
   await signInOperator(page, 'pia.platform@example.com');
 
   // A key of its own per attempt, so a retry does not meet the first attempt's pack.
