@@ -26,7 +26,7 @@ const data: LiveTaskPanelData = {
   interviewId: INTERVIEW,
   canReveal: true,
   mode: 'send',
-  sendTo: { agreed: true, longer: false },
+  sendTo: { tasks: 'agreed', longer: false },
   competencies: [{ competencyId: 'c1', name: 'Debugging', guideTask: null }],
   tasks: [],
 };

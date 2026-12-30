@@ -381,6 +381,55 @@ describe('Scenario: Rate and note', () => {
   });
 });
 
+// Whether closing the tab now would ask first.
+const closing = () => {
+  const unload = new Event('beforeunload', { cancelable: true });
+  window.dispatchEvent(unload);
+  return unload.defaultPrevented;
+};
+/** A link to another page of the app, as the sidebar's. */
+const link = () => {
+  const away = document.createElement('a');
+  away.href = '/app/jobs';
+  document.body.append(away);
+  fireEvent.click(away);
+  away.remove();
+};
+const rateCost = () => fireEvent.click(within(rating('Cost and reliability')).getAllByRole('radio')[1] as HTMLElement);
+
+describe('Scenario: Typed text is not lost (AIV-P1-784)', () => {
+  // SAFETY: mutation check: removed setDirty(true) from change -> both tests failed (no prompt, no save before leaving)
+  it('closing the tab right after a change asks first, and no longer once it is saved', async () => {
+    vi.useFakeTimers();
+    show();
+    expect(closing()).toBe(false);
+    rateCost();
+    expect(closing()).toBe(true);
+    await act(() => vi.advanceTimersByTimeAsync(1500));
+    expect(closing()).toBe(false);
+  });
+
+  it('a link saves first; when that fails it stays and says so, and a second press leaves', async () => {
+    vi.useFakeTimers();
+    show();
+    rateCost();
+    fake.save.mockResolvedValue(false);
+    await act(async () => link());
+    expect(fake.push).not.toHaveBeenCalled();
+    expect(screen.getByText('We could not save your draft. Try again.')).toBeTruthy();
+    await act(async () => link());
+    expect(fake.push).toHaveBeenCalledWith('/app/jobs');
+    cleanup();
+    fake.push.mockClear();
+    fake.save.mockReset().mockResolvedValue(true);
+    show();
+    rateCost();
+    await act(async () => link());
+    expect(fake.save).toHaveBeenCalledOnce();
+    expect(fake.push).toHaveBeenCalledWith('/app/jobs');
+  });
+});
+
 describe('Scenario Outline: A competency that was not tested stays a gap', () => {
   it.each(['Not asked', 'Not answered'])('every question marked "%s" disables the rating', async (mark) => {
     const user = userEvent.setup();
@@ -744,6 +793,7 @@ const PROPOSALS = [
     excerpt: NOTE,
     atMs: null,
     note: null,
+    question: null,
   },
   {
     competencyId: COST,
@@ -752,13 +802,21 @@ const PROPOSALS = [
     excerpt: 'rolled it back',
     atMs: null,
     note: null,
+    question: null,
   },
 ];
 const summary = (status: 'proposed' | 'filled') => ({
   interviewId: '0190d4a2-0000-7000-9000-000000000060',
   canRateAi: false,
   teams: null,
-  summary: { summaryId: 's-1', status, unusual: false, proposals: status === 'proposed' ? PROPOSALS : [], rated: [] },
+  summary: {
+    summaryId: 's-1',
+    status,
+    unusual: false,
+    proposals: status === 'proposed' ? PROPOSALS : [],
+    notPlanned: [],
+    rated: [],
+  },
 });
 const noteOf = (name: string) =>
   (within(card(name)).getByLabelText('What you saw or heard') as HTMLTextAreaElement).value;

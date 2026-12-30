@@ -17,12 +17,14 @@ export type SummaryProposal = {
   competencyId: string;
   name: string;
   finding: Finding;
-  /** The summary's own words the finding cites; null when the summary does not cover the competency. */
+  /** The summary's own words the finding cites, or the candidate's own no; null when it does not cover the competency. */
   excerpt: string | null;
   /** A stored transcript's excerpt: its line's offset into the call (AIV-P2-101); null otherwise. */
   atMs: number | null;
-  /** Why a stored transcript's finding fills nothing: led by the interviewer, or unclear; null otherwise. */
+  /** Why there is no finding: led by the interviewer, unclear, or the candidate said no; null otherwise. */
   note: ProposalNote | null;
+  /** What the candidate said no to (`said_no`, AIV-P1-784); null otherwise. */
+  question: string | null;
 };
 
 /** The panel's data: `summary` null before anything was pasted. Never the summary's text. */
@@ -37,6 +39,8 @@ export type SummaryPanel = {
     status: SummaryStatus;
     unusual: boolean;
     proposals: SummaryProposal[];
+    /** Names of the scoring guide's competencies this round does not plan, so the summary was not read for them. */
+    notPlanned: string[];
     /** Competencies the interviewer has rated, ids only: a recruiter's panel unticks them (AIV-P2-106). */
     rated: string[];
   } | null;

@@ -13049,7 +13049,7 @@
       "status": {
         "waiting": "Fetching the transcript from Teams…",
         "received": "Teams transcript received · {lines, plural, one {# line} other {# lines}}",
-        "no_consent": "The candidate did not agree to transcription. Notes only.",
+        "no_consent": "The candidate has not agreed to transcription. Notes only.",
         "not_allowed": "Allow Teams transcripts in Settings to fetch them, or upload the file.",
         "no_transcript": "Teams has no transcript for this meeting. Was transcription turned on?",
         "access_removed": "Teams access was removed by your Microsoft 365 admin.",
@@ -13069,7 +13069,8 @@
     "kept": "Transcript kept by speaker. It is deleted after {days, number} days.",
     "notes": {
       "led_by_interviewer": "{name}: Answer led by the interviewer · not counted",
-      "unclear": "{name}: Unclear in the transcript"
+      "unclear": "{name}: Unclear in the transcript",
+      "said_no": "{name}: the candidate said no"
     },
     "label": "Summary or transcript of the interview",
     "count": "{count, number} of {max, number} characters",
@@ -13085,6 +13086,9 @@
     "fillTitle": "Fill the scorecard from the summary",
     "rating": "{name}: {rating}",
     "notCovered": "{name}: not covered in the summary · stays a gap",
+    "asked": "Asked: “{question}”",
+    "saidNoHint": "Nothing is rated from this. Check what was asked, then decide the rating yourself.",
+    "notPlanned": "Not looked at, because this round does not plan them: {names}.",
     "include": "Fill this competency",
     "lowers": "Lowers the evidence. Tick it only if the summary says this was not shown. Its note must say what was asked and what was missing.",
     "alreadyRated": "Already rated on the scorecard. Ticking it replaces that rating and note, which only the interviewer or an admin may do.",
@@ -13105,7 +13109,7 @@
       "scorecard_submitted": "This scorecard is already submitted.",
       "scorecard_closed": "This interview is cancelled, so its scorecard takes no changes.",
       "competency_rated": "The interviewer has already rated a ticked competency. Untick it, then fill the rest.",
-      "no_transcription_consent": "The candidate did not agree to transcription. Notes only.",
+      "no_transcription_consent": "The candidate has not agreed to transcription. Notes only.",
       "transcript_empty": "The transcript has no lines to keep.",
       "transcript_too_long": "Shorten the transcript to 60,000 characters or fewer.",
       "transcript_purged": "Transcript deleted after 30 days",
@@ -14553,6 +14557,7 @@
       "task_not_started": "Start the interview before revealing a task.",
       "task_open": "Close the open task before sending another.",
       "no_task_consent": "The candidate did not agree to live tasks.",
+      "task_consent_unanswered": "The candidate has not been asked about live tasks yet, or has not answered. They are asked on their interview page.",
       "page_not_open": "Send a task once the candidate has opened their interview page.",
       "warm_up_only": "Send a written task on this competency first. A warm-up is never its only task.",
       "task_not_found": "This task is no longer in the guide, the library or the evidence.",

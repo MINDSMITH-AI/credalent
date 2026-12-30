@@ -288,6 +288,13 @@
       "when": 1798393731443,
       "tag": "0040_flaky_gamma_corps",
       "breakpoints": true
+    },
+    {
+      "idx": 41,
+      "version": "7",
+      "when": 1798659975360,
+      "tag": "0041_youthful_masked_marvel",
+      "breakpoints": true
     }
   ]
 }

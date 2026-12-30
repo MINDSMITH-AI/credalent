@@ -2,7 +2,7 @@
 
 import { useEffect } from 'react';
 import { LiveTaskPanel } from '@/features/live-task/components/LiveTaskPanel.tsx';
-import type { LiveTaskView } from '@/features/live-task/domain/liveTask.ts';
+import type { LiveTaskPanelData, LiveTaskView } from '@/features/live-task/domain/liveTask.ts';
 import { useLiveTaskController } from '@/features/live-task/hooks/useLiveTaskController.ts';
 import type { ScorecardData } from '@/features/scorecard/domain/scorecard.ts';
 
@@ -15,7 +15,7 @@ export function LiveTaskClient({
   data,
   tasks,
   mode = 'link',
-  sendTo = { agreed: false, longer: false },
+  sendTo = { tasks: 'unanswered', longer: false },
   onPreviewOpen,
 }: {
   data: ScorecardData;
@@ -23,7 +23,7 @@ export function LiveTaskClient({
   /** `send` on the live page (AIV-P2-102): a task goes to the candidate's interview page; `link`: a link to paste. */
   mode?: 'link' | 'send';
   /** What the live page may do for this candidate (`sendState`). */
-  sendTo?: { agreed: boolean; longer: boolean };
+  sendTo?: LiveTaskPanelData['sendTo'];
   onPreviewOpen: (open: boolean) => void;
 }) {
   const model = useLiveTaskController({

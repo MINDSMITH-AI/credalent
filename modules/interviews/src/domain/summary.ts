@@ -2,6 +2,7 @@
 // what the text shows for a competency; these rules decide what fills the scorecard draft, which the interviewer edits
 // and submits: only the submit scores (AGENTS.md 1.5).
 import { z } from 'zod';
+import type { ClearNo } from './clearNo.ts';
 import { NOTE_MAX, type DraftCompetency, type Rating, type ScorecardDraft } from './scorecard.ts';
 import { clock, type ProposalNote } from './transcript.ts';
 
@@ -124,21 +125,25 @@ export type MeetingSummary = {
 export type Proposal = {
   competencyId: string;
   finding: Finding;
-  /** The summary's own words the finding rests on, and where they are in it; null when `not_mentioned`. */
+  /**
+   * The summary's own words the finding rests on, and where they are in it; null when `not_mentioned`, except the
+   * candidate's own words under a `said_no` note.
+   */
   excerpt: string | null;
   excerptStart: number | null;
   excerptEnd: number | null;
-  /** The model's reason, at most 40 words; null when `not_mentioned`. */
+  /** The model's reason, at most 40 words; under a `said_no` note, the question the candidate answered; else null. */
   reason: string | null;
   /** A stored transcript's excerpt: its line's offset into the call; null otherwise. */
   excerptAtMs: number | null;
-  /** Why a stored transcript's finding fills nothing (AIV-P2-101); null otherwise. */
+  /** Why the competency has no finding (AIV-P2-101, AIV-P1-784); null otherwise. */
   note: ProposalNote | null;
   proposedStrength: ProposedStrength | null;
   status: ProposalStatus;
 };
 
 type Span = { start: number; end: number };
+const overlaps = (spans: readonly Span[], at: Span) => spans.some((s) => at.start < s.end && at.end > s.start);
 
 /** One finding of the model's checked answer: the competency by its id, and its excerpt as a span of the summary. */
 export type SummaryFinding = {
@@ -161,23 +166,28 @@ export function toProposals(
   unusual: readonly Span[],
   /** Competencies whose transcript finding was dropped, and why (AIV-P2-101). */
   notes: ReadonlyMap<string, ProposalNote> = new Map(),
+  /** The candidate's own clear no, by competency: quoted only where there is no finding (AIV-P1-784). */
+  saidNo: ReadonlyMap<string, ClearNo> = new Map(),
 ): Proposal[] {
   return competencyIds.map((competencyId) => {
     const found = findings.find((f) => f.competencyId === competencyId);
-    const aimedAtAi = found && unusual.some((u) => found.excerpt.start < u.end && found.excerpt.end > u.start);
-    if (!found || aimedAtAi)
+    if (!found || overlaps(unusual, found.excerpt)) {
+      const no = saidNo.get(competencyId);
+      const quoted = no && !overlaps(unusual, no.excerpt) ? no : null;
       return {
         competencyId,
         finding: 'not_mentioned',
-        excerpt: null,
-        excerptStart: null,
-        excerptEnd: null,
-        reason: null,
-        excerptAtMs: null,
-        note: notes.get(competencyId) ?? null,
+        excerpt: quoted?.excerpt.quote ?? null,
+        excerptStart: quoted?.excerpt.start ?? null,
+        excerptEnd: quoted?.excerpt.end ?? null,
+        reason: quoted?.question ?? null,
+        excerptAtMs: quoted?.atMs ?? null,
+        note: quoted ? 'said_no' : (notes.get(competencyId) ?? null),
+        // SAFETY: a no is quoted, never rated: it proposes no strength, and `ratingOf` gives it no rating to fill.
         proposedStrength: null,
         status: 'proposed',
       };
+    }
     return {
       competencyId,
       finding: found.finding,
