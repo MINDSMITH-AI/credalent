@@ -3,8 +3,13 @@
 // A workspace's account actions (AIV-P5-057). Operators only: server/operator.ts refuses anyone else with a 403, and
 // answers not found while the pilot runs. The browser sends the choice, never an amount.
 import { revalidatePath } from 'next/cache';
+import { z } from 'zod';
 import {
+  cancelWorkspaceSubscriptionEnd,
   changeWorkspacePlan,
+  deleteWorkspaceSubscription,
+  previewSubscriptionDeletion,
+  restoreWorkspaceSubscription,
   endWorkspaceSubscription,
   extendWorkspaceTrial,
   platformOperator,
@@ -12,6 +17,11 @@ import {
   previewSubscriptionEnd as previewEnd,
 } from '@/server/operator';
 import {
+  cancelEndSchema,
+  subscriptionRemovalSchema,
+  type CancelEndRequest,
+  type DeleteSubscriptionPreview,
+  type SubscriptionRemovalRequest,
   confirmEndSubscriptionSchema,
   confirmPlanChangeSchema,
   endSubscriptionSchema,
@@ -75,4 +85,40 @@ export async function extendTrialOfWorkspace(input: ExtendTrialRequest): Promise
   const change = extendTrialSchema.parse(input);
   await extendWorkspaceTrial(change);
   revalidatePath(workspaceHref(change.workspaceId));
+}
+
+/** What soft-deleting the workspace's subscription would do (AIV-P2-240). Writes nothing. */
+export async function previewSubscriptionRemoval(workspaceId: string): Promise<PlanResult<DeleteSubscriptionPreview>> {
+  await platformOperator('subscription.change');
+  const id = z.uuid().parse(workspaceId);
+  return answered(() => previewSubscriptionDeletion(id));
+}
+
+const changedSubscription = (workspaceId: string) => {
+  revalidatePath(workspaceHref(workspaceId));
+  revalidatePath('/ops/billing');
+};
+
+export async function deleteSubscription(input: SubscriptionRemovalRequest): Promise<PlanResult<void>> {
+  await platformOperator('subscription.change');
+  const change = subscriptionRemovalSchema.parse(input);
+  const result = await answered(() => deleteWorkspaceSubscription(change));
+  if (result.ok) changedSubscription(change.workspaceId);
+  return result;
+}
+
+export async function restoreSubscription(input: SubscriptionRemovalRequest): Promise<PlanResult<void>> {
+  await platformOperator('subscription.change');
+  const change = subscriptionRemovalSchema.parse(input);
+  const result = await answered(() => restoreWorkspaceSubscription(change));
+  if (result.ok) changedSubscription(change.workspaceId);
+  return result;
+}
+
+export async function cancelSubscriptionEnd(input: CancelEndRequest): Promise<PlanResult<void>> {
+  await platformOperator('subscription.change');
+  const change = cancelEndSchema.parse(input);
+  const result = await answered(() => cancelWorkspaceSubscriptionEnd(change));
+  if (result.ok) changedSubscription(change.workspaceId);
+  return result;
 }

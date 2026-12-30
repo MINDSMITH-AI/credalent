@@ -827,6 +827,20 @@ export async function setExampleSignUp(
  * A subscription ends the workspace's trial (AIV-P5-057), in that subscription's transaction.
  * The row filter and RLS both apply.
  */
-export const endTrialAsSystem = async (tx: Tx, workspaceId: string): Promise<void> => {
+export const endTrialAsSystem = async (tx: Tx, workspaceId: string): Promise<string | null> => {
+  const [before] = await tx
+    .select({ trialEndsOn: workspace.trialEndsOn })
+    .from(workspace)
+    .where(eq(workspace.id, workspaceId))
+    .for('update');
   await tx.update(workspace).set({ trialEndsOn: null }).where(eq(workspace.id, workspaceId));
+  return before?.trialEndsOn ?? null;
+};
+
+/** The trial a deleted subscription had cleared comes back (AIV-P2-240), unless the workspace has another by now. */
+export const restoreTrialAsSystem = async (tx: Tx, workspaceId: string, endsOn: string): Promise<void> => {
+  await tx
+    .update(workspace)
+    .set({ trialEndsOn: endsOn })
+    .where(and(eq(workspace.id, workspaceId), isNull(workspace.trialEndsOn)));
 };

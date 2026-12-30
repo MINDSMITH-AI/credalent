@@ -136,7 +136,7 @@ it('the Billing page reads each subscription in one row, and has no revenue figu
     ],
     latest: [rowFixture({})],
   };
-  show(<BillingOverview view={view} />);
+  show(<BillingOverview view={view} deleted={{ count: 0, list: null }} />);
   const row = plain(screen.getByRole('row', { name: /Example Retail Group/ }));
   for (const text of ['Business', '5 of 10', 'AED 1,450', 'Monthly', 'Invoice overdue']) expect(row).toContain(text);
   expect(screen.getAllByText('Not yet available')).toHaveLength(4);

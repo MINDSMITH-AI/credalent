@@ -1,9 +1,11 @@
 import type { AuditContract } from '@credalent/audit';
 import type { Tx } from '@credalent/db/client';
 import { lockInTransaction } from '@credalent/db/with-workspace';
-import { and, asc, count, desc, eq, gt, inArray, isNull, lte, or, sql } from 'drizzle-orm';
+import { and, asc, count, desc, eq, gt, inArray, isNotNull, isNull, lte, or, sql } from 'drizzle-orm';
+import { gulfDay } from '@credalent/i18n/gulf-day';
 import type {
   ComplimentaryStore,
+  DeletedSubscription,
   SubscriptionExtras,
   WorkspaceSubscriptionStore,
 } from '../application/subscriptions.ts';
@@ -17,6 +19,8 @@ import { findPlan, planStore } from './planStore.ts';
 import { subscriptionStore } from './repository.ts';
 import {
   billingDetails,
+  invoice,
+  plan as planTable,
   planFeature,
   plusMember,
   subscription,
@@ -28,6 +32,9 @@ import {
 import { vatStore } from './vatStore.ts';
 import { VAT_COUNTRY } from '../domain/workspaceSubscription.ts';
 
+/** SAFETY: every read of subscriptions that gives a plan, an invoice or a figure leaves a deleted one out (AIV-P2-240). */
+const live = isNull(workspaceSubscription.deletedAt);
+
 /** Workspace subscriptions over one transaction; the platform audit write joins that transaction. */
 export function workspaceSubscriptionStore(
   tx: Tx,
@@ -36,7 +43,8 @@ export function workspaceSubscriptionStore(
 ): WorkspaceSubscriptionStore {
   return {
     tx,
-    plan: (id) => planStore(tx, audit).find(id),
+    // Held for share: a plan cannot be deleted between the check and the write that moves a workspace onto it.
+    plan: (id) => planStore(tx, audit).find(id, { lock: 'share' }),
     master: () => featureStore(tx, audit).list({ share: true }),
     vatRules: () => vatStore(tx, audit).rules(),
     async country() {
@@ -57,11 +65,11 @@ export function workspaceSubscriptionStore(
       const [row] = await tx
         .select()
         .from(workspaceSubscription)
-        .where(eq(workspaceSubscription.workspaceId, workspaceId));
+        .where(and(eq(workspaceSubscription.workspaceId, workspaceId), live));
       return row ?? null;
     },
     async insert(row) {
-      // No conflict target: either unique key (the request, the workspace) turns the insert into nothing.
+      // No conflict target: either unique key (the request, the workspace's live one) turns the insert into nothing.
       const inserted = await tx
         .insert(workspaceSubscription)
         .values(row)
@@ -112,7 +120,72 @@ export function workspaceSubscriptionStore(
         .set({ status: 'ended', endsOn })
         .where(eq(workspaceSubscription.id, subscriptionId));
     },
+    async resume(subscriptionId) {
+      await tx
+        .update(workspaceSubscription)
+        .set({ status: 'active', endsOn: null })
+        .where(eq(workspaceSubscription.id, subscriptionId));
+    },
+    // The same key as the invoice use cases take (invoiceStore.lock).
+    lockInvoices: () => lockInTransaction(tx, `billing.invoices:${scopedTo}`),
+    async invoiceCounts(subscriptionId) {
+      const rows = await tx
+        .select({ number: invoice.number })
+        .from(invoice)
+        .where(and(eq(invoice.workspaceId, scopedTo), eq(invoice.subscriptionId, subscriptionId)));
+      const numbered = rows.filter((row) => row.number !== null).length;
+      return { drafts: rows.length - numbered, numbered };
+    },
+    async markDeleted(subscriptionId, { at, by, reason }) {
+      await tx
+        .update(workspaceSubscription)
+        .set({ deletedAt: at, deletedBy: by, deleteReason: reason })
+        .where(eq(workspaceSubscription.id, subscriptionId));
+    },
+    async deletedById(subscriptionId) {
+      const [row] = await tx
+        .select()
+        .from(workspaceSubscription)
+        .where(
+          and(
+            eq(workspaceSubscription.id, subscriptionId),
+            eq(workspaceSubscription.workspaceId, scopedTo),
+            isNotNull(workspaceSubscription.deletedAt),
+          ),
+        );
+      return row ?? null;
+    },
+    async undelete(subscriptionId, trialEndedOn) {
+      await tx
+        .update(workspaceSubscription)
+        .set({ deletedAt: null, deletedBy: null, deleteReason: null, ...(trialEndedOn && { trialEndedOn }) })
+        .where(eq(workspaceSubscription.id, subscriptionId));
+    },
   };
+}
+
+/** Every soft-deleted subscription, newest first (AIV-P2-240). */
+export async function readDeletedSubscriptions(tx: Tx): Promise<DeletedSubscription[]> {
+  const rows = await tx
+    .select({ sub: workspaceSubscription, planName: planTable.name })
+    .from(workspaceSubscription)
+    .innerJoin(planTable, eq(planTable.id, workspaceSubscription.planId))
+    .where(isNotNull(workspaceSubscription.deletedAt))
+    .orderBy(desc(workspaceSubscription.deletedAt));
+  return rows.flatMap(({ sub, planName }) =>
+    sub.deletedAt && sub.deletedBy && sub.deleteReason !== null
+      ? [
+          {
+            id: sub.id,
+            workspaceId: sub.workspaceId,
+            planName,
+            deletedAt: sub.deletedAt.toISOString(),
+            deletedBy: sub.deletedBy,
+            reason: sub.deleteReason,
+          },
+        ]
+      : [],
+  );
 }
 
 /** A subscription's changes in the order they were recorded. */
@@ -126,7 +199,8 @@ const readChanges = async (tx: Tx, subscriptionId: string): Promise<Change[]> =>
     planId,
     members,
     effectiveOn,
-    recordedOn: createdAt.toISOString().slice(0, 10),
+    // So a change superseded by one made from 00:00 Gulf on its own due day has applied (ADR-023 point 23).
+    recordedOn: gulfDay(createdAt),
   }));
 };
 
@@ -159,6 +233,7 @@ export async function countWorkspacesByPlan(tx: Tx, today: string): Promise<Reco
     // One that has reached its end day reads the default plan, so it is on no plan (AIV-P5-079).
     .where(
       and(
+        live,
         lte(workspaceSubscription.startsOn, today),
         or(isNull(workspaceSubscription.endsOn), gt(workspaceSubscription.endsOn, today)),
       ),
@@ -174,8 +249,11 @@ export async function countWorkspacesByPlan(tx: Tx, today: string): Promise<Reco
  * counted, because billing holds no list of workspaces; count in SQL, or from the directory, past a few hundred.
  */
 export async function countWorkspacesByFeature(tx: Tx, now: Date): Promise<Record<string, number>> {
-  const today = now.toISOString().slice(0, 10);
-  const rows = await tx.select({ workspaceId: workspaceSubscription.workspaceId }).from(workspaceSubscription);
+  const today = gulfDay(now);
+  const rows = await tx
+    .select({ workspaceId: workspaceSubscription.workspaceId })
+    .from(workspaceSubscription)
+    .where(live);
   const master = await listFeatures(tx);
   const plans = new Map<string, Plan | null>();
   const counts: Record<string, number> = {};
@@ -201,7 +279,10 @@ export async function findSubscriptionExtras(
   ofWorkspace: string,
   today: string,
 ): Promise<SubscriptionExtras | null> {
-  const [row] = await tx.select().from(workspaceSubscription).where(eq(workspaceSubscription.workspaceId, ofWorkspace));
+  const [row] = await tx
+    .select()
+    .from(workspaceSubscription)
+    .where(and(eq(workspaceSubscription.workspaceId, ofWorkspace), live));
   if (!row) return null;
   const changes = await readChanges(tx, row.id);
   const { planId, members } = termsOn(row, changes, today);
@@ -267,7 +348,7 @@ export function complimentaryStore(tx: Tx, audit: Pick<AuditContract, 'recordPla
  * shortcut: reads every subscription, fine to a few hundred companies; keep a monthly total past that.
  */
 export async function readCompanySales(tx: Tx): Promise<CompanySales[]> {
-  const subs = await tx.select().from(workspaceSubscription);
+  const subs = await tx.select().from(workspaceSubscription).where(live);
   const addOns = await tx.select().from(subscriptionAddon);
   const master = await listFeatures(tx);
   const plans = new Map<string, Plan>();

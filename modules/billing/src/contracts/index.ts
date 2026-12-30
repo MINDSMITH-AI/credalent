@@ -2,10 +2,20 @@
 // modules never import it, and assessment and ranking never read it (AGENTS.md 1.8).
 import type { Tx } from '@credalent/db/client';
 import type { AddFeatureInput, EditFeatureInput } from '../application/features.ts';
-import type { CreatePlanInput, EditDraftPlanInput, PutOnSaleInput, SetDefaultPlanInput } from '../application/plans.ts';
+import type {
+  CreatePlanInput,
+  DeletePlanInput,
+  EditDraftPlanInput,
+  PutOnSaleInput,
+  SetDefaultPlanInput,
+} from '../application/plans.ts';
 import type {
   ChangePlanInput,
   GivePlacesInput,
+  CancelEndInput,
+  DeletedSubscription,
+  DeleteSubscriptionPreview,
+  SubscriptionRemovalInput,
   EndSubscriptionFields,
   EndSubscriptionInput,
   EndSubscriptionPreview,
@@ -34,6 +44,14 @@ import type { FirstInvoice, WorkspaceSubscriptionFields } from '../domain/worksp
 export type { Entitlements, PlusFeature } from '../domain/subscription.ts';
 export { PLUS_FEATURES, PLUS_PRICE } from '../domain/subscription.ts';
 export type { PlusPlan } from '../application/entitlements.ts';
+export type { DeletePlanInput } from '../application/plans.ts';
+export type {
+  CancelEndInput,
+  DeletedSubscription,
+  DeleteSubscriptionPreview,
+  SubscriptionRef,
+  SubscriptionRemovalInput,
+} from '../application/subscriptions.ts';
 export { InvalidSignature } from '../application/plusPayments.ts';
 export type { CheckoutStart, PaymentGateway, StripeEventOutcome } from '../application/plusPayments.ts';
 export type { StripeSubscription } from '../domain/subscription.ts';
@@ -156,8 +174,19 @@ export interface FeatureMasterContract {
  * workspace-owned; callers check the platformOperator policy first. Assessment and ranking never read it.
  */
 export interface PlanContract {
-  /** Every plan, workspace plans first, each audience in the order they were saved. */
+  /** Every plan not deleted, workspace plans first, each audience in the order they were saved. */
   list(): Promise<Plan[]>;
+  /** The soft-deleted plans (AIV-P2-240), each with who deleted it, when and why. */
+  deletedPlans(): Promise<Plan[]>;
+  /** What deleting would touch: the workspaces on it or booked to move to it. Throws `PlanError` (`not_found`). */
+  previewDeletePlan(planId: string): Promise<{ name: string; workspaces: number; isDefault: boolean }>;
+  /**
+   * Soft delete, audited last (`plan.deleted`). Workspaces on it keep it. Throws `PlanError` (`reason_required`,
+   * `not_found`, `is_default`).
+   */
+  deletePlan(input: DeletePlanInput): Promise<void>;
+  /** Back as a draft, audited last (`plan.restored`). Throws `PlanError` (`reason_required`, `not_found`, `not_deleted`). */
+  restorePlan(input: DeletePlanInput): Promise<void>;
   /**
    * Saves a draft that nobody can buy until it is put on sale, audited last (`plan.created`) in the same transaction.
    * Its features are checked against the feature master in that transaction. Returns the plan's id. Throws `PlanError`
@@ -263,6 +292,18 @@ export interface VatMasterContract {
  * Every call throws `SubscriptionError` for an expected refusal.
  */
 export interface SubscriptionConsole {
+  /** What soft-deleting the workspace's subscription would do (AIV-P2-240). Writes nothing. Throws as `deleteSubscription`. */
+  previewDeleteSubscription(workspaceId: string): Promise<DeleteSubscriptionPreview>;
+  /**
+   * Soft delete of a subscription made by mistake, audited last in both logs (`subscription.deleted`). Throws
+   * `SubscriptionError` (`no_subscription`, `changed`, `invoiced`, `reason_required`, `reason_has_contact`).
+   */
+  deleteSubscription(input: SubscriptionRemovalInput): Promise<void>;
+  deletedSubscriptions(): Promise<DeletedSubscription[]>;
+  /** Throws `SubscriptionError` (`not_deleted`, `workspace_has_subscription`, `reason_required`, `reason_has_contact`). */
+  restoreSubscription(input: SubscriptionRemovalInput): Promise<void>;
+  /** Takes back a planned end. Throws `SubscriptionError` (`no_planned_end`, `changed`, `end_arrived`, ...). */
+  cancelSubscriptionEnd(input: CancelEndInput): Promise<void>;
   /** How many workspaces are on each plan today, by plan id; a plan with none is absent. A count, never a workspace. */
   workspacesPerPlan(): Promise<Record<string, number>>;
   /**

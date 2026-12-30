@@ -474,6 +474,17 @@ describe('Stripe webhooks (AIV-P4-005)', () => {
     expect(await written()).toEqual(before);
   });
 
+  // SAFETY: mutation check: wrote the UTC day of the period end -> this test failed (17 January)
+  it('audits the Gulf day of Stripe’s period end', async () => {
+    await onPlus();
+    change({ periodEnd: new Date('2027-01-17T21:00:00.000Z') });
+    await deliver('customer.subscription.updated');
+    const ends = await admin.execute<{ day: string }>(
+      sql`select after->>'subscriptionEndsOn' as day from audit.platform_entry where subject_id = ${sara}`,
+    );
+    expect(ends.map((entry) => entry.day).toSorted()).toEqual(['2026-12-18', '2027-01-18']);
+  });
+
   // SAFETY: mutation check: dropped the `holds` check in applyStripeEvent -> this test failed (applied, and Plus was ended)
   it('a late event of an old subscription does not flip a complimentary Plus', async () => {
     await onPlus();
@@ -486,7 +497,7 @@ describe('Stripe webhooks (AIV-P4-005)', () => {
     expect(await billing.plusPlan(sara)).toEqual({
       plus: true,
       status: 'cancel_at_period_end',
-      until: new Date('2027-03-01T00:00:00.000Z'),
+      until: new Date('2027-02-28T20:00:00.000Z'),
       paid: false,
       atStripe: true,
     });
@@ -879,7 +890,6 @@ describe('Real Plus members on the Business dashboard (AIV-P2-228)', () => {
     customersIn(
       {
         today,
-        trialToday: today,
         pilot: false,
         money: false,
         companies: [],

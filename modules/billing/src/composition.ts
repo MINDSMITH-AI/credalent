@@ -9,6 +9,7 @@ import type { Handler } from '@credalent/db/consumer';
 import type { EventDefinition } from '@credalent/db/outbox';
 import { uuidv7 } from '@credalent/db/uuidv7';
 import { withCandidateAccount, withWorkspace } from '@credalent/db/with-workspace';
+import { gulfDay } from '@credalent/i18n/gulf-day';
 import { billingUseCases } from './application/entitlements.ts';
 import { plusPaymentUseCases, type PaymentGateway } from './application/plusPayments.ts';
 import { entitlementUseCases, type EntitlementPorts } from './application/workspaceEntitlements.ts';
@@ -45,6 +46,7 @@ import {
   countWorkspacesByPlan,
   findSubscriptionExtras,
   readCompanySales,
+  readDeletedSubscriptions,
   readPlusSales,
   workspaceSubscriptionStore,
 } from './infrastructure/subscriptionStore.ts';
@@ -93,8 +95,13 @@ export function createFeatureMaster(db: Db, audit: Pick<AuditContract, 'recordPl
 }
 
 /** Plans on the app's pool: a platform table, not workspace-owned, so no workspace scope. */
-export function createPlans(db: Db, audit: Pick<AuditContract, 'recordPlatform'>): PlanContract {
+export function createPlans(
+  db: Db,
+  audit: Pick<AuditContract, 'recordPlatform'>,
+  now: () => Date = () => new Date(),
+): PlanContract {
   return planUseCases({
+    now,
     inTransaction: (work) => db.transaction((tx) => work(planStore(tx, audit))),
     newId: () => uuidv7(),
   });
@@ -117,7 +124,7 @@ export function createVatMaster(
 export function createSubscriptions(
   db: Db,
   audit: Pick<AuditContract, 'record' | 'recordPlatform'>,
-  app: Pick<Ports, 'workspaceExists' | 'accountExists' | 'seatsInUse' | 'onSubscribed'>,
+  app: Pick<Ports, 'workspaceExists' | 'accountExists' | 'seatsInUse' | 'onSubscribed' | 'restoreTrial'>,
   now: () => Date = () => new Date(),
 ): SubscriptionConsole {
   return subscriptionUseCases({
@@ -126,6 +133,7 @@ export function createSubscriptions(
     inAccount: (accountId, work) => withCandidateAccount(db, accountId, (tx) => work(complimentaryStore(tx, audit))),
     countByPlan: (today) => db.transaction((tx) => countWorkspacesByPlan(tx, today)),
     countByFeature: (at) => db.transaction((tx) => countWorkspacesByFeature(tx, at)),
+    listDeleted: () => db.transaction(readDeletedSubscriptions),
     ...app,
     newId: () => uuidv7(),
     now,
@@ -234,8 +242,8 @@ export function createEntitlements(
 }
 
 const entitlementStore = (tx: Tx, now: () => Date) => ({
-  // The plan and members in force on the clock's UTC day, so a plan change applies from its day (AIV-P5-057).
-  subscription: (workspaceId: string) => findSubscriptionExtras(tx, workspaceId, now().toISOString().slice(0, 10)),
+  // The plan and members in force on the clock's Gulf day, so a plan change applies from its day (AIV-P5-057).
+  subscription: (workspaceId: string) => findSubscriptionExtras(tx, workspaceId, gulfDay(now())),
   plan: (id: string) => findPlan(tx, id),
   defaultPlan: () => findDefaultPlan(tx),
   master: () => listFeatures(tx),

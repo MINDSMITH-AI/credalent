@@ -28,7 +28,7 @@ export type WorkspaceSubscriptionFields = {
   planId: string;
   members: number;
   period: SubscriptionPeriod;
-  /** A UTC day, `YYYY-MM-DD`. */
+  /** A Gulf day, `YYYY-MM-DD`. */
   startsOn: string;
   payment: PaymentMethod;
   /** Keys of features the plan offers as an add-on. */
@@ -57,7 +57,7 @@ export type FirstInvoice = {
   vatRateBp: number;
   vat: Money;
   total: Money;
-  /** The day the invoice falls due, a UTC day. */
+  /** The day the invoice falls due, a Gulf day. */
   dueOn: string;
 };
 
@@ -67,7 +67,7 @@ export type WorkspaceSubscription = Omit<WorkspaceSubscriptionFields, 'addOns' |
   /** The version of the VAT master the rate came from, so a later change never alters this subscription. */
   vatVersionId: string;
   vatRateBp: number;
-  /** The first UTC day it no longer counts, once an operator has ended it (AIV-P5-079); absent or null before. */
+  /** The first Gulf day it no longer counts, once an operator has ended it (AIV-P5-079); absent or null before. */
   endsOn?: string | null;
 };
 
@@ -109,7 +109,8 @@ export function checkWorkspaceSubscription(
   master: readonly Feature[],
   country: string,
 ): { invoice: FirstInvoice; vat: VatTreatment; overrides: Override[]; addOns: AddOn[]; reason: string } {
-  if (plan.audience !== 'workspace' || plan.status !== 'on_sale') throw new SubscriptionError('plan_not_on_sale');
+  if (plan.audience !== 'workspace' || plan.status !== 'on_sale' || plan.deleted)
+    throw new SubscriptionError('plan_not_on_sale');
   if (!(SUBSCRIPTION_PERIODS as readonly string[]).includes(fields.period))
     throw new SubscriptionError('period_invalid');
   const base = priceFor(plan, fields.period);
@@ -209,7 +210,7 @@ export const holdsContact = (text: string): boolean => {
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 /**
- * Checks a complimentary Plus. `endsOn` is the last day Plus is on, a UTC day after `today`; the reason is trimmed.
+ * Checks a complimentary Plus. `endsOn` is the last day Plus is on, a Gulf day after `today`; the reason is trimmed.
  * Throws `SubscriptionError`: `account_invalid`, `ends_on_required`, `ends_on_invalid`, `reason_required`, `reason_has_contact`.
  */
 export function checkComplimentary(fields: ComplimentaryFields, today: string): ComplimentaryFields {
@@ -219,5 +220,5 @@ export function checkComplimentary(fields: ComplimentaryFields, today: string): 
   return { ...fields, reason: checkReason(fields.reason) };
 }
 
-/** When Plus stops: the start of the day after the last day, so Plus is on through `endsOn` (UTC). */
-export const plusEndsAt = (endsOn: string): Date => new Date(`${addDays(endsOn, 1)}T00:00:00Z`);
+/** When Plus stops: Gulf midnight after the last day, so Plus is on through `endsOn`. */
+export const plusEndsAt = (endsOn: string): Date => new Date(`${addDays(endsOn, 1)}T00:00:00+04:00`);

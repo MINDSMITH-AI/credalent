@@ -4,7 +4,7 @@ import type { EndSubscriptionPreview, EndSubscriptionView, PlanRefusal } from '.
 import { reasonReady } from '../domain/workspaces.ts';
 import { confirmSubscriptionEnd, previewSubscriptionEnd } from '../services/account.ts';
 
-/** `today` is the server's UTC day, so the form and the server refuse the same past days. */
+/** `today` is the server's Gulf day, so the form and the server refuse the same past days. */
 export type EndingSubscription = { workspaceId: string; today: string; ended: boolean };
 
 /**
@@ -19,6 +19,12 @@ export function useEndSubscriptionController({ workspaceId, today, ended }: Endi
   const [preview, setPreview] = useState<EndSubscriptionPreview | null>(null);
   const [refusal, setRefusal] = useState<PlanRefusal | null>(null);
   const [done, setDone] = useState(false);
+  // Running again (the end was taken back): the last "will end" confirmation no longer holds.
+  const [wasEnded, setWasEnded] = useState(ended);
+  if (wasEnded !== ended) {
+    setWasEnded(ended);
+    if (!ended) setDone(false);
+  }
   const [previewing, startPreview] = useTransition();
   // Counts what was asked: an answer to a day edited since is dropped.
   const asked = useRef(0);

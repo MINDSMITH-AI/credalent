@@ -74,7 +74,7 @@ test('J0: the operator drafts a candidate plan after a preview, puts it on sale 
   await expect(dialog).toBeHidden();
   await expect(page.getByRole('status').filter({ hasText: `${name} is on sale.` })).toBeVisible();
   await expect(row(page, name)).toContainText('On sale');
-  await expect(row(page, name).getByRole('button')).toHaveCount(0);
+  await expect(row(page, name).getByRole('button', { name: `Put on sale: ${name}` })).toHaveCount(0);
   await expect(row(page, name).getByRole('link', { name: `Edit ${name}` })).toHaveCount(0);
   await expectAccessible(page);
 });

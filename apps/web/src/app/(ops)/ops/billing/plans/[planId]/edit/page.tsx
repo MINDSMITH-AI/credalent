@@ -15,7 +15,8 @@ export async function generateMetadata(): Promise<Metadata> {
 export default async function EditPlanPage({ params }: { params: Promise<{ planId: string }> }) {
   await platformOperator('plans.manage');
   const [{ planId }, plans, features] = await Promise.all([params, listPlans(), listFeatureMaster()]);
-  const draft = plans.find((plan) => plan.id === planId && plan.status === 'draft');
+  // One that was ever on sale is a draft again only because it was restored: its content stays (AIV-P2-240).
+  const draft = plans.find((plan) => plan.id === planId && plan.status === 'draft' && !plan.everOnSale);
   if (!draft) notFound();
   return <PlanFormClient features={features} draft={draft} />;
 }

@@ -62,6 +62,7 @@ import {
   listOwnMemberships,
   readAccess,
   endTrialAsSystem,
+  restoreTrialAsSystem,
   setExampleSignUp,
   readClients,
   readAdmins,
@@ -430,7 +431,7 @@ export function createAiBudgetConsole(db: Db, audit: AuditContract): AiBudgetCon
   };
 }
 
-export { endTrialAsSystem };
+export { endTrialAsSystem, restoreTrialAsSystem };
 
 /** `pnpm db:seed --business` only (AIV-P2-225): an example company's sign-up day and trial; synthetic workspaces only. */
 export const seedExampleSignUp = (

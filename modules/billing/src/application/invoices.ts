@@ -1,5 +1,6 @@
 import type { NewPlatformEntry, PlatformAction } from '@credalent/audit';
 import type { Tx } from '@credalent/db/client';
+import { gulfDay } from '@credalent/i18n/gulf-day';
 import {
   billingDetailsSchema,
   financeSettingsSchema,
@@ -32,7 +33,6 @@ import {
   type StoredLine,
   type Totals,
 } from '../domain/invoice.ts';
-import { gulfDay } from '../domain/sales.ts';
 import { SubscriptionError } from '../domain/subscriptionError.ts';
 import { isIsoDay, treatmentOn, type VatTreatmentKind } from '../domain/vat.ts';
 import { addDays, checkReason, vatOn } from '../domain/workspaceSubscription.ts';
@@ -254,7 +254,7 @@ async function draftMonth(
   const { workspaceId, subscriptions } = store;
   const subscription = await subscriptions.byWorkspace(workspaceId);
   if (!subscription) return null;
-  const period = billingPeriod(subscription, now().toISOString().slice(0, 10));
+  const period = billingPeriod(subscription, gulfDay(now()));
   if (!period || (await store.forMonth(subscription.id, period.startsOn))) return null;
   const held = await subscriptions.extras(workspaceId, period.startsOn);
   const plan = held && (await subscriptions.plan(held.planId));
@@ -268,6 +268,8 @@ async function draftMonth(
     period.startsOn,
     gulfDay(now()),
   );
+  // shortcut: the meter holds a month's total, so a subscription that replaces a deleted one bills last month's overage
+  // from before its start too; count from `usage_item.counted_at` before a plan that sells overage bills a real customer.
   const metered = period.usageMonth && (await store.usage.find(workspaceId, 'evidence.checks', period.usageMonth));
   const lines = subscriptionLines(
     period.planDue ? priced : null,
@@ -411,7 +413,7 @@ export function invoiceUseCases({ inWorkspace, render, queueEmail, cancelEmail, 
         const made = await draftMonth(store, { actorId: operatorId, newId, now });
         if (made) return made;
         const subscription = await store.subscriptions.byWorkspace(workspaceId);
-        const period = subscription && billingPeriod(subscription, now().toISOString().slice(0, 10));
+        const period = subscription && billingPeriod(subscription, gulfDay(now()));
         const month = period && (await store.forMonth(subscription.id, period.startsOn));
         if (month?.status === 'draft') return month.id;
         const open = await store.openManualDraft();

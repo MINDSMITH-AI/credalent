@@ -1,13 +1,22 @@
 import type { AuditContract } from '@credalent/audit';
 import type { Tx } from '@credalent/db/client';
 import { lockInTransaction } from '@credalent/db/with-workspace';
-import { and, asc, desc, eq, getTableColumns, inArray, sql } from 'drizzle-orm';
+import { and, asc, desc, eq, getTableColumns, inArray, isNotNull, isNull, notInArray, or, sql } from 'drizzle-orm';
+import { gulfDay } from '@credalent/i18n/gulf-day';
 import type { InvoiceStore, StoredInvoice } from '../application/invoices.ts';
 import type { BillingDetails, FinanceSettings } from '../domain/billingDetails.ts';
 import type { StoredLine } from '../domain/invoice.ts';
-import { gulfDay } from '../domain/sales.ts';
 import { VAT_COUNTRY } from '../domain/workspaceSubscription.ts';
-import { billingDetails, financeSettings, invoice, invoiceLine, invoiceSeries, vatRule, vatVersion } from './schema.ts';
+import {
+  billingDetails,
+  financeSettings,
+  invoice,
+  invoiceLine,
+  invoiceSeries,
+  vatRule,
+  vatVersion,
+  workspaceSubscription,
+} from './schema.ts';
 import { workspaceSubscriptionStore } from './subscriptionStore.ts';
 import { usageStore } from './usageStore.ts';
 
@@ -22,6 +31,18 @@ export function invoiceStore(
 ): InvoiceStore {
   const mine = eq(invoice.workspaceId, workspaceId);
 
+  // SAFETY: the drafts of a deleted subscription are hidden with it (AIV-P2-240): every read of one goes through `list`.
+  const notDeleted = or(
+    isNull(invoice.subscriptionId),
+    notInArray(
+      invoice.subscriptionId,
+      tx
+        .select({ id: workspaceSubscription.id })
+        .from(workspaceSubscription)
+        .where(isNotNull(workspaceSubscription.deletedAt)),
+    ),
+  );
+
   // shortcut: reads all of one customer's invoices, at most a few dozen a year; read one by id past a few hundred.
   async function list(): Promise<StoredInvoice[]> {
     // Published rules never change (vat_frozen_check), so the version an invoice stores says how it was billed.
@@ -30,7 +51,7 @@ export function invoiceStore(
       .from(invoice)
       .innerJoin(vatVersion, eq(vatVersion.id, invoice.vatVersionId))
       .innerJoin(vatRule, eq(vatRule.version, vatVersion.version))
-      .where(mine)
+      .where(and(mine, notDeleted))
       .orderBy(desc(invoice.createdAt), desc(invoice.id));
     const total = (row: (typeof rows)[number]) => row.subtotalMinor + row.vatMinor;
     return rows.map((row) => {

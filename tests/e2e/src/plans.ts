@@ -4,6 +4,7 @@ import { createFeatureMaster, createPlans, createSubscriptions } from '@credalen
 import { createDb } from '@credalent/db/client';
 import { createJobs } from '@credalent/jobs/composition';
 import { createWorkspaces } from '@credalent/workspaces/composition';
+import { gulfDay } from '@credalent/i18n/gulf-day';
 import { databaseUrl } from '../playwright.config.ts';
 import { PIA, syntheticUser } from './workspaces.ts';
 
@@ -61,7 +62,7 @@ export async function onSmallPlan(workspaceId: string): Promise<void> {
         planId,
         members: 1,
         period: 'monthly',
-        startsOn: new Date().toISOString().slice(0, 10),
+        startsOn: gulfDay(new Date()),
         payment: 'invoice',
         addOns: [],
         overrides: [],

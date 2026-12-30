@@ -261,6 +261,7 @@ describe('End subscription', () => {
 
   it('the account card says the day an ended subscription ends', () => {
     const subscription = {
+      id: 'sub-1',
       planId: 'team',
       planName: 'Team',
       members: 10,

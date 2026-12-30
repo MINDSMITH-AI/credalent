@@ -1,5 +1,6 @@
 import { redactSources, RELEASED_TEMPLATE_VERSIONS } from '@credalent/ai';
 import type { AuditContract } from '@credalent/audit';
+import { gulfDay } from '@credalent/i18n/gulf-day';
 import {
   MODEL_REASON_MIN,
   MODEL_SENTENCE_MAX,
@@ -8,7 +9,6 @@ import {
   type ModelChange,
   type NewModelChange,
 } from '../domain/modelChanges.ts';
-import { gulfDay } from './business.ts';
 
 export interface ModelChangeStore {
   /** Newest release first. */

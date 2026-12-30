@@ -17,7 +17,9 @@ import {
 import {
   createInvoiceRun,
   createInvoices,
+  createEntitlements,
   createPlans,
+  createSalesReads,
   createSubscriptions,
   createVatMaster,
 } from '@credalent/billing/composition';
@@ -359,6 +361,17 @@ describe('The monthly run (AIV-P5-047)', () => {
     expect(failures).toEqual([[demo, 'vat_missing']]);
     expect(await invoices.listOf(demo)).toEqual([]);
     expect(await invoices.listOf(sample)).toHaveLength(1);
+  });
+
+  // SAFETY: mutation check: drafted on the UTC day (draftMonth) -> this test failed (January was drafted)
+  it('counts the subscription month from Gulf midnight, as the renewal day does', async () => {
+    const demo = await customer({ startsOn: '2027-01-01' });
+    now = new Date('2026-12-31T19:59:00.000Z');
+    expect(await run(demo)).toEqual({ drafted: 0, failed: 0 });
+    now = new Date('2027-01-31T20:00:00.000Z');
+    expect(await run(demo)).toEqual({ drafted: 1, failed: 0 });
+    expect((await invoices.listOf(demo))[0]).toMatchObject({ periodFrom: '2027-02-01', periodTo: '2027-02-28' });
+    expect((await subscriptions().subscriptionOf(demo))?.renewsOn).toBe('2027-03-01');
   });
 
   it('nothing is drafted without a subscription or before it starts', async () => {
@@ -917,5 +930,94 @@ describe('Workspace isolation', () => {
       expect(seen.every((row) => row.workspace_id === other)).toBe(true);
       expect(await app.execute(sql`select 1 from ${sql.raw(`billing.${table}`)}`)).toHaveLength(0);
     }
+  });
+});
+
+const idOf = async (workspaceId: string) => (await subscriptions().subscriptionOf(workspaceId))?.id ?? '';
+const companies = async () => (await createSalesReads(app).companies()).map((c) => c.workspaceId);
+const rows = (workspaceId: string) =>
+  admin.execute<{ reason: string | null; by: string | null }>(
+    sql`select delete_reason as reason, deleted_by::text as by from billing.workspace_subscription
+      where workspace_id = ${workspaceId} order by created_at, id`,
+  );
+
+describe('Soft delete of a subscription made by mistake (AIV-P2-240)', () => {
+  const reason = 'Started on the wrong workspace';
+  const remove = async (workspaceId: string, over: { subscriptionId?: string } = {}) =>
+    subscriptions().deleteSubscription({
+      operatorId: PIA,
+      workspaceId,
+      subscriptionId: over.subscriptionId ?? (await idOf(workspaceId)),
+      reason,
+    });
+  // SAFETY: mutation check: removed `live` from findSubscriptionExtras -> this test failed (the plan was still read)
+  // SAFETY: mutation check: removed `live` from readCompanySales -> this test failed (still counted as a sale)
+  // SAFETY: mutation check: removed `notDeleted` from invoiceStore.list -> this test failed (the draft was listed)
+  it('leaves every read with its drafts, frees the workspace, and can be restored', async () => {
+    const demo = await customer({ startsOn: '2026-12-01' });
+    await run(demo);
+    const [made] = await invoices.listOf(demo);
+    const subscriptionId = await idOf(demo);
+    const read = () => createEntitlements(app, { pilot: false, now: () => now }).entitlementsFor(demo);
+    expect((await read())['packs.client'].source).toBe('plan');
+    expect(await companies()).toContain(demo);
+    const counted = (await subscriptions().workspacesPerPlan())[teamId] ?? 0;
+    const preview = await subscriptions().previewDeleteSubscription(demo);
+    expect(preview).toMatchObject({ subscriptionId, planName: 'Team', draftInvoices: 1, trialEndsOn: null });
+
+    await remove(demo);
+
+    expect(await subscriptions().subscriptionOf(demo)).toBeNull();
+    expect((await read())['packs.client'].source).not.toBe('plan');
+    expect(await companies()).not.toContain(demo);
+    expect((await subscriptions().workspacesPerPlan())[teamId] ?? 0).toBe(counted - 1);
+    expect(await invoices.listOf(demo)).toEqual([]);
+    expect(await invoices.get({ workspaceId: demo, id: made?.id ?? '' })).toBeNull();
+    expect(await run(demo)).toEqual({ drafted: 0, failed: 0 });
+    // Nothing is erased, and who, when and why are kept.
+    expect(await rows(demo)).toEqual([{ reason, by: PIA }]);
+    expect(await subscriptions().deletedSubscriptions()).toContainEqual({
+      id: subscriptionId,
+      workspaceId: demo,
+      planName: 'Team',
+      deletedAt: now.toISOString(),
+      deletedBy: PIA,
+      reason,
+    });
+    const [entry] = (await log('subscription.deleted')).filter((e) => e.subject_id === demo);
+    expect(entry).toMatchObject({ actor_id: PIA, note: reason });
+
+    const restore = () =>
+      subscriptions().restoreSubscription({ operatorId: PIA, workspaceId: demo, subscriptionId, reason });
+    await restore();
+    expect((await invoices.listOf(demo)).map((i) => i.id)).toEqual([made?.id]);
+    expect(await companies()).toContain(demo);
+    expect(await code(restore())).toBe('not_deleted');
+
+    await remove(demo);
+    await subscriptions().createWorkspaceSubscription({
+      operatorId: PIA,
+      requestKey: key(),
+      fields: subscribing(demo, { startsOn: '2026-12-01' }),
+    });
+    expect(await rows(demo)).toHaveLength(2);
+    // SAFETY: mutation check: removed the live-subscription refusal from restoreSubscription -> this test failed
+    expect(await code(restore())).toBe('workspace_has_subscription');
+    expect(await code(remove(demo, { subscriptionId }))).toBe('changed');
+  });
+
+  // SAFETY: mutation check: removed the `numbered > 0` refusal from deletionOf -> this test failed (it was deleted)
+  it('is refused once an invoice has a number: sent, or taken back after sending', async () => {
+    await invoices.saveSettings({ operatorId: PIA, reason: 'Registered for VAT', settings: SETTINGS });
+    const demo = await customer({ startsOn: '2026-12-01' });
+    await run(demo);
+    const invoiceId = (await invoices.listOf(demo))[0]?.id ?? '';
+    await send(demo, invoiceId);
+    expect(await code(remove(demo))).toBe('invoiced');
+    await invoices.undoSend({ operatorId: PIA, workspaceId: demo, id: invoiceId });
+    expect((await invoices.listOf(demo))[0]?.status).toBe('draft');
+    expect(await code(remove(demo))).toBe('invoiced');
+    expect(await code(subscriptions().previewDeleteSubscription(demo))).toBe('invoiced');
+    expect(await rows(demo)).toEqual([{ reason: null, by: null }]);
   });
 });

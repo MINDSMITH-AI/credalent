@@ -23,10 +23,11 @@ import {
   createSubscriptionReader,
   createSubscriptions,
 } from '@credalent/billing/composition';
-import { createWorkspaces, endTrialAsSystem } from '@credalent/workspaces/composition';
+import { createWorkspaces, endTrialAsSystem, restoreTrialAsSystem } from '@credalent/workspaces/composition';
 import { createDb, withCandidateAccount, type Db } from '@credalent/db';
 import { sql } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
+import { gulfDay } from '@credalent/i18n/gulf-day';
 
 // AIV-P5-028: workspace subscriptions and a complimentary Plus against real PostgreSQL as the non-owner aivera_app role.
 // Synthetic cast only: Sample Logistics LLC is a workspace id here, Sara a candidate account id.
@@ -336,6 +337,19 @@ describe('A workspace subscription (AIV-P5-028)', () => {
     now = new Date('2026-11-29T09:00:00.000Z');
   });
 
+  // SAFETY: mutation check: priced on the UTC day -> this test failed (30 December was accepted)
+  it('takes the start day from the Gulf: after Gulf midnight the day before is in the past', async () => {
+    const workspaceId = '0190d4a2-0000-7000-8000-00000000a0e1';
+    const preview = (startsOn: string) =>
+      code(subscriptions.previewWorkspaceSubscription(fields({ workspaceId, startsOn })));
+    now = new Date('2026-12-30T19:59:00.000Z');
+    expect(await preview('2026-12-30')).toBeNull();
+    now = new Date('2026-12-30T20:00:00.000Z');
+    expect(await preview('2026-12-30')).toBe('starts_on_invalid');
+    expect(await preview('2026-12-31')).toBeNull();
+    now = new Date('2026-11-29T09:00:00.000Z');
+  });
+
   it('refuses a workspace that does not exist, before any amount is made', async () => {
     expect(await code(start('0190d4a2-0000-7000-8000-0000000000cd', { workspaceId: GHOST }))).toBe(
       'workspace_not_found',
@@ -381,11 +395,11 @@ describe('A complimentary Plus (AIV-P5-028)', () => {
     await grant(SARA, '2027-02-28', reason);
     expect(await billing.getEntitlements(SARA, SARA)).toMatchObject({
       plan: 'plus',
-      plusUntil: new Date('2027-03-01T00:00:00.000Z'),
+      plusUntil: new Date('2027-02-28T20:00:00.000Z'),
     });
-    now = new Date('2027-02-28T23:00:00.000Z');
+    now = new Date('2027-02-28T19:59:00.000Z');
     expect((await billing.getEntitlements(SARA, SARA))?.plan).toBe('plus');
-    now = new Date('2027-03-01T00:00:00.000Z');
+    now = new Date('2027-02-28T20:00:00.000Z');
     expect((await billing.getEntitlements(SARA, SARA))?.plan).toBe('free');
     now = new Date('2026-11-29T09:00:00.000Z');
     const [entry] = await log('subscription.complimentary_granted');
@@ -626,9 +640,9 @@ describe('Add-ons and agreed overrides (AIV-P5-041)', () => {
     const read = () => reader.extrasFor(GULF);
     expect(await read()).toMatchObject({ planId: plusId, members: 12, addOns: ['interviews.live'] });
     expect((await read())?.overrides).toHaveLength(2);
-    now = new Date('2027-03-31T23:00:00.000Z');
+    now = new Date('2027-03-31T19:59:00.000Z');
     expect((await read())?.overrides).toEqual([seats]);
-    now = new Date('2027-04-01T00:00:00.000Z');
+    now = new Date('2027-03-31T20:00:00.000Z');
     expect((await read())?.overrides).toEqual([]);
     now = new Date('2026-11-29T09:00:00.000Z');
     expect(await reader.extrasFor(OTHER)).toBeNull();
@@ -913,11 +927,11 @@ describe('Change plan or seats (AIV-P5-057)', () => {
   // B2: what is confirmed is what was shown, the start day included.
   // SAFETY: mutation check: removed the effectiveOn comparison from changePlan -> this test failed
   it('a preview made before a renewal and confirmed after it is refused, and nothing is written', async () => {
-    now = new Date('2027-02-28T23:59:00.000Z');
+    now = new Date('2027-02-28T19:59:00.000Z');
     const lateFields = change({ planId: teamId, members: 9 });
     const { basedOn, effectiveOn } = await subscriptions.previewPlanChange(lateFields);
     expect(effectiveOn).toBe('2027-03-01');
-    now = new Date('2027-03-01T00:01:00.000Z');
+    now = new Date('2027-02-28T20:00:00.000Z');
     const before = await changes();
     await expect(
       subscriptions.changePlan({
@@ -954,6 +968,33 @@ describe('Change plan or seats (AIV-P5-057)', () => {
     expect((await subscriptions.previewPlanChange(change({ workspaceId, planId, members: 11 }))).next).toEqual(
       aed(157_000),
     );
+  });
+
+  // SAFETY: mutation check: read recordedOn as the UTC day -> this test failed (the add-on was held again)
+  it('a change made just after Gulf midnight on a booked change’s day does not undo that the booked one applied', async () => {
+    const workspaceId = '0190d4a2-0000-7000-8000-00000000a0d1';
+    const [plus] = await admin.execute<{ id: string }>(
+      sql`select id from billing.plan where name = 'Team with add-ons'`,
+    );
+    const planId = plus?.id ?? '';
+    now = new Date('2027-03-05T09:00:00.000Z');
+    await subscriptions.createWorkspaceSubscription({
+      operatorId: PIA,
+      requestKey: '0190d4a2-0000-7000-8000-00000000a0d2',
+      fields: fields({ workspaceId, planId, startsOn: '2027-03-05', addOns: ['interviews.live'] }),
+    });
+    const record = async (requestKey: string, basedOn: number, over: Partial<PlanChangeFields>) => {
+      const wanted = change({ workspaceId, members: 10, ...over });
+      const { effectiveOn } = await subscriptions.previewPlanChange(wanted);
+      const reason = 'Agreed on a call with the workspace admin';
+      await subscriptions.changePlan({ operatorId: PIA, requestKey, basedOn, effectiveOn, reason, fields: wanted });
+    };
+    // Booked for 5 April: a plan without the add-on.
+    await record('0190d4a2-0000-7000-8000-00000000a0d3', 0, { when: 'renewal' });
+    now = new Date('2027-04-04T20:00:00.000Z');
+    await record('0190d4a2-0000-7000-8000-00000000a0d4', 1, { planId, when: 'now' });
+    expect(await reader.extrasFor(workspaceId)).toMatchObject({ planId, addOns: [] });
+    now = new Date('2027-03-05T09:00:00.000Z');
   });
 
   // S2. SAFETY: mutation check: removed `await onSubscribed(...)` from createWorkspaceSubscription -> this test failed
@@ -1001,7 +1042,7 @@ const written = async () => [
 describe('Change plan from the console is for operators only (AIV-P5-057)', () => {
   // SAFETY: mutation check: removed the operator check (forbidden() in platformOperator) -> the 403 test failed (the change was made)
   it('a signed-in non-operator gets 403, and no change and no audit entry is written', async () => {
-    const today = new Date().toISOString().slice(0, 10);
+    const today = gulfDay(new Date());
     const { id } = await createWorkspaces(app, audit).createWorkspace({
       name: 'Meridian Talent',
       company: 'Meridian Talent',
@@ -1178,12 +1219,12 @@ describe('End a workspace subscription (AIV-P5-079)', () => {
     for (const entry of logs)
       expect(entry).toMatchObject({ actor_id: PIA, note: reason, after: { subscriptionEndsOn: '2027-01-01' } });
 
-    now = new Date('2026-12-31T23:59:59.000Z');
+    now = new Date('2026-12-31T19:59:00.000Z');
     expect((await reads().entitlementsFor(ENDING))['packs.client']).toEqual({ kind: 'on', source: 'plan' });
     expect(await reads().check(ENDING, 'packs.client')).toBe('allowed');
     const onPlan = await subscriptions.workspacesPerPlan();
 
-    for (const at of ['2027-01-01T00:00:00.000Z', '2027-01-02T09:00:00.000Z']) {
+    for (const at of ['2026-12-31T20:00:00.000Z', '2027-01-01T00:00:00.000Z', '2027-01-02T09:00:00.000Z']) {
       now = new Date(at);
       const from = await reads().entitlementsFor(ENDING);
       expect(from['packs.client']).toEqual({ kind: 'off', source: 'default-plan' });
@@ -1281,7 +1322,7 @@ describe('End a workspace subscription (AIV-P5-079)', () => {
   // SAFETY: mutation check: removed the operator check (forbidden() in platformOperator) -> the 403 case failed (the end was stored)
   // SAFETY: mutation check: called platformOperator instead of billingConsole in endWorkspaceSubscription -> the pilot case failed (the end was stored)
   it('Scenario: Only operators end a subscription, and the pilot ends nothing', async () => {
-    const today = new Date().toISOString().slice(0, 10);
+    const today = gulfDay(new Date());
     const { id } = await createWorkspaces(app, audit).createWorkspace({
       name: 'Gulf Talent Partners',
       company: 'Gulf Talent Partners',
@@ -1325,5 +1366,157 @@ describe('End a workspace subscription (AIV-P5-079)', () => {
     expect(await allowed.confirmSubscriptionEnd({ ...request, reason })).toEqual({ ok: true, value: undefined });
     expect(await stored(id)).toEqual({ status: 'ended', ends_on: today });
     vi.unstubAllEnvs();
+  });
+});
+
+const consoleWith = () =>
+  createSubscriptions(
+    app,
+    audit,
+    { ...exists, onSubscribed: endTrialAsSystem, restoreTrial: restoreTrialAsSystem },
+    () => now,
+  );
+const newWorkspace = async () =>
+  (
+    await createWorkspaces(app, audit).createWorkspace({
+      name: 'Undo Agency (example)',
+      company: 'Undo Agency (example)',
+      hiringFocus: 'several',
+      synthetic: true,
+      creatorUserId: SARA,
+    })
+  ).id;
+const trialOf = async (id: string) =>
+  (
+    await admin.execute<{ d: string | null }>(
+      sql`select trial_ends_on::text as d from workspaces.workspace where id = ${id}`,
+    )
+  )[0]?.d;
+const subscribe = (workspaceId: string, requestKey: string, planId = teamId) =>
+  consoleWith().createWorkspaceSubscription({
+    operatorId: PIA,
+    requestKey,
+    fields: fields({ workspaceId, planId, startsOn: '2027-03-01' }),
+  });
+describe('Taking back an end, a trial that comes back, and a deleted plan (AIV-P2-240)', () => {
+  const reason = 'The customer changed their mind';
+  beforeAll(() => {
+    now = new Date('2027-03-01T09:00:00.000Z');
+  });
+  afterAll(() => {
+    now = new Date('2026-11-29T09:00:00.000Z');
+  });
+
+  // SAFETY: mutation check: removed the `end_arrived` refusal from cancelSubscriptionEnd -> this test failed (taken back)
+  // SAFETY: mutation check: counted a plan's workspaces on the UTC day (previewDeletePlan) -> this test failed (no change)
+  it('takes a planned end back until its day, and audits both logs', async () => {
+    const id = await newWorkspace();
+    await subscribe(id, '0190d4a2-0000-7000-8000-00000000b001');
+    const cancel = (endsOn: string) =>
+      consoleWith().cancelSubscriptionEnd({ operatorId: PIA, workspaceId: id, endsOn, reason });
+    expect(await code(cancel('2027-03-10'))).toBe('no_planned_end');
+    await consoleWith().endSubscription({
+      operatorId: PIA,
+      reason,
+      fields: { workspaceId: id, endsOn: '2027-03-10' },
+    });
+    expect(await code(cancel('2027-03-11'))).toBe('changed');
+    // Midnight in the Gulf (ADR-023 point 23), not in UTC.
+    now = new Date('2027-03-09T20:00:00.000Z');
+    expect(await code(cancel('2027-03-10'))).toBe('end_arrived');
+    // The plan's own count of workspaces turns at the same moment.
+    const onTeam = async () => (await createPlans(app, audit, () => now).previewDeletePlan(teamId)).workspaces;
+    const after = await onTeam();
+    now = new Date('2027-03-09T19:59:00.000Z');
+    expect(await onTeam()).toBe(after + 1);
+    await cancel('2027-03-10');
+    expect(await consoleWith().subscriptionOf(id)).toMatchObject({ endsOn: null });
+    const logs = await admin.execute<{ n: number }>(
+      sql`select count(*)::int as n from audit.entry where workspace_id = ${id} and action = 'subscription.end_cancelled'`,
+    );
+    expect(logs[0]?.n).toBe(1);
+    expect(await log('subscription.end_cancelled')).toHaveLength(1);
+    now = new Date('2027-03-01T09:00:00.000Z');
+  });
+
+  // SAFETY: mutation check: removed the restoreTrial call from deleteSubscription -> this test failed (no trial)
+  it('gives the trial back if its last day has not passed, and not once it has', async () => {
+    for (const [trial, back, key] of [
+      ['2027-03-10', '2027-03-10', '0190d4a2-0000-7000-8000-00000000b002'],
+      ['2027-02-28', null, '0190d4a2-0000-7000-8000-00000000b003'],
+    ] as const) {
+      const id = await newWorkspace();
+      await admin.execute(sql`update workspaces.workspace set trial_ends_on = ${trial} where id = ${id}`);
+      await subscribe(id, key);
+      expect(await trialOf(id)).toBeNull();
+      const { subscriptionId, trialEndsOn } = await consoleWith().previewDeleteSubscription(id);
+      expect(trialEndsOn).toBe(back);
+      await consoleWith().deleteSubscription({ operatorId: PIA, workspaceId: id, subscriptionId, reason });
+      expect(await trialOf(id)).toBe(back);
+      await consoleWith().restoreSubscription({ operatorId: PIA, workspaceId: id, subscriptionId, reason });
+      expect(await trialOf(id)).toBeNull();
+    }
+  });
+
+  it('keeps a trial extended between the delete and the restore for the next delete', async () => {
+    const id = await newWorkspace();
+    const set = (day: string) =>
+      admin.execute(sql`update workspaces.workspace set trial_ends_on = ${day} where id = ${id}`);
+    await set('2027-03-10');
+    const { id: subscriptionId } = await subscribe(id, '0190d4a2-0000-7000-8000-00000000b007');
+    const removal = { operatorId: PIA, workspaceId: id, subscriptionId, reason };
+    await consoleWith().deleteSubscription(removal);
+    await set('2027-03-20');
+    // A purged workspace takes nothing back.
+    expect(await code(consoleWith().restoreSubscription({ ...removal, workspaceId: GHOST }))).toBe(
+      'workspace_not_found',
+    );
+    await consoleWith().restoreSubscription(removal);
+    expect(await trialOf(id)).toBeNull();
+    await consoleWith().deleteSubscription(removal);
+    expect(await trialOf(id)).toBe('2027-03-20');
+  });
+
+  // SAFETY: mutation check: removed `|| plan.deleted` from checkWorkspaceSubscription -> this test failed (subscribed)
+  // SAFETY: mutation check: dropped `OR OLD.ever_on_sale` from the plan_on_sale_frozen trigger -> this test failed
+  it('a deleted plan stays with its workspaces and takes no new one; restored, it is a frozen draft', async () => {
+    const plans = createPlans(app, audit, () => now);
+    // Team itself: the last test of the file, so no other one needs it after.
+    const planId = teamId;
+    const id = await newWorkspace();
+    const on = (await plans.previewDeletePlan(planId)).workspaces;
+    await subscribe(id, '0190d4a2-0000-7000-8000-00000000b004', planId);
+    const read = () => createEntitlements(app, { pilot: false, now: () => now }).entitlementsFor(id);
+    const before = await read();
+    expect((await plans.previewDeletePlan(planId)).workspaces).toBe(on + 1);
+
+    // A plan put on sale before migration 0033 has no mark yet: its next write sets it, with no backfill.
+    await admin.execute(sql`alter table billing.plan disable trigger plan_on_sale_frozen`);
+    await admin.execute(sql`update billing.plan set ever_on_sale = false where id = ${planId}`);
+    await admin.execute(sql`alter table billing.plan enable trigger plan_on_sale_frozen`);
+    await plans.deletePlan({ operatorId: PIA, planId, reason });
+
+    expect((await plans.list()).map((p) => p.id)).not.toContain(planId);
+    expect((await plans.deletedPlans()).map((p) => p.id)).toContain(planId);
+    expect(await read()).toEqual(before);
+    expect(await consoleWith().subscriptionOf(id)).toMatchObject({ planName: 'Team' });
+    const change = { workspaceId: id, planId, members: 12, when: 'now' as const };
+    await expect(consoleWith().previewPlanChange(change)).resolves.toMatchObject({ to: { members: 12 } });
+    const other = await newWorkspace();
+    expect(await code(subscribe(other, '0190d4a2-0000-7000-8000-00000000b005', planId))).toBe('plan_not_on_sale');
+
+    await plans.restorePlan({ operatorId: PIA, planId, reason });
+    expect((await plans.list()).find((p) => p.id === planId)).toMatchObject({ status: 'draft', everOnSale: true });
+    expect(await code(subscribe(other, '0190d4a2-0000-7000-8000-00000000b006', planId))).toBe('plan_not_on_sale');
+    const rename = app.execute(sql`update billing.plan set name = 'Cheaper' where id = ${planId}`);
+    await expect(rename).rejects.toMatchObject({ code: '23514' });
+    await expect(app.execute(sql`delete from billing.plan_feature where plan_id = ${planId}`)).rejects.toMatchObject({
+      code: '23514',
+    });
+    await plans.putOnSale({ operatorId: PIA, planId, reason: 'Back on sale' });
+    expect((await plans.list()).find((p) => p.id === planId)?.status).toBe('on_sale');
+    await expect(app.execute(sql`delete from billing.plan where id = ${planId}`)).rejects.toMatchObject({
+      code: '42501',
+    });
   });
 });

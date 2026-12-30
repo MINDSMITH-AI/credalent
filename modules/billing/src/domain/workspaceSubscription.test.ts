@@ -222,8 +222,9 @@ describe('a complimentary Plus', () => {
     expect(checkComplimentary({ ...ok, reason }, TODAY).reason).toBe(reason);
   });
 
-  it('is on through the last day: it stops at the start of the next', () => {
-    expect(plusEndsAt('2027-02-28').toISOString()).toBe('2027-03-01T00:00:00.000Z');
+  // SAFETY: mutation check: ended it at UTC midnight -> this test failed (four more hours of Plus)
+  it('is on through the last day: it stops at the next Gulf midnight', () => {
+    expect(plusEndsAt('2027-02-28').toISOString()).toBe('2027-02-28T20:00:00.000Z');
   });
 });
 

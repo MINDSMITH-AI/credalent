@@ -27,8 +27,17 @@ import {
   saveCataloguePack,
   teamList,
   waitingRequests,
+  cancelWorkspaceSubscriptionEnd,
   changeDraftPlan,
   countWorkspacesPerFeature,
+  deleteWorkspaceSubscription,
+  listDeletedPlans,
+  listDeletedSubscriptions,
+  previewPlanDeletion,
+  previewSubscriptionDeletion,
+  removePlan,
+  restoreDeletedPlan,
+  restoreWorkspaceSubscription,
   createDraftPlan,
   applyStatusChange,
   changeWorkspacePlan,
@@ -805,6 +814,16 @@ describe('each operator role reaches only its own part of the console', () => {
     ['previewSubscriptionEnd', 'subscription.change', () => m.previewSubscriptionEnd(any)],
     ['endWorkspaceSubscription', 'subscription.change', () => m.endWorkspaceSubscription(any)],
     ['changeWorkspacePlan', 'subscription.change', () => m.changeWorkspacePlan(any)],
+    // AIV-P2-240.
+    ['listDeletedPlans', 'plans.manage', () => m.listDeletedPlans()],
+    ['previewPlanDeletion', 'plans.manage', () => m.previewPlanDeletion('p')],
+    ['removePlan', 'plans.manage', () => m.removePlan('p', 'r')],
+    ['restoreDeletedPlan', 'plans.manage', () => m.restoreDeletedPlan('p', 'r')],
+    ['previewSubscriptionDeletion', 'subscription.change', () => m.previewSubscriptionDeletion(DEMO)],
+    ['deleteWorkspaceSubscription', 'subscription.change', () => m.deleteWorkspaceSubscription(any)],
+    ['restoreWorkspaceSubscription', 'subscription.change', () => m.restoreWorkspaceSubscription(any)],
+    ['cancelWorkspaceSubscriptionEnd', 'subscription.change', () => m.cancelWorkspaceSubscriptionEnd(any)],
+    ['listDeletedSubscriptions', 'subscription.change', () => m.listDeletedSubscriptions()],
     ['giveComplimentaryPlus', 'subscription.change', () => m.giveComplimentaryPlus(any)],
     // AIV-P5-046 to AIV-P5-051, AIV-P5-053, AIV-P5-069.
     ['billingToday', 'subscription.change', () => m.billingToday()],
@@ -983,14 +1002,14 @@ describe('each operator role reaches only its own part of the console', () => {
     }
   });
 
-  // AIV-P2-238: trials are counted on the UTC day (AIV-P5-056), the rest of the book on the Gulf day.
-  it('gives the book both days: the Gulf one, and the UTC one for trials', async () => {
+  // AIV-P2-241: the whole book, trials included, is counted on the Gulf day.
+  it('counts the book on the Gulf day, not the UTC one', async () => {
     supportConsole.openCounts.mockResolvedValue({});
     ai.usage.mockResolvedValue({ dailyBudget: 0, days: [] });
     roles.set('rania.k@example.com', 'owner');
     vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-12-29T20:30:00Z') });
     try {
-      expect(await m.businessBook()).toMatchObject({ today: '2026-12-30', trialToday: '2026-12-29' });
+      expect(await m.businessBook()).toMatchObject({ today: '2026-12-30' });
     } finally {
       vi.useRealTimers();
     }
@@ -1045,6 +1064,17 @@ describe('each operator role reaches only its own part of the console', () => {
     expect(await dashboardReads()).toEqual({ workspaces: undefined, ai: undefined, catalogue: undefined });
     expect(listStatuses).not.toHaveBeenCalled();
     expect(catalogue.getEditor).not.toHaveBeenCalled();
+  });
+
+  // SAFETY: mutation check: gave the UTC day as today -> this test failed (30 December)
+  it('gives a workspace’s account actions the Gulf day as today, from 20:00 UTC', async () => {
+    roles.set('rania.k@example.com', 'owner');
+    vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-12-30T20:00:00Z') });
+    try {
+      expect(await getWorkspaceSubscription(DEMO)).toMatchObject({ today: '2026-12-31' });
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('plans and prices of a workspace are not read for a role that may not change a subscription', async () => {
@@ -2677,6 +2707,10 @@ describe('plans (AIV-P5-027)', () => {
   it('Scenario: The pilot shows no plans: not found, and nothing is read or written', async () => {
     session.mockResolvedValue(PIA);
     pilot.on = true;
+    await expect(listDeletedPlans()).rejects.toThrow('404');
+    await expect(previewPlanDeletion('plan-1')).rejects.toThrow('404');
+    await expect(removePlan('plan-1', 'Made by mistake')).rejects.toThrow('404');
+    await expect(restoreDeletedPlan('plan-1', 'Made by mistake')).rejects.toThrow('404');
     await expect(listPlans()).rejects.toThrow('404');
     await expect(changeDraftPlan(change)).rejects.toThrow('404');
     expect(planContract.editDraftPlan).not.toHaveBeenCalled();
@@ -2737,6 +2771,12 @@ describe('subscriptions (AIV-P5-028)', () => {
   it('Scenario: The pilot shows no subscriptions: not found, and nothing is computed or written', async () => {
     session.mockResolvedValue(PIA);
     pilot.on = true;
+    const removal = { workspaceId: 'w-1', subscriptionId: 'sub-1', reason: 'Made by mistake' };
+    await expect(listDeletedSubscriptions()).rejects.toThrow('404');
+    await expect(previewSubscriptionDeletion('w-1')).rejects.toThrow('404');
+    await expect(deleteWorkspaceSubscription(removal)).rejects.toThrow('404');
+    await expect(restoreWorkspaceSubscription(removal)).rejects.toThrow('404');
+    await expect(cancelWorkspaceSubscriptionEnd({ ...removal, endsOn: '2027-01-01' })).rejects.toThrow('404');
     await expect(previewWorkspaceSubscription(choice)).rejects.toThrow('404');
     await expect(startWorkspaceSubscription(KEY, choice)).rejects.toThrow('404');
     await expect(giveComplimentaryPlus(gift)).rejects.toThrow('404');
