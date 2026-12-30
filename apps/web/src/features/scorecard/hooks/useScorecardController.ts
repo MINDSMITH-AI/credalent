@@ -116,6 +116,8 @@ export function useScorecardController(data: ScorecardData, back = '/app/intervi
     setDraft(next);
     setDirty(true);
     setFocusNote(null);
+    // Both were asked about the draft before this change.
+    setUnratedAsk(null);
     setConfirming(null);
     clearTimeout(timer.current);
     timer.current = setTimeout(() => void save(), AUTOSAVE_MS);
