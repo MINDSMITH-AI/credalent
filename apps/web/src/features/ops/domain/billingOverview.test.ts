@@ -59,8 +59,8 @@ describe('the Billing page', () => {
     expect(view.ending).toBe(1);
   });
 
-  it('counts a trial through its last UTC day, just after midnight Gulf time', () => {
-    const lastDay = { today: '2026-12-31', trialToday: '2026-12-30' };
+  it('counts a trial through its last day', () => {
+    const lastDay = { today: '2026-12-30' };
     expect(billingOverview(book({ companies, ...lastDay }), [], []).trials).toBe(1);
   });
 

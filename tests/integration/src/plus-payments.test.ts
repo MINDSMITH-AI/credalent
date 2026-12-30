@@ -486,7 +486,7 @@ describe('Stripe webhooks (AIV-P4-005)', () => {
     expect(await billing.plusPlan(sara)).toEqual({
       plus: true,
       status: 'cancel_at_period_end',
-      until: new Date('2027-03-01T00:00:00.000Z'),
+      until: new Date('2027-02-28T20:00:00.000Z'),
       paid: false,
       atStripe: true,
     });
@@ -879,7 +879,6 @@ describe('Real Plus members on the Business dashboard (AIV-P2-228)', () => {
     customersIn(
       {
         today,
-        trialToday: today,
         pilot: false,
         money: false,
         companies: [],

@@ -361,6 +361,17 @@ describe('The monthly run (AIV-P5-047)', () => {
     expect(await invoices.listOf(sample)).toHaveLength(1);
   });
 
+  // SAFETY: mutation check: drafted on the UTC day (draftMonth) -> this test failed (January was drafted)
+  it('counts the subscription month from Gulf midnight, as the renewal day does', async () => {
+    const demo = await customer({ startsOn: '2027-01-01' });
+    now = new Date('2026-12-31T19:59:00.000Z');
+    expect(await run(demo)).toEqual({ drafted: 0, failed: 0 });
+    now = new Date('2027-01-31T20:00:00.000Z');
+    expect(await run(demo)).toEqual({ drafted: 1, failed: 0 });
+    expect((await invoices.listOf(demo))[0]).toMatchObject({ periodFrom: '2027-02-01', periodTo: '2027-02-28' });
+    expect((await subscriptions().subscriptionOf(demo))?.renewsOn).toBe('2027-03-01');
+  });
+
   it('nothing is drafted without a subscription or before it starts', async () => {
     expect(await run(await customer())).toEqual({ drafted: 0, failed: 0 });
     expect(await run(await customer({ startsOn: '2026-12-15' }))).toEqual({ drafted: 0, failed: 0 });

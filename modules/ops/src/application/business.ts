@@ -1,5 +1,6 @@
 import type { NewPlatformEntry } from '@credalent/audit';
 import { z } from 'zod';
+import { gulfDay } from '@credalent/i18n/gulf-day';
 import {
   BusinessError,
   MIN_REASON_LENGTH,
@@ -11,6 +12,8 @@ import {
   type VisitCount,
   type VisitKey,
 } from '../domain/business.ts';
+
+export { gulfDay };
 
 export type BusinessStore = {
   months(): Promise<BusinessMonth[]>;
@@ -41,13 +44,6 @@ const reasonOf = (raw: string) => {
 };
 /** The calendar month of `at` in Gulf time, which every figure is counted in. */
 export const gulfMonth = (at: Date) => gulfDay(at).slice(0, 7);
-export const gulfDay = (at: Date) =>
-  new Intl.DateTimeFormat('en-CA', {
-    timeZone: 'Asia/Dubai',
-    year: 'numeric',
-    month: '2-digit',
-    day: '2-digit',
-  }).format(at);
 
 export function businessUseCases({ inTransaction, now }: BusinessPorts) {
   return {

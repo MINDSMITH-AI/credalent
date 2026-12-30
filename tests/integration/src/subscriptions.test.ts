@@ -336,6 +336,19 @@ describe('A workspace subscription (AIV-P5-028)', () => {
     now = new Date('2026-11-29T09:00:00.000Z');
   });
 
+  // SAFETY: mutation check: priced on the UTC day -> this test failed (30 December was accepted)
+  it('takes the start day from the Gulf: after Gulf midnight the day before is in the past', async () => {
+    const workspaceId = '0190d4a2-0000-7000-8000-00000000a0e1';
+    const preview = (startsOn: string) =>
+      code(subscriptions.previewWorkspaceSubscription(fields({ workspaceId, startsOn })));
+    now = new Date('2026-12-30T19:59:00.000Z');
+    expect(await preview('2026-12-30')).toBeNull();
+    now = new Date('2026-12-30T20:00:00.000Z');
+    expect(await preview('2026-12-30')).toBe('starts_on_invalid');
+    expect(await preview('2026-12-31')).toBeNull();
+    now = new Date('2026-11-29T09:00:00.000Z');
+  });
+
   it('refuses a workspace that does not exist, before any amount is made', async () => {
     expect(await code(start('0190d4a2-0000-7000-8000-0000000000cd', { workspaceId: GHOST }))).toBe(
       'workspace_not_found',
@@ -381,11 +394,11 @@ describe('A complimentary Plus (AIV-P5-028)', () => {
     await grant(SARA, '2027-02-28', reason);
     expect(await billing.getEntitlements(SARA, SARA)).toMatchObject({
       plan: 'plus',
-      plusUntil: new Date('2027-03-01T00:00:00.000Z'),
+      plusUntil: new Date('2027-02-28T20:00:00.000Z'),
     });
-    now = new Date('2027-02-28T23:00:00.000Z');
+    now = new Date('2027-02-28T19:59:00.000Z');
     expect((await billing.getEntitlements(SARA, SARA))?.plan).toBe('plus');
-    now = new Date('2027-03-01T00:00:00.000Z');
+    now = new Date('2027-02-28T20:00:00.000Z');
     expect((await billing.getEntitlements(SARA, SARA))?.plan).toBe('free');
     now = new Date('2026-11-29T09:00:00.000Z');
     const [entry] = await log('subscription.complimentary_granted');
@@ -626,9 +639,9 @@ describe('Add-ons and agreed overrides (AIV-P5-041)', () => {
     const read = () => reader.extrasFor(GULF);
     expect(await read()).toMatchObject({ planId: plusId, members: 12, addOns: ['interviews.live'] });
     expect((await read())?.overrides).toHaveLength(2);
-    now = new Date('2027-03-31T23:00:00.000Z');
+    now = new Date('2027-03-31T19:59:00.000Z');
     expect((await read())?.overrides).toEqual([seats]);
-    now = new Date('2027-04-01T00:00:00.000Z');
+    now = new Date('2027-03-31T20:00:00.000Z');
     expect((await read())?.overrides).toEqual([]);
     now = new Date('2026-11-29T09:00:00.000Z');
     expect(await reader.extrasFor(OTHER)).toBeNull();
@@ -913,11 +926,11 @@ describe('Change plan or seats (AIV-P5-057)', () => {
   // B2: what is confirmed is what was shown, the start day included.
   // SAFETY: mutation check: removed the effectiveOn comparison from changePlan -> this test failed
   it('a preview made before a renewal and confirmed after it is refused, and nothing is written', async () => {
-    now = new Date('2027-02-28T23:59:00.000Z');
+    now = new Date('2027-02-28T19:59:00.000Z');
     const lateFields = change({ planId: teamId, members: 9 });
     const { basedOn, effectiveOn } = await subscriptions.previewPlanChange(lateFields);
     expect(effectiveOn).toBe('2027-03-01');
-    now = new Date('2027-03-01T00:01:00.000Z');
+    now = new Date('2027-02-28T20:00:00.000Z');
     const before = await changes();
     await expect(
       subscriptions.changePlan({
@@ -1178,12 +1191,12 @@ describe('End a workspace subscription (AIV-P5-079)', () => {
     for (const entry of logs)
       expect(entry).toMatchObject({ actor_id: PIA, note: reason, after: { subscriptionEndsOn: '2027-01-01' } });
 
-    now = new Date('2026-12-31T23:59:59.000Z');
+    now = new Date('2026-12-31T19:59:00.000Z');
     expect((await reads().entitlementsFor(ENDING))['packs.client']).toEqual({ kind: 'on', source: 'plan' });
     expect(await reads().check(ENDING, 'packs.client')).toBe('allowed');
     const onPlan = await subscriptions.workspacesPerPlan();
 
-    for (const at of ['2027-01-01T00:00:00.000Z', '2027-01-02T09:00:00.000Z']) {
+    for (const at of ['2026-12-31T20:00:00.000Z', '2027-01-01T00:00:00.000Z', '2027-01-02T09:00:00.000Z']) {
       now = new Date(at);
       const from = await reads().entitlementsFor(ENDING);
       expect(from['packs.client']).toEqual({ kind: 'off', source: 'default-plan' });

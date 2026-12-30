@@ -7,10 +7,10 @@ export const CHANGE_WHEN = ['renewal', 'now'] as const;
 export type ChangeWhen = (typeof CHANGE_WHEN)[number];
 
 export type Terms = { planId: string; members: number };
-/** `recordedOn` is the UTC day it was recorded on. */
+/** `recordedOn` is the Gulf day it was recorded on. */
 export type Change = Terms & { effectiveOn: string; recordedOn: string };
 
-/** `months` whole months after a UTC day, clamped to a shorter month's last day (31 January, then 28 February). */
+/** `months` whole months after a day, clamped to a shorter month's last day (31 January, then 28 February). */
 export function addMonths(day: string, months: number): string {
   const [year = 0, month = 0, date = 0] = day.split('-').map(Number);
   const last = new Date(Date.UTC(year, month + months, 0)).getUTCDate();
@@ -18,7 +18,7 @@ export function addMonths(day: string, months: number): string {
 }
 
 /**
- * The first renewal after `today`, a UTC day: whole periods counted from the start day, so 31 January renews on
+ * The first renewal after `today`, a Gulf day: whole periods counted from the start day, so 31 January renews on
  * 28 February, then 31 March. A subscription that has not started renews first on its start day.
  */
 export function renewalAfter(startsOn: string, period: SubscriptionPeriod, today: string): string {

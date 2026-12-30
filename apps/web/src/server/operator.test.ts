@@ -983,14 +983,14 @@ describe('each operator role reaches only its own part of the console', () => {
     }
   });
 
-  // AIV-P2-238: trials are counted on the UTC day (AIV-P5-056), the rest of the book on the Gulf day.
-  it('gives the book both days: the Gulf one, and the UTC one for trials', async () => {
+  // AIV-P2-241: the whole book, trials included, is counted on the Gulf day.
+  it('counts the book on the Gulf day, not the UTC one', async () => {
     supportConsole.openCounts.mockResolvedValue({});
     ai.usage.mockResolvedValue({ dailyBudget: 0, days: [] });
     roles.set('rania.k@example.com', 'owner');
     vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-12-29T20:30:00Z') });
     try {
-      expect(await m.businessBook()).toMatchObject({ today: '2026-12-30', trialToday: '2026-12-29' });
+      expect(await m.businessBook()).toMatchObject({ today: '2026-12-30' });
     } finally {
       vi.useRealTimers();
     }

@@ -53,6 +53,12 @@ Gating the app on a paid plan touches the safety rules: paying never changes ran
 21. **A trial an operator starts has 3 places while it runs** (AIV-P5-056): `core.members` reads the workspace's `trial_seats` in place of the default plan's count. Applied by the web app's guard and the worker's confirmed-list invitations, never in the pilot; when the trial ends, point 17 holds.
     _Developer, 28 Dec 2026; the owner to confirm._
 
+22. **Billing days are Gulf calendar days** (UTC+4, `gulfDay` in `@credalent/i18n/gulf-day`), as invoices and VAT already were (AIV-P2-241, #2126). A subscription's start, end, renewal, seat and plan change days, an override's and a complimentary Plus's last day, and a trial's end and days left are all read and written on it: each starts and stops at Gulf midnight (20:00 UTC).
+    - **Stored days are not migrated.** A `date` written before this reads as a Gulf day, so what it starts or ends now does so four hours earlier than before. One written between 00:00 and 04:00 Gulf holds the day before the Gulf day it was made on: that subscription's renewal and invoice days stay counted from it, and that trial ends on it. A change recorded then counts as recorded on the next day (`recordedOn` is read from its stored time), which only affects which superseded changes are treated as having applied.
+    - **A trial's end is a day, not a stored time.** A complimentary Plus stores a time: a new one ends at Gulf midnight after its last day; one granted before keeps its stored time and runs to 04:00 Gulf the next day.
+    - **Still UTC on purpose:** the audit log's days, AI token use per day, Stripe's own times (a paid Plus period) and an operator's last day of access ([ADR-029](ADR-029-team-model.md)). A meter's month is the workspace's own time zone (point 16).
+      _Owner, 30 Dec 2026._
+
 `data.location` leaves the feature master: every workspace's data is in UAE North ([ADR-033](ADR-033-data-location-uae-north-only.md)).
 
 Feature keys never change once a plan uses them; renaming a feature changes its label only (artboard 5.1).

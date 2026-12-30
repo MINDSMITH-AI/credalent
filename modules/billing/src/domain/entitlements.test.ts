@@ -137,9 +137,9 @@ describe('Plan, add-ons and overrides combine', () => {
   });
 
   // SAFETY: mutation check: replaced liveOverrides(...) with the stored overrides -> this test failed (on from override)
-  it('an override that has ended no longer counts: on its last day yes, the next day the plan value', () => {
-    expect(work({ overrides: [agreed] }, { at: '2027-03-31T23:59:59Z' })['packs.client'].kind).toBe('on');
-    expect(work({ overrides: [agreed] }, { at: '2027-04-01T00:00:00Z' })['packs.client']).toEqual({
+  it('an override that has ended no longer counts: on through its last Gulf day, then the plan value', () => {
+    expect(work({ overrides: [agreed] }, { at: '2027-03-31T19:59:59Z' })['packs.client'].kind).toBe('on');
+    expect(work({ overrides: [agreed] }, { at: '2027-03-31T20:00:00Z' })['packs.client']).toEqual({
       kind: 'off',
       source: 'plan',
     });
@@ -216,13 +216,16 @@ describe('Which plan a workspace reads', () => {
     for (const { key } of master) expect(got[key as FeatureKey]).toEqual({ kind: 'on', source: 'no-default' });
   });
 
+  // SAFETY: mutation check: read the UTC day in subscriptionRuns -> the 20:00 UTC cases failed
   it.each([
-    ['the day before it starts', { startsOn: '2026-12-01' }, '2026-11-30T23:59:59Z', false],
-    ['the day it starts', { startsOn: '2026-12-01' }, '2026-12-01T00:00:00Z', true],
-    ['the day before its end day', { startsOn: '2026-12-01', endsOn: '2027-01-01' }, '2026-12-31T23:59:59Z', true],
-    ['its end day', { startsOn: '2026-12-01', endsOn: '2027-01-01' }, '2027-01-01T00:00:00Z', false],
+    ['a minute before Gulf midnight of its start', { startsOn: '2026-12-01' }, '2026-11-30T19:59:00Z', false],
+    ['at Gulf midnight of its start', { startsOn: '2026-12-01' }, '2026-11-30T20:00:00Z', true],
+    ['at 00:00 UTC of its start', { startsOn: '2026-12-01' }, '2026-12-01T00:00:00Z', true],
+    ['before Gulf midnight of its end', { startsOn: '2026-12-01', endsOn: '2027-01-01' }, '2026-12-31T19:59:00Z', true],
+    ['at Gulf midnight of its end', { startsOn: '2026-12-01', endsOn: '2027-01-01' }, '2026-12-31T20:00:00Z', false],
+    ['at 00:00 UTC of its end', { startsOn: '2026-12-01', endsOn: '2027-01-01' }, '2027-01-01T00:00:00Z', false],
     ['with no end', { startsOn: '2026-12-01', endsOn: null }, '2030-01-01T00:00:00Z', true],
-  ])('a subscription on %s', (_name, days, at, runs) => {
+  ])('a subscription %s', (_name, days, at, runs) => {
     expect(subscriptionRuns(days, new Date(at))).toBe(runs);
   });
 });

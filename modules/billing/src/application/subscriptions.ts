@@ -1,5 +1,6 @@
 import type { NewEntry, NewPlatformEntry } from '@credalent/audit';
 import type { Tx } from '@credalent/db/client';
+import { gulfDay } from '@credalent/i18n/gulf-day';
 import type { Feature } from '../domain/feature.ts';
 import type { Money, Plan } from '../domain/plan.ts';
 import {
@@ -82,7 +83,7 @@ export type SubscriptionExtras = {
   planId: string;
   members: number;
   startsOn: string;
-  /** The first UTC day it no longer counts; null while no end is recorded (AIV-P5-079). */
+  /** The first Gulf day it no longer counts; null while no end is recorded (AIV-P5-079). */
   endsOn: string | null;
   addOns: string[];
   overrides: Override[];
@@ -102,7 +103,7 @@ export type Ports = {
   /** One transaction scoped to the workspace, so its own audit log can be written in it. */
   inTransaction<T>(workspaceId: string, work: (store: WorkspaceSubscriptionStore) => Promise<T>): Promise<T>;
   inAccount<T>(candidateAccountId: string, work: (store: ComplimentaryStore) => Promise<T>): Promise<T>;
-  /** Workspaces per plan id, for subscriptions started by `today` (a UTC day). Counts only, across workspaces, so in no workspace's transaction. */
+  /** Workspaces per plan id, for subscriptions started by `today` (a Gulf day). Counts only, across workspaces, so in no workspace's transaction. */
   countByPlan(today: string): Promise<Record<string, number>>;
   /** Workspaces that have each feature at `now`, by feature key, among running subscriptions. Counts only, as `countByPlan`. */
   countByFeature(now: Date): Promise<Record<string, number>>;
@@ -145,7 +146,7 @@ export type GivePlacesInput = {
   workspaceId: string;
   members: number;
 };
-/** `endsOn` is a UTC day, `YYYY-MM-DD`: the first day the workspace reads the default plan. */
+/** `endsOn` is a Gulf day, `YYYY-MM-DD`: the first day the workspace reads the default plan. */
 export type EndSubscriptionFields = { workspaceId: string; endsOn: string };
 export type EndSubscriptionInput = { operatorId: string; reason: string; fields: EndSubscriptionFields };
 /** What ending would do. Only new actions lock: nothing the workspace already has is removed (ADR-023 point 6). */
@@ -169,7 +170,7 @@ export type SubscriptionOverview = {
   members: number;
   period: SubscriptionPeriod;
   renewsOn: string;
-  /** The first UTC day the workspace reads the default plan, once an operator has ended it; null before. */
+  /** The first Gulf day the workspace reads the default plan, once an operator has ended it; null before. */
   endsOn: string | null;
   /** A change recorded but not started yet. */
   pending: { planName: string; members: number; effectiveOn: string } | null;
@@ -206,8 +207,6 @@ const extrasValues = (addOns: readonly string[], overrides: readonly Override[])
     subscriptionOverrides: overrides.map((o) => `${o.featureKey}=${valueText(o.value)} to ${o.endsOn}`).join(', '),
   }),
 });
-
-const day = (at: Date) => at.toISOString().slice(0, 10);
 
 /** The subscription with its changes and the plans they name; `no_subscription` without one. */
 async function loadTerms(store: WorkspaceSubscriptionStore, workspaceId: string) {
@@ -267,7 +266,7 @@ export function subscriptionUseCases({
       fields,
       plan,
       await store.vatRules(),
-      day(now()),
+      gulfDay(now()),
       await store.master(),
       await store.country(),
     );
@@ -278,7 +277,7 @@ export function subscriptionUseCases({
     const { subscription, changes, planOf } = await loadTerms(store, fields.workspaceId);
     // An end is recorded: its terms no longer change (undoing an end has no ticket yet).
     if (subscription.endsOn) throw new SubscriptionError('already_ended');
-    const today = day(now());
+    const today = gulfDay(now());
     const renewsOn = renewalAfter(subscription.startsOn, subscription.period, today);
     if (!(CHANGE_WHEN as readonly string[]).includes(fields.when)) throw new SubscriptionError('starts_on_invalid');
     const startedOn = subscription.startsOn > today ? subscription.startsOn : today;
@@ -341,7 +340,7 @@ export function subscriptionUseCases({
    */
   async function morePlaces(store: WorkspaceSubscriptionStore, workspaceId: string, members: number) {
     const { subscription, changes } = await loadTerms(store, workspaceId);
-    const today = day(now());
+    const today = gulfDay(now());
     if (pendingChange(subscription, changes, today)) throw new SubscriptionError('change_pending');
     const current = termsOn(subscription, changes, today);
     if (!(members > current.members)) throw new SubscriptionError('places_not_more');
@@ -421,17 +420,17 @@ export function subscriptionUseCases({
     if (subscription.endsOn) throw new SubscriptionError('already_ended');
     if (!endsOn) throw new SubscriptionError('ends_on_required');
     // SAFETY: never in the past: an end takes effect by being read, so a past day would lock what already ran.
-    if (!isIsoDay(endsOn) || endsOn < day(now())) throw new SubscriptionError('ends_on_invalid');
+    if (!isIsoDay(endsOn) || endsOn < gulfDay(now())) throw new SubscriptionError('ends_on_invalid');
     // The terms on the last day the subscription counts (a change booked for the end day itself never applies), against
     // the default plan it reads from the end day.
-    const lastDay = new Date(Date.parse(`${endsOn}T00:00:00Z`) - 86_400_000);
-    const held = await store.extras(workspaceId, day(lastDay));
+    const at = new Date(`${endsOn}T00:00:00+04:00`);
+    const lastDay = new Date(at.getTime() - 86_400_000);
+    const held = await store.extras(workspaceId, gulfDay(lastDay));
     if (!held) throw new SubscriptionError('no_subscription');
     const plan = await store.plan(held.planId);
     if (!plan) throw new SubscriptionError('plan_not_found');
     const fallback = await store.defaultPlan();
     const master = await store.master();
-    const at = new Date(`${endsOn}T00:00:00Z`);
     const before = workspaceEntitlements({ master, plan, subscription: held, now: lastDay });
     const after = workspaceEntitlements({ master, plan: fallback, subscription: null, now: at });
     const locks = master.flatMap(({ key, label }) => {
@@ -452,7 +451,7 @@ export function subscriptionUseCases({
   }
 
   return {
-    workspacesPerPlan: () => countByPlan(day(now())),
+    workspacesPerPlan: () => countByPlan(gulfDay(now())),
     workspacesPerFeature: () => countByFeature(now()),
 
     /** What ending the subscription on that day would do (AIV-P5-079). Writes nothing. */
@@ -490,7 +489,7 @@ export function subscriptionUseCases({
       inTransaction(workspaceId, async (store) => {
         if (!(await store.byWorkspace(workspaceId))) return null;
         const { subscription, changes, planOf } = await loadTerms(store, workspaceId);
-        const today = day(now());
+        const today = gulfDay(now());
         const endsOn = subscription.endsOn ?? null;
         // A change for the end day or later never applies: the subscription no longer counts then, so it is neither
         // shown as coming nor, once its day has passed, as the plan.
@@ -634,7 +633,7 @@ export function subscriptionUseCases({
      * `already_plus`).
      */
     async grantComplimentaryPlus({ operatorId, fields }: GrantComplimentaryPlusInput): Promise<void> {
-      const checked = checkComplimentary(fields, day(now()));
+      const checked = checkComplimentary(fields, gulfDay(now()));
       if (!(await accountExists(checked.accountId))) throw new SubscriptionError('account_not_found');
       await inAccount(checked.accountId, async (store) => {
         // Two grants for one account must not both read "not Plus" and both write: the second waits, then sees Plus.
@@ -664,13 +663,13 @@ export function subscriptionReadUseCases({
   find,
   now,
 }: {
-  /** The terms on `today` (a UTC day). */
+  /** The terms on `today` (a Gulf day). */
   find(workspaceId: string, today: string): Promise<SubscriptionExtras | null>;
   now(): Date;
 }) {
   return {
     async extrasFor(workspaceId: string): Promise<SubscriptionExtras | null> {
-      const stored = await find(workspaceId, day(now()));
+      const stored = await find(workspaceId, gulfDay(now()));
       return stored && { ...stored, overrides: liveOverrides(stored.overrides, now()) };
     },
   };

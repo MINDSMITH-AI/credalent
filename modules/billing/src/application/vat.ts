@@ -1,5 +1,5 @@
 import type { NewPlatformEntry, PlatformAction } from '@credalent/audit';
-import { gulfDay } from '../domain/sales.ts';
+import { gulfDay } from '@credalent/i18n/gulf-day';
 import { VAT_COUNTRY } from '../domain/workspaceSubscription.ts';
 import {
   checkRule,
