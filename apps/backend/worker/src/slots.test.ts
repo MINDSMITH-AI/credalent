@@ -17,8 +17,10 @@ import * as erasure from './erasure.ts';
 // AIV-P1-552: a handler that calls a model, GitHub, a page or Blob storage while it holds its transaction takes one of
 // the worker's slots first. Every handler main.ts registers is built here with stand-in ports (nothing runs) and is on
 // one of the lists below, so a new one fails this test until someone decides which.
+const testKey = Buffer.alloc(32).toString('base64');
 const config = new Proxy(
-  { encryptionKey: Buffer.alloc(32).toString('base64') },
+  // The Outlook sync derives its webhook secret and reads the app's origin as it is built.
+  { encryptionKey: testKey, origin: 'https://app.credalent.example', settings: { encryptionKey: testKey } },
   { get: (known, key) => Reflect.get(known, key) ?? { endpoint: 'https://documents.credalent.example' } },
 ) as never;
 // Two factories name their handler by the event they are given (a decision recorded, or a held one changed), and main.ts
