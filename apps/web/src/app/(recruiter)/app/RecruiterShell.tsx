@@ -13,6 +13,7 @@ import { Banner } from '@/features/notifications/components/Banner.tsx';
 import type { BannerView } from '@/features/notifications/domain/notifications.ts';
 import { useBanner } from '@/features/notifications/hooks/useBanner.ts';
 import { navOf, parseOrigin } from '@/features/interviews/domain/origin.ts';
+import { ArrivalToast } from '@/features/polling/components/ArrivalToast.tsx';
 import { AppShell, type AppShellProps } from '@/features/shell/components/AppShell.tsx';
 import type { Member, ThemeChoice } from '@/features/shell/domain/shell.ts';
 import { useShellController } from '@/features/shell/hooks/useShellController.ts';
@@ -108,6 +109,7 @@ export function RecruiterShell({
               <WithBanner banner={banner}>{children}</WithBanner>
             </LockedMoreProvider>
           </AppShell>
+          <ArrivalToast count={notifications.arrived} onSeen={notifications.onSeen} href="/app/notifications" />
         </AskAssistantProvider>
       </AgentBannerProvider>
     </IntlProvider>

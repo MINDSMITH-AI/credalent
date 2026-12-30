@@ -8,7 +8,8 @@ type Base = Omit<ComponentProps<'p'>, 'children'> & { as?: 'p' | 'output'; child
 // Status colour always travels with an icon and a word (DESIGN.md): a toned note needs its bold lead word.
 export type NoteProps = Base & ({ tone?: undefined; lead?: string } | { tone: NoteTone; lead: string });
 
-const tones: Record<NoteTone | 'info', string> = {
+// Shared with Toast, so a status has one colour, icon and rule everywhere.
+export const noteTones: Record<NoteTone | 'info', string> = {
   info: 'border-border bg-surface-subtle text-text-2',
   ok: 'border-ok-border bg-ok-bg text-ok-text',
   warn: 'border-warn-border bg-warn-bg text-warn-text',
@@ -25,6 +26,23 @@ const paths: Record<NoteTone | 'info', string> = {
   ai: 'M8 2l1.3 3.7L13 7l-3.7 1.3L8 12 6.7 8.3 3 7l3.7-1.3L8 2Z',
 };
 
+export function NoteIcon({ tone }: { tone: NoteTone | 'info' }) {
+  return (
+    <svg
+      aria-hidden="true"
+      viewBox="0 0 16 16"
+      className="mt-0.5 size-4.5 shrink-0"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.5"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    >
+      <path d={paths[tone]} />
+    </svg>
+  );
+}
+
 /** Credalent Blue `.cr-note`: one or two sentences beside what they explain. `ai` is only for the assistant's own suggestion. */
 export function Note({ tone, lead, children, className, as = 'p', ...box }: NoteProps) {
   // Both tags take the same attributes here; the cast spares a union of element prop types.
@@ -35,22 +53,11 @@ export function Note({ tone, lead, children, className, as = 'p', ...box }: Note
       {...box}
       className={cx(
         'flex items-start gap-3 rounded-control border px-4 py-3 text-label font-normal',
-        tones[t],
+        noteTones[t],
         className,
       )}
     >
-      <svg
-        aria-hidden="true"
-        viewBox="0 0 16 16"
-        className="mt-0.5 size-4.5 shrink-0"
-        fill="none"
-        stroke="currentColor"
-        strokeWidth="1.5"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      >
-        <path d={paths[t]} />
-      </svg>
+      <NoteIcon tone={t} />
       <span>
         {lead && <b className="font-bold">{children ? `${lead} ` : lead}</b>}
         {children}

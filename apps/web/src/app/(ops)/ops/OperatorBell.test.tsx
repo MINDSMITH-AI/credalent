@@ -6,8 +6,9 @@ import userEvent from '@testing-library/user-event';
 import axe from 'axe-core';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { BellPanel, BellRow } from '@/features/ops/domain/bell.ts';
-import { useOperatorBell } from '@/features/ops/hooks/useOperatorBell.ts';
+import { BELL_POLL_MS, useOperatorBell } from '@/features/ops/hooks/useOperatorBell.ts';
 import { OperatorBell } from '@/features/ops/components/OperatorBell.tsx';
+import { ArrivalToast } from '@/features/polling/components/ArrivalToast.tsx';
 
 // AIV-P2-230, AIV-P2-231: the operator bell with its controller; only the two services are stood in for.
 let pathname = '/ops';
@@ -101,6 +102,67 @@ describe('The number', () => {
     answer(0, true);
     act(() => void window.dispatchEvent(new Event('focus')));
     await bell('Notifications, something could not be read');
+  });
+});
+
+function BellAndToast() {
+  const view = useOperatorBell();
+  return (
+    <>
+      <OperatorBell view={view} />
+      <ArrivalToast count={view.arrived} onSeen={view.onSeen} onView={() => view.onOpenChange(true)} />
+    </>
+  );
+}
+const toast = () => screen.queryAllByText('New notification').length > 0;
+const minute = () => act(() => vi.advanceTimersByTimeAsync(BELL_POLL_MS));
+
+describe('The arrival toast (AIV-P2-247)', () => {
+  it('pops when the minute read finds more, opens the bell from "View", and stops asking once refused', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    render(
+      <IntlProvider {...intl}>
+        <BellAndToast />
+      </IntlProvider>,
+    );
+    await bell('Notifications, 2 things need you');
+    expect(toast()).toBe(false);
+    // A source that could not be read is back: the higher number is not news.
+    answer(1, true);
+    await minute();
+    answer(4);
+    await minute();
+    expect(toast()).toBe(false);
+    // SAFETY: mutation check: `!(partial.current && !found.partial)` put back to `!partial.current` -> this failed
+    // While one stays unread, a rise in the others is still news.
+    answer(4, true);
+    await minute();
+    answer(5, true);
+    await minute();
+    expect(toast()).toBe(true);
+    await act(() => vi.advanceTimersByTimeAsync(6000));
+    expect(toast()).toBe(false);
+    answer(4);
+    await minute();
+
+    answer(5);
+    await minute();
+    expect(toast()).toBe(true);
+    await userEvent
+      .setup({ advanceTimers: vi.advanceTimersByTime })
+      .click(screen.getByRole('button', { name: 'View' }));
+    expect(await screen.findByRole('dialog', { name: 'What needs you' })).toBeDefined();
+    expect(toast()).toBe(false);
+    // The open panel lists what comes next.
+    answer(6);
+    await minute();
+    expect(toast()).toBe(false);
+
+    count.mockClear().mockReturnValue(new Response(null, { status: 403 }));
+    await minute();
+    await minute();
+    expect(count).toHaveBeenCalledTimes(1);
+    vi.useRealTimers();
   });
 });
 

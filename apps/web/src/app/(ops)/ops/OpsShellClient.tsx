@@ -17,6 +17,7 @@ import {
 import { useConsoleSearchController } from '@/features/ops/hooks/useConsoleSearchController.ts';
 import { useOperatorBell } from '@/features/ops/hooks/useOperatorBell.ts';
 import { AppShell } from '@/features/shell/components/AppShell.tsx';
+import { ArrivalToast } from '@/features/polling/components/ArrivalToast.tsx';
 import { initials } from '@credalent/ui/initials';
 import type { ThemeChoice } from '@/features/shell/domain/shell.ts';
 import { useShellController } from '@/features/shell/hooks/useShellController.ts';
@@ -60,31 +61,34 @@ export function OpsShellClient({
   const shown = (id: (typeof OPS_NAV_GROUPS)[number]['items'][number]) =>
     id === 'home' || (allowed.includes(id) && (billing || !isBillingSection(id)));
   return (
-    <AppShell
-      {...controller}
-      activeId={undefined}
-      screens={[]}
-      counts={{}}
-      workspaces={null}
-      search={canSearch ? <ConsoleSearch view={search} onChoose={controller.onCloseNav} /> : null}
-      bell={<OperatorBell view={bell} />}
-      signOutAction={signOut}
-      operator={{
-        home: '/ops',
-        title: t('nav.label'),
-        navLabel: t('nav.label'),
-        activeId,
-        // A group with no page this operator may open is left out, heading included.
-        groups: OPS_NAV_GROUPS.map((group) => ({
-          id: group.id,
-          label: t(`nav.groups.${group.id}`),
-          items: group.items.filter(shown).map(item),
-        })).filter((group) => group.items.length > 0),
-        // Who is acting, on every page: the operator's own name and email (AIV-P2-052).
-        who: { ...operator, initials: initials(operator.name) || '·' },
-      }}
-    >
-      {children}
-    </AppShell>
+    <>
+      <AppShell
+        {...controller}
+        activeId={undefined}
+        screens={[]}
+        counts={{}}
+        workspaces={null}
+        search={canSearch ? <ConsoleSearch view={search} onChoose={controller.onCloseNav} /> : null}
+        bell={<OperatorBell view={bell} />}
+        signOutAction={signOut}
+        operator={{
+          home: '/ops',
+          title: t('nav.label'),
+          navLabel: t('nav.label'),
+          activeId,
+          // A group with no page this operator may open is left out, heading included.
+          groups: OPS_NAV_GROUPS.map((group) => ({
+            id: group.id,
+            label: t(`nav.groups.${group.id}`),
+            items: group.items.filter(shown).map(item),
+          })).filter((group) => group.items.length > 0),
+          // Who is acting, on every page: the operator's own name and email (AIV-P2-052).
+          who: { ...operator, initials: initials(operator.name) || '·' },
+        }}
+      >
+        {children}
+      </AppShell>
+      <ArrivalToast count={bell.arrived} onSeen={bell.onSeen} onView={() => bell.onOpenChange(true)} />
+    </>
   );
 }

@@ -281,6 +281,22 @@ export function Gallery({ theme, onThemeChange, toastOpen, onToastOpenChange, ..
             onOpenChange={onToastOpenChange}
             duration={Infinity}
           />
+          {(['info', 'ok', 'warn', 'err'] as const).map((tone) => (
+            <Toast
+              key={tone}
+              tone={tone}
+              lead={sample.overlays.toastTones[tone]}
+              title={sample.overlays.toastTitle}
+              closeLabel={sample.overlays.close}
+              open={toastOpen}
+              onOpenChange={onToastOpenChange}
+              duration={Infinity}
+              action={{
+                altText: sample.overlays.toastViewAlt,
+                children: <Button variant="secondary">{sample.overlays.toastView}</Button>,
+              }}
+            />
+          ))}
         </Section>
 
         <Section id="status" title={s.status}>

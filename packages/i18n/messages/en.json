@@ -15540,6 +15540,14 @@
       "follow": "Follow it"
     }
   },
+  "arrivals": {
+    "label": "Notification",
+    "region": "Notifications (F8)",
+    "title": "{count, plural, one {New notification} other {# new notifications}}",
+    "view": "View",
+    "viewAlt": "Open your notifications from the bell at the top of the page",
+    "close": "Close"
+  },
   "bell": {
     "title": "Notifications",
     "lead": "What happened, and what needs you",
