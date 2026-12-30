@@ -1408,6 +1408,7 @@ describe('Taking back an end, a trial that comes back, and a deleted plan (AIV-P
   });
 
   // SAFETY: mutation check: removed the `end_arrived` refusal from cancelSubscriptionEnd -> this test failed (taken back)
+  // SAFETY: mutation check: counted a plan's workspaces on the UTC day (previewDeletePlan) -> this test failed (no change)
   it('takes a planned end back until its day, and audits both logs', async () => {
     const id = await newWorkspace();
     await subscribe(id, '0190d4a2-0000-7000-8000-00000000b001');
@@ -1420,9 +1421,14 @@ describe('Taking back an end, a trial that comes back, and a deleted plan (AIV-P
       fields: { workspaceId: id, endsOn: '2027-03-10' },
     });
     expect(await code(cancel('2027-03-11'))).toBe('changed');
-    now = new Date('2027-03-10T00:00:00.000Z');
+    // Midnight in the Gulf (ADR-023 point 23), not in UTC.
+    now = new Date('2027-03-09T20:00:00.000Z');
     expect(await code(cancel('2027-03-10'))).toBe('end_arrived');
-    now = new Date('2027-03-09T23:00:00.000Z');
+    // The plan's own count of workspaces turns at the same moment.
+    const onTeam = async () => (await createPlans(app, audit, () => now).previewDeletePlan(teamId)).workspaces;
+    const after = await onTeam();
+    now = new Date('2027-03-09T19:59:00.000Z');
+    expect(await onTeam()).toBe(after + 1);
     await cancel('2027-03-10');
     expect(await consoleWith().subscriptionOf(id)).toMatchObject({ endsOn: null });
     const logs = await admin.execute<{ n: number }>(
