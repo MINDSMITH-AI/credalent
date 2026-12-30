@@ -20,7 +20,15 @@ export async function chooseForInterview(input: unknown): Promise<ChooseResult> 
   if (!parsed.success) return { ok: false, error: 'invalid' };
   let result;
   try {
-    result = await inActiveWorkspace((ctx) => getIntake().chooseForInterview(ctx, parsed.data));
+    result = await inActiveWorkspace(async (ctx) => {
+      const { chosen } = await getIntake().chooseForInterview(ctx, parsed.data);
+      if (chosen.length > 0) return { chosen };
+      // Someone removed or moved them in the meantime (AIV-P1-784): the page says which, not "done".
+      const stages = (await getIntake().listApplicationsForJob(ctx, parsed.data.jobId))
+        .filter((a) => parsed.data.applicationIds.includes(a.applicationId))
+        .map((a) => a.stage);
+      return { chosen, nobody: stages.every((s) => s === 'removed') ? ('removed' as const) : ('moved' as const) };
+    });
   } catch (error) {
     unstable_rethrow(error);
     if (error instanceof ForbiddenError) forbidden();
@@ -41,5 +49,6 @@ export async function chooseForInterview(input: unknown): Promise<ChooseResult> 
   );
   // The ranking, the job's stages and the Interviews page all read the new stage and interviews.
   revalidatePath('/app', 'layout');
-  return { ok: true, chosen: result.value.chosen.length };
+  const { chosen, nobody } = result.value;
+  return { ok: true, chosen: chosen.length, ...(nobody && { nobody }) };
 }

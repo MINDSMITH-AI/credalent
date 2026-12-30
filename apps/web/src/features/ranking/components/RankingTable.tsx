@@ -80,7 +80,7 @@ import type { CompareState } from '../domain/selection.ts';
 import type { Suggestion } from '../domain/simple.ts';
 import { AddToPack } from './AddToPack.tsx';
 import { CandidateDetails, type DetailsView } from './CandidateDetails.tsx';
-import { ChooseForInterview } from './ChooseForInterview.tsx';
+import { ChooseForInterview, ChooseOutcome } from './ChooseForInterview.tsx';
 import { type RemoveRowView } from './NextActionCell.tsx';
 import {
   ConfidenceCell,
@@ -362,7 +362,7 @@ export function RankingTable({
       </div>
       {/* AIV-P1-263: each bucket narrows the list shown; every row keeps its overall rank and nothing changes. */}
       {ready && ready.assessed > 0 && <RankingToolbar view={ready} />}
-      {choose && <SuccessBanner>{choose.done !== null && t('choose.done', { count: choose.done })}</SuccessBanner>}
+      {choose && <ChooseOutcome view={choose} />}
       {choose && <ChooseForInterview view={choose} />}
       {pack && ready && (
         <SuccessBanner>

@@ -59,3 +59,34 @@ describe('Scenario: Send a file from the candidate’s own evidence', () => {
     expect(result.current.ownCode).toBeNull();
   });
 });
+
+// AIV-P1-784, F125.
+describe('Scenario: no matching live task, so the interviewer writes one', () => {
+  it('starts empty on a competency of the round, and sends the words, the competency and nothing else', async () => {
+    server.sendTask.mockClear();
+    const planned = '0190d4a2-0000-7000-9000-0000000000c1';
+    const { result } = renderHook(() =>
+      useLiveTaskController({
+        ...data,
+        competencies: [
+          { competencyId: 'c-other', name: 'Not planned', other: true, guideTask: null },
+          { competencyId: 'c-first', name: 'Debugging', guideTask: null },
+          { competencyId: planned, name: 'Caching', guideTask: null },
+        ],
+      }),
+    );
+    act(() => result.current.onWrite());
+    expect(result.current.preview).toMatchObject({ scenario: '', source: { kind: 'own', competencyId: 'c-first' } });
+    act(() => result.current.onChange({ competencyId: planned }));
+    act(() => result.current.onChange({ title: 'Cache it', scenario: 'Sketch how you would cache this query.' }));
+    expect(server.sendTask).not.toHaveBeenCalled();
+    await act(() => result.current.onConfirm());
+    expect(revealSchema.parse(server.sendTask.mock.calls[0]?.[0])).toEqual({
+      interviewId: INTERVIEW,
+      source: { kind: 'own', competencyId: planned, scenario: 'Sketch how you would cache this query.' },
+      title: 'Cache it',
+      aiPolicy: 'not_allowed',
+      minutes: 10,
+    });
+  });
+});

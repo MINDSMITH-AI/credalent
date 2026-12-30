@@ -95,7 +95,7 @@ test('Scenario: A rating and note on the live page are on the scorecard after "E
   const NOTE = 'Explained how the golden set was built and measured';
   await signIn(page, { email: creator });
   await page.goto(`/app/interviews/${interviewId}`);
-  await page.getByRole('button', { name: 'Start video interview' }).click();
+  await page.getByRole('button', { name: 'Open the live page' }).click();
   await expect(page.getByRole('heading', { level: 1, name: 'Live interview' })).toBeVisible();
   await expectAccessible(page);
 
