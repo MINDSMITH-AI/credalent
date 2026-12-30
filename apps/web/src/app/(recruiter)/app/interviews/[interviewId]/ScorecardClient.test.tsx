@@ -430,6 +430,20 @@ describe('Scenario: Typed text is not lost (AIV-P1-784)', () => {
   });
 });
 
+// SAFETY: mutation check: any failed save let the next link leave at once -> this test failed (one save, the note lost)
+it('a link pressed after a failed autosave tries the save again before it leaves (AIV-P1-784)', async () => {
+  vi.useFakeTimers();
+  fake.save.mockResolvedValue(false);
+  show();
+  rateCost();
+  await act(() => vi.advanceTimersByTimeAsync(1500));
+  expect(fake.save).toHaveBeenCalledOnce();
+  fake.save.mockResolvedValue(true);
+  await act(async () => link());
+  expect(fake.save).toHaveBeenCalledTimes(2);
+  expect(fake.push).toHaveBeenCalledWith('/app/jobs');
+});
+
 describe('Scenario Outline: A competency that was not tested stays a gap', () => {
   it.each(['Not asked', 'Not answered'])('every question marked "%s" disables the rating', async (mark) => {
     const user = userEvent.setup();

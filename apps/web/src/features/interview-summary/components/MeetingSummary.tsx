@@ -230,21 +230,9 @@ function Proposals({
   );
 }
 
-/** The quoted words, with their time in a stored transcript. */
-function Excerpt({ proposal: { atMs, competencyId }, excerpt }: { proposal: SummaryProposal; excerpt: string }) {
-  const t = useTranslations();
-  return (
-    <q className="text-body text-text">
-      {atMs !== null && <span className="tabular-nums">{`${clock(atMs)} · `}</span>}
-      <EvidenceHighlight
-        text={excerpt}
-        citations={[{ start: 0, end: excerpt.length, sourceId: competencyId }]}
-        markLabel={t('candidateProfile.markLabel')}
-        source={t('interviewSummary.excerptSource')}
-      />
-    </q>
-  );
-}
+/** A stored transcript's quote starts with its time; any other has none. */
+const Time = ({ atMs }: { atMs: number | null }) =>
+  atMs === null ? null : <span className="tabular-nums">{`${clock(atMs)} · `}</span>;
 
 function Proposal({ view, proposal }: { view: MeetingSummaryView; proposal: SummaryProposal }) {
   const t = useTranslations();
@@ -257,7 +245,11 @@ function Proposal({ view, proposal }: { view: MeetingSummaryView; proposal: Summ
         {proposal.question && (
           <span className="text-meta text-text-2">{t('interviewSummary.asked', { question: proposal.question })}</span>
         )}
-        <Excerpt proposal={proposal} excerpt={excerpt} />
+        {/* Not highlighted: the highlighter marks the words a rating cites, and this proposes none (DESIGN.md). */}
+        <q className="text-body text-text">
+          <Time atMs={proposal.atMs} />
+          {excerpt}
+        </q>
         <span className="text-meta text-text">{t('interviewSummary.saidNoHint')}</span>
       </div>
     );
@@ -272,7 +264,15 @@ function Proposal({ view, proposal }: { view: MeetingSummaryView; proposal: Summ
       <span className="font-bold">
         {t('interviewSummary.rating', { name, rating: t(`scorecard.ratings.${finding}`) })}
       </span>
-      <Excerpt proposal={proposal} excerpt={excerpt} />
+      <q className="text-body text-text">
+        <Time atMs={proposal.atMs} />
+        <EvidenceHighlight
+          text={excerpt}
+          citations={[{ start: 0, end: excerpt.length, sourceId: competencyId }]}
+          markLabel={t('candidateProfile.markLabel')}
+          source={t('interviewSummary.excerptSource')}
+        />
+      </q>
       {(lowers || rated) && (
         <span id={noteId} className="text-meta text-text">
           {[lowers && t('interviewSummary.lowers'), rated && t('interviewSummary.alreadyRated')]
