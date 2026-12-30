@@ -4,7 +4,7 @@ With this set up, a recruiter connects their own Outlook in Settings, Integratio
 
 ## Owner steps, in order
 
-1. **Accept ADR-034** on #1829.
+1. **ADR-034**: accepted by the owner on 30 Dec 2026; nothing to do.
 2. **App registration.** The same one as Teams ([Teams runbook](microsoft-teams-app.md), steps 1 and 2; do those first). Add:
    - Microsoft Graph, **Delegated**: `Mail.Read` (with `offline_access`, already there). No application permission for mail.
    - Redirect URI, platform Web, per environment: `https://<web address>/api/outlook/callback` (local: `http://localhost:3000/api/outlook/callback`).

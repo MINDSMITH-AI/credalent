@@ -1,6 +1,6 @@
 # ADR-034: Read applications from a folder of a recruiter's own Outlook
 
-- **Status:** Proposed, 30 Dec 2026; accepted when the owner accepts it on #1829.
+- **Status:** Accepted, 30 Dec 2026. Decider: the owner, with the exception to AGENTS.md 3.11 for point 8's unsigned notifications.
 - **Ticket:** AIV-P2-173 (#1829), with AIV-P2-174 (#1830) and AIV-P2-175 (#1831), epic AIV-P2-E10 (#1821). Separate from [ADR-026](ADR-026-receiving-application-email.md), which is Credalent's own mailbox.
 
 ## Context
