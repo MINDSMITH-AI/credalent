@@ -82,7 +82,7 @@ describe('the workspace detail page (server)', () => {
     expect(supportAccessPanel.mock.calls.length).toBe(operatorMay(role, 'workspace.look_inside') ? 1 : 0);
   });
 
-  // SAFETY: mutation check: removed `await platformOperator()` from openCompany -> this test failed (facts read)
+  // SAFETY: mutation check: dropped the page's policy call and read the facts before openCompany's -> this test failed
   it('Scenario: Non-operators are refused: a 403 before any workspace is read or recorded', async () => {
     operator.mockRejectedValue(new Error('NEXT_HTTP_ERROR_FALLBACK;403'));
     await expect(open(GULF)).rejects.toThrow('NEXT_HTTP_ERROR_FALLBACK;403');
