@@ -9,6 +9,7 @@ import { log } from '@credalent/observability';
 import { JOB_SCOPED_ROLES, type WorkspaceContext } from '@credalent/workspaces';
 import { unstable_rethrow } from 'next/navigation';
 import { z } from 'zod';
+import { assessedRankings } from '@/server/assessed';
 import { getAssessment } from '@/server/assessment';
 import { getIdentity } from '@/server/auth';
 import { getEvidence } from '@/server/evidence';
@@ -251,6 +252,8 @@ export async function loadProfile(
     // profile shows their scores and no position.
     const onJob = onJobRanking(ranking.rows, applicants);
     const removed = applicant.stage === 'removed';
+    // For the counts only: ranks and rows are the ranking's own (AIV-P1-776).
+    const assessedOnJob = (await assessedRankings(ctx, { [job]: { ...ranking, rows: onJob } })).get(job) ?? [];
     const row = (removed ? ranking.rows : onJob).find((r) => r.candidateId === candidateId);
     if (!row) return { ...base, fit: { status: 'not_scored' }, ...none, cv: cv(true) };
     const latest = await getAssessment().getLatestAssessment(ctx, candidateId, job);
@@ -280,7 +283,7 @@ export async function loadProfile(
           competencyCount: row.competencyCount,
           // Everyone the ranking page lists, so "#1 of 4" matches it; those with no assessment are said apart (AIV-P1-488).
           ranked: listedCount(applicants),
-          notAssessed: listedCount(applicants) - onJob.length,
+          notAssessed: listedCount(applicants) - assessedOnJob.length,
           // Claims that widen "up to": a CV line counted on another competency is one claim, not two (AIV-P1-285).
           openClaims: results.filter((c) => (c.countedLevel ?? c.claimedLevel) > c.proven.level).length,
           // From the rows `listRanking` authorised above: the same rule and rows as the ranking's own line.

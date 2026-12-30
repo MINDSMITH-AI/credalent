@@ -3,6 +3,7 @@ import { intlConfig } from '@credalent/i18n';
 import { IntlProvider } from '@credalent/i18n/react';
 import { cleanup, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import axe from 'axe-core';
 import { listedOptions } from '@credalent/ui/testing';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { toPeople, type PeopleData } from '../domain/people.ts';
@@ -47,6 +48,7 @@ const sara = (id: string, backed: number) => ({
   stage: 'new' as const,
   score: score(backed),
 });
+const none = (id: string) => ({ ...sara(id, 0), score: null, noEvidence: true as const });
 const data = toPeople([
   { id: 'j-ai', title: 'Senior AI Engineer', rows: [sara('a1', 68)] },
   { id: 'j-be', title: 'Staff Backend Engineer', rows: [sara('a2', 46)] },
@@ -126,6 +128,35 @@ describe('People', () => {
     ).toBeTruthy();
     const jobs = screen.getByRole('combobox', { name: /Job/ });
     expect(await listedOptions(userEvent, jobs)).toContain('Staff Backend Engineer (1)');
+  });
+
+  it('AIV-P1-776: a row with nothing cited says it is not yet scored, never 0, on its own job and another', async () => {
+    const people = toPeople([
+      { id: 'j-ai', title: 'Senior AI Engineer', rows: [none('a1')] },
+      { id: 'j-be', title: 'Staff Backend Engineer', rows: [none('a2')] },
+    ]);
+    const { container } = show(view(people));
+    const row = screen.getByRole('row', { name: /Sara Al Qahtani/ });
+    expect(row.textContent).toContain('Not yet scored');
+    expect(row.textContent).toContain('No evidence to score yet');
+    expect(row.textContent).not.toContain('of 100');
+    await userEvent.click(within(row).getByText('In 2 jobs'));
+    expect(within(row).getByText('Staff Backend Engineer · New · Not yet scored')).toBeTruthy();
+    within(row).getByRole('link', { name: 'Request evidence, Sara Al Qahtani' }).focus();
+    expect(document.activeElement?.getAttribute('href')).toBe('/app/candidates/p-sara?job=j-ai');
+    expect((await axe.run(container, { rules: { 'color-contrast': { enabled: false } } })).violations).toEqual([]);
+  });
+
+  it('AIV-P1-776: a job with nothing cited where the person is chosen for interview is said without opening', () => {
+    const people = toPeople([
+      { id: 'j-ai', title: 'Senior AI Engineer', rows: [sara('a1', 68)] },
+      { id: 'j-be', title: 'Staff Backend Engineer', rows: [{ ...none('a2'), stage: 'interview' as const }] },
+    ]);
+    show(view(people));
+    const row = screen.getByRole('row', { name: /Sara Al Qahtani/ });
+    expect(row.textContent).toContain('68');
+    const lines = within(row).getAllByText(/^Staff Backend Engineer · .* · Not yet scored$/);
+    expect(lines.some((line) => !line.closest('details'))).toBe(true);
   });
 
   // AIV-P1-332 "Next step by stage": a real step as a link, never a "Not yet available" chip.

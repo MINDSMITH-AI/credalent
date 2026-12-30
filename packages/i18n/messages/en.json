@@ -2078,6 +2078,7 @@
     "inJobs": "In {count} jobs",
     "notAssessedElsewhere": "{count, plural, one {# more job} other {# more jobs}}",
     "otherJob": "{job} · {stage} · {backed} of 100 backed by evidence · up to {upTo} if claims hold",
+    "otherJobNotScored": "{job} · {stage} · Not yet scored",
     "empty": "No one in a live process yet",
     "addJob": "Add a job",
     "loading": "Loading candidates…",
@@ -2243,6 +2244,7 @@
     "cv": {
       "reading": "Reading CV…",
       "needs_look": "CV needs a look",
+      "unreadable": "CV could not be read",
       "not_read": "CV not read yet",
       "basis": "Score: not yet available",
       "retry": "Try again",
@@ -10562,7 +10564,7 @@
       "api": "API",
       "outlook": "Outlook"
     },
-    "status": "{ready} of {total} ready{failed, plural, =0 {} other { · # could not be used}}",
+    "status": "{ready} of {total} uploaded{failed, plural, =0 {} other { · # could not be used}}",
     "files": "{count, plural, one {# file} other {# files}}",
     "remove": "Remove {name}",
     "retry": "Try again {name}",
@@ -10612,7 +10614,7 @@
       "uploading": "Uploading… {percent}%",
       "checking": "Checking…",
       "slow": "Still checking…",
-      "done": "Ready",
+      "done": "Uploaded",
       "error": "Not added",
       "created": "Added",
       "sourceAdded": "Same CV, source added"
@@ -11327,6 +11329,7 @@
       "source": "{source} · checked {date, date, dayMonth}"
     },
     "duplicates": {
+      "several": "{count} possible duplicates",
       "merged": "{count, plural, one {# duplicate merged} other {# duplicates merged}}",
       "possible": "Possible duplicate of {name}: {basis}.",
       "possibleFrom": "Possible duplicate of {name} from “{job}”: {basis}.",

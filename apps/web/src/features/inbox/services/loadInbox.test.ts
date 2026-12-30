@@ -224,7 +224,7 @@ describe('loadInbox', () => {
       status: 'needs_look',
       retrySourceId: 'src-p-failed',
     });
-    expect(data?.rows.find((r) => r.personId === 'p-bad')?.cv).toEqual({ status: 'needs_look' });
+    expect(data?.rows.find((r) => r.personId === 'p-bad')?.cv).toEqual({ status: 'needs_look', unreadable: true });
     // Only those with no first pass are asked about, and the sidebar's count reads nothing of it.
     expect(fake.mentions.mock.calls[0]?.[2]).toEqual({ candidateIds: people.slice(1), mustHaves: [{ id: 'c1' }] });
     fake.mentions.mockClear();

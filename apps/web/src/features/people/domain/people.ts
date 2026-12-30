@@ -1,6 +1,6 @@
 import type { Stage } from '@credalent/intake';
 import { nextAction } from '@/features/ranking/domain/nextAction.ts';
-import type { CandidateRow, CandidateScore } from '@/features/ranking/domain/ranking.ts';
+import type { CandidateRow } from '@/features/ranking/domain/ranking.ts';
 
 // AIV-P1-048: everyone in a live process on one of the workspace's jobs, one row per person.
 
@@ -20,7 +20,7 @@ const PROGRESS: readonly Stage[] = [
 ];
 
 /** One job a person is assessed on, with that job's ranking row. */
-export type PersonJob = { jobId: string; jobTitle: string; row: CandidateRow & { score: CandidateScore } };
+export type PersonJob = { jobId: string; jobTitle: string; row: CandidateRow };
 
 /** A person's row: the job it shows, and the person's other live jobs, furthest along first. */
 export type PersonRow = {
@@ -54,12 +54,22 @@ export const inLiveView = (row: CandidateRow) =>
 const IN_PACK = PROGRESS.indexOf('interview') + 0.5;
 const progress = ({ row }: PersonJob) =>
   row.inPack ? Math.max(IN_PACK, PROGRESS.indexOf(row.stage)) : PROGRESS.indexOf(row.stage);
-const furtherFirst = (a: PersonJob, b: PersonJob) =>
-  progress(b) - progress(a) || b.row.score.backedScore - a.row.score.backedScore;
+const backed = ({ row }: PersonJob) => row.score?.backedScore ?? -1;
+const furtherFirst = (a: PersonJob, b: PersonJob) => progress(b) - progress(a) || backed(b) - backed(a);
+// AIV-P1-776: a row with nothing cited is listed after every scored one, never left out (AGENTS.md 1.5); the same order
+// picks the job a person is shown on, so a real score is never hidden behind an empty one.
+const scoredFirst = (a: PersonJob, b: PersonJob) =>
+  Number(b.row.score !== null) - Number(a.row.score !== null) || furtherFirst(a, b);
+
+/** Other jobs with nothing cited where the person is chosen for interview or later, past the job shown. */
+export const unscoredAhead = ({ job, others }: PersonRow) =>
+  others.filter(
+    (other) => !other.row.score && progress(other) >= PROGRESS.indexOf('interview') && progress(other) > progress(job),
+  );
 
 /**
  * Folds each job's ranking rows into one row per person, showing their furthest-along job. Only assessed people at a
- * live stage are listed: the Inbox's not yet assessed and saved for later are not mixed in.
+ * live stage are listed, with or without a score: the Inbox's not yet assessed and saved for later are not mixed in.
  */
 export function toPeople(
   jobs: { id: string; title: string; rows: CandidateRow[] }[],
@@ -70,8 +80,8 @@ export function toPeople(
   for (const { id, title, rows } of jobs) {
     let count = 0;
     for (const row of rows) {
-      if (!row.score || !PROGRESS.includes(row.stage)) continue;
-      const job = { jobId: id, jobTitle: title, row: { ...row, score: row.score } };
+      if ((!row.score && !row.noEvidence) || !PROGRESS.includes(row.stage)) continue;
+      const job = { jobId: id, jobTitle: title, row };
       byPerson.set(row.personId, [...(byPerson.get(row.personId) ?? []), job]);
       count++;
     }
@@ -97,7 +107,7 @@ function rowsFor(
 ): PersonRow[] {
   return people
     .flatMap(([personId, jobs]) => {
-      const sorted = jobs.toSorted(furtherFirst);
+      const sorted = jobs.toSorted(scoredFirst);
       const job = sorted.find(shown);
       return job
         ? [
@@ -110,7 +120,7 @@ function rowsFor(
           ]
         : [];
     })
-    .toSorted((a, b) => furtherFirst(a.job, b.job));
+    .toSorted((a, b) => scoredFirst(a.job, b.job));
 }
 
 /** A tab value from the URL; an unknown job is "All jobs". */

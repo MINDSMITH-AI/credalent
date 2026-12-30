@@ -60,6 +60,8 @@ function setup(
     fixtures?: { when: string; completion: string }[];
     failures?: number[];
     views?: RecordedView[];
+    /** A second source holding the same words. */
+    second?: boolean;
   } = {},
 ) {
   // The fake's mock models keep each request as the model received it, sources redacted and wrapped.
@@ -105,7 +107,10 @@ function setup(
     draft: {
       ai,
       approvedRubric: async () => ({ id: 'rubric-v2', competencies: [{ id: 'c-python', name: 'Python services' }] }),
-      evidence: async (_ctx, candidateId) => [item(candidateId, excerptOf(candidateId))],
+      evidence: async (_ctx, candidateId) => {
+        const first = item(candidateId, excerptOf(candidateId));
+        return options.second ? [first, { ...first, id: `copy-${candidateId}` }] : [first];
+      },
       identifiersOf: async (_ctx, candidateId) => ({ names: [NAMES[candidateId] ?? ''], emails: [], phones: [] }),
       jobTitle: async () => 'Senior AI Engineer',
       seal: draftSeal('a synthetic seal secret of at least thirty-two characters'),
@@ -127,6 +132,20 @@ const drafted = (result: DraftedViews | null) => {
 
 afterEach(() => vi.restoreAllMocks());
 
+// What Rana's card cites when the answer cites these lines, with her words held by two sources.
+const cites = async (citations: { sourceId: string; quote: string }[]) => {
+  const { calibration } = setup({
+    second: true,
+    fixtures: SIX.map((id) => ({
+      when: marker(id),
+      completion: JSON.stringify({ draft: { view: 'agree', reason: null, citations } }),
+    })),
+  });
+  return drafted(await calibration.draftCalibration(as(LAYLA), JOB))
+    .get(RANA)
+    ?.citations.map((c) => [c.itemId, c.quote]);
+};
+
 describe('Scenario: Draft and confirm all', () => {
   // SAFETY: mutation check: draftCalibration upserted each draft as ai_draft before returning -> this test failed
   it("drafts the six, each citing that candidate's evidence, and stores and audits nothing", async () => {
@@ -139,6 +158,45 @@ describe('Scenario: Draft and confirm all', () => {
       citations: [{ itemId: `item-${RANA}`, label: 'rag-service', quote: '301 of 340 commits' }],
     });
     expect([upserts, audits]).toEqual([[], []]);
+  });
+
+  it('AIV-P1-776: lists a line once, however often the answer cites it', async () => {
+    const citation = { sourceId: 'S1', quote: '301 of 340 commits' };
+    const { calibration } = setup({
+      fixtures: SIX.map((id) => ({
+        when: marker(id),
+        completion: JSON.stringify({ draft: { view: 'agree', reason: null, citations: [citation, citation] } }),
+      })),
+    });
+    const drafts = drafted(await calibration.draftCalibration(as(LAYLA), JOB));
+    expect(drafts.get(RANA)?.citations).toHaveLength(1);
+  });
+
+  it('AIV-P1-776: one line held by two sources is cited from the first', async () => {
+    const quote = '301 of 340 commits';
+    expect(
+      await cites([
+        { sourceId: 'S1', quote },
+        { sourceId: 'S2', quote },
+      ]),
+    ).toEqual([[`item-${RANA}`, quote]]);
+  });
+
+  it('AIV-P1-776: a quote wholly inside another from the same source is shown once', async () => {
+    const short = '301 of 340 commits';
+    const long = '301 of 340 commits to rag-service';
+    expect(
+      await cites([
+        { sourceId: 'S1', quote: short },
+        { sourceId: 'S1', quote: long },
+      ]),
+    ).toEqual([[`item-${RANA}`, long]]);
+    expect(
+      await cites([
+        { sourceId: 'S1', quote: long },
+        { sourceId: 'S2', quote: short },
+      ]),
+    ).toHaveLength(2);
   });
 
   // SAFETY: mutation check: recordViews audited each view right after writing it -> this test failed (the order was

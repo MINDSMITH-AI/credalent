@@ -16,9 +16,16 @@ import { getCandidates } from '@/server/people';
 import { getIntake } from '@/server/intake';
 import { getApprovedRubricReads, getJobs } from '@/server/jobs';
 import { inActiveWorkspace } from '@/server/workspace';
+import { messageHref } from '@/features/message-candidates/domain/message.ts';
 import { citation } from '@/features/evidence-profile/domain/evidenceCards.ts';
 import { rereadState, type RereadState } from '@/features/evidence-profile/domain/reread.ts';
-import { cvView, waitingAtQuota, IN_PROGRESS, type CvView } from '@/features/evidence-profile/domain/cvStatus.ts';
+import {
+  cvView,
+  waitingAtQuota,
+  IN_PROGRESS,
+  UNREAD,
+  type CvView,
+} from '@/features/evidence-profile/domain/cvStatus.ts';
 import type { MergeSide, RowDuplicates } from '../domain/duplicates.ts';
 import { offJob, toCandidateRows, withInterview, type RankingData } from '../domain/ranking.ts';
 import { bulkActionsFor } from '../domain/selection.ts';
@@ -102,6 +109,8 @@ async function duplicatesOf(ctx: WorkspaceContext, jobId: string, personIds: str
   }
   return found;
 }
+
+const CHOSEN: readonly string[] = ['interview', 'round2_shortlist', 'not_advanced'];
 
 /** Admins and recruiters: who may retry a CV or re-assess a candidate, as evidence authorises it. */
 const mayAct = (ctx: WorkspaceContext) => recruits(ctx.role);
@@ -292,7 +301,12 @@ export async function loadRanking(jobId: string): Promise<RankingData | 'notFoun
         // that it is still being read or assessed.
         const { reread, ...read } = cvs.get(row.personId) ?? { reread: null, cv: undefined };
         const found = row.score || !read.cv ? undefined : read;
-        const cv = row.noEvidence && found && IN_PROGRESS.includes(found.cv.state) ? undefined : found;
+        const shown = row.noEvidence && found && IN_PROGRESS.includes(found.cv.state) ? undefined : found;
+        // A CV with nothing to read, or one the AI declined, offers "Ask for another CV" (AIV-P1-468, AIV-P1-776).
+        const cv =
+          (shown?.cv.state === 'unreadable' || shown?.cv.state === 'refused') && mayReassess && open
+            ? { ...shown, cv: { ...shown.cv, anotherCv: messageHref(jobId, { selected: [row.id] }) } }
+            : shown;
         const reassess =
           row.score && mayReassess && open
             ? { reassess: { kind: 'reassess' as const, candidateId: row.personId, jobId } }
@@ -311,9 +325,15 @@ export async function loadRanking(jobId: string): Promise<RankingData | 'notFoun
         const mentioned = row.held && mentions.get(row.personId);
         const request = requests?.get(row.personId);
         const removal = row.removal && { removal: { ...row.removal, by: removers.get(row.removal.by ?? '') ?? null } };
+        // A result citing nothing on a CV that gave nothing to read is not an assessment (AIV-P1-776): without the mark
+        // the row, and every count made from the rows, reads "not assessed yet".
+        // Someone already chosen or decided keeps their row in the ranked table, with its stage and actions.
+        const chosen = inPack.has(row.personId) || CHOSEN.includes(row.stage);
+        const { noEvidence, ...rest } = row;
         return withInterview(
           {
-            ...row,
+            ...rest,
+            ...(noEvidence && (chosen || !(cv && UNREAD.includes(cv.cv.state))) && { noEvidence }),
             ...(inPack.has(row.personId) && { inPack: true as const }),
             ...(request && { request }),
             ...cv,

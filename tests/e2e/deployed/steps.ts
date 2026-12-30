@@ -150,7 +150,7 @@ export async function importCvsAndWait(page: Page, jobPath: string, count: numbe
   }).toPass({ timeout: 30_000 });
   await dialog.getByRole('radio', { name: 'Email' }).check();
   await dialog.getByRole('checkbox').check();
-  await expect(dialog.getByText(`${count} of ${count} ready`)).toBeVisible({ timeout: 120_000 });
+  await expect(dialog.getByText(`${count} of ${count} uploaded`)).toBeVisible({ timeout: 120_000 });
   await dialog.getByRole('button', { name: `Add ${count} CVs` }).click();
   // The save's own confirmation: leaving before it opened the page with no CV on it yet (AIV-P1-579).
   await expect(dialog.getByText(new RegExp(`^${count} people added to `))).toBeVisible({ timeout: 60_000 });

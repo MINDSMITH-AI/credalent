@@ -104,11 +104,13 @@ export function InboxBulkBar({ bulk, shown }: { bulk: InboxBulkView; shown: read
 }
 
 /**
- * "Assess all N" (R-Inbox's header button): opens the bulk preview for the people the view shows, up to the bulk limit.
- * It moves nobody: Confirm in the preview does, and everyone is listed first (AGENTS.md 1.5).
+ * "Assess all N" (R-Inbox's header button): opens the bulk preview for the people the view shows, up to the bulk limit,
+ * less those whose CV could not be read (AIV-P1-776). It moves nobody: Confirm in the preview does, and everyone is
+ * listed first (AGENTS.md 1.5).
  */
-export function AssessAll({ rows, bulk }: { rows: readonly InboxRow[]; bulk: InboxBulkView }) {
+export function AssessAll({ rows: shown, bulk }: { rows: readonly InboxRow[]; bulk: InboxBulkView }) {
   const t = useTranslations('inbox.bulk');
+  const rows = shown.filter((row) => !(row.cv?.status === 'needs_look' && row.cv.unreadable));
   if (rows.length === 0) return null;
   const tooMany = rows.length > MAX_MOVE;
   return (

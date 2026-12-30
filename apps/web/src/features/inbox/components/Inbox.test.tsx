@@ -382,6 +382,42 @@ describe('Inbox bulk actions', () => {
     expect(onConfirm).not.toHaveBeenCalled();
   });
 
+  // AIV-P1-776. SAFETY: mutation check: removed the unreadable filter in AssessAll -> this test failed ("Assess all 2")
+  it('leaves a CV that could not be read out of "Assess all", and offers to ask for another', async () => {
+    const onPreview = vi.fn();
+    const bad = {
+      ...row('p-bad', 'Karim Nasser', { status: 'pending' }),
+      cv: { status: 'needs_look', unreadable: true },
+    } as const;
+    const { unmount } = show(<AssessAll rows={[rows[0] as InboxRow, bad]} bulk={bulk({ onPreview })} />);
+    await userEvent.click(screen.getByRole('button', { name: 'Assess all 1' }));
+    expect(onPreview).toHaveBeenCalledWith('assessing', ['p-fatima']);
+    unmount();
+    const { container } = show(<Inbox view={ready({ rows: [bad], total: 1 })} bulk={bulk()} />);
+    const shown = within(rowOf('Karim Nasser'));
+    expect(shown.getByText('CV could not be read')).toBeTruthy();
+    expect(shown.queryByRole('button', { name: 'Assess fully: Karim Nasser' })).toBeNull();
+    const ask = shown.getByRole('link', { name: 'Ask for another CV from Karim Nasser' });
+    expect(ask.getAttribute('href')).toContain('/app/jobs/j-qa/message');
+    ask.focus();
+    expect(document.activeElement).toBe(ask);
+    expect((await axe.run(container, { rules: { 'color-contrast': { enabled: false } } })).violations).toEqual([]);
+  });
+
+  it('AIV-P1-776: a CV that was read but failed "needs a look" and stays in "Assess all"', async () => {
+    const onPreview = vi.fn();
+    const failed = {
+      ...row('p-failed', 'Omar Alsuwaidi', { status: 'pending' }),
+      cv: { status: 'needs_look' },
+    } as const;
+    const { unmount } = show(<AssessAll rows={[rows[0] as InboxRow, failed]} bulk={bulk({ onPreview })} />);
+    await userEvent.click(screen.getByRole('button', { name: 'Assess all 2' }));
+    expect(onPreview).toHaveBeenCalledWith('assessing', ['p-fatima', 'p-failed']);
+    unmount();
+    show(<Inbox view={ready({ rows: [failed], total: 1 })} bulk={bulk()} />);
+    expect(within(rowOf('Omar Alsuwaidi')).getByText('CV needs a look')).toBeTruthy();
+  });
+
   it('Scenario: Never a rejection action: the bar offers Assess fully and Save for later only', async () => {
     const onPreview = vi.fn();
     show(<Inbox view={ready()} bulk={bulk({ selectedIds: ['p-fatima', 'p-mark'], onPreview })} />);

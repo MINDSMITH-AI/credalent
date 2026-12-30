@@ -7,6 +7,7 @@ import { isAdmin, ForbiddenError, type WorkspaceContext } from '@credalent/works
 import { forbidden } from 'next/navigation';
 import { z } from 'zod';
 import { needRows, type NeedRow } from '@/features/evidence-profile/domain/needs.ts';
+import { assessedResults } from '@/features/evidence-profile/domain/cvStatus.ts';
 import { questionsView } from '@/features/evidence-profile/domain/questions.ts';
 import { getAssessment, readSnapshotAsSystem } from '@/server/assessment';
 import { getIdentity } from '@/server/auth';
@@ -93,7 +94,9 @@ const readPreview = async (
   const owner = ownerId ? await getIdentity().getUser(ownerId) : null;
   const assessment = getAssessment();
   const statuses = await getEvidence().listCvStatuses(ctx, jobId, [...new Set(applicants.map((a) => a.personId))]);
-  const assessed = (await assessment.countAssessed(ctx, [jobId]))[jobId] ?? 0;
+  // AIV-P1-776: the ranking's rows, so an empty result on an unreadable CV is not counted.
+  const ranking = await assessment.listRanking(ctx, jobId);
+  const assessed = ranking.status === 'ranked' ? assessedResults(ranking.rows, statuses).length : 0;
   const names = new Map(rubric?.competencies.map((c) => [c.id, c.name] as const) ?? []);
   const levels = new Map<string, NeedRow[] | null>();
   const questions = new Map<string, PackQuestions>();

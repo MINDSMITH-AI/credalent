@@ -1,4 +1,5 @@
 import type { CandidateRow, CandidateScore, Skill } from './ranking.ts';
+import { readTally } from '../../evidence-profile/domain/cvStatus.ts';
 import { MAX_REQUEST } from './selection.ts';
 
 // Simple mode's shared display rules (AIV-P1-263, owner decisions of 5 Dec 2026). Pure: they read only what the
@@ -42,6 +43,10 @@ export const scored = (rows: readonly CandidateRow[]): Scored[] => rows.filter((
  * footer, lead and panel use (AIV-P1-322).
  */
 export const assessedRows = (rows: readonly CandidateRow[]) => rows.filter((r) => r.score !== null || r.noEvidence);
+
+/** Of those, the ones counted as assessed: a chosen person kept on an unreadable CV is listed, not counted (AIV-P1-776). */
+export const countedAssessed = (rows: readonly CandidateRow[]) =>
+  readTally(assessedRows(rows).map((row) => ({ read: true, cv: row.cv?.state }))).count;
 
 /** How many rows each suggestion has: a row with no evidence to score needs evidence most of all (AIV-P1-325). */
 export const suggestionCounts = (rows: readonly CandidateRow[]) =>

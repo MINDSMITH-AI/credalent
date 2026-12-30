@@ -147,3 +147,20 @@ describe('loadAddCvs', () => {
     expect(await loadAddCvs(JOB)).toBeNull();
   });
 });
+
+describe('loadAddCvs counts each person once', () => {
+  it('AIV-P1-776: an empty result on an unreadable CV needs a look and is not assessed', async () => {
+    fake.workspace.mockImplementation(async (fn: (c: typeof ctx) => Promise<unknown>) => ({ value: await fn(ctx) }));
+    fake.applicants.mockResolvedValue([applicant('p-arjun', 'Arjun Menon')]);
+    fake.ranking.mockResolvedValue({
+      status: 'ranked',
+      rubricVersionId: 'r1',
+      rows: [{ candidateId: 'p-arjun', notYetScored: true, skills: [], missingCritical: [], assessedAt: received }],
+    });
+    fake.cvs.mockResolvedValue([
+      { candidateId: 'p-arjun', cv: { sourceId: 's', fileId: 'f', status: 'unreadable' }, mappingFailed: null },
+    ]);
+    fake.rubric.mockResolvedValue(null);
+    expect(await loadAddCvs(JOB)).toMatchObject({ received: 1, assessed: 0, needLook: 1 });
+  });
+});

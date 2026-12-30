@@ -31,6 +31,21 @@ const backend = { id: 'j-be', title: 'Staff Backend Engineer' };
 const qa = { id: 'j-qa', title: 'QA Automation Engineer' };
 
 describe('toPeople', () => {
+  // AIV-P1-776. SAFETY: mutation check: sorted a person's jobs by stage alone -> this test failed (Sara read unscored)
+  it('keeps a real score on the row when a further job cites nothing, and places the person by that score', () => {
+    const empty = { score: null, noEvidence: true as const, stage: 'in_process' as const };
+    const data = toPeople([
+      { ...ai, rows: [row('sara', 'Sara Al Qahtani', 68)] },
+      { ...backend, rows: [row('sara', 'Sara Al Qahtani', 0, empty)] },
+      { ...qa, rows: [row('omar', 'Omar Alsuwaidi', 40)] },
+    ]);
+    expect(data.people.map((p) => [p.personId, p.job.jobTitle])).toEqual([
+      ['sara', 'Senior AI Engineer'],
+      ['omar', 'QA Automation Engineer'],
+    ]);
+    expect(data.people[0]?.others.map((j) => j.jobTitle)).toEqual(['Staff Backend Engineer']);
+  });
+
   it('lists a person in two jobs once, on their furthest-along job, with the other job under it', () => {
     const data = toPeople([
       { ...ai, rows: [row('sara', 'Sara Al Qahtani', 68, { inPack: true })] },
@@ -99,6 +114,29 @@ describe('toPeople', () => {
     expect(data.jobs).toEqual([{ id: 'j-qa', title: 'QA Automation Engineer', count: 1 }]);
   });
 
+  // AIV-P1-776. SAFETY: mutation check: restored the `!row.score` skip in toPeople -> this test failed (11 listed of 16)
+  it('lists all 16 assessed, the 5 with nothing cited after the scored, and nobody not yet assessed', () => {
+    const scored = Array.from({ length: 11 }, (_, i) => row(`s${i}`, 'Sara Al Qahtani', i * 5));
+    const unscored = Array.from({ length: 5 }, (_, i) => ({
+      // One is furthest along: still listed after everyone scored.
+      ...row(`u${i}`, 'Omar Al Suwaidi', 0, i === 0 ? { stage: 'interview' } : {}),
+      score: null,
+      noEvidence: true as const,
+    }));
+    const waiting = { ...row('h', 'Huda Al Mansoori', 0), score: null, held: true as const };
+    const data = toPeople([{ ...ai, rows: [...unscored, waiting, ...scored] }]);
+    expect(data.people.map((p) => p.personId)).toEqual([
+      ...scored.map((r) => r.personId).toReversed(),
+      ...unscored.map((r) => r.personId),
+    ]);
+    expect(data.jobs[0]?.count).toBe(16);
+    expect(peopleOnTab(data, 'j-ai').map((p) => p.personId)).toEqual(data.people.map((p) => p.personId));
+    expect(onStatusTab(data.people, 'awaiting').map((p) => p.personId)).toEqual(
+      // The one chosen for interview has a round to book (Ready); the rest have a gap to close.
+      expect.arrayContaining(unscored.slice(1).map((r) => r.personId)),
+    );
+  });
+
   it('has no rows and no tabs with no assessed people', () => {
     expect(toPeople([{ ...ai, rows: [] }])).toEqual({ jobs: [], live: {}, people: [] });
   });
@@ -112,7 +150,7 @@ describe('peopleOnTab', () => {
 
   it('shows a job tab with that job figures, even when it is not the person furthest-along job', () => {
     const rows = peopleOnTab(data, 'j-qa');
-    expect(rows.map((p) => [p.job.row.name, p.job.row.score.backedScore])).toEqual([
+    expect(rows.map((p) => [p.job.row.name, p.job.row.score?.backedScore])).toEqual([
       ['Hessa Al Mazrouei', 72],
       ['Sara Al Qahtani', 40],
     ]);
@@ -144,13 +182,13 @@ describe('status tabs and stages', () => {
   ]);
   it('puts a person with a step to take in Ready, a gap to close in Awaiting evidence, and a booked round in All only', () => {
     const status = Object.fromEntries(data.people.map((p) => [p.personId, statusOf(p)]));
-    expect(status).toEqual({ hessa: 'ready', karim: null });
+    expect(status).toEqual({ hessa: 'ready', karim: null, tarek: 'awaiting' });
     expect(onStatusTab(data.people, 'ready').map((p) => p.personId)).toEqual(['hessa']);
-    expect(onStatusTab(data.people, 'all')).toHaveLength(2);
+    expect(onStatusTab(data.people, 'all')).toHaveLength(3);
   });
   it('groups by where they stand now: a pack is Decision, a chosen candidate Interview', () => {
     expect(onStage(data.people, 'decision').map((p) => p.personId)).toEqual(['hessa']);
     expect(onStage(data.people, 'interview').map((p) => p.personId)).toEqual(['karim']);
-    expect(onStage(data.people, null)).toHaveLength(2);
+    expect(onStage(data.people, null)).toHaveLength(3);
   });
 });

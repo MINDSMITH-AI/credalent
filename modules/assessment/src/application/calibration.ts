@@ -112,14 +112,19 @@ async function drafted(
     // The citation check (AGENTS.md 3.12): every quote is checked against this candidate's own evidence first.
     const { draft } = await ai.generateStructured({ ...request, workspaceId, jobId, identifiers });
     const reason = draft.view === 'agree' || !draft.reason ? null : plain(draft.reason).trim();
+    // AIV-P1-776: one line is listed once, from the first source to cite it; a quote inside another from the same
+    // source is that line again.
+    const lines = draft.citations.map((c) => c.quote.replace(/\s+/g, ' ').trim());
+    const once = draft.citations.filter(
+      (c, i) =>
+        !lines.some((other, j) =>
+          other === lines[i] ? j < i : draft.citations[j]?.sourceId === c.sourceId && other.includes(lines[i] ?? ''),
+        ),
+    );
     return {
       view: draft.view,
       reason,
-      citations: draft.citations.map((c) => ({
-        itemId: c.sourceId,
-        label: labels.get(c.sourceId) ?? '',
-        quote: c.quote,
-      })),
+      citations: once.map((c) => ({ itemId: c.sourceId, label: labels.get(c.sourceId) ?? '', quote: c.quote })),
       seal: seal(draft.view, reason),
     };
   } catch (error) {

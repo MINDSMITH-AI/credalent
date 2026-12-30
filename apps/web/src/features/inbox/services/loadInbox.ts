@@ -121,7 +121,10 @@ export async function loadInbox({ needsLook = false } = {}): Promise<InboxData |
           if (status && needsPerson(status)) {
             const failed = status.cv?.status === 'failed' ? status.cv.sourceId : undefined;
             const state = status.cv?.stuck ? 'not_read' : 'needs_look';
-            return [[id, { status: state, ...(failed && { retrySourceId: failed }), ...titled(jobId, id) }]];
+            const unreadable = status.cv?.status === 'unreadable' && { unreadable: true as const };
+            return [
+              [id, { status: state, ...(failed && { retrySourceId: failed }), ...unreadable, ...titled(jobId, id) }],
+            ];
           }
           const read = status?.cv?.status;
           if (read === 'pending' || read === 'waiting') return [[id, { status: 'reading', ...titled(jobId, id) }]];

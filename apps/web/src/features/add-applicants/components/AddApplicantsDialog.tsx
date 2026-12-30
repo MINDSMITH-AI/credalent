@@ -51,6 +51,7 @@ const LEFT_OUT_SHOWN = 100;
 //   to the next one, or to the list; past the list's limit, one line says how many were left out;
 // - AIV-P2-166: the mock has no zip or folder: the picker takes a .zip, a "Choose a folder" button sits under the
 //   limits, one line says why a zip or folder was refused, and "Left out" lists its files that are not CVs;
+// - a file that passed the upload check reads "Uploaded", not "Ready": nothing has read it yet (AIV-P1-776);
 // - after a save, with nothing new waiting, the one primary button is "Go to ranking".
 
 export type AddApplicantsDialogProps = {
