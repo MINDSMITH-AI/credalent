@@ -354,7 +354,7 @@ describe('billing entries (AIV-P5-077)', () => {
   it('says a withheld reason and change are not shown during the pilot, in the row and its details', async () => {
     show({ table: ready([{ ...edited, note: 'Agreed with the client', withheld: true }]) });
     await userEvent.click(screen.getByRole('button', { name: /^Show details/ }));
-    expect(screen.getAllByText('Not shown during the pilot')).toHaveLength(3);
+    expect(screen.getAllByText('Prices are not shown here')).toHaveLength(3);
     const text = screen.getByRole('table').textContent ?? '';
     expect(text).not.toContain('Agreed with the client');
     expect(text).not.toContain('Yearly price');

@@ -5010,7 +5010,7 @@
         }
       },
       "accountEnding": "Account ending {ending}",
-      "withheld": "Not shown during the pilot",
+      "withheld": "Prices are not shown here",
       "dayFormat": "Type a day like {example}.",
       "badDays": "Nothing is shown: fix the date and apply the filters again.",
       "codes": {
