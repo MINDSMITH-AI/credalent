@@ -45,6 +45,7 @@ import {
   countWorkspacesByPlan,
   findSubscriptionExtras,
   readCompanySales,
+  readDeletedSubscriptions,
   readPlusSales,
   workspaceSubscriptionStore,
 } from './infrastructure/subscriptionStore.ts';
@@ -93,8 +94,13 @@ export function createFeatureMaster(db: Db, audit: Pick<AuditContract, 'recordPl
 }
 
 /** Plans on the app's pool: a platform table, not workspace-owned, so no workspace scope. */
-export function createPlans(db: Db, audit: Pick<AuditContract, 'recordPlatform'>): PlanContract {
+export function createPlans(
+  db: Db,
+  audit: Pick<AuditContract, 'recordPlatform'>,
+  now: () => Date = () => new Date(),
+): PlanContract {
   return planUseCases({
+    now,
     inTransaction: (work) => db.transaction((tx) => work(planStore(tx, audit))),
     newId: () => uuidv7(),
   });
@@ -117,7 +123,7 @@ export function createVatMaster(
 export function createSubscriptions(
   db: Db,
   audit: Pick<AuditContract, 'record' | 'recordPlatform'>,
-  app: Pick<Ports, 'workspaceExists' | 'accountExists' | 'seatsInUse' | 'onSubscribed'>,
+  app: Pick<Ports, 'workspaceExists' | 'accountExists' | 'seatsInUse' | 'onSubscribed' | 'restoreTrial'>,
   now: () => Date = () => new Date(),
 ): SubscriptionConsole {
   return subscriptionUseCases({
@@ -126,6 +132,7 @@ export function createSubscriptions(
     inAccount: (accountId, work) => withCandidateAccount(db, accountId, (tx) => work(complimentaryStore(tx, audit))),
     countByPlan: (today) => db.transaction((tx) => countWorkspacesByPlan(tx, today)),
     countByFeature: (at) => db.transaction((tx) => countWorkspacesByFeature(tx, at)),
+    listDeleted: () => db.transaction(readDeletedSubscriptions),
     ...app,
     newId: () => uuidv7(),
     now,

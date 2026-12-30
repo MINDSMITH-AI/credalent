@@ -15,7 +15,7 @@ import {
 } from '../domain/subscriptionChange.ts';
 import { entitlementsAt, type Subscription } from '../domain/subscription.ts';
 import { liveOverrides, type Override, type OverrideValue } from '../domain/subscriptionExtras.ts';
-import { givesLess, workspaceEntitlements, type FeatureKey } from '../domain/entitlements.ts';
+import { givesLess, subscriptionRuns, workspaceEntitlements, type FeatureKey } from '../domain/entitlements.ts';
 import { isIsoDay, type VatTreatment } from '../domain/vat.ts';
 import {
   checkComplimentary,
@@ -44,9 +44,11 @@ export type WorkspaceSubscriptionStore = {
   country(): Promise<string>;
   byRequestKey(requestKey: string): Promise<WorkspaceSubscription | null>;
   /** The workspace's subscription, if it has one: a preview never promises a creation that would be refused. */
-  byWorkspace(workspaceId: string): Promise<WorkspaceSubscription | null>;
+  byWorkspace(workspaceId: string): Promise<(WorkspaceSubscription & { trialEndedOn?: string | null }) | null>;
   /** False, inserting nothing, when the request key or the workspace already has a subscription. */
-  insert(subscription: WorkspaceSubscription & { requestKey: string; createdAt: Date }): Promise<boolean>;
+  insert(
+    subscription: WorkspaceSubscription & { requestKey: string; createdAt: Date; trialEndedOn: string | null },
+  ): Promise<boolean>;
   insertExtras(subscriptionId: string, addOns: readonly string[], overrides: readonly Override[]): Promise<void>;
   /** Held until commit, so two changes of one subscription run one after the other and each reads the other's. */
   lockChanges(subscriptionId: string): Promise<void>;
@@ -73,9 +75,43 @@ export type WorkspaceSubscriptionStore = {
   defaultPlan(): Promise<Plan | null>;
   /** The terms, add-ons and overrides in force on `today`, as the entitlement check reads them. */
   extras(workspaceId: string, today: string): Promise<SubscriptionExtras | null>;
-  /** Marks the subscription ended from `endsOn`: the one change the app may make to a subscription (AIV-P5-079). */
+  /** Marks the subscription ended from `endsOn` (AIV-P5-079). */
   end(subscriptionId: string, endsOn: string): Promise<void>;
+  /** Takes a planned end back: active again, with no end day. */
+  resume(subscriptionId: string): Promise<void>;
+  /** The invoice lock of this workspace, so no invoice is drafted or sent while a subscription is deleted. */
+  lockInvoices(): Promise<void>;
+  /** The subscription's invoices: drafts never numbered, and those holding a number (issued, paid or taken back). */
+  invoiceCounts(subscriptionId: string): Promise<{ drafts: number; numbered: number }>;
+  markDeleted(subscriptionId: string, deletion: { at: Date; by: string; reason: string }): Promise<void>;
+  /** This workspace's soft-deleted subscription with this id. */
+  deletedById(subscriptionId: string): Promise<{ planId: string; trialEndedOn: string | null } | null>;
+  undelete(subscriptionId: string): Promise<void>;
 };
+
+/** One soft-deleted subscription, for the operator's "Deleted" list: opaque ids, a plan name, when and why. */
+export type DeletedSubscription = {
+  id: string;
+  workspaceId: string;
+  planName: string;
+  deletedAt: string;
+  deletedBy: string;
+  reason: string;
+};
+/** What deleting a subscription would do. Its never-sent drafts are hidden with it. */
+export type DeleteSubscriptionPreview = {
+  subscriptionId: string;
+  planName: string;
+  draftInvoices: number;
+  /** The plan read at once; null while none is marked default, and then nothing locks. */
+  defaultPlanName: string | null;
+  /** The trial's last day, when it still runs and comes back; null otherwise. */
+  trialEndsOn: string | null;
+  locks: EndSubscriptionPreview['locks'];
+};
+export type SubscriptionRef = { workspaceId: string; subscriptionId: string };
+export type SubscriptionRemovalInput = SubscriptionRef & { operatorId: string; reason: string };
+export type CancelEndInput = { operatorId: string; reason: string; workspaceId: string; endsOn: string };
 
 /** What one workspace's subscription holds, as stored: the read side of #1356. */
 export type SubscriptionExtras = {
@@ -115,8 +151,15 @@ export type Ports = {
   accountExists(accountId: string): Promise<boolean>;
   /** The members using a seat today, from the app's own metadata read (the workspaces module owns them). */
   seatsInUse(workspaceId: string): Promise<number>;
-  /** Runs in the subscription's transaction: subscribing ends the workspace's trial (AIV-P5-057). */
-  onSubscribed(tx: Tx, workspaceId: string): Promise<void>;
+  /**
+   * Runs in the subscription's transaction: subscribing ends the workspace's trial (AIV-P5-057). Returns the trial's
+   * last day it cleared, if any.
+   */
+  onSubscribed(tx: Tx, workspaceId: string): Promise<string | null | void>;
+  /** Gives back the trial that subscribing cleared, when a subscription made by mistake is deleted (AIV-P2-240). */
+  restoreTrial?(tx: Tx, workspaceId: string, endsOn: string): Promise<void>;
+  /** Every soft-deleted subscription, newest first, across workspaces (platform data, so no scope). */
+  listDeleted(): Promise<DeletedSubscription[]>;
   newId(): string;
   now(): Date;
 };
@@ -164,6 +207,7 @@ export type EndSubscriptionPreview = {
 };
 /** A workspace's subscription as the console shows it today. */
 export type SubscriptionOverview = {
+  id: string;
   planId: string;
   planName: string;
   members: number;
@@ -208,6 +252,21 @@ const extrasValues = (addOns: readonly string[], overrides: readonly Override[])
 });
 
 const day = (at: Date) => at.toISOString().slice(0, 10);
+
+/** By feature, what is lost going from `before` to `after`: off, or the lower number. */
+const locksBetween = (
+  master: readonly Feature[],
+  before: ReturnType<typeof workspaceEntitlements>,
+  after: ReturnType<typeof workspaceEntitlements>,
+): EndSubscriptionPreview['locks'] =>
+  master.flatMap(({ key, label }) => {
+    const [was, will] = [before[key as FeatureKey], after[key as FeatureKey]];
+    if (!givesLess(was, will)) return [];
+    const to = 'value' in will && will.value !== 'unlimited' ? will.value : ('off' as const);
+    // The number may be no lower: what is lost is that use above it was sold, so it never waited (AIV-P5-081).
+    const waits = 'overage' in was && !!was.overage && to !== 'off';
+    return [{ key, label, to, ...(waits && { waits }) }];
+  });
 
 /** The subscription with its changes and the plans they name; `no_subscription` without one. */
 async function loadTerms(store: WorkspaceSubscriptionStore, workspaceId: string) {
@@ -255,6 +314,8 @@ export function subscriptionUseCases({
   accountExists,
   seatsInUse,
   onSubscribed,
+  restoreTrial,
+  listDeleted,
   newId,
   now,
 }: Ports) {
@@ -276,7 +337,7 @@ export function subscriptionUseCases({
   /** Everything a change needs: the one place its amounts and its day are made, for the preview and the confirm. */
   async function changeOf(store: WorkspaceSubscriptionStore, fields: PlanChangeFields, seats: number) {
     const { subscription, changes, planOf } = await loadTerms(store, fields.workspaceId);
-    // An end is recorded: its terms no longer change (undoing an end has no ticket yet).
+    // An end is recorded: its terms no longer change (until the end is taken back).
     if (subscription.endsOn) throw new SubscriptionError('already_ended');
     const today = day(now());
     const renewsOn = renewalAfter(subscription.startsOn, subscription.period, today);
@@ -284,7 +345,11 @@ export function subscriptionUseCases({
     const startedOn = subscription.startsOn > today ? subscription.startsOn : today;
     const effectiveOn = fields.when === 'renewal' ? renewsOn : startedOn;
     const plan = await planOf(fields.planId);
-    if (plan.audience !== 'workspace' || plan.status !== 'on_sale') throw new SubscriptionError('plan_not_on_sale');
+    // SAFETY: only a plan on sale can be moved to. The one the workspace already has may be deleted since (AIV-P2-240):
+    // its places can still change.
+    const staying = plan.id === termsOn(subscription, changes, today).planId;
+    if (plan.audience !== 'workspace' || (!staying && (plan.status !== 'on_sale' || plan.deleted)))
+      throw new SubscriptionError('plan_not_on_sale');
     // SAFETY: the seat floor. No member is ever removed by a change of seats.
     if (fields.members < seats) throw new SubscriptionError('seats_in_use', undefined, seats);
     const target = { planId: fields.planId, members: fields.members };
@@ -431,22 +496,49 @@ export function subscriptionUseCases({
     if (!plan) throw new SubscriptionError('plan_not_found');
     const fallback = await store.defaultPlan();
     const master = await store.master();
-    const at = new Date(`${endsOn}T00:00:00Z`);
-    const before = workspaceEntitlements({ master, plan, subscription: held, now: lastDay });
-    const after = workspaceEntitlements({ master, plan: fallback, subscription: null, now: at });
-    const locks = master.flatMap(({ key, label }) => {
-      const [was, will] = [before[key as FeatureKey], after[key as FeatureKey]];
-      if (!givesLess(was, will)) return [];
-      const to = 'value' in will && will.value !== 'unlimited' ? will.value : ('off' as const);
-      // The number may be no lower: what is lost is that use above it was sold, so it never waited (AIV-P5-081).
-      const waits = 'overage' in was && !!was.overage && to !== 'off';
-      return [{ key, label, to, ...(waits && { waits }) }];
-    });
+    const locks = locksBetween(
+      master,
+      workspaceEntitlements({ master, plan, subscription: held, now: lastDay }),
+      workspaceEntitlements({ master, plan: fallback, subscription: null, now: new Date(`${endsOn}T00:00:00Z`) }),
+    );
     const preview: EndSubscriptionPreview = {
       planName: plan.name,
       endsOn,
       defaultPlanName: fallback?.name ?? null,
       locks,
+    };
+    return { subscription, planId: held.planId, preview };
+  }
+
+  /** What deleting would do, and its refusals: the one place, for the preview and the confirm. */
+  async function deletionOf(store: WorkspaceSubscriptionStore, workspaceId: string) {
+    const subscription = await store.byWorkspace(workspaceId);
+    if (!subscription) throw new SubscriptionError('no_subscription');
+    const counts = await store.invoiceCounts(subscription.id);
+    // SAFETY: a numbered invoice was issued to a customer (or holds its place in the series): the subscription stays and
+    // is ended instead (ADR-032 points 3 and 4).
+    if (counts.numbered > 0) throw new SubscriptionError('invoiced');
+    const today = day(now());
+    const held = await store.extras(workspaceId, today);
+    const plan = held && (await store.plan(held.planId));
+    if (!held || !plan) throw new SubscriptionError('plan_not_found');
+    const fallback = await store.defaultPlan();
+    const master = await store.master();
+    const trial = subscription.trialEndedOn;
+    const preview: DeleteSubscriptionPreview = {
+      subscriptionId: subscription.id,
+      planName: plan.name,
+      draftInvoices: counts.drafts,
+      defaultPlanName: fallback?.name ?? null,
+      trialEndsOn: restoreTrial && trial && trial >= today ? trial : null,
+      // One that has not started, or has ended, gives nothing today, so nothing locks.
+      locks: subscriptionRuns(held, now())
+        ? locksBetween(
+            master,
+            workspaceEntitlements({ master, plan, subscription: held, now: now() }),
+            workspaceEntitlements({ master, plan: fallback, subscription: null, now: now() }),
+          )
+        : [],
     };
     return { subscription, planId: held.planId, preview };
   }
@@ -485,6 +577,94 @@ export function subscriptionUseCases({
       });
     },
 
+    /** What deleting the workspace's subscription would do (AIV-P2-240). Writes nothing. */
+    previewDeleteSubscription: (workspaceId: string): Promise<DeleteSubscriptionPreview> =>
+      inTransaction(workspaceId, async (store) => (await deletionOf(store, workspaceId)).preview),
+
+    /**
+     * Soft delete of a subscription made by mistake (AIV-P2-240): it and its never-sent drafts leave every read, the
+     * workspace reads the default plan at once, and its trial comes back if it still runs. Audited last in both logs.
+     * `subscriptionId` is the one previewed. Throws `SubscriptionError` (`no_subscription`, `changed`, `invoiced`,
+     * `reason_required`, `reason_has_contact`).
+     */
+    async deleteSubscription({ operatorId, reason, workspaceId, subscriptionId }: SubscriptionRemovalInput) {
+      const note = checkReason(reason);
+      await inTransaction(workspaceId, async (store) => {
+        // Invoices first, then changes: a draft or a send in progress finishes, then is counted.
+        await store.lockInvoices();
+        await store.lockChanges(subscriptionId);
+        const { subscription, planId, preview } = await deletionOf(store, workspaceId);
+        if (subscription.id !== subscriptionId) throw new SubscriptionError('changed');
+        await store.markDeleted(subscriptionId, { at: now(), by: operatorId, reason: note });
+        if (preview.trialEndsOn) await restoreTrial?.(store.tx, workspaceId, preview.trialEndsOn);
+        const entry = {
+          action: 'subscription.deleted',
+          subject: { type: 'workspace', id: workspaceId },
+          note,
+          after: { subscriptionPlanId: planId, ...(preview.trialEndsOn && { trialEndsOn: preview.trialEndsOn }) },
+        } as const;
+        await store.recordPlatform({ ...entry, actorId: operatorId });
+        await store.recordWorkspace(operatorId, entry);
+      });
+    },
+
+    /** Deleted subscriptions, newest first. */
+    deletedSubscriptions: () => listDeleted(),
+
+    /**
+     * Brings a deleted subscription back, with its drafts; the trial ends again. Throws `SubscriptionError`
+     * (`not_deleted`, `workspace_has_subscription`, `reason_required`, `reason_has_contact`).
+     */
+    async restoreSubscription({ operatorId, reason, workspaceId, subscriptionId }: SubscriptionRemovalInput) {
+      const note = checkReason(reason);
+      await inTransaction(workspaceId, async (store) => {
+        await store.lockInvoices();
+        await store.lockChanges(subscriptionId);
+        const deleted = await store.deletedById(subscriptionId);
+        if (!deleted) throw new SubscriptionError('not_deleted');
+        // The partial unique index holds this too, against a subscription created at the same moment.
+        if (await store.byWorkspace(workspaceId)) throw new SubscriptionError('workspace_has_subscription');
+        await store.undelete(subscriptionId);
+        await onSubscribed(store.tx, workspaceId);
+        const entry = {
+          action: 'subscription.restored',
+          subject: { type: 'workspace', id: workspaceId },
+          note,
+          after: { subscriptionPlanId: deleted.planId },
+        } as const;
+        await store.recordPlatform({ ...entry, actorId: operatorId });
+        await store.recordWorkspace(operatorId, entry);
+      });
+    },
+
+    /**
+     * Takes back an end that has not arrived (AIV-P2-240). `endsOn` is the day the operator saw. Throws
+     * `SubscriptionError` (`no_subscription`, `no_planned_end`, `changed`, `end_arrived`, `reason_required`,
+     * `reason_has_contact`).
+     */
+    async cancelSubscriptionEnd({ operatorId, reason, workspaceId, endsOn }: CancelEndInput) {
+      const note = checkReason(reason);
+      await inTransaction(workspaceId, async (store) => {
+        const found = await store.byWorkspace(workspaceId);
+        if (!found) throw new SubscriptionError('no_subscription');
+        await store.lockChanges(found.id);
+        const subscription = await store.byWorkspace(workspaceId);
+        if (!subscription?.endsOn) throw new SubscriptionError('no_planned_end');
+        if (subscription.endsOn !== endsOn) throw new SubscriptionError('changed');
+        // SAFETY: from the end day the workspace has read the default plan: taking it back would rewrite what happened.
+        if (subscription.endsOn <= day(now())) throw new SubscriptionError('end_arrived');
+        await store.resume(subscription.id);
+        const entry = {
+          action: 'subscription.end_cancelled',
+          subject: { type: 'workspace', id: workspaceId },
+          note,
+          after: { subscriptionPlanId: subscription.planId, subscriptionEndsOn: endsOn },
+        } as const;
+        await store.recordPlatform({ ...entry, actorId: operatorId });
+        await store.recordWorkspace(operatorId, entry);
+      });
+    },
+
     /** The workspace's subscription as of today, or null without one. */
     subscriptionOf: (workspaceId: string): Promise<SubscriptionOverview | null> =>
       inTransaction(workspaceId, async (store) => {
@@ -498,6 +678,7 @@ export function subscriptionUseCases({
         const terms = termsOn(subscription, applying, today);
         const pending = pendingChange(subscription, applying, today);
         return {
+          id: subscription.id,
           planId: terms.planId,
           planName: (await planOf(terms.planId)).name,
           members: terms.members,
@@ -590,7 +771,9 @@ export function subscriptionUseCases({
           vatVersionId: vat.versionId,
           vatRateBp: invoice.vatRateBp,
         };
-        if (!(await store.insert({ ...subscription, requestKey, createdAt: now() }))) {
+        // Before the insert: the row keeps the trial's day it cleared. A refused insert rolls this back.
+        const trialEndedOn = (await onSubscribed(store.tx, workspaceId)) ?? null;
+        if (!(await store.insert({ ...subscription, requestKey, createdAt: now(), trialEndedOn }))) {
           // A second confirm that raced the first: it holds the key, so it is the same request.
           const raced = await store.byRequestKey(requestKey);
           if (raced) return { id: raced.id };
@@ -598,7 +781,6 @@ export function subscriptionUseCases({
         }
         const keys = addOns.map((addOn) => addOn.key);
         await store.insertExtras(subscription.id, keys, overrides);
-        await onSubscribed(store.tx, workspaceId);
         const chosen = {
           subscriptionPlanId: planId,
           subscriptionMembers: members,

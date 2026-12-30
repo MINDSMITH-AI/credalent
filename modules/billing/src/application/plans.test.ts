@@ -43,7 +43,19 @@ function setup() {
   const log: string[] = [];
   const audit: NewPlatformEntry[] = [];
   const store: PlanStore = {
-    list: async () => plans,
+    list: async () => plans.filter((p) => !p.deleted),
+    deleted: async () => plans.filter((p) => p.deleted),
+    workspacesOn: async () => 2,
+    markDeleted: async (id, { at, by, reason }) => {
+      log.push('markDeleted');
+      const plan = plans.find((p) => p.id === id);
+      if (plan) plan.deleted = { at: at.toISOString(), by, reason };
+    },
+    restore: async (id) => {
+      log.push('restore');
+      const plan = plans.find((p) => p.id === id);
+      if (plan) Object.assign(plan, { status: 'draft', deleted: null });
+    },
     master: async () => master,
     insert: async (p) => {
       log.push('insert');
@@ -79,7 +91,11 @@ function setup() {
       audit.push(entry);
     },
   };
-  const uc = planUseCases({ inTransaction: (work) => work(store), newId: () => 'plan-1' });
+  const uc = planUseCases({
+    inTransaction: (work) => work(store),
+    newId: () => 'plan-1',
+    now: () => new Date('2026-12-30T08:00:00Z'),
+  });
   return { uc, plans, log, audit };
 }
 
@@ -324,5 +340,68 @@ describe('setDefaultPlan (AIV-P5-042)', () => {
     await expect(uc.setDefaultPlan({ operatorId: 'op', planId: 'x', isDefault: true, reason })).rejects.toMatchObject({
       code: 'not_found',
     });
+  });
+});
+
+describe('soft delete of a plan (AIV-P2-240)', () => {
+  const reason = 'Saved twice by mistake';
+
+  it('hides the plan, keeps it with who, when and why, and audits last', async () => {
+    const { uc, log, audit } = await draft();
+    expect(await uc.previewDeletePlan('plan-1')).toEqual({ name: fields.name, workspaces: 2, isDefault: false });
+    await uc.deletePlan({ operatorId: 'op-2', planId: 'plan-1', reason });
+    expect(await uc.list()).toEqual([]);
+    expect(await uc.deletedPlans()).toMatchObject([
+      { id: 'plan-1', deleted: { at: '2026-12-30T08:00:00.000Z', by: 'op-2', reason } },
+    ]);
+    expect(log).toEqual(['lockDefault', 'markDeleted', 'audit']);
+    expect(audit.at(-1)).toMatchObject({ action: 'plan.deleted', actorId: 'op-2', note: reason });
+    for (const call of [
+      () => uc.previewDeletePlan('plan-1'),
+      () => uc.deletePlan({ operatorId: 'op-2', planId: 'plan-1', reason }),
+      () => uc.putOnSale({ operatorId: 'op-2', planId: 'plan-1', reason }),
+      () => uc.setDefaultPlan({ operatorId: 'op-2', planId: 'plan-1', isDefault: true, reason }),
+    ])
+      await expect(call()).rejects.toMatchObject({ code: 'not_found' });
+  });
+
+  // SAFETY: mutation check: removed the isDefault refusal from deletePlan -> this test failed (the default was deleted)
+  it('refuses the default plan', async () => {
+    const { uc, plans, log } = await draft();
+    Object.assign(plans[0] ?? {}, { status: 'on_sale', isDefault: true });
+    await expect(uc.deletePlan({ operatorId: 'op-2', planId: 'plan-1', reason })).rejects.toMatchObject({
+      code: 'is_default',
+    });
+    expect(log).toEqual(['lockDefault']);
+  });
+
+  it('writes nothing without a reason, and restores only a deleted plan', async () => {
+    const { uc, log } = await draft();
+    await expect(uc.deletePlan({ operatorId: 'op-2', planId: 'plan-1', reason: ' ' })).rejects.toMatchObject({
+      code: 'reason_required',
+    });
+    await expect(uc.restorePlan({ operatorId: 'op-2', planId: 'plan-1', reason })).rejects.toMatchObject({
+      code: 'not_deleted',
+    });
+    expect(log).toEqual([]);
+  });
+
+  // SAFETY: mutation check: removed the everOnSale refusal from editDraftPlan -> this test failed (the edit saved)
+  it('restores as a draft, and one that was ever on sale is not edited', async () => {
+    const { uc, plans, audit } = await draft();
+    Object.assign(plans[0] ?? {}, { status: 'on_sale', everOnSale: true });
+    await uc.deletePlan({ operatorId: 'op-2', planId: 'plan-1', reason });
+    await uc.restorePlan({ operatorId: 'op-3', planId: 'plan-1', reason });
+    expect((await uc.list())[0]).toMatchObject({ status: 'draft', deleted: null });
+    expect(audit.at(-1)).toMatchObject({ action: 'plan.restored', actorId: 'op-3' });
+    await expect(
+      uc.editDraftPlan({
+        operatorId: 'op-3',
+        planId: 'plan-1',
+        expectedUpdatedAt: V1,
+        fields: { ...fields, name: 'Another name' },
+        reason,
+      }),
+    ).rejects.toMatchObject({ code: 'was_on_sale' });
   });
 });

@@ -193,6 +193,11 @@ export const plan = billing.table(
     status: text('status').$type<Plan['status']>().notNull(),
     // AIV-P5-042: the one plan a workspace with no running subscription reads (ADR-023 point 9).
     isDefault: boolean('is_default').notNull().default(false),
+    // AIV-P2-240: soft delete, never a DELETE. `ever_on_sale` is set by the trigger and keeps a restored draft frozen.
+    everOnSale: boolean('ever_on_sale').notNull().default(false),
+    deletedAt: timestamp('deleted_at', { withTimezone: true }),
+    deletedBy: uuid('deleted_by'),
+    deleteReason: text('delete_reason'),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull(),
     updatedAt: timestamp('updated_at', { withTimezone: true }).notNull(),
   },
@@ -200,7 +205,14 @@ export const plan = billing.table(
     uniqueIndex('plan_default_key')
       .on(t.isDefault)
       .where(sql`${t.isDefault}`),
-    check('plan_default_check', sql`not ${t.isDefault} or (${t.audience} = 'workspace' and ${t.status} = 'on_sale')`),
+    check(
+      'plan_default_check',
+      sql`not ${t.isDefault} or (${t.audience} = 'workspace' and ${t.status} = 'on_sale' and ${t.deletedAt} is null)`,
+    ),
+    check(
+      'plan_deleted_check',
+      sql`(${t.deletedAt} is null) = (${t.deletedBy} is null) and (${t.deletedAt} is null) = (${t.deleteReason} is null)`,
+    ),
     check('plan_audience_check', sql`${t.audience} ${oneOf(PLAN_AUDIENCES)}`),
     check('plan_currency_check', sql`${t.currency} = ${sql.raw(`'${CURRENCY}'`)}`),
     check('plan_period_check', sql`${t.period} ${oneOf(PLAN_PERIODS)}`),
@@ -362,7 +374,7 @@ export const vatRule = billing.table(
 // workspace is an opaque id with no foreign key (another module owns it), and the row holds no personal data and nothing
 // a tenant wrote, so it has no tenant policy (tenancy.test.ts GLOBAL_TABLES, ADR-012 point 6). It never goes, and
 // only its end changes (column grants in grants.sql, AIV-P5-079): add-ons and overrides are #1355 (AIV-P5-041).
-// One subscription per workspace until a plan change exists; the request key makes confirming twice create once.
+// One subscription per workspace that is not soft-deleted (AIV-P2-240); the request key makes confirming twice create once.
 export const workspaceSubscription = billing.table(
   'workspace_subscription',
   {
@@ -385,14 +397,26 @@ export const workspaceSubscription = billing.table(
     // being read after that day, never by a job (ADR-023 point 4), and never from the state of an invoice (point 6).
     status: text('status').$type<'active' | 'ended'>().notNull().default('active'),
     endsOn: date('ends_on', { mode: 'string' }),
+    // The trial's last day that subscribing cleared, so deleting a subscription made by mistake gives it back.
+    trialEndedOn: date('trial_ended_on', { mode: 'string' }),
+    // AIV-P2-240: soft delete; the row and everything under it stays.
+    deletedAt: timestamp('deleted_at', { withTimezone: true }),
+    deletedBy: uuid('deleted_by'),
+    deleteReason: text('delete_reason'),
     // From the injected clock (AGENTS.md 3.9).
     createdAt: timestamp('created_at', { withTimezone: true }).notNull(),
   },
   (t) => [
+    check(
+      'workspace_subscription_deleted_check',
+      sql`(${t.deletedAt} is null) = (${t.deletedBy} is null) and (${t.deletedAt} is null) = (${t.deleteReason} is null)`,
+    ),
     check('workspace_subscription_status_check', sql`${t.status} in ('active', 'ended')`),
     check('workspace_subscription_ends_on_check', sql`(${t.status} = 'ended') = (${t.endsOn} is not null)`),
     unique('workspace_subscription_request_key_key').on(t.requestKey),
-    unique('workspace_subscription_workspace_key').on(t.workspaceId),
+    uniqueIndex('workspace_subscription_workspace_key')
+      .on(t.workspaceId)
+      .where(sql`${t.deletedAt} is null`),
     check('workspace_subscription_members_check', sql`${t.members} between 1 and ${sql.raw(String(MAX_MEMBERS))}`),
     check('workspace_subscription_period_check', sql`${t.period} ${oneOf(SUBSCRIPTION_PERIODS)}`),
     check('workspace_subscription_payment_check', sql`${t.payment} ${oneOf(PAYMENT_METHODS)}`),

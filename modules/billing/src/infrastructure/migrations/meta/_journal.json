@@ -225,6 +225,20 @@
       "when": 1798527158575,
       "tag": "0031_glamorous_cable",
       "breakpoints": true
+    },
+    {
+      "idx": 32,
+      "version": "7",
+      "when": 1798603288256,
+      "tag": "0032_silent_deadpool",
+      "breakpoints": true
+    },
+    {
+      "idx": 33,
+      "version": "7",
+      "when": 1798603312110,
+      "tag": "0033_soft_delete_guards",
+      "breakpoints": true
     }
   ]
 }

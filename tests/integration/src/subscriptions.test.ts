@@ -23,7 +23,7 @@ import {
   createSubscriptionReader,
   createSubscriptions,
 } from '@credalent/billing/composition';
-import { createWorkspaces, endTrialAsSystem } from '@credalent/workspaces/composition';
+import { createWorkspaces, endTrialAsSystem, restoreTrialAsSystem } from '@credalent/workspaces/composition';
 import { createDb, withCandidateAccount, type Db } from '@credalent/db';
 import { sql } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
@@ -1325,5 +1325,128 @@ describe('End a workspace subscription (AIV-P5-079)', () => {
     expect(await allowed.confirmSubscriptionEnd({ ...request, reason })).toEqual({ ok: true, value: undefined });
     expect(await stored(id)).toEqual({ status: 'ended', ends_on: today });
     vi.unstubAllEnvs();
+  });
+});
+
+const consoleWith = () =>
+  createSubscriptions(
+    app,
+    audit,
+    { ...exists, onSubscribed: endTrialAsSystem, restoreTrial: restoreTrialAsSystem },
+    () => now,
+  );
+const newWorkspace = async () =>
+  (
+    await createWorkspaces(app, audit).createWorkspace({
+      name: 'Undo Agency (example)',
+      company: 'Undo Agency (example)',
+      hiringFocus: 'several',
+      synthetic: true,
+      creatorUserId: SARA,
+    })
+  ).id;
+const trialOf = async (id: string) =>
+  (
+    await admin.execute<{ d: string | null }>(
+      sql`select trial_ends_on::text as d from workspaces.workspace where id = ${id}`,
+    )
+  )[0]?.d;
+const subscribe = (workspaceId: string, requestKey: string, planId = teamId) =>
+  consoleWith().createWorkspaceSubscription({
+    operatorId: PIA,
+    requestKey,
+    fields: fields({ workspaceId, planId, startsOn: '2027-03-01' }),
+  });
+describe('Taking back an end, a trial that comes back, and a deleted plan (AIV-P2-240)', () => {
+  const reason = 'The customer changed their mind';
+  beforeAll(() => {
+    now = new Date('2027-03-01T09:00:00.000Z');
+  });
+  afterAll(() => {
+    now = new Date('2026-11-29T09:00:00.000Z');
+  });
+
+  // SAFETY: mutation check: removed the `end_arrived` refusal from cancelSubscriptionEnd -> this test failed (taken back)
+  it('takes a planned end back until its day, and audits both logs', async () => {
+    const id = await newWorkspace();
+    await subscribe(id, '0190d4a2-0000-7000-8000-00000000b001');
+    const cancel = (endsOn: string) =>
+      consoleWith().cancelSubscriptionEnd({ operatorId: PIA, workspaceId: id, endsOn, reason });
+    expect(await code(cancel('2027-03-10'))).toBe('no_planned_end');
+    await consoleWith().endSubscription({
+      operatorId: PIA,
+      reason,
+      fields: { workspaceId: id, endsOn: '2027-03-10' },
+    });
+    expect(await code(cancel('2027-03-11'))).toBe('changed');
+    now = new Date('2027-03-10T00:00:00.000Z');
+    expect(await code(cancel('2027-03-10'))).toBe('end_arrived');
+    now = new Date('2027-03-09T23:00:00.000Z');
+    await cancel('2027-03-10');
+    expect(await consoleWith().subscriptionOf(id)).toMatchObject({ endsOn: null });
+    const logs = await admin.execute<{ n: number }>(
+      sql`select count(*)::int as n from audit.entry where workspace_id = ${id} and action = 'subscription.end_cancelled'`,
+    );
+    expect(logs[0]?.n).toBe(1);
+    expect(await log('subscription.end_cancelled')).toHaveLength(1);
+    now = new Date('2027-03-01T09:00:00.000Z');
+  });
+
+  // SAFETY: mutation check: removed the restoreTrial call from deleteSubscription -> this test failed (no trial)
+  it('gives the trial back if its last day has not passed, and not once it has', async () => {
+    for (const [trial, back, key] of [
+      ['2027-03-10', '2027-03-10', '0190d4a2-0000-7000-8000-00000000b002'],
+      ['2027-02-28', null, '0190d4a2-0000-7000-8000-00000000b003'],
+    ] as const) {
+      const id = await newWorkspace();
+      await admin.execute(sql`update workspaces.workspace set trial_ends_on = ${trial} where id = ${id}`);
+      await subscribe(id, key);
+      expect(await trialOf(id)).toBeNull();
+      const { subscriptionId, trialEndsOn } = await consoleWith().previewDeleteSubscription(id);
+      expect(trialEndsOn).toBe(back);
+      await consoleWith().deleteSubscription({ operatorId: PIA, workspaceId: id, subscriptionId, reason });
+      expect(await trialOf(id)).toBe(back);
+      await consoleWith().restoreSubscription({ operatorId: PIA, workspaceId: id, subscriptionId, reason });
+      expect(await trialOf(id)).toBeNull();
+    }
+  });
+
+  // SAFETY: mutation check: removed `|| plan.deleted` from checkWorkspaceSubscription -> this test failed (subscribed)
+  // SAFETY: mutation check: dropped `OR OLD.ever_on_sale` from the plan_on_sale_frozen trigger -> this test failed
+  it('a deleted plan stays with its workspaces and takes no new one; restored, it is a frozen draft', async () => {
+    const plans = createPlans(app, audit, () => now);
+    // Team itself: the last test of the file, so no other one needs it after.
+    const planId = teamId;
+    const id = await newWorkspace();
+    const on = (await plans.previewDeletePlan(planId)).workspaces;
+    await subscribe(id, '0190d4a2-0000-7000-8000-00000000b004', planId);
+    const read = () => createEntitlements(app, { pilot: false, now: () => now }).entitlementsFor(id);
+    const before = await read();
+    expect((await plans.previewDeletePlan(planId)).workspaces).toBe(on + 1);
+
+    await plans.deletePlan({ operatorId: PIA, planId, reason });
+
+    expect((await plans.list()).map((p) => p.id)).not.toContain(planId);
+    expect((await plans.deletedPlans()).map((p) => p.id)).toContain(planId);
+    expect(await read()).toEqual(before);
+    expect(await consoleWith().subscriptionOf(id)).toMatchObject({ planName: 'Team' });
+    const change = { workspaceId: id, planId, members: 12, when: 'now' as const };
+    await expect(consoleWith().previewPlanChange(change)).resolves.toMatchObject({ to: { members: 12 } });
+    const other = await newWorkspace();
+    expect(await code(subscribe(other, '0190d4a2-0000-7000-8000-00000000b005', planId))).toBe('plan_not_on_sale');
+
+    await plans.restorePlan({ operatorId: PIA, planId, reason });
+    expect((await plans.list()).find((p) => p.id === planId)).toMatchObject({ status: 'draft', everOnSale: true });
+    expect(await code(subscribe(other, '0190d4a2-0000-7000-8000-00000000b006', planId))).toBe('plan_not_on_sale');
+    const rename = app.execute(sql`update billing.plan set name = 'Cheaper' where id = ${planId}`);
+    await expect(rename).rejects.toMatchObject({ code: '23514' });
+    await expect(app.execute(sql`delete from billing.plan_feature where plan_id = ${planId}`)).rejects.toMatchObject({
+      code: '23514',
+    });
+    await plans.putOnSale({ operatorId: PIA, planId, reason: 'Back on sale' });
+    expect((await plans.list()).find((p) => p.id === planId)?.status).toBe('on_sale');
+    await expect(app.execute(sql`delete from billing.plan where id = ${planId}`)).rejects.toMatchObject({
+      code: '42501',
+    });
   });
 });

@@ -109,7 +109,8 @@ export function checkWorkspaceSubscription(
   master: readonly Feature[],
   country: string,
 ): { invoice: FirstInvoice; vat: VatTreatment; overrides: Override[]; addOns: AddOn[]; reason: string } {
-  if (plan.audience !== 'workspace' || plan.status !== 'on_sale') throw new SubscriptionError('plan_not_on_sale');
+  if (plan.audience !== 'workspace' || plan.status !== 'on_sale' || plan.deleted)
+    throw new SubscriptionError('plan_not_on_sale');
   if (!(SUBSCRIPTION_PERIODS as readonly string[]).includes(fields.period))
     throw new SubscriptionError('period_invalid');
   const base = priceFor(plan, fields.period);
