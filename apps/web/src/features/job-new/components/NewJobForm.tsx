@@ -602,19 +602,26 @@ export function NewJobForm(props: NewJobFormProps) {
                 main save) and Save. Save only once there is a draft to save (AIV-P1-165): until then "Draft competencies"
                 is the one primary. The submit names its form, so it works from the bar. */}
             {(props.dirty || props.drafted) && (
-              <FormFooter unsaved={props.dirty ? labels.unsaved : undefined}>
-                <Button variant="ghost" onClick={props.onCancel}>
-                  {labels.cancel}
-                </Button>
-                <Button onClick={props.onSaveDraft} disabled={pending}>
-                  {labels.saveDraft}
-                </Button>
-                {props.drafted && (
-                  <Button type="submit" id={id('save')} form={id('form')} variant="primary" disabled={pending}>
-                    {pending ? labels.submitting : labels.save}
+              <FormFooter
+                unsaved={props.dirty ? labels.unsaved : undefined}
+                cancel={
+                  <Button variant="ghost" onClick={props.onCancel}>
+                    {labels.cancel}
                   </Button>
-                )}
-              </FormFooter>
+                }
+                secondary={
+                  <Button onClick={props.onSaveDraft} disabled={pending}>
+                    {labels.saveDraft}
+                  </Button>
+                }
+                main={
+                  props.drafted && (
+                    <Button type="submit" id={id('save')} form={id('form')} variant="primary" disabled={pending}>
+                      {pending ? labels.submitting : labels.save}
+                    </Button>
+                  )
+                }
+              />
             )}
             <div aria-live="polite">
               {props.draftSaved && <p className="text-meta text-text-2">{labels.draftSaved}</p>}
@@ -648,12 +655,14 @@ export function NewJobForm(props: NewJobFormProps) {
         description={labels.discardBody}
         closeLabel={labels.close}
       >
-        <DialogFooter>
-          <DialogClose asChild>
-            <Button>{labels.keepEditing}</Button>
-          </DialogClose>
-          <Button onClick={props.onDiscard}>{labels.discard}</Button>
-        </DialogFooter>
+        <DialogFooter
+          cancel={
+            <DialogClose asChild>
+              <Button>{labels.keepEditing}</Button>
+            </DialogClose>
+          }
+          main={<Button onClick={props.onDiscard}>{labels.discard}</Button>}
+        />
       </Dialog>
       <Dialog
         open={props.leaving}
@@ -663,10 +672,10 @@ export function NewJobForm(props: NewJobFormProps) {
         closeLabel={labels.close}
       >
         {/* Stay first, so it takes the focus: leaving loses what was typed. */}
-        <DialogFooter>
-          <Button onClick={props.onStay}>{labels.stay}</Button>
-          <Button onClick={props.onLeave}>{labels.leave}</Button>
-        </DialogFooter>
+        <DialogFooter
+          cancel={<Button onClick={props.onStay}>{labels.stay}</Button>}
+          main={<Button onClick={props.onLeave}>{labels.leave}</Button>}
+        />
       </Dialog>
     </>
   );

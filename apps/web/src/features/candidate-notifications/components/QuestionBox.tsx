@@ -1,5 +1,5 @@
 import { useFormatter, useTimeZone, useTranslations, zoneLabel } from '@credalent/i18n/react';
-import { Button, Card, Field, Note, Textarea } from '@credalent/ui';
+import { ButtonRow, Button, Card, Field, Note, Textarea } from '@credalent/ui';
 import { MessageCircle, Send } from 'lucide-react';
 import type { QuestionModel } from '../domain/notifications.ts';
 
@@ -44,15 +44,19 @@ export function QuestionBox({ model }: { model: QuestionModel }) {
               />
             )}
           </Field>
-          <div className="flex flex-wrap gap-3">
-            <Button type="submit" disabled={model.pending}>
-              <Send aria-hidden="true" className="size-4" />
-              {t('send')}
-            </Button>
-            <Button type="button" variant="ghost" onClick={model.onCancel} disabled={model.pending}>
-              {t('cancel')}
-            </Button>
-          </div>
+          <ButtonRow
+            cancel={
+              <Button type="button" variant="ghost" onClick={model.onCancel} disabled={model.pending}>
+                {t('cancel')}
+              </Button>
+            }
+            main={
+              <Button type="submit" disabled={model.pending}>
+                <Send aria-hidden="true" className="size-4" />
+                {t('send')}
+              </Button>
+            }
+          />
         </form>
       )}
     </Card>

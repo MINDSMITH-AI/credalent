@@ -2,6 +2,7 @@
 
 import { useTranslations } from '@credalent/i18n/react';
 import {
+  ButtonRow,
   Button,
   Card,
   Checkbox,
@@ -192,14 +193,18 @@ function Mapping(p: Exclude<Props, { readOnly: true }> & { view: SheetImportView
             {tErrors(p.error)}
           </p>
         )}
-        <div className="flex flex-wrap gap-2">
-          <Button variant="primary" disabled={!p.canConfirmMapping} onClick={p.onConfirmMapping}>
-            {t('confirm')}
-          </Button>
-          <Button variant="ghost" onClick={p.onStartOver}>
-            {t('another')}
-          </Button>
-        </div>
+        <ButtonRow
+          cancel={
+            <Button variant="ghost" onClick={p.onStartOver}>
+              {t('another')}
+            </Button>
+          }
+          main={
+            <Button variant="primary" disabled={!p.canConfirmMapping} onClick={p.onConfirmMapping}>
+              {t('confirm')}
+            </Button>
+          }
+        />
       </div>
     </Card>
   );

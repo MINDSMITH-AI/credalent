@@ -19,15 +19,17 @@ export function JobsBar({
 }) {
   if (!add) return null;
   return (
-    <FormFooter>
-      {addLocked ? (
-        <LockedButton reason={addLocked}>{add}</LockedButton>
-      ) : (
-        <Link href="/app/jobs/new" className={buttonClassName('primary')}>
-          <Plus aria-hidden="true" className="size-4" />
-          {add}
-        </Link>
-      )}
-    </FormFooter>
+    <FormFooter
+      main={
+        addLocked ? (
+          <LockedButton reason={addLocked}>{add}</LockedButton>
+        ) : (
+          <Link href="/app/jobs/new" className={buttonClassName('primary')}>
+            <Plus aria-hidden="true" className="size-4" />
+            {add}
+          </Link>
+        )
+      }
+    />
   );
 }

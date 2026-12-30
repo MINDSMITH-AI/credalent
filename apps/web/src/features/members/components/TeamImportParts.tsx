@@ -128,18 +128,23 @@ export function FixDialog({ view, onFixed }: { view: TeamImportPageView; onFixed
             )
           }
         </Field>
-        <DialogFooter>
+        <DialogFooter
+          cancel={
+            <Button type="button" variant="ghost" onClick={close}>
+              {tForms('cancel')}
+            </Button>
+          }
+          main={
+            <Button type="submit" variant="primary" disabled={view.pending}>
+              {tForms('save')}
+            </Button>
+          }
+        >
           {view.error && (
             <p role="alert" className="w-full text-err-text">
               {t(`errors.${view.error}`)}
             </p>
           )}
-          <Button type="button" variant="ghost" onClick={close}>
-            {tForms('cancel')}
-          </Button>
-          <Button type="submit" variant="primary" disabled={view.pending}>
-            {tForms('save')}
-          </Button>
         </DialogFooter>
       </form>
     </Dialog>

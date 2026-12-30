@@ -136,18 +136,23 @@ export function ContradictionDialog({
             />
           )}
         </Field>
-        <DialogFooter>
+        <DialogFooter
+          cancel={
+            <Button type="button" onClick={() => openId && view.onOpenChange(openId, false)} disabled={view.pending}>
+              {t('dialog.cancel')}
+            </Button>
+          }
+          main={
+            <Button type="submit" variant="primary" disabled={view.pending || !view.ready}>
+              {view.pending ? t('dialog.confirming') : t('dialog.confirm')}
+            </Button>
+          }
+        >
           {view.failed && (
             <p role="alert" className="w-full text-meta font-bold text-err-text">
               {t('dialog.failed')}
             </p>
           )}
-          <Button type="button" onClick={() => openId && view.onOpenChange(openId, false)} disabled={view.pending}>
-            {t('dialog.cancel')}
-          </Button>
-          <Button type="submit" variant="primary" disabled={view.pending || !view.ready}>
-            {view.pending ? t('dialog.confirming') : t('dialog.confirm')}
-          </Button>
         </DialogFooter>
       </form>
     </Dialog>

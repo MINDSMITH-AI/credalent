@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react';
+import { ButtonRow, type ButtonSlots } from './ButtonRow.tsx';
 import { cx } from './cx.ts';
 
 export type FormFooterProps = {
@@ -11,9 +12,7 @@ export type FormFooterProps = {
   /** "Unsaved changes", on the left: set only while the form differs from the saved record. */
   unsaved?: ReactNode;
   className?: string;
-  /** The buttons in reading order: Cancel (ghost), any secondary action, then the one primary last. */
-  children: ReactNode;
-};
+} & Omit<ButtonSlots, 'start'>;
 
 /**
  * The one bottom bar of a page (DESIGN.md "Bottom bar", AIV-P1-760): 64 px on --surface with a top border, the one line
@@ -21,7 +20,7 @@ export type FormFooterProps = {
  * from the sidebar's edge to the window's edge, outside what scrolls (styles.css `data-page-bar`); anywhere else it
  * sticks to the foot of the window as wide as its form. The caller passes the text; this package has no messages.
  */
-export function FormFooter({ error, destructive, note, unsaved, className, children }: FormFooterProps) {
+export function FormFooter({ error, destructive, note, unsaved, className, cancel, secondary, main }: FormFooterProps) {
   return (
     <div
       data-page-bar
@@ -57,7 +56,7 @@ export function FormFooter({ error, destructive, note, unsaved, className, child
           </>
         )}
       </output>
-      <div className="ms-auto flex flex-wrap items-center justify-end gap-2">{children}</div>
+      <ButtonRow className="ms-auto" cancel={cancel} secondary={secondary} main={main} />
     </div>
   );
 }

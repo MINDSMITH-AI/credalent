@@ -57,14 +57,19 @@ export function ManagePlus({
             <li>{t('loseTools')}</li>
             {state === 'renews' && <li>{t('alreadyStarted')}</li>}
           </ul>
-          <DialogFooter>
+          <DialogFooter
+            cancel={
+              <Button onClick={() => model.onOpenChange(false)} disabled={model.pending}>
+                {t('keep')}
+              </Button>
+            }
+            main={
+              <Button variant="primary" onClick={model.onCancel} aria-busy={model.pending || undefined}>
+                {model.pending ? t('cancelling') : t('cancel')}
+              </Button>
+            }
+          >
             {failure('cancel')}
-            <Button onClick={() => model.onOpenChange(false)} disabled={model.pending}>
-              {t('keep')}
-            </Button>
-            <Button variant="primary" onClick={model.onCancel} aria-busy={model.pending || undefined}>
-              {model.pending ? t('cancelling') : t('cancel')}
-            </Button>
           </DialogFooter>
         </Dialog>
       )}

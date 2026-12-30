@@ -227,14 +227,18 @@ export function Gallery({ theme, onThemeChange, toastOpen, onToastOpenChange, ..
                     {i === 0 ? <Input id={`g-dialog-${i}`} /> : <Textarea id={`g-dialog-${i}`} rows={4} />}
                   </div>
                 ))}
-                <DialogFooter>
-                  <DialogClose asChild>
-                    <Button>{sample.overlays.dialogCancel}</Button>
-                  </DialogClose>
-                  <DialogClose asChild>
-                    <Button variant="primary">{sample.overlays.dialogSave}</Button>
-                  </DialogClose>
-                </DialogFooter>
+                <DialogFooter
+                  cancel={
+                    <DialogClose asChild>
+                      <Button>{sample.overlays.dialogCancel}</Button>
+                    </DialogClose>
+                  }
+                  main={
+                    <DialogClose asChild>
+                      <Button variant="primary">{sample.overlays.dialogSave}</Button>
+                    </DialogClose>
+                  }
+                />
               </div>
             </Dialog>
             <Dialog

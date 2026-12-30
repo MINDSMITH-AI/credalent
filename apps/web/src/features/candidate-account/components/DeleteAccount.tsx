@@ -42,18 +42,23 @@ export function DeleteAccount({ model }: { model: DeleteAccountModel }) {
               onChange={(event) => model.onEmail(event.target.value)}
             />
           </div>
-          <DialogFooter>
+          <DialogFooter
+            cancel={
+              <Button type="button" onClick={() => model.onOpenChange(false)} disabled={model.pending}>
+                {t('cancel')}
+              </Button>
+            }
+            main={
+              <Button type="submit" variant="primary" aria-busy={model.pending || undefined}>
+                {model.pending ? t('deleting') : t('confirm')}
+              </Button>
+            }
+          >
             {model.error && (
               <p id={`${id}-error`} role="alert" className="w-full text-meta font-bold text-err-text">
                 {t(model.error)}
               </p>
             )}
-            <Button type="button" onClick={() => model.onOpenChange(false)} disabled={model.pending}>
-              {t('cancel')}
-            </Button>
-            <Button type="submit" variant="primary" aria-busy={model.pending || undefined}>
-              {model.pending ? t('deleting') : t('confirm')}
-            </Button>
           </DialogFooter>
         </form>
       </Dialog>

@@ -180,14 +180,18 @@ export function NotificationRules({ rules, mayChange, actions }: Props) {
             <p className="rounded-control border border-border p-3 text-body font-bold break-words text-text">
               {fillWords(editing.text, { count: 3, job: t('sampleJob') })}
             </p>
-            <DialogFooter>
-              <DialogClose asChild>
-                <Button variant="secondary">{tm('cancel')}</Button>
-              </DialogClose>
-              <Button type="submit" variant="primary" disabled={actions.busy}>
-                {tForm('save')}
-              </Button>
-            </DialogFooter>
+            <DialogFooter
+              cancel={
+                <DialogClose asChild>
+                  <Button variant="secondary">{tm('cancel')}</Button>
+                </DialogClose>
+              }
+              main={
+                <Button type="submit" variant="primary" disabled={actions.busy}>
+                  {tForm('save')}
+                </Button>
+              }
+            />
           </form>
         )}
       </Dialog>

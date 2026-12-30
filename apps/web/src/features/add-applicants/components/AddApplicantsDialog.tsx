@@ -387,7 +387,39 @@ export function AddApplicantsDialog(props: AddApplicantsDialogProps) {
             )}
           </div>
         )}
-        <DialogFooter>
+        <DialogFooter
+          start={
+            !sheetMode &&
+            props.readyCount > 0 && (
+              <p className="text-body font-bold text-text">{t('readyToAdd', { count: props.readyCount })}</p>
+            )
+          }
+          cancel={
+            <DialogClose asChild>
+              <Button disabled={props.pending}>{added ? t('done') : t('cancel')}</Button>
+            </DialogClose>
+          }
+          main={
+            sheetMode ? null : props.rankingHref ? (
+              <DialogClose asChild>
+                <Link href={props.rankingHref as Route} className={buttonClassName('primary')}>
+                  {t('goToRanking')}
+                </Link>
+              </DialogClose>
+            ) : (
+              <Button
+                type="submit"
+                variant="primary"
+                disabled={!props.canSubmit}
+                aria-busy={props.pending || undefined}
+                aria-describedby={hint ? hintId : undefined}
+              >
+                <Plus aria-hidden="true" className="size-4" />
+                {t('submit', { count: props.readyCount })}
+              </Button>
+            )
+          }
+        >
           <div className={`flex w-full flex-col gap-2 ${error || result?.ok ? '' : '-mb-2'}`}>
             {error && (
               <p role="alert" className="flex items-center gap-2 text-meta font-bold text-err-text">
@@ -400,32 +432,6 @@ export function AddApplicantsDialog(props: AddApplicantsDialogProps) {
                 t('added', { count: result.applications.filter((a) => a.created).length, title: props.jobTitle })}
             </SuccessBanner>
           </div>
-          {!sheetMode && props.readyCount > 0 && (
-            <p className="me-auto self-center text-body font-bold text-text">
-              {t('readyToAdd', { count: props.readyCount })}
-            </p>
-          )}
-          <DialogClose asChild>
-            <Button disabled={props.pending}>{added ? t('done') : t('cancel')}</Button>
-          </DialogClose>
-          {sheetMode ? null : props.rankingHref ? (
-            <DialogClose asChild>
-              <Link href={props.rankingHref as Route} className={buttonClassName('primary')}>
-                {t('goToRanking')}
-              </Link>
-            </DialogClose>
-          ) : (
-            <Button
-              type="submit"
-              variant="primary"
-              disabled={!props.canSubmit}
-              aria-busy={props.pending || undefined}
-              aria-describedby={hint ? hintId : undefined}
-            >
-              <Plus aria-hidden="true" className="size-4" />
-              {t('submit', { count: props.readyCount })}
-            </Button>
-          )}
         </DialogFooter>
       </form>
     </Dialog>

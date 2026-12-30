@@ -44,12 +44,14 @@ export function SupportClient({ queue, answers }: { queue: SupportQueue; answers
       </SuccessBanner>
       <ProblemBands problems={queue.problems} />
       <SupportList queue={queue} {...list} onAssign={assign.onOpen} />
-      <FormFooter>
-        <Button variant="primary" onClick={() => create.onOpenChange(true)}>
-          <Plus aria-hidden="true" className="size-4" />
-          {t('new.title')}
-        </Button>
-      </FormFooter>
+      <FormFooter
+        main={
+          <Button variant="primary" onClick={() => create.onOpenChange(true)}>
+            <Plus aria-hidden="true" className="size-4" />
+            {t('new.title')}
+          </Button>
+        }
+      />
       <AssignDialog view={assign} team={queue.team} me={queue.me} />
       <SavedAnswersDialog view={saved} answers={answers} />
       <NewRequestDialog view={create} />

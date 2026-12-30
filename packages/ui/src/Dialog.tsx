@@ -3,6 +3,7 @@
 import * as DialogPrimitive from '@radix-ui/react-dialog';
 import { useRef, type ComponentProps, type FocusEvent, type ReactNode } from 'react';
 import { Button } from './Button.tsx';
+import { ButtonRow, type ButtonSlots } from './ButtonRow.tsx';
 import { CloseIcon } from './CloseIcon.tsx';
 import { cx } from './cx.ts';
 import { onePress } from './onePress.ts';
@@ -37,17 +38,19 @@ export type DialogProps = {
 export const DialogClose = DialogPrimitive.Close;
 
 /**
- * The dialog's action row, last in its content or form; pinned to the bottom while the content scrolls. Put a refused
- * save's message in it (`w-full`), so it is seen wherever the content is scrolled to. On a window under 40rem high
- * (200% zoom) it scrolls with the content, which it would otherwise cover.
+ * The dialog's action row, last in its content or form; pinned to the bottom while the content scrolls. The buttons are
+ * named, not listed, so they are always Cancel, secondary, main (ButtonRow). Children are what stands above them, such
+ * as a refused save's message, so it is seen wherever the content is scrolled to. On a window under 40rem high (200%
+ * zoom) it scrolls with the content, which it would otherwise cover.
  */
-export function DialogFooter({ children }: { children: ReactNode }) {
+export function DialogFooter({ children, ...buttons }: ButtonSlots & { children?: ReactNode }) {
   return (
     <div
       data-dialog-footer
-      className="bottom-0 z-10 -mx-8 flex flex-wrap justify-end gap-2 border-t border-border bg-surface-raised px-8 py-4 [@media(min-height:40rem)]:sticky"
+      className="bottom-0 z-10 -mx-8 flex flex-col gap-2 border-t border-border bg-surface-raised px-8 py-4 [@media(min-height:40rem)]:sticky"
     >
       {children}
+      <ButtonRow {...buttons} />
     </div>
   );
 }

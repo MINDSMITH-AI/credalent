@@ -119,16 +119,17 @@ export function MonthForm({ form }: { form: MonthFormActions }) {
             </Field>
           </>
         )}
-        <DialogFooter>
-          <p role="alert" className="w-full text-meta font-bold text-err-text empty:hidden">
-            {failure ? t(`failures.${failure}`) : Object.keys(errors).length > 0 ? t('check') : null}
-          </p>
-          {preview ? (
-            <>
+        <DialogFooter
+          cancel={
+            preview && (
               <Button type="button" key="back" disabled={busy} onClick={form.onBack}>
                 {t('back')}
               </Button>
-              {/* Keyed apart from "Review", so its click can never become this submit. */}
+            )
+          }
+          main={
+            preview ? (
+              // Keyed apart from "Review", so its click can never become this submit.
               <Button
                 type="submit"
                 key="save"
@@ -139,12 +140,16 @@ export function MonthForm({ form }: { form: MonthFormActions }) {
               >
                 {busy ? t('saving') : tForm('save')}
               </Button>
-            </>
-          ) : (
-            <Button type="submit" key="review" variant="primary">
-              {t('review')}
-            </Button>
-          )}
+            ) : (
+              <Button type="submit" key="review" variant="primary">
+                {t('review')}
+              </Button>
+            )
+          }
+        >
+          <p role="alert" className="w-full text-meta font-bold text-err-text empty:hidden">
+            {failure ? t(`failures.${failure}`) : Object.keys(errors).length > 0 ? t('check') : null}
+          </p>
         </DialogFooter>
       </form>
     </Dialog>

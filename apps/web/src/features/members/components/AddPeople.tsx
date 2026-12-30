@@ -217,15 +217,19 @@ export function AddPeople({ view, outbound }: Props) {
           )}
         </div>
       </PreviewConfirmCard>
-      <FormFooter>
-        <Link href={view.leads ? GROUPS : TEAM} className={buttonClassName('ghost')}>
-          {tForms('cancel')}
-        </Link>
-        <Button variant="primary" disabled={count === 0 || full} onClick={view.onPreview}>
-          <SendIcon />
-          {send}
-        </Button>
-      </FormFooter>
+      <FormFooter
+        cancel={
+          <Link href={view.leads ? GROUPS : TEAM} className={buttonClassName('ghost')}>
+            {tForms('cancel')}
+          </Link>
+        }
+        main={
+          <Button variant="primary" disabled={count === 0 || full} onClick={view.onPreview}>
+            <SendIcon />
+            {send}
+          </Button>
+        }
+      />
     </div>
   );
 }

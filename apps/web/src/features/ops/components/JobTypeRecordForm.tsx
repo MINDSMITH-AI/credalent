@@ -436,14 +436,18 @@ function DefaultDialog({
             value={row.type}
             onValueChange={(type) => onChange({ ...row, type: type === 'desirable' ? 'desirable' : 'mandatory' })}
           />
-          <DialogFooter>
-            <DialogClose asChild>
-              <Button variant="ghost">{t('cancel')}</Button>
-            </DialogClose>
-            <Button type="submit" variant="primary">
-              {t('defaults.apply')}
-            </Button>
-          </DialogFooter>
+          <DialogFooter
+            cancel={
+              <DialogClose asChild>
+                <Button variant="ghost">{t('cancel')}</Button>
+              </DialogClose>
+            }
+            main={
+              <Button type="submit" variant="primary">
+                {t('defaults.apply')}
+              </Button>
+            }
+          />
         </form>
       )}
     </Dialog>

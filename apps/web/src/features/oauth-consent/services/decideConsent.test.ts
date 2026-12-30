@@ -67,6 +67,16 @@ describe('decideConsent', () => {
     },
   );
 
+  // Cancel posts its own form (AIV-P2-243): the request's fields and the decision, none of the person's choices.
+  it('"deny" on a valid request returns access_denied with the state, and issues no code', async () => {
+    checkAuthorize.mockResolvedValueOnce(VALID);
+    const form = new FormData();
+    for (const [name, value] of Object.entries(VALID)) form.set(name, value);
+    form.set('decision', 'deny');
+    await expect(decideConsent(form)).rejects.toThrow(/cb\?error=access_denied&state=s&/);
+    expect(issueCode).not.toHaveBeenCalled();
+  });
+
   // Scenario: Consent needs a recent sign-in (AIV-P1-398).
   // SAFETY: mutation check: removed the signedInRecently check from decideConsent -> this test failed
   it('"allow" from a sign-in older than 10 minutes issues no code and signs in again back to the consent', async () => {

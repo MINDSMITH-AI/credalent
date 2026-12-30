@@ -21,11 +21,13 @@ export default async function TeamPage() {
       <TeamHeader current="people" />
       <OperatorTeamClient rows={rows} now={now} emails={emails} />
       {/* "Add people" (AIV-P2-202): the People page's one primary, in its bottom bar (AIV-P1-765). */}
-      <FormFooter>
-        <Link href="/ops/team/new" className={buttonClassName('primary')}>
-          {t('ops.team.addPeople')}
-        </Link>
-      </FormFooter>
+      <FormFooter
+        main={
+          <Link href="/ops/team/new" className={buttonClassName('primary')}>
+            {t('ops.team.addPeople')}
+          </Link>
+        }
+      />
     </>
   );
 }

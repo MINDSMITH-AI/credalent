@@ -109,14 +109,20 @@ export function BillingForm({ view, cancelHref }: { view: BillingFormView; cance
       </Card>
       <SuccessBanner>{view.done && label('done')}</SuccessBanner>
       <InvoiceRefusalText refusal={view.refusal} />
-      <FormFooter note={s('sent')} unsaved={view.dirty && s('unsaved')}>
-        <Link href={cancelHref as Route} className={buttonClassName('ghost')}>
-          {s('cancel')}
-        </Link>
-        <Button type="submit" variant="primary" disabled={view.saving}>
-          {s(view.saving ? 'saving' : 'save')}
-        </Button>
-      </FormFooter>
+      <FormFooter
+        note={s('sent')}
+        unsaved={view.dirty && s('unsaved')}
+        cancel={
+          <Link href={cancelHref as Route} className={buttonClassName('ghost')}>
+            {s('cancel')}
+          </Link>
+        }
+        main={
+          <Button type="submit" variant="primary" disabled={view.saving}>
+            {s(view.saving ? 'saving' : 'save')}
+          </Button>
+        }
+      />
     </form>
   );
 }

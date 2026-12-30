@@ -413,30 +413,39 @@ export function PlanForm(view: PlanFormView) {
                 </ul>
               ))}
             {/* The page's bottom bar (AIV-P1-761): a failed save on its left, back to the form, then the one primary, Save. */}
-            <FormFooter error={view.failure ? t(`form.errors.${view.failure}`) : undefined}>
-              <Button type="button" variant="ghost" onClick={view.onBack}>
-                {t('new.back')}
-              </Button>
-              <Button
-                type="button"
-                variant="primary"
-                disabled={view.saving || view.changes?.length === 0}
-                // The preview opens at once and this takes its button's place (AIV-P1-767).
-                {...onePress(() => void view.onSave())}
-              >
-                {view.saving ? t('new.saving') : tForm('save')}
-              </Button>
-            </FormFooter>
+            <FormFooter
+              error={view.failure ? t(`form.errors.${view.failure}`) : undefined}
+              cancel={
+                <Button type="button" variant="ghost" onClick={view.onBack}>
+                  {t('new.back')}
+                </Button>
+              }
+              main={
+                <Button
+                  type="button"
+                  variant="primary"
+                  disabled={view.saving || view.changes?.length === 0}
+                  // The preview opens at once and this takes its button's place (AIV-P1-767).
+                  {...onePress(() => void view.onSave())}
+                >
+                  {view.saving ? t('new.saving') : tForm('save')}
+                </Button>
+              }
+            />
           </section>
         ) : (
-          <FormFooter>
-            <Link href="/ops/billing/plans" className={buttonClassName('ghost')}>
-              {t('new.cancel')}
-            </Link>
-            <Button type="submit" variant="primary">
-              {t('new.preview')}
-            </Button>
-          </FormFooter>
+          <FormFooter
+            cancel={
+              <Link href="/ops/billing/plans" className={buttonClassName('ghost')}>
+                {t('new.cancel')}
+              </Link>
+            }
+            main={
+              <Button type="submit" variant="primary">
+                {t('new.preview')}
+              </Button>
+            }
+          />
         )}
       </form>
     </>

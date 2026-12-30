@@ -207,18 +207,23 @@ function FactsDialog({ view, label }: { view: FactsView; label: string }) {
           </div>
           {errors.shifts && <FieldError id={`${id}-shifts-error`}>{error('shifts')}</FieldError>}
         </fieldset>
-        <DialogFooter>
+        <DialogFooter
+          cancel={
+            <Button type="button" onClick={() => view.onOpenChange(false)} disabled={view.pending}>
+              {t('cancel')}
+            </Button>
+          }
+          main={
+            <Button type="submit" variant="primary" disabled={view.pending}>
+              {view.pending ? t('saving') : tForm('save')}
+            </Button>
+          }
+        >
           {view.failed && (
             <p role="alert" className="w-full text-meta font-bold text-err-text">
               {t('failed')}
             </p>
           )}
-          <Button type="button" onClick={() => view.onOpenChange(false)} disabled={view.pending}>
-            {t('cancel')}
-          </Button>
-          <Button type="submit" variant="primary" disabled={view.pending}>
-            {view.pending ? t('saving') : tForm('save')}
-          </Button>
         </DialogFooter>
       </form>
     </Dialog>

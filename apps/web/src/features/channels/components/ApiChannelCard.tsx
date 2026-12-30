@@ -83,19 +83,24 @@ export function ApiChannelCard({ view, jobTitle }: { view: ChannelsController; j
             checked={view.confirmed}
             onChange={(event) => view.onConfirmedChange(event.target.checked)}
           />
-          <DialogFooter>
+          <DialogFooter
+            cancel={
+              <Button variant="ghost" disabled={view.pending} onClick={() => view.onTurnOnOpenChange(false)}>
+                {t('cancel')}
+              </Button>
+            }
+            main={
+              <Button type="submit" variant="primary" disabled={!view.confirmed} aria-busy={view.pending || undefined}>
+                {view.pending ? tc('turningOn') : tc('turnOn')}
+              </Button>
+            }
+          >
             {view.failed && (
               <p role="alert" className="w-full text-meta font-bold text-err-text">
                 {tc('failed')}
               </p>
             )}
             {!view.confirmed && <p className="w-full text-meta text-text-2">{tc('confirmHint')}</p>}
-            <Button variant="ghost" disabled={view.pending} onClick={() => view.onTurnOnOpenChange(false)}>
-              {t('cancel')}
-            </Button>
-            <Button type="submit" variant="primary" disabled={!view.confirmed} aria-busy={view.pending || undefined}>
-              {view.pending ? tc('turningOn') : tc('turnOn')}
-            </Button>
           </DialogFooter>
         </form>
       </Dialog>

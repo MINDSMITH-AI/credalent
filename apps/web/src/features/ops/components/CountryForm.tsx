@@ -124,14 +124,18 @@ export function CountryForm({
           </Field>
         </div>
       </Card>
-      <FormFooter>
-        <Button variant="ghost" onClick={onCancel}>
-          {t('cancel')}
-        </Button>
-        <Button type="submit" variant="primary">
-          {t('preview')}
-        </Button>
-      </FormFooter>
+      <FormFooter
+        cancel={
+          <Button variant="ghost" onClick={onCancel}>
+            {t('cancel')}
+          </Button>
+        }
+        main={
+          <Button type="submit" variant="primary">
+            {t('preview')}
+          </Button>
+        }
+      />
     </form>
   );
 }

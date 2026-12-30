@@ -28,12 +28,14 @@ export function LeaveDialog({
         keep.current?.focus();
       }}
     >
-      <DialogFooter>
-        <Button onClick={onDiscard}>{t('discard')}</Button>
-        <Button ref={keep} variant="primary" onClick={onKeepEditing}>
-          {t('keepEditing')}
-        </Button>
-      </DialogFooter>
+      <DialogFooter
+        secondary={<Button onClick={onDiscard}>{t('discard')}</Button>}
+        main={
+          <Button ref={keep} variant="primary" onClick={onKeepEditing}>
+            {t('keepEditing')}
+          </Button>
+        }
+      />
     </Dialog>
   );
 }
