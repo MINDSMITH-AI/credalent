@@ -75,6 +75,7 @@ export function OperatorBell({ view }: { view: OperatorBellView }) {
   return (
     <Dialog
       side
+      flush
       title={t('title')}
       closeLabel={t('close')}
       open={view.open}
@@ -86,7 +87,7 @@ export function OperatorBell({ view }: { view: OperatorBellView }) {
         />
       }
     >
-      <div className="-mx-8">
+      <>
         {panel === null && <Empty title={t('loading')} loading />}
         {panel === 'error' && (
           <Empty
@@ -165,7 +166,7 @@ export function OperatorBell({ view }: { view: OperatorBellView }) {
             </div>
           </>
         )}
-      </div>
+      </>
     </Dialog>
   );
 }

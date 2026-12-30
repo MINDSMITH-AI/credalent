@@ -4,8 +4,8 @@ import * as ToastPrimitive from '@radix-ui/react-toast';
 import type { ReactElement, ReactNode } from 'react';
 import { Button } from './Button.tsx';
 import { CloseIcon } from './CloseIcon.tsx';
-import { cx } from './cx.ts';
-import { NoteIcon, noteTones, type NoteTone } from './Note.tsx';
+import { NoteIcon, type NoteTone } from './Note.tsx';
+import { Tile } from './Tile.tsx';
 
 export type ToastProviderProps = {
   /** Announced with each toast, e.g. "Notification", from i18n. */
@@ -15,14 +15,17 @@ export type ToastProviderProps = {
   children: ReactNode;
 };
 
-/** Mount once near the root; toasts render into its viewport at the end-bottom corner. */
+/** Mount once near the root; toasts render into its viewport at the start-bottom corner (owner, 30 Dec 2026):
+ * beside the signed-in sidebar, above a page's bottom bar (both in styles.css), and on a phone above the assistant's icon.
+ * A toast is as wide as its words need, up to 36rem; the empty part beside a short one lets clicks through. */
 export function ToastProvider({ toastLabel, regionLabel, children }: ToastProviderProps) {
   return (
-    <ToastPrimitive.Provider label={toastLabel}>
+    <ToastPrimitive.Provider label={toastLabel} swipeDirection="left">
       {children}
       <ToastPrimitive.Viewport
         label={regionLabel}
-        className="fixed end-0 bottom-0 z-50 flex w-full max-w-sm flex-col gap-2 p-4"
+        data-toasts
+        className="fixed start-0 bottom-0 pointer-events-none z-50 flex w-full max-w-xl flex-col gap-2 p-4 max-sm:bottom-16"
       />
     </ToastPrimitive.Provider>
   );
@@ -55,29 +58,33 @@ export type ToastProps = Base &
 export function Toast({ title, description, closeLabel, action, tone, lead, ...root }: ToastProps) {
   return (
     <ToastPrimitive.Root
-      className={cx(
-        'relative flex items-start gap-3 rounded-card border p-4 pe-12 shadow-pop transition-opacity duration-motion ease-case starting:opacity-0 motion-reduce:transition-none',
-        tone ? noteTones[tone] : 'border-border bg-surface-raised text-text',
-      )}
+      className="pointer-events-auto flex items-start gap-3 rounded-card border border-border bg-surface-raised p-4 text-text sm:w-fit sm:min-w-96 shadow-pop transition-opacity duration-motion ease-case starting:opacity-0 motion-reduce:transition-none"
       {...root}
     >
-      {tone && <NoteIcon tone={tone} />}
-      <div className="flex min-w-0 flex-1 flex-col items-start gap-1">
-        {lead && <b className="text-meta font-bold">{lead}</b>}
-        <ToastPrimitive.Title className="text-body font-bold">{title}</ToastPrimitive.Title>
-        {description && (
-          <ToastPrimitive.Description className={cx('text-meta', !tone && 'text-text-2')}>
-            {description}
-          </ToastPrimitive.Description>
-        )}
+      {tone && (
+        <Tile tone={tone === 'info' ? 'brand' : tone}>
+          <NoteIcon tone={tone} />
+        </Tile>
+      )}
+      {/* The action sits beside the words, and under them where they would get too narrow to read. */}
+      <div className="flex min-h-11 min-w-0 flex-1 flex-wrap items-center gap-x-3 gap-y-2">
+        <div className="min-w-0 flex-1 basis-40 break-words">
+          {lead && <b className="block text-meta font-bold text-text-2">{lead}</b>}
+          <ToastPrimitive.Title className="text-body font-bold">{title}</ToastPrimitive.Title>
+          {description && (
+            <ToastPrimitive.Description className="mt-1 text-meta text-text-2">
+              {description}
+            </ToastPrimitive.Description>
+          )}
+        </div>
         {action && (
-          <ToastPrimitive.Action asChild altText={action.altText} className="mt-2">
+          <ToastPrimitive.Action asChild altText={action.altText}>
             {action.children}
           </ToastPrimitive.Action>
         )}
       </div>
       <ToastPrimitive.Close asChild>
-        <Button variant="ghost" size="iconOnly" aria-label={closeLabel} className="absolute end-2 top-2">
+        <Button variant="ghost" size="iconOnly" aria-label={closeLabel} className="shrink-0">
           <CloseIcon />
         </Button>
       </ToastPrimitive.Close>

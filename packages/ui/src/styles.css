@@ -330,6 +330,13 @@ body:has([data-assistant-launcher]) {
 html:has([data-page-bar]) {
   scroll-padding-block-end: 5rem;
 }
+/* Toasts (Toast.tsx) sit beside the sidebar and above the bottom bar, never over a link or a Save button. */
+@media screen and (width >= 64rem) {
+  body:has([data-page-scroll]) [data-toasts] {
+    inset-inline-start: var(--shell-rail);
+    inset-block-end: var(--page-bar, 0px);
+  }
+}
 @media print {
   [data-page-bar] {
     display: none;

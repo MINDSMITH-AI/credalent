@@ -29,6 +29,8 @@ export type DialogProps = {
   onEscapeKeyDown?: ContentProps['onEscapeKeyDown'];
   /** A full-height panel at the inline end, for a record opened from the page, instead of a centred dialog. */
   side?: boolean;
+  /** For a list that runs from edge to edge: no padding around the content, and the title lines up with its rows (`px-5`). */
+  flush?: boolean;
   /** Only for a preview of a whole page, which needs its width; at `sm:` so it wins over the one shared width. */
   className?: string;
   children?: ReactNode;
@@ -87,6 +89,7 @@ export function Dialog({
   onCloseAutoFocus,
   onEscapeKeyDown,
   side = false,
+  flush = false,
   className,
   children,
   ...root
@@ -113,7 +116,7 @@ export function Dialog({
               side
                 ? 'max-w-md border-s'
                 : 'max-w-180 rounded-dialog border max-sm:max-w-none max-sm:rounded-b-none max-sm:border-x-0 max-sm:border-b-0',
-              'pb-8 has-data-dialog-footer:pb-0',
+              !flush && 'pb-8 has-data-dialog-footer:pb-0',
               'transition-opacity duration-motion ease-case starting:opacity-0 motion-reduce:transition-none',
               className,
             )}
@@ -132,7 +135,12 @@ export function Dialog({
             {...(onEscapeKeyDown ? { onEscapeKeyDown } : {})}
             onFocus={clearPinnedRows}
           >
-            <DialogPrimitive.Title className="sticky top-0 z-10 bg-surface-raised ps-8 pe-16 pt-8 pb-2 font-display text-section text-text">
+            <DialogPrimitive.Title
+              className={cx(
+                'sticky top-0 z-10 bg-surface-raised pe-16 font-display text-section text-text',
+                flush ? 'ps-5 pt-4 pb-3' : 'ps-8 pt-8 pb-2',
+              )}
+            >
               {title}
             </DialogPrimitive.Title>
             {description && (
@@ -141,7 +149,7 @@ export function Dialog({
               </DialogPrimitive.Description>
             )}
             {children && (
-              <div data-dialog-body className={cx('px-8', description ? 'pt-4' : 'pt-2')}>
+              <div data-dialog-body className={flush ? undefined : cx('px-8', description ? 'pt-4' : 'pt-2')}>
                 {children}
               </div>
             )}
