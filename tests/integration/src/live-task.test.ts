@@ -267,6 +267,10 @@ describe('Scenario: Reveal a task from the guide after a preview', () => {
     ).rejects.toMatchObject({
       code: 'own_task_invalid',
     });
+    for (const over of [{ title: 'What is your nationality?' }, { options: ['Under 30', 'What is your age?'] }])
+      await expect(reveal(interviewId, LINA, { ...own('Sketch a cache.'), ...over })).rejects.toMatchObject({
+        code: 'own_task_invalid',
+      });
     await expect(
       reveal(interviewId, LINA, own('Sketch a cache.', '0190d4a2-0000-7000-8000-00000000dead')),
     ).rejects.toMatchObject({ code: 'task_not_found' });
