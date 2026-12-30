@@ -33,6 +33,8 @@ export default async function PortalLayout({ children }: { children: ReactNode }
       {...intl}
       messages={{
         errors: messages.errors,
+        // "Leave without saving?" on the upload page (AIV-P1-777).
+        forms: { leave: messages.forms.leave },
         portal,
         files,
         deleteData,

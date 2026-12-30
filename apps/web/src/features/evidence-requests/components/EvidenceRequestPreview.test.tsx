@@ -208,6 +208,10 @@ describe('Feature: Drafted evidence request shown as a preview', () => {
     const later = within(region).getByText('Open claims if all 2 answer').parentElement;
     expect(later?.textContent).toContain('Not yet available');
     expect(later?.querySelector('.tabular-nums')).toBeNull(); // a projection has no figure
+    // AIV-P1-777: what a reply can change is said before anything is sent.
+    expect(later?.textContent).toContain(
+      'Files and links a candidate sends for a claim stay claims, counting zero, until an independent source, such as a reference, confirms them. A note always counts zero.',
+    );
   });
 
   it('Scenario: Bulk preview: each person gets their own message for their role', () => {

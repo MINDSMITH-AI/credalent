@@ -6,6 +6,7 @@ import type { PracticalFacts } from '@credalent/intake';
 import { recordCandidateFactsAsSystem } from '@credalent/intake/composition';
 import { log } from '@credalent/observability';
 import type { Route } from 'next';
+import { refresh } from 'next/cache';
 import { redirect, unstable_rethrow } from 'next/navigation';
 import { fileIdSchema, uploadRequestSchema, type RequestUploadResult } from '@/features/files/domain/files.ts';
 import { authorizeGitHub, githubSettings } from '@/server/githubProof';
@@ -64,7 +65,11 @@ export async function saveAnswers(
       );
   };
   try {
-    return (await getPortal().saveAnswers(key, answers, send, withFacts, questions)) ?? 'gone';
+    const result = (await getPortal().saveAnswers(key, answers, send, withFacts, questions)) ?? 'gone';
+    // AIV-P1-777: or Back shows the page as it was before this save, and a send from there erases what was saved (each
+    // save replaces every answer). Not after a send, which would swap her thanks for the sent link's page.
+    if (result === 'saved' && !send) refresh();
+    return result;
   } catch (error) {
     unstable_rethrow(error);
     failed('portal answers not saved', error);

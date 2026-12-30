@@ -188,6 +188,10 @@
   --text-entry--letter-spacing: -1.45px;
 }
 
+/* A form that is only waiting for its scripts (`data-loading`, AIV-P1-777) keeps the usual look, not the disabled one.
+   `:where` adds no specificity, so every other disabled control is styled exactly as before. */
+@custom-variant disabled (&:disabled:not(:where([data-loading] *)));
+
 @layer base {
   body {
     background: var(--bg);
