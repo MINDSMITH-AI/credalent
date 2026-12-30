@@ -23,9 +23,11 @@ export function useNeedsYouArrivals(drawn: number | null) {
   usePolling(
     !gone,
     async () => {
+      const before = shown.current;
       const found = await fetchNeedsYou();
       if (found === 'stop') setGone(true);
-      else if (found !== null) {
+      // The header was drawn again while this was read: its number is the newer one.
+      else if (found !== null && before === shown.current) {
         take(found, true);
         if (found !== shown.current) router.refresh();
         shown.current = found;

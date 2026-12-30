@@ -43,6 +43,19 @@ it('counts a rise over the number the header drew, keeps the number in the heade
   expect(refresh).toHaveBeenCalledTimes(2);
 });
 
+it('ignores a read that was under way while the header was drawn again', async () => {
+  const late = Promise.withResolvers<Response>();
+  count.mockImplementation(() => late.promise as never);
+  const { result, rerender } = renderHook(({ drawn }) => useNeedsYouArrivals(drawn), { initialProps: { drawn: 3 } });
+  await minute();
+  // I cleared a row meanwhile.
+  rerender({ drawn: 2 });
+  late.resolve(Response.json({ waiting: 3 }));
+  await act(() => vi.advanceTimersByTimeAsync(0));
+  expect(result.current.arrived).toBe(0);
+  expect(refresh).not.toHaveBeenCalled();
+});
+
 it('stops asking once the session is gone', async () => {
   count.mockImplementation(() => new Response(null, { status: 401 }));
   renderHook(() => useNeedsYouArrivals(0));

@@ -320,6 +320,21 @@ describe('the arrival toast (AIV-P2-247)', () => {
     expect(quiet()).toBe(true);
   });
 
+  // SAFETY: mutation check: `&& request === reads.current` removed from readNumber -> this test failed
+  it('drops a read that a newer one has overtaken', async () => {
+    await tick();
+    const late = Promise.withResolvers<Response>();
+    number.mockImplementationOnce(() => late.promise);
+    await minute();
+    arrive('5');
+    await act(async () => void window.dispatchEvent(new Event('credalent:notifications')));
+    await tick();
+    late.resolve(Response.json({ waiting: 9, workspace }));
+    await tick();
+    expect(screen.getByRole('button', { name: 'Notifications, 4 things need you' })).toBeDefined();
+    expect(screen.queryByRole('link', { name: 'View' })).toBeNull();
+  });
+
   it('stays quiet when a read fails, and compares the next one with the last number', async () => {
     await tick();
     number.mockResolvedValueOnce(new Response(null, { status: 500 }));

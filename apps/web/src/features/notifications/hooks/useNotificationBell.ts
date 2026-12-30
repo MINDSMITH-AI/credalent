@@ -38,7 +38,7 @@ export function useNotificationBell(): BellView & Pick<ReturnType<typeof useArri
         // An answer that a newer read has overtaken is dropped: it would move where counting starts back.
         else if (found !== null && request === reads.current) {
           // Another workspace (this tab's switch or another's) has its own number, and the open panel lists what came.
-          take(found.waiting, live && !looking.current && counted.current === found.workspace);
+          take(found.waiting, live && !looking.current && (counted.current ?? found.workspace) === found.workspace);
           counted.current = found.workspace;
           setWaiting(found.waiting);
         }
