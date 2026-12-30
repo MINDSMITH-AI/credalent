@@ -25,6 +25,7 @@ import {
   createCatalogueReads,
   createCatalogueUsage,
   createJobs,
+  createLibrary,
 } from '@credalent/jobs/composition';
 import type { WorkspaceContext } from '@credalent/workspaces';
 import { createWorkspaces } from '@credalent/workspaces/composition';
@@ -48,6 +49,7 @@ let app: Db;
 let audit: AuditContract;
 let editor: CatalogueEditor;
 let jobs: ReturnType<typeof createJobs>;
+let library: ReturnType<typeof createLibrary>;
 let workspaces: ReturnType<typeof createWorkspaces>;
 let falcon: string;
 let other: string;
@@ -100,7 +102,9 @@ const offered = async (kind: keyof typeof TARGETS) => {
   return {
     jobType: offeredJobTypes(c).some((t) => t.key === 'falcon_engineer'),
     platformCompetency: c.competencies.filter(isOffered).some((x) => x.key === 'falcon_operations'),
-    skill: c.skills.filter(isOffered).some((x) => x.key === 'falcon_scripting'),
+    // The library's picker; Add a job filters the published skills the same way (new/page.tsx), and the server refuses
+    // one below. Platform competencies and families have no picker function of their own.
+    skill: (await as(falcon, (ctx) => library.getLibrary(ctx))).skills.some((x) => x.key === 'falcon_scripting'),
     family: c.families.filter(isOffered).some((x) => x.key === 'falcon_family'),
     pack: suggestions !== null,
     competency: [...(suggestions?.core ?? []), ...(suggestions?.more ?? [])].some((x) => x.name === 'Falcon handling'),
@@ -177,6 +181,7 @@ beforeAll(async () => {
   editor = createCatalogueEditor(app, audit, () => NOW);
   workspaces = createWorkspaces(app, audit);
   jobs = createJobs(workspaces, audit, () => NOW);
+  library = createLibrary(workspaces, audit, () => NOW);
 
   const definition = { levels: LEVELS, indicators: [], negativeIndicators: [] };
   await editor.live.saveDraftFamily(PIA, { ...(await save()), adding: true, key: 'falcon_family', label: 'Falconry' });
@@ -275,14 +280,38 @@ describe('Feature: Restore archived master data', () => {
 
   it('Scenario: The usage counts, per workspace under row-level security, with no name or title', async () => {
     const reads = createCatalogueUsage(app);
-    const total = mergeUse(await Promise.all([falcon, other].map((w) => reads.workspaceUse(w))), await published());
+    const names = ['Falcon operations'];
+    const total = mergeUse(
+      await Promise.all([falcon, other].map((w) => reads.workspaceUse(w, names))),
+      await published(),
+    );
     const both = { workspaces: 2, jobs: 2 };
     expect(total.skills['falcon_scripting']).toEqual(both);
     expect(total.platformCompetencies['falcon_operations']).toEqual(both);
     expect(total.families['falcon_family']).toEqual(both);
     expect(JSON.stringify(total)).not.toMatch(/Blue Falcon|Falcon engineer|Synthetic/);
     // One workspace's read counts its own jobs only.
-    expect((await reads.workspaceUse(falcon)).skills['falcon_scripting']).toBe(1);
+    expect((await reads.workspaceUse(falcon, names)).skills['falcon_scripting']).toBe(1);
+    // Only the catalogue names asked for come out, never another name a recruiter typed.
+    expect((await reads.workspaceUse(falcon, names)).platformCompetencies).toEqual({ 'falcon operations': 1 });
+    expect((await reads.workspaceUse(falcon, [])).platformCompetencies).toEqual({});
+  });
+
+  // SAFETY: mutation check: removed `current` from the skill count -> this test failed (the old version still counted)
+  it('Scenario: A job counts what its current rubric holds, not what an older version held', async () => {
+    const reads = createCatalogueUsage(app);
+    const uses = async () => await reads.workspaceUse(other, ['Falcon operations']);
+    const [job] = await admin.execute<{ id: string }>(sql`select id from jobs.job where workspace_id = ${other}`);
+    const jobId = job?.id ?? '';
+    const draft = await as(other, (ctx) => jobs.saveRubric(ctx, jobId, { successStatement: 'Ships.', ...plain }));
+    // The approved version is still in force while the next one is a draft.
+    expect((await uses()).skills).toEqual({ falcon_scripting: 1 });
+    await as(other, (ctx) => jobs.approveRubric(ctx, draft.id, 'Synthetic: approved.', { revision: draft.revision }));
+    const after = await uses();
+    expect(after.skills).toEqual({});
+    expect(after.packs).toEqual({});
+    expect(after.competencies).toEqual({});
+    expect(after.platformCompetencies).toEqual({ 'falcon operations': 1 });
   });
 
   // SAFETY: mutation check: `isOffered` also true for 'archived' -> this test and the next failed; for 'draft' -> the next failed
@@ -338,6 +367,8 @@ describe('Feature: Restore archived master data', () => {
     await restore('competency');
     // A restored draft is offered to no new job, and publishing one checks again what it rests on.
     expect(await outcome(newJob(falcon, plain))).toBe('job_type');
+    await refused('jobType', 'published', 'restore_family');
+    await move(TARGETS.family, 'published');
     await refused('jobType', 'published', 'default_competency');
     expect(await snapshot()).toEqual(before);
 
@@ -404,5 +435,143 @@ describe('Feature: Restore archived master data', () => {
     for (const n of [1, 2, 3, 4]) await add(`Falcon core ${n}`);
     expect(await outcome(move(await coreTarget('Falcon core archived'), 'draft'))).toBe('core_limit');
     expect(await outcome(move(await coreTarget('Falcon core draft'), 'published'))).toBe('core_limit');
+  });
+});
+
+const restoreDraft = async (targets: readonly Target[]) => {
+  for (const target of targets) await move(target, 'draft');
+};
+const set = <E extends { key: string; state: EntryState }>(list: readonly E[], to: Record<string, EntryState> = {}) =>
+  list.map((e) => ({ ...e, state: to[e.key] ?? e.state }));
+/** The whole catalogue as an export, with the states `states` names changed, imported as one version. */
+const importStates = async (states: {
+  families?: Record<string, EntryState>;
+  competencies?: Record<string, EntryState>;
+  jobTypes?: Record<string, EntryState>;
+  kit?: Record<string, EntryState>;
+}) => {
+  const catalogue = await createCatalogueReads(app).getPublishedCatalogue();
+  const file = catalogueFile(catalogue, 'all') as unknown as Record<string, { key: string; state: EntryState }[]> & {
+    packs: { key: string; competencies: { name: string; state: EntryState }[] }[];
+    version: number;
+  };
+  return editor.live.importCatalogue(PIA, {
+    version: file.version,
+    revision: 0,
+    reason: REASON,
+    file: {
+      ...file,
+      families: set(file['families'] ?? [], states.families),
+      competencies: set(file['competencies'] ?? [], states.competencies),
+      jobTypes: set(file['jobTypes'] ?? [], states.jobTypes),
+      packs: file.packs.map((p) => ({
+        ...p,
+        competencies: p.competencies.map((c) => ({ ...c, state: states.kit?.[c.name] ?? c.state })),
+      })),
+    } as never,
+  });
+};
+
+const scoutStates = async () => {
+  const c = await published();
+  return [
+    c.families.find((f) => f.key === 'scout_family')?.state,
+    c.competencies.find((x) => x.key === 'scout_skill')?.state,
+    c.jobTypes.find((t) => t.key === 'scout_engineer')?.state,
+  ];
+};
+const form = async () => ({
+  ...(await save()),
+  adding: false,
+  key: 'scout_engineer',
+  label: 'Scout engineer',
+  evidence: 'Field notes',
+  competencies: [{ competency: 'scout_skill', weightPercent: 100, levelNeeded: 3, type: 'mandatory' as const }],
+  position: 0,
+});
+
+const skillForm = async (key: string, adding: boolean, duplicateReason?: string) => ({
+  ...(await save()),
+  adding,
+  key,
+  name: 'Tracking prey',
+  category: 'technical' as const,
+  description: 'Follows the trail.',
+  levels: LEVELS,
+  aliases: [],
+  links: [],
+  ...(duplicateReason && { duplicateReason }),
+});
+describe('Feature: Publishing restored entries', () => {
+  const family = { entry: 'family', family: 'scout_family' } as const;
+  const competency = { entry: 'platformCompetency', competency: 'scout_skill' } as const;
+  const jobType = { entry: 'jobType', jobTypeKey: 'scout_engineer' } as const;
+  beforeAll(async () => {
+    await editor.live.saveDraftFamily(PIA, { ...(await save()), adding: true, key: 'scout_family', label: 'Scouting' });
+    await editor.live.saveDraftPlatformCompetency(PIA, {
+      ...(await save()),
+      adding: true,
+      key: 'scout_skill',
+      name: 'Scouting ahead',
+      meaning: 'Looks first.',
+      evidence: 'Field notes',
+      levels: LEVELS,
+      indicators: [],
+      negativeIndicators: [],
+      skills: [],
+    });
+    await editor.live.saveDraftJobType(PIA, { ...(await form()), adding: true, family: 'scout_family' });
+    for (const target of [jobType, competency, family]) await move(target, 'archived');
+  });
+
+  // SAFETY: mutation check: removed the `assertStands` call from saveDraftJobType -> this test failed (it went live)
+  it('Scenario: Saving a restored job type refuses an archived or draft family, as the state change does', async () => {
+    await restoreDraft([family, competency, jobType]);
+    await move(competency, 'published');
+    await move(family, 'archived');
+    // The form leaves a family that is not offered out of what it sends.
+    expect(await outcome(editor.live.saveDraftJobType(PIA, await form()))).toBe('restore_family');
+    await move(family, 'draft');
+    expect(await outcome(editor.live.saveDraftJobType(PIA, await form()))).toBe('restore_family');
+    expect(await outcome(move(jobType, 'published'))).toBe('restore_family');
+    expect((await scoutStates())[2]).toBe('draft');
+    for (const target of [jobType, competency, family]) await move(target, 'archived');
+  });
+
+  // SAFETY: mutation check: restored the import's old order of state moves -> this test and the next failed
+  it('Scenario: An import publishes a restored family and competency before the job type that needs them', async () => {
+    await restoreDraft([family, competency, jobType]);
+    await importStates({
+      families: { scout_family: 'published' },
+      competencies: { scout_skill: 'published' },
+      jobTypes: { scout_engineer: 'published' },
+    });
+    expect(await scoutStates()).toEqual(['published', 'published', 'published']);
+  });
+
+  it('Scenario: An import archives a kit competency before it publishes another, so the end state is checked', async () => {
+    await importStates({ kit: { 'Falcon core 1': 'archived', 'Falcon core draft': 'published' } });
+    const kit = (await published()).packs.find((p) => p.key === 'hawk_kit');
+    expect(kit?.competencies.find((c) => c.name === 'Falcon core draft')?.state).toBe('published');
+    expect(kit?.competencies.find((c) => c.name === 'Falcon core 1')?.state).toBe('archived');
+  });
+
+  // SAFETY: mutation check: removed the skill branch of assertStands -> this test failed (two live skills read the same)
+  // SAFETY: mutation check: removed the publish check from saveDraftSkill -> this test failed
+  it('Scenario: A restored skill is not published while a live one reads the same', async () => {
+    await editor.live.saveDraftSkill(PIA, await skillForm('tracking_first', true));
+    const first = { entry: 'skill', skill: 'tracking_first' } as const;
+    await move(first, 'archived');
+    // Retyped under a new key, with the reason the duplicate warning asks for; then the original comes back.
+    await editor.live.saveDraftSkill(PIA, await skillForm('tracking_second', true, 'Archived by mistake'));
+    await move(first, 'draft');
+    const refusal = await move(first, 'published').catch((error: unknown) => error);
+    expect(refusal).toMatchObject({ code: 'live_duplicate', blockedBy: 'Tracking prey' });
+    const bySave = await editor.live
+      .saveDraftSkill(PIA, await skillForm('tracking_first', false))
+      .catch((e: unknown) => e);
+    expect(bySave).toMatchObject({ code: 'duplicate', duplicateOf: 'Tracking prey' });
+    await editor.live.saveDraftSkill(PIA, await skillForm('tracking_first', false, 'A separate skill after all'));
+    expect((await published()).skills.find((k) => k.key === 'tracking_first')?.state).toBe('published');
   });
 });

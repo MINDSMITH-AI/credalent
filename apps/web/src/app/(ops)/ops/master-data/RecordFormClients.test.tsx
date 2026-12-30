@@ -409,6 +409,8 @@ describe('Scenario: Retire is a state change', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Archive' }));
     const dialog = screen.getByRole('dialog', { name: 'Change state of Sales' });
     expect(within(dialog).getByText('Used by 12 jobs. Changing its state changes none of them.')).toBeTruthy();
+    // A job type is counted by its key.
+    expect(within(dialog).queryByText(/Counted by the current name/)).toBeNull();
     await userEvent.type(within(dialog).getByRole('textbox', { name: 'Reason' }), 'Replaced by sales development');
     await userEvent.click(within(dialog).getByRole('button', { name: 'Change state' }));
     await waitFor(() => expect(setState).toHaveBeenCalledOnce());
@@ -440,6 +442,10 @@ describe('Feature: Restore archived master data', () => {
       within(dialog).getByText('It comes back as a draft. It is not offered for new jobs until it is published.'),
     ).toBeTruthy();
     expect(within(dialog).getByText('0 jobs use it now. Restoring changes none of them.')).toBeTruthy();
+    // A competency is counted by name, and the dialog says so.
+    expect(
+      within(dialog).getByText('Counted by the current name, so jobs made before a rename are not included.'),
+    ).toBeTruthy();
     expect(within(dialog).queryByRole('radio')).toBeNull();
     expect(within(dialog).queryByText('A second person must agree.')).toBeNull();
     const found = await axe.run(view.baseElement, {

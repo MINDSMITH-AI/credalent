@@ -491,6 +491,19 @@ export function catalogueEditor({ inTransaction, inSnapshot, now }: CatalogueEdi
           input.duplicateReason,
           'label',
         );
+        const state = savedState(input.adding, before, input.draft);
+        // Publishing a draft by saving it rests on what the state change checks, the family kept or sent included.
+        if (state === 'published')
+          assertStands(
+            {
+              ...draft,
+              jobTypes: draft.jobTypes.map((t) =>
+                t.key === input.key ? { ...t, family: input.family ?? t.family, defaults: input.competencies } : t,
+              ),
+            },
+            { entry: 'jobType', jobTypeKey: input.key },
+            state,
+          );
         await store.touch(version, operatorId, now());
         // Code anchors follow a starter by name: one no default keeps would fail the publish check (validCodeAnchors).
         const codeAnchors = Object.fromEntries(
@@ -504,7 +517,6 @@ export function catalogueEditor({ inTransaction, inSnapshot, now }: CatalogueEdi
           placeJobType(draft.jobTypes, input.key, input.position),
         );
         if (input.family !== undefined) await store.setRoleFamily(version, input.key, input.family);
-        const state = savedState(input.adding, before, input.draft);
         if (state) await store.setState(version, { entry: 'jobType', jobTypeKey: input.key }, state);
         await store.recordPlatform(
           audit(
@@ -638,9 +650,23 @@ export function catalogueEditor({ inTransaction, inSnapshot, now }: CatalogueEdi
           'name',
           normaliseAlias,
         );
+        const state = savedState(input.adding, before, asDraft);
+        // A draft published by this save may not read like a live skill unless a reason says why: both would answer
+        // `ambiguous` (resolveSkill).
+        if (state === 'published')
+          assertNotDuplicate(
+            draft.skills
+              .filter(isOffered)
+              .map((k) => ({ id: k.key, name: k.name, aliases: k.aliases.map((a) => a.alias) })),
+            input.name,
+            input.key,
+            true,
+            duplicateReason,
+            'name',
+            normaliseAlias,
+          );
         await store.touch(version, operatorId, now());
         await store.putSkill(version, input);
-        const state = savedState(input.adding, before, asDraft);
         if (state) await store.setState(version, { entry: 'skill', skill: input.key }, state);
         await store.recordPlatform(
           audit(
@@ -819,7 +845,8 @@ export function catalogueEditor({ inTransaction, inSnapshot, now }: CatalogueEdi
         // A retired region or hint stays retired: restore is not for them (owner, 30 Dec 2026).
         if (isArchived(target) && (entry.entry === 'region' || entry.entry === 'regionalHint'))
           throw new CatalogueError('bad_state');
-        // SAFETY: mutation check: removed this call -> "Restore is refused with a plain reason" failed (catalogue-restore.test.ts)
+        // SAFETY: mutation check: removed this call -> "Restore as a draft only, refused while what it rests on is gone" failed
+        // (catalogue-restore.test.ts)
         if ((target.state === 'archived' || target.state === 'draft') && to !== 'archived')
           assertStands(draft, entry, to);
         // As retire: nothing moves under an archived kit, and a hint under an archived region stays as it is.

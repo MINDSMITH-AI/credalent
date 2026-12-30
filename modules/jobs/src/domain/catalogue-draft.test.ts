@@ -577,6 +577,7 @@ describe('Feature: Restore archived master data', () => {
   it('refuses a job type whose family or default competency is archived, and a publish while one is a draft', () => {
     expect(stands(draft('archived', 'published'), 'draft')).toEqual({ code: 'restore_family' });
     expect(stands(draft('draft', 'archived'), 'draft')).toEqual({ code: 'default_competency' });
+    expect(stands(draft('draft', 'published'), 'published')).toEqual({ code: 'restore_family' });
     expect(stands(draft('published', 'draft'), 'draft')).toBe('saved');
     expect(stands(draft('published', 'draft'), 'published')).toEqual({ code: 'default_competency' });
     expect(stands(draft('published', 'published'), 'published')).toBe('saved');

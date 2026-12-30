@@ -45,6 +45,10 @@ export function CatalogueStateDialog({ view }: { view: EditorViewModel }) {
               ? t(restoring ? 'state.restoreUsedBy' : 'state.usedBy', { jobs: form.use.jobs })
               : t('state.usedByUnknown')}
           </p>
+          {/* Rubrics keep a competency's name, not its key, so a rename leaves older jobs out of the count. */}
+          {form.use && (form.target.entry === 'platformCompetency' || form.target.entry === 'competency') && (
+            <p className="text-meta text-text-2">{t('state.countByName')}</p>
+          )}
           {!restoring && (
             <RadioGroup
               legend={t('state.to')}

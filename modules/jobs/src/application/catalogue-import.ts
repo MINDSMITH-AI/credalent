@@ -69,6 +69,8 @@ const repeated = <T>(entries: readonly T[], id: (entry: T) => string) =>
 const hintId = (h: { region: string; name: string }) => `${h.region}: ${nameKey(h.name)}`;
 const competencyId = (c: { name: string }) => nameKey(c.name);
 const live = <T extends { state: EntryState }>(entries: readonly T[]) => entries.filter((e) => e.state !== 'archived');
+const onlyArchived = <T extends { state: EntryState }>(entries: readonly T[]) =>
+  entries.filter((e) => e.state === 'archived');
 /**
  * A kit's entries of the file, one per name: the live one, or with none live the first archived one, which asks to
  * archive the stored entry. An archived entry beside a live one of its name is the kit's history and is left alone.
@@ -270,7 +272,8 @@ export async function applyCatalogueFile(
     );
   }
 
-  // States, what depends on others first: a competency is archived after the job types that use it.
+  // States. What others rest on is published before them (families, competencies, then job types) and archived after
+  // them, and within skills and a kit the archives go first, so the end state the file asks for is what is checked.
   ({ draft, now } = await current());
   type Address = EntryStateInput extends infer I
     ? I extends unknown
@@ -284,13 +287,29 @@ export async function applyCatalogueFile(
     to: EntryState,
     address: Address,
   ) => {
-    // Archived is final: a file from before the archive leaves the entry archived, as it leaves its content.
+    // Only an operator restores: a file from before the archive leaves the entry archived, as it leaves its content.
     if (from === undefined || from === to || from === 'archived') return;
     await save(group, entry, (at) =>
       editor.setEntryState(operatorId, { ...at, ...address, to, reason } as EntryStateInput),
     );
   };
-  for (const e of file.skills ?? [])
+  const moveFamilies = async (list: NonNullable<typeof file.families>) => {
+    for (const e of list)
+      await move('families', e.key, now.families?.find((f) => f.key === e.key)?.state, e.state, {
+        entry: 'family',
+        family: e.key,
+      });
+  };
+  const moveCompetencies = async (list: NonNullable<typeof file.competencies>) => {
+    for (const e of list)
+      await move('competencies', e.key, now.competencies?.find((c) => c.key === e.key)?.state, e.state, {
+        entry: 'platformCompetency',
+        competency: e.key,
+      });
+  };
+  await moveFamilies(live(file.families ?? []));
+  await moveCompetencies(live(file.competencies ?? []));
+  for (const e of [...onlyArchived(file.skills ?? []), ...live(file.skills ?? [])])
     await move('skills', e.key, now.skills?.find((k) => k.key === e.key)?.state, e.state, {
       entry: 'skill',
       skill: e.key,
@@ -308,7 +327,8 @@ export async function applyCatalogueFile(
           position: was.position,
         });
     }
-    for (const e of named(pack.competencies, competencyId)) {
+    const competencies = named(pack.competencies, competencyId);
+    for (const e of [...onlyArchived(competencies), ...live(competencies)]) {
       const was = stored.competencies.find((c) => c.state !== 'archived' && competencyId(c) === competencyId(e));
       if (was)
         await move('packs', `${pack.key}: ${e.name}`, was.state, e.state, {
@@ -329,16 +349,8 @@ export async function applyCatalogueFile(
       entry: 'jobType',
       jobTypeKey: e.key,
     });
-  for (const e of file.competencies ?? [])
-    await move('competencies', e.key, now.competencies?.find((c) => c.key === e.key)?.state, e.state, {
-      entry: 'platformCompetency',
-      competency: e.key,
-    });
-  for (const e of file.families ?? [])
-    await move('families', e.key, now.families?.find((f) => f.key === e.key)?.state, e.state, {
-      entry: 'family',
-      family: e.key,
-    });
+  await moveCompetencies(onlyArchived(file.competencies ?? []));
+  await moveFamilies(onlyArchived(file.families ?? []));
 
   const view = await editor.getEditor();
   const changes = view.draft ? catalogueDiff(view.published, view.draft) : [];

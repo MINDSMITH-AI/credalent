@@ -232,7 +232,10 @@ export function createApplyReads(db: Db, now: () => Date = () => new Date()): Ap
 
 /** What a workspace's jobs use of the catalogue, for the operator console (ADR-012 point 6): counts in its own scoped transaction. */
 export function createCatalogueUsage(db: Db): CatalogueUsageReads {
-  return { workspaceUse: (workspaceId) => withWorkspace(db, workspaceId, (tx) => catalogueUse(tx, workspaceId)) };
+  return {
+    workspaceUse: (workspaceId, platformCompetencies) =>
+      withWorkspace(db, workspaceId, (tx) => catalogueUse(tx, workspaceId, platformCompetencies)),
+  };
 }
 
 /** The operator console's job count (ADR-012 point 6), each call in the workspace's own scoped transaction. */

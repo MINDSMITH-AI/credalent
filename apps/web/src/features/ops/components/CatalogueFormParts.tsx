@@ -28,7 +28,12 @@ import { LEVELS, type RecordFormView } from '../domain/catalogueForm.ts';
 export function RefusalText({ error, jobTypes }: { error: Refusal; jobTypes?: number | undefined }) {
   const t = useTranslations('ops.catalogue.editor.errors');
   if (error.error === 'stale') return error.by ? t('stale', { name: error.by }) : t('staleUnknown');
-  if (error.error === 'restore_family' || error.error === 'restore_kit' || error.error === 'default_competency')
+  if (
+    error.error === 'restore_family' ||
+    error.error === 'restore_kit' ||
+    error.error === 'default_competency' ||
+    error.error === 'live_duplicate'
+  )
     return t(error.error, { name: error.blockedBy ?? '' });
   if (error.error === 'competency_in_use' && jobTypes !== undefined)
     return t('competencyInUseCount', { count: jobTypes });
@@ -303,6 +308,9 @@ export function DuplicateNotice({
  * Cancel and the one primary, Save. Save is the main save: it puts the record live (owner, 27 Dec 2026: "publish is the
  * main save"), through a second person when that is on, which the bar says in one line. `entry` is the entry's state,
  * null while adding.
+ * Deviations (AIV-P2-244): Restore sits in the footer's `destructive` slot; it is not destructive, it sits apart from
+ * Cancel and Save as Archive does. The restore dialog says "Restoring changes none of them" where the ticket's picture
+ * says "they do not change".
  */
 export function RecordForm({
   form,

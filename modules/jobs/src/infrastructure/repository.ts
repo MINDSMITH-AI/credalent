@@ -536,7 +536,11 @@ export async function countJobs(tx: Tx, workspaceId: string): Promise<number> {
  * to all for this transaction only. Counts only; `mergeUse` keeps the catalogue's own, so no title or wording of the
  * workspace leaves.
  */
-export async function catalogueUse(tx: Tx, workspaceId: string): Promise<WorkspaceUse> {
+export async function catalogueUse(
+  tx: Tx,
+  workspaceId: string,
+  platformCompetencies: readonly string[],
+): Promise<WorkspaceUse> {
   await tx.execute(sql`select set_config('app.job_scope', 'all', true)`);
   const types = await tx
     .select({ key: job.jobType, n: count() })
@@ -545,6 +549,10 @@ export async function catalogueUse(tx: Tx, workspaceId: string): Promise<Workspa
     .groupBy(job.jobType);
   const name = sql<string>`btrim(regexp_replace(lower(${competency.name}), '[[:space:]]+', ' ', 'g'))`;
   const jobs = sql<number>`count(distinct ${rubricVersion.jobId})::int`;
+  // Each job's current rubric only: the approved one, or with none yet the newest. What an older one held is not used.
+  const current = sql`${rubricVersion.version} = (select coalesce(max(v.version) filter (where v.status = 'approved'),
+    max(v.version)) from ${rubricVersion} v where v.workspace_id = ${rubricVersion.workspaceId}
+    and v.job_id = ${rubricVersion.jobId})`;
   const fromPacks = tx
     .select({ pack: competency.packKey, name, n: jobs })
     .from(competency)
@@ -552,7 +560,7 @@ export async function catalogueUse(tx: Tx, workspaceId: string): Promise<Workspa
       rubricVersion,
       and(eq(rubricVersion.workspaceId, competency.workspaceId), eq(rubricVersion.id, competency.rubricVersionId)),
     )
-    .where(and(eq(competency.workspaceId, workspaceId), isNotNull(competency.packKey)));
+    .where(and(eq(competency.workspaceId, workspaceId), isNotNull(competency.packKey), current));
   const byCompetency = await fromPacks.groupBy(competency.packKey, name);
   const byPack = await tx
     .select({ pack: competency.packKey, n: jobs })
@@ -561,7 +569,7 @@ export async function catalogueUse(tx: Tx, workspaceId: string): Promise<Workspa
       rubricVersion,
       and(eq(rubricVersion.workspaceId, competency.workspaceId), eq(rubricVersion.id, competency.rubricVersionId)),
     )
-    .where(and(eq(competency.workspaceId, workspaceId), isNotNull(competency.packKey)))
+    .where(and(eq(competency.workspaceId, workspaceId), isNotNull(competency.packKey), current))
     .groupBy(competency.packKey);
   const byOther = await tx
     .select({ name, n: jobs })
@@ -570,7 +578,14 @@ export async function catalogueUse(tx: Tx, workspaceId: string): Promise<Workspa
       rubricVersion,
       and(eq(rubricVersion.workspaceId, competency.workspaceId), eq(rubricVersion.id, competency.rubricVersionId)),
     )
-    .where(and(eq(competency.workspaceId, workspaceId), isNull(competency.packKey)))
+    .where(
+      and(
+        eq(competency.workspaceId, workspaceId),
+        isNull(competency.packKey),
+        inArray(name, platformCompetencies.map(nameKey)),
+        current,
+      ),
+    )
     .groupBy(name);
   const bySkill = await tx
     .select({ key: rubricSkill.skillKey, n: jobs })
@@ -579,7 +594,7 @@ export async function catalogueUse(tx: Tx, workspaceId: string): Promise<Workspa
       rubricVersion,
       and(eq(rubricVersion.workspaceId, rubricSkill.workspaceId), eq(rubricVersion.id, rubricSkill.rubricVersionId)),
     )
-    .where(and(eq(rubricSkill.workspaceId, workspaceId), eq(rubricSkill.source, 'platform')))
+    .where(and(eq(rubricSkill.workspaceId, workspaceId), eq(rubricSkill.source, 'platform'), current))
     .groupBy(rubricSkill.skillKey);
   return {
     skills: Object.fromEntries(bySkill.map((r) => [r.key, r.n])),
