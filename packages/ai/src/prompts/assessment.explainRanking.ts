@@ -18,6 +18,11 @@ import { citation, sourceLabel, type Source } from '../citations.ts';
 // the score caption (backed by evidence, up to a figure if claims hold) comes from code. Gate the claims line in
 // field match when the statement cap is revisited.
 export const EXPLAIN_RANKING_VERSION = 'assessment.explainRanking@8';
+/**
+ * The cache key of a refused answer (AIV-P1-779). Bump the rules number when a refine here or the assessment module's
+ * `statementAllowed` changes, so refused snapshots are asked again. Not the prompt version: that needs a paid re-recording.
+ */
+export const EXPLAIN_REFUSED = `${EXPLAIN_RANKING_VERSION}/rules@1`;
 
 /** The only placeholders a statement may hold; the assessment module's domain/explain.ts fills each from the snapshot. */
 const EXPLAIN_PLACEHOLDERS = [

@@ -184,7 +184,7 @@ While "New workspaces need approval" is on (the default for dev and the pilot), 
 
 ## Moderating job listings
 
-`/ops/moderation` (AIV-P5-026) lists published job listings that a rule flags (a photo request, an upper age limit, or a request that applicants pay) and that no person has decided yet, oldest first, across every workspace. The rules only fill the queue: nothing is taken down until you decide. Candidate portfolios were dropped on 28 Dec 2026, so there are no portfolio addresses or reports to moderate.
+`/ops/moderation` (AIV-P5-026) lists published job listings that a rule flags (a photo request, an upper age limit, a gender, marital status or nationality asked for, or a request that applicants pay) and that no person has decided yet, oldest first, across every workspace. The rules only fill the queue: nothing is taken down until you decide. Candidate portfolios were dropped on 28 Dec 2026, so there are no portfolio addresses or reports to moderate.
 
 - **No problem** keeps the listing published and takes it out of the queue. A listing held from search engines because it asks applicants to pay is then offered to them (JobPosting data, sitemap).
 - **Ask for a fix** needs a message to the owner and a reason; the listing stays published.

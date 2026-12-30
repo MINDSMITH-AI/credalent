@@ -118,6 +118,18 @@ describe('pack-shared template', () => {
     expect(packSharedData.safeParse({ ...data, candidates: ['Sara Al Qahtani'] }).success).toBe(false);
   });
 
+  // AIV-P1-778 (F48).
+  it('of a decided pack asks the reader to decide and choose nothing, and carries no candidate', async () => {
+    const { subject, html, text } = await renderEmail('pack-shared', { ...data, decided: true }, ctx);
+    expect(subject).toBe('Shortlist with decisions: Senior AI Engineer');
+    expect(text).toContain('Decisions recorded · Shortlist');
+    expect(text).toContain('A decision is recorded for each person. Open it to read them.');
+    for (const body of [subject, html, text]) {
+      expect(body).not.toMatch(/your decision|Decision needed|You decide|choose who/i);
+      expect(body).not.toContain('Sara Al Qahtani');
+    }
+  });
+
   it('refuses a link that is not http(s) and a pack with no candidate', () => {
     expect(packSharedData.safeParse({ ...data, link: 'javascript:alert(1)' }).success).toBe(false);
     expect(packSharedData.safeParse({ ...data, count: 0 }).success).toBe(false);

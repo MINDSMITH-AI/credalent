@@ -5,6 +5,7 @@ import { jobTypeChoices, jobTypeLabel, offeredJobTypes, rebalanceWeights, type J
 import { log } from '@credalent/observability';
 import { recruits, ForbiddenError, type WorkspaceContext } from '@credalent/workspaces';
 import { after } from 'next/server';
+import { assessedRankings } from '@/server/assessed';
 import { getAssessment } from '@/server/assessment';
 import { getCatalogue, getCompetencyDrafting, getJobs } from '@/server/jobs';
 import { McpRefusal, mcpOrigin as origin, mcpTool, mcpWriteTool, noAudit } from '@/server/mcp';
@@ -34,9 +35,13 @@ export const listJobs = mcpTool(
   async (ctx, { stage }) => {
     const jobs = (await getJobs().listJobsForDesk(ctx)).filter((job) => !stage || job.stage === stage);
     // jobs cannot import assessment, so the count is composed here, in the same transaction (AIV-P1-099).
-    const assessed = await getAssessment().countAssessed(
+    // The rows, not a count: an empty result on an unreadable CV is not assessed (AIV-P1-776).
+    const assessed = await assessedRankings(
       ctx,
-      jobs.map((job) => job.id),
+      await getAssessment().listApplicantRankings(
+        ctx,
+        jobs.map((job) => job.id),
+      ),
     );
     // Only admins and recruiters may list clients (`client.manage`), as on the Jobs list: the others see no client
     // names. Archived clients too, so their jobs keep the name.
@@ -45,7 +50,7 @@ export const listJobs = mcpTool(
     const listed = jobs.map((job) => ({
       ...job,
       client: clientName.get(job.clientId ?? '') ?? null,
-      assessed: assessed[job.id] ?? 0,
+      assessed: assessed.get(job.id)?.length ?? 0,
     }));
     return listJobsResult(await getTranslations(defaultLocale, defaultTimeZone), origin(), listed);
   },

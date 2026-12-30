@@ -29,6 +29,8 @@ export type AccordionProps = {
   leading?: ReactNode;
   meta?: ReactNode;
   action?: ReactNode;
+  /** With `toggleLabel`: a click anywhere on the row opens it, not only the chevron (which stays the keyboard's way). */
+  rowToggles?: boolean;
 };
 
 /**
@@ -47,6 +49,7 @@ export function Accordion({
   leading,
   meta,
   action,
+  rowToggles,
 }: AccordionProps) {
   const [own, setOwn] = useState(defaultOpen);
   const panel = useId();
@@ -76,7 +79,22 @@ export function Accordion({
   if (toggleLabel) {
     return (
       <div className={cx('border-t border-border', className)}>
-        <div className="flex items-center gap-4 py-3 ps-6 pe-4 text-label max-sm:flex-wrap">
+        {/* oxlint-disable-next-line jsx-a11y/click-events-have-key-events, jsx-a11y/no-static-element-interactions -- the chevron button is the keyboard and screen-reader control; this only widens its pointer target */}
+        <div
+          className={cx(
+            'flex items-center gap-4 py-3 ps-6 pe-4 text-label max-sm:flex-wrap',
+            rowToggles && 'cursor-pointer',
+          )}
+          onClick={
+            rowToggles
+              ? (event) => {
+                  // Dragging to select the row's words ends in a click too.
+                  if (window.getSelection()?.toString()) return;
+                  if (!(event.target as Element).closest('a, button, input, label')) toggle();
+                }
+              : undefined
+          }
+        >
           {leading}
           <div className="min-w-0 flex-1 max-sm:basis-40">
             <div className="font-bold text-text">{title}</div>

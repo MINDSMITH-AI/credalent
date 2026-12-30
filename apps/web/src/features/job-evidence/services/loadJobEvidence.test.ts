@@ -196,6 +196,14 @@ describe('loadJobEvidence', () => {
     expect(await loadJobEvidence(JOB)).toMatchObject({ read: { count: 3, total: 4, unread: 1, all: 'no' } });
   });
 
+  it('AIV-P1-776: a scored person whose newest CV is corrupt still counts as read', async () => {
+    ready();
+    fake.cvs.mockResolvedValue([
+      { candidateId: 'sara', cv: cv('unreadable'), mappingFailed: null, nothingFound: false },
+    ]);
+    expect(await loadJobEvidence(JOB)).toMatchObject({ read: { count: 1, total: 1, unread: 0, all: 'yes' } });
+  });
+
   // AIV-P1-705: an applicant whose CV is not read yet is on the page, apart from the matrix and with no figure.
   describe('CVs not read yet', () => {
     it('lists them for a recruiter with "Try again", titled without a word of the file name about the person', async () => {

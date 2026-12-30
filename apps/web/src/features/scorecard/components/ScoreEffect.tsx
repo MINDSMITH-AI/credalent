@@ -1,7 +1,7 @@
 'use client';
 
 import { useTranslations } from '@credalent/i18n/react';
-import { Card, Ring, ValueBasis } from '@credalent/ui';
+import { Button, Card, Ring, ValueBasis } from '@credalent/ui';
 import type { EffectLine, EffectState } from '../domain/scorecard.ts';
 
 // AIV-P2-005: "Effect on the assessment" (now "Score if you submit now", AIV-P1-514), the Interview artboard's card at the top of the right column
@@ -23,8 +23,9 @@ import type { EffectLine, EffectState } from '../domain/scorecard.ts';
 // "now" and "after" as two shared Rings (backed arcs only: no claim range is previewed) once the preview is ready; the
 // artboard's "+8 backed. The performance testing claim becomes evidence." is the lines under them, from the preview.
 // - the score line is a polite live region, asked for 400 ms after the last rating, so a run of clicks is announced
-//   once; "Previewing…" (until the answer for the current ratings arrives) and "Preview unavailable…" are the ticket's
-//   and X4's states, which the artboard does not draw;
+//   once; "Previewing…" (until the answer for the current ratings arrives), "Preview unavailable…" and, for an interview not
+//   marked as started, that sentence with "Start interview" (AIV-P1-774) are the tickets' and X4's states, which the
+//   artboard does not draw;
 // - the card is not a named region: the meeting summary's preview card has the same title, and two landmarks of one
 //   name fail axe's landmark-unique rule;
 // - it shows only to someone who may fill in the scorecard; a read-only viewer submits nothing.
@@ -75,7 +76,9 @@ export function EffectLines({ state, live = true }: { state: EffectState; live?:
               : t('scorecard.effect.score', state.backedScore)
             : state.status === 'unavailable'
               ? t('scorecard.effect.unavailable')
-              : ''}
+              : state.status === 'notHeld'
+                ? t('scorecard.effect.notStarted')
+                : ''}
         </p>
         {state.status === 'ready' && (
           <>
@@ -89,7 +92,18 @@ export function EffectLines({ state, live = true }: { state: EffectState; live?:
 }
 
 /** `live`: the live page's "Score as you rate", the score before the interview and now (R-Live.dc.html). */
-export function ScoreEffect({ state, first, live = false }: { state: EffectState; first: string; live?: boolean }) {
+export function ScoreEffect({
+  state,
+  first,
+  live = false,
+  start,
+}: {
+  state: EffectState;
+  first: string;
+  live?: boolean;
+  /** "Start interview", offered when the preview waits for it (AIV-P1-774); absent on the live page, mid-call. */
+  start?: { pending: boolean; onStart: () => void };
+}) {
   const t = useTranslations();
   const ring = (value: number, unit: string) => (
     <Ring
@@ -117,6 +131,14 @@ export function ScoreEffect({ state, first, live = false }: { state: EffectState
         )}
         {state.status === 'pending' && <p className="text-body text-text-2">{t('scorecard.effect.pending')}</p>}
         <EffectLines state={state} />
+        {state.status === 'notHeld' &&
+          (start ? (
+            <Button variant="secondary" className="self-start" disabled={start.pending} onClick={start.onStart}>
+              {t('scorecard.effect.start')}
+            </Button>
+          ) : (
+            <p className="text-meta text-text-2">{t('scorecard.effect.startOnScorecard')}</p>
+          ))}
       </div>
     </Card>
   );

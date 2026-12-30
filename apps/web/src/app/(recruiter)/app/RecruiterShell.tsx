@@ -16,6 +16,7 @@ import { navOf, parseOrigin } from '@/features/interviews/domain/origin.ts';
 import { ArrivalToast } from '@/features/polling/components/ArrivalToast.tsx';
 import { AppShell, type AppShellProps } from '@/features/shell/components/AppShell.tsx';
 import type { Member, ThemeChoice } from '@/features/shell/domain/shell.ts';
+import { litInMenu } from '@/features/shell/domain/navigation.ts';
 import { useShellController } from '@/features/shell/hooks/useShellController.ts';
 import { AgentBannerProvider } from '@/features/shell/components/AgentBannerProvider.tsx';
 import { useAgentBanner } from '@/features/shell/hooks/useAgentBanner.ts';
@@ -97,7 +98,7 @@ export function RecruiterShell({
           <AppShell
             {...props}
             {...controller}
-            {...(lit && { activeId: lit })}
+            activeId={litInMenu(lit ?? controller.activeId, props.member.capabilities)}
             signOutAction={signOut}
             search={<SearchPalette view={search} />}
             // AIV-P2-180: every role; each reads only their own.

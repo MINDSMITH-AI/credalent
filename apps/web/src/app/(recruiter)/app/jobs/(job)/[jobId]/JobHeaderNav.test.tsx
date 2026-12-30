@@ -44,6 +44,7 @@ const view = (more: Partial<JobHeaderView>): JobHeaderView => ({
   description: 'Synthetic.',
   team: null,
   location: null,
+  workPattern: null,
   nextDeadline: null,
   applicationsOpenOn: null,
   applicationsCloseOn: null,

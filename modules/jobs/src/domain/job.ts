@@ -421,6 +421,8 @@ export type JobDetails = Pick<Job, 'title' | 'description' | 'location'> & {
   /** Each left out keeps the job's (AIV-P1-687). */
   team?: string | null;
   facts?: JobFacts | null;
+  /** Left out keeps the job's (AIV-P1-775). */
+  workPattern?: WorkPattern | null;
 } & ApplicationDaysInput;
 
 /** The facts as given, or null when it states nothing; throws `JobError('facts')` for a value out of range. */
@@ -449,16 +451,19 @@ const seniorityKey = (s: Seniority | null | undefined) => (s ? `${s.track}/${s.l
 
 /** The names of the details that differ, in field order; the audit records these, never the text. */
 export const changedDetails = (job: JobDetails, next: JobDetails) =>
-  (['title', 'description', 'location', 'nextDeadline', 'seniority', 'team', 'facts'] as const).filter((field) =>
-    field === 'team'
-      ? next.team !== undefined && (job.team ?? null) !== next.team
-      : field === 'facts'
-        ? next.facts !== undefined && factsKey(job.facts) !== factsKey(next.facts)
-        : field === 'nextDeadline'
-          ? next.nextDeadline !== undefined && !same(job.nextDeadline, next.nextDeadline)
-          : field === 'seniority'
-            ? next.seniority !== undefined && seniorityKey(job.seniority) !== seniorityKey(next.seniority)
-            : job[field] !== next[field],
+  (['title', 'description', 'location', 'nextDeadline', 'seniority', 'team', 'facts', 'workPattern'] as const).filter(
+    (field) =>
+      field === 'workPattern'
+        ? next.workPattern !== undefined && (job.workPattern ?? null) !== next.workPattern
+        : field === 'team'
+          ? next.team !== undefined && (job.team ?? null) !== next.team
+          : field === 'facts'
+            ? next.facts !== undefined && factsKey(job.facts) !== factsKey(next.facts)
+            : field === 'nextDeadline'
+              ? next.nextDeadline !== undefined && !same(job.nextDeadline, next.nextDeadline)
+              : field === 'seniority'
+                ? next.seniority !== undefined && seniorityKey(job.seniority) !== seniorityKey(next.seniority)
+                : job[field] !== next[field],
   );
 
 /** A real `YYYY-MM-DD` calendar day ("2026-02-30" is not). */

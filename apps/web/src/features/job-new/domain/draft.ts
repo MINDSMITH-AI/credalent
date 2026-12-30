@@ -6,6 +6,7 @@ import {
   isRegionalHint,
   nameKey,
   packForJobType,
+  PROTECTED_TRAITS,
   rebalanceWeights,
   SKILL_REQUIREMENTS_MAX,
   type CatalogueCompetency,
@@ -570,6 +571,14 @@ export const balanceProposal = (rows: readonly DraftRow[], typed: readonly strin
 const guardNote = z.discriminatedUnion('kind', [
   z.object({ kind: z.literal('renamed'), from: z.string(), to: z.string() }),
   z.object({ kind: z.literal('left_out'), line: z.string(), reason: z.enum(['pedigree', 'years', 'time', 'place']) }),
+  // A line that asks for a gender, an age, a marital status, a nationality or a photo (AIV-P1-773).
+  z.object({
+    kind: z.literal('protected'),
+    line: z.string(),
+    asks: z.array(z.enum(PROTECTED_TRAITS)),
+    // The drafted items that rested on this line alone and were dropped.
+    dropped: z.array(z.string()).default([]),
+  }),
 ]);
 export type GuardNote = z.infer<typeof guardNote>;
 
@@ -615,6 +624,8 @@ export const keptDraftSchema = z.object({
     )
     // A draft kept before AIV-P1-670 has no work mode or notes.
     .and(z.object({ workMode: z.string().default(''), notes: z.string().default('') }))
+    // A draft kept before AIV-P1-775 has no close day.
+    .and(z.object({ applicationsCloseOn: z.string().default('') }))
     // A draft kept before AIV-P1-556 has no seniority: not set.
     .and(z.object({ seniorityTrack: z.string().default(''), seniorityLevel: z.string().default('') }))
     // A draft kept before AIV-P1-687 has none of the job's other details.

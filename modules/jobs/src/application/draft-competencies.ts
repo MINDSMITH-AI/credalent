@@ -9,6 +9,7 @@ import {
 } from '@credalent/ai';
 import { log } from '@credalent/observability';
 import { offeredJobTypes, offFamily, type CatalogueVersion } from '../domain/catalogue.ts';
+import { onlyRequestWords, protectedLines, type ProtectedLine } from '../domain/fair-wording.ts';
 import { seniorityWords, type Seniority } from '../domain/seniority.ts';
 import {
   JobError,
@@ -50,8 +51,12 @@ export type CompetencyDraft = {
   leftOutNonSkill: boolean;
   /** That line, as the description writes it (AIV-P1-289); null when the model did not give it word for word. */
   leftOut: string | null;
-  /** Each line the guard left out and each name it changed, with why (AIV-P1-484). */
-  notes: GuardNote[];
+  /**
+   * Each line the guard left out and each name it changed, with why (AIV-P1-484), then each line that asks for a
+   * protected trait (AIV-P1-773), found by `protectedLines` whatever the model answered, with the names of the drafted
+   * items that rested on nothing else and were dropped.
+   */
+  notes: (GuardNote | ({ kind: 'protected'; dropped: string[] } & Pick<ProtectedLine, 'line' | 'asks'>))[];
 };
 
 type Answered = Pick<Competency, 'name' | 'evidenceExpected' | 'type'> & {
@@ -67,6 +72,35 @@ const fields = (c: Answered) => ({
   type: c.type,
   citations: c.citations,
 });
+
+/** The flagged line a citation rests on with nothing else behind it, or undefined when it also cites work. */
+const traitLineOf = (c: Citation, flagged: ProtectedLine[]) =>
+  flagged.find(
+    (f) =>
+      // Its place in the description: any part of a line that holds only the request ("Arab nat" from "Arab nationals
+      // preferred."). Else the quote judged alone: "Female" out of "Female accountant required, with IFRS reporting."
+      (f.only && c.start >= f.start && c.end <= f.end) ||
+      (c.start < f.end && c.end > f.start && onlyRequestWords(c.quote)),
+  );
+
+// SAFETY: nothing rests on a request for a gender, an age, a marital status, a nationality or a photo (AIV-P1-773,
+// AGENTS.md 1.5): a citation that holds nothing but the request is removed, and an item it alone backed goes with it,
+// named in `dropped` under its line. A line that also asks for work ("Female accountant required, with IFRS
+// reporting.") is flagged, and what cites it stays: a false match must never empty a draft.
+function withoutTraitItems<I extends { name: string; citations: Citation[] }>(
+  items: I[],
+  flagged: ProtectedLine[],
+  dropped: Map<ProtectedLine, string[]>,
+): I[] {
+  return items.flatMap((item) => {
+    const lines = item.citations.map((c) => traitLineOf(c, flagged));
+    const citations = item.citations.filter((_, i) => !lines[i]);
+    const line = lines.find((l) => l !== undefined);
+    if (citations.length || !line) return [{ ...item, citations }];
+    dropped.set(line, [...(dropped.get(line) ?? []), britishSpelling(item.name)]);
+    return [];
+  });
+}
 
 /**
  * Drafts from the job type, title and description only: no candidate data and nothing else from the workspace reaches
@@ -105,8 +139,25 @@ export function competencyDrafting(ai: Pick<AiClient, 'generateStructured'>) {
       // SAFETY: a competency the catalogue keeps for other job families never joins this job's draft (AIV-P1-373).
       const inFamily = (c: { name: string }) => !offFamily(catalogue, input.jobType, c.name);
       const { refused, leftOut } = draft;
-      const { items: competencies, merged } = oneCompetencyPerLine(draft.competencies.filter(inFamily));
-      const suggestions = draft.suggestions.filter(inFamily);
+      const flagged = protectedLines(input.description);
+      const onTrait = new Map<ProtectedLine, string[]>();
+      const { items: competencies, merged } = oneCompetencyPerLine(
+        withoutTraitItems(draft.competencies.filter(inFamily), flagged, onTrait),
+      );
+      const suggestions = withoutTraitItems(draft.suggestions.filter(inFamily), flagged, onTrait);
+      // The model's own left-out line is not said twice, but only when the notes quote all of it.
+      const quoted = (line: string) =>
+        flagged.some((f) => f.line.includes(line)) ||
+        !flagged.reduce((rest, f) => rest.replaceAll(f.line, ''), line).trim();
+      if (onTrait.size)
+        log.warn(
+          {
+            'credalent.ai.task': 'jobs.draftCompetencies',
+            'credalent.ai.template_version': request.promptVersion,
+            'credalent.ai.traits_dropped': [...onTrait.values()].flat().length,
+          },
+          'ai trait request dropped',
+        );
       // The count, the task and its prompt only: never a name or a quote (AGENTS.md 1.2).
       if (dropped)
         log.warn(
@@ -146,12 +197,20 @@ export function competencyDrafting(ai: Pick<AiClient, 'generateStructured'>) {
         suggestions: raw
           ? suggested.map((s) => ({ ...s, weightPercent: onScale(s.weightPercent) }))
           : rebalanceWeights(suggested),
-        leftOutNonSkill: refused,
-        leftOut,
-        // A rename is named only while its item is in the draft (an off-family or merged item is gone).
-        notes: notes.filter(
-          (n) => n.kind === 'left_out' || [...competencies, ...suggestions].some((c) => c.name === n.to),
-        ),
+        leftOutNonSkill: refused || flagged.length > 0,
+        leftOut: leftOut && quoted(leftOut) ? null : leftOut,
+        notes: [
+          // A rename is named only while its item is in the draft (an off-family or merged item is gone).
+          ...notes.filter(
+            (n) => n.kind === 'left_out' || [...competencies, ...suggestions].some((c) => c.name === n.to),
+          ),
+          ...flagged.map((f) => ({
+            kind: 'protected' as const,
+            line: f.line,
+            asks: f.asks,
+            dropped: onTrait.get(f) ?? [],
+          })),
+        ],
       };
     },
   };

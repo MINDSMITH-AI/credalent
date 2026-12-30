@@ -5,6 +5,7 @@ import {
   type NextDeadline,
   type RubricState,
   type Seniority,
+  type WorkPattern,
   type JobFacts as StatedFacts,
 } from '@credalent/jobs';
 import type { InterviewStatus } from '@credalent/interviews';
@@ -219,6 +220,8 @@ export type JobHeaderView = {
   description: string;
   team: string | null;
   location: string | null;
+  /** On-site, hybrid or remote (AIV-P1-775); null when not stated. */
+  workPattern: WorkPattern | null;
   /** Set from "Edit job details" (AIV-P2-018); null when none is set. */
   nextDeadline: NextDeadline | null;
   /** When public applications open and close (AIV-P3-017), for "Edit job details"; null is no limit. */
@@ -283,6 +286,7 @@ export function jobHeaderView(
     description: job.description,
     team: job.team,
     location: job.location,
+    workPattern: job.workPattern,
     nextDeadline: job.nextDeadline,
     applicationsOpenOn: job.applicationsOpenOn,
     applicationsCloseOn: job.applicationsCloseOn,

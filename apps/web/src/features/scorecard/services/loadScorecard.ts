@@ -108,6 +108,7 @@ export async function loadScorecard(interviewId: string): Promise<ScorecardData 
         i + 1 === row.round ? row.roundName : r.name,
       ),
       scheduledAt: row.scheduledAt,
+      started: interview.status === 'in_progress',
       today: row.today,
       interviewer: row.interviewer,
       interviewerUserId: interview.interviewerUserId,

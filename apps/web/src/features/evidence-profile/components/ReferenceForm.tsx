@@ -113,7 +113,13 @@ export function ReferenceForm({ data, view }: { data: ReferenceFormData; view: R
               }
             >
               {(control) => (
-                <Input {...control} {...register('overlapTo')} type="month" max={maxMonth} className="max-w-48" />
+                <Input
+                  {...control}
+                  {...register('overlapTo', { onChange: view.onOverlapToChange })}
+                  type="month"
+                  max={maxMonth}
+                  className="max-w-48"
+                />
               )}
             </Field>
           </Card>
@@ -127,7 +133,7 @@ export function ReferenceForm({ data, view }: { data: ReferenceFormData; view: R
                   <legend className="sr-only">{claim}</legend>
                   <Field label={claim} error={err?.itemId && t('errors.reference_claim')}>
                     {(control) => (
-                      <Select {...control} {...register(`claims.${i}.itemId`)}>
+                      <Select {...control} {...register(`claims.${i}.itemId`, { onChange: view.onClaimChosen })}>
                         {choose}
                         {data.options.map((o) => (
                           <option key={o.id} value={o.id}>

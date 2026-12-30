@@ -673,6 +673,14 @@ describe('Scenario: An unreadable CV is reported, not guessed', () => {
     expect(items).toEqual([]);
   });
 
+  // The default bytes are a PDF header with nothing readable in it; the service answers that the content is invalid.
+  it('AIV-P1-776: a corrupt PDF ends as unreadable, with no item', async () => {
+    const fault = { status: 'failed', error: { code: 'InvalidRequest', innererror: { code: 'InvalidContent' } } };
+    const { view, items } = await parse('Anna Schmidt', fault, answer({}));
+    expect(view?.status).toBe('unreadable');
+    expect(items).toEqual([]);
+  });
+
   // SAFETY: mutation check: removed the looksLike check from parseCv -> this test failed (Document Intelligence was called)
   it('a file whose bytes are not a PDF is unreadable before Document Intelligence sees it', async () => {
     const { view } = await parse('Anna Schmidt', [['Anna Schmidt']], answer({}), { bytes: 'MZ synthetic executable' });

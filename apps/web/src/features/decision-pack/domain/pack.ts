@@ -88,6 +88,11 @@ export type PackPage = {
       by: string | null;
       recommendation: Recommendation | null;
     }[];
+    /**
+     * Rounds whose scorecard is in before the interview's scheduled time (AIV-P1-487): not in `scorecards`. Its ratings
+     * count in the current score at once; only its recommendation waits until that time has passed.
+     */
+    early: { round: number; roundName: string | null }[];
     /** The current score beside the snapshot when they differ (`scoreNow`, AIV-P1-287); null when they agree. */
     now: ScoreNow | null;
   }[];

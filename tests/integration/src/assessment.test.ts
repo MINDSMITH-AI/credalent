@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { join } from 'node:path';
 import { PostgreSqlContainer, type StartedPostgreSqlContainer } from '@testcontainers/postgresql';
-import { createAiClient, fakeProvider, memoryTokenBudget } from '@credalent/ai';
+import { createAiClient, EXPLAIN_REFUSED, fakeProvider, memoryTokenBudget } from '@credalent/ai';
 import type { AssessmentContract, QuestionCodeReading, RubricInput } from '@credalent/assessment';
 import { createAssessment } from '@credalent/assessment/composition';
 import type { AuditContract } from '@credalent/audit';
@@ -310,6 +310,65 @@ describe('Scenario: An explanation is cached per snapshot and never crosses work
     });
     expect(counts[0]).toBeGreaterThan(0);
     expect(counts[1]).toBe(0);
+  });
+});
+
+describe('Scenario: A refused explanation is not asked again, and stays in its workspace (AIV-P1-779)', () => {
+  // SAFETY: mutation check: ALTER POLICY explanation_tenant_isolation USING (true) WITH CHECK (true) -> this test failed (W2 read W1's refusal)
+  // SAFETY: mutation check: returned the template without storing after a refusal -> this test failed (2 model calls)
+  it('two views make one model call, and W2 cannot read the stored refusal with no WHERE workspace', async () => {
+    // The fake model answers "{}", which fails the schema.
+    const real = createAiClient({ provider: fakeProvider(), budget: memoryTokenBudget() });
+    let calls = 0;
+    const explaining = createAssessment(
+      workspaces,
+      audit,
+      createJobs(workspaces, audit, () => NOW),
+      () => NOW,
+      undefined,
+      undefined,
+      {
+        ai: { generateStructured: (input) => (calls++, real.generateStructured(input)) },
+        approvedRubric: async () => ({
+          id: RUBRIC.versionId,
+          competencies: [
+            { id: RETRIEVAL, name: 'Retrieval and evaluation' },
+            { id: ARABIC, name: 'Arabic NLP' },
+          ],
+        }),
+        evidence: (ctx, candidateId, jobId) => evidence.listEvidenceForCandidate(ctx, candidateId, jobId),
+        identifiersOf: async () => ({ names: ['Sara Al Qahtani'], emails: [], phones: [] }),
+      },
+    );
+    const view = () => explaining.explainRanking((work) => as(ALEX, w1, work), SARA, JOB);
+    const first = await view();
+    expect(first?.source).toBe('template');
+    expect(await view()).toEqual(first);
+    expect(calls).toBe(1);
+
+    const stored = (workspaceId: string) =>
+      withWorkspace(app, workspaceId, (tx) =>
+        tx.execute(
+          sql`select statements from assessment.explanation where result_id = ${first?.resultId ?? null} and prompt_version = ${EXPLAIN_REFUSED}`,
+        ),
+      );
+    expect([...(await stored(w1))]).toEqual([{ statements: [] }]);
+    expect([...(await stored(w2))]).toEqual([]);
+
+    // Feedback on what the page showed records the template, not the model.
+    const { feedbackId } = await as(ALEX, w1, (ctx) =>
+      explaining.recordAiFeedback(ctx, {
+        subjectKind: 'explanation',
+        subjectId: first?.resultId ?? '',
+        verdict: 'helpful',
+      }),
+    );
+    const [row] = await withWorkspace(app, w1, (tx) =>
+      tx.execute<{ template_version: string }>(
+        sql`select template_version from assessment.ai_feedback where id = ${feedbackId}`,
+      ),
+    );
+    expect(row?.template_version).toBe('template');
   });
 });
 

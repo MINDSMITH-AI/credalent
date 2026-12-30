@@ -321,6 +321,7 @@ export {
 } from '../domain/applications.ts';
 export type { ApplicationDays, ApplicationsState } from '../domain/applications.ts';
 export { indexableJobs, jobPosting, listingAsksToPay, offeredToSearch } from '../domain/seo.ts';
+export { listedLines, PROTECTED_TRAITS, type ProtectedLine } from '../domain/fair-wording.ts';
 export {
   APPEAL_OUTCOMES,
   appealDecisionSchema,

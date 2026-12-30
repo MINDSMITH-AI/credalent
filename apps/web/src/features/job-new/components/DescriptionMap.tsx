@@ -9,8 +9,10 @@
 //   not drawn, because the draft does not say which skill words it left in the description.
 // - The number link is 20 px, as drawn: an inline target in a sentence (WCAG 2.5.8 inline exception), below the house 44 px.
 // - A left-out line the guard words differently from the description is listed with its reason but not struck through.
-import { useTranslations } from '@credalent/i18n/react';
-import { Card, EvidenceHighlight, Skeleton } from '@credalent/ui';
+// - A line that asks for a gender, an age, a marital status, a nationality or a photo (AIV-P1-773) is listed as left out
+//   of scoring, then one note saying candidates read the description as written: the artboard draws no such warning.
+import { useFormatter, useTranslations } from '@credalent/i18n/react';
+import { Card, EvidenceHighlight, Note, Skeleton } from '@credalent/ui';
 import type { DraftResult } from '../domain/draft.ts';
 
 type Drafted = Extract<DraftResult, { status: 'drafted' }>;
@@ -35,6 +37,8 @@ type Props = {
 export function DescriptionMap(props: Props) {
   const { loading, text, citations, numbers, names, leftOut, selected, gaps = [], onSelect } = props;
   const t = useTranslations('jobDraft');
+  const tf = useTranslations('fairWording');
+  const format = useFormatter();
   const heading = (
     <h2 id="description-map" className="font-display text-section text-text">
       {t('map.heading')}
@@ -50,7 +54,7 @@ export function DescriptionMap(props: Props) {
       </Card>
     );
   if (!leftOut) return null;
-  const lines = leftOut.guardNotes.flatMap((note) => (note.kind === 'left_out' ? [note] : []));
+  const lines = leftOut.guardNotes.flatMap((note) => (note.kind === 'renamed' ? [] : [note]));
   // The model's own refusal line, or its generic note when neither it nor the guard named a line (AIV-P1-289, AIV-P1-484).
   const refused =
     leftOut.leftOutNonSkill && (leftOut.leftOutLine || lines.length === 0)
@@ -91,6 +95,7 @@ export function DescriptionMap(props: Props) {
     ]),
   );
   if (!text && !refused && lines.length === 0) return null;
+  const asked = lines.filter((note) => note.kind === 'protected').length;
   return (
     <Card as="section" aria-labelledby="description-map" contentClassName="flex flex-col gap-3">
       {heading}
@@ -120,11 +125,26 @@ export function DescriptionMap(props: Props) {
           <ul className="flex flex-col gap-2">
             {refused && <li className="rounded-control bg-surface-subtle p-3 text-body text-text">{refused}</li>}
             {lines.map((note) => (
-              <li key={note.line} className="rounded-control bg-surface-subtle p-3 text-body text-text">
-                {t('leftOutGuard', { line: note.line, reason: t(`leftOutReason.${note.reason}`) })}
+              <li key={note.kind + note.line} className="rounded-control bg-surface-subtle p-3 text-body text-text">
+                {note.kind === 'protected'
+                  ? [
+                      t('leftOutProtected', {
+                        line: note.line,
+                        asks: format.list(note.asks.map((trait) => tf(`traits.${trait}`))),
+                      }),
+                      note.dropped.length > 0 && t('leftOutWith', { names: format.list(note.dropped) }),
+                    ]
+                      .filter(Boolean)
+                      .join(' ')
+                  : t('leftOutGuard', { line: note.line, reason: t(`leftOutReason.${note.reason}`) })}
               </li>
             ))}
           </ul>
+          {asked > 0 && (
+            <Note tone="warn" lead={tf('listedDescription', { count: asked })}>
+              {tf('consider', { count: asked })}
+            </Note>
+          )}
         </>
       )}
     </Card>

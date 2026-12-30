@@ -49,7 +49,10 @@ vi.mock('@/server/workspace', () => ({
   }),
 }));
 vi.mock('@/server/jobs', () => ({ getJobs: () => jobs }));
-vi.mock('@/server/assessment', () => ({ getAssessment: () => ({ countAssessed: async () => ({}) }) }));
+const assessment = vi.hoisted(() => ({ listApplicantRankings: vi.fn(async (): Promise<object> => ({})) }));
+vi.mock('@/server/assessment', () => ({ getAssessment: () => assessment }));
+const cvStatuses = vi.hoisted(() => vi.fn());
+vi.mock('@/server/evidence', () => ({ getEvidence: () => ({ listCvStatuses: cvStatuses }) }));
 vi.mock('@/server/oauth', () => ({
   getOAuth: () => ({ bindWorkspace: async () => true }),
   oauthServer: () => ({ issuer: 'https://app.credalent.example' }),
@@ -69,6 +72,26 @@ beforeEach(() => {
   jobs.listRubricVersions.mockImplementation(async (_ctx, id: string) =>
     id === PRODUCT_MANAGER ? [{ status: 'approved', competencies: [] }] : null,
   );
+});
+
+describe('list_jobs: assessed', () => {
+  it('AIV-P1-776: leaves an empty result on an unreadable CV out, as the pages do', async () => {
+    jobs.listJobsForDesk.mockResolvedValue([{ ...stored, rubric: { approved: true } }]);
+    assessment.listApplicantRankings.mockResolvedValueOnce({
+      [PRODUCT_MANAGER]: {
+        status: 'ranked',
+        rows: [
+          { candidateId: 'sara', notYetScored: false },
+          { candidateId: 'karim', notYetScored: true },
+        ],
+      },
+    });
+    cvStatuses.mockResolvedValue([
+      { candidateId: 'karim', cv: { sourceId: 's', fileId: 'f', status: 'unreadable' }, mappingFailed: null },
+    ]);
+    const result = await listJobs.call(caller, {});
+    expect(result.structuredContent).toMatchObject({ jobs: [{ assessed: 1 }] });
+  });
 });
 
 describe('get_job for a hiring owner (Scenario: A hiring owner sees only granted jobs)', () => {

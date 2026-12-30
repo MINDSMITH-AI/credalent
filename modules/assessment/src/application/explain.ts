@@ -5,6 +5,7 @@ import {
   CANDIDATE_PLACEHOLDER,
   ContentFiltered,
   EXPLAIN_RANKING_VERSION,
+  EXPLAIN_REFUSED,
   InvalidCitation,
   MissingIdentifiers,
   SchemaMismatch,
@@ -40,6 +41,7 @@ import type { Ports } from './assessment.ts';
 export type RankingExplanation = { resultId: string; source: 'ai' | 'template'; statements: ExplanationStatement[] };
 
 export type ExplanationStore = {
+  /** An accepted answer is under the prompt version; a refused one is an empty list under EXPLAIN_REFUSED (AIV-P1-779). */
   get(workspaceId: string, resultId: string, promptVersion: string): Promise<ExplanationStatement[] | null>;
   put(row: {
     resultId: string;
@@ -92,6 +94,10 @@ export const unusable = (error: unknown): error is Error =>
   error instanceof SchemaMismatch ||
   error instanceof UncitedOutput;
 
+// The model answered and code refused the answer: the same request would be paid for again to the same end.
+const refused = (error: Error) =>
+  error instanceof SchemaMismatch || error instanceof UncitedOutput || error instanceof InvalidCitation;
+
 export function explainUseCases(ports: ExplainPorts) {
   return {
     /**
@@ -101,12 +107,14 @@ export function explainUseCases(ports: ExplainPorts) {
      * citation, or with a placeholder the snapshot has no fact for, is dropped; an answer off the schema or citing a source it was not given is rejected
      * and the template shown. Cached per snapshot and prompt version. Null with no snapshot, or one on a rubric
      * version that is no longer the approved one (it is being scored again). `candidate.view` on the job, as `getLatestAssessment`.
+     * A refused answer is remembered per snapshot and EXPLAIN_REFUSED, so the template shows at once; a model that did not
+     * answer (outage, content filter, budget) is asked again (AIV-P1-779).
      * Three steps (AIV-P1-421): authorise and read in one `inWorkspace` transaction, ask the model with none open, then
      * store in another, which authorises again.
      */
     // shortcut: two requests for one snapshot may both call the model (the first answer is kept); lock per snapshot if
     // pilot traffic shows it.
-    // shortcut: the template is never cached: it is cheap, and the model may be back on the next request.
+    // shortcut: a refusal stands until a new snapshot, prompt version or rules number (EXPLAIN_REFUSED), bumped by hand.
     async explainRanking(
       inWorkspace: InWorkspace,
       candidateId: string,
@@ -115,7 +123,7 @@ export function explainUseCases(ports: ExplainPorts) {
       const prepared = await inWorkspace((ctx) => prepare(ctx, candidateId, jobId));
       if ('done' in prepared) return prepared.done;
       const { snapshotId, facts, template, shown, identifiers, workspaceId } = prepared;
-      let statements: ExplanationStatement[];
+      let statements: ExplanationStatement[] = [];
       try {
         // SAFETY: no transaction is open here: a slow model holds no pooled connection (AIV-P1-421).
         const answer = await ports.ai.generateStructured({
@@ -150,28 +158,28 @@ export function explainUseCases(ports: ExplainPorts) {
           { 'credalent.ai.task': 'assessment.explainRanking', 'error.type': (error as Error).name },
           'ranking explanation fell back to the template',
         );
-        await recordFallback('assessment.explainRanking', workspaceId, jobId);
-        return template;
+        if (!refused(error)) {
+          await recordFallback('assessment.explainRanking', workspaceId, jobId);
+          return template;
+        }
       }
-      if (statements.length === 0) {
-        await recordFallback('assessment.explainRanking', workspaceId, jobId);
-        return template;
-      }
+      if (statements.length === 0) await recordFallback('assessment.explainRanking', workspaceId, jobId);
       return inWorkspace(async (ctx) => {
         // Authorised again: the member's access may have changed while the model answered.
         await authorized(ctx, candidateId, jobId);
         const cache = ports.explanationsFor(ctx.tx);
-        // Stored for the snapshot it was asked for; an answer already stored for it wins (`put` drops the second).
+        // Stored for the snapshot it was asked for; an answer already stored for it wins (`put` drops the second). A refusal
+        // has its own key, so it never stands in an accepted answer's way.
         await cache.put({
           resultId: snapshotId,
-          promptVersion: EXPLAIN_RANKING_VERSION,
+          promptVersion: statements.length ? EXPLAIN_RANKING_VERSION : EXPLAIN_REFUSED,
           workspaceId: ctx.workspaceId,
           statements,
           createdAt: ports.now(),
         });
         // Re-read, so a concurrent viewer whose answer lost the insert shows the stored text, not its own.
         const stored = await cache.get(ctx.workspaceId, snapshotId, EXPLAIN_RANKING_VERSION);
-        return { resultId: snapshotId, source: 'ai' as const, statements: stored ?? statements };
+        return stored ? { resultId: snapshotId, source: 'ai' as const, statements: stored } : template;
       });
     },
   };
@@ -189,7 +197,9 @@ export function explainUseCases(ports: ExplainPorts) {
     // Read only after the job was authorised above, as the ranked page does.
     const rubric = await approvedRubric(ctx.tx, ctx.workspaceId, jobId);
     if (rubric?.id !== snapshot.rubricVersionId) return { done: null };
-    const cached = await explanationsFor(ctx.tx).get(ctx.workspaceId, snapshot.id, EXPLAIN_RANKING_VERSION);
+    const cache = explanationsFor(ctx.tx);
+    const cached = await cache.get(ctx.workspaceId, snapshot.id, EXPLAIN_RANKING_VERSION);
+    const refusedBefore = !cached && (await cache.get(ctx.workspaceId, snapshot.id, EXPLAIN_REFUSED)) !== null;
 
     // shortcut: evidence read after the snapshot, so an item recorded since is not yet in the snapshot's citations and
     // one cited by it but no longer listed is left out; the next snapshot catches up.
@@ -199,6 +209,8 @@ export function explainUseCases(ports: ExplainPorts) {
       await evidence(ctx, candidateId, jobId),
     );
     const template = { resultId: snapshot.id, source: 'template' as const, statements: templateStatements(facts) };
+    // Not counted again: the fallback was counted when the answer was refused (the alert divides fallbacks by calls).
+    if (refusedBefore) return { done: template };
     // SAFETY: a stored answer saying "independently checked" with no second source now is not shown (AGENTS.md 1.6).
     if (cached)
       return {

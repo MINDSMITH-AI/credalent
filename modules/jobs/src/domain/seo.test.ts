@@ -152,6 +152,15 @@ describe('Scenario: A job that asks applicants to pay (the payment rule, #530)',
     'Free of any application fee',
   ])('does not match "%s"', (phrase) => expect(asksApplicantsToPay(phrase)).toBe(false));
 
+  // SAFETY: mutation check: dropped the cut at the last sentence end -> these failed
+  it.each([
+    'We are not an agency.\r\n\r\nA processing fee of AED 200 applies.',
+    'Weekend work is not required.\n  - A processing fee of AED 200 applies.',
+    'No remote work. A processing fee of AED 200 applies.',
+  ])('a "no" in the sentence before does not excuse a fee: "%s"', (text) =>
+    expect(asksApplicantsToPay(text)).toBe(true),
+  );
+
   it('reads the description, and keeps a flagged listing out of the sitemap', () => {
     const flagged = { ...job, slug: 'x-1', description: 'Applicants pay a AED 200 processing fee' };
     expect(listingAsksToPay(flagged)).toBe(true);
@@ -187,16 +196,44 @@ describe('Scenario: A listing that asks for a photo (#530)', () => {
     'Photo required',
     'A colour photograph is mandatory',
     'Upload your picture with the form',
+    'Please share your photo',
+    'Photo must be attached',
+    'Please send CV and photo',
+    // Review 2: demands main caught, kept.
+    'Send your CV with photos.',
+    'Include your photos.',
+    'Attach a photo of yourself.',
+    'Send a full length photo of you.',
+    'Include a photo of the applicant.',
+    'Provide passport-size photographs',
+    'Send two passport photos.',
+    // Review 3: demands main caught, kept.
+    'Photo required for all applicants.',
+    'Photo is mandatory for all candidates.',
+    'Photos needed for every application.',
+    'Photo required on every CV.',
+    'Picture required on all CVs.',
+    'Attach a photo of applicant.',
+    'Include a recent photo of the candidates.',
+    'Send a photo of each applicant.',
+    'Provide a photo of the job applicant.',
+    // Known false flags, as on main: a photo of a thing, worded as a person's would be.
+    'Upload photos to the product catalogue',
+    'Attach photos to inspection reports',
   ])('matches "%s"', (phrase) => expect(asksForPhoto(phrase)).toBe(true));
 
   it.each([
     'Photographer for product shoots',
     'Experience with photo editing in Photoshop',
+    'Help with photo - editing and retouching.',
     'Bring photo ID on your first day',
     'Upload product photos to the catalogue',
     'Do not send a photo',
     'No photo needed',
     'You will manage our picture library',
+    'Good with a picture library',
+    'Attach a photo of the damage to each report',
+    'Photos required for each asset inspection',
   ])('does not match "%s"', (phrase) => expect(asksForPhoto(phrase)).toBe(false));
 });
 
@@ -211,6 +248,28 @@ describe('Scenario: A listing that states an age limit (#530)', () => {
     ['30 years or under', 30],
     ['Aged 22-30', 30],
     ['Aged between 25 and 35', 35],
+    ['Age: 25 to 35 years', 35],
+    ['Between 25 and 35 years old', 35],
+    ['Candidates should be 25-35 years old', 35],
+    ['Must be under 35.', 35],
+    // Review 2: demands main caught, kept.
+    ['Staff aged 25 to 35 preferred', 35],
+    ['We want someone aged 25 to 35.', 35],
+    ['The ideal candidate is a female aged 22 to 30.', 30],
+    ['Looking for a driver aged between 25 and 40.', 40],
+    ['Waiters aged 21 to 30 required.', 30],
+    ['Only candidates who are aged 25 to 35.', 35],
+    ['You are aged 18 to 30.', 30],
+    ['Ladies aged 20-30 needed.', 30],
+    ['- Aged 25 to 35', 35],
+    ['• Aged 25-35', 35],
+    ['Age range: 20-30', 30],
+    ['Age should be between 25 and 35.', 35],
+    ['Preferred age 25-30.', 30],
+    // Review 3: "members" are staff as often as the people served.
+    ['Crew members aged 21 to 30 required.', 30],
+    ['Team members aged 20-30 preferred.', 30],
+    ['We hire staff members under 35 years old.', 35],
   ])('"%s" states %i', (phrase, age) => expect(ageLimitIn(phrase)).toBe(age));
 
   it.each([
@@ -220,6 +279,12 @@ describe('Scenario: A listing that states an age limit (#530)', () => {
     'Replies in under 30 minutes',
     'Manage a team of up to 30',
     'Teach pupils aged 11 to 14',
+    'Teach adults aged 18 to 65',
+    'Replies must be under 30 minutes',
+    'Serve customers 25 to 35 years old',
+    'Teach mixed classes, aged 14 to 18.',
+    'Buildings under 30 years old need a different survey.',
+    "Applications for minors under 18 years need both parents' consent.",
     'Average 20-30 tickets a day',
     'There is no age limit',
   ])('does not match "%s"', (phrase) => expect(ageLimitIn(phrase)).toBeNull());

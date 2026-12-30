@@ -1,6 +1,7 @@
 import type { CvStatusView } from '@credalent/evidence';
 import type { getTranslations } from '@credalent/i18n';
 import { z } from 'zod';
+import { assessedResults } from '../../evidence-profile/domain/cvStatus.ts';
 
 // get_job_progress (AIV-P1-246): how far Credalent is with a job's CVs, in counts only. The output schema names no field
 // for a name, an id list, a file or CV text, so nothing about who can leave in it (ADR-021 point 1).
@@ -38,17 +39,22 @@ function stateOf({ cv, mappingFailed }: Status) {
 export const needsPerson = (status: Status) => ['unreadable', 'failed'].includes(stateOf(status));
 
 /**
- * The job's progress from its applications, each applicant's CV status (`listCvStatuses`), the assessed count and the
+ * The job's progress from its applications, each applicant's CV status (`listCvStatuses`), the ranking's results and the
  * pending evidence reads. An applicant with no CV yet counts as still being assessed.
  */
 export function countProgress(
   received: number,
   statuses: readonly Status[],
-  assessed: number,
+  results: readonly { candidateId: string; notYetScored: boolean }[],
   evidenceStillCollecting: number,
   held: ReadonlySet<string> = new Set(),
 ): JobProgress {
-  const states = statuses.map(stateOf);
+  // AIV-P1-776: each person once. Someone assessed is that, however their newest CV reads.
+  const counted = new Set(assessedResults(results, statuses).map((r) => r.candidateId));
+  const assessed = counted.size;
+  const states = statuses
+    .filter((s) => !(s.candidateId && counted.has(s.candidateId) && !s.mappingFailed && needsPerson(s)))
+    .map(stateOf);
   const of = (state: ReturnType<typeof stateOf>) => states.filter((s) => s === state).length;
   const [waiting, unreadable, failed] = [of('waiting'), of('unreadable'), of('failed')];
   const notAssessed = statuses.filter((s) => s.candidateId && held.has(s.candidateId) && !needsPerson(s)).length;

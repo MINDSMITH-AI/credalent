@@ -54,6 +54,7 @@ const member = (n: number, name: string, over: Partial<Member> = {}): Member => 
     availability: 'Weekday mornings',
   },
   scorecards: [{ interviewId: id(40), round: 1, roundName: null, by: 'Rami Panel', recommendation: 'shortlist' }],
+  early: [],
   now: null,
   ...over,
 });
@@ -267,6 +268,11 @@ describe('resultsReport', () => {
 
   it('says so when no scorecard is submitted', () => {
     expect(linesOf({ scorecards: [] })).toContain('- No scorecard submitted yet');
+    const early = linesOf({ scorecards: [], early: [{ round: 1, roundName: null }] });
+    expect(early).toContain(
+      '- Round 1: scorecard submitted before the scheduled time. Any ratings that change the score counted when it was submitted. Any recommendation counts from the scheduled time.',
+    );
+    expect(early).not.toContain('- No scorecard submitted yet');
   });
 });
 

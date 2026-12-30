@@ -67,6 +67,7 @@ const data = (over: Partial<ScorecardData> = {}): ScorecardData => ({
   roundName: null,
   plan: [null, null, null],
   scheduledAt: '2026-11-18T10:00:00.000Z',
+  started: false,
   today: true,
   interviewer: null,
   profileHref: '/app/candidates/p-daniel?job=j-ai',
@@ -275,5 +276,20 @@ describe('Scenario F: Round trip through the live interview (AIV-P1-710)', () =>
     );
     await userEvent.click(screen.getByRole('button', { name: 'End interview and review' }));
     await waitFor(() => expect(fake.push).toHaveBeenCalledWith(back));
+  });
+});
+
+// AIV-P1-774: nothing on the live page leaves it mid-call; starting is offered on the scorecard.
+describe('Scenario: The live page says why nothing can be previewed', () => {
+  it('shows the sentence with no "Start interview", and keeps the note being typed', async () => {
+    fake.preview.mockResolvedValue('notHeld');
+    show();
+    const card = screen.getByRole('region', { name: /^Retrieval and evaluation/ });
+    await userEvent.click(within(card).getByRole('radio', { name: 'Clearly shown' }));
+    await userEvent.type(within(card).getByLabelText('What you saw or heard'), 'Built the set');
+    expect(await screen.findByText(/This interview has not been marked as started/)).toBeTruthy();
+    expect(screen.getByText('Start it from the scorecard.')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Start interview' })).toBeNull();
+    expect((within(card).getByLabelText('What you saw or heard') as HTMLTextAreaElement).value).toBe('Built the set');
   });
 });

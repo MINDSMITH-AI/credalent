@@ -48,6 +48,8 @@ test('J1: drop a PDF job description, review what was read, draft, save, and fin
   await expect(page.getByLabel('Job title')).toHaveValue('Senior AI Engineer');
   await expect(page.getByLabel('Location')).toHaveValue('Dubai');
   await expect(nativeOf(page.getByLabel('Work mode'))).toHaveValue('on_site');
+  // AIV-P1-775: the field shows what it holds.
+  await expect(page.getByLabel('Work mode')).toHaveText('On-site');
   // AIV-P1-687: the department and the openings are read too.
   await expect(page.getByLabel('Team')).toHaveValue('Data Platform');
   await expect(page.getByLabel('Openings')).toHaveValue('1');

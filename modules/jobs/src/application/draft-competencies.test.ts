@@ -258,14 +258,117 @@ describe('Fairness: a line asking for something that is not a skill', () => {
   });
 
   it('AIV-P1-289: returns the left-out line as the description writes it, so the note can quote it', async () => {
-    const line = 'Candidates must be under 35.';
-    const refused = { ...answer, refused: true, reason: 'Age is not a skill.', leftOut: line };
+    const line = 'Candidates must own a car.';
+    const refused = { ...answer, refused: true, reason: 'Owning a car is not a skill.', leftOut: line };
     const draft = await setup(refused).drafting.draftCompetencies(
       workspaceId,
       { ...input, description: `${description} ${line}` },
       CATALOGUE_V1,
     );
     expect(draft.leftOut).toBe(line);
+  });
+});
+
+// AIV-P1-773 Feature: A job description that asks for a protected trait is flagged. Synthetic text only.
+describe('A line that asks for a protected trait (AIV-P1-773)', () => {
+  const line = 'Male candidates only, aged 25 to 35, single, Arab nationals preferred.';
+  const photo = 'Attach a recent photo.';
+  const unfair = { ...input, description: `${description} ${line} ${photo}` };
+  const draftOf = (completion: unknown, text: string) =>
+    setup(completion).drafting.draftCompetencies(workspaceId, { ...input, description: text }, CATALOGUE_V1);
+
+  it('Scenario: The line is named on the review step, though the model reports nothing left out', async () => {
+    const draft = await draftOf(answer, unfair.description);
+    expect(draft.leftOutNonSkill).toBe(true);
+    expect(draft.notes).toEqual([
+      { kind: 'protected', line, asks: ['gender', 'age', 'marital', 'nationality'], dropped: [] },
+      { kind: 'protected', line: photo, asks: ['photo'], dropped: [] },
+    ]);
+    expect(draft.competencies).toHaveLength(answer.competencies.length);
+  });
+
+  // SAFETY: mutation check: `withoutTraitItems` made to return its items unchanged -> this test failed (both items
+  // stayed, citing the line). `traitLineOf` made to read the quote's words alone, not its place -> it failed too
+  // ("Regional fit" stayed on the part-word quote "Arab nat").
+  it('And no competency, weight or score rests on any of it: an item citing only the request is dropped and named', async () => {
+    const warn = vi.spyOn(log, 'warn').mockImplementation(() => log);
+    const cited = {
+      ...answer,
+      competencies: [
+        ...answer.competencies,
+        // A part-word quote of the line (S1 of the review): its place in the description decides, not its words.
+        row('Regional fit', 'Background that matches our customers', 20, 3, 'mandatory', 'Arab nat'),
+      ],
+      suggestions: [{ ...row('Presentation', 'A professional photo', 10, 2, 'desirable', photo), why: 'Asked for.' }],
+    };
+    const draft = await draftOf(cited, unfair.description);
+    const all = [...draft.competencies, ...draft.suggestions];
+    expect(all.map((c) => c.name)).not.toContain('Regional fit');
+    expect(all.map((c) => c.name)).not.toContain('Presentation');
+    expect(draft.competencies.map((c) => c.name)).toEqual(answer.competencies.map((c) => c.name));
+    expect(draft.competencies.reduce((sum, c) => sum + c.weightPercent, 0)).toBe(100);
+    expect(draft.notes).toEqual([
+      { kind: 'protected', line, asks: ['gender', 'age', 'marital', 'nationality'], dropped: ['Regional fit'] },
+      { kind: 'protected', line: photo, asks: ['photo'], dropped: ['Presentation'] },
+    ]);
+    // Scenario: Privacy: the drop is logged as a count, with no line of the description and no name.
+    const logged = warn.mock.calls.find(([fields]) => 'credalent.ai.traits_dropped' in (fields as object));
+    expect(logged?.[0]).toMatchObject({ 'credalent.ai.traits_dropped': 2 });
+    expect(JSON.stringify(warn.mock.calls)).not.toMatch(/Male|Arab|photo|Regional fit|Presentation/);
+    warn.mockRestore();
+  });
+
+  // B3 of the review: "Female accountant required, with IFRS reporting and month-end close." emptied the draft.
+  // SAFETY: mutation check: `only` ignored in `traitLineOf` (any flagged line drops what cites it) -> this test failed
+  // ("IFRS reporting" went). The quote no longer judged alone -> it failed too ("Team fit" stayed on "Female").
+  it('a line that also asks for work is flagged, and the competencies that cite it stay', async () => {
+    const mixed = 'Female accountant required, with IFRS reporting and month-end close.';
+    const onMixed = {
+      ...answer,
+      competencies: [
+        ...answer.competencies,
+        row('IFRS reporting', 'Reports they prepared under IFRS', 20, 3, 'mandatory', mixed),
+        row('Month-end close', 'A close they ran', 10, 3, 'mandatory', 'month-end close'),
+        // Review 2: a quote of the request alone, out of a line that also asks for work, backs nothing.
+        row('Team fit', 'Fits the team', 10, 3, 'mandatory', 'Female'),
+      ],
+    };
+    const draft = await draftOf(onMixed, `${description} ${mixed}`);
+    const names = draft.competencies.map((c) => c.name);
+    expect(names).toEqual(expect.arrayContaining(['IFRS reporting', 'Month-end close']));
+    expect(names).not.toContain('Team fit');
+    expect(draft.notes).toEqual([{ kind: 'protected', line: mixed, asks: ['gender'], dropped: ['Team fit'] }]);
+  });
+
+  // Review 3: a quote with no word in it ("24/7") is not a request.
+  // SAFETY: mutation check: `onlyRequestWords` true for a text with no word -> this test failed ("Round-the-clock care" went).
+  it('a quote with no letters out of a flagged line still backs its item', async () => {
+    const care = 'Female nurse required to give 24/7 professional care.';
+    const cited = {
+      ...answer,
+      competencies: [
+        ...answer.competencies,
+        row('Round-the-clock care', 'Shifts they covered', 10, 3, 'mandatory', '24/7'),
+      ],
+    };
+    const draft = await draftOf(cited, `${description} ${care}`);
+    expect(draft.competencies.map((c) => c.name)).toContain('Round-the-clock care');
+    expect(draft.notes).toEqual([{ kind: 'protected', line: care, asks: ['gender'], dropped: [] }]);
+  });
+
+  it("the model's own left-out line is not said twice, but is kept when the notes do not quote all of it", async () => {
+    const refused = { ...answer, refused: true, reason: 'Not a skill.', leftOut: `${line} ${photo}` };
+    expect((await draftOf(refused, unfair.description)).leftOut).toBeNull();
+    const wider = `We are a family business. ${photo}`;
+    const draft = await draftOf({ ...refused, leftOut: wider }, `${description} ${wider}`);
+    expect(draft.leftOut).toBe(wider);
+  });
+
+  it('Scenario: Work that only mentions such a word is not flagged', async () => {
+    const work = 'Build the single sign-on flow for our Arabic-speaking customers.';
+    const draft = await draftOf(answer, `${description} ${work}`);
+    expect(draft.notes).toEqual([]);
+    expect(draft.leftOutNonSkill).toBe(false);
   });
 });
 

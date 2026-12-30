@@ -61,6 +61,14 @@ describe('previewScorecardRatings', () => {
     );
   });
 
+  it('says an interview not held as such, and every other refusal as unavailable (AIV-P1-774)', async () => {
+    fake.preview.mockRejectedValueOnce(new InterviewError('interview_not_held'));
+    await expect(previewScorecardRatings({ interviewId: INTERVIEW, ratings })).resolves.toBe('notHeld');
+    fake.preview.mockRejectedValueOnce(new InterviewError('preview_changed'));
+    await expect(previewScorecardRatings({ interviewId: INTERVIEW, ratings })).resolves.toBeNull();
+    expect(fake.warn).not.toHaveBeenCalled();
+  });
+
   it('a malformed input or an interview the workspace does not have is not found', async () => {
     await expect(previewScorecardRatings({ interviewId: INTERVIEW, ratings: [] })).rejects.toThrow('404');
     // Two ratings of one competency are invalid here, by the interviews module's own schema, not an unexpected error.

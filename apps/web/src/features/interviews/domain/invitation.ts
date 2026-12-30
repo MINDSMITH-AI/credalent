@@ -19,6 +19,12 @@ export type SendInvitationResult = { ok: true } | { ok: false; error: Invitation
 export type CreateLinkResult =
   { ok: true; url: string; text: string } | { ok: false; error: Exclude<InvitationError, 'noEmail'> };
 
+/**
+ * What the preview reads of the stored interview once the time is saved (AIV-P1-774): the address it goes to, and the
+ * call tool (AIV-P1-199), null with no meeting link. The dialog's row is from before the save, so it says neither.
+ */
+export type StoredInvitation = { email: string | null; meetingTool: MeetingTool | null };
+
 /** The draft the preview shows, from the row and the time and interviewer just saved. */
 export type InvitationDraft = {
   interviewId: string;
@@ -31,8 +37,6 @@ export type InvitationDraft = {
   /** ISO time of the slot. */
   scheduledAt: string;
   competencies: string[];
-  /** The call's tool (AIV-P1-199), for the line on joining from the browser; null with no meeting link. */
-  meetingTool: MeetingTool | null;
   /** The time was moved (AIV-P1-310): an invitation sent before shows the old one, and the preview says so. */
   moved: boolean;
 };

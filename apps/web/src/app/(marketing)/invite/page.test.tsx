@@ -239,7 +239,7 @@ describe('/invite/welcome', () => {
     const aside = within(screen.getByRole('complementary'));
     expect(aside.getByRole('heading', { level: 2 }).textContent).toBe('As a recruiter you can');
     expect(aside.getByText('Approve scoring guides and record decisions')).toBeTruthy();
-    expect(aside.getByText('You decide. Credalent only suggests, and never rejects anyone.')).toBeTruthy();
+    expect(aside.getByText('People decide. Credalent only suggests, and never rejects anyone.')).toBeTruthy();
   });
 
   // Scenario: First steps fit the role.
@@ -270,7 +270,7 @@ describe('/invite/welcome', () => {
     const aside = within(screen.getByRole('complementary'));
     expect(aside.getByRole('heading', { level: 2 }).textContent).toBe('You are a member of Meridian Talent');
     expect(aside.queryAllByRole('listitem')).toEqual([]);
-    expect(aside.getByText('You decide. Credalent only suggests, and never rejects anyone.')).toBeTruthy();
+    expect(aside.getByText('People decide. Credalent only suggests, and never rejects anyone.')).toBeTruthy();
   });
 
   it('with no workspace there is nothing to welcome to: the desk says how to get one', async () => {

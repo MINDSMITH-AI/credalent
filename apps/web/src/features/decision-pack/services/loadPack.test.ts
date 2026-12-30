@@ -22,7 +22,7 @@ const fake = vi.hoisted(() => ({
   approvedRubric: vi.fn(),
   snapshot: vi.fn(),
   latest: vi.fn(),
-  countAssessed: vi.fn(),
+  ranking: vi.fn(),
   cvStatuses: vi.fn(),
   questions: vi.fn(),
   evidence: vi.fn(),
@@ -48,7 +48,7 @@ vi.mock('@/server/assessment', () => ({
   readSnapshotAsSystem: fake.snapshot,
   getAssessment: () => ({
     getLatestAssessment: fake.latest,
-    countAssessed: fake.countAssessed,
+    listRanking: fake.ranking,
     getSuggestedQuestions: fake.questions,
     scoreHistory: fake.history,
   }),
@@ -124,7 +124,10 @@ beforeEach(() => {
   fake.approvedRubric.mockResolvedValue(RUBRIC);
   fake.clientName.mockResolvedValue(null);
   fake.latest.mockResolvedValue(null);
-  fake.countAssessed.mockResolvedValue({ [JOB]: 2 });
+  fake.ranking.mockResolvedValue({
+    status: 'ranked',
+    rows: ['p1', 'p2'].map((candidateId) => ({ candidateId, notYetScored: false })),
+  });
   fake.cvStatuses.mockResolvedValue([]);
   fake.questions.mockResolvedValue(null);
   fake.evidence.mockResolvedValue([]);
@@ -271,6 +274,28 @@ describe('loadPack', () => {
     expect(JSON.stringify(await loadPackPreview(JOB, PACK))).not.toContain('"shortlist"');
   });
 
+  // AIV-P1-774: scored before its time, the interview is listed as ongoing and its recommendation is not counted.
+  it('says which rounds were scored before their time, once each, and counts none of them', async () => {
+    const early = (interviewId: string) => ({
+      id: interviewId,
+      jobId: JOB,
+      candidateId: 'p1',
+      round: 1,
+      roundName: null,
+      status: 'scheduled',
+      scorecardEarly: true,
+      interviewerUserId: id(38),
+    });
+    fake.interviews.mockImplementation(async (_ctx: object, filter: string) =>
+      filter === 'ongoing' ? [early(id(36)), early(id(37))] : [],
+    );
+    const page = await loadPack(JOB, PACK);
+    expect(page !== 'notFound' && page?.members[0]).toMatchObject({
+      scorecards: [],
+      early: [{ round: 1, roundName: null }],
+    });
+  });
+
   it('the pack with the job, its scoring guide version, each member by name, and how many others stay in the ranking', async () => {
     expect(await loadPack(JOB, PACK)).toEqual({
       jobId: JOB,
@@ -299,6 +324,7 @@ describe('loadPack', () => {
           summary: { status: 'preparing' },
           decision: null,
           facts: SARA_FACTS,
+          early: [],
           scorecards: [],
           now: null,
         },
@@ -598,7 +624,7 @@ describe('card text (AIV-P2-011) and loadPackPreview (AIV-P1-116)', () => {
       ],
     });
     // The counts and levels are this job's, for the pack's members only.
-    expect(fake.countAssessed).toHaveBeenCalledWith(fake.ctx, [JOB]);
+    expect(fake.ranking).toHaveBeenCalledWith(fake.ctx, JOB);
     expect(fake.cvStatuses).toHaveBeenCalledWith(fake.ctx, JOB, ['p1', 'p2']);
     // Once for the page's current scores (AIV-P1-287), once for the preview's levels.
     expect(fake.latest.mock.calls.map(([, c, j]) => [c, j])).toEqual([

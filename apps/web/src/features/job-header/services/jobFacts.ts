@@ -1,6 +1,7 @@
 import 'server-only';
 import { isAdmin, ForbiddenError, type WorkspaceContext } from '@credalent/workspaces';
 import { getAssessment } from '@/server/assessment';
+import { assessedRankings } from '@/server/assessed';
 import { getDecisions } from '@/server/decisions';
 import { getIntake } from '@/server/intake';
 import { getInterviews } from '@/server/interviews';
@@ -35,6 +36,7 @@ export async function loadJobFacts(ctx: WorkspaceContext, jobIds: readonly strin
   );
   const rankings = await getAssessment().listApplicantRankings(ctx, jobIds);
   const imported = await getIntake().countApplicationsForJobs(ctx, jobIds);
+  const assessed = await assessedRankings(ctx, rankings);
   for (const id of jobIds) {
     // The ranking lists the candidates assessed on the approved version who still apply (`countAssessed`'s count), so
     // "N of M" never exceeds M; `listRankings` does not filter by applicants. "People with evidence" is `evidenceFound`'s,
@@ -43,7 +45,7 @@ export async function loadJobFacts(ctx: WorkspaceContext, jobIds: readonly strin
     // read the job's applicants here too if the stepper's figure and the ranking's heading must agree.
     const ranking = rankings[id];
     if (!ranking) throw new ForbiddenError();
-    const rows = ranking.status === 'ranked' ? ranking.rows : [];
+    const rows = assessed.get(id) ?? [];
     const jobPacks = packs.get(id) ?? [];
     facts.set(id, {
       ...evidenceFound(rows),

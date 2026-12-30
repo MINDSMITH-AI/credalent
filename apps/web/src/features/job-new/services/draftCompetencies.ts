@@ -20,6 +20,7 @@ import {
   type DetailsRead,
   type DraftResult,
 } from '../domain/draft.ts';
+import { withCloseDay } from '../domain/closeDay.ts';
 import {
   DESCRIPTION_MAX,
   TEXT_MAX,
@@ -69,7 +70,7 @@ export async function draftCompetencies(form: FormData): Promise<DraftResult> {
         const found = await getDetailsExtraction().extractDetails(allowed.value.workspaceId, description);
         read = {
           status: 'read',
-          values: detailsToValues(found, allowed.value.clients),
+          values: withCloseDay(detailsToValues(found, allowed.value.clients), description),
           ...(found.salaryUnreadable && { salaryUnreadable: true }),
         };
       } catch (error) {
