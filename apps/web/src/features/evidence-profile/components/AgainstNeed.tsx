@@ -223,7 +223,7 @@ export function AgainstNeed({
   const request = (row: NeedRow) =>
     onRequest && (
       <Button
-        className="mb-2.5"
+        className="mb-3"
         aria-label={t('againstNeed.requestFor', { name: row.name })}
         onClick={() => onRequest(row.competencyId)}
       >
@@ -260,11 +260,11 @@ export function AgainstNeed({
                 {unseen.map((row) => (
                   <li
                     key={row.competencyId}
-                    className="flex flex-wrap items-center gap-x-4 gap-y-1 border-t border-border pt-2.5"
+                    className="flex flex-wrap items-center gap-x-4 gap-y-1 border-t border-border pt-3"
                   >
                     <span className="min-w-0 flex-1 basis-60">
                       <span className="block text-body font-bold text-text">{row.name}</span>
-                      <span className="block pb-2.5 text-meta text-text-2">
+                      <span className="block pb-3 text-meta text-text-2">
                         {t(row.claimed > 0 ? 'score.notInspectedClaimed' : 'score.notInspected')}
                       </span>
                     </span>
@@ -276,7 +276,7 @@ export function AgainstNeed({
           </>
         ) : (
           <div className="flex flex-col">
-            <h3 className="pb-2.5 text-card text-text">{t('againstNeed.summary', { meets, count: rows.length })}</h3>
+            <h3 className="pb-3 text-card text-text">{t('againstNeed.summary', { meets, count: rows.length })}</h3>
             <ul>
               {rows.map((row) => (
                 <li key={row.competencyId} className="border-t border-border">

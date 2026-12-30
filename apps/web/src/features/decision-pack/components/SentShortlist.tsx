@@ -139,7 +139,7 @@ export function SentShortlist({ page, sent, view }: { page: SendPage; sent: Sent
           ))}
         </div>
       )}
-      <div className="flex flex-wrap gap-2.5">
+      <div className="flex flex-wrap gap-3">
         {/* packHref builds the path from opaque ids, which typed routes cannot check. */}
         <Link href={packHref(page.jobId, sent.packId) as Route} className={buttonClassName('secondary', 'compact')}>
           {t('openPack')}

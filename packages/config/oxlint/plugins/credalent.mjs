@@ -81,6 +81,14 @@ const TEXT_TOKENS = new Set([
 const TEXT_CLASS = new RegExp(`${START}text-([a-z][a-z0-9-]*?)(?:\\/\\d+)?(?=[\\s'"\`]|$)`, 'g');
 const unknownText = (text) =>
   [...text.matchAll(TEXT_CLASS)].some(([, name]) => !TEXT_TOKENS.has(name) && !/^[2-9]xl$/.test(name));
+// AIV-P1-695: gaps, padding and margins sit on the spacing scale, never on a fraction of a step (gap-1.5, -mt-0.75).
+// shortcut: whole steps off the scale (gap-7, px-10) pass, add them when DESIGN.md says what replaces 28 and 40 px.
+const SPACING = new RegExp(`${START}(-?(?:gap|space|scroll-[mp]|[mp])(?:-?[xytrbles])?-)(\\d*\\.\\d+)(?![\\w.])`, 'g');
+const STEPS = [12, 9, 8, 6, 5, 4, 3, 2, 1];
+/** The closest step on the scale; halfway goes up (6 px to 8 px). */
+const nearestStep = (step) => STEPS.reduce((a, b) => (Math.abs(b - step) < Math.abs(a - step) ? b : a));
+/** Sizes inside the shared components come from the design system (Chip, Button large). */
+const UI_PACKAGE = /packages\/ui\//;
 // On a control itself, any other height is off too: 32, 56, an arbitrary one or a `size-` under 44.
 const CONTROLS = new Set(['button', 'input', 'select', 'summary', 'a', 'Button', 'Input', 'Select', 'Link']);
 const OFF_HEIGHT = new RegExp(
@@ -102,6 +110,7 @@ const uiScale = {
       height: 'Controls are 44 px (h-11); 36 px only in a dense table, through Button size="compact" (DESIGN.md).',
       token:
         'Not a theme token, so Tailwind drops it: use text-title, text-section, text-card, a text colour token ... (DESIGN.md).',
+      spacing: '{{found}} is off the spacing scale, use {{nearest}} (DESIGN.md).',
       large: 'The 52 px large button is for the website and sign-in pages only (DESIGN.md).',
     },
   },
@@ -112,6 +121,13 @@ const uiScale = {
       const text = BUTTON.test(context.filename) ? raw.replaceAll('in-data-dense:pointer-fine:h-9', '') : raw;
       for (const [messageId, pattern] of STYLE) if (pattern.test(text)) context.report({ node, messageId });
       if (unknownText(text)) context.report({ node, messageId: 'token' });
+      if (!UI_PACKAGE.test(context.filename))
+        for (const [, utility, step] of text.matchAll(SPACING))
+          context.report({
+            node,
+            messageId: 'spacing',
+            data: { found: utility + step, nearest: utility + nearestStep(Number(step)) },
+          });
     };
     const publicFile = PUBLIC.test(context.filename);
     return {

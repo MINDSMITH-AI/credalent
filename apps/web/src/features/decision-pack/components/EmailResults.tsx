@@ -134,7 +134,7 @@ function Report({ report }: { report: PackResultsData }) {
           {person.sections.map((s) => (
             <div key={s.title}>
               <h5 className="text-meta font-bold text-text-2">{s.title}</h5>
-              <ul className="flex list-disc flex-col gap-1 ps-4.5">
+              <ul className="flex list-disc flex-col gap-1 ps-5">
                 {s.items.map((item, n) => (
                   <li key={n}>
                     {item.text}

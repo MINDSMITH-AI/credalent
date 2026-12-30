@@ -26,7 +26,7 @@ export function HowWeTellYou({ choices, failed, onChange, onRetry }: HowWeTellYo
   return (
     <div className="flex min-w-0 flex-col gap-5">
       <Card as="section" flush aria-labelledby="choices-title">
-        <h2 id="choices-title" className="px-5 pt-5 pb-3.5 text-card font-bold text-text">
+        <h2 id="choices-title" className="px-5 pt-5 pb-4 text-card font-bold text-text">
           {t('title')}
         </h2>
         {failed && (

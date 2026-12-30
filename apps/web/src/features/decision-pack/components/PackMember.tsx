@@ -47,7 +47,7 @@ export function PackMember({
     <li>
       <section aria-labelledby={titleId}>
         <div className="grid gap-x-6 gap-y-4 px-6 py-4 lg:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)_minmax(0,1.4fr)]">
-          <div className="flex min-w-0 flex-col gap-1.5">
+          <div className="flex min-w-0 flex-col gap-2">
             <div className="flex items-center gap-3">
               <Avatar name={m.name ?? ''} />
               <h3 id={titleId} className="min-w-0 text-card text-text">
@@ -146,7 +146,7 @@ export function PackMember({
 function SnapshotScore({ member: m }: { member: Member }) {
   const t = useTranslations();
   return (
-    <div className="flex min-w-0 flex-col gap-1.5">
+    <div className="flex min-w-0 flex-col gap-2">
       <span className="text-meta text-text-2">
         {m.added ? t('decisionPack.snapshot.whenOn', { date: m.added.at }) : t('decisionPack.snapshot.when')}
       </span>

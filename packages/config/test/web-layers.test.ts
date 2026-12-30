@@ -6,7 +6,7 @@ import { describe, expect, it } from 'vitest';
 const configDir = dirname(import.meta.dirname);
 const oxlintBin = join(dirname(createRequire(import.meta.url).resolve('oxlint/package.json')), 'bin', 'oxlint');
 
-type Diagnostic = { filename: string; code: string; labels: { span: { line: number } }[] };
+type Diagnostic = { filename: string; code: string; message: string; labels: { span: { line: number } }[] };
 
 function lintFixtures(config = 'web', fixtures = 'web'): Map<string, string[]> {
   let out: string;
@@ -21,7 +21,8 @@ function lintFixtures(config = 'web', fixtures = 'web'): Map<string, string[]> {
   const byFile = new Map<string, string[]>();
   for (const d of (JSON.parse(out) as { diagnostics: Diagnostic[] }).diagnostics) {
     const file = d.filename.split('features/')[1] ?? d.filename;
-    byFile.set(file, [...(byFile.get(file) ?? []), d.code, `${d.code} at line ${d.labels[0]?.span.line}`]);
+    const line = d.labels[0]?.span.line;
+    byFile.set(file, [...(byFile.get(file) ?? []), d.code, `${d.code} at line ${line}`, `line ${line}: ${d.message}`]);
   }
   return byFile;
 }
@@ -70,10 +71,29 @@ describe('web layer lint rules', () => {
     expect(found.get(file)).toContain(code);
   });
 
+  // AIV-P1-695: a gap, padding or margin on a fraction of a step, and the nearest scale value it names.
+  it('names the nearest spacing step for each off-scale class, and passes the rest', () => {
+    const spacing = (found.get('test/fixtures/web/src/app/OffScale.tsx') ?? []).filter((d) =>
+      d.includes('spacing scale'),
+    );
+    expect(spacing.toSorted()).toEqual(
+      [
+        [15, 'gap-1.5', 'gap-2'],
+        [16, 'py-2.5', 'py-3'],
+        [17, 'p-4.5', 'p-5'],
+        [18, 'gap-0.5', 'gap-1'],
+        [19, '-mt-1.5', '-mt-2'],
+        [20, 'space-x-2.5', 'space-x-3'],
+        [21, 'ps-3.5', 'ps-4'],
+      ].map(([line, off, near]) => `line ${line}: ${off} is off the spacing scale, use ${near} (DESIGN.md).`),
+    );
+  });
+
   it.each([
     ['a presentational component using only domain types and props', 'alpha/components/Good.tsx'],
     ['a formatted metric through Kpi and its basis marker', 'alpha/components/MetricWithBasis.tsx'],
     ['the same copy through t("evidence.request.send")', 'test/fixtures/web/src/app/Translated.tsx'],
+    ['a design-system size inside packages/ui', 'test/fixtures/web/packages/ui/src/Chip.tsx'],
     ['literal text in a test file', 'test/fixtures/web/src/app/HardCoded.test.tsx'],
   ])('%s passes', (_, file) => {
     expect(found.get(file)).toBeUndefined();

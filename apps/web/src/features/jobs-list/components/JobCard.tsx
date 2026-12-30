@@ -90,10 +90,7 @@ export function JobCard({ row, canImport }: { row: JobRow; canImport: boolean })
       <div className="flex flex-col gap-2">
         <dl className="grid grid-cols-[1fr_1fr_1fr] gap-2">
           {FIGURES.map((figure, i) => (
-            <div
-              key={figure}
-              className="flex flex-col items-center gap-0.5 rounded-control bg-surface-subtle px-1 py-2"
-            >
+            <div key={figure} className="flex flex-col items-center gap-1 rounded-control bg-surface-subtle px-1 py-2">
               <dd className="order-first text-card font-bold tabular-nums text-text">
                 {figures?.[i] ?? (
                   <>

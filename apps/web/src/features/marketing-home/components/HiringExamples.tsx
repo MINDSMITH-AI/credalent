@@ -22,7 +22,7 @@ export function hiringExamples(t: Awaited<ReturnType<typeof getTranslations>>, r
               {name}
               <b>{t('home.tour.weight', { weight })}</b>
             </p>
-            <div className="mt-1.5 h-1.5 rounded-full bg-score-track">
+            <div className="mt-2 h-1.5 rounded-full bg-score-track">
               <div className="h-full rounded-full bg-score-fill" style={{ width: weight + '%' }} />
             </div>
           </div>

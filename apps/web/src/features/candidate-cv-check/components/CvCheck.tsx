@@ -35,7 +35,7 @@ const size = (bytes: number) =>
 
 const values = (check: Check) => ({ pages: check.params.pages?.join(', ') ?? '', count: check.params.count ?? 0 });
 
-const line = 'flex items-start gap-3 border-t border-border py-3.5';
+const line = 'flex items-start gap-3 border-t border-border py-4';
 
 function Results({ result }: { result: CvCheckResult }) {
   const t = useTranslations('cvCheck');
@@ -101,7 +101,7 @@ function JobResults({ title, match }: { title: string; match: CvJobMatch }) {
         </p>
         <p className="text-meta text-text-2">{t('aidNote')}</p>
       </div>
-      <div className="border-t border-border py-3.5">
+      <div className="border-t border-border py-4">
         <h3 className="font-bold">{t('missingTitle')}</h3>
         {match.missing.length ? (
           <>
@@ -118,14 +118,14 @@ function JobResults({ title, match }: { title: string; match: CvJobMatch }) {
           <p className="text-text-2">{t('missingNone')}</p>
         )}
       </div>
-      <div className="border-t border-border pt-3.5">
+      <div className="border-t border-border pt-4">
         <h3 className="font-bold">{t('writingTitle')}</h3>
         {!match.writing?.length ? (
           <p className="text-text-2">{t(match.writing ? 'writingNone' : 'writingUnread')}</p>
         ) : (
           <ul>
             {match.writing.map(({ rule, excerpt, word, count }, i) => (
-              <li key={`${i}-${rule}`} className="flex flex-col gap-0.5 py-2">
+              <li key={`${i}-${rule}`} className="flex flex-col gap-1 py-2">
                 <p className="font-bold">{t(`finding.${rule}`, { word: word ?? '', count: count ?? 0 })}</p>
                 <q className="break-words text-text-2">{excerpt}</q>
                 <p className="text-meta text-text-2">{t(`writing.${rule}`)}</p>
@@ -146,7 +146,7 @@ export function CvCheck({ jobs, job, onJob, file, state, onFile, onRun }: CvChec
     <div className="flex flex-col gap-6">
       <PageHeader title={t('title')} description={t('intro')} />
       <Card as="section" aria-label={t('yourCv')} contentClassName="flex flex-wrap items-end justify-between gap-4">
-        <div className="flex min-w-0 flex-col gap-1.5">
+        <div className="flex min-w-0 flex-col gap-2">
           <span className="text-label font-bold">{t('yourCv')}</span>
           <FilePicker
             label={t('upload')}
@@ -166,7 +166,7 @@ export function CvCheck({ jobs, job, onJob, file, state, onFile, onRun }: CvChec
           />
         </div>
         {chosen && (
-          <div className="flex min-w-0 max-w-sm flex-[1_1_260px] flex-col gap-1.5">
+          <div className="flex min-w-0 max-w-sm flex-[1_1_260px] flex-col gap-2">
             <Label htmlFor="cv-job">{t('checkAgainst')}</Label>
             <Select id="cv-job" value={chosen.slug} disabled={running} onChange={(event) => onJob(event.target.value)}>
               {jobs.map(({ slug, title }) => (

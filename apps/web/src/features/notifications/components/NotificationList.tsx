@@ -27,7 +27,7 @@ const icons: Record<RowIcon, [ComponentType<{ className?: string }>, TileTone]> 
   support: [LifeBuoy, 'brand'],
 };
 
-const eyebrow = 'border-t border-border px-5 pt-3.5 pb-2.5 text-meta font-bold text-text-3 uppercase';
+const eyebrow = 'border-t border-border px-5 pt-4 pb-3 text-meta font-bold text-text-3 uppercase';
 
 function Row({ row, actions }: { row: NotificationView; actions: NotificationActions }) {
   const t = useTranslations('bell');
@@ -35,7 +35,7 @@ function Row({ row, actions }: { row: NotificationView; actions: NotificationAct
   return (
     <li
       data-new={row.isNew || undefined}
-      className="relative grid grid-cols-[2.5rem_minmax(0,1fr)_auto] items-start gap-3.5 border-t border-border px-5 py-4 data-new:bg-brand-subtle"
+      className="relative grid grid-cols-[2.5rem_minmax(0,1fr)_auto] items-start gap-4 border-t border-border px-5 py-4 data-new:bg-brand-subtle"
     >
       {row.isNew && <span aria-hidden="true" className="absolute start-2 top-8 size-1.75 rounded-full bg-brand" />}
       <Tile tone={tone} className={row.isNew && tone === 'brand' ? 'bg-surface' : ''}>
@@ -46,8 +46,8 @@ function Row({ row, actions }: { row: NotificationView; actions: NotificationAct
           {row.isNew && <span className="sr-only">{t('new')} </span>}
           {row.title}
         </p>
-        <p className="mt-0.5 text-body text-text-2">{row.line}</p>
-        <div className="mt-2.5 flex flex-wrap items-center gap-2.5">
+        <p className="mt-1 text-body text-text-2">{row.line}</p>
+        <div className="mt-3 flex flex-wrap items-center gap-3">
           <Link
             href={row.action.href as Route}
             onClick={() => actions.onOpen(row.id)}
@@ -102,7 +102,7 @@ export function NotificationList({ rows, actions, sections = false }: Notificati
         </p>
       )}
       {actions.cleared && (
-        <div className="mx-5 my-3 flex items-center justify-between gap-3 rounded-control bg-panel px-3.5 py-1 text-on-panel">
+        <div className="mx-5 my-3 flex items-center justify-between gap-3 rounded-control bg-panel px-4 py-1 text-on-panel">
           <output>{t('cleared')}</output>
           {/* The cleared row's own button is gone, so the keyboard lands on the way back. */}
           <button
@@ -111,7 +111,7 @@ export function NotificationList({ rows, actions, sections = false }: Notificati
               if (document.activeElement === document.body) undo?.focus();
             }}
             onClick={actions.onUndo}
-            className="min-h-11 cursor-pointer px-1.5 font-bold text-brand-mint underline"
+            className="min-h-11 cursor-pointer px-2 font-bold text-brand-mint underline"
           >
             {t('undo')}
           </button>

@@ -13,8 +13,8 @@ import {
 } from '../domain/settings.ts';
 import { FoldedTimings, SaveArea } from './SettingFields.tsx';
 
-const row = 'flex flex-wrap items-center gap-x-6 gap-y-2.5 border-t border-border py-4';
-const titleCol = 'flex min-w-0 flex-[1_1_280px] flex-col gap-0.5';
+const row = 'flex flex-wrap items-center gap-x-6 gap-y-3 border-t border-border py-4';
+const titleCol = 'flex min-w-0 flex-[1_1_280px] flex-col gap-1';
 const note = 'text-meta text-text-2';
 
 function Row({ title, help, children }: { title: ReactNode; help?: ReactNode; children: ReactNode }) {

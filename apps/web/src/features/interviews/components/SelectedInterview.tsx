@@ -71,7 +71,7 @@ function Chosen({
   const tests = [...new Set(entry.rows.flatMap((row) => row.competencies))];
   return (
     <div className="flex flex-col gap-3">
-      <div className="flex min-w-0 flex-col gap-0.5">
+      <div className="flex min-w-0 flex-col gap-1">
         <h3 className="text-card font-bold">{first.candidate ?? t('unnamed')}</h3>
         <span className="text-meta text-text-2">
           {c('job', { job: first.job, round: first.roundName ?? t('roundNumber', { n: first.round }) })}
@@ -116,7 +116,7 @@ function Chosen({
       {tests.length > 0 && (
         <div>
           <h4 className="text-meta font-bold text-text-2">{c('test')}</h4>
-          <ul className="mt-1.5 flex flex-col gap-1">
+          <ul className="mt-2 flex flex-col gap-1">
             {tests.map((name) => (
               <li key={name} className="flex gap-2">
                 <span className="flex h-lh items-center text-text-2">

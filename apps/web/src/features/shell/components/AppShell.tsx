@@ -339,7 +339,7 @@ export function AppShell({
     <div className="min-h-screen print:block">
       <header
         ref={headerRef}
-        className="flex flex-wrap items-center gap-x-3 gap-y-2 border-b border-border bg-surface px-4 md:px-6 py-1 md:py-2.5 lg:sticky lg:top-0 lg:z-30 lg:ms-(--shell-rail) print:hidden"
+        className="flex flex-wrap items-center gap-x-3 gap-y-2 border-b border-border bg-surface px-4 md:px-6 py-1 md:py-3 lg:sticky lg:top-0 lg:z-30 lg:ms-(--shell-rail) print:hidden"
       >
         <Button
           variant="ghost"
@@ -497,7 +497,7 @@ export function AppShell({
         <ul ref={listRef} className="flex flex-col gap-1">
           {operator?.groups.map((group) => (
             <li key={group.id} className="not-first:mt-3">
-              <p id={`${navId}-${group.id}`} className="mb-0.5 px-3 text-eyebrow text-text-3 uppercase">
+              <p id={`${navId}-${group.id}`} className="mb-1 px-3 text-eyebrow text-text-3 uppercase">
                 {group.label}
               </p>
               <ul aria-labelledby={`${navId}-${group.id}`} className="flex flex-col pointer-coarse:gap-1">
@@ -623,7 +623,7 @@ export function AppShell({
             {/* AIV-P5-057: shown to admins only (the server decides); nothing is paused, so no lock, price or link. */}
             {member?.trialEnded && (
               <Note className="flex max-w-none items-start gap-2">
-                <Clock aria-hidden="true" className="mt-0.5 size-4 shrink-0" />
+                <Clock aria-hidden="true" className="mt-1 size-4 shrink-0" />
                 <span>{t('trialEnded')}</span>
               </Note>
             )}

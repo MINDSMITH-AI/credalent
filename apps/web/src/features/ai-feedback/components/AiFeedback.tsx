@@ -20,7 +20,7 @@ export function AiFeedback({ view }: { view: FeedbackView }) {
     if (view.asking) reason.current?.focus();
   }, [view.asking]);
   return (
-    <fieldset className="flex min-w-0 flex-col gap-1.5">
+    <fieldset className="flex min-w-0 flex-col gap-2">
       <legend className="sr-only">{t(`group.${view.kind}`)}</legend>
       <div className="flex flex-wrap items-center gap-1">
         <IconButton

@@ -203,7 +203,7 @@ function Message({ message }: { message: SupportConversationMessage }) {
   if (message.kind === 'note')
     return (
       <li className="rounded-control border border-dashed border-warn-border bg-warn-bg px-4 py-3">
-        <p className="flex items-center gap-1.5 text-meta font-bold text-warn-text">
+        <p className="flex items-center gap-2 text-meta font-bold text-warn-text">
           <Lock aria-hidden="true" className="size-3.5" />
           {t('request.teamOnly')}
         </p>
@@ -247,7 +247,7 @@ function Composer({
         ]}
       />
       {note && (
-        <p className="flex items-center gap-1.5 text-meta font-bold text-warn-text">
+        <p className="flex items-center gap-2 text-meta font-bold text-warn-text">
           <Lock aria-hidden="true" className="size-3.5" />
           {t('teamOnly')}
         </p>

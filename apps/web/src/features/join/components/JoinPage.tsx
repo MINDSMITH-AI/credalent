@@ -49,10 +49,10 @@ export function JoinPage({ wordmark, stepLabel, step, title, lead, panel, childr
         <Link href="/" className="self-start no-underline">
           <Logo wordmark={wordmark} />
         </Link>
-        <div className="flex w-full max-w-[470px] flex-col gap-6.5">
+        <div className="flex w-full max-w-[470px] flex-col gap-6">
           <div>
             <p className="sr-only">{stepLabel}</p>
-            <div aria-hidden="true" className="flex gap-1.5">
+            <div aria-hidden="true" className="flex gap-2">
               {[1, 2, 3].map((n) => (
                 <span
                   key={n}
@@ -61,7 +61,7 @@ export function JoinPage({ wordmark, stepLabel, step, title, lead, panel, childr
               ))}
             </div>
           </div>
-          <div className="flex flex-col gap-4.5">
+          <div className="flex flex-col gap-5">
             <div className="flex flex-col gap-2">
               <h1 className="font-display text-title text-balance">{title}</h1>
               <p className="text-lead text-text-2">{lead}</p>
@@ -78,7 +78,7 @@ export function JoinPage({ wordmark, stepLabel, step, title, lead, panel, childr
               {panel.lines.length > 0 && (
                 <ul className="flex flex-col gap-4 text-lead text-on-panel">
                   {panel.lines.map((line) => (
-                    <li key={line} className="flex items-center gap-3.5">
+                    <li key={line} className="flex items-center gap-4">
                       <CheckIcon className="size-5.5 shrink-0 text-brand-mint" />
                       {line}
                     </li>

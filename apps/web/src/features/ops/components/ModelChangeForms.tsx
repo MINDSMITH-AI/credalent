@@ -118,7 +118,7 @@ export function AddModelChange({ view, released }: { view: ModelChangeView; rele
             )}
           </Field>
           <fieldset
-            className="flex flex-col gap-1.5"
+            className="flex flex-col gap-2"
             aria-describedby={versionsError ? 'model-log-templates' : undefined}
           >
             <legend className="text-label text-text">{t('fields.templates')}</legend>

@@ -70,7 +70,7 @@ export function ChooseForInterview({ view }: { view: ChooseView }) {
       </ul>
       <p className="mt-3">{t('round')}</p>
       <p>{t('interviewer')}</p>
-      <div className="mt-3 flex flex-col gap-1.5">
+      <div className="mt-3 flex flex-col gap-2">
         <Label htmlFor={reasonId}>{t('reason')}</Label>
         <Textarea
           id={reasonId}

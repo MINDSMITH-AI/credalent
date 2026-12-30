@@ -45,9 +45,9 @@ export function Subscription({ plan, price, model }: { plan: MyPlan; price: stri
         level={2}
         title={t('productName')}
         className="max-w-150"
-        contentClassName="flex flex-col gap-3.5"
+        contentClassName="flex flex-col gap-4"
       >
-        <div className="flex flex-wrap items-center gap-2.5">
+        <div className="flex flex-wrap items-center gap-3">
           <StatusBadge status={BADGE[plan.state]} label={t(`manage.badge.${plan.state}`)} />
           <output className="font-bold">{t(`manage.${plan.state}`, { until: plan.until })}</output>
         </div>

@@ -107,16 +107,16 @@ export function Checkout({ step, price, pending, failed, onPay }: CheckoutProps)
             level={2}
             title={c('order')}
             className="min-w-0 flex-[4_1_320px]"
-            contentClassName="flex flex-col gap-3.5"
+            contentClassName="flex flex-col gap-4"
           >
             <p className="flex items-baseline justify-between gap-3">
               <span className="font-bold">{c('item')}</span>
               <span className="font-display text-section tabular-nums">{price}</span>
             </p>
-            <ul className="flex flex-col gap-2.5 border-t border-border pt-3.5">
+            <ul className="flex flex-col gap-3 border-t border-border pt-4">
               {ORDER_FEATURES.map((key) => (
-                <li key={key} className="flex items-start gap-2.5">
-                  <CheckIcon className="mt-0.5 size-4 flex-none text-brand-text" />
+                <li key={key} className="flex items-start gap-3">
+                  <CheckIcon className="mt-1 size-4 flex-none text-brand-text" />
                   <span>{t(`features.${key}`)}</span>
                 </li>
               ))}

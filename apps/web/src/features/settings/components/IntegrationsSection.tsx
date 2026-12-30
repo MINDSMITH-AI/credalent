@@ -17,7 +17,7 @@ import { Button, CheckIcon, Chip, Label, LockedButton, PreviewConfirmCard, Texta
 import { useId } from 'react';
 import { CONNECTOR_REASON_MAX, PRIVACY_HREF, type ConnectorView } from '../domain/connector.ts';
 
-const row = 'flex flex-wrap items-center gap-x-6 gap-y-2.5 border-t border-border py-4';
+const row = 'flex flex-wrap items-center gap-x-6 gap-y-3 border-t border-border py-4';
 const note = 'text-meta text-text-2';
 
 export function IntegrationsSection({
@@ -38,7 +38,7 @@ export function IntegrationsSection({
   const turn = view.enabled ? tc('turnOff') : tc('turnOn');
   return (
     <div className={row}>
-      <div className="flex min-w-0 flex-[1_1_280px] flex-col gap-0.5">
+      <div className="flex min-w-0 flex-[1_1_280px] flex-col gap-1">
         <h3 className="text-body font-bold text-text">{tc('name')}</h3>
         <p className={note}>{tc('description')}</p>
         {/* The same statement as the turn-on preview, so the row never says less than leaves (ADR-021 point 1). */}
@@ -85,7 +85,7 @@ export function IntegrationsSection({
               <a href={PRIVACY_HREF} className="w-fit font-bold text-text underline underline-offset-2">
                 {tc('privacy')}
               </a>
-              <div className="flex flex-col gap-1.5">
+              <div className="flex flex-col gap-2">
                 <Label htmlFor={reasonId}>{tc('reason')}</Label>
                 <Textarea
                   id={reasonId}

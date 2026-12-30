@@ -149,7 +149,7 @@ export function PortalFrame({
                 <b className="text-section font-bold">{branding.name}</b>
               </span>
               <span
-                className={`flex flex-col gap-0.5 text-meta sm:items-end ${branding.brandColor ? '' : 'text-text-2'}`}
+                className={`flex flex-col gap-1 text-meta sm:items-end ${branding.brandColor ? '' : 'text-text-2'}`}
               >
                 {header && <span>{header}</span>}
                 {/* The accent marks the workspace's links only (ADR-016); in the preview the recruiter stays on their page. */}
@@ -391,7 +391,7 @@ export function PortalSent({ page, model, branding }: { page: Page; model: SentM
           )}
           <output className="block text-meta empty:hidden">
             {problem && (
-              <span className="flex items-start gap-1.5 text-err-text">
+              <span className="flex items-start gap-2 text-err-text">
                 <InfoIcon />
                 {/* A failed delete rolled everything back (AIV-P1-405): nothing was changed. */}
                 {t(phase === 'failed' ? 'deleteFailed' : phase)}
@@ -440,7 +440,7 @@ function Item({
   // Nothing given at a send (AIV-P2-165): the link field, the item's first, carries the mark and the error line.
   const missing = model.missing.items.includes(item.competencyId);
   return (
-    <Card as="section" aria-labelledby={`${id}-title`} contentClassName="flex flex-col gap-3.5">
+    <Card as="section" aria-labelledby={`${id}-title`} contentClassName="flex flex-col gap-4">
       <div className="flex items-center gap-3">
         <Tile>
           <FileText className="size-4.5" />
@@ -503,14 +503,14 @@ function Item({
       <div
         role={item.listedProfile ? undefined : 'group'}
         aria-labelledby={item.listedProfile ? undefined : `${id}-inspect`}
-        className="flex flex-col gap-3.5"
+        className="flex flex-col gap-4"
       >
         {!item.listedProfile && (
           <h3 id={`${id}-inspect`} className="text-card text-text">
             {t('portal.inspectable')}
           </h3>
         )}
-        <div className="flex flex-col gap-1.5">
+        <div className="flex flex-col gap-2">
           <Label htmlFor={`${id}-link`}>{t('portal.link')}</Label>
           <Input
             id={`${id}-link`}
@@ -547,7 +547,7 @@ function Item({
         )}
       </div>
       {!item.listedProfile && (
-        <fieldset aria-labelledby={`${id}-told`} className="flex min-w-0 flex-col gap-1.5">
+        <fieldset aria-labelledby={`${id}-told`} className="flex min-w-0 flex-col gap-2">
           <h3 id={`${id}-told`} className="text-card text-text">
             {t('portal.toldGroup')}
           </h3>
@@ -567,7 +567,7 @@ function Item({
         </fieldset>
       )}
       <Checkbox
-        className="min-h-11 border-t border-border pt-2.5"
+        className="min-h-11 border-t border-border pt-3"
         label={t('portal.interview')}
         disabled={disabled}
         checked={state.interview}
@@ -581,7 +581,7 @@ function LoginItem({ n, model }: { n: number; model: PortalModel }) {
   const t = useTranslations('portal.login');
   const id = useId();
   return (
-    <Card as="section" aria-labelledby={`${id}-title`} contentClassName="flex flex-col gap-3.5">
+    <Card as="section" aria-labelledby={`${id}-title`} contentClassName="flex flex-col gap-4">
       <h2 id={`${id}-title`} className="font-display text-section text-text">
         {t('title', { n })}
       </h2>
@@ -640,7 +640,7 @@ function Actions({ model }: { model: PortalModel }) {
         {phase === 'saved' && t(model.account ? 'savedAccount' : 'saved')}
         {phase === 'answered' && t('answered')}
         {problem && (
-          <span className="flex items-start gap-1.5 text-err-text">
+          <span className="flex items-start gap-2 text-err-text">
             <InfoIcon />
             {t(
               phase === 'questionsMissing'

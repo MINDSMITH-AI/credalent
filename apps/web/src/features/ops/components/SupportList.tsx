@@ -255,7 +255,7 @@ function Team({ queue }: { queue: SupportQueue }) {
     <Card as="section" level={2} title={t('team')}>
       <ul className="flex flex-col gap-3">
         {queue.team.map((member) => (
-          <li key={member.id} className="flex flex-col gap-1.5">
+          <li key={member.id} className="flex flex-col gap-2">
             <span className="flex items-center justify-between gap-2">
               <span className="flex min-w-0 items-center gap-2">
                 <Avatar name={member.name} />

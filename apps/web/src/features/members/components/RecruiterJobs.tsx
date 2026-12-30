@@ -95,7 +95,7 @@ export function RecruiterJobs({
 export function ChoiceLines({ view }: { view: PersonView }) {
   const tp = useTranslations('members.person');
   return (
-    <ul aria-label={tp('jobs')} className="flex flex-col gap-1.5 text-text">
+    <ul aria-label={tp('jobs')} className="flex flex-col gap-2 text-text">
       {choicesChanged(view.person.inGroups?.rows ?? [], view.picked).map((row) => (
         <li key={row.id}>{tp('choiceLine', { job: row.title, choice: tp(`choices.${row.choice}`) })}</li>
       ))}

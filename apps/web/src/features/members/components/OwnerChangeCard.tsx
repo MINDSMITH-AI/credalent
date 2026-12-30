@@ -31,12 +31,12 @@ export function OwnerChangeCard({ change, stopped, pending, failed, onStop }: Ow
   if (!change) return null;
   const values = { name: change.to ?? t('someone'), date: new Date(change.applyAt) };
   return (
-    <Card className="flex flex-col gap-3.5">
-      <div className="flex min-w-0 flex-col gap-0.5">
+    <Card className="flex flex-col gap-4">
+      <div className="flex min-w-0 flex-col gap-1">
         <h2 className="font-display text-section text-text">{t('title')}</h2>
         <p className="text-text-2">{t('lead', values)}</p>
       </div>
-      <div className="flex flex-wrap items-center gap-3 border-t border-border pt-3.5">
+      <div className="flex flex-wrap items-center gap-3 border-t border-border pt-4">
         <p className="min-w-45 flex-1 text-text">{t('until', values)}</p>
         <Button disabled={pending} onClick={onStop}>
           {pending ? t('stopping') : t('stop')}

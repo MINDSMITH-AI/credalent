@@ -42,9 +42,9 @@ const icons: Record<BellRow['kind'], [ComponentType<{ className?: string }>, Til
   support_access: [KeyRound, 'brand'],
 };
 
-const eyebrow = 'border-t border-border px-5 pt-3.5 pb-2.5 text-meta font-bold text-text-3 uppercase';
+const eyebrow = 'border-t border-border px-5 pt-4 pb-3 text-meta font-bold text-text-3 uppercase';
 const rowLink =
-  'relative grid grid-cols-[2.5rem_minmax(0,1fr)_auto] items-start gap-3.5 border-t border-border px-5 py-4 hover:bg-surface-subtle data-new:bg-brand-subtle';
+  'relative grid grid-cols-[2.5rem_minmax(0,1fr)_auto] items-start gap-4 border-t border-border px-5 py-4 hover:bg-surface-subtle data-new:bg-brand-subtle';
 
 export function OperatorBell({ view }: { view: OperatorBellView }) {
   const t = useTranslations('ops.bell');
@@ -65,7 +65,7 @@ export function OperatorBell({ view }: { view: OperatorBellView }) {
                 {row.isNew && <span className="sr-only">{t('new')} </span>}
                 {row.title}
               </span>
-              {row.line && <span className="mt-0.5 block text-body break-words text-text-2">{row.line}</span>}
+              {row.line && <span className="mt-1 block text-body break-words text-text-2">{row.line}</span>}
             </span>
             <span className="text-meta text-text-3">{row.age}</span>
           </Link>

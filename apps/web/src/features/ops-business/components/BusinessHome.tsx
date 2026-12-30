@@ -180,7 +180,7 @@ function Figures({ view, period }: Props) {
       };
 
   return (
-    <div className="grid gap-3.5 sm:grid-cols-2 xl:grid-cols-5">
+    <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-5">
       <Kpi
         {...basis}
         label={t('sales')}
@@ -291,7 +291,7 @@ function Goals({ view }: Props) {
               const max = Math.max(1, target, key === 'lost' ? (actual ?? 0) : 0);
               const value = Math.min(max, Math.max(0, actual ?? 0));
               return (
-                <li key={key} className="flex flex-col gap-1.5 border-t border-border pt-3">
+                <li key={key} className="flex flex-col gap-2 border-t border-border pt-3">
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <b>{t(key)}</b>
                     {actual === null || gap === null ? (

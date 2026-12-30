@@ -63,7 +63,7 @@ export function Recipients({
             return (
               <li
                 key={p.applicationId}
-                className="flex flex-wrap items-center gap-x-3 gap-y-1.5 border-t border-border py-2.5"
+                className="flex flex-wrap items-center gap-x-3 gap-y-2 border-t border-border py-3"
               >
                 <span className="flex min-w-0 flex-[1_1_200px] flex-col">
                   <span className="font-bold text-text">{name}</span>

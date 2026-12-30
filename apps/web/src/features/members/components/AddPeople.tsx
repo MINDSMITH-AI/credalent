@@ -148,7 +148,7 @@ export function AddPeople({ view, outbound }: Props) {
       </div>
       <div className="flex flex-col gap-5">
         <RoleLists role={view.role} />
-        <Card contentClassName="flex flex-col gap-3.5">
+        <Card contentClassName="flex flex-col gap-4">
           <p className="text-body text-text">
             {t.rich('add.summary', {
               count,

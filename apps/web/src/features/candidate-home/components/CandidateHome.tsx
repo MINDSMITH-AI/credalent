@@ -164,11 +164,11 @@ export function CandidateHome({ newJobs, signedIn, ...selection }: CandidateHome
             }
           />
           {newJobs === null ? (
-            <p role="alert" className="border-t border-border px-5 py-4.5 text-text-2">
+            <p role="alert" className="border-t border-border px-5 py-5 text-text-2">
               {t('candidate.jobs.failed')}
             </p>
           ) : newJobs.length === 0 ? (
-            <p className="border-t border-border px-5 py-4.5 text-text-2">{t('candidate.home.noNew')}</p>
+            <p className="border-t border-border px-5 py-5 text-text-2">{t('candidate.home.noNew')}</p>
           ) : (
             // The same JobCard as /jobs (AIV-P1-375), so one job reads the same on both pages.
             <ul className="grid gap-3 border-t border-border p-5 md:grid-cols-3">

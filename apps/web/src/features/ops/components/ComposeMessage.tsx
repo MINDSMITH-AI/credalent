@@ -380,9 +380,9 @@ function BellPreview({ title, body, button }: { title: string; body: string; but
     <section aria-label={t('place.bell')} className="flex flex-col gap-2">
       <h3 className="text-meta font-bold text-text-2">{t('place.bell')}</h3>
       <div className="overflow-hidden rounded-control border border-border bg-surface">
-        <div className="flex items-center gap-2 border-b border-border px-4 py-2.5">
+        <div className="flex items-center gap-2 border-b border-border px-4 py-3">
           <b className="flex-1 text-body text-text">{t('brand')}</b>
-          <span aria-hidden="true" className="relative p-1.5">
+          <span aria-hidden="true" className="relative p-2">
             <Bell className="size-5 text-text" />
             <span className="absolute end-0 top-0 grid size-4.5 place-items-center rounded-full bg-err-text text-meta font-bold text-surface">
               {1}

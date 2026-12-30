@@ -51,7 +51,7 @@ function CompetencyCell({ row }: { row: Row }) {
           <div className="text-meta text-text-2">{row.evidenceExpected}</div>
         </>
       )}
-      {row.origin === 'suggested_by_aivera' && <Chip className="mt-0.5">{t('suggestedAccepted')}</Chip>}
+      {row.origin === 'suggested_by_aivera' && <Chip className="mt-1">{t('suggestedAccepted')}</Chip>}
     </div>
   );
 }

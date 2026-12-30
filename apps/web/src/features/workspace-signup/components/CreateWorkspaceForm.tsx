@@ -63,7 +63,7 @@ export function CreateWorkspaceForm({
       )}
       {/* Keyed on the result, so a failed submit shows the fields again with what was typed. */}
       <form key={JSON.stringify(state)} action={action} onSubmit={onSubmit} className="flex flex-col gap-4">
-        <div className="flex flex-col gap-1.5">
+        <div className="flex flex-col gap-2">
           <Label htmlFor="create-workspace-company">
             {labels.company} <span className="ms-1 font-normal text-text-2">{labels.optional}</span>
           </Label>
@@ -80,7 +80,7 @@ export function CreateWorkspaceForm({
             {labels.companyHint}
           </p>
         </div>
-        <div className="flex flex-col gap-1.5">
+        <div className="flex flex-col gap-2">
           <Label htmlFor="create-workspace-focus">
             {labels.hiringFocus} <span className="ms-1 font-normal text-text-2">{labels.optional}</span>
           </Label>
@@ -101,7 +101,7 @@ export function CreateWorkspaceForm({
         </div>
         {/* AIV-P1-060: only for "Something else"; sent only then, since a hidden field is not in the form. */}
         {focus === 'other' && (
-          <div className="flex flex-col gap-1.5">
+          <div className="flex flex-col gap-2">
             <Label htmlFor="create-workspace-focus-other">
               {labels.hiringFocusOther} <span className="ms-1 font-normal text-text-2">{labels.optional}</span>
             </Label>

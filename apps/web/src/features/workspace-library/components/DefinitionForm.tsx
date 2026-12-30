@@ -159,9 +159,9 @@ export function DefinitionForm({
             return (
               <div
                 key={level}
-                className="grid grid-cols-[110px_1fr] items-start gap-x-5 max-sm:grid-cols-1 max-sm:gap-y-1.5"
+                className="grid grid-cols-[110px_1fr] items-start gap-x-5 max-sm:grid-cols-1 max-sm:gap-y-2"
               >
-                <Label htmlFor={id} className="pt-2.5 max-sm:pt-0">
+                <Label htmlFor={id} className="pt-3 max-sm:pt-0">
                   {tp('level', { level })}
                 </Label>
                 <Textarea

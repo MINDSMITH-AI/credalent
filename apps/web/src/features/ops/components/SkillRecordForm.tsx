@@ -207,7 +207,7 @@ export function SkillRecordForm({
               action={
                 <Link
                   href={masterDataHref('competencies') as Route}
-                  className="inline-flex min-h-11 items-center gap-1.5 text-label text-action-text underline-offset-2 hover:underline"
+                  className="inline-flex min-h-11 items-center gap-2 text-label text-action-text underline-offset-2 hover:underline"
                 >
                   {t('cards.linkedCompetencies.manage')}
                   <ExternalLink aria-hidden="true" className="size-4" />

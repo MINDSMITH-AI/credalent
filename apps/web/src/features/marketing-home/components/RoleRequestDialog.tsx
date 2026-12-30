@@ -81,7 +81,7 @@ export function RoleRequestDialog({ labels, open, onOpenChange, result, pending,
       ) : (
         <form noValidate onSubmit={onSubmit} className="flex flex-col gap-4">
           {FIELDS.map(({ key, type, autoComplete }) => (
-            <div key={key} className="flex flex-col gap-1.5">
+            <div key={key} className="flex flex-col gap-2">
               <Label htmlFor={`role-request-${key}`}>{labels[key]}</Label>
               <Input
                 id={`role-request-${key}`}
@@ -97,7 +97,7 @@ export function RoleRequestDialog({ labels, open, onOpenChange, result, pending,
               {error(key)}
             </div>
           ))}
-          <div className="flex flex-col gap-1.5">
+          <div className="flex flex-col gap-2">
             <Label htmlFor="role-request-note">
               {labels.note} <span className="ms-1 font-normal text-text-2">{labels.optional}</span>
             </Label>

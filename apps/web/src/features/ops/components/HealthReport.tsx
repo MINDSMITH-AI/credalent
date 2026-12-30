@@ -53,7 +53,7 @@ function StateChip({ state }: { state: ServiceState }) {
 }
 
 const Line = ({ label, children }: { label: string; children: ReactNode }) => (
-  <li className="flex flex-wrap items-center justify-between gap-3 border-t border-border py-2.5">
+  <li className="flex flex-wrap items-center justify-between gap-3 border-t border-border py-3">
     <span className="text-text-2">{label}</span>
     {children}
   </li>

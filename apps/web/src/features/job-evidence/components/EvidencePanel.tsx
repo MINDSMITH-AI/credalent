@@ -87,7 +87,7 @@ function Candidate({
                 ['none', 'unmentioned'],
               ] as const
             ).map(([state, key]) => (
-              <li key={key} className="inline-flex items-center gap-1.5">
+              <li key={key} className="inline-flex items-center gap-2">
                 <Square state={state} />
                 {t(`panel.split.${key}`, { value: split[key] })}
               </li>
@@ -96,7 +96,7 @@ function Candidate({
         </div>
         {ask && (
           <Card tone="inset" contentClassName="flex gap-3">
-            <CircleHelp aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-text-2" />
+            <CircleHelp aria-hidden="true" className="mt-1 size-4 shrink-0 text-text-2" />
             <div className="flex flex-col gap-1">
               <b className="text-text">{t('panel.ask', { name: ask.name })}</b>
               <p className="text-body text-text-2">{t('detail.askNext', { name: ask.name })}</p>
@@ -195,7 +195,7 @@ function Group({
   const t = useTranslations('jobEvidence');
   return (
     <section className="border-t border-border">
-      <h4 className="flex items-center justify-between bg-surface-subtle px-5 py-2.5 text-label font-bold text-text">
+      <h4 className="flex items-center justify-between bg-surface-subtle px-5 py-3 text-label font-bold text-text">
         {title}
         <span className="text-meta font-bold text-text-2">{t('panel.weight')}</span>
       </h4>
@@ -223,7 +223,7 @@ function Skill({ column, row, ready }: { column: EvidenceColumn; row: ScoredRow;
         className="flex min-h-11 w-full items-center gap-3 px-5 py-2 text-start"
       >
         <b className="min-w-0 flex-1 text-text">{column.name}</b>
-        <span className="inline-flex items-center gap-1.5 text-meta text-text-2">
+        <span className="inline-flex items-center gap-2 text-meta text-text-2">
           <Square state={state} />
           {t(`legend.${state}`)}
         </span>

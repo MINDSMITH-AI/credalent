@@ -99,7 +99,7 @@ function DraftCard({
             {name}{' '}
             <span className="font-normal text-text-2 tabular-nums">{t('score', { score: row.backedScore })}</span>
           </p>
-          <p className="mt-1 inline-flex items-center gap-1.5 text-meta font-bold text-text">
+          <p className="mt-1 inline-flex items-center gap-2 text-meta font-bold text-text">
             {view && <span aria-hidden="true">{ICONS[view]}</span>}
             {!word
               ? t('draft.none')
@@ -130,7 +130,7 @@ function DraftCard({
             onValueChange={(chosen) => onChoose(id, chosen as View)}
           />
           {needsReason(view) && (
-            <div className="flex flex-col gap-1.5">
+            <div className="flex flex-col gap-2">
               <Label htmlFor={reasonId}>
                 {t('reasonLabel', { name, direction: view === 'higher' ? 'higher' : 'lower' })}
               </Label>

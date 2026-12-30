@@ -184,7 +184,7 @@ export function ActionCards({
           onCancel={resend.onCancel}
         >
           <p className="text-body">{t('resend.job', { job: opened.job })}</p>
-          <div className="mt-3 flex max-w-md flex-col gap-1.5">
+          <div className="mt-3 flex max-w-md flex-col gap-2">
             <Label htmlFor={addressId}>{t('resend.address')}</Label>
             <Input
               id={addressId}

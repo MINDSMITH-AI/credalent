@@ -73,7 +73,7 @@ export function RankingWidget({
       <ol aria-label={t('mcpWidgets.ranking.label')} className="flex flex-col divide-y divide-border">
         {view.rows.map((row) => (
           <li key={row.candidateId} className="grid grid-cols-[2rem_1fr] gap-x-3 py-3">
-            <span className="pt-0.5 text-meta font-bold text-text-2 tabular-nums">{row.rank}</span>
+            <span className="pt-1 text-meta font-bold text-text-2 tabular-nums">{row.rank}</span>
             <div className="flex min-w-0 flex-col gap-2">
               <div className="flex flex-wrap items-center justify-between gap-x-3">
                 <span className="font-bold">{row.name}</span>

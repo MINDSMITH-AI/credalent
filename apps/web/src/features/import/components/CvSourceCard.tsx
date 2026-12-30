@@ -26,7 +26,7 @@ export function CvSourceCard({
   const Heading = level === 2 ? 'h2' : 'h3';
   return (
     <Card className={className}>
-      <div className="flex flex-col gap-2.5">
+      <div className="flex flex-col gap-3">
         <Tile className="self-start">
           <UploadIcon className="size-4 stroke-[1.75]" />
         </Tile>

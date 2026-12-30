@@ -30,7 +30,7 @@ function Mark({ mark, words }: { mark: RoleMark; words?: boolean }) {
   const t = useTranslations('members.rolesPage.marks');
   const Icon = marks[mark];
   return (
-    <span className={`inline-flex items-center gap-1.5 ${tones[mark]}`}>
+    <span className={`inline-flex items-center gap-2 ${tones[mark]}`}>
       <Icon aria-hidden="true" className="size-4 shrink-0" />
       <span className={words || mark !== 'no' ? undefined : 'sr-only'}>{t(mark)}</span>
     </span>

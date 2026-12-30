@@ -64,7 +64,7 @@ export function RoleCan({ role }: { role: OperatorRole }) {
               <h2 id={`ops-role-can-${cell}`} className="text-label font-bold text-text">
                 {t(`can.${cell}`, { role: t(`roles.${role}.name`) })}
               </h2>
-              <ul className="flex flex-col gap-1.5 text-body">
+              <ul className="flex flex-col gap-2 text-body">
                 {can[cell].map((action) => (
                   <li key={action} className={`flex items-start gap-2 ${cell === 'no' ? 'text-text-2' : 'text-text'}`}>
                     <Icon aria-hidden="true" className={`mt-1 size-4 shrink-0 ${tones[cell]}`} />

@@ -34,7 +34,7 @@ export function PickTimePage({ model }: { model: PickModel }) {
   const problem = model.missing ? 'choose' : result && result.status !== 'booked' ? result.status : null;
   return (
     <>
-      <div className="flex flex-col gap-2.5">
+      <div className="flex flex-col gap-3">
         <h1 className={portalTitle}>{t('heading')}</h1>
         <p className={lead}>
           {t('lead', {

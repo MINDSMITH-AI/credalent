@@ -165,7 +165,7 @@ function Mapping(p: Exclude<Props, { readOnly: true }> & { view: SheetImportView
         <h3 className="text-card text-text">{t('title')}</h3>
         <div className="grid gap-4 sm:grid-cols-2">
           {FIELDS.map(({ field, required }) => (
-            <div key={field} className="flex flex-col gap-1.5">
+            <div key={field} className="flex flex-col gap-2">
               <Label htmlFor={`sheet-${field}`}>{t(`fields.${field}`)}</Label>
               <Select
                 id={`sheet-${field}`}

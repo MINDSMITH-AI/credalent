@@ -18,7 +18,7 @@ export function EvidenceByJob({ jobs }: { jobs: JobCard[] }) {
   if (scored.length === 0) return null;
   return (
     <Card level={2} title={t('evidenceByJob')} contentClassName="flex flex-col gap-3">
-      <ul className="flex flex-col gap-2.5">
+      <ul className="flex flex-col gap-3">
         {scored.map((job) => (
           <li key={job.jobId} className="flex flex-col gap-1">
             <Link

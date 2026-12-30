@@ -122,7 +122,7 @@ export function NorthStarCard({
         <Row label={t('projection')} value={projection} width={wProj ?? 0} bar="hatch" />
         <Row label={t('observed')} value={actual} width={wObs ?? 0} bar="solid" />
       </div>
-      <div className="flex flex-col gap-2.5 border-t border-border pt-4">
+      <div className="flex flex-col gap-3 border-t border-border pt-4">
         <p className="text-body">
           <strong className="font-bold">{t('meaningLabel')}</strong>{' '}
           <span className="text-text-2">
@@ -165,7 +165,7 @@ function BaselineDialog({ view }: { view: BaselineView }) {
           void view.onSave();
         }}
       >
-        <div className="flex flex-col gap-1.5">
+        <div className="flex flex-col gap-2">
           <Label htmlFor={`${id}-value`}>{t('value')}</Label>
           <Input
             id={`${id}-value`}
@@ -182,7 +182,7 @@ function BaselineDialog({ view }: { view: BaselineView }) {
             </span>
           )}
         </div>
-        <div className="flex flex-col gap-1.5">
+        <div className="flex flex-col gap-2">
           <Label htmlFor={`${id}-source`}>{t('source')}</Label>
           <Input
             id={`${id}-source`}

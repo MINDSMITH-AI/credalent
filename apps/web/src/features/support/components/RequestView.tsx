@@ -215,7 +215,7 @@ export function RequestView({
             </Card>
           )}
           <Card title={t('about.title')} level={2}>
-            <dl className="flex flex-col gap-2.5 text-label">
+            <dl className="flex flex-col gap-3 text-label">
               <Fact label={t('about.helper')}>{request.helper ?? t('about.nobody')}</Fact>
               <Fact label={t('about.firstAnswer')}>
                 {minutes === null

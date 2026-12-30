@@ -40,7 +40,7 @@ export function AcrossJobs({ roles }: { roles: RolesView }) {
           {roles.jobs.map(({ jobId, title, href, fit, best }) => (
             <li
               key={jobId}
-              className="flex flex-col gap-1.5 border-border not-first:mt-3 not-first:border-t not-first:pt-3"
+              className="flex flex-col gap-2 border-border not-first:mt-3 not-first:border-t not-first:pt-3"
             >
               <span className="text-body font-bold text-text">
                 {/* profileHref builds the path from opaque ids, which typed routes cannot check. */}

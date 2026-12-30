@@ -38,7 +38,7 @@ export function EffectLines({ state, live = true }: { state: EffectState; live?:
     <>
       {state.status === 'ready' &&
         state.lines.map((line) => (
-          <div key={line.competencyId} className="flex flex-col gap-1.5">
+          <div key={line.competencyId} className="flex flex-col gap-2">
             <span className="font-bold text-text">{t(`scorecard.effect.${line.direction}`)}</span>
             <span className="text-meta text-text-2">
               {line.from === line.to

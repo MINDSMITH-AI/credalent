@@ -40,8 +40,8 @@ import {
   type BrandingSectionView,
 } from '../domain/branding.ts';
 
-const row = 'flex flex-wrap items-center gap-x-6 gap-y-2.5 border-t border-border py-4';
-const titleCol = 'flex min-w-0 flex-[1_1_280px] flex-col gap-0.5';
+const row = 'flex flex-wrap items-center gap-x-6 gap-y-3 border-t border-border py-4';
+const titleCol = 'flex min-w-0 flex-[1_1_280px] flex-col gap-1';
 const note = 'text-meta text-text-2';
 const SWATCH: Record<Accent, string> = {
   teal: 'bg-accent-teal',
@@ -125,11 +125,7 @@ export function BrandingSection({
               // The logo as it will sit on a light and on a dark page (AIV-P1-291): each surface scopes its theme.
               <span className="flex gap-2">
                 {(['light', 'dark'] as const).map((theme) => (
-                  <span
-                    key={theme}
-                    data-theme={theme}
-                    className="rounded-control border border-border bg-surface p-1.5"
-                  >
+                  <span key={theme} data-theme={theme} className="rounded-control border border-border bg-surface p-2">
                     <BrandTile
                       label={t(theme === 'light' ? 'logo.onLight' : 'logo.onDark', { name: view.name })}
                       initials={initials(view.name)}
@@ -227,7 +223,7 @@ export function BrandingSection({
                 disabled={!canEdit}
                 value={view.brandColor ?? BRAND_PRESETS[0]}
                 onChange={(event) => view.onBrandColor(event.target.value)}
-                className="size-11 cursor-pointer rounded-control border border-border-strong bg-transparent p-0.5"
+                className="size-11 cursor-pointer rounded-control border border-border-strong bg-transparent p-1"
               />
               <Input
                 id="branding-hex"
@@ -264,19 +260,19 @@ export function BrandingSection({
           </div>
         </div>
 
-        <div className="flex flex-col gap-2.5 border-t border-border pt-4">
+        <div className="flex flex-col gap-3 border-t border-border pt-4">
           <span className="text-meta font-bold text-text-2">{t('preview.label')}</span>
           <Card flush className="max-w-140">
-            <div className="flex items-center gap-3 border-b border-border px-4.5 py-3.5">
+            <div className="flex items-center gap-3 border-b border-border px-5 py-4">
               {tile}
               <span className="text-card font-bold text-text">{view.name}</span>
               <span className="ms-auto text-meta text-text-2">{t('preview.poweredBy')}</span>
             </div>
-            <div className="flex flex-col gap-2 p-4.5">
+            <div className="flex flex-col gap-2 p-5">
               <span className="text-section font-bold text-text">{t('preview.job')}</span>
               <span className="text-body text-text-2">{t('preview.where', { name: view.name })}</span>
               <span
-                className={`self-start rounded-control px-4 py-2.5 text-body font-bold ${brand ? 'bg-agency text-on-agency' : `text-on-accent ${SWATCH[view.accent]}`}`}
+                className={`self-start rounded-control px-4 py-3 text-body font-bold ${brand ? 'bg-agency text-on-agency' : `text-on-accent ${SWATCH[view.accent]}`}`}
               >
                 {t('preview.apply')}
               </span>
@@ -285,12 +281,12 @@ export function BrandingSection({
           <span className="text-meta font-bold text-text-2">{t('preview.client')}</span>
           <Card flush className="max-w-140 overflow-hidden">
             <div
-              className={`flex items-center gap-3 px-4.5 py-5 ${brand ? 'bg-agency text-on-agency' : `text-on-accent ${SWATCH[view.accent]}`}`}
+              className={`flex items-center gap-3 px-5 py-5 ${brand ? 'bg-agency text-on-agency' : `text-on-accent ${SWATCH[view.accent]}`}`}
             >
               <span aria-hidden="true">{tile}</span>
               <span className="text-card font-bold">{view.name}</span>
             </div>
-            <div className="flex flex-col gap-1 p-4.5">
+            <div className="flex flex-col gap-1 p-5">
               <span className="text-section font-bold text-text">{t('preview.job')}</span>
               <span className="text-meta text-text-2">{t('preview.poweredBy')}</span>
             </div>

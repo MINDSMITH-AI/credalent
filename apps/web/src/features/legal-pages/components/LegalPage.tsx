@@ -76,7 +76,7 @@ export function LegalPage({ labels, nav, title, updated, sections, themeControl 
                 </pre>
               )}
               {s.items && (
-                <ul className="mt-3 flex list-disc flex-col gap-1.5 ps-5 text-body text-text-2">
+                <ul className="mt-3 flex list-disc flex-col gap-2 ps-5 text-body text-text-2">
                   {s.items.map((item) => (
                     <li key={item}>{item}</li>
                   ))}

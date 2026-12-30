@@ -52,7 +52,7 @@ export function InviteOwnerDialog({
           consequence={t(outbound ? 'emailed' : 'linked')}
         >
           <div className="flex flex-col gap-4">
-            <div className="flex flex-col gap-1.5">
+            <div className="flex flex-col gap-2">
               <Label htmlFor={`${id}-name`}>{t('name')}</Label>
               <Input
                 id={`${id}-name`}
@@ -63,7 +63,7 @@ export function InviteOwnerDialog({
                 onChange={(event) => view.onNameChange(event.target.value)}
               />
             </div>
-            <div className="flex flex-col gap-1.5">
+            <div className="flex flex-col gap-2">
               <Label htmlFor={`${id}-email`}>{t('email')}</Label>
               <Input
                 id={`${id}-email`}
@@ -75,7 +75,7 @@ export function InviteOwnerDialog({
                 onChange={(event) => view.onEmailChange(event.target.value)}
               />
             </div>
-            <div className="flex flex-col gap-1.5">
+            <div className="flex flex-col gap-2">
               <Label htmlFor={`${id}-reason`}>{t('reason')}</Label>
               <Textarea
                 id={`${id}-reason`}

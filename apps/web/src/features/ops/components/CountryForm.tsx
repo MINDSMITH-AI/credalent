@@ -89,7 +89,7 @@ export function CountryForm({
                     )}
                   </Field>
                 )}
-                <dl className="flex flex-col gap-1.5">
+                <dl className="flex flex-col gap-2">
                   <dt className="text-label">{t('currency')}</dt>
                   <dd className="flex min-h-11 items-center text-body">{current?.currency ?? 'AED'}</dd>
                 </dl>

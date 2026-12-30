@@ -49,10 +49,10 @@ export function ListedProfiles({
   const t = useTranslations();
   return (
     <Card>
-      <ul className="flex flex-col gap-4.5">
+      <ul className="flex flex-col gap-5">
         {claims.map((claim) => (
           <li key={claim.id}>
-            <article aria-labelledby={`listed-${claim.id}`} className="flex flex-col gap-2.5">
+            <article aria-labelledby={`listed-${claim.id}`} className="flex flex-col gap-3">
               <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
                 <h3 id={`listed-${claim.id}`} className="flex-[1_1_200px] text-card text-text">
                   {t(`candidateProfile.listedProfile.${claim.status === 'pending' ? 'pendingTitle' : 'title'}`)}
@@ -86,7 +86,7 @@ export function ListedProfiles({
         ))}
         {unavailableRepositories.map((repository) => (
           <li key={repository.sourceId}>
-            <article aria-labelledby={`unread-${repository.sourceId}`} className="flex flex-col gap-2.5">
+            <article aria-labelledby={`unread-${repository.sourceId}`} className="flex flex-col gap-3">
               <h3 id={`unread-${repository.sourceId}`} className="text-card text-text">
                 {t('candidateProfile.unreadRepository.title')}
               </h3>
@@ -97,7 +97,7 @@ export function ListedProfiles({
         ))}
         {cvLinks.map((link) => (
           <li key={link.sourceId}>
-            <article aria-labelledby={`cv-link-${link.sourceId}`} className="flex flex-col gap-2.5">
+            <article aria-labelledby={`cv-link-${link.sourceId}`} className="flex flex-col gap-3">
               <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
                 <h3 id={`cv-link-${link.sourceId}`} className="flex-[1_1_200px] text-card text-text">
                   {t('candidateProfile.cvLink.title', { reason: t(`candidateProfile.cvLink.reason.${link.reason}`) })}
@@ -126,7 +126,7 @@ export function ListedProfiles({
         ))}
         {addedLinks.map((link) => (
           <li key={link.sourceId}>
-            <article aria-labelledby={`added-${link.sourceId}`} className="flex flex-col gap-2.5">
+            <article aria-labelledby={`added-${link.sourceId}`} className="flex flex-col gap-3">
               <h3 id={`added-${link.sourceId}`} className="text-card text-text">
                 {t('candidateProfile.addedLink.title')}
               </h3>
@@ -144,9 +144,7 @@ export function ListedProfiles({
         ))}
       </ul>
       {cvLinksNotRead > 0 && (
-        <p className="mt-4.5 text-meta text-text-2">
-          {t('candidateProfile.cvLink.notRead', { count: cvLinksNotRead })}
-        </p>
+        <p className="mt-5 text-meta text-text-2">{t('candidateProfile.cvLink.notRead', { count: cvLinksNotRead })}</p>
       )}
     </Card>
   );
@@ -156,7 +154,7 @@ export function ListedProfiles({
 function AppUnavailableLine() {
   const t = useTranslations();
   return (
-    <p className="flex max-w-[72ch] items-start gap-2 text-meta text-text-2 [&>svg]:mt-0.5">
+    <p className="flex max-w-[72ch] items-start gap-2 text-meta text-text-2 [&>svg]:mt-1">
       {icon(<path d="M12 8v5m0 3.5v.01M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0" />)}
       {t('candidateProfile.listedProfile.appUnavailable')}
     </p>

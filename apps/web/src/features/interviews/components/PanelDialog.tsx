@@ -54,7 +54,7 @@ export function PanelDialog({
     >
       <div className="flex flex-col gap-4">
         {adding && (
-          <div className="flex flex-col gap-1.5">
+          <div className="flex flex-col gap-2">
             <Label htmlFor={`${id}-who`}>{t('interviewer')}</Label>
             <Select
               id={`${id}-who`}
@@ -77,7 +77,7 @@ export function PanelDialog({
           </div>
         )}
         {adding && guest}
-        <div className="flex flex-col gap-1.5">
+        <div className="flex flex-col gap-2">
           <Label htmlFor={`${id}-reason`}>{t('reason')}</Label>
           <Textarea
             id={`${id}-reason`}

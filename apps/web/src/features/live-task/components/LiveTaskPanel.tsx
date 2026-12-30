@@ -235,7 +235,7 @@ export function LiveTaskPanel({ model }: { model: LiveTaskModel }) {
             }
           >
             <div className="flex flex-col gap-3">
-              <div className="flex flex-col gap-1.5">
+              <div className="flex flex-col gap-2">
                 <Label htmlFor={titleId}>{t('titleLabel')}</Label>
                 <Input
                   id={titleId}
@@ -246,11 +246,11 @@ export function LiveTaskPanel({ model }: { model: LiveTaskModel }) {
               </div>
               {model.variant ? (
                 <div className="grid gap-4 md:grid-cols-2">
-                  <section aria-label={t('original')} className="flex flex-col gap-1.5">
+                  <section aria-label={t('original')} className="flex flex-col gap-2">
                     <h3 className="text-body font-bold">{t('original')}</h3>
                     <p className="whitespace-pre-line">{preview.scenario}</p>
                   </section>
-                  <section aria-label={t('variant')} className="flex flex-col gap-1.5">
+                  <section aria-label={t('variant')} className="flex flex-col gap-2">
                     <h3 className="text-body font-bold">{t('variant')}</h3>
                     <p className="whitespace-pre-line">{model.variant.scenario}</p>
                     <p className="text-meta text-text-2">{t('variantCites', { quote: model.variant.quote })}</p>
@@ -274,7 +274,7 @@ export function LiveTaskPanel({ model }: { model: LiveTaskModel }) {
                   onValueChange={(value) => model.onChange({ aiPolicy: value as AiPolicy })}
                 />
               )}
-              <div className="flex flex-col gap-1.5">
+              <div className="flex flex-col gap-2">
                 <Label htmlFor={minutesId}>{t('minutesLabel')}</Label>
                 <Input
                   id={minutesId}
@@ -287,7 +287,7 @@ export function LiveTaskPanel({ model }: { model: LiveTaskModel }) {
                 />
               </div>
               {!preview.code && (
-                <div className="flex flex-col gap-1.5">
+                <div className="flex flex-col gap-2">
                   <Label htmlFor={optionsId}>{t('optionsLabel')}</Label>
                   <Textarea
                     id={optionsId}
@@ -321,7 +321,7 @@ export function LiveTaskPanel({ model }: { model: LiveTaskModel }) {
         {/* Mounted empty, so the line is announced when a task is sent. */}
         <output className="block text-body font-bold empty:hidden">{model.sentNote && t('send.sent')}</output>
         {model.link && (
-          <div className="flex flex-col gap-1.5">
+          <div className="flex flex-col gap-2">
             <Label htmlFor={linkId}>{t('copyLabel')}</Label>
             <Input id={linkId} readOnly value={model.link.url} onFocus={(event) => event.target.select()} />
             {model.link.copied && <output className="block text-meta text-text-2">{t('copied')}</output>}
@@ -380,13 +380,13 @@ function Task({ task, competency, model }: { task: LiveTaskView; competency: str
         </div>
       )}
       {task.aiPolicy === 'allowed_with_disclosure' && (
-        <div className="flex flex-col gap-1.5">
+        <div className="flex flex-col gap-2">
           <p className="text-meta text-text-2">{t('aiAllowedNote')}</p>
           <h4 className="text-meta font-bold">{t('trailTitle', { count: task.prompts.length })}</h4>
           {task.prompts.length > 0 && (
             <ol className="flex flex-col gap-2">
               {task.prompts.map((turn, i) => (
-                <li key={i} className="flex flex-col gap-0.5 text-body">
+                <li key={i} className="flex flex-col gap-1 text-body">
                   <span className="text-meta text-text-2 tabular-nums">{t('trailAt', minSec(turn.seconds))}</span>
                   <span className="whitespace-pre-line">
                     <strong className="font-bold">{t('trailPrompt')}</strong> {turn.prompt}
@@ -401,7 +401,7 @@ function Task({ task, competency, model }: { task: LiveTaskView; competency: str
         </div>
       )}
       {task.answer !== null && (
-        <div className="flex flex-col gap-1.5">
+        <div className="flex flex-col gap-2">
           <span className="text-meta font-bold">{t('answerLabel', { format: t(`format.${task.answerFormat}`) })}</span>
           {task.answer ? (
             <pre

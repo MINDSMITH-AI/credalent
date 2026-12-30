@@ -31,7 +31,7 @@ function Mark({ cell, words }: { cell: RoleCell; words?: boolean }) {
   const t = useTranslations('ops.team.rolesPage');
   const Icon = marks[cell];
   return (
-    <span className={`inline-flex items-center gap-1.5 ${tones[cell]}`}>
+    <span className={`inline-flex items-center gap-2 ${tones[cell]}`}>
       <Icon aria-hidden="true" className="size-4 shrink-0" />
       <span className={words || cell === 'yes' ? undefined : 'sr-only'}>{t(`cells.${cell}`)}</span>
     </span>

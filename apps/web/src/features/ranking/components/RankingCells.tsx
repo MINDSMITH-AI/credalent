@@ -183,7 +183,7 @@ export function MissingCell({ score }: { score: CandidateScore }) {
       <summary className="cursor-pointer rounded-xs text-text underline underline-offset-2">
         {t('missingCount', { count: score.missing.length })}
       </summary>
-      <ul className="mt-1 flex flex-col gap-0.5">
+      <ul className="mt-1 flex flex-col gap-1">
         {score.missing.map((name) => (
           <li key={name}>{name}</li>
         ))}

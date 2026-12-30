@@ -46,7 +46,7 @@ function Legend({ counts }: { counts: JobCard['counts'] }) {
   const t = useTranslations('ranking.suggestion');
   const d = useTranslations('desk.simple');
   return (
-    <ul aria-label={d('legend')} className="flex flex-wrap gap-1.5">
+    <ul aria-label={d('legend')} className="flex flex-wrap gap-2">
       {SUGGESTIONS.map(
         (s) =>
           counts[s] > 0 && (
@@ -96,8 +96,8 @@ function Row({ job }: { job: JobCard }) {
     );
   const { backed, claim, unknown } = job.coverage;
   return (
-    <li className="flex flex-col gap-3.5 border-t border-border px-6 py-4">
-      <div className="flex min-w-0 flex-col gap-0.5">
+    <li className="flex flex-col gap-4 border-t border-border px-6 py-4">
+      <div className="flex min-w-0 flex-col gap-1">
         <Title job={job} />
         <span className="text-meta text-text-2">
           {job.client
