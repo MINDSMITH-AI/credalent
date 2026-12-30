@@ -85,7 +85,7 @@ export function ItemWording({ n, item, wording }: { n: number; item: RequestItem
       </span>
     );
   return (
-    <span className="flex flex-col gap-2">
+    <div className="flex flex-col gap-2">
       <label htmlFor={id} className="text-meta font-bold text-text">
         {t('label', { n })}
       </label>
@@ -113,7 +113,7 @@ export function ItemWording({ n, item, wording }: { n: number; item: RequestItem
           </Button>
         }
       />
-    </span>
+    </div>
   );
 }
 

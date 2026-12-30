@@ -8,29 +8,44 @@ const repoRoot = join(import.meta.dirname, '..', '..', '..');
 
 /**
  * AIV-P2-243 (owner, 30 Dec 2026): right-aligned, Cancel first, the main button last. `ButtonRow`, `DialogFooter` and
- * `FormFooter` take the buttons by name and place them, so a feature never lays such a row out itself. Flagged: any
- * element whose own children hold a Cancel beside another button, or a main button before another one, and any button
- * handed to a shared footer as a child.
- */
-/**
- * Rows that are not a dialog, confirm card, preview or form, and keep their own layout. Counted per file, so a second
- * one in the same file still fails.
+ * `FormFooter` take the buttons by name and place them, so a feature never lays such a row out itself. Flagged: an
+ * element whose own children (or their plain wrappers) hold a Cancel beside another button, or a main button before
+ * another one, a main button named `cancel` or a Cancel named anything else, and any button handed to a shared footer
+ * as a child.
+ *
+ * shortcut: it reads the source, so it sees neither alignment nor what a button means. A hand-made row in the right
+ * order passes if it says neither "cancel" nor `primary` (a left-aligned "Close, Confirm"), as does a row split over
+ * components, mapped from data or wrapped beside other content. Check those in review; move to a render-level check
+ * if one slips through.
+ *
+ * ALLOWED holds what is not such a row, counted per file, so a second one in the same file still fails.
  */
 const ALLOWED: Record<string, number> = {
   // A status or locked page's two ways on, under its message.
   'apps/web/src/app/(marketing)/invite/page.tsx': 1,
+  'apps/web/src/app/forbidden.tsx': 1,
   'apps/web/src/features/shell/components/SettingsLocked.tsx': 1,
-  // A page header's actions.
+  // A page header's or page summary's actions.
+  'apps/web/src/features/ranking/components/RankingSummary.tsx': 1,
   'apps/web/src/features/calibrate/components/Calibrate.tsx': 1,
   'apps/web/src/features/evidence-profile/components/Glance.tsx': 1,
   // Stacked in a column: the sign-in providers, and the job page's apply card.
   'apps/web/src/features/candidate-sign-in/components/CandidateSignInForm.tsx': 1,
+  'apps/web/src/features/sign-in/components/SignInForm.tsx': 1,
+  'apps/web/src/features/sign-in/components/SignUpForm.tsx': 1,
   'apps/web/src/features/public-jobs/components/JobDetail.tsx': 1,
   // The gallery's row of button variants.
   'apps/web/src/features/gallery/components/Gallery.tsx': 1,
+  // "Cancel Plus" is what that dialog does, so it is the main button; "Keep Plus" stands where Cancel does.
+  'apps/web/src/features/candidate-plus/components/ManagePlus.tsx': 1,
+  // "Keep this time" answers the clash warning, inside the message above the footer's buttons.
+  'apps/web/src/features/interviews/components/ScheduleDialog.tsx': 1,
 };
 
 type Found = { main: boolean; cancel: boolean };
+
+const SHARED = new Set(['ButtonRow', 'DialogFooter', 'FormFooter']);
+const BUTTONS = new Set(['Button', 'IconButton', 'LockedButton', 'Submit', 'button']);
 
 function offendingRows(file: string, source: string): number[] {
   const tree = ts.createSourceFile(file, source, ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);
@@ -62,29 +77,61 @@ function offendingRows(file: string, source: string): number[] {
     if (!ts.isJsxElement(node) && !ts.isJsxSelfClosingElement(node)) return [];
     const open = ts.isJsxElement(node) ? node.openingElement : node;
     const tag = open.tagName.getText();
-    const attributes = open.attributes.getText();
-    if (tag === 'DialogClose') {
-      return ts.isJsxElement(node) ? node.children.flatMap((child) => places(child, seen)) : [];
+    // Its own `variant`, `className` and `type` only: a prop holding a link must not make its element a button.
+    const own = (name: string) =>
+      open.attributes.properties.find((p) => ts.isJsxAttribute(p) && p.name.getText() === name)?.getText() ?? '';
+    const children = ts.isJsxElement(node) ? [...node.children] : [];
+    if (tag === 'DialogClose') return children.flatMap((child) => places(child, seen));
+    const linkButton = /buttonClassName\(/.test(own('className'));
+    if (BUTTONS.has(tag) || linkButton || (tag === 'input' && /"(submit|button|reset)"/.test(own('type')))) {
+      return [
+        {
+          // A computed variant that can be primary counts as main.
+          main: /^variant=(?:"primary"|\{[\s\S]*'primary')|buttonClassName\([^)]*'primary'/.test(
+            linkButton ? own('className') : own('variant'),
+          ),
+          cancel: /cancel/i.test(node.getText()),
+        },
+      ];
     }
-    const isButton = tag === 'Button' || tag === 'LockedButton' || /buttonClassName\(/.test(attributes);
-    if (!isButton) return [];
-    return [
-      {
-        main: /variant="primary"|buttonClassName\('primary'/.test(attributes),
-        cancel: /cancel/i.test(node.getText()),
-      },
-    ];
+    // A plain element holding nothing but one button (a span, a form around it) stands for that button.
+    if (!/^[a-z]/.test(tag)) return [];
+    const inside = children
+      .filter((child) => !(ts.isJsxText(child) && !child.text.trim()) && !/type="hidden"/.test(child.getText()))
+      .filter((child) => !(ts.isJsxExpression(child) && !child.expression))
+      .map((child) => places(child, seen));
+    return inside.every((found) => found.length > 0) && inside.flat().length === 1 ? inside.flat() : [];
   };
 
+  /** Any button anywhere under a node: a shared footer's children are its messages, never its buttons. */
+  const holdsButton = (node: ts.Node): boolean =>
+    ((ts.isJsxOpeningElement(node) || ts.isJsxSelfClosingElement(node)) && BUTTONS.has(node.tagName.getText())) ||
+    (ts.forEachChild(node, (child) => holdsButton(child) || undefined) ?? false);
+
+  /** A slot holding what belongs elsewhere: a main button named `cancel`, or a Cancel named anything else. */
+  const wrongSlot = (open: ts.JsxOpeningLikeElement) =>
+    open.attributes.properties.some((property) => {
+      if (!ts.isJsxAttribute(property) || !property.initializer) return false;
+      const slot = property.name.getText();
+      if (!['start', 'cancel', 'secondary', 'main'].includes(slot)) return false;
+      return places(property.initializer, new Set()).some((b) => (slot === 'cancel' ? b.main : b.cancel));
+    });
+
   const lines: number[] = [];
+  const flag = (node: ts.Node) => lines.push(tree.getLineAndCharacterOfPosition(node.getStart()).line + 1);
   const visit = (node: ts.Node) => {
+    if ((ts.isJsxOpeningElement(node) || ts.isJsxSelfClosingElement(node)) && SHARED.has(node.tagName.getText())) {
+      if (wrongSlot(node)) flag(node);
+    }
     if (ts.isJsxElement(node) || ts.isJsxFragment(node)) {
-      const found = node.children.flatMap((child) => places(child, new Set()));
       const tag = ts.isJsxElement(node) ? node.openingElement.tagName.getText() : '';
-      const wrong =
-        ((tag === 'DialogFooter' || tag === 'FormFooter') && found.length > 0) ||
-        (found.length > 1 && (found.some((b) => b.cancel) || found.slice(0, -1).some((b) => b.main)));
-      if (wrong) lines.push(tree.getLineAndCharacterOfPosition(node.getStart()).line + 1);
+      // A wrapper or fragment that is a row by itself is flagged where it is, not again on its parent.
+      const drawn = node.children.map((child) => places(child, new Set())).filter((found) => found.length > 0);
+      const found = drawn.flat();
+      const wrong = SHARED.has(tag)
+        ? node.children.some(holdsButton)
+        : drawn.length > 1 && (found.some((b) => b.cancel) || found.slice(0, -1).some((b) => b.main));
+      if (wrong) flag(node);
     }
     ts.forEachChild(node, visit);
   };
@@ -119,14 +166,29 @@ describe('The button order cannot drift (AIV-P2-243)', () => {
   });
 
   it('sees the rows it is there to stop', () => {
-    expect(
-      rows(`<div><Button variant="ghost">{t('cancel')}</Button><Button variant="primary">Save</Button></div>`),
-    ).toBe(1);
-    expect(rows(`<div><Button variant="primary">Save</Button>{more && <Button>Other</Button>}</div>`)).toBe(1);
-    expect(rows(`<DialogFooter><Button>Close</Button></DialogFooter>`)).toBe(1);
-    expect(rows(`<div><Button>Add</Button><Button variant="primary">Save</Button></div>`)).toBe(0);
-    expect(
-      rows(`<ButtonRow cancel={<Button>{t('cancel')}</Button>} main={<Button variant="primary">S</Button>} />`),
-    ).toBe(0);
+    const cancel = `<Button variant="ghost">{t('cancel')}</Button>`;
+    const primary = `<Button variant="primary">Save</Button>`;
+    const bad = {
+      'Cancel beside a button': `<div>${cancel}<Button>Save</Button></div>`,
+      'main before another': `<div>${primary}{more && <Button>Other</Button>}</div>`,
+      'main in a wrapper': `<div><span>${primary}</span>${cancel}</div>`,
+      'a form around a button': `<div><form><input type="hidden" />${primary}</form>${cancel}</div>`,
+      'a Submit component': `<div><Submit>Save</Submit>${cancel}</div>`,
+      'a submit button': `<div><Button type="submit">Save</Button>${cancel}</div>`,
+      'native buttons': `<div><button type="submit">Save</button><button>{t('cancel')}</button></div>`,
+      'an IconButton as Cancel': `<div><IconButton label={t('cancel')} />${primary}</div>`,
+      'a computed variant': `<div><Button variant={a ? 'primary' : 'ghost'}>Yes</Button><Button>No</Button></div>`,
+      'main named cancel': `<ButtonRow cancel={${primary}} />`,
+      'Cancel named secondary': `<DialogFooter secondary={${cancel}} />`,
+      'Cancel named main': `<FormFooter main={${cancel}} />`,
+      'a main link': `<div><Link className={buttonClassName('primary')}>Go</Link>${cancel}</div>`,
+      'a button as a child': `<DialogFooter><Button>Close</Button></DialogFooter>`,
+      'a button deeper in a child': `<DialogFooter><div><p>Why</p><Button>Keep</Button></div></DialogFooter>`,
+    };
+    for (const [name, jsx] of Object.entries(bad)) expect(rows(jsx), name).toBeGreaterThan(0);
+    expect(rows(`<div><Button>Add</Button>${primary}</div>`)).toBe(0);
+    expect(rows(`<ButtonRow cancel={${cancel}} main={${primary}} />`)).toBe(0);
+    expect(rows(`<div><p>Lead ${primary}</p>${cancel}</div>`)).toBe(0);
+    expect(rows(`<div><Empty action={<Link className={buttonClassName('primary')} />} />${cancel}</div>`)).toBe(0);
   });
 });

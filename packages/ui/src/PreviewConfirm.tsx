@@ -120,14 +120,11 @@ function PreviewBody({ cancelRef, pinned, ...p }: BodyProps) {
   );
   const messages = (
     <>
-      {p.consequence && <p className={cx('text-body text-text-2', !pinned && 'mt-3')}>{p.consequence}</p>}
+      {p.consequence && <p className="mt-3 text-body text-text-2">{p.consequence}</p>}
       {p.failed && (
         <p
           role="alert"
-          className={cx(
-            'flex items-start gap-2 rounded-control border border-err-border bg-err-bg p-3 text-body text-err-text',
-            !pinned && 'mt-3',
-          )}
+          className="mt-3 flex items-start gap-2 rounded-control border border-err-border bg-err-bg p-3 text-body text-err-text"
         >
           <AlertIcon />
           {p.errorMessage}
@@ -145,7 +142,8 @@ function PreviewBody({ cancelRef, pinned, ...p }: BodyProps) {
       {p.children && <div className={cx('text-body text-text', pinned && 'mb-4')}>{p.children}</div>}
       {pinned ? (
         <DialogFooter cancel={cancel} secondary={secondary} main={confirm}>
-          {messages}
+          {/* With the footer's own 8 px, 16 px between the text and the buttons, as in the banner. */}
+          {(p.consequence || p.failed) && <div className="mb-2 *:first:mt-0">{messages}</div>}
         </DialogFooter>
       ) : (
         <>

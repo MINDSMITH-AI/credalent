@@ -228,7 +228,7 @@ export function Gallery({ theme, onThemeChange, toastOpen, onToastOpenChange, ..
                   </div>
                 ))}
                 <DialogFooter
-                  secondary={
+                  cancel={
                     <DialogClose asChild>
                       <Button>{sample.overlays.dialogCancel}</Button>
                     </DialogClose>
