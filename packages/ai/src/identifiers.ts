@@ -284,6 +284,8 @@ export type Redaction = {
    * protected trait never comes back either, or when no word is left once the placeholders are cut away.
    */
   original(index: number, span: { start: number; end: number }): { start: number; end: number } | undefined;
+  /** Whether CV text holds nothing this redaction removes: a word joined after the redaction ran is read again. */
+  clean(cvText: string): boolean;
 };
 
 /** The patterns for one set of identifiers: the email mask, and the pattern for each source kind. */
@@ -406,5 +408,7 @@ export function redactSources(sources: readonly Source[], record: Identifiers, k
       if (!/[\p{L}\p{N}]/u.test(text.slice(best.start, best.end))) return undefined;
       return { start: toOriginal(cuts, best.start), end: toOriginal(cuts, best.end) };
     },
+    clean: (cvText) =>
+      redactSources([{ id: 'quote', kind: 'cv', text: cvText }], record, keepContact).sources[0]?.text === cvText,
   };
 }

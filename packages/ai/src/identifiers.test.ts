@@ -794,7 +794,7 @@ describe('Feature: Identifiers and traits are found whatever compatibility forms
 
   it('Scenario: Nothing about the fold leaves the call', () => {
     const redaction = redactSources([source('Kriﬆine Dela Cruz', 'cv')], kristine, false);
-    expect(Object.keys(redaction)).toEqual(['sources', 'original']);
+    expect(Object.keys(redaction)).toEqual(['sources', 'original', 'clean']);
     expect(redaction.sources).toEqual([{ id: 'e1', kind: 'cv', text: '[CANDIDATE]' }]);
   });
 });

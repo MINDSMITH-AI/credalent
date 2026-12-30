@@ -61,6 +61,9 @@ export const shortlistDecision = insights
       accepted: boolean().notNull(),
       // On hold, neither accepted nor declined; rows kept before this column read as not held.
       held: boolean().notNull().default(false),
+      // Whether the job had a hiring owner when it was first decided (read as the event is handled): a recruiter records the decisions, so without one nobody
+      // agreed to anything. Rows kept before this column read as without: not known is not agreed (AGENTS.md 1.7).
+      hasHiringOwner: boolean('has_hiring_owner').notNull().default(false),
       decidedAt: timestamp('decided_at', { withTimezone: true }).notNull(),
     },
     (t) => [

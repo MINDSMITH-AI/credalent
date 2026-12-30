@@ -210,8 +210,8 @@ INSERT INTO decisions.pack_share (id, workspace_id, pack_id, token_hash, client_
 INSERT INTO insights.interview (workspace_id, interview_id, job_id, completed_at, application_id, by_hiring_owner)
   SELECT workspace_id, interview_id, job_id, CASE WHEN status = 'completed' THEN at + interval '31 days' END, id, false FROM i;
 INSERT INTO insights.pack SELECT workspace_id, pack_id, id, at + interval '70 days' FROM p;
-INSERT INTO insights.shortlist_decision (workspace_id, pack_id, candidate_id, job_id, accepted, decided_at)
-  SELECT workspace_id, pack_id, pg_temp.id('person', n + pg_temp.jobs() * (80 + m)), id, m < 3, at + interval '75 days'
+INSERT INTO insights.shortlist_decision (workspace_id, pack_id, candidate_id, job_id, accepted, decided_at, has_hiring_owner)
+  SELECT workspace_id, pack_id, pg_temp.id('person', n + pg_temp.jobs() * (80 + m)), id, m < 3, at + interval '75 days', true
   FROM p, generate_series(0, 4) m WHERE k = 0;
 INSERT INTO insights.hire SELECT workspace_id, pg_temp.id('application', n + pg_temp.jobs() * 80), id, at + interval '90 days'
   FROM j WHERE closed AND NOT drafting;

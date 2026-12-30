@@ -300,6 +300,7 @@ beforeAll(async () => {
           jobId,
           accepted,
           held: false,
+          hasHiringOwner: true,
           decidedAt: new Date('2026-12-24T06:00:00Z'),
         })),
       );
