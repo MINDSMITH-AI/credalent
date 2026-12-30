@@ -39,6 +39,8 @@ param githubAppId string = ''
 param githubAppInstallationId string = ''
 @description('Client id of the Microsoft Teams app registration (AIV-P2-100, docs/runbooks/microsoft-teams-app.md). Empty keeps Teams transcripts off.')
 param teamsClientId string = ''
+@description('Outlook folder import (AIV-P2-174, docs/runbooks/outlook-import.md): as web.bicep, the same key.')
+param outlookEnabled bool = false
 @description('The Python AI service (modules/ai-service.bicep): the code reading calls it with the app identity (AIV-P1-194). Empty until aiServiceAudience is set: readings stay queued.')
 param aiServiceUrl string = ''
 param aiServiceAudience string = ''
@@ -60,6 +62,19 @@ var teamsEnv = empty(teamsClientId)
       { name: 'TEAMS_CLIENT_ID', value: teamsClientId }
       { name: 'TEAMS_CLIENT_SECRET', secretRef: 'teams-client-secret' }
     ]
+var outlookOn = outlookEnabled && !empty(teamsClientId)
+var outlookSecrets = outlookOn
+  ? [
+      {
+        name: 'outlook-token-encryption-key'
+        keyVaultUrl: '${keyVaultUri}secrets/outlook-token-encryption-key'
+        identity: appIdentityId
+      }
+    ]
+  : []
+var outlookEnv = outlookOn
+  ? [{ name: 'OUTLOOK_TOKEN_ENCRYPTION_KEY', secretRef: 'outlook-token-encryption-key' }]
+  : []
 var githubSecrets = githubApp
   ? [{ name: 'github-app-private-key', keyVaultUrl: '${keyVaultUri}secrets/github-app-private-key', identity: appIdentityId }]
   : []
@@ -112,7 +127,7 @@ resource worker 'Microsoft.App/containerApps@2024-03-01' = {
           keyVaultUrl: '${keyVaultUri}secrets/platform-operator-emails'
           identity: appIdentityId
         }
-      ], githubSecrets, teamsSecrets)
+      ], githubSecrets, teamsSecrets, outlookSecrets)
     }
     template: {
       containers: [
@@ -156,7 +171,7 @@ resource worker 'Microsoft.App/containerApps@2024-03-01' = {
             { name: 'PILOT_MODE', value: pilotMode ? 'on' : 'off' }
             // Who is on the operator team besides the database (AIV-P2-231): the web app's own secret.
             { name: 'PLATFORM_OPERATOR_EMAILS', secretRef: 'platform-operator-emails' }
-          ], originEnv, githubEnv, teamsEnv, aiServiceEnv)
+          ], originEnv, githubEnv, teamsEnv, outlookEnv, aiServiceEnv)
           resources: { cpu: json('0.25'), memory: '0.5Gi' }
           probes: [
             { type: 'Liveness', httpGet: union(probe, { path: '/health' }), periodSeconds: 30, timeoutSeconds: 12 }

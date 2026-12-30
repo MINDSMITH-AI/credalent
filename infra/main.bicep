@@ -350,6 +350,7 @@ module worker 'modules/worker.bicep' = {
     githubAppId: githubAppId
     githubAppInstallationId: githubAppInstallationId
     teamsClientId: teamsClientId
+    outlookEnabled: outlookEnabled
     aiServiceUrl: empty(aiServiceAudience) ? '' : aiService!.outputs.url
     aiServiceAudience: aiServiceAudience
     samplingRatio: samplingRatio

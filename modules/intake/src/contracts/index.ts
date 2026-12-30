@@ -156,6 +156,12 @@ export const SheetImportRequestedV1 = {
   payload: z.strictObject({ sheetImportId: z.uuid() }),
 } satisfies EventDefinition<{ sheetImportId: string }>;
 
+/** Read the next page of a job's linked Outlook folder (AIV-P2-174). The job's opaque id only. */
+export const OutlookSyncRequestedV1 = {
+  type: 'OutlookSyncRequested.v1',
+  payload: z.strictObject({ jobId: z.uuid() }),
+} satisfies EventDefinition<{ jobId: string }>;
+
 /** Every call takes the request context from `WorkspacesContract.withWorkspace` and runs in its scoped transaction. */
 // A recruiter in a group (ADR-029 point 11, AIV-P2-219): every command that adds to a job (sheet imports, channels,
 // invitations, upload links, "Add to job", the batch) needs a job they work on. One they cannot see is

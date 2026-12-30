@@ -74,3 +74,6 @@ export function classifyAttachment(
   if (!Buffer.from(data.subarray(0, 5)).toString('latin1').startsWith(STARTS[extension])) return 'file_type';
   return { contentType };
 }
+
+/** An erased person's arrival keeps this for its hash (ADR-034); no file's hash is empty. */
+export const ERASED_SHA256 = '';

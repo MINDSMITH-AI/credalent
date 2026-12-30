@@ -46,6 +46,13 @@ export type OutlookConnectionPorts = {
     userId: string,
     note?: string,
   ): Promise<void>;
+  /**
+   * Deletes the member's folder links and turns their jobs' Outlook switch off (AIV-P2-174). Returns the audit of the
+   * switches, written once nothing else is left to change (AGENTS.md 3.6).
+   */
+  stopLinks(ctx: WorkspaceContext, userId: string): Promise<() => Promise<void>>;
+  /** Reads the member's linked folders again after a new consent. */
+  resumeLinks(ctx: WorkspaceContext): Promise<void>;
   now(): Date;
 };
 
@@ -60,8 +67,10 @@ export function outlookConnectionUseCases(ports: OutlookConnectionPorts) {
   const own = (ctx: WorkspaceContext) => ports.authorize(ctx, 'file.download', JOBS_IN_REACH);
 
   async function remove(ctx: WorkspaceContext, userId: string, note?: string) {
-    if (await connectionsFor(ctx.tx).remove(ctx.workspaceId, userId))
-      await audit(ctx, 'intake.outlook_disconnected', userId, note);
+    const auditSwitches = await ports.stopLinks(ctx, userId);
+    const removed = await connectionsFor(ctx.tx).remove(ctx.workspaceId, userId);
+    await auditSwitches();
+    if (removed) await audit(ctx, 'intake.outlook_disconnected', userId, note);
   }
 
   return {
@@ -123,6 +132,7 @@ export function outlookConnectionUseCases(ports: OutlookConnectionPorts) {
           sealedRefreshToken: vault.seal(grant.refreshToken),
           connectedAt: now(),
         });
+        await ports.resumeLinks(ctx);
         await audit(ctx, 'intake.outlook_connected', ctx.userId);
       });
       return 'connected';

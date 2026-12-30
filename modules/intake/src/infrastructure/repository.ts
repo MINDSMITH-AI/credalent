@@ -41,6 +41,7 @@ import {
   channelArrival,
   channelSwitch,
   outlookConnection,
+  outlookLink,
   importBatch,
   jobInvitation,
   outbox,
@@ -399,6 +400,7 @@ export function intakeStore(tx: Tx): IntakeStore {
       await tx.delete(channelArrival).where(eq(channelArrival.workspaceId, workspaceId));
       await tx.delete(channelSwitch).where(eq(channelSwitch.workspaceId, workspaceId));
       await tx.delete(outlookConnection).where(eq(outlookConnection.workspaceId, workspaceId));
+      await tx.delete(outlookLink).where(eq(outlookLink.workspaceId, workspaceId));
     },
     async listNewForJobs(workspaceId, jobIds) {
       // The inner join drops an application a duplicate merge emptied (AIV-P1-018), as countForJobs does.

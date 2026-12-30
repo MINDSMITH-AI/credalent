@@ -41,6 +41,11 @@ const env = z
     // Without them a transcript asked for reads "could not be fetched".
     TEAMS_CLIENT_ID: z.uuid().optional(),
     TEAMS_CLIENT_SECRET: z.string().min(1).optional(),
+    // Outlook folder reads (AIV-P2-174, docs/runbooks/outlook-import.md): opens the web app's sealed tokens.
+    OUTLOOK_TOKEN_ENCRYPTION_KEY: z
+      .string()
+      .regex(/^[A-Za-z0-9+/]{43}=$/)
+      .optional(),
     PORT: z.coerce.number().int().default(8080),
     // Uploads (AIV-P0-016): on and with the blob endpoint, the worker settles each upload from Defender's scan result.
     // Without either it never settles one, so uploads stay pending: fail closed (the worker never skips the scan).
@@ -172,7 +177,8 @@ const {
 } = await import('@credalent/interviews/composition');
 const { createHireHandler, createInterviewHandlers, createPackReadyHandler, createShortlistHandler, INSIGHTS_QUEUE } =
   await import('@credalent/insights/composition');
-const { ApplicationReceivedV1, ApplicationReleasedV1, SheetImportRequestedV1 } = await import('@credalent/intake');
+const { ApplicationReceivedV1, ApplicationReleasedV1, OutlookSyncRequestedV1, SheetImportRequestedV1 } =
+  await import('@credalent/intake');
 const {
   applicationRecords,
   createApplicationReads,
@@ -183,6 +189,7 @@ const {
   readPersonHeldAsSystem,
   createDecisionStageHandler,
   createSheetImportHandler,
+  createOutlookSyncHandler,
   readApplicationsInPlayAsSystem,
   readApplicationIdAsSystem,
   readApplicationSourceAsSystem,
@@ -198,6 +205,7 @@ const {
   createSupportAccessSweep,
   createTeamImportPurge,
   createTeamInvitationHandler,
+  recruitsAsSystem,
   createHeldMessages,
   accessRequestWaitsAsSystem,
   createWorkspaceDirectory,
@@ -387,6 +395,8 @@ const QUEUES: Record<string, string> = {
   // shortcut: on the pack summaries' queue, which every environment has; move it to an `intake` queue
   // (infra/modules/messaging.bicep) when imports need their own throughput.
   ...(env.AZURE_STORAGE_BLOB_URL && { [SheetImportRequestedV1.type]: PACK_SUMMARY_QUEUE }),
+  // A linked Outlook folder's reads (AIV-P2-174), which store the attachments, so the same condition and queue.
+  ...(env.AZURE_STORAGE_BLOB_URL && { [OutlookSyncRequestedV1.type]: PACK_SUMMARY_QUEUE }),
   // shortcut: nothing consumes these yet (applying from the candidate site is AIV-P3-008), so they are completed on
   // arrival like PersonCreated.v1 above; that ticket's consumer maps them to its own queue.
   [JobPublishedV1.type]: UNHANDLED_QUEUE,
@@ -447,6 +457,7 @@ const waits = new Set(
   [
     EvidenceMappingRequestedV1,
     SheetImportRequestedV1,
+    OutlookSyncRequestedV1,
     CatalogueEvalRequestedV1,
     JobCodeReadingOnV1,
     EvidenceCodeReadingRequestedV1,
@@ -480,7 +491,8 @@ const appDb = createDb(env.DATABASE_URL, {
   side: sideDb,
 });
 // The handlers that still call a model, GitHub, a page or Blob storage while they hold their transaction share one slot
-// fewer than the pool has connections, over every queue, so the last connection always comes free for the rest.
+// fewer than the pool has connections, over every queue, so the last connection always comes free for the rest. The
+// Outlook folder read takes one only for each file it stores.
 const slots = limiter(POOLS.worker.main - 1, stop.signal);
 const scanning = env.MALWARE_SCANNING === 'on' && env.AZURE_STORAGE_BLOB_URL;
 // Two connections: the readiness probe must not wait behind a relay pass held up by a Service Bus timeout.
@@ -929,10 +941,22 @@ for (const told of createInboxHandlers({
 {
   const audit = createAudit(appDb, now);
   const workspaces = createWorkspaces(appDb, audit, now);
+  const jobs = createJobs(workspaces, audit, now);
+  const blobUrl = env.AZURE_STORAGE_BLOB_URL;
+  const files =
+    blobUrl &&
+    createFiles({
+      db: appDb,
+      workspaces,
+      audit,
+      blobs: createBlobStore({ url: blobUrl, credential: appCredential }),
+      malwareScanning: env.MALWARE_SCANNING === 'on',
+      now,
+    });
   const intake = createIntake(
     workspaces,
     createCandidates(workspaces, now, { audit, applications: applicationRecords, evidence: createEvidenceRecords() }),
-    createJobs(workspaces, audit, now),
+    jobs,
     displayNamesInWorkspace,
     audit,
     now,
@@ -940,9 +964,41 @@ for (const told of createInboxHandlers({
     undefined,
     undefined,
     undefined,
-    { fileState: readFileStateAsSystem },
+    {
+      fileState: readFileStateAsSystem,
+      ...(files && {
+        storeFile: (ctx, file, jobId) => files.storeUpload(ctx, { ...file, purpose: 'cv' as const }, jobId),
+      }),
+    },
   );
   const context = (tx: Tx, workspaceId: string) => channelContextAsSystem(tx, workspaceId, audit);
+  // A linked Outlook folder (AIV-P2-174): read with its owner's own token, only while they still work on the job. Without
+  // the settings a queued read finds nothing to open and ends.
+  if (files)
+    (CONSUMERS[PACK_SUMMARY_QUEUE] ??= []).push(
+      createOutlookSyncHandler({
+        workspaces,
+        audit,
+        jobs,
+        intake,
+        context,
+        mayFile: async (tx, workspaceId, userId, job) =>
+          (await recruitsAsSystem(tx, workspaceId, userId)) &&
+          (await canInterviewAsSystem(tx, workspaceId, userId, job)),
+        slots,
+        settings:
+          env.TEAMS_CLIENT_ID && env.TEAMS_CLIENT_SECRET && env.OUTLOOK_TOKEN_ENCRYPTION_KEY
+            ? {
+                clientId: env.TEAMS_CLIENT_ID,
+                clientSecret: env.TEAMS_CLIENT_SECRET,
+                encryptionKey: env.OUTLOOK_TOKEN_ENCRYPTION_KEY,
+                // Only a browser's consent uses it: the worker refreshes.
+                callback: '',
+              }
+            : undefined,
+        now,
+      }),
+    );
   evidenceHandlers.push(
     ...[FileCleanV1, FileRejectedV1].map(
       (event) => createChannelFileHandler({ event, intake, context }) as (typeof evidenceHandlers)[number],
