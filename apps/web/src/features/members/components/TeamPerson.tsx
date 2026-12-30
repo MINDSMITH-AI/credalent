@@ -32,6 +32,8 @@ const lockedAs = ({ self, role }: PersonFacts) => (self ? 'you' : role === 'owne
  * - "Lately" shows what they did and when, with the zone, not the candidate's name ("Asked Omar Haddad for proof"): the
  *   log holds ids. No "See all in the audit log": the recruiter app has no audit log page to open.
  * - The owner's page and one's own offer no change, with a line saying why; the server refuses them too.
+ * - A hiring owner's line reads "They will only see the jobs they are given.", not that they decide on them: that role
+ *   cannot record a decision (AIV-P1-778).
  */
 export function TeamPerson({ view }: { view: PersonView }) {
   const t = useTranslations('members');

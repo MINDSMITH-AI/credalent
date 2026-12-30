@@ -37,7 +37,7 @@ describe('member-invitation template', () => {
         '',
         'Layla Haddad invited you to Gulf Talent Partners as Hiring owner for Senior AI Engineer. Accept the invitation to get started.',
         '',
-        'You can: approve the scoring guide for Senior AI Engineer, review its shortlist, and record the hiring decision.',
+        'You can: approve the scoring guide for Senior AI Engineer and review its shortlist.',
         '',
         'You cannot: see other jobs or their candidates. Hiring owners see only the jobs they are given.',
         '',
@@ -55,6 +55,12 @@ describe('member-invitation template', () => {
         'Powered by Credalent',
       ].join('\n'),
     );
+  });
+
+  // AIV-P1-778 (F37): decision.record refuses a hiring owner (addPeople.test.ts holds that against the permission table).
+  it('never tells a hiring owner they can record the hiring decision', async () => {
+    const { html, text } = await renderEmail('member-invitation', data, ctx);
+    for (const body of [html, text]) expect(body).not.toMatch(/record the hiring decision/i);
   });
 
   it('renders the HTML: preheader, the role in bold, one button with its copy link, no delete-data link', async () => {

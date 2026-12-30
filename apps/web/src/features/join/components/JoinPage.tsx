@@ -15,7 +15,9 @@
 // - the "can" lines are worded to what the workspaces module allows each role (ADR-029 point 9), not the artboard's
 //   three; a first step the member may not open is left out, and the lead counts the steps shown;
 // - "See how a score is made" opens the website's "Who makes the call?" answers, which every role can read, not a
-//   candidate's profile; the jobs step shows the workspace's name under it.
+//   candidate's profile; the jobs step shows the workspace's name under it;
+// - the panel's last line reads "People decide", not "You decide": every role reads it, and not every role may record a
+//   decision (AIV-P1-778).
 import { CheckIcon, Logo, Panel } from '@credalent/ui';
 import Link from 'next/link';
 import type { ReactNode } from 'react';

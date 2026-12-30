@@ -36,6 +36,12 @@ describe('SettingsAreas', () => {
     expect(screen.getByRole('button', { name: 'Show details, workspace' }).getAttribute('aria-expanded')).toBe('false');
   });
 
+  it('AIV-P1-778: opens an area from anywhere on its row', async () => {
+    render(<SettingsAreas areas={areas} />);
+    await userEvent.click(screen.getByText('people meta'));
+    expect(screen.getByRole('button', { name: 'Show details, people' }).getAttribute('aria-expanded')).toBe('true');
+  });
+
   it('opens the area that holds the section the address names', () => {
     window.location.hash = '#people-inner';
     render(<SettingsAreas areas={areas} agent={agent} />);

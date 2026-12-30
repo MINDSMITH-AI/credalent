@@ -431,3 +431,42 @@ describe('"A group" in "What can they see?" (AIV-P2-216)', () => {
     expect(screen.getByRole('link', { name: 'Back to Groups' }).getAttribute('href')).toBe('/app/settings/groups');
   });
 });
+
+describe('AIV-P1-778: only sendable addresses count, and errors are seen', () => {
+  it('F34: one good, one malformed and one repeated address count as the one invitation that can be sent', async () => {
+    show();
+    await type('hana@example.com, bilal@, Hana@example.com');
+    await userEvent.tab();
+    expect(screen.getByRole('button', { name: 'Send invitation' })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: /Send [0-9]+ invitations/ })).toBeNull();
+    // The others are named under the field.
+    expect(document.body.textContent).toContain('bilal@');
+  });
+
+  it('F36: "See the email" with no job chosen shows the error above the job choice and focuses it', async () => {
+    show();
+    await type('hana@example.com');
+    await userEvent.click(screen.getByRole('radio', { name: /Hiring owner/ }));
+    await userEvent.click(screen.getByRole('button', { name: 'See the email' }));
+    const first = screen.getByRole('checkbox', { name: 'QA Automation Engineer' });
+    expect(document.activeElement).toBe(first);
+    const error = screen.getByRole('alert');
+    expect(error.textContent).toBe('Choose the jobs this person works on.');
+    expect(error.compareDocumentPosition(first) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(screen.queryByRole('dialog')).toBeNull();
+  });
+
+  it.each([
+    ['with the role needing no job', null],
+    ['with no job chosen either', /Hiring owner/],
+  ])('F36: a refused address takes the focus, %s', async (_case, role) => {
+    show();
+    await type('hana@example.com, bilal@');
+    if (role) await userEvent.click(screen.getByRole('radio', { name: role }));
+    const email = screen.getByRole('textbox', { name: 'Work email' });
+    // Leaving the field is not needed for the refusal to count: take the focus elsewhere, then try to send.
+    await userEvent.click(screen.getByRole('button', { name: 'See the email' }));
+    expect(document.activeElement).toBe(email);
+    expect(screen.queryByRole('dialog')).toBeNull();
+  });
+});
