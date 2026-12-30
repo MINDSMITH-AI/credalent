@@ -22,6 +22,8 @@ export type OfferStore = {
   save(offer: TimeOffer): Promise<void>;
   find(workspaceId: string, interviewId: string): Promise<TimeOffer | null>;
   findByHash(workspaceId: string, tokenHash: string): Promise<TimeOffer | null>;
+  /** Deletes the interview's offer, and with it its link. */
+  remove(workspaceId: string, interviewId: string): Promise<void>;
   markPicked(workspaceId: string, interviewId: string, at: Date): Promise<void>;
   /** Marks the offer whose email was not delivered; false for one replaced since. */
   markUndelivered(workspaceId: string, offerId: string, at: Date): Promise<boolean>;
@@ -48,6 +50,8 @@ export type OfferPorts = Ports & {
     ctx: WorkspaceContext,
     entry: { interviewId: string; times: Date[]; channel: OfferChannel; expiresAt: Date },
   ): Promise<void>;
+  /** Appends `interview.times_withdrawn` in the caller's transaction. Undefined in an app that cannot offer times. */
+  auditTimesWithdrawn?(ctx: WorkspaceContext, entry: { interviewId: string; times: Date[] }): Promise<void>;
 };
 
 const timesSchema = z.strictObject({
@@ -190,6 +194,25 @@ export function offerUseCases(ports: OfferPorts) {
       // The last write (AGENTS.md 3.6).
       await ports.auditTimesOffered(ctx, { interviewId, times, channel, expiresAt });
       return { status: 'offered', ...offered };
+    },
+
+    async withdrawTimes(
+      ctx: WorkspaceContext,
+      interviewId: string,
+      alongside?: (offerId: string) => Promise<void>,
+    ): Promise<void> {
+      if (!ports.auditTimesWithdrawn) throw new Error('The time offer audit is not wired in this app');
+      // SAFETY: under the round's lock a pick through the link takes too: one of the two happens, never both.
+      const { interview } = await schedulable(ctx, interviewId, true);
+      // Chosen, booked or started meanwhile: there is no open offer to take back, and the booking stands.
+      if (interview.status !== 'to_schedule') throw new InterviewError('not_schedulable');
+      const offer = await offersFor(ctx.tx).find(ctx.workspaceId, interviewId);
+      // Withdrawn already, by a second press or another recruiter: what was asked for is so.
+      if (!offer) return;
+      await offersFor(ctx.tx).remove(ctx.workspaceId, interviewId);
+      await alongside?.(offer.id);
+      // The last write (AGENTS.md 3.6).
+      await ports.auditTimesWithdrawn(ctx, { interviewId, times: offer.times });
     },
 
     async listTimeOffers(ctx: WorkspaceContext): Promise<TimeOfferView[]> {

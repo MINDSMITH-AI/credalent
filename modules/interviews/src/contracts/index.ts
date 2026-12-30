@@ -464,6 +464,16 @@ export interface InterviewsContract {
   /** What `offerTimes` would answer, with the same refusals, writing nothing: for its preview. */
   checkTimes(ctx: WorkspaceContext, input: CheckTimesInput): Promise<CheckTimesResult>;
   /**
+   * Takes back an offer nobody has chosen from yet (AIV-P1-784): its link opens nothing. `alongside` stops its email if it
+   * has not left. `interview.times_withdrawn` is audited last. Who as `offerTimes`. Throws `not_schedulable` once a time
+   * was chosen or booked; with no open offer it does nothing. Contacts nobody.
+   */
+  withdrawTimes(
+    ctx: WorkspaceContext,
+    interviewId: string,
+    alongside?: (offerId: string) => Promise<void>,
+  ): Promise<void>;
+  /**
    * The offers still to act on or just answered (AIV-P1-312), for admins and recruiters (none for other roles): waiting,
    * its email not delivered, every time gone, expired, or picked and not yet held. Writes nothing.
    */

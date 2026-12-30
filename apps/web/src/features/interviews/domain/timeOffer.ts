@@ -56,6 +56,11 @@ export type TimeOfferResult = { status: 'sent' } | { status: 'linked'; path: str
  */
 export type OfferState = { state: 'waiting'; until: string } | { state: 'undelivered' | 'closed' };
 
+/** What "Withdraw the times" posts (AIV-P1-784). */
+export const withdrawTimesSchema = z.strictObject({ interviewId: z.uuid() });
+/** `changed`: a time was chosen or booked meanwhile, so nothing was withdrawn. */
+export type WithdrawTimesResult = 'withdrawn' | 'changed' | 'failed';
+
 /** One of the dialog's three times, as its fields hold it; both empty offers nothing. */
 export type TimeField = { date: string; time: string };
 
@@ -92,4 +97,15 @@ export type TimeOfferView = {
   done: { link: { url: string; reason: LinkReason } | null } | null;
   copied: 'copied' | 'failed' | null;
   onCopy: () => void;
+  /** "Withdraw the times" (AIV-P1-784): the row whose preview is open, and what the last one did. */
+  withdraw: {
+    row: InterviewRow | null;
+    error: Exclude<WithdrawTimesResult, 'withdrawn'> | null;
+    /** Whose times were withdrawn last, to say so. */
+    done: InterviewRow | null;
+    onAsk: (row: InterviewRow) => void;
+    onCancel: () => void;
+    /** Rejects when it was refused, with `error` saying why. */
+    onConfirm: () => Promise<void>;
+  };
 };

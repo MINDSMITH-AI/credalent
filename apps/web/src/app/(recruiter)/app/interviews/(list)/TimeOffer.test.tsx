@@ -1,9 +1,10 @@
 // @vitest-environment jsdom
 import { intlConfig } from '@credalent/i18n';
 import { IntlProvider } from '@credalent/i18n/react';
-import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { chooseOption } from '@credalent/ui/testing';
+import axe from 'axe-core';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   LetPickButton,
@@ -11,6 +12,8 @@ import {
   RemindMe,
   TimeOfferActions,
   TimeOfferDialog,
+  WithdrawTimesButton,
+  WithdrawTimesDialog,
 } from '@/features/interviews/components/TimeOffer.tsx';
 import type { InterviewRow } from '@/features/interviews/domain/interviews.ts';
 import type { OfferState } from '@/features/interviews/domain/timeOffer.ts';
@@ -22,6 +25,7 @@ import { useTimeOfferController } from '@/features/interviews/hooks/useTimeOffer
 const services = {
   previewTimeOffer: vi.fn(),
   sendTimeOffer: vi.fn(),
+  withdrawTimeOffer: vi.fn(),
   copyText: vi.fn(async () => {}),
   remindAboutScorecard: vi.fn(),
 };
@@ -87,7 +91,10 @@ type Props = {
 };
 function Harness({ of = row, offers = {}, now = '2026-12-07T05:00:00.000Z', outbound = true, reminded = {} }: Props) {
   const offer = useTimeOfferController(
-    [{ value: LINA, label: 'Lina Interviewer', jobIds: ['j-ai'] }],
+    [
+      { value: LINA, label: 'Lina Interviewer', jobIds: ['j-ai'] },
+      { value: 'inv-1', label: 'Daniel Reyes', jobIds: ['j-ai'], pending: true },
+    ],
     offers,
     services,
   );
@@ -97,6 +104,8 @@ function Harness({ of = row, offers = {}, now = '2026-12-07T05:00:00.000Z', outb
       <OfferStatus row={of} />
       <LetPickButton row={of} times={[TUE, WED]} />
       <LetPickButton row={daniel} times={[TUE]} />
+      <WithdrawTimesButton row={of} />
+      <WithdrawTimesDialog view={offer.withdraw} />
       <RemindMe row={of} />
       <TimeOfferDialog view={offer} />
     </TimeOfferActions>
@@ -320,6 +329,54 @@ it('a waiting offer and one with no times left are said in words', () => {
   show({ offers: { [row.id]: { state: 'undelivered' } } });
   expect(screen.getByText('Email not delivered')).toBeTruthy();
   expect(screen.getByText('Offer new times.')).toBeTruthy();
+});
+
+const dialog = () => within(screen.getByRole('dialog'));
+
+// AIV-P1-784, F108 and F109.
+describe('Scenario: An open offer of times is known, and can be withdrawn after a preview', () => {
+  const waiting = { [row.id]: { state: 'waiting', until: WED } } as const;
+
+  // SAFETY: mutation check: "Withdraw the times" withdrew without its preview -> this test failed
+  it('previews first, "Keep the offer" changes nothing, and the confirm withdraws and says so', async () => {
+    services.withdrawTimeOffer.mockResolvedValue('withdrawn');
+    show({ offers: waiting });
+    await press('Withdraw the times');
+    expect(
+      dialog().getByText(/The link Huda Al Mansoori has stops working\. Credalent does not tell them\./),
+    ).toBeTruthy();
+    expect((await axe.run(screen.getByRole('dialog'))).violations).toEqual([]);
+    await userEvent.click(dialog().getByRole('button', { name: 'Keep the offer' }));
+    expect(services.withdrawTimeOffer).not.toHaveBeenCalled();
+    await press('Withdraw the times');
+    await userEvent.click(dialog().getByRole('button', { name: 'Withdraw the times' }));
+    expect(services.withdrawTimeOffer).toHaveBeenCalledExactlyOnceWith({ interviewId: row.id });
+    expect(await screen.findByText('The times offered to Huda Al Mansoori are withdrawn.')).toBeTruthy();
+  });
+
+  it('a time chosen meanwhile stands, and the preview says nothing was withdrawn', async () => {
+    services.withdrawTimeOffer.mockResolvedValue('changed');
+    show({ offers: waiting });
+    await press('Withdraw the times');
+    await userEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Withdraw the times' }));
+    expect(await screen.findByText(/^Nothing was withdrawn: a time was chosen or booked meanwhile\./)).toBeTruthy();
+    expect(screen.queryByText(/are withdrawn\./)).toBeNull();
+  });
+
+  it('is not offered with no open offer', () => {
+    show();
+    expect(screen.queryByRole('button', { name: 'Withdraw the times' })).toBeNull();
+    cleanup();
+    show({ offers: { [row.id]: { state: 'closed' } } });
+    expect(screen.queryByRole('button', { name: 'Withdraw the times' })).toBeNull();
+  });
+
+  it('the interviewer list says why an invited guest cannot be chosen', async () => {
+    show();
+    await press('Let Huda pick a time instead');
+    expect(screen.queryByRole('option', { name: /Daniel Reyes/ })).toBeNull();
+    expect(screen.getByText('Daniel Reyes cannot be chosen until they accept their invitation.')).toBeTruthy();
+  });
 });
 
 const remindButton = () => screen.queryByRole('button', { name: 'Remind me at 17:00' });

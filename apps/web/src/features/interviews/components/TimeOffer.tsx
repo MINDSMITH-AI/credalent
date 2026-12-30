@@ -14,6 +14,7 @@ import {
   Input,
   Label,
   PreviewBanner,
+  PreviewConfirmCard,
   Select,
   StatusBadge,
   SuccessBanner,
@@ -23,8 +24,8 @@ import { createContext, use, useId } from 'react';
 import { firstNameOf } from '@/features/evidence-requests/domain/request.ts';
 import type { InterviewRow } from '../domain/interviews.ts';
 import type { ReminderView } from '../domain/reminder.ts';
-import { interviewersFor } from '../domain/schedule.ts';
-import type { TimeOfferView } from '../domain/timeOffer.ts';
+import { interviewersFor, type InterviewerOption } from '../domain/schedule.ts';
+import type { OfferState, TimeOfferView } from '../domain/timeOffer.ts';
 
 /** What the two buttons call, from the page: `offer` is null for who cannot schedule. */
 export const TimeOfferActions = createContext<{ offer: TimeOfferView | null; reminder: ReminderView | null }>({
@@ -45,6 +46,51 @@ export function LetPickButton({ row, times }: { row: InterviewRow; times: string
       icon={<Clock aria-hidden="true" className="size-4" />}
       onClick={() => offer.onOpen(row, times)}
     />
+  );
+}
+
+/** Whether the candidate has an offer to act on: its row then reads that, not "To schedule" as well (AIV-P1-784). */
+export const useOpenOffer = (row: InterviewRow): OfferState | null => {
+  const found = use(TimeOfferActions).offer?.offers[row.id];
+  return found && found.state !== 'closed' ? found : null;
+};
+
+/** "Withdraw the times", on an offer nobody has chosen from yet; its preview is `WithdrawTimesDialog`. */
+export function WithdrawTimesButton({ row }: { row: InterviewRow }) {
+  const t = useTranslations('interviews.timeOffer.withdraw');
+  const { offer } = use(TimeOfferActions);
+  if (!useOpenOffer(row) || !offer) return null;
+  return (
+    <Button size="compact" aria-haspopup="dialog" onClick={() => offer.withdraw.onAsk(row)}>
+      {t('open')}
+    </Button>
+  );
+}
+
+/** Nothing is withdrawn until the confirm, and the candidate is told nothing: the preview says so (AGENTS.md 1.5). */
+export function WithdrawTimesDialog({ view }: { view: TimeOfferView['withdraw'] }) {
+  const t = useTranslations('interviews.timeOffer.withdraw');
+  const tr = useTranslations('interviews');
+  const nameOf = (row: InterviewRow | null) => row?.candidate ?? tr('unnamed');
+  return (
+    <>
+      <SuccessBanner>{view.done && t('done', { name: nameOf(view.done) })}</SuccessBanner>
+      <PreviewConfirmCard
+        title={t('title', { name: nameOf(view.row) })}
+        open={view.row !== null}
+        onOpenChange={(open) => {
+          if (!open) view.onCancel();
+        }}
+        closeLabel={tr('schedule.close')}
+        confirmLabel={t('confirm')}
+        pendingLabel={t('pending')}
+        cancelLabel={t('cancel')}
+        errorMessage={t(`errors.${view.error ?? 'failed'}`)}
+        consequence={t('consequence', { name: nameOf(view.row) })}
+        onConfirm={view.onConfirm}
+        onCancel={view.onCancel}
+      />
+    </>
   );
 }
 
@@ -103,6 +149,14 @@ export function RemindMe({ row }: { row: InterviewRow }) {
 const focusIfLost = (element: HTMLElement | null) => {
   if (document.activeElement === document.body) element?.focus();
 };
+
+/** Why an invited guest is not in the interviewer list (AIV-P1-784): they have not accepted yet. */
+export function GuestsNotYet({ options }: { options: readonly InterviewerOption[] }) {
+  const t = useTranslations('interviews.schedule');
+  const names = options.filter((option) => option.pending).map((option) => option.label);
+  if (names.length === 0) return null;
+  return <p className="text-meta text-text-2">{t('guestsNotYet', { names: names.join(', '), count: names.length })}</p>;
+}
 
 export function TimeOfferDialog({ view }: { view: TimeOfferView }) {
   const t = useTranslations('interviews');
@@ -174,12 +228,15 @@ function Times({ view }: { view: TimeOfferView }) {
           onChange={(event) => view.onInterviewerChange(event.target.value)}
         >
           <option value="">{t('chooseInterviewer')}</option>
-          {interviewersFor(view.interviewers, view.row?.jobId).map((option) => (
-            <option key={option.value} value={option.value}>
-              {option.label}
-            </option>
-          ))}
+          {interviewersFor(view.interviewers, view.row?.jobId)
+            .filter((option) => !option.pending)
+            .map((option) => (
+              <option key={option.value} value={option.value}>
+                {option.label}
+              </option>
+            ))}
         </Select>
+        <GuestsNotYet options={interviewersFor(view.interviewers, view.row?.jobId)} />
       </div>
       {view.fields.map((field, i) => (
         <fieldset key={i} className="flex flex-wrap gap-4">

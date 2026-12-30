@@ -5,6 +5,9 @@ import { cleanup, render, screen } from '@testing-library/react';
 import { afterEach, beforeAll, describe, expect, it } from 'vitest';
 import type { CalendarView } from '../domain/calendar.ts';
 import type { InterviewRow } from '../domain/interviews.ts';
+import type { ScheduleView } from '../domain/schedule.ts';
+import type { TimeOfferView } from '../domain/timeOffer.ts';
+import { TimeOfferActions } from './TimeOffer.tsx';
 import { ToSchedule } from './ToSchedule.tsx';
 
 afterEach(cleanup);
@@ -26,6 +29,40 @@ const row = (id: string, candidate: string) =>
     competencies: [],
     match: null,
   }) as unknown as InterviewRow;
+
+const people = (offers: TimeOfferView['offers']) =>
+  render(
+    <IntlProvider {...intl}>
+      <TimeOfferActions value={{ offer: { offers } as TimeOfferView, reminder: null }}>
+        <ToSchedule
+          view={
+            {
+              untimed: [{ ...row('i1', 'Huda Al Mansoori'), status: 'to_schedule' }],
+              waiting: [],
+              finding: null,
+              show: 'list',
+              timeZone: 'Asia/Dubai',
+              onSelect: () => {},
+            } as unknown as CalendarView
+          }
+          schedule={{} as ScheduleView}
+        />
+      </TimeOfferActions>
+    </IntlProvider>,
+  );
+
+// AIV-P1-784, F107.
+describe('Scenario: a person choosing between offered times', () => {
+  it('reads "Waiting for a choice", not "To schedule" as well', () => {
+    people({ i1: { state: 'waiting', until: '2099-12-09T06:00:00.000Z' } });
+    expect(screen.getByText('Waiting for a choice')).toBeTruthy();
+    expect(screen.queryByText('To schedule')).toBeNull();
+    cleanup();
+    // No times left: there is a time to give again.
+    people({ i1: { state: 'closed' } });
+    expect(screen.getByText('To schedule')).toBeTruthy();
+  });
+});
 
 describe('An untimed interview of the viewer whose scorecard is due', () => {
   // SAFETY: mutation check: dropped the dueIds filter from the records groups -> this test failed (listed twice)

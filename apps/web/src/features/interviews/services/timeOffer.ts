@@ -18,11 +18,13 @@ import {
   sendTimeOfferSchema,
   timeOfferSchema,
   TIMES_PROBLEMS,
+  withdrawTimesSchema,
   type LinkReason,
   type SendTimeOfferInput,
   type TimeOfferInput,
   type TimeOfferPreview,
   type TimeOfferResult,
+  type WithdrawTimesResult,
 } from '../domain/timeOffer.ts';
 
 const REFUSALS = {
@@ -174,4 +176,35 @@ export async function sendTimeOffer(input: unknown): Promise<TimeOfferResult> {
     revalidatePath('/app', 'layout');
   }
   return result;
+}
+
+const withdraw = workspaceAction(
+  'interview.schedule',
+  (ctx, { interviewId }: { interviewId: string }) =>
+    // Its email does not leave, if it has not yet: the link in it is dead.
+    getInterviews().withdrawTimes(ctx, interviewId, async (offerId) => {
+      await getNotifications()?.notifications.cancelQueued(ctx, offerId, 'interview-times');
+    }),
+  { input: withdrawTimesSchema },
+);
+
+/**
+ * "Withdraw the times" (AIV-P1-784), only from a person's confirm in the preview: the candidate's link opens nothing from
+ * then on. A time chosen meanwhile stands (`changed`). Contacts nobody. Who as `previewTimeOffer`. Logs ids only.
+ */
+export async function withdrawTimeOffer(input: unknown): Promise<WithdrawTimesResult> {
+  const parsed = withdrawTimesSchema.safeParse(input);
+  if (!parsed.success) notFound();
+  try {
+    await withdraw(parsed.data);
+  } catch (error) {
+    const { error: reason } = refused(error);
+    if (reason !== 'changed') return 'failed';
+    // The page shows the booking that got in first.
+    revalidatePath('/app', 'layout');
+    return 'changed';
+  }
+  log.info({ area: 'interviews', interviewId: parsed.data.interviewId }, 'interview times withdrawn');
+  revalidatePath('/app', 'layout');
+  return 'withdrawn';
 }
