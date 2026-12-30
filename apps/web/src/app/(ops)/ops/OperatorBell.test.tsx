@@ -133,6 +133,17 @@ describe('The arrival toast (AIV-P2-247)', () => {
     answer(4);
     await minute();
     expect(toast()).toBe(false);
+    // SAFETY: mutation check: `!(partial.current && !found.partial)` put back to `!partial.current` -> this failed
+    // While one stays unread, a rise in the others is still news.
+    answer(4, true);
+    await minute();
+    answer(5, true);
+    await minute();
+    expect(toast()).toBe(true);
+    await act(() => vi.advanceTimersByTimeAsync(6000));
+    expect(toast()).toBe(false);
+    answer(4);
+    await minute();
 
     answer(5);
     await minute();
@@ -140,7 +151,11 @@ describe('The arrival toast (AIV-P2-247)', () => {
     await userEvent
       .setup({ advanceTimers: vi.advanceTimersByTime })
       .click(screen.getByRole('button', { name: 'View' }));
-    await waitFor(() => expect(openBell).toHaveBeenCalled());
+    expect(await screen.findByRole('dialog', { name: 'What needs you' })).toBeDefined();
+    expect(toast()).toBe(false);
+    // The open panel lists what comes next.
+    answer(6);
+    await minute();
     expect(toast()).toBe(false);
 
     count.mockClear().mockReturnValue(new Response(null, { status: 403 }));

@@ -1,6 +1,6 @@
 // The pop-up every signed-in shell shows when its bell's number rises while a page is open (AIV-P2-247). It carries
 // the count only, never a notification's words (AGENTS.md 1.2): those stay behind the bell.
-// No artboard draws it: it is the shared Toast in the tone of the "act now" banner (A-NotifyNew.dc.html).
+// No artboard draws it: it is the shared Toast, neutral, as arriving is news and not a status.
 import { useTranslations } from '@credalent/i18n/react';
 import { Button, buttonClassName, Toast, ToastProvider } from '@credalent/ui';
 import type { Route } from 'next';
@@ -20,8 +20,8 @@ export function ArrivalToast({ count, onSeen, href, onView }: Props) {
   return (
     <ToastProvider toastLabel={t('label')} regionLabel={t('region')}>
       <Toast
-        tone="warn"
-        lead={t('lead')}
+        tone="info"
+        type="background"
         title={t('title', { count })}
         closeLabel={t('close')}
         duration={SHOWN_MS}

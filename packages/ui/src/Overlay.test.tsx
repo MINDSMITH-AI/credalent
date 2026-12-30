@@ -40,6 +40,7 @@ describe('Toast tones (AIV-P2-247)', () => {
           <Toast
             open
             tone={tone}
+            type="background"
             lead="Needs you"
             title="New notification"
             closeLabel="Dismiss"
@@ -52,6 +53,9 @@ describe('Toast tones (AIV-P2-247)', () => {
       expect(toast.className).toContain(tone === 'info' ? 'bg-surface-subtle' : `bg-${tone}-bg`);
       expect(toast.querySelector('svg[aria-hidden="true"]')).toBeTruthy();
       expect(toast.textContent).toContain('Needs you');
+      // News nobody asked for is announced politely.
+      expect(baseElement.querySelector('[aria-live="polite"]')).not.toBeNull();
+      expect(baseElement.querySelector('[aria-live="assertive"]')).toBeNull();
       expect((await axe.run(baseElement)).violations).toEqual([]);
       await userEvent.tab();
       await userEvent.tab();

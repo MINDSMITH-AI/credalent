@@ -40,10 +40,16 @@ type Base = {
   onOpenChange?: (open: boolean) => void;
   /** Milliseconds before it closes itself; Radix pauses the timer on hover and focus. */
   duration?: number;
+  /** `background` for news the person did not ask for: announced politely, never over what is being read. */
+  type?: 'foreground' | 'background';
 };
-// Status colour always travels with an icon and a word (DESIGN.md): a toned toast needs its lead word, as a Note does.
+// Status colour always travels with an icon and a word (DESIGN.md): a status toast needs its lead word, as a Note does.
 export type ToastProps = Base &
-  ({ tone?: undefined; lead?: undefined } | { tone: Exclude<NoteTone, 'ai'> | 'info'; lead: string });
+  (
+    | { tone?: undefined; lead?: undefined }
+    | { tone: 'info'; lead?: string }
+    | { tone: Exclude<NoteTone, 'ai'>; lead: string }
+  );
 
 // shortcut: no RTL swipe direction yet; add it when Arabic ships (epic #33)
 export function Toast({ title, description, closeLabel, action, tone, lead, ...root }: ToastProps) {

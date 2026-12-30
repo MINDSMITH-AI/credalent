@@ -15,6 +15,8 @@ vi.mock('@/server/flags', () => ({
   },
 }));
 vi.mock('@/server/candidateAuth', () => ({ getCandidateSessionUserId: async () => site.userId }));
+vi.mock('next/navigation', () => ({ unstable_rethrow: () => {} }));
+vi.mock('@credalent/observability', () => ({ log: { warn: () => {} } }));
 vi.mock('@/server/candidateNotifications', () => ({ readMyNotifications: (id: string) => site.count(id) }));
 beforeEach(() => {
   site.open = true;
@@ -35,6 +37,14 @@ it("answers the signed-in candidate's own number and nothing else, never cached"
   expect(await response.json()).toEqual({ waiting: 2 });
   expect(site.count).toHaveBeenCalledWith('account-1');
   expect(response.headers.get('cache-control')).toBe('private, no-store');
+});
+
+it('answers 500 with nothing of the error when the read fails', async () => {
+  site.userId = 'account-1';
+  site.count.mockRejectedValueOnce(new Error('Payments Engineer'));
+  const response = await GET();
+  expect(response.status).toBe(500);
+  expect(await response.text()).not.toContain('Payments');
 });
 
 // SAFETY: mutation check: candidateSite() removed from GET -> this test failed

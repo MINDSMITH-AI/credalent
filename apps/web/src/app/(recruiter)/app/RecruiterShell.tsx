@@ -79,7 +79,7 @@ export function RecruiterShell({
     : null;
   const search = useSearchController();
   const assistant = useAssistantController();
-  const notifications = useNotificationBell(props.member.workspace.id);
+  const notifications = useNotificationBell();
   const canAsk = props.member.capabilities.includes('recruiter');
   return (
     <IntlProvider {...intl}>

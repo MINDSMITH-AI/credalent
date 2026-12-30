@@ -1,3 +1,5 @@
+import { log } from '@credalent/observability';
+import { unstable_rethrow } from 'next/navigation';
 import { getCandidateSessionUserId } from '@/server/candidateAuth';
 import { readMyNotifications } from '@/server/candidateNotifications';
 import { candidateSite } from '@/server/flags';
@@ -12,10 +14,20 @@ export const GET = sessionEntry(
     candidateSite();
     const userId = await getCandidateSessionUserId();
     if (!userId) return Response.json({ error: 'unauthorised' }, { status: 401 });
-    return Response.json(
+    try {
       // The header's number (layout.tsx): what needs the candidate.
-      { waiting: (await readMyNotifications(userId)).items.filter((i) => i.needsYou).length },
-      { headers: { 'cache-control': 'private, no-store' } },
-    );
+      // shortcut: the whole list is read and brought up to date for one number, once a minute per open tab; give the
+      // inbox a count-only read when signed-in candidates on dev or the pilot make this load show.
+      const waiting = (await readMyNotifications(userId)).items.filter((i) => i.needsYou).length;
+      return Response.json({ waiting }, { headers: { 'cache-control': 'private, no-store' } });
+    } catch (error) {
+      unstable_rethrow(error);
+      // The error's type alone (AGENTS.md 1.2): the browser keeps the number it has.
+      log.warn(
+        { area: 'candidate-notifications', 'error.type': error instanceof Error ? error.name : 'unknown' },
+        'count',
+      );
+      return Response.json({ error: 'failed' }, { status: 500 });
+    }
   },
 );

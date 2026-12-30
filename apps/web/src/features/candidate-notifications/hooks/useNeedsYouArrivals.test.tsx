@@ -18,7 +18,7 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-it('counts a rise over the number the header drew, reads the page again, and follows my own changes', async () => {
+it('counts a rise over the number the header drew, keeps the number in the header the same, and follows my own changes', async () => {
   count.mockImplementation(() => Response.json({ waiting: 2 }));
   const { result, rerender } = renderHook(({ drawn }) => useNeedsYouArrivals(drawn), { initialProps: { drawn: 2 } });
   await minute();
@@ -28,12 +28,19 @@ it('counts a rise over the number the header drew, reads the page again, and fol
   expect(result.current.arrived).toBe(1);
   expect(refresh).toHaveBeenCalledTimes(1);
   act(() => result.current.onSeen());
+  rerender({ drawn: 3 });
   // I cleared two rows and put one back: the header was drawn again each time.
   rerender({ drawn: 1 });
   rerender({ drawn: 2 });
   count.mockImplementation(() => Response.json({ waiting: 2 }));
   await minute();
   expect(result.current.arrived).toBe(0);
+  expect(refresh).toHaveBeenCalledTimes(1);
+  // Read on another device: the header follows a fall too, with no toast.
+  count.mockImplementation(() => Response.json({ waiting: 0 }));
+  await minute();
+  expect(result.current.arrived).toBe(0);
+  expect(refresh).toHaveBeenCalledTimes(2);
 });
 
 it('stops asking once the session is gone', async () => {

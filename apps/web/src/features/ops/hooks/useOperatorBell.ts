@@ -13,7 +13,7 @@ export const BELL_POLL_MS = 60_000;
  * The operator bell (AIV-P2-230): the number is read after the page, on every page change and when the window gets the
  * focus back; the panel only when it is opened. A failed read keeps the last number: it is never shown as zero.
  * It is also read every minute while the tab is visible, until a read is refused, and a rise is an arrival
- * (AIV-P2-247) unless the number before it was missing a source.
+ * (AIV-P2-247) unless it is a missing source coming back or the panel is open.
  */
 export function useOperatorBell(): OperatorBellView & Pick<ReturnType<typeof useArrivals>, 'arrived' | 'onSeen'> {
   const pathname = usePathname();
@@ -26,13 +26,18 @@ export function useOperatorBell(): OperatorBellView & Pick<ReturnType<typeof use
   const { arrived, take, onSeen } = useArrivals();
   const [gone, setGone] = useState(false);
   const partial = useRef(false);
+  const looking = useRef(false);
+  useEffect(() => {
+    looking.current = open;
+  }, [open]);
 
   const readCount = useCallback(async () => {
     const request = ++latest.current;
     const found = await fetchBellCount();
     // An answer that a newer read has overtaken is dropped.
     if (found && found !== 'stop' && request === latest.current) {
-      take(found.waiting, !partial.current);
+      // Not news: a source that could not be read is back, or the open panel lists what came.
+      take(found.waiting, !(partial.current && !found.partial) && !looking.current);
       partial.current = found.partial;
       setCount(found);
     }
