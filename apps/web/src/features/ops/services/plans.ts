@@ -2,19 +2,25 @@
 
 import { PlanError } from '@credalent/billing';
 import { revalidatePath } from 'next/cache';
+import { z } from 'zod';
 import {
   changeDefaultPlan,
   changeDraftPlan,
   createDraftPlan,
   platformOperator,
+  previewPlanDeletion,
   putPlanOnSale,
+  removePlan,
+  restoreDeletedPlan,
 } from '@/server/operator';
 import {
   createPlanSchema,
   defaultPlanSchema,
   editPlanSchema,
+  planRemovalSchema,
   putOnSaleSchema,
   type CreatePlanRequest,
+  type PlanRemovalRequest,
   type CreatePlanResult,
   type DefaultPlanRequest,
   type DefaultPlanResult,
@@ -23,6 +29,8 @@ import {
   type PutOnSaleRequest,
   type PutOnSaleResult,
 } from '../domain/plans.ts';
+
+const idSchema = z.uuid();
 
 /** An expected refusal comes back as its code; anything else is a failure and throws. */
 async function refusing<T>(
@@ -81,4 +89,23 @@ export async function setDefaultPlan(input: DefaultPlanRequest): Promise<Default
   const { planId, isDefault, reason } = defaultPlanSchema.parse(input);
   const result = await refusing(() => changeDefaultPlan(planId, isDefault, reason));
   return result.ok ? { ok: true } : result;
+}
+
+/** What deleting the plan would touch (AIV-P2-240). Writes nothing. */
+export async function previewPlanRemoval(planId: string) {
+  await platformOperator('plans.manage');
+  const id = idSchema.parse(planId);
+  return refusing(() => previewPlanDeletion(id));
+}
+
+export async function deletePlan(input: PlanRemovalRequest) {
+  await platformOperator('plans.manage');
+  const { planId, reason } = planRemovalSchema.parse(input);
+  return refusing(() => removePlan(planId, reason));
+}
+
+export async function restorePlan(input: PlanRemovalRequest) {
+  await platformOperator('plans.manage');
+  const { planId, reason } = planRemovalSchema.parse(input);
+  return refusing(() => restoreDeletedPlan(planId, reason));
 }

@@ -2,7 +2,7 @@ import { defaultLocale, defaultTimeZone, getTranslations } from '@credalent/i18n
 import { buttonClassName } from '@credalent/ui';
 import type { Metadata } from 'next';
 import Link from 'next/link';
-import { listFeatureMaster, listPlans, platformOperator } from '@/server/operator';
+import { listDeletedPlans, listFeatureMaster, listPlans, platformOperator } from '@/server/operator';
 import { PlansClient } from './PlansClient.tsx';
 
 export async function generateMetadata(): Promise<Metadata> {
@@ -15,8 +15,9 @@ export async function generateMetadata(): Promise<Metadata> {
 // Loading and error: loading.tsx and error.tsx beside this page.
 export default async function PlansPage() {
   await platformOperator('plans.manage');
-  const [plans, features, t] = await Promise.all([
+  const [plans, deleted, features, t] = await Promise.all([
     listPlans(),
+    listDeletedPlans(),
     listFeatureMaster(),
     getTranslations(defaultLocale, defaultTimeZone),
   ]);
@@ -28,6 +29,7 @@ export default async function PlansPage() {
         </Link>
       }
       plans={plans}
+      deleted={deleted}
       features={features}
     />
   );

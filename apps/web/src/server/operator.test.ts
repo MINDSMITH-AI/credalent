@@ -805,6 +805,16 @@ describe('each operator role reaches only its own part of the console', () => {
     ['previewSubscriptionEnd', 'subscription.change', () => m.previewSubscriptionEnd(any)],
     ['endWorkspaceSubscription', 'subscription.change', () => m.endWorkspaceSubscription(any)],
     ['changeWorkspacePlan', 'subscription.change', () => m.changeWorkspacePlan(any)],
+    // AIV-P2-240.
+    ['listDeletedPlans', 'plans.manage', () => m.listDeletedPlans()],
+    ['previewPlanDeletion', 'plans.manage', () => m.previewPlanDeletion('p')],
+    ['removePlan', 'plans.manage', () => m.removePlan('p', 'r')],
+    ['restoreDeletedPlan', 'plans.manage', () => m.restoreDeletedPlan('p', 'r')],
+    ['previewSubscriptionDeletion', 'subscription.change', () => m.previewSubscriptionDeletion(DEMO)],
+    ['deleteWorkspaceSubscription', 'subscription.change', () => m.deleteWorkspaceSubscription(any)],
+    ['restoreWorkspaceSubscription', 'subscription.change', () => m.restoreWorkspaceSubscription(any)],
+    ['cancelWorkspaceSubscriptionEnd', 'subscription.change', () => m.cancelWorkspaceSubscriptionEnd(any)],
+    ['listDeletedSubscriptions', 'subscription.change', () => m.listDeletedSubscriptions()],
     ['giveComplimentaryPlus', 'subscription.change', () => m.giveComplimentaryPlus(any)],
     // AIV-P5-046 to AIV-P5-051, AIV-P5-053, AIV-P5-069.
     ['billingToday', 'subscription.change', () => m.billingToday()],

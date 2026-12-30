@@ -3,6 +3,7 @@ import {
   CHANGE_WHEN,
   SubscriptionError,
   type ChangeWhen,
+  type DeleteSubscriptionPreview,
   type EndSubscriptionPreview,
   type PlanChangePreview,
   type SubscriptionErrorCode,
@@ -12,7 +13,14 @@ import { canExtend, extendedTrialEnd, TRIAL_EXTENSIONS, type TrialExtension } fr
 import { z } from 'zod';
 
 export { canExtend, extendedTrialEnd, SubscriptionError, TRIAL_EXTENSIONS };
-export type { ChangeWhen, EndSubscriptionPreview, PlanChangePreview, SubscriptionOverview, TrialExtension };
+export type {
+  ChangeWhen,
+  DeleteSubscriptionPreview,
+  EndSubscriptionPreview,
+  PlanChangePreview,
+  SubscriptionOverview,
+  TrialExtension,
+};
 
 /** The preview's request. An amount sent with it is dropped here: the server computes every amount from the plan. */
 export const planChangeSchema = z.object({
@@ -111,3 +119,13 @@ export type ExtendTrialView = {
   onConfirm: () => Promise<void>;
   done: boolean;
 };
+
+/** Delete or restore a subscription, and take back a planned end (AIV-P2-240). */
+export const subscriptionRemovalSchema = z.object({
+  workspaceId: z.uuid(),
+  subscriptionId: z.uuid(),
+  reason: z.string().max(500),
+});
+export type SubscriptionRemovalRequest = z.input<typeof subscriptionRemovalSchema>;
+export const cancelEndSchema = z.object({ workspaceId: z.uuid(), endsOn: z.iso.date(), reason: z.string().max(500) });
+export type CancelEndRequest = z.input<typeof cancelEndSchema>;

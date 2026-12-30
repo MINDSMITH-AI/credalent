@@ -19,6 +19,12 @@ export function useEndSubscriptionController({ workspaceId, today, ended }: Endi
   const [preview, setPreview] = useState<EndSubscriptionPreview | null>(null);
   const [refusal, setRefusal] = useState<PlanRefusal | null>(null);
   const [done, setDone] = useState(false);
+  // Running again (the end was taken back): the last "will end" confirmation no longer holds.
+  const [wasEnded, setWasEnded] = useState(ended);
+  if (wasEnded !== ended) {
+    setWasEnded(ended);
+    if (!ended) setDone(false);
+  }
   const [previewing, startPreview] = useTransition();
   // Counts what was asked: an answer to a day edited since is dropped.
   const asked = useRef(0);

@@ -410,3 +410,7 @@ export type PutOnSaleView = {
 
 /** The default-mark card's view model: `current` is the plan marked today, null when none is. */
 export type DefaultPlanView = PutOnSaleView & { isDefault: boolean; current: string | null };
+
+/** Delete or restore a plan (AIV-P2-240). */
+export const planRemovalSchema = z.object({ planId: z.uuid(), reason: z.string().max(500) });
+export type PlanRemovalRequest = z.input<typeof planRemovalSchema>;

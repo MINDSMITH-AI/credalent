@@ -5,12 +5,14 @@ import PlansPage from './page.tsx';
 
 // AIV-P5-027: the pages are for operators (the pilot's 404 is tested with operator.ts and the layout). Synthetic ids.
 const operator = vi.fn<() => Promise<{ userId: string }>>();
-const listPlans = vi.fn(async (): Promise<{ id: string; status: string }[]> => []);
+const listPlans = vi.fn(async (): Promise<{ id: string; status: string; everOnSale?: boolean }[]> => []);
+const listDeletedPlans = vi.fn(async () => []);
 const listFeatureMaster = vi.fn(async () => []);
 
 vi.mock('@/server/operator', () => ({
   platformOperator: () => operator(),
   listPlans: () => listPlans(),
+  listDeletedPlans: () => listDeletedPlans(),
   listFeatureMaster: () => listFeatureMaster(),
 }));
 
@@ -54,6 +56,7 @@ describe('the edit page (server, AIV-P5-077)', () => {
     listPlans.mockResolvedValue([
       { id: 'draft', status: 'draft' },
       { id: 'sold', status: 'on_sale' },
+      { id: 'restored', status: 'draft', everOnSale: true },
     ]),
   );
 
@@ -62,6 +65,8 @@ describe('the edit page (server, AIV-P5-077)', () => {
     await expect(edit('draft')).resolves.toBeTruthy();
     await expect(edit('sold')).rejects.toThrow('404');
     await expect(edit('gone')).rejects.toThrow('404');
+    // AIV-P2-240: a plan that was on sale is a draft again only because it was restored.
+    await expect(edit('restored')).rejects.toThrow('404');
   });
 
   it('refuses a non-operator before the plans are read', async () => {

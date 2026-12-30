@@ -14,7 +14,8 @@ BEGIN
       RAISE EXCEPTION 'plan_on_sale_frozen' USING ERRCODE = 'check_violation', CONSTRAINT = 'plan_on_sale_frozen';
     END IF;
   END IF;
-  IF NEW.status = 'on_sale' THEN
+  -- The plans already on sale get the mark at their next write, so no backfill is needed.
+  IF NEW.status = 'on_sale' OR (TG_OP = 'UPDATE' AND OLD.status = 'on_sale') THEN
     NEW.ever_on_sale := true;
   END IF;
   RETURN NEW;
@@ -24,9 +25,6 @@ $$;
 DROP TRIGGER "plan_on_sale_frozen" ON "billing"."plan";
 --> statement-breakpoint
 CREATE TRIGGER "plan_on_sale_frozen" BEFORE INSERT OR UPDATE ON "billing"."plan" FOR EACH ROW EXECUTE FUNCTION "billing"."plan_on_sale_frozen"();
---> statement-breakpoint
--- The plans already on sale.
-UPDATE "billing"."plan" SET "ever_on_sale" = true WHERE "status" = 'on_sale';
 --> statement-breakpoint
 -- Nor do a restored plan's feature values change.
 CREATE OR REPLACE FUNCTION "billing"."plan_feature_draft_only"() RETURNS trigger LANGUAGE plpgsql AS $$

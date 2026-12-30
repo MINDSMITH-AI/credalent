@@ -79,6 +79,11 @@ export type FormField =
 export type FormErrors = Partial<Record<FormField, SubscriptionErrorCode>>;
 
 const FIELD_OF: Record<SubscriptionErrorCode, FormField | null> = {
+  // AIV-P2-240: refusals of a removal, never of this form.
+  invoiced: null,
+  not_deleted: null,
+  no_planned_end: null,
+  end_arrived: null,
   workspace_invalid: 'workspace',
   workspace_not_found: 'workspace',
   workspace_has_subscription: 'workspace',
