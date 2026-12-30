@@ -127,12 +127,14 @@ export function EvidenceRequestPreview({ view }: { view: RequestPreviewView }) {
           closeLabel={t('link.close')}
         >
           <RequestStatusChip state={view.requestState ?? 'sentByLink'} />
-          <DialogFooter>
-            <Button onClick={view.onReissuePreview}>{t('link.newLink')}</Button>
-            <Button variant="ghost" onClick={view.onCancel}>
-              {t('link.close')}
-            </Button>
-          </DialogFooter>
+          <DialogFooter
+            cancel={
+              <Button variant="ghost" onClick={view.onCancel}>
+                {t('link.close')}
+              </Button>
+            }
+            main={<Button onClick={view.onReissuePreview}>{t('link.newLink')}</Button>}
+          />
         </Dialog>
       ) : status === 'reissue' ? (
         <PreviewConfirmCard
@@ -161,14 +163,16 @@ export function EvidenceRequestPreview({ view }: { view: RequestPreviewView }) {
             </p>
             {/* AIV-P2-163: what scores nothing may still be asked, of someone held too. */}
             {view.askOwn && <p className="text-body text-text-2">{t('askOwnHint')}</p>}
-            <DialogFooter>
-              {view.askOwn && (
-                <Button variant="primary" onClick={view.askOwn.onOpen}>
-                  {t('askOwn')}
-                </Button>
-              )}
-              <Button onClick={view.onCancel}>{t('link.close')}</Button>
-            </DialogFooter>
+            <DialogFooter
+              cancel={<Button onClick={view.onCancel}>{t('link.close')}</Button>}
+              main={
+                view.askOwn && (
+                  <Button variant="primary" onClick={view.askOwn.onOpen}>
+                    {t('askOwn')}
+                  </Button>
+                )
+              }
+            />
           </Dialog>
         )
       )}

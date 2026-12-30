@@ -52,14 +52,19 @@ export function DataRequests({ model }: { model: DataRequestsModel }) {
                 />
               )}
             </Field>
-            <DialogFooter>
+            <DialogFooter
+              cancel={
+                <Button type="button" onClick={() => model.onOpenChange(false)} disabled={model.pending}>
+                  {t('cancel')}
+                </Button>
+              }
+              main={
+                <Button type="submit" variant="primary" aria-busy={model.pending || undefined}>
+                  {t('send')}
+                </Button>
+              }
+            >
               {answer}
-              <Button type="button" onClick={() => model.onOpenChange(false)} disabled={model.pending}>
-                {t('cancel')}
-              </Button>
-              <Button type="submit" variant="primary" aria-busy={model.pending || undefined}>
-                {t('send')}
-              </Button>
             </DialogFooter>
           </form>
         </Dialog>

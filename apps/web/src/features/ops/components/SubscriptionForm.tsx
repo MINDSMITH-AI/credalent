@@ -3,6 +3,7 @@
 import { formatMoney, defaultLocale } from '@credalent/i18n';
 import { useTranslations } from '@credalent/i18n/react';
 import {
+  ButtonRow,
   Breadcrumb,
   Button,
   buttonClassName,
@@ -552,14 +553,18 @@ export function SubscriptionForm(view: SubscriptionFormView) {
                 <FieldError id="subscription-failure">{t(`errors.${view.failure}`)}</FieldError>
               </div>
             )}
-            <div className="flex flex-wrap gap-2">
-              <Button type="submit" variant="primary" disabled={view.previewing}>
-                {view.previewing ? t('previewing') : t('preview')}
-              </Button>
-              <Link href="/ops/billing/plans" className={buttonClassName('ghost')}>
-                {t('cancel')}
-              </Link>
-            </div>
+            <ButtonRow
+              cancel={
+                <Link href="/ops/billing/plans" className={buttonClassName('ghost')}>
+                  {t('cancel')}
+                </Link>
+              }
+              main={
+                <Button type="submit" variant="primary" disabled={view.previewing}>
+                  {view.previewing ? t('previewing') : t('preview')}
+                </Button>
+              }
+            />
           </>
         )}
       </form>

@@ -15,6 +15,8 @@ import { AddCvs } from '@/features/import/components/AddCvs.tsx';
 import type { AddCvsView } from '@/features/import/domain/addCvs.ts';
 import { useAddCvsController } from '@/features/import/hooks/useAddCvsController.ts';
 import { jobPageHref } from '@/features/job-header/domain/jobHeader.ts';
+import type { JobOutlookView } from '@/features/outlook/domain/outlook.ts';
+import { OutlookFolderClient } from './OutlookFolderClient.tsx';
 
 export function ImportClient({
   view,
@@ -23,6 +25,7 @@ export function ImportClient({
   jobTitle,
   links,
   counts,
+  outlook,
 }: {
   view: AddCvsView;
   channels: ChannelsData;
@@ -30,6 +33,8 @@ export function ImportClient({
   jobTitle: string;
   links: ApplicationLinksView | null;
   counts: SourceCounts | null;
+  /** Null where Outlook is not set up. */
+  outlook: JobOutlookView | null;
 }) {
   // Null for members who may not ask: no assistant strip then.
   const onAsk = useAskAssistant();
@@ -55,6 +60,7 @@ export function ImportClient({
         upload={{ ...upload, jobTitle }}
       />
       <ApiChannelCard view={channel} jobTitle={jobTitle} />
+      {outlook && <OutlookFolderClient view={outlook} jobId={jobId} jobTitle={jobTitle} />}
       <NeedsReview view={channel} />
       {links && <ApplicationLinks links={links} copyLink={copyLink} />}
       {counts && <SourceBreakdown counts={counts} />}

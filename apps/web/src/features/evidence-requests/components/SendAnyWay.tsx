@@ -129,9 +129,7 @@ export function NewLinkPanel({ view }: { view: RequestPreviewView }) {
     >
       <p className="text-body">{t('link.once', { name })}</p>
       <ShareLinkFields view={view} link={view.link} />
-      <DialogFooter>
-        <Button onClick={view.onCancel}>{t('link.close')}</Button>
-      </DialogFooter>
+      <DialogFooter cancel={<Button onClick={view.onCancel}>{t('link.close')}</Button>} />
     </Dialog>
   );
 }

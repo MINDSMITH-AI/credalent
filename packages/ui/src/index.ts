@@ -10,6 +10,8 @@ export { Skeleton } from './Skeleton.tsx';
 export type { SkeletonProps } from './Skeleton.tsx';
 export { Checkbox } from './Checkbox.tsx';
 export type { CheckboxProps } from './Checkbox.tsx';
+export { ButtonRow } from './ButtonRow.tsx';
+export type { ButtonSlots } from './ButtonRow.tsx';
 export { Dialog, DialogClose, DialogFooter } from './Dialog.tsx';
 export type { DialogProps } from './Dialog.tsx';
 export { IconButton } from './IconButton.tsx';

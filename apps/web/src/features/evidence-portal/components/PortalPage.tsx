@@ -2,6 +2,7 @@
 
 import { useFormatter, useTranslations } from '@credalent/i18n/react';
 import {
+  ButtonRow,
   BrandScope,
   BrandStrip,
   BrandTile,
@@ -366,21 +367,25 @@ export function PortalSent({ page, model, branding }: { page: Page; model: SentM
           {phase === 'confirming' || phase === 'deleting' ? (
             <fieldset className="flex flex-col gap-3">
               <legend className="mb-3 font-bold">{t('deleteConfirm')}</legend>
-              <div className="flex flex-wrap gap-2">
-                {/* Not `disabled` while busy, so focus stays on the button; the hook makes a second press a no-op. */}
-                <Button
-                  variant="primary"
-                  size="large"
-                  aria-busy={phase === 'deleting' || undefined}
-                  // Shown at once, near the button pressed: a double click must not delete (AIV-P1-767).
-                  {...onePress(model.onConfirm)}
-                >
-                  {phase === 'deleting' ? t('deleting') : t('deleteYes')}
-                </Button>
-                <Button variant="ghost" size="large" onClick={model.onCancel}>
-                  {t('deleteNo')}
-                </Button>
-              </div>
+              <ButtonRow
+                cancel={
+                  <Button variant="ghost" size="large" onClick={model.onCancel}>
+                    {t('deleteNo')}
+                  </Button>
+                }
+                main={
+                  /* Not `disabled` while busy, so focus stays on the button; the hook makes a second press a no-op. */
+                  <Button
+                    variant="primary"
+                    size="large"
+                    aria-busy={phase === 'deleting' || undefined}
+                    // Shown at once, near the button pressed: a double click must not delete (AIV-P1-767).
+                    {...onePress(model.onConfirm)}
+                  >
+                    {phase === 'deleting' ? t('deleting') : t('deleteYes')}
+                  </Button>
+                }
+              />
             </fieldset>
           ) : (
             <div>
@@ -627,15 +632,19 @@ function Actions({ model }: { model: PortalModel }) {
     phase === 'factsInvalid';
   return (
     <div className="flex flex-col gap-3">
-      <div className="flex flex-wrap gap-2">
-        {/* Not `disabled` while busy, so focus stays on the button; the hook makes a second press a no-op. */}
-        <Button type="submit" variant="primary" size="large" aria-busy={phase === 'sending' || undefined}>
-          {phase === 'sending' ? t('sending') : t('send')}
-        </Button>
-        <Button variant="ghost" size="large" aria-busy={phase === 'saving' || undefined} onClick={model.onSave}>
-          {phase === 'saving' ? t('saving') : t('save')}
-        </Button>
-      </div>
+      <ButtonRow
+        secondary={
+          <Button variant="ghost" size="large" aria-busy={phase === 'saving' || undefined} onClick={model.onSave}>
+            {phase === 'saving' ? t('saving') : t('save')}
+          </Button>
+        }
+        main={
+          /* Not `disabled` while busy, so focus stays on the button; the hook makes a second press a no-op. */
+          <Button type="submit" variant="primary" size="large" aria-busy={phase === 'sending' || undefined}>
+            {phase === 'sending' ? t('sending') : t('send')}
+          </Button>
+        }
+      />
       <output className="block text-meta text-text-2 empty:hidden">
         {phase === 'saved' && t(model.account ? 'savedAccount' : 'saved')}
         {phase === 'answered' && t('answered')}

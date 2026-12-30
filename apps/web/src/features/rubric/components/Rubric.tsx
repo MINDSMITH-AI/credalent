@@ -200,23 +200,33 @@ export function Rubric({
                 <>
                   <Button onClick={editing.onAdd}>{t('edit.add')}</Button>
                   {/* The page's bottom bar (AIV-P1-761): Cancel, Save, and the send for approval where email is on. */}
-                  <FormFooter error={failed} unsaved={editing.dirty ? tForm('unsaved') : undefined}>
-                    <Button variant="ghost" onClick={editing.onCancel}>
-                      {t('edit.cancel')}
-                    </Button>
-                    <Button
-                      variant={editing.onSend ? 'secondary' : 'primary'}
-                      disabled={!editing.canSave}
-                      onClick={editing.onSave}
-                    >
-                      {tForm('save')}
-                    </Button>
-                    {editing.onSend && (
-                      <Button variant="primary" disabled={!editing.canSave} onClick={editing.onSend}>
-                        {t('edit.send')}
+                  <FormFooter
+                    error={failed}
+                    unsaved={editing.dirty ? tForm('unsaved') : undefined}
+                    cancel={
+                      <Button variant="ghost" onClick={editing.onCancel}>
+                        {t('edit.cancel')}
                       </Button>
-                    )}
-                  </FormFooter>
+                    }
+                    secondary={
+                      editing.onSend && (
+                        <Button variant="secondary" disabled={!editing.canSave} onClick={editing.onSave}>
+                          {tForm('save')}
+                        </Button>
+                      )
+                    }
+                    main={
+                      editing.onSend ? (
+                        <Button variant="primary" disabled={!editing.canSave} onClick={editing.onSend}>
+                          {t('edit.send')}
+                        </Button>
+                      ) : (
+                        <Button variant="primary" disabled={!editing.canSave} onClick={editing.onSave}>
+                          {tForm('save')}
+                        </Button>
+                      )
+                    }
+                  />
                 </>
               )}
             </div>

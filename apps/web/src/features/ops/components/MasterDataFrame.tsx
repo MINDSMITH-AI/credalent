@@ -167,7 +167,7 @@ export function MasterDataHeader({
 
 /** The footer bar fixed to the bottom of the window, holding the page's one primary action (owner, 19 Dec 2026). */
 export function MasterDataFooter({ children }: { children: ReactNode }) {
-  return <FormFooter>{children}</FormFooter>;
+  return <FormFooter main={children} />;
 }
 
 /** The footer's Add link: the page's one primary. */

@@ -18,16 +18,19 @@ export function RemoveDialog({ view }: { view: RemoveView }) {
       closeLabel={tc('label')}
       closeDisabled={pending}
     >
-      <DialogFooter>
+      <DialogFooter
+        cancel={<Button onClick={onCancel}>{t('cancel')}</Button>}
+        main={
+          <Button variant="destructive" disabled={pending} {...onePress(() => void view.onConfirm())}>
+            {pending ? t('removing') : t('confirm')}
+          </Button>
+        }
+      >
         {error && (
           <p role="alert" className="w-full text-body font-bold text-err-text">
             {t(`errors.${error}` as 'errors.failed')}
           </p>
         )}
-        <Button onClick={onCancel}>{t('cancel')}</Button>
-        <Button variant="destructive" disabled={pending} {...onePress(() => void view.onConfirm())}>
-          {pending ? t('removing') : t('confirm')}
-        </Button>
       </DialogFooter>
     </Dialog>
   );

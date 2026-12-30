@@ -23,6 +23,7 @@ import {
   type AudienceRole,
 } from '@credalent/notifications';
 import {
+  ButtonRow,
   Button,
   buttonClassName,
   Card,
@@ -323,25 +324,29 @@ export function ComposeMessage({ facts, view }: Props) {
             {tooMany && <Note tone="warn" lead={t('tooMany')} />}
             {view.error && !past && <Note as="output" tone="err" lead={tm(`errors.${view.error}`)} />}
             {view.tested && <Note as="output" tone="ok" lead={t('testSent')} />}
-            <div className="flex flex-wrap gap-3">
-              <Button
-                type="button"
-                variant="secondary"
-                disabled={view.busy || missing.length > 0 || !facts.testOn}
-                aria-describedby={missing.length > 0 ? missingId : undefined}
-                onClick={view.onTest}
-              >
-                {t('test')}
-              </Button>
-              <Button
-                type="submit"
-                variant="primary"
-                disabled={view.busy || missing.length > 0 || count === 0}
-                aria-describedby={missing.length > 0 ? `${missingId} ${audienceId}` : audienceId}
-              >
-                {send}
-              </Button>
-            </div>
+            <ButtonRow
+              secondary={
+                <Button
+                  type="button"
+                  variant="secondary"
+                  disabled={view.busy || missing.length > 0 || !facts.testOn}
+                  aria-describedby={missing.length > 0 ? missingId : undefined}
+                  onClick={view.onTest}
+                >
+                  {t('test')}
+                </Button>
+              }
+              main={
+                <Button
+                  type="submit"
+                  variant="primary"
+                  disabled={view.busy || missing.length > 0 || count === 0}
+                  aria-describedby={missing.length > 0 ? `${missingId} ${audienceId}` : audienceId}
+                >
+                  {send}
+                </Button>
+              }
+            />
             {!facts.testOn && <p className="text-meta text-text-2">{t('testOff')}</p>}
           </div>
         </Card>

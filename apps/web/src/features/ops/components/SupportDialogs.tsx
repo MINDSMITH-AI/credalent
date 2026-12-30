@@ -52,14 +52,19 @@ export function AssignDialog({ view, team, me }: { view: AssignView; team: TeamM
             }),
           }))}
         />
-        <DialogFooter>
+        <DialogFooter
+          cancel={
+            <DialogClose asChild>
+              <Button variant="secondary">{tc('cancel')}</Button>
+            </DialogClose>
+          }
+          main={
+            <Button variant="primary" type="submit" disabled={view.pending || !view.assignee}>
+              {t('assign.confirm')}
+            </Button>
+          }
+        >
           <SupportError error={view.error} />
-          <DialogClose asChild>
-            <Button variant="secondary">{tc('cancel')}</Button>
-          </DialogClose>
-          <Button variant="primary" type="submit" disabled={view.pending || !view.assignee}>
-            {t('assign.confirm')}
-          </Button>
         </DialogFooter>
       </form>
     </Dialog>
@@ -151,16 +156,21 @@ export function SavedAnswersDialog({ view, answers }: { view: SavedAnswersView; 
             />
           )}
         </Field>
-        <DialogFooter>
-          <SupportError error={view.error} />
-          {editing && (
-            <Button variant="secondary" onClick={view.onCancelEdit}>
-              {t('cancelEdit')}
+        <DialogFooter
+          cancel={
+            editing && (
+              <Button variant="secondary" onClick={view.onCancelEdit}>
+                {t('cancelEdit')}
+              </Button>
+            )
+          }
+          main={
+            <Button variant="primary" type="submit" disabled={view.pending}>
+              {editing ? tForm('save') : t('add')}
             </Button>
-          )}
-          <Button variant="primary" type="submit" disabled={view.pending}>
-            {editing ? tForm('save') : t('add')}
-          </Button>
+          }
+        >
+          <SupportError error={view.error} />
         </DialogFooter>
       </form>
     </Dialog>
@@ -266,14 +276,19 @@ export function NewRequestDialog({ view }: { view: NewRequestView }) {
               />
             )}
           </Field>
-          <DialogFooter>
+          <DialogFooter
+            cancel={
+              <DialogClose asChild>
+                <Button variant="secondary">{tc('cancel')}</Button>
+              </DialogClose>
+            }
+            main={
+              <Button variant="primary" type="submit" disabled={view.pending}>
+                {tForm('save')}
+              </Button>
+            }
+          >
             <SupportError error={view.error} />
-            <DialogClose asChild>
-              <Button variant="secondary">{tc('cancel')}</Button>
-            </DialogClose>
-            <Button variant="primary" type="submit" disabled={view.pending}>
-              {tForm('save')}
-            </Button>
           </DialogFooter>
         </form>
       )}

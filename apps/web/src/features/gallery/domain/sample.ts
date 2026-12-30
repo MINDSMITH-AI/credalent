@@ -534,7 +534,13 @@ export const sample = {
     note: 'A second person approves before this goes live.',
     unsaved: 'Unsaved changes',
     error: 'Nothing was saved. Check your connection and try again.',
-    states: { clean: 'Clean', unsaved: 'Unsaved changes', failed: 'Failed save', asks: 'A second person approves' },
+    states: {
+      clean: 'Clean',
+      unsaved: 'Unsaved changes',
+      failed: 'Failed save',
+      asks: 'A second person approves',
+      row: 'Button row on its own',
+    },
   },
   assistant: {
     open: 'Ask Credalent',

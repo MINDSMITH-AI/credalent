@@ -3,6 +3,7 @@ import { applicationLinks } from '@/features/application-links/domain/applicatio
 import { loadSourceCounts } from '@/features/application-links/server.ts';
 import { loadChannels } from '@/features/channels/services/loadChannels.ts';
 import { loadAddCvs } from '@/features/import/services/loadAddCvs.ts';
+import { loadJobOutlook } from '@/features/outlook/services/loadJobOutlook.ts';
 import { env } from '@/server/env';
 import { pilotMode } from '@/server/flags';
 import { loadJob } from '../loadJob.ts';
@@ -37,6 +38,7 @@ export default async function ImportPage({ params }: PageProps<'/app/jobs/[jobId
       jobTitle={header.job.title}
       links={links}
       counts={await loadSourceCounts(header.job.id)}
+      outlook={await loadJobOutlook(header.job.id)}
     />
   );
 }

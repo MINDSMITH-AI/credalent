@@ -1,6 +1,6 @@
 'use client';
 
-import { Button, FormFooter } from '@credalent/ui';
+import { Button, ButtonRow, FormFooter } from '@credalent/ui';
 import { Archive } from 'lucide-react';
 import { sample } from '../domain/sample.ts';
 import { Section, State } from './Section.tsx';
@@ -18,10 +18,9 @@ export function FormFooterSection() {
           {f.archive}
         </Button>
       }
-    >
-      <Button variant="ghost">{f.cancel}</Button>
-      <Button variant="primary">{f.save}</Button>
-    </FormFooter>
+      cancel={<Button variant="ghost">{f.cancel}</Button>}
+      main={<Button variant="primary">{f.save}</Button>}
+    />
   );
   return (
     <Section id="form-footer" title={sample.sections.formFooter}>
@@ -29,6 +28,10 @@ export function FormFooterSection() {
       <State title={f.states.unsaved}>{bar({ unsaved: f.unsaved })}</State>
       <State title={f.states.failed}>{bar({ unsaved: f.unsaved, error: f.error })}</State>
       <State title={f.states.asks}>{bar({ note: f.note })}</State>
+      {/* The row DialogFooter, FormFooter and the preview share (AIV-P2-243), for a form inside a page. */}
+      <State title={f.states.row}>
+        <ButtonRow cancel={<Button variant="ghost">{f.cancel}</Button>} main={<Button>{f.save}</Button>} />
+      </State>
     </Section>
   );
 }

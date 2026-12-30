@@ -200,18 +200,23 @@ function BaselineDialog({ view }: { view: BaselineView }) {
             </span>
           )}
         </div>
-        <DialogFooter>
+        <DialogFooter
+          cancel={
+            <DialogClose asChild>
+              <Button type="button">{t('cancel')}</Button>
+            </DialogClose>
+          }
+          main={
+            <Button type="submit" variant="primary">
+              {view.pending ? t('saving') : tForm('save')}
+            </Button>
+          }
+        >
           {view.failed && (
             <p role="alert" className="w-full text-meta text-err-text">
               {t('failed')}
             </p>
           )}
-          <DialogClose asChild>
-            <Button type="button">{t('cancel')}</Button>
-          </DialogClose>
-          <Button type="submit" variant="primary">
-            {view.pending ? t('saving') : tForm('save')}
-          </Button>
         </DialogFooter>
       </form>
     </Dialog>

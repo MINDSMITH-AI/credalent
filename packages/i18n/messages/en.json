@@ -7940,6 +7940,42 @@
       "connected": "Outlook connected.",
       "admin_consent": "Your Microsoft 365 admin must approve this.",
       "failed": "Outlook was not connected."
+    },
+    "folder": {
+      "title": "Outlook folder",
+      "off": "No folder",
+      "linked": "Linked",
+      "stopped": "Not importing",
+      "description": "Attachments from one folder of your Outlook arrive as applications. Read only: only the chosen folder, never the message text.",
+      "connectFirst": "Connect Outlook in Settings, Integrations.",
+      "link": "Link a folder",
+      "dialogTitle": "Link an Outlook folder",
+      "choose": "Folder",
+      "choosePlaceholder": "Choose a folder",
+      "loading": "Loading your folders…",
+      "counting": "Counting…",
+      "count": "{count, plural, one {# email with attachments} other {# emails with attachments}}",
+      "empty": "No emails with attachments in this folder.",
+      "overCap": "This job takes {cap} CVs a day this way. The rest wait under Needs review.",
+      "import": "Import",
+      "importingNow": "Linking…",
+      "folderName": "Folder: {name}",
+      "colleague": "A colleague’s folder is linked to this job.",
+      "importing": "Importing: {done} of {total} emails read.",
+      "added": "{count, plural, one {# application added} other {# applications added}}",
+      "listed": "{count, plural, one {# file under Needs review} other {# files under Needs review}}",
+      "stop": "Stop importing",
+      "stopping": "Stopping…",
+      "stopTitle": "Stop importing from this folder?",
+      "stopConsequence": "New mail is not read. Applications already added stay.",
+      "problem": {
+        "not_connected": "Connect Outlook in Settings, Integrations.",
+        "reconnect": "Reconnect Outlook in Settings, Integrations.",
+        "unreachable": "Could not reach Outlook. Try again.",
+        "folder_gone": "This folder is no longer there.",
+        "already_linked": "A folder is already linked to this job.",
+        "failed": "Something went wrong. Try again."
+      }
     }
   },
   "connectedApps": {

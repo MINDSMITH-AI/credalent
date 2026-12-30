@@ -113,18 +113,23 @@ export function ResolveDialog({
           value={view.resolution ?? ''}
           onValueChange={(value) => view.onResolutionChange(value as DuplicateResolution)}
         />
-        <DialogFooter>
+        <DialogFooter
+          cancel={
+            <Button type="button" onClick={() => flagId && view.onOpenChange(flagId, false)} disabled={view.pending}>
+              {t('dialog.cancel')}
+            </Button>
+          }
+          main={
+            <Button type="submit" variant="primary" disabled={view.pending || !view.resolution}>
+              {view.pending ? t('dialog.confirming') : t('dialog.confirm')}
+            </Button>
+          }
+        >
           {view.failed && (
             <p role="alert" className="w-full text-meta font-bold text-err-text">
               {t('dialog.failed')}
             </p>
           )}
-          <Button type="button" onClick={() => flagId && view.onOpenChange(flagId, false)} disabled={view.pending}>
-            {t('dialog.cancel')}
-          </Button>
-          <Button type="submit" variant="primary" disabled={view.pending || !view.resolution}>
-            {view.pending ? t('dialog.confirming') : t('dialog.confirm')}
-          </Button>
         </DialogFooter>
       </form>
     </Dialog>

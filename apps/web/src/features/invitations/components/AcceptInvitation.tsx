@@ -3,7 +3,7 @@
 // AIV-P2-023: the page where a person accepts or declines an invitation to a job. No artboard draws it; it follows the
 // choose-a-time page (heading, lead, one card, an outcome line). Deviation: nobody is named.
 import { useTranslations } from '@credalent/i18n/react';
-import { Button, Card, Checkbox } from '@credalent/ui';
+import { ButtonRow, Button, Card, Checkbox } from '@credalent/ui';
 import { useId } from 'react';
 import type { AcceptModel } from '../domain/invitation.ts';
 import { portalTitle } from '@/features/evidence-portal/domain/portal.ts';
@@ -49,14 +49,18 @@ export function AcceptInvitation({ model }: { model: AcceptModel }) {
         <p id={errorId} role="alert" className="text-meta font-bold text-err-text empty:hidden">
           {model.missing ? t('consentMissing') : model.failed ? t('failed') : null}
         </p>
-        <div className="flex flex-wrap gap-3">
-          <Button type="submit" variant="primary" aria-busy={model.pending || undefined}>
-            {model.pending ? t('working') : t('accept')}
-          </Button>
-          <Button disabled={model.pending} onClick={model.onDecline}>
-            {t('decline')}
-          </Button>
-        </div>
+        <ButtonRow
+          cancel={
+            <Button disabled={model.pending} onClick={model.onDecline}>
+              {t('decline')}
+            </Button>
+          }
+          main={
+            <Button type="submit" variant="primary" aria-busy={model.pending || undefined}>
+              {model.pending ? t('working') : t('accept')}
+            </Button>
+          }
+        />
       </form>
     </>
   );

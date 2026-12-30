@@ -87,22 +87,25 @@ function DecisionDialog({ view, asks }: { view: ReviewView; asks: boolean }) {
               />
             )}
           </Field>
-          <DialogFooter>
+          <DialogFooter
+            cancel={<Button onClick={view.onClose}>{t('cancel')}</Button>}
+            main={
+              <Button type="submit" variant="primary" disabled={view.pending}>
+                {asks && dialog.kind === 'merge'
+                  ? view.pending
+                    ? ta('asking')
+                    : ta('merge')
+                  : view.pending
+                    ? t('saving')
+                    : t(`${dialog.kind}.save`)}
+              </Button>
+            }
+          >
             {view.error && !reasonRefused && !keyRefused && (
               <div role="alert" className="w-full text-body font-bold text-err-text">
                 <Refusal view={view} />
               </div>
             )}
-            <Button onClick={view.onClose}>{t('cancel')}</Button>
-            <Button type="submit" variant="primary" disabled={view.pending}>
-              {asks && dialog.kind === 'merge'
-                ? view.pending
-                  ? ta('asking')
-                  : ta('merge')
-                : view.pending
-                  ? t('saving')
-                  : t(`${dialog.kind}.save`)}
-            </Button>
           </DialogFooter>
         </form>
       )}

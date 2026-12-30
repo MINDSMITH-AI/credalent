@@ -11,6 +11,7 @@ vi.mock('next/navigation', () => ({
 }));
 vi.mock('@/features/import/services/loadAddCvs.ts', () => ({ loadAddCvs: () => loadAddCvs() }));
 vi.mock('@/features/channels/services/loadChannels.ts', () => ({ loadChannels: vi.fn() }));
+vi.mock('@/features/outlook/services/loadJobOutlook.ts', () => ({ loadJobOutlook: vi.fn() }));
 vi.mock('@/features/application-links/server.ts', () => ({ loadSourceCounts: vi.fn() }));
 vi.mock('@/server/env', () => ({ env: vi.fn() }));
 vi.mock('@/server/flags', () => ({ pilotMode: () => false }));

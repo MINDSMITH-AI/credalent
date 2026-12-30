@@ -14,6 +14,7 @@ import {
   CHANNEL_WORDING_KEY,
   CHANNELS,
   classifyAttachment,
+  ERASED_SHA256,
   MAX_ADD_WAITING,
   SCAN_OVERDUE_MS,
   type ArrivalStatus,
@@ -290,6 +291,9 @@ export function channelUseCases(ports: ChannelPorts) {
       const sha256 = createHash('sha256').update(data).digest('hex');
       const prior = await store.findArrival(ctx.workspaceId, channel, externalId);
       if (prior) {
+        // What was here was erased with its person: it is never taken again, whatever it now holds.
+        // SAFETY: mutation check: dropped this return -> outlook-import.test.ts "is not filed again" failed
+        if (prior.sha256 === ERASED_SHA256) return resultOf(prior);
         // SAFETY: mutation check: dropped this refusal -> channel-arrivals.test.ts "under a batch" failed; dropped the
         // whole `prior` lookup -> "two concurrent sends" failed
         if (prior.sha256 !== sha256 || prior.jobId !== jobId) throw new IntakeError('idempotency_conflict');

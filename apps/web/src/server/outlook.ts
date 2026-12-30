@@ -1,6 +1,8 @@
 import 'server-only';
 import { createOutlook } from '@credalent/intake/composition';
 import { env } from './env';
+import { getIntake } from './intake';
+import { getJobs } from './jobs';
 import { getAudit } from './operator';
 import { getWorkspaces } from './workspace';
 
@@ -24,4 +26,11 @@ export function outlookSettings() {
 let outlook: ReturnType<typeof createOutlook> | undefined;
 /** The members' own Outlook; not `available` until the settings above are set. */
 export const getOutlook = () =>
-  (outlook ??= createOutlook({ workspaces: getWorkspaces(), audit: getAudit(), settings: outlookSettings() }));
+  (outlook ??= createOutlook({
+    workspaces: getWorkspaces(),
+    audit: getAudit(),
+    jobs: getJobs(),
+    // Resolved at the call: intake's file storage is only needed once mail is filed.
+    intake: { setChannel: (ctx, input) => getIntake().setChannel(ctx, input) },
+    settings: outlookSettings(),
+  }));

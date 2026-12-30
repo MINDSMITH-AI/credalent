@@ -1,7 +1,7 @@
 'use client';
 
 import { useTranslations } from '@credalent/i18n/react';
-import { Button, Card, Field, FieldError, FilePicker, Textarea, buttonClassName } from '@credalent/ui';
+import { ButtonRow, Button, Card, Field, FieldError, FilePicker, Textarea, buttonClassName } from '@credalent/ui';
 import { Download } from 'lucide-react';
 import {
   EXPORT_SCOPES,
@@ -150,22 +150,26 @@ export function CatalogueImport({
               </>
             )}
             {state.refusal && state.refusal.error !== 'reason' && <Refusal refusal={state.refusal} />}
-            <div className="flex flex-wrap gap-3">
-              {state.changes.length > 0 && (
-                <Button variant="primary" onClick={onConfirm} disabled={importing}>
-                  {asks
-                    ? importing
-                      ? ta('asking')
-                      : ta('import')
-                    : importing
-                      ? t('import.importing')
-                      : t('import.confirm')}
+            <ButtonRow
+              cancel={
+                <Button onClick={onCancel} disabled={importing}>
+                  {t('import.cancel')}
                 </Button>
-              )}
-              <Button onClick={onCancel} disabled={importing}>
-                {t('import.cancel')}
-              </Button>
-            </div>
+              }
+              main={
+                state.changes.length > 0 && (
+                  <Button variant="primary" onClick={onConfirm} disabled={importing}>
+                    {asks
+                      ? importing
+                        ? ta('asking')
+                        : ta('import')
+                      : importing
+                        ? t('import.importing')
+                        : t('import.confirm')}
+                  </Button>
+                )
+              }
+            />
           </>
         )}
       </Card>

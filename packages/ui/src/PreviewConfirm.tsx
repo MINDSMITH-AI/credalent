@@ -2,6 +2,7 @@
 
 import { Children, useId, useRef, useState, type ReactNode, type RefObject } from 'react';
 import { Button } from './Button.tsx';
+import { ButtonRow } from './ButtonRow.tsx';
 import { Chip } from './Chip.tsx';
 import { cx } from './cx.ts';
 import { Dialog, DialogFooter, type DialogProps } from './Dialog.tsx';
@@ -102,7 +103,7 @@ function PreviewBody({ cancelRef, pinned, ...p }: BodyProps) {
       {p.pending ? p.pendingLabel : p.confirmLabel}
     </Button>
   );
-  const others = (
+  const secondary = (
     <>
       {p.editLabel && p.onEdit && (
         <Button disabled={p.pending} onClick={p.onEdit}>
@@ -117,7 +118,7 @@ function PreviewBody({ cancelRef, pinned, ...p }: BodyProps) {
       {p.cancelLabel}
     </Button>
   );
-  const actions = (
+  const messages = (
     <>
       {p.consequence && <p className="mt-3 text-body text-text-2">{p.consequence}</p>}
       {p.failed && (
@@ -129,12 +130,6 @@ function PreviewBody({ cancelRef, pinned, ...p }: BodyProps) {
           {p.errorMessage}
         </p>
       )}
-      <div className="mt-4 flex flex-wrap gap-2">
-        {/* Design system order, in the dialog and the banner: the action, then Edit, then Cancel. */}
-        {confirm}
-        {others}
-        {cancel}
-      </div>
     </>
   );
   return (
@@ -146,11 +141,15 @@ function PreviewBody({ cancelRef, pinned, ...p }: BodyProps) {
       )}
       {p.children && <div className={cx('text-body text-text', pinned && 'mb-4')}>{p.children}</div>}
       {pinned ? (
-        <DialogFooter>
-          <div className="w-full *:first:mt-0">{actions}</div>
+        <DialogFooter cancel={cancel} secondary={secondary} main={confirm}>
+          {/* With the footer's own 8 px, 16 px between the text and the buttons, as in the banner. */}
+          {(p.consequence || p.failed) && <div className="mb-2 *:first:mt-0">{messages}</div>}
         </DialogFooter>
       ) : (
-        actions
+        <>
+          {messages}
+          <ButtonRow className="mt-4" cancel={cancel} secondary={secondary} main={confirm} />
+        </>
       )}
     </>
   );

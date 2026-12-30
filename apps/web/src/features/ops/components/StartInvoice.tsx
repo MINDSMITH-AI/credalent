@@ -43,14 +43,18 @@ export function StartInvoice({
         </Field>
       </Card>
       <InvoiceRefusalText refusal={refusal === 'required' ? null : refusal} />
-      <FormFooter>
-        <Link href="/ops/billing/invoices" className={buttonClassName('ghost')}>
-          {t('cancel')}
-        </Link>
-        <Button type="submit" variant="primary" disabled={view.opening}>
-          {t(view.opening ? 'opening' : 'open')}
-        </Button>
-      </FormFooter>
+      <FormFooter
+        cancel={
+          <Link href="/ops/billing/invoices" className={buttonClassName('ghost')}>
+            {t('cancel')}
+          </Link>
+        }
+        main={
+          <Button type="submit" variant="primary" disabled={view.opening}>
+            {t(view.opening ? 'opening' : 'open')}
+          </Button>
+        }
+      />
     </form>
   );
 }
