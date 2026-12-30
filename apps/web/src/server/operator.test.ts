@@ -943,6 +943,9 @@ describe('each operator role reaches only its own part of the console', () => {
   it('reads one company’s invoices alone, and none for a workspace that does not exist', async () => {
     roles.set('rania.k@example.com', 'owner');
     invoiceCall.mockClear();
+    // Two companies, so a read of every company's would show.
+    const both = { total: 2, summaries: [summary, { ...summary, id: 'w-2' }] };
+    listSummaries.mockResolvedValueOnce(both).mockResolvedValueOnce(both);
     invoiceCall.mockImplementation(async (name, id) => (name === 'listOf' ? [{ id: `invoice of ${String(id)}` }] : []));
     expect((await m.listCompanyInvoices(DEMO))?.map((row) => row.id)).toEqual([`invoice of ${DEMO}`]);
     expect(invoiceCall.mock.calls).toEqual([['listOf', DEMO]]);

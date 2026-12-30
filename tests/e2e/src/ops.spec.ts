@@ -84,7 +84,9 @@ test('Scenario: An operator signs in and lands on the console', async ({ page, c
     .getByRole('link')
     .click();
   await page.getByRole('link', { name: 'See everyone in Draft Studio' }).click();
-  await expect(page.getByRole('heading', { level: 1, name: 'People in Draft Studio' })).toBeVisible();
+  // AIV-P2-245: the company's one page, on its People tab.
+  await expect(page.getByRole('heading', { level: 1, name: 'Draft Studio' })).toBeVisible();
+  await expect(page.getByRole('link', { name: 'People', exact: true })).toHaveAttribute('aria-current', 'page');
   const mira = page.getByRole('row', { name: /mira@example\.com/ });
   await expect(mira).toContainText('Owner');
   await expect(mira).toContainText('Used');
