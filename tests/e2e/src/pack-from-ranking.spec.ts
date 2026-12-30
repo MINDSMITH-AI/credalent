@@ -487,7 +487,9 @@ test('AIV-P1-176 Scenarios: rows with cited evidence and the recruiter box', asy
   // Proven: the repository's excerpt highlighted; their word: the CV's quote plain under the Claim tag.
   await expect(sara.getByRole('list', { name: 'Backed by their work' })).toContainText(/\[1\]$/);
   await expect(sara.locator('mark').filter({ hasText: 'authored 301 of 340 commits' })).toBeVisible();
-  const word = sara.getByRole('list', { name: 'Still their word: test in the interview' }).locator('..');
+  const word = sara
+    .getByRole('list', { name: 'Not shown at the needed level yet: ask in the interview' })
+    .locator('..');
   await expect(word.locator('mark')).toHaveCount(0);
   await expect(word.getByText('Claim, not yet shown in work').first()).toBeVisible();
   await expect(sara.getByText('Questions worth asking')).toBeVisible();

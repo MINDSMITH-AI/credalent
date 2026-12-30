@@ -1,0 +1,1 @@
+ALTER TABLE "insights"."shortlist_decision" ADD COLUMN "has_hiring_owner" boolean DEFAULT false NOT NULL;

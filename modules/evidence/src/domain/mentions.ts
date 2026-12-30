@@ -15,27 +15,40 @@ export type Mention = 'mentioned' | 'not_mentioned' | 'cannot_tell';
 export type MustHaveMention = { competencyId: string; name: string; mention: Mention };
 
 const padded = (text: string) => ` ${normaliseAlias(text)} `;
+const isTerm = (term: string) => term.trim() !== '';
+/** The skills the competency's own wording asks for, and those with the skills linked to it. */
+const wordedTerms = ({ id, name, evidenceExpected }: MustHaveTerms) =>
+  targetSkills([{ id, name, evidenceExpected }]).map((t) => padded(t.skill));
+const termsOf = (m: MustHaveTerms) => [...m.skills.map(padded), ...wordedTerms(m)].filter(isTerm);
+
+/** With this many must-haves or more, a skill linked to over half of them says nothing about any one of them. */
+const SHARED_FROM = 3;
 
 /** One person's answer: `fromCv` false means no CV item was found, so nothing was looked through. */
 export type CvMentions = { fromCv: boolean; mustHaves: MustHaveMention[] };
 
 /**
  * A term is a required skill (name or alias) or a skill the competency's own wording asks for. It matches as whole words,
- * ignoring case, within one claim; "C", "C++" and "C#" differ (`normaliseAlias`).
+ * ignoring case, within one claim; "C", "C++" and "C#" differ (`normaliseAlias`). A CV that names only a skill linked to
+ * most must-haves ("some Python") cannot tell which of them the person has done.
  */
 export function matchMentions(mustHaves: readonly MustHaveTerms[], claims: readonly string[]): MustHaveMention[] {
   const texts = claims.map(padded);
-  return mustHaves.map(({ id, name, evidenceExpected, skills }) => {
-    const terms = [...skills, ...targetSkills([{ id, name, evidenceExpected }]).map((t) => t.skill)]
-      .map(padded)
-      .filter((term) => term.trim() !== '');
-    const mention: Mention =
-      terms.length === 0
+  const linked = mustHaves.map((m) => new Set(m.skills.map(padded)));
+  const shared = (term: string) => {
+    const count = linked.filter((skills) => skills.has(term)).length;
+    return linked.length >= SHARED_FROM && count > linked.length / 2;
+  };
+  return mustHaves.map((m) => {
+    const terms = termsOf(m);
+    const worded = new Set(wordedTerms(m));
+    const named = terms.filter((term) => texts.some((text) => text.includes(term)));
+    const mention: Mention = named.some((term) => worded.has(term) || !shared(term))
+      ? 'mentioned'
+      : terms.length === 0 || named.length > 0
         ? 'cannot_tell'
-        : terms.some((term) => texts.some((text) => text.includes(term)))
-          ? 'mentioned'
-          : 'not_mentioned';
-    return { competencyId: id, name, mention };
+        : 'not_mentioned';
+    return { competencyId: m.id, name: m.name, mention };
   });
 }
 
@@ -48,9 +61,8 @@ export function noRelatedSkills(
   items: readonly { excerpt: string; limit: string }[],
 ): boolean {
   if (!items.some(isSkillMention)) return false;
-  const found = matchMentions(
-    competencies,
-    items.map((i) => i.excerpt),
-  );
-  return found.some((f) => f.mention === 'not_mentioned') && !found.some((f) => f.mention === 'mentioned');
+  // Any term counts here, one shared by every competency too: it is still a related skill.
+  const terms = competencies.flatMap(termsOf);
+  const texts = items.map((i) => padded(i.excerpt));
+  return terms.length > 0 && !terms.some((term) => texts.some((text) => text.includes(term)));
 }

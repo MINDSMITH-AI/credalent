@@ -149,9 +149,10 @@ export interface DecisionsContract {
   addMembers(ctx: WorkspaceContext, packId: string, members: MemberInput[], reason: string): Promise<{ added: number }>;
   /**
    * Everyone with a recorded hire (AIV-P2-154). Admins and recruiters only; a recruiter in a group is told of the hires
-   * on the jobs they see only (ADR-029 point 11).
+   * on the jobs they see only (ADR-029 point 11). With `jobId`, that job's hire only, for everyone who may view its
+   * candidates.
    */
-  listHiredCandidateIds(ctx: WorkspaceContext): Promise<string[]>;
+  listHiredCandidateIds(ctx: WorkspaceContext, jobId?: string): Promise<string[]>;
   /**
    * The job's packs, newest first, each with its name, status, when it was prepared (My desk's waiting time,
    * AIV-P2-017) and members' candidate ids in pack order (AIV-P2-010): the ranking's "Add to decision pack" and its

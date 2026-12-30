@@ -35,6 +35,46 @@ describe('matchMentions', () => {
   });
 });
 
+const must = (id: string, name: string, skills: string[]) => ({ id, name, evidenceExpected: '', skills });
+// SAFETY: mutation check: `shared` always false -> "a skill linked to most must-haves" failed (all "mentioned")
+describe('a skill linked to most must-haves', () => {
+  const guide = [
+    must('c1', 'Strong Python programming skills', ['Python', 'PyTorch']),
+    must('c2', 'Fine-tuning small models', ['Python', 'PyTorch', 'LoRA']),
+    must('c3', 'Explaining results to managers', ['Python', 'PyTorch']),
+  ];
+  const mentions = (cv: string, of = guide) => matchMentions(of, [cv]).map((m) => m.mention);
+
+  it('counts only for the must-have whose own words name it, and cannot tell for the rest', () => {
+    expect(mentions('Excel reports and some Python')).toEqual(['mentioned', 'cannot_tell', 'cannot_tell']);
+    expect(mentions('Tuned a model with LoRA in Python')).toEqual(['mentioned', 'mentioned', 'cannot_tell']);
+    expect(mentions('Excel reports')).toEqual(['not_mentioned', 'not_mentioned', 'not_mentioned']);
+  });
+
+  it('one must-have without it changes nothing', () => {
+    const four = [...guide, must('c4', 'Arabic language data', ['Arabic'])];
+    expect(mentions('Excel reports and some Python', four)).toEqual([
+      'mentioned',
+      'cannot_tell',
+      'cannot_tell',
+      'not_mentioned',
+    ]);
+  });
+
+  it('two of three is most', () => {
+    const three = [...guide.slice(1), must('c4', 'Arabic language data', ['Arabic'])];
+    expect(mentions('Excel reports and some Python', three)).toEqual(['cannot_tell', 'cannot_tell', 'not_mentioned']);
+  });
+
+  it('still counts with fewer than three must-haves', () => {
+    expect(mentions('Some Python', guide.slice(1))).toEqual(['mentioned', 'mentioned']);
+  });
+
+  it('still keeps the person: it is a related skill', () => {
+    expect(noRelatedSkills(guide, [{ excerpt: 'PyTorch', limit: CV_SKILL_LIMIT }])).toBe(false);
+  });
+});
+
 const skill = (excerpt: string) => ({ excerpt, limit: CV_SKILL_LIMIT });
 const line = (excerpt: string) => ({ excerpt, limit: 'CV statement only.' });
 

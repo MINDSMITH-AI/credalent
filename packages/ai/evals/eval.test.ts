@@ -183,6 +183,13 @@ const answer = (ids: string[][]) => ({
 });
 
 describe('scorers', () => {
+  it('a CV quote whose broken word was closed is still a quote of that CV, and of no other source', () => {
+    const output = { items: [{ text: 'x', citations: [{ sourceId: 'cv', quote: 'used by merchants' }] }] };
+    const text = 'used by m\nerchants';
+    expect(citationValidity(output, [{ id: 'cv', kind: 'cv', text }]).n).toBe(1);
+    expect(citationValidity(output, [{ id: 'cv', kind: 'document', text }]).n).toBe(0);
+  });
+
   it('accepts a quote that occurs in its source, whitespace-normalised', () => {
     const output = { items: [{ citations: [cite('S1', 'authored 412 of 460 commits')] }] };
     expect(citationValidity(output, sources)).toEqual({ n: 1, total: 1, failures: [] });

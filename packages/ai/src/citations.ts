@@ -29,7 +29,10 @@ export const citation = z.object({ sourceId: z.string(), quote: z.string().min(1
 export const cited = <T extends z.ZodRawShape>(item: z.ZodObject<T>) =>
   item.extend({ citations: z.array(citation).min(1) });
 
-/** A checked citation: the caller's source id, the exact source text quoted, and its offsets for `EvidenceHighlight`. */
+/**
+ * A checked citation: the caller's source id, the exact source text quoted (a CV's words broken by a line end closed), and
+ * its offsets for `EvidenceHighlight`.
+ */
 export type Citation = { sourceId: string; quote: string; start: number; end: number };
 
 /** The model's output after the contract: every cited statement has checked citations and a `claim` flag set by code. */
@@ -243,6 +246,59 @@ export function findQuote(text: string, quote: string): { start: number; end: nu
   return { start: at[found] ?? 0, end: charEnd(text, at[found + needle.length - 1] ?? 0) };
 }
 
+// One line break between a letter and a lower-case letter: where a PDF may have broken a word ("m\nerchants").
+const WORD_BREAK = /(?<=\p{L})[^\S\n]*\n[^\S\n]*(?=\p{Ll})/gu;
+
+/** `text` with each word that `quote` writes whole closed again; a break `quote` reads as a space stays. */
+const closeBreaks = (text: string, quote: string) => {
+  const words = flatten(quote).flat;
+  return text.replace(WORD_BREAK, (gap, at: number) => {
+    const before = /\p{L}+$/u.exec(text.slice(0, at))?.[0] ?? '';
+    const after = /^\p{L}+/u.exec(text.slice(at + gap.length))?.[0] ?? '';
+    const [whole, apart] = [flatten(before + after).flat, flatten(`${before} ${after}`).flat];
+    return words.includes(whole) && !words.includes(apart) ? '' : gap;
+  });
+};
+
+/**
+ * `quote` in a CV whose lines break inside words, which a model quotes whole: its span in `text`, and the words of that
+ * span with those breaks closed. Only for a `cv` source, whose lines are claims and back nothing: every other source, and
+ * the guards that read a quote, keep `findQuote`'s exact words.
+ * shortcut: "Not\nable" also reads as "Notable", as nothing in the text tells a broken word from two words; check both
+ * halves against a word list if a pilot CV shows a claim read that way. Arabic has no lower case, so its broken words
+ * are not found and the line is refused; add it when a pilot CV needs it.
+ */
+function findInBrokenLines(text: string, quote: string): { start: number; end: number; quote: string } | undefined {
+  if (text.search(WORD_BREAK) < 0) return undefined;
+  const needle = flatten(quote).flat.trim().replaceAll(' ', '');
+  // Compared without spaces to find the place only.
+  let squeezed = '';
+  const at: number[] = [];
+  const { flat, at: flatAt } = flatten(text);
+  for (let i = 0; i < flat.length; i++)
+    if (flat[i] !== ' ') {
+      squeezed += flat[i];
+      at.push(flatAt[i] ?? 0);
+    }
+  let found = needle ? squeezed.indexOf(needle) : -1;
+  // A real quote is found at its first place or two; the cap bounds a file made to repeat it.
+  for (let tried = 0; found >= 0 && tried < 20; tried++, found = squeezed.indexOf(needle, found + 1)) {
+    const start = at[found] ?? 0;
+    const end = charEnd(text, at[found + needle.length - 1] ?? 0);
+    const joined = closeBreaks(text.slice(start, end), quote);
+    // SAFETY: the exact comparison decides: with only those breaks closed, the text must hold the quote word for word.
+    if (findQuote(joined, quote)) return { start, end, quote: joined };
+  }
+  return undefined;
+}
+
+/** Where a source holds `quote`: word for word, or in a CV with the words its lines break closed (`quote` then set). */
+export const findCited = (
+  source: Pick<Source, 'kind' | 'text'>,
+  quote: string,
+): { start: number; end: number; quote?: string } | undefined =>
+  findQuote(source.text, quote) ?? (source.kind === 'cv' ? findInBrokenLines(source.text, quote) : undefined);
+
 /**
  * The sentence or line of `text` around the longest run (in characters) of at least three words and 15 characters of
  * `quote` that `text` holds, in the source's own characters, or undefined: what a second attempt may quote when its
@@ -330,7 +386,9 @@ export function checkOutput<S extends z.ZodType>(
       if (index === undefined || !source) throw new InvalidCitation(task, label, 'unknown source');
       // The model saw the redacted text, and `<` as `&lt;` (formatSources), so a quote may carry either back.
       const seen = redaction?.sources[index]?.text ?? source.text;
-      const found = findQuote(seen, quote) ?? findQuote(seen, quote.replaceAll('&lt;', '<'));
+      const unescaped = quote.replaceAll('&lt;', '<');
+      const found: ReturnType<typeof findCited> =
+        findQuote(seen, quote) ?? findCited({ kind: source.kind, text: seen }, unescaped);
       if (!found)
         throw new InvalidCitation(
           task,
@@ -342,7 +400,12 @@ export function checkOutput<S extends z.ZodType>(
       const span = redaction ? redaction.original(index, found) : found;
       if (!span) throw new InvalidCitation(task, label, 'quotes removed text');
       kinds.push(source.kind);
-      return { sourceId: source.id, quote: source.text.slice(span.start, span.end), ...span };
+      const own = source.text.slice(span.start, span.end);
+      if (!found.quote) return { sourceId: source.id, quote: own, start: span.start, end: span.end };
+      // The redaction read the words broken, so the words closed again are held to it too.
+      const closed = closeBreaks(own, found.quote);
+      if (redaction && !redaction.clean(closed)) throw new InvalidCitation(task, label, 'quotes removed text');
+      return { sourceId: source.id, quote: closed, start: span.start, end: span.end };
     });
     // Set here, after any `claim` the model gave, so only the sources decide it.
     const claim = kinds.some((kind) => CANDIDATE_WORDS.has(kind)) && kinds.every((kind) => BACKS_NOTHING.has(kind));

@@ -545,12 +545,17 @@ export function cvClaims(
       // two-column CV's other-column line read alike in the text), and only the evidence profile shows `dateExcerpt`:
       // the scorecard, compare, assistant, pack summary, questions and the mapping read the role line alone. Cite the
       // employer as its own span, and show the dates there, when pilot recruiters ask for either.
-      const lineEnd = text.indexOf('\n', c.start);
-      const role = { start: c.start, end: lineEnd >= 0 && lineEnd < c.end ? lineEnd : c.end };
+      // The quote's own first line: a title the PDF broke inside a word is whole there, and its place in the text runs
+      // over the break to the title's last letter.
+      const title = c.quote.split('\n')[0] ?? '';
+      let titleEnd = c.start;
+      for (let left = title.replace(/\s/g, '').length; left > 0 && titleEnd < c.end; titleEnd++)
+        if (!/\s/.test(text[titleEnd] ?? '')) left--;
+      const role = { start: c.start, end: titleEnd };
       const near = restoreDate(text, w.dates?.text ?? null, role);
       const apart = near && !overlaps(near, role) && !instructions.some((i) => overlaps(i, near));
       const date = apart && !holdsContact(near.value) ? near : undefined;
-      found.push({ value: text.slice(role.start, role.end), ...role, role: true, date });
+      found.push({ value: title, ...role, role: true, date });
     }
   const skills = extraction.skills.flatMap((s) =>
     s.citations.slice(0, 1).flatMap((c) => inSource(text, s.skill, c.start, c.end) ?? []),

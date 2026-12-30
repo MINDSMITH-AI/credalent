@@ -11,6 +11,7 @@ import { unstable_rethrow } from 'next/navigation';
 import { z } from 'zod';
 import { getAssessment } from '@/server/assessment';
 import { getIdentity } from '@/server/auth';
+import { getDecisions } from '@/server/decisions';
 import { getEvidence } from '@/server/evidence';
 import { getFiles } from '@/server/files';
 import { getIntake } from '@/server/intake';
@@ -191,6 +192,10 @@ export async function loadProfile(
       .filter((c) => !['fork', 'check_live', 'checking'].includes(c.check.outcome))
       .map((c) => c.repository);
     const filesRead = filesReadOf(checks, new Map(rubric?.competencies.map((c) => [c.id, c.name] as const)));
+    // Only someone advanced can be recorded as hired, so nobody else's profile asks.
+    const hired =
+      applicant.stage === 'round2_shortlist' &&
+      (await getDecisions().listHiredCandidateIds(ctx, job)).includes(candidateId);
     const base = {
       ...(references.length && { references }),
       ...(githubChecks.length && { githubChecks }),
@@ -202,6 +207,7 @@ export async function loadProfile(
       client: await clientName(ctx, found.clientId),
       name: applicant.displayName,
       stage: applicant.stage,
+      ...(hired && { hired: true as const }),
       ...(interview && { interview }),
       archived: Boolean(applicant.archivedAt),
       ...(applicant.held && { held: true as const }),

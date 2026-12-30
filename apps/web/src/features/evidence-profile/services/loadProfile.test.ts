@@ -89,6 +89,8 @@ vi.mock('@/server/files', () => ({
 vi.mock('@/server/intake', () => ({
   getIntake: () => ({ listApplicationsForJob: fake.list, listAddedLinks: fake.added, filesOfPerson: fake.files }),
 }));
+const hired = vi.hoisted(() => vi.fn(async (): Promise<string[]> => []));
+vi.mock('@/server/decisions', () => ({ getDecisions: () => ({ listHiredCandidateIds: hired }) }));
 vi.mock('@/server/auth', () => ({ getIdentity: () => ({ getUser: fake.user }) }));
 vi.mock('@/server/assessment', () => ({
   getAssessment: () => ({ listRanking: fake.ranking, getLatestAssessment: fake.latest, explainRanking: fake.explain }),
@@ -784,6 +786,21 @@ describe('loadProfile', () => {
 });
 
 // AIV-P1-256: the Fit card's status is computed by the ranking's own rule from the ranking's own rows.
+describe('loadProfile: a recorded hire', () => {
+  // mutation check: dropped `hired` from the profile's base -> this test failed
+  it('is on the profile of the person hired for this job, and asked only of someone advanced', async () => {
+    assessed();
+    hired.mockResolvedValue([SARA]);
+    fake.list.mockResolvedValue([{ ...sara, stage: 'round2_shortlist' }]);
+    expect(await loadProfile(SARA, JOB)).toMatchObject({ hired: true });
+    expect(hired).toHaveBeenCalledWith(ctx, JOB);
+    hired.mockClear();
+    fake.list.mockResolvedValue([sara]);
+    expect(await loadProfile(SARA, JOB)).not.toHaveProperty('hired');
+    expect(hired).not.toHaveBeenCalled();
+  });
+});
+
 describe('loadProfile: the status line', () => {
   const band = { from: 40, to: 49, width: 10, measured: new Date('2026-12-04T08:00:00.000Z') };
   const paper = { ...row, backedScore: 0, upperBound: 47, meetsNeed: 0, band };
