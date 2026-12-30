@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { intlConfig } from '@credalent/i18n';
 import { IntlProvider } from '@credalent/i18n/react';
-import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { chooseOption } from '@credalent/ui/testing';
 import axe from 'axe-core';
@@ -351,7 +351,10 @@ describe('Scenario: An open offer of times is known, and can be withdrawn after 
     await press('Withdraw the times');
     await userEvent.click(dialog().getByRole('button', { name: 'Withdraw the times' }));
     expect(services.withdrawTimeOffer).toHaveBeenCalledExactlyOnceWith({ interviewId: row.id });
-    expect(await screen.findByText('The times offered to Huda Al Mansoori are withdrawn.')).toBeTruthy();
+    // SAFETY: mutation check: the message took no focus -> this test failed (it stayed on the button that goes)
+    await waitFor(() =>
+      expect(document.activeElement?.textContent).toBe('The times offered to Huda Al Mansoori are withdrawn.'),
+    );
   });
 
   it('a time chosen meanwhile stands, and the preview says nothing was withdrawn', async () => {
@@ -361,6 +364,12 @@ describe('Scenario: An open offer of times is known, and can be withdrawn after 
     await userEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Withdraw the times' }));
     expect(await screen.findByText(/^Nothing was withdrawn: a time was chosen or booked meanwhile\./)).toBeTruthy();
     expect(screen.queryByText(/are withdrawn\./)).toBeNull();
+  });
+
+  it('is offered while no time is left, as the link still opens', () => {
+    show({ offers: { [row.id]: { state: 'allGone' } } });
+    expect(screen.getByText('No times left')).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Withdraw the times' })).toBeTruthy();
   });
 
   it('is not offered with no open offer', () => {

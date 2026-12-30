@@ -156,7 +156,9 @@ function Person({ row, view, schedule }: { row: InterviewRow; view: CalendarView
   const c = useTranslations('interviews.calendar.queue');
   const { start } = use(RowActions);
   const name = row.candidate ?? t('unnamed');
-  const offered = useOpenOffer(row) !== null;
+  const offer = useOpenOffer(row);
+  // With no time left to choose, there is one to schedule again.
+  const offered = offer !== null && offer.state !== 'allGone';
   const finding = view.finding?.row.id === row.id ? view.finding : null;
   const times = finding?.times ?? null;
   // List has no calendar to drag onto or draw a time on.

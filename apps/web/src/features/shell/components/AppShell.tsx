@@ -61,7 +61,7 @@ export type AppShellProps = {
   operator?: OperatorFrame | undefined;
   /** The map entries this member may open. */
   screens: readonly NavigationEntry[];
-  /** A section's count beside its name: Interviews is the member's ongoing interviews. None, or zero, shows no count. */
+  /** A section's count beside its name: Interviews is those booked or under way. None, or zero, shows no count. */
   counts: Partial<Record<ScreenId, number>>;
   /** Of the Interviews count, the scorecards due: the badge's accessible name reads "3 interviews, 1 scorecard due". */
   interviewsDue?: number | undefined;

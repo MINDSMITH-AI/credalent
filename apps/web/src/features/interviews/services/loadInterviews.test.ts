@@ -488,7 +488,7 @@ it('gives the offers of times still open or with none left, and my due scorecard
   const data = await loadInterviews();
   expect(data?.timeOffers).toEqual({
     a: { state: 'waiting', until: expiresAt.toISOString() },
-    b: { state: 'closed' },
+    b: { state: 'allGone' },
     c: { state: 'closed' },
     e: { state: 'undelivered' },
   });
