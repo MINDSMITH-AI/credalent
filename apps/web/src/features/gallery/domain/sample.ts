@@ -139,6 +139,11 @@ export const sample = {
       hiddenHint: 'The assistant strip is hidden. This brings it back.',
       alsoLabel: 'Your agent can also:',
     },
+    tabsTitle: 'With page tabs',
+    pageTabs: [
+      { href: '#pageheader', label: 'Overview' },
+      { href: '#people', label: 'People' },
+    ],
     toolbar: 'Filter jobs',
     tabs: [
       { value: 'active', label: 'Active', count: 5 },

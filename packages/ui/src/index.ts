@@ -187,6 +187,8 @@ export { Steps } from './Steps.tsx';
 export type { StepsProps } from './Steps.tsx';
 export { Chain } from './Chain.tsx';
 export type { ChainNode, ChainProps } from './Chain.tsx';
+export { PageTabs } from './PageTabs.tsx';
+export type { PageTabsProps } from './PageTabs.tsx';
 export { Pager } from './Pager.tsx';
 export type { PagerProps } from './Pager.tsx';
 export { Panel } from './Panel.tsx';
