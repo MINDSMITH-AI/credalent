@@ -196,10 +196,15 @@ export function Scorecard({
   leaveBlocked = false,
   findings = new Map(),
   canAsk = false,
+  planNext,
+  planNextOutcome,
 }: {
   view: Ready;
   /** The tab and competency shown (`useScorecardLayout`). */
   layout: Layout;
+  /** "Plan Round 2" on the submitted scorecard (AIV-P1-784). */
+  planNext?: ReactNode;
+  planNextOutcome?: ReactNode;
   /** The member may ask Credalent (useAskAssistant is not null): the assistant strip shows. */
   canAsk?: boolean;
   /** Each competency's Not shown findings from the score history (AIV-P1-473). */
@@ -376,6 +381,8 @@ export function Scorecard({
             confirmBody={confirmBody}
             quietSubmit={quietSubmit}
             onEdit={openNote}
+            planNext={planNext}
+            planNextOutcome={planNextOutcome}
           />
         </div>
       </div>

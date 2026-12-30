@@ -335,6 +335,71 @@ describe("Scenario: Assess fully is the held profile's primary action", () => {
   });
 });
 
+// AIV-P1-784, F124.
+describe('Scenario: A recommended round leads to the next one', () => {
+  const offer = { interviewId: 'i-1', after: 1, round: 2, name: null };
+
+  // SAFETY: mutation check: ignored `nextRound` in the summary line -> this test failed ("Request evidence from Huda …")
+  it('the headline says so, not "Request evidence", and "Plan Round 2" is the one primary button', () => {
+    const huda = row('Huda Al Mansoori', 0, 0, null);
+    show(
+      <GlanceSummary
+        row={huda}
+        rows={[huda]}
+        name="Huda Al Mansoori"
+        cvFacts={null}
+        nextRound={offer}
+        actions={
+          <GlanceActions
+            planNext={<button type="button">Plan Round 2</button>}
+            invite={null}
+            shortlist={null}
+            requestEvidence={() => {}}
+            nothingBacked
+          />
+        }
+      />,
+    );
+    const summary = within(screen.getByRole('region', { name: 'At a glance' }));
+    summary.getByText('Huda Al Mansoori was recommended after Round 1. Plan Round 2 next.');
+    expect(summary.queryByText(/Request evidence from/)).toBeNull();
+    const buttons = summary.getAllByRole('button');
+    expect(buttons.map((b) => b.textContent)).toEqual(['Plan Round 2', 'Request evidence']);
+    expect(buttons[1]?.className.includes('text-on-action')).toBe(false);
+  });
+});
+
+const held = (round: number, status: 'completed' | 'to_schedule'): CandidateRow => ({
+  ...row('Huda Al Mansoori', 0, 0, null),
+  interview: { id: 'i-1', round, roundName: null, status, scheduledAt: null, today: false },
+});
+const headline = (person: CandidateRow, mayAsk: boolean) => {
+  cleanup();
+  show(
+    <GlanceSummary
+      row={person}
+      rows={[person]}
+      name="Huda Al Mansoori"
+      cvFacts={null}
+      mayAsk={mayAsk}
+      actions={null}
+    />,
+  );
+  return within(screen.getByRole('region', { name: 'At a glance' }));
+};
+
+describe('Scenario: the headline after a round, for everyone (AIV-P1-784)', () => {
+  it('once Round 2 is planned she goes on to it, and evidence is not asked for again', () => {
+    headline(held(2, 'to_schedule'), true).getByText('Huda Al Mansoori goes on to Round 2.');
+  });
+
+  it('a hiring owner or an interviewer, who sends no request, is not told to', () => {
+    headline(held(1, 'completed'), false).getByText('Huda Al Mansoori has completed Round 1.');
+    // A recruiter, with no recommendation to act on, still is: the gap is theirs to close.
+    headline(held(1, 'completed'), true).getByText(/Request evidence from Huda Al Mansoori/);
+  });
+});
+
 describe('Scenario: A recorded decision is the headline (AIV-P1-689)', () => {
   // mutation check: ignored `hired` in the summary line -> this test failed ("was advanced to the next round" stayed)
   it('says a hired person is hired, with no suggestion beside it', () => {

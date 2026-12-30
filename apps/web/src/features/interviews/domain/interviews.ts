@@ -160,6 +160,12 @@ export type StartView = { pending: boolean; onStart: (interviewId: string, from?
 export type PlanNextOutcome =
   'planned' | 'next_round_planned' | 'round_not_in_plan' | 'rubric_not_approved' | 'refused';
 
+/**
+ * The round offered after a held one on the scorecard and the profile (`nextRoundOffer`, AIV-P1-784): the held interview
+ * to plan it from, the round held, and the next one's number and name (null: "Round N").
+ */
+export type NextRoundOffer = { interviewId: string; after: number; round: number; name: string | null };
+
 /** "Plan the next round" (AIV-P2-096): the controller hook builds it and the list only renders it. */
 export type PlanNextView = {
   pending: boolean;

@@ -15,6 +15,7 @@ import type { SuggestedQuestions } from '@credalent/assessment';
 import { z } from 'zod';
 import type { EvidenceCard } from '@/features/evidence-profile/domain/evidenceCards.ts';
 import type { QuestionView } from '@/features/evidence-profile/domain/questions.ts';
+import type { NextRoundOffer } from '@/features/interviews/domain/interviews.ts';
 import { STRENGTHS } from '@/features/rubric/domain/rubric.ts';
 
 // The interview scorecard (AIV-P2-004) as the page hands it to the browser. Pure. The rules (what counts as not
@@ -225,6 +226,10 @@ export type ScorecardData = {
   meetingTool: MeetingTool | null;
   /** The scorecard was submitted: the interview is completed (AIV-P2-006). */
   submitted: boolean;
+  /** The round to offer once it is submitted, for who may plan it (AIV-P1-784); null for anyone else. */
+  nextRound?: NextRoundOffer | null;
+  /** Admins and recruiters, who plan the rounds; an interviewer is told who does. */
+  mayPlan?: boolean;
   /** What the candidate agreed to (AIV-P1-200); null: no answer, counts as no; undefined: not visible to this member. Display only: never read for a hiring decision (consent-not-assessed). */
   consent?: ConsentView | null | undefined;
   /** The latest assessment on the interview's rubric version: basis "observed". Null: not yet available. */

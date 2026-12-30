@@ -13,7 +13,9 @@ import { loadFollowUpPolicy } from '@/features/evidence-requests/services/loadFo
 import { liveRows } from '@/features/ranking/domain/ranking.ts';
 import { loadRanking } from '@/features/ranking/services/loadRanking.ts';
 import { parseOrigin } from '@/features/interviews/domain/origin.ts';
+import { nextRoundOffer } from '@/features/interviews';
 import { mayOpen } from '@/features/shell/services/request.ts';
+import { inActiveWorkspace } from '@/server/workspace';
 import { outboundOn } from '@/server/notifications';
 import { cache, Suspense } from 'react';
 import { z } from 'zod';
@@ -87,6 +89,12 @@ export default async function CandidateProfilePage({
     canRemove: listed?.canRemove === true,
     // Starting an interview from here is for the members who plan them; an interviewer starts theirs from Interviews.
     interview: may('chooseForInterview') ? interviewAction(row ?? undefined) : null,
+    // AIV-P1-784: a recommended round leads to the next one; asked only when the last one was held.
+    nextRound:
+      row?.interview?.status === 'completed'
+        ? ((await inActiveWorkspace((ctx) => nextRoundOffer(ctx, { applicationId: row.id, jobId: profile.jobId })))
+            ?.value ?? null)
+        : null,
     ...neighbours(liveRows(listed?.rows ?? []), candidateId, profile.jobId),
   };
   return (
