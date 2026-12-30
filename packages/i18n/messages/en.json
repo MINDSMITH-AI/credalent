@@ -9932,6 +9932,7 @@
           "interviewer_added": "Added an interviewer",
           "interviewer_withdrawn": "Took an interviewer off a round",
           "times_offered": "Offered interview times",
+          "times_withdrawn": "Withdrew offered interview times",
           "time_picked": "Chose an interview time",
           "guidelines_read": "Read the interview guidelines",
           "consent_recorded": "Recorded a candidate’s consent",
@@ -12373,6 +12374,8 @@
     "guestPending": "{name} (Invited · not accepted yet)",
     "scorecardDueFor": "{days, plural, =0 {Due today} one {Overdue by # day} other {Overdue by # days}}",
     "schedule": {
+      "offerOpen": "{known, select, yes {{name} still has times to choose from.} other {This candidate still has times to choose from.}} Booking a time here closes that offer.",
+      "guestsNotYet": "{names} cannot be chosen until {count, plural, one {they accept their invitation} other {each accepts their invitation}}.",
       "open": "Schedule",
       "openFor": "Schedule {name}",
       "title": "Schedule {round}",
@@ -12715,7 +12718,20 @@
         "tooMany": "Offer three times at most.",
         "notInterviewing": "The job is closed, or this candidate is no longer in it."
       },
-      "undelivered": "Email not delivered"
+      "undelivered": "Email not delivered",
+      "withdraw": {
+        "open": "Withdraw the times",
+        "title": "Withdraw the times offered to {name}?",
+        "consequence": "The link {name} has stops working. Credalent does not tell them.",
+        "confirm": "Withdraw the times",
+        "pending": "Withdrawing…",
+        "cancel": "Keep the offer",
+        "done": "The times offered to {name} are withdrawn.",
+        "errors": {
+          "changed": "Nothing was withdrawn: a time was chosen or booked meanwhile. Reload the page to see it.",
+          "failed": "The times were not withdrawn. Try again."
+        }
+      }
     },
     "reminder": {
       "ask": "Remind me at 17:00",

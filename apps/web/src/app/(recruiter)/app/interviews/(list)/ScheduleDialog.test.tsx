@@ -9,6 +9,8 @@ import type { InterviewRow } from '@/features/interviews/domain/interviews.ts';
 import type { CreateLinkResult, SendInvitationResult } from '@/features/interviews/domain/invitation.ts';
 import type { ScheduleResult } from '@/features/interviews/domain/schedule.ts';
 import { useScheduleController } from '@/features/interviews/hooks/useScheduleController.ts';
+import { TimeOfferActions } from '@/features/interviews/components/TimeOffer.tsx';
+import type { TimeOfferView } from '@/features/interviews/domain/timeOffer.ts';
 import { InterviewsList } from '@/features/interviews/components/InterviewsList.tsx';
 
 // AIV-P2-007: the Schedule dialog with its controller, the action faked. Synthetic cast only (personas.md).
@@ -138,6 +140,28 @@ const show = (
   );
 
 describe('Schedule dialog', () => {
+  // AIV-P1-784, F108 and F109.
+  it('says an offer of times is still open, and why an invited guest is not in the list', async () => {
+    const offers = { [daniel.id]: { state: 'waiting', until: '2099-12-09T06:00:00.000Z' } };
+    render(
+      <IntlProvider {...intl}>
+        <TimeOfferActions value={{ offer: { offers } as unknown as TimeOfferView, reminder: null }}>
+          <Harness schedule={vi.fn()} />
+        </TimeOfferActions>
+      </IntlProvider>,
+    );
+    await userEvent.click(screen.getByRole('button', { name: 'Schedule Daniel Novak' }));
+    const dialog = within(screen.getByRole('dialog', { name: 'Schedule Round 1' }));
+    expect(
+      dialog.getByText('Daniel Novak still has times to choose from. Booking a time here closes that offer.'),
+    ).toBeTruthy();
+    expect(dialog.getByText('Daniel Reyes cannot be chosen until they accept their invitation.')).toBeTruthy();
+    cleanup();
+    show(vi.fn());
+    await userEvent.click(screen.getByRole('button', { name: 'Schedule Daniel Novak' }));
+    expect(screen.queryByText(/still has times to choose from/)).toBeNull();
+  });
+
   it('asks for an interviewer, then a future time, before posting anything', async () => {
     const schedule = vi.fn(async (): Promise<ScheduleResult> => ({ ok: true }));
     show(schedule);

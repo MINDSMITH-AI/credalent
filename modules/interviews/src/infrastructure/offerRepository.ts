@@ -31,6 +31,11 @@ export function offerStore(tx: Tx): OfferStore {
         .where(and(eq(timeOffers.workspaceId, workspaceId), eq(timeOffers.tokenHash, tokenHash)));
       return row ?? null;
     },
+    async remove(workspaceId, interviewId) {
+      await tx
+        .delete(timeOffers)
+        .where(and(eq(timeOffers.workspaceId, workspaceId), eq(timeOffers.interviewId, interviewId)));
+    },
     async markPicked(workspaceId, interviewId, at) {
       await tx
         .update(timeOffers)

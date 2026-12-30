@@ -170,7 +170,7 @@ type Wiring = DecisionPorts &
         | 'cancelReminder'
         | 'cancelInvitation'
       > &
-      Pick<OfferPorts, 'auditTimesOffered' | 'applicationStages'> &
+      Pick<OfferPorts, 'auditTimesOffered' | 'auditTimesWithdrawn' | 'applicationStages'> &
       Pick<HandOverPorts, 'auditHandedOver'> &
       Pick<LiveTaskPorts, 'ownCode'> & {
         /** "Make a variant for this candidate" (AIV-P2-056): the app's AI client and the candidate's identifiers. */
@@ -247,6 +247,7 @@ export function createInterviews(
     ...(decisions?.cancelReminder && { cancelReminder: decisions.cancelReminder }),
     ...(decisions?.cancelInvitation && { cancelInvitation: decisions.cancelInvitation }),
     ...(decisions?.auditTimesOffered && { auditTimesOffered: decisions.auditTimesOffered }),
+    ...(decisions?.auditTimesWithdrawn && { auditTimesWithdrawn: decisions.auditTimesWithdrawn }),
     newToken,
     newId: () => uuidv7(),
     now,
@@ -962,7 +963,7 @@ const byUser = (ctx: WorkspaceContext) =>
 export function interviewAuditPorts(
   audit: Pick<AuditContract, 'record'>,
 ): Required<Pick<Ports, 'auditMeetingLink' | 'auditPanel' | 'auditRescheduled' | 'auditScheduled'>> &
-  Required<Pick<OfferPorts, 'auditTimesOffered'>> &
+  Required<Pick<OfferPorts, 'auditTimesOffered' | 'auditTimesWithdrawn'>> &
   Required<Pick<HandOverPorts, 'auditHandedOver'>> {
   return {
     // A meeting link's set or removal (AIV-P1-197): the tool's name only, never the link (AGENTS.md 1.2).
@@ -1015,6 +1016,12 @@ export function interviewAuditPorts(
           channel,
           expiresAt: expiresAt.toISOString(),
         },
+      }),
+    auditTimesWithdrawn: (ctx, { interviewId, times }) =>
+      audit.record(byUser(ctx), {
+        action: 'interview.times_withdrawn',
+        subject: { type: 'interview', id: interviewId },
+        before: { times: times.map((at) => at.toISOString()).join(', ') },
       }),
   };
 }
