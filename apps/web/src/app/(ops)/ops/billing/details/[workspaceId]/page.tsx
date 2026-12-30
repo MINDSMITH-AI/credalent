@@ -4,7 +4,7 @@ import type { Metadata, Route } from 'next';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { startInvoiceSchema } from '@/features/ops/domain/invoices.ts';
-import { workspaceHref } from '@/features/ops/domain/workspaces.ts';
+import { companyTabHref } from '@/features/ops/domain/workspaces.ts';
 import { getBillingDetails, platformOperator } from '@/server/operator';
 import { BillingFormClient } from '../../settings/BillingFormClient.tsx';
 
@@ -29,7 +29,7 @@ export default async function BillingDetailsPage({ params }: PageProps<'/ops/bil
           <Breadcrumb
             label={t('ops.invoices.page.breadcrumb')}
             items={[
-              <Link key="1" href={workspaceHref(workspaceId) as Route}>
+              <Link key="1" href={companyTabHref(workspaceId, 'subscription') as Route}>
                 {found.customer}
               </Link>,
               t('ops.invoices.details.title'),
@@ -41,7 +41,7 @@ export default async function BillingDetailsPage({ params }: PageProps<'/ops/bil
       />
       <BillingFormClient
         form={{ kind: 'details', workspaceId, stored: found.details, countries: found.countries }}
-        cancelHref={workspaceHref(workspaceId)}
+        cancelHref={companyTabHref(workspaceId, 'subscription')}
       />
     </>
   );

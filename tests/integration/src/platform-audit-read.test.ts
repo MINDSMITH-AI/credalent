@@ -204,3 +204,32 @@ describe('Scenario: Invalid input is rejected', () => {
     await expect(audit.listPlatformEntries(query)).rejects.toThrow(ZodError);
   });
 });
+
+// AIV-P2-245: a company's Activity tab. Last in the file, as it adds entries the counts above do not expect.
+describe('a company’s entries', () => {
+  // SAFETY: mutation check: took the two `workspaceId` clauses out of 0136 -> this test failed
+  it('are those about it and those filed elsewhere that name it, never another company’s', async () => {
+    const [mine, theirs] = [id(801), id(802)];
+    const filed = (action: NewPlatformEntry['action'], type: string, n: number, workspaceId: string) =>
+      audit.recordPlatform({ actorId: PIA, action, subject: { type, id: id(n) }, after: { workspaceId } });
+    await audit.recordPlatform({
+      actorId: PIA,
+      action: 'ops.workspace_viewed',
+      subject: { type: 'workspace', id: mine },
+    });
+    await filed('invoice.sent', 'invoice', 901, mine);
+    await filed('subscription.created', 'subscription', 902, mine);
+    await filed('support.team_replied', 'support_request', 903, mine);
+    await filed('invoice.sent', 'invoice', 904, theirs);
+    const { entries } = await audit.listPlatformEntries({ targetId: mine });
+    expect(entries.map((e) => e.action).toSorted()).toEqual([
+      'invoice.sent',
+      'ops.workspace_viewed',
+      'subscription.created',
+      'support.team_replied',
+    ]);
+    expect(JSON.stringify(entries)).not.toContain(theirs);
+    // A record's own id still finds its entries only.
+    expect((await audit.listPlatformEntries({ targetId: id(901) })).entries).toHaveLength(1);
+  });
+});

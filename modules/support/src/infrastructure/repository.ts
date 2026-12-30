@@ -386,12 +386,14 @@ export function supportIndex(run: Unscoped): Index {
         const rows = await tx.select(ids).from(requestIndex).where(eq(requestIndex.requestId, requestId));
         return rowsWithOwner(rows)[0]?.owner ?? null;
       }),
-    queue: (filter, operatorId, page) =>
+    queue: (filter, operatorId, page, workspaceId) =>
       run(async (tx) => {
+        // SAFETY: mutation check: made this `undefined` -> "a company's requests are its own only" failed
+        const company = workspaceId ? eq(requestIndex.workspaceId, workspaceId) : undefined;
         const rows = await tx
           .select(ids)
           .from(requestIndex)
-          .where(inFilter(filter, operatorId))
+          .where(and(company, inFilter(filter, operatorId)))
           // The team's turn first, unanswered before answered; the earlier due time has less support time left.
           // Solved ones: the latest first.
           .orderBy(
@@ -405,7 +407,7 @@ export function supportIndex(run: Unscoped): Index {
         const counted = QUEUE_FILTERS.map(
           (f) => [f, sql<number>`count(*) filter (where ${inFilter(f, operatorId)})`.mapWith(Number)] as const,
         );
-        const [counts] = await tx.select(Object.fromEntries(counted)).from(requestIndex);
+        const [counts] = await tx.select(Object.fromEntries(counted)).from(requestIndex).where(company);
         return { rows: rowsWithOwner(rows), counts: counts as Record<QueueFilter, number> };
       }),
     open: () =>

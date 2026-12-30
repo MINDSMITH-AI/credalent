@@ -17,6 +17,7 @@ import {
   SuccessBanner,
   ToolbarSearch,
 } from '@credalent/ui';
+import type { Route } from 'next';
 import Link from 'next/link';
 import { useId, type ReactNode } from 'react';
 import {
@@ -27,7 +28,7 @@ import {
   type SubscriptionFormView,
 } from '../domain/subscriptions.ts';
 import type { Plan } from '../domain/plans.ts';
-import { shortId } from '../domain/workspaces.ts';
+import { shortId, companyTabHref } from '../domain/workspaces.ts';
 import { FieldRow } from './FieldRow.tsx';
 import { revealHeading } from './reveal.tsx';
 import { ReverseChargePlaceholder } from './ReverseChargePlaceholder.tsx';
@@ -40,7 +41,7 @@ const sellsChecksAbove = (plan: Pick<Plan, 'features'> | undefined) => {
   return checks?.kind === 'number' && !!checks.overage;
 };
 const seeWorkspace = (id: string) => (chunks: ReactNode) => (
-  <Link href={`/ops/workspaces/${id}`} className="font-bold underline">
+  <Link href={companyTabHref(id, 'subscription') as Route} className="font-bold underline">
     {chunks}
   </Link>
 );

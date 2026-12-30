@@ -65,7 +65,7 @@ it('says what each row is, whose, how old and where it leads', async () => {
   ]);
   expect(bell.news.map(({ title, line, href, isNew }) => [title, line, href, isNew])).toEqual([
     ['A person joined the team', null, '/ops/team', false],
-    ['A subscription was ended', 'Demo Hiring Co', '/ops/workspaces/w', true],
+    ['A subscription was ended', 'Demo Hiring Co', '/ops/workspaces/w/subscription', true],
   ]);
   expect(bell.more).toEqual([{ kind: 'support', count: 2, href: '/ops/support' }]);
   expect(bell.unread).toEqual(['Flagged job listings could not be read']);

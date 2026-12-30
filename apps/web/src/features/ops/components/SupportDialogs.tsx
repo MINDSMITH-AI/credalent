@@ -198,6 +198,7 @@ export function NewRequestDialog({ view }: { view: NewRequestView }) {
               <Select
                 {...control}
                 required
+                disabled={view.fixed}
                 value={form.workspaceId}
                 onChange={(e) => view.onChange({ workspaceId: e.target.value })}
               >

@@ -386,7 +386,8 @@ export function EvalResults({ view, table }: { view: EvalView; table: EvalTableV
                   to: table.from + table.rows.length,
                   total: table.total,
                 })}
-                label={tp('label')}
+                // Its own name: the workspaces table above has a pager too (axe landmark-unique).
+                label={t('pagerLabel')}
                 previousLabel={tp('previous')}
                 nextLabel={tp('next')}
                 status={tp('status', { page: table.page + 1, pages: table.pages })}

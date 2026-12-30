@@ -19,17 +19,19 @@ test('J0: the operator changes a plan’s seats after a preview with a reason', 
   const { workspaceId } = await approvedWorkspace(`creator-${stamp}@example.com`, workspace);
   await signInOperator(page, PIA);
   await teamOnSale(page, plan);
-  await page.goto('/ops/billing/new');
-  await page.getByLabel('Workspace', { exact: true }).fill(workspace);
-  await page.getByRole('button', { name: 'Search', exact: true }).click();
-  await page.getByRole('list', { name: 'Workspaces that match' }).getByRole('button', { name: workspace }).click();
+  // AIV-P2-245: from the company's page, its tab, and the form opens with the company chosen.
+  await page.goto(`/ops/workspaces/${workspaceId}`);
+  const tab = (name: string) => page.getByRole('navigation', { name: 'Company pages' }).getByRole('link', { name });
+  await tab('Subscription').click();
+  await page.getByRole('link', { name: 'Start a subscription' }).click();
+  await expect(page.getByRole('main')).toContainText(workspace);
   await choose(page.getByLabel('Plan', { exact: true }), { label: `${plan}, up to 10 members` });
   await page.getByLabel('Reason (required, kept in the audit log)').fill('Pilot agreement');
   await page.getByRole('button', { name: 'Preview', exact: true }).click();
   await page.getByRole('button', { name: 'Create subscription' }).click();
   await expect(page.getByRole('status')).toContainText('Subscription created.');
 
-  await page.goto(`/ops/workspaces/${workspaceId}`);
+  await page.goto(`/ops/workspaces/${workspaceId}/subscription`);
   await page.getByRole('button', { name: 'Change plan or seats' }).click();
   const dialog = page.getByRole('dialog', { name: 'Change plan or seats' });
   await dialog.getByLabel('Seats').fill('12');
@@ -40,6 +42,7 @@ test('J0: the operator changes a plan’s seats after a preview with a reason', 
   await dialog.getByRole('button', { name: 'Confirm' }).click();
   await expect(dialog).toBeHidden();
   await expect(page.getByText(`${plan}, 12 seats.`, { exact: false })).toBeVisible();
+  await tab('Overview').click();
   await expect(page.getByText(/Plan or seats changed on .*: Agreed on a call with the workspace admin/)).toBeVisible();
 });
 
@@ -63,6 +66,8 @@ test('J0: the console shows a trial that ended, the member is not paused, and th
   await page.goto(`/ops/workspaces/${workspaceId}`);
   const status = page.getByRole('term').filter({ hasText: 'Status' }).locator('+ dd');
   await expect(status).toHaveText('Trial ended');
+  const tab = (name: string) => page.getByRole('navigation', { name: 'Company pages' }).getByRole('link', { name });
+  await tab('Subscription').click();
   await page.getByRole('button', { name: 'Extend trial' }).click();
   const dialog = page.getByRole('dialog', { name: 'Extend trial' });
   await expect(dialog).toContainText(`Extend the trial of ${workspace} from`);
@@ -71,5 +76,6 @@ test('J0: the console shows a trial that ended, the member is not paused, and th
   await expect(dialog).toBeHidden();
   await expect(page.getByRole('status').filter({ hasText: 'Trial extended.' })).toBeVisible();
   // A running trial says how long is left (AIV-P5-056).
+  await tab('Overview').click();
   await expect(status).toHaveText('Trial, 7 days left');
 });

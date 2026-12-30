@@ -23,10 +23,10 @@ export function useTakeController() {
   return { taking: pending, notice, onTake };
 }
 
-export function useSupportListController() {
+export function useSupportListController(base?: string) {
   const router = useRouter();
   return {
     ...useTakeController(),
-    onFilterChange: (filter: string) => router.replace(supportHref(filter as QueueFilter) as Route),
+    onFilterChange: (filter: string) => router.replace(supportHref(filter as QueueFilter, 1, base) as Route),
   };
 }

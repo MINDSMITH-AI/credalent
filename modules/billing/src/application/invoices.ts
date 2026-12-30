@@ -60,6 +60,8 @@ export type InvoiceRow = Totals & {
   vatTreatment: VatTreatmentKind;
   /** `pdf` refuses this draft: it, or its customer's country today, is reverse charge, whose wording is not there yet. */
   pdfHeld: boolean;
+  /** The bank's reference of a transfer marked paid; null until then. */
+  paidReference: string | null;
 };
 /** Everything an invoice prints and its page shows. */
 export type InvoiceDocument = InvoiceRow & {
@@ -77,7 +79,6 @@ export type InvoiceDocument = InvoiceRow & {
   credits: { id: string; number: string } | null;
   /** The credit notes against it, oldest first. */
   notes: { id: string; number: string; totalMinor: number }[];
-  paidReference: string | null;
   /** Until when a send can be undone; null when it cannot. */
   undoUntil: Date | null;
   /** The day of the last payment reminder. */
@@ -331,6 +332,7 @@ export function invoiceUseCases({ inWorkspace, render, queueEmail, cancelEmail, 
     issuedOn: stored.issuedOn,
     dueOn: stored.dueOn,
     paidOn: stored.paidOn,
+    paidReference: stored.paidReference,
     subtotalMinor: stored.subtotalMinor,
     vatMinor: stored.vatMinor,
     totalMinor: stored.totalMinor,

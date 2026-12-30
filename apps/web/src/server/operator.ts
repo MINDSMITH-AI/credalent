@@ -541,11 +541,11 @@ export async function changeFirstAdminAddress(input: {
 }
 
 /** One workspace's facts with its last 7 UTC days of AI tokens, or null when there is none. Checks the policy too. */
-export async function getWorkspaceFacts(workspaceId: string): Promise<WorkspaceFacts | null> {
+export const getWorkspaceFacts = cache(async (workspaceId: string): Promise<WorkspaceFacts | null> => {
   await platformOperator('workspaces.view');
   const summary = await opsReads().workspaces.getSummary(workspaceId);
   return summary && withFacts(summary, 7);
-}
+});
 
 /**
  * Sets a workspace's daily AI budget (null: the platform default), audited with the operator from the session in the
@@ -2281,9 +2281,11 @@ export type DeletedSubscriptionRow = {
 };
 
 /** Deleted subscriptions (AIV-P2-240), newest first, with the workspace's name. Metadata only (ADR-012 point 7). */
-export async function listDeletedSubscriptions(): Promise<DeletedSubscriptionRow[]> {
+export async function listDeletedSubscriptions(company?: string): Promise<DeletedSubscriptionRow[]> {
   await billingConsole('subscription.change');
-  const [deleted, workspaces] = await Promise.all([subscriptionConsole().deletedSubscriptions(), allWorkspaces()]);
+  const [all, workspaces] = await Promise.all([subscriptionConsole().deletedSubscriptions(), allWorkspaces()]);
+  // SAFETY: mutation check: kept every row -> "lists only that company's deleted subscriptions" failed
+  const deleted = company ? all.filter((row) => row.workspaceId === company) : all;
   const names = await deleterNames(deleted.map((row) => row.deletedBy));
   const customers = new Map(workspaces.map(({ id, name }) => [id, name]));
   return deleted.map(({ id, workspaceId, planName, deletedAt, deletedBy, reason }) => ({
@@ -2552,7 +2554,8 @@ const OPERATOR_SCAN_PAGES = 10;
 // A billing entry holds prices, in its values and in the operator's reason. The pilot shows neither (ADR-023 point 1), so
 // the console then says who did what and when and keeps the rest back; the log itself is untouched. The decision day
 // (`business.decision_day_set`) is set in the pilot and holds no price, so it is shown whole.
-const BILLING_ENTRY = /^(plan|subscription|vat)\.|^(workspace\.plan_changed|business\.month_saved)$/;
+const BILLING_ENTRY =
+  /^(plan|subscription|vat|invoice|finance)\.|^(workspace\.(plan_changed|trial_extended)|billing_details\.changed|business\.month_saved)$/;
 
 /**
  * One page of the platform audit log (AIV-P2-054, ADR-012 point 8), newest first, with each operator's display name by
@@ -2708,7 +2711,9 @@ const problemView = (p: Awaited<ReturnType<SupportConsole['listProblems']>>[numb
 const supportProblems = async () => (await supportConsole().listProblems()).map(problemView);
 
 /** One page of the list, least support time left first, with the team's load and today's figures. */
-export async function supportQueue(query: Pick<SupportQueue, 'filter' | 'page'>): Promise<SupportQueue> {
+export async function supportQueue(
+  query: Pick<SupportQueue, 'filter' | 'page'> & { workspaceId?: string },
+): Promise<SupportQueue> {
   const { userId } = await platformOperator('support.answer');
   const [list, team, figures, problems] = await Promise.all([
     supportConsole().listRequests(userId, query),
@@ -3175,10 +3180,11 @@ const messageConsole = () =>
 
 const COMPANIES_NAMED = 3;
 
-export async function listMessages(query: { filter: ListFilter; page: number }) {
+/** With `workspaceId`, one company's messages (AIV-P2-245): no week figures, which are everyone's. */
+export async function listMessages(query: { filter: ListFilter; page: number; workspaceId?: string }) {
   const { role } = await platformOperator('news.write');
   const { messages } = messageConsole();
-  const [found, week] = await Promise.all([messages.list(query), messages.week()]);
+  const [found, week] = await Promise.all([messages.list(query), query.workspaceId ? null : messages.week()]);
   const rows: ((typeof found.rows)[number] & { companies?: { names: string[]; more: number } })[] = [];
   const named = new Map<string, string | null>();
   // One read after another, so a page of messages does not take the connection pool.
@@ -3188,7 +3194,11 @@ export async function listMessages(query: { filter: ListFilter; page: number }) 
       continue;
     }
     const names: string[] = [];
-    for (const id of row.workspaceIds) {
+    // The company whose tab this is comes first, so it is always among the three named.
+    const ids = query.workspaceId
+      ? row.workspaceIds.toSorted((a, b) => Number(b === query.workspaceId) - Number(a === query.workspaceId))
+      : row.workspaceIds;
+    for (const id of ids) {
       if (names.length === COMPANIES_NAMED) break;
       if (!named.has(id)) named.set(id, (await opsReads().workspaces.getSummary(id))?.name ?? null);
       const name = named.get(id);
@@ -3489,14 +3499,22 @@ export async function listInvoices(): Promise<InvoiceListRow[]> {
   const lists = await Promise.all(
     customers.map(async ({ id, name }) => (await getInvoices().listOf(id)).map((row) => ({ ...row, customer: name }))),
   );
-  // Drafts first, as they are finance's work, then by number, the newest first.
-  return lists
-    .flat()
-    .toSorted((a, b) =>
-      a.issuedOn === b.issuedOn
-        ? (b.number ?? '').localeCompare(a.number ?? '') || b.periodFrom.localeCompare(a.periodFrom)
-        : (b.issuedOn ?? '9').localeCompare(a.issuedOn ?? '9'),
-    );
+  return lists.flat().toSorted(byIssue);
+}
+
+/** Drafts first, as they are finance's work, then by number, the newest first. */
+const byIssue = (a: InvoiceListRow, b: InvoiceListRow) =>
+  a.issuedOn === b.issuedOn
+    ? (b.number ?? '').localeCompare(a.number ?? '') || b.periodFrom.localeCompare(a.periodFrom)
+    : (b.issuedOn ?? '9').localeCompare(a.issuedOn ?? '9');
+
+/**
+ * One company's invoices and credit notes (AIV-P2-245), ordered as `listInvoices`. The caller has read the company, so
+ * its name is not looked up again; the id scopes the read (row-level security).
+ */
+export async function listCompanyInvoices({ id, name }: { id: string; name: string }): Promise<InvoiceListRow[]> {
+  await invoiceConsole();
+  return (await getInvoices().listOf(id)).map((row) => ({ ...row, customer: name })).toSorted(byIssue);
 }
 
 type InvoiceRefIds = { workspaceId: string; id: string };

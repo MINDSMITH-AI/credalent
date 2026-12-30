@@ -2458,7 +2458,10 @@
         "total": "Total incl. VAT",
         "status": "Status",
         "due": "Due",
-        "actions": "Actions"
+        "actions": "Actions",
+        "issued": "Issued",
+        "paidOn": "Paid on",
+        "reference": "Reference"
       },
       "noNumber": "No number yet",
       "monthOf": "{date, date, monthYear}",
@@ -2733,7 +2736,9 @@
         "taxNumber": "Tax number {value}",
         "vatReverseCharge": "VAT, reverse charge",
         "vatNone": "None"
-      }
+      },
+      "companyCaption": "Invoices and credit notes of this company",
+      "emptyCompany": "No invoices for this company yet."
     },
     "billing": {
       "title": "Billing",
@@ -2952,9 +2957,7 @@
       "see": "See what is waiting"
     },
     "companyPeople": {
-      "title": "People in {workspace}",
       "metaTitle": "People in a company",
-      "breadcrumb": "People",
       "subtitle": "They add and remove their own people. You step in only when they are stuck.",
       "seeEveryone": "See everyone",
       "seeEveryoneIn": "See everyone in {workspace}",
@@ -3824,7 +3827,17 @@
           "not_active": "This workspace is not active. Nothing was sent."
         }
       },
-      "searchPlaceholder": "Workspace name"
+      "searchPlaceholder": "Workspace name",
+      "tabs": {
+        "label": "Company pages",
+        "overview": "Overview",
+        "people": "People",
+        "subscription": "Subscription",
+        "invoices": "Invoices and payments",
+        "support": "Support",
+        "messages": "Messages",
+        "activity": "Activity"
+      }
     },
     "catalogue": {
       "title": "Master data",
@@ -4611,7 +4624,8 @@
         "notApplicable": "Not applicable",
         "showDetails": "Show details",
         "hideDetails": "Hide details",
-        "detailsOf": "{label} of {task}"
+        "detailsOf": "{label} of {task}",
+        "pagerLabel": "Pages of AI eval results"
       },
       "versions": {
         "title": "By prompt version",
@@ -4654,7 +4668,8 @@
         "same": "No change",
         "showDetails": "Show AI quality signals",
         "hideDetails": "Hide AI quality signals",
-        "detailsOf": "{label} of {workspace}"
+        "detailsOf": "{label} of {workspace}",
+        "pagerLabel": "Pages of workspaces"
       },
       "reasonCount": "{reason}: {count}",
       "noReasons": "None",
@@ -4997,7 +5012,7 @@
         }
       },
       "accountEnding": "Account ending {ending}",
-      "withheld": "Not shown during the pilot",
+      "withheld": "Prices are not shown here",
       "dayFormat": "Type a day like {example}.",
       "badDays": "Nothing is shown: fix the date and apply the filters again.",
       "codes": {
@@ -6031,7 +6046,9 @@
         "tell": "Tell the rest",
         "tellTitle": "Tell the rest?",
         "tellBody": "Only those not told yet hear."
-      }
+      },
+      "emptyCompany": "No requests from this company yet.",
+      "emptyCompanyOpen": "No open requests from this company."
     },
     "supportSetup": {
       "title": "Setup",
@@ -6235,7 +6252,8 @@
         "when": "When ({zone})",
         "status": "Status",
         "action": "Action",
-        "details": "Details"
+        "details": "Details",
+        "sentTo": "Sent to"
       },
       "countsOnly": "Counts only. We never see who read it.",
       "empty": "No messages yet.",
@@ -6509,7 +6527,13 @@
       "told": "{count, plural, one {# told} other {# told}}",
       "stoppedNote": "A held message stopped part way: more would pass 500 people. End it, then send it again to fewer people.",
       "companies": "Workspaces: {names}.",
-      "more": "{count} more"
+      "more": "{count} more",
+      "emptyCompany": "No messages to this company yet.",
+      "sentTo": {
+        "all": "All companies",
+        "chosen": "{others, plural, =0 {This company} one {This company and # other} other {This company and # others}}",
+        "problem": "Companies a known problem hit"
+      }
     },
     "business": {
       "title": "Business",

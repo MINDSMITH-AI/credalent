@@ -14,9 +14,9 @@ export function useInvoiceFilter() {
 }
 
 /** "Create an invoice": pick the customer, then its draft opens with the subscription's lines filled in. */
-export function useStartInvoiceController(): StartInvoiceView {
+export function useStartInvoiceController(chosen = ''): StartInvoiceView {
   const router = useRouter();
-  const [customer, setCustomer] = useState('');
+  const [customer, setCustomer] = useState(chosen);
   const [refusal, setRefusal] = useState<StartInvoiceView['refusal']>(null);
   const [opening, run] = usePending();
   return {

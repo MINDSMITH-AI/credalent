@@ -1,7 +1,5 @@
 import { defaultLocale, defaultTimeZone, getTranslations } from '@credalent/i18n';
-import { Breadcrumb, PageHeader } from '@credalent/ui';
-import type { Metadata, Route } from 'next';
-import Link from 'next/link';
+import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 import { z } from 'zod';
 import { operatorMay } from '@credalent/ops';
@@ -32,24 +30,8 @@ export default async function CompanyPeoplePage({ params }: PageProps<'/ops/work
   const t = await getTranslations(defaultLocale, defaultTimeZone);
   return (
     <>
-      <PageHeader
-        breadcrumb={
-          <Breadcrumb
-            label={t('ops.workspaces.detail.breadcrumb')}
-            items={[
-              <Link key="1" href="/ops/workspaces">
-                {t('ops.workspaces.title')}
-              </Link>,
-              <Link key="2" href={`/ops/workspaces/${workspace.id}` as Route}>
-                {workspace.name}
-              </Link>,
-              t('ops.companyPeople.breadcrumb'),
-            ]}
-          />
-        }
-        title={t('ops.companyPeople.title', { workspace: workspace.name })}
-        description={t('ops.companyPeople.subtitle')}
-      />
+      {/* The company's name, its breadcrumb and the tabs are the layout's (AIV-P2-245). */}
+      <p className="text-meta text-text-3">{t('ops.companyPeople.subtitle')}</p>
       <CompanyPeopleClient workspaceId={workspace.id} rows={rows} now={now} help={help} {...cards} />
     </>
   );

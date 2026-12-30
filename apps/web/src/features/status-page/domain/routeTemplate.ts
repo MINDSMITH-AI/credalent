@@ -7,6 +7,9 @@
  */
 export const ROUTE_SEGMENTS: ReadonlySet<string> = new Set([
   'people',
+  'activity',
+  'messages',
+  'subscription',
   'business',
   'customers',
   'how-people-come',

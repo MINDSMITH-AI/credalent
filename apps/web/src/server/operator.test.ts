@@ -330,6 +330,7 @@ vi.mock('./notifications', () => ({
   getNotifications: () =>
     notifications.on ? { notifications: { queueEmail, cancelQueued }, origin: 'https://app.credalent.example' } : null,
 }));
+const getSummary = vi.hoisted(() => vi.fn(async (_id: string) => summary));
 const listSummaries = vi.hoisted(() => vi.fn(async (_search: unknown) => ({ total: 1, summaries: [summary] })));
 // The dashboard's reads (AIV-P2-051) and the catalogue history's (AIV-P2-050).
 const saveDraftPack = vi.hoisted(() =>
@@ -367,7 +368,7 @@ const parked = vi.hoisted(() => ({
 vi.mock('@credalent/db/retention', () => parked);
 vi.mock('@credalent/workspaces/composition', () => ({
   createWorkspaceDirectory: () => ({
-    getSummary: async () => summary,
+    getSummary: (id: string) => getSummary(id),
     listSummaries: (search: unknown) => listSummaries(search),
     listStatuses: () => listStatuses(),
     listPending: () => listPending(),
@@ -493,6 +494,7 @@ const subscriptionContract = vi.hoisted(() => ({
   createWorkspaceSubscription: vi.fn(async (_input: unknown) => ({ id: 'sub-1' })),
   grantComplimentaryPlus: vi.fn(async (_input: unknown) => {}),
   workspacesPerFeature: vi.fn(async () => ({ 'packs.client': 2 })),
+  deletedSubscriptions: vi.fn(async (): Promise<object[]> => []),
   // AIV-P2-205: more places. As the module: what runs alongside runs in the change's transaction.
   subscriptionOf: vi.fn(async (_workspaceId: string): Promise<object | null> => ({ members: 10 })),
   previewPlaces: vi.fn(async (_workspaceId: string, members: number) => ({
@@ -836,6 +838,7 @@ describe('each operator role reaches only its own part of the console', () => {
     ['invoiceCustomers', 'subscription.change', () => m.invoiceCustomers()],
     ['invoiceEmailsOn', 'subscription.change', () => m.invoiceEmailsOn()],
     ['issueCreditNote', 'subscription.change', () => m.issueCreditNote(any)],
+    ['listCompanyInvoices', 'subscription.change', () => m.listCompanyInvoices({ id: DEMO, name: 'QA Blue Falcon' })],
     ['listInvoices', 'subscription.change', () => m.listInvoices()],
     ['markInvoicePaid', 'subscription.change', () => m.markInvoicePaid(any)],
     ['previewCreditNote', 'subscription.change', () => m.previewCreditNote(any)],
@@ -916,7 +919,7 @@ describe('each operator role reaches only its own part of the console', () => {
       ENTRIES.findIndex(([name]) => name === 'billingToday'),
       ENTRIES.findIndex(([name]) => name === 'workspaceSubscriptions') + 1,
     );
-    expect(all).toHaveLength(23);
+    expect(all).toHaveLength(24);
     pilot.on = true;
     try {
       for (const [name, , call] of all) await expect(call(), name).rejects.toThrow('404');
@@ -935,6 +938,27 @@ describe('each operator role reaches only its own part of the console', () => {
     invoiceCall.mockClear();
     await expect(m.saveBillingDetails({ workspaceId: 'none', details: any, reason: 'r' })).rejects.toThrow('not found');
     expect(invoiceCall).not.toHaveBeenCalled();
+  });
+
+  // AIV-P2-245. SAFETY: mutation check: listCompanyInvoices read `listInvoices` and kept every row -> this test failed
+  it('reads one company’s invoices alone, under the name its page read', async () => {
+    roles.set('rania.k@example.com', 'owner');
+    invoiceCall.mockClear();
+    // Two companies, so a read of every company's would show.
+    const both = { total: 2, summaries: [summary, { ...summary, id: 'w-2' }] };
+    try {
+      listSummaries.mockResolvedValue(both);
+      invoiceCall.mockImplementation(async (name, id) =>
+        name === 'listOf' ? [{ id: `invoice of ${String(id)}` }] : [],
+      );
+      expect(await m.listCompanyInvoices({ id: DEMO, name: 'QA Blue Falcon' })).toEqual([
+        { id: `invoice of ${DEMO}`, customer: 'QA Blue Falcon' },
+      ]);
+      expect(invoiceCall.mock.calls).toEqual([['listOf', DEMO]]);
+    } finally {
+      invoiceCall.mockImplementation(async () => []);
+      listSummaries.mockResolvedValue({ total: 1, summaries: [summary] });
+    }
   });
 
   it('a country is saved in AED under its own name, whatever the request says, by the signed-in operator', async () => {
@@ -2575,6 +2599,36 @@ describe('listPlatformAudit (AIV-P2-054)', () => {
     expect((await listPlatformAudit({})).rows[0]).toMatchObject({ note: priced.note, after: priced.after });
   });
 
+  // AIV-P2-245: a company's Activity tab also lists invoices and subscriptions, so their amounts must stay back.
+  // SAFETY: mutation check: took `invoice` out of BILLING_ENTRY -> this test failed (the total was sent)
+  it('gives a role without plans and prices no price in any billing entry, with the pilot off', async () => {
+    users[RANIA_ID] = { id: RANIA_ID, email: 'rania.k@example.com', displayName: 'Rania K', createdAt: new Date(0) };
+    roles.set('rania.k@example.com', 'admin');
+    session.mockResolvedValue(RANIA_ID);
+    const actions = [
+      'invoice.sent',
+      'invoice.credited',
+      'finance.settings_changed',
+      'billing_details.changed',
+      'subscription.created',
+      'workspace.plan_changed',
+      'workspace.trial_extended',
+    ];
+    listPlatformEntries.mockResolvedValue({
+      entries: actions.map((action) => ({
+        ...entry(action, PIA),
+        action,
+        note: 'AED 9,999 agreed',
+        after: { invoiceTotalMinor: 999_900 },
+      })),
+      nextCursor: null,
+    });
+    const { rows } = await listPlatformAudit({});
+    expect(rows).toHaveLength(actions.length);
+    for (const row of rows) expect(row).toMatchObject({ note: null, before: null, after: null, withheld: true });
+    expect(JSON.stringify(rows)).not.toMatch(/999/);
+  });
+
   // SAFETY: mutation check: removed `await platformOperator(…)` from listPlatformAudit -> this test failed (resolved)
   it('refuses a non-operator before reading anything', async () => {
     session.mockResolvedValue(ALEX);
@@ -2802,6 +2856,23 @@ describe('subscriptions (AIV-P5-028)', () => {
     expect(subscriptionContract.previewWorkspaceSubscription).not.toHaveBeenCalled();
     expect(subscriptionContract.createWorkspaceSubscription).not.toHaveBeenCalled();
     expect(subscriptionContract.grantComplimentaryPlus).not.toHaveBeenCalled();
+  });
+
+  // AIV-P2-245. SAFETY: mutation check: listDeletedSubscriptions kept every row -> this test failed
+  it('lists only that company’s deleted subscriptions on its tab', async () => {
+    session.mockResolvedValue(PIA);
+    const gone = (workspaceId: string) => ({
+      id: `sub of ${workspaceId}`,
+      workspaceId,
+      planName: 'Team',
+      deletedAt: '2026-12-20T08:00:00Z',
+      deletedBy: PIA,
+      reason: 'Made by mistake',
+    });
+    subscriptionContract.deletedSubscriptions.mockResolvedValue([gone(DEMO), gone('w-2')]);
+    expect((await listDeletedSubscriptions(DEMO)).map((row) => row.workspaceId)).toEqual([DEMO]);
+    expect(await listDeletedSubscriptions()).toHaveLength(2);
+    subscriptionContract.deletedSubscriptions.mockResolvedValue([]);
   });
 
   it('Scenario: The pilot shows no subscriptions: not found, and nothing is computed or written', async () => {
@@ -4151,6 +4222,33 @@ describe('Feature: Search from the console top bar (AIV-P5-063)', () => {
     expect(rows[0]?.companies).toEqual({ names: Array(3).fill(summary.name), more: 2 });
     asRole('marketing');
     expect((await operatorModule.listMessages({ filter: 'all', page: 1 })).rows[0]).not.toHaveProperty('companies');
+  });
+
+  // AIV-P2-245. SAFETY: mutation check: read the week's figures, and left the ids in their stored order, for a company
+  // -> this test failed
+  it('gives a company’s tab no week figures, and names that company first', async () => {
+    const list = vi.fn(async () => ({
+      rows: [{ id: 'b1', scope: 'chosen', workspaceIds: ['a', 'b', 'c', 'd', 'e'] }],
+      total: 1,
+      held: false,
+      stopped: false,
+    }));
+    const week = vi.fn(async () => ({}));
+    const before = { ...news };
+    try {
+      Object.assign(news, { list, week });
+      listSummaries.mockClear();
+      asRole('admin');
+      getSummary.mockImplementation(async (id: string) => ({ ...summary, id, name: `Company ${id}` }));
+      const found = await operatorModule.listMessages({ filter: 'all', page: 1, workspaceId: 'e' });
+      expect(list).toHaveBeenCalledWith({ filter: 'all', page: 1, workspaceId: 'e' });
+      expect(week).not.toHaveBeenCalled();
+      expect(found.week).toBeNull();
+      expect(found.rows[0]?.companies).toEqual({ names: ['Company e', 'Company a', 'Company b'], more: 2 });
+    } finally {
+      getSummary.mockImplementation(async () => summary);
+      Object.assign(news, before);
+    }
   });
 
   it('looks an email address or a phone number up nowhere', async () => {

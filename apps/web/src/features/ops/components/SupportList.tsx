@@ -11,6 +11,8 @@
 // - The frame is the console's own (AIV-P1-335): no top-bar search, bell or breadcrumb.
 // - A fifth tab, "Solved" (fixed and closed, latest first), so a solved request stays reachable (AIV-P2-239).
 // - Under it the "Answer in" column is "Status" (Fixed or Closed), and there is no "Take it" or "Assign".
+// - On a company's Support tab (AIV-P2-245, on no artboard) the list is that company's alone, without "Today" and the
+//   team, which are about everyone's requests.
 import { useTranslations } from '@credalent/i18n/react';
 import {
   Avatar,
@@ -58,6 +60,8 @@ type Props = {
   onTake: (requestId: string) => void;
   onAssign: (target: AssignTarget) => void;
   onFilterChange: (filter: string) => void;
+  /** The company whose tab this is (AIV-P2-245): its address. */
+  company?: string;
 };
 
 type HolderProps = Pick<Props, 'taking' | 'onTake' | 'onAssign'> & { row: SupportRow; me: string };
@@ -146,7 +150,7 @@ const cells: (Omit<DataTableColumn<Row>, 'header'> & { id: 'request' | 'stuck' |
   { id: 'holder', nowrap: true, cell: (row) => row.holder },
 ];
 
-export function SupportList({ queue, taking, notice, onTake, onAssign, onFilterChange }: Props) {
+export function SupportList({ queue, taking, notice, onTake, onAssign, onFilterChange, company }: Props) {
   const t = useTranslations('ops.support');
   const tc = useTranslations('tableCards');
   const tp = useTranslations('pager');
@@ -163,7 +167,7 @@ export function SupportList({ queue, taking, notice, onTake, onAssign, onFilterC
 
   const pages = Math.ceil(total / pageSize);
   return (
-    <div className="grid items-start gap-5 xl:grid-cols-[minmax(0,1fr)_18rem]">
+    <div className={company ? 'flex flex-col' : 'grid items-start gap-5 xl:grid-cols-[minmax(0,1fr)_18rem]'}>
       <div className="flex min-w-0 flex-col gap-3">
         <Notice notice={notice} />
         <FilterTabs
@@ -177,7 +181,16 @@ export function SupportList({ queue, taking, notice, onTake, onAssign, onFilterC
           columns={columns}
           rows={shown}
           getRowId={(row) => row.id}
-          emptyMessage={t(filter !== 'solved' && counts.all === 0 ? 'empty' : 'noMatch')}
+          // `counts.all` is the open ones only, so a company with solved requests has had some.
+          emptyMessage={t(
+            filter === 'solved' || counts.all > 0
+              ? 'noMatch'
+              : !company
+                ? 'empty'
+                : counts.solved > 0
+                  ? 'emptyCompanyOpen'
+                  : 'emptyCompany',
+          )}
           stackBelow={{
             title: 'request',
             action: 'holder',
@@ -190,8 +203,8 @@ export function SupportList({ queue, taking, notice, onTake, onAssign, onFilterC
               <Pager
                 page={page - 1}
                 pages={pages}
-                hrefFor={(to) => supportHref(filter, to + 1)}
-                renderLink={(href, props) => <Link href={href as Route} {...props} />}
+                hrefFor={(to) => supportHref(filter, to + 1, company)}
+                renderLink={(href, props) => <Link href={href as Route} prefetch={false} {...props} />}
                 summary={tp('summary', {
                   from: (page - 1) * pageSize + 1,
                   to: (page - 1) * pageSize + rows.length,
@@ -206,10 +219,12 @@ export function SupportList({ queue, taking, notice, onTake, onAssign, onFilterC
           }
         />
       </div>
-      <div className="flex flex-col gap-5">
-        <Today figures={queue.figures} />
-        <Team queue={queue} />
-      </div>
+      {!company && (
+        <div className="flex flex-col gap-5">
+          <Today figures={queue.figures} />
+          <Team queue={queue} />
+        </div>
+      )}
     </div>
   );
 }

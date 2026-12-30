@@ -8,6 +8,7 @@ import {
   FilterTabs,
   PageHeader,
   Pager,
+  PageTabs,
   Toolbar,
   ToolbarSearch,
   ToolbarSelect,
@@ -36,6 +37,13 @@ export function PageHeaderSection() {
       </State>
       <State title={h.pager.title}>
         <PagerState />
+      </State>
+      <State title={h.tabsTitle}>
+        <PageHeader
+          as="h2"
+          title={h.title}
+          tabs={<PageTabs label={h.pageTabsLabel} tabs={[...h.pageTabs]} current="#pageheader" />}
+        />
       </State>
       <State title={h.breadcrumb.title}>
         <div className="flex flex-col gap-6">

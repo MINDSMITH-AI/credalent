@@ -11,7 +11,7 @@ import {
 } from '../domain/messages.ts';
 import { endSentMessage } from '../services/messages.ts';
 
-export function useMessagesController(): MessagesActions {
+export function useMessagesController(base?: string): MessagesActions {
   const router = useRouter();
   const [ending, setEnding] = useState<MessageRowView | null>(null);
   const [error, setError] = useState<MessageError | null>(null);
@@ -20,7 +20,7 @@ export function useMessagesController(): MessagesActions {
     ending,
     error,
     busy,
-    onFilterChange: (filter: string) => router.replace(messagesHref(filter as MessageFilter) as Route),
+    onFilterChange: (filter: string) => router.replace(messagesHref(filter as MessageFilter, 1, base) as Route),
     onEnd(row: MessageRowView) {
       setError(null);
       setEnding(row);

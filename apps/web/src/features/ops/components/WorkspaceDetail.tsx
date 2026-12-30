@@ -11,20 +11,17 @@ import { WorkspaceStatus } from './WorkspaceBadges.tsx';
 /**
  * One workspace's page body (AIV-P2-036, laid out in the console design pass): the AI token use card (`children`,
  * AIV-P2-038) as the main column, and beside it the platform facts and the operator actions taken on it with their
- * reasons, newest first, as a timeline. The status change (`statusChange`, AIV-P2-037) sits in the page header. Never a
- * member or candidate.
+ * reasons, newest first, as a timeline. The status change (AIV-P2-037) sits in the company's header, and the account
+ * actions (AIV-P5-057) on its Subscription tab (AIV-P2-245). Never a member or candidate.
  */
 export function WorkspaceDetail({
   workspace,
   history,
-  accountActions,
   peopleHref,
   children,
 }: {
   workspace: WorkspaceRow;
   history: OperatorActionRow[];
-  /** The "Account actions" card (AIV-P5-057); absent while the pilot runs. */
-  accountActions?: ReactNode;
   /** "See everyone" (AIV-P2-204): the people page, for a role that may open it. */
   peopleHref?: Route;
   children?: ReactNode;
@@ -60,7 +57,6 @@ export function WorkspaceDetail({
     <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_22rem]">
       <div className="flex min-w-0 flex-col gap-4">{children}</div>
       <aside className="flex flex-col gap-4">
-        {accountActions}
         <Card title={t('detail.facts')} level={2}>
           <dl className="flex flex-col divide-y divide-border">
             {facts.map(([term, value]) => (

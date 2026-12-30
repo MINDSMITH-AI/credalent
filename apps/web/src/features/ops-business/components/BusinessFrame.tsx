@@ -4,7 +4,8 @@
 // from page to page and while one loads (owner, 29 Dec 2026, AIV-P1-770). Deviations: no "Example numbers" note, as the
 // pages show real rows only; the page's own actions sit in the page, not the heading.
 import { useTranslations } from '@credalent/i18n/react';
-import { PageHeader } from '@credalent/ui';
+import { PageHeader, PageTabs } from '@credalent/ui';
+import type { Route } from 'next';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import type { ReactNode } from 'react';
@@ -19,23 +20,12 @@ export function BusinessFrame({ tabs, children }: { tabs: BusinessPage[]; childr
       <PageHeader
         title={t(`tabs.${page}`)}
         tabs={
-          <nav
-            aria-label={t('title')}
-            className="flex gap-1 border-b border-border max-md:overflow-x-auto max-md:scroll-fade-end md:flex-wrap print:hidden"
-          >
-            {tabs.map((id) => (
-              <Link
-                key={id}
-                href={BUSINESS_PAGES[id]}
-                aria-current={id === page ? 'page' : undefined}
-                className={`-mb-px inline-flex min-h-11 flex-none items-center border-b-2 px-3 text-label font-bold ${
-                  id === page ? 'border-action text-text' : 'border-transparent text-text-2'
-                }`}
-              >
-                {t(`tabs.${id}`)}
-              </Link>
-            ))}
-          </nav>
+          <PageTabs
+            label={t('title')}
+            current={BUSINESS_PAGES[page]}
+            tabs={tabs.map((id) => ({ href: BUSINESS_PAGES[id], label: t(`tabs.${id}`) }))}
+            renderLink={(href, props) => <Link href={href as Route} {...props} />}
+          />
         }
       />
       {/* Only what a figure rests on or what the page changes (AIV-P1-764), under the tabs so it never moves them. */}

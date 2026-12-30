@@ -121,11 +121,12 @@ export const queueParamsSchema = z.object({
   page: z.coerce.number().int().min(1).catch(1),
 });
 
-export const supportHref = (filter: QueueFilter, page = 1) => {
+/** `base`: the console's list, or one company's Support tab. */
+export const supportHref = (filter: QueueFilter, page = 1, base = '/ops/support') => {
   const query = new URLSearchParams();
   if (filter !== 'all') query.set('filter', filter);
   if (page > 1) query.set('page', String(page));
-  return `/ops/support${query.size ? `?${query}` : ''}` as const;
+  return `${base}${query.size ? `?${query}` : ''}`;
 };
 export const requestHref = (id: string) => `/ops/support/${id}` as const;
 
@@ -228,6 +229,8 @@ export type NewRequestView = {
   workspaces: { id: string; name: string }[] | null;
   error: SupportFailure | null;
   pending: boolean;
+  /** The company is chosen already and cannot be changed (a company's Support tab). */
+  fixed: boolean;
   onOpenChange(open: boolean): void;
   onChange(patch: Partial<CustomerRequest>): void;
   onSubmit(): void;

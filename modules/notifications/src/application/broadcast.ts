@@ -4,7 +4,23 @@ import type { AuditContract } from '@credalent/audit';
 import type { Tx } from '@credalent/db';
 import { uuidv7 } from '@credalent/db/uuidv7';
 import { log } from '@credalent/observability';
-import { and, count, desc, eq, gt, gte, inArray, isNotNull, isNull, lte, or, sql, sum } from 'drizzle-orm';
+import {
+  and,
+  arrayContains,
+  count,
+  desc,
+  eq,
+  gt,
+  gte,
+  inArray,
+  isNotNull,
+  isNull,
+  lte,
+  or,
+  sql,
+  sum,
+} from 'drizzle-orm';
+import { z } from 'zod';
 import {
   assertAudience,
   assertSendable,
@@ -230,7 +246,22 @@ export function broadcastConsole(ports: {
       return found ?? null;
     },
 
-    async list({ filter = 'all', page = 1 }: { filter?: ListFilter; page?: number } = {}) {
+    async list({
+      filter = 'all',
+      page = 1,
+      workspaceId,
+    }: { filter?: ListFilter; page?: number; workspaceId?: string } = {}) {
+      // One company's (AIV-P2-245): to everyone, to it by name, or already told (a known problem's). Another
+      // company's by name is never among them.
+      // SAFETY: mutation check: made this `undefined` -> "a company’s messages: to everyone, to it by name, and a known problem’s once it was told" failed
+      const company =
+        workspaceId === undefined
+          ? undefined
+          : or(
+              eq(broadcast.scope, 'all'),
+              and(eq(broadcast.scope, 'chosen'), arrayContains(broadcast.workspaceIds, [z.uuid().parse(workspaceId)])),
+              arrayContains(broadcast.deliveredWorkspaceIds, [z.uuid().parse(workspaceId)]),
+            );
       const at = now();
       const due = lte(broadcast.sendAt, at);
       const open = isNull(broadcast.endedAt);
@@ -255,13 +286,13 @@ export function broadcastConsole(ports: {
         sent: or(isNotNull(broadcast.finishedAt), stoppedPartWay),
       }[filter];
       return inTx(async (tx) => {
-        const [total] = await tx.select({ n: count() }).from(broadcast).where(where);
+        const [total] = await tx.select({ n: count() }).from(broadcast).where(and(company, where));
         // Counts only, never who (ADR-028).
         // SAFETY: mutation check: added the recipients' ids to each row -> "counts who saw and pressed it once each ..." failed
         const rows = await tx
           .select()
           .from(broadcast)
-          .where(where)
+          .where(and(company, where))
           .orderBy(desc(broadcast.sendAt), desc(broadcast.id))
           .offset((page - 1) * LIST_PAGE_SIZE)
           .limit(LIST_PAGE_SIZE);
@@ -272,7 +303,7 @@ export function broadcastConsole(ports: {
             partly: sql<number>`count(*) filter (where ${gt(broadcast.sentCount, 0)})`.mapWith(Number),
           })
           .from(broadcast)
-          .where(and(isNotNull(broadcast.heldAt), isNull(broadcast.endedAt)));
+          .where(and(company, isNotNull(broadcast.heldAt), isNull(broadcast.endedAt)));
         return {
           rows,
           total: total?.n ?? 0,
