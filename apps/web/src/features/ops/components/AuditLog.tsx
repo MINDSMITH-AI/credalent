@@ -35,12 +35,20 @@ import {
 import Form from 'next/form';
 import type { Route } from 'next';
 import Link from 'next/link';
-import { useState } from 'react';
-import { auditHref, auditQuery, BAD_DAY, type AuditLogView, type AuditRow } from '../domain/audit.ts';
+import { useState, type FormEvent, type MouseEvent, type Ref } from 'react';
+import { auditHref, auditQuery, type AuditLogView, type AuditRow, type BadDays } from '../domain/audit.ts';
 import { idEnding } from '../domain/subscriptions.ts';
 import { workspaceHref } from '../domain/workspaces.ts';
 
 const EXAMPLE_DAY = new Date('2026-12-08T00:00:00Z');
+
+/** From and To, checked at submit by the page's controller; absent while loading or after an error. */
+type DateCheck = {
+  invalid: BadDays;
+  formRef: Ref<HTMLFormElement>;
+  onSubmit: (event: FormEvent<HTMLFormElement>) => void;
+  onClear: (event: MouseEvent<HTMLElement>) => void;
+};
 
 type ColumnId = keyof Messages['ops']['audit']['columns'];
 type ValueKey = keyof Messages['ops']['audit']['values'];
@@ -132,7 +140,9 @@ const ACTION_LOOKS: [RegExp, ChipTone, LucideIcon][] = [
  *   so From and To stay two typed days in UTC (AIV-P1-353).
  * - Seconds in the time and the sort arrow: the time token has no seconds, and the log is newest first only.
  */
-export function AuditLog({ filters, table }: AuditLogView) {
+export function AuditLog({ filters, table, dates }: AuditLogView & { dates?: DateCheck }) {
+  const invalid = dates?.invalid ?? filters?.invalid ?? {};
+  const bad = Boolean(invalid.from || invalid.to);
   const t = useTranslations('ops.audit');
   const tc = useTranslations('tableCards');
   const tp = useTranslations('pager');
@@ -158,8 +168,6 @@ export function AuditLog({ filters, table }: AuditLogView) {
   // A day field shows and reads the full-date token's format ("8 December 2026"); the URL keeps the ISO day.
   const dayField = (name: 'from' | 'to') => {
     const iso = filters?.params[name];
-    const bad = filters?.invalid?.[name];
-    const typed = bad === BAD_DAY ? '' : bad;
     return {
       name,
       type: 'text',
@@ -167,14 +175,8 @@ export function AuditLog({ filters, table }: AuditLogView) {
       id: `ops-audit-${name}`,
       className: 'w-44 max-md:w-full',
       placeholder: format.dateTime(EXAMPLE_DAY, 'fullDate'),
-      // The browser sends nothing that is not written like a day, so other text never reaches the address.
-      pattern: '[0-9A-Za-z ,.\\/\\-]{0,20}',
-      title: t('dayFormat', { example: format.dateTime(EXAMPLE_DAY, 'fullDate') }),
-      defaultValue: typed ?? (iso ? format.dateTime(new Date(`${iso}T00:00:00Z`), 'fullDate') : ''),
-      ...(bad !== undefined && {
-        'aria-invalid': true,
-        'aria-describedby': `ops-audit-${name}-error`,
-      }),
+      defaultValue: iso ? format.dateTime(new Date(`${iso}T00:00:00Z`), 'fullDate') : '',
+      ...(invalid[name] && { 'aria-invalid': true, 'aria-describedby': `ops-audit-${name}-error` }),
     } as const;
   };
   const ready = table.status === 'ready' ? table : null;
@@ -185,6 +187,7 @@ export function AuditLog({ filters, table }: AuditLogView) {
       {filters && (
         <search>
           <Form
+            {...(dates && { ref: dates.formRef, onSubmit: dates.onSubmit })}
             action="/ops/audit"
             aria-label={t('filters')}
             // Uncontrolled fields: a new URL starts a new form with its values.
@@ -231,7 +234,7 @@ export function AuditLog({ filters, table }: AuditLogView) {
                         {t(name, { zone })}
                       </Label>
                       <Input {...dayField(name)} />
-                      {filters.invalid?.[name] !== undefined && (
+                      {invalid[name] && (
                         <FieldError id={`ops-audit-${name}-error`}>
                           {t('dayFormat', { example: format.dateTime(EXAMPLE_DAY, 'fullDate') })}
                         </FieldError>
@@ -241,7 +244,11 @@ export function AuditLog({ filters, table }: AuditLogView) {
                   <Button type="submit" variant="secondary">
                     {t('apply')}
                   </Button>
-                  <Link href="/ops/audit" className={buttonClassName('ghost')}>
+                  <Link
+                    href="/ops/audit"
+                    className={buttonClassName('ghost')}
+                    {...(dates && { onClick: dates.onClear })}
+                  >
                     {t('clear')}
                   </Link>
                 </>
@@ -265,17 +272,16 @@ export function AuditLog({ filters, table }: AuditLogView) {
           ascendingLabel: tc('ascending'),
           descendingLabel: tc('descending'),
         }}
-        rows={ready?.rows ?? []}
+        rows={bad ? [] : (ready?.rows ?? [])}
         getRowId={(row) => row.id}
-        emptyMessage={
-          Object.keys(filters?.invalid ?? {}).length > 0 ? t('badDays') : ready?.filtered ? t('noMatch') : t('empty')
-        }
+        emptyMessage={bad ? t('badDays') : ready?.filtered ? t('noMatch') : t('empty')}
         loading={table.status === 'loading'}
         loadingLabel={t('loading')}
         {...(table.status === 'error' && {
           error: { message: t('error'), retryLabel: t('retry'), onRetry: table.onRetry },
         })}
         footer={
+          !bad &&
           ready &&
           (ready.nextHref || filters?.params.cursor) && (
             <Pager

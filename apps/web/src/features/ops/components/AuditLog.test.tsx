@@ -1,11 +1,12 @@
 // @vitest-environment jsdom
 import { intlConfig } from '@credalent/i18n';
 import { IntlProvider } from '@credalent/i18n/react';
-import { cleanup, render, screen, within } from '@testing-library/react';
+import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import axe from 'axe-core';
-import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { AuditLogView, AuditRow } from '../domain/audit.ts';
+import { AuditClient } from '@/app/(ops)/ops/audit/AuditClient.tsx';
 import { AuditLog } from './AuditLog.tsx';
 
 // AIV-P2-054: the platform audit log, rendered with the console's translations. Synthetic people (personas.md).
@@ -378,24 +379,49 @@ describe('Scenario: A model change entry (AIV-P5-073)', () => {
 });
 
 describe('a From or To that is not a day', () => {
-  it('keeps what was typed, says the format on the field and lists nothing', () => {
-    show({ filters: { params: {}, operators: [], invalid: { from: 'rubbish' } }, table: ready([]) });
+  const submits: boolean[] = [];
+  const seen = (event: Event) => {
+    // false: the browser would navigate. next/form skips its navigation once a submit is prevented.
+    submits.push(!event.defaultPrevented);
+    event.preventDefault();
+  };
+  beforeEach(() => {
+    submits.length = 0;
+    window.addEventListener('submit', seen);
+  });
+  afterEach(() => window.removeEventListener('submit', seen));
+
+  it('stops the submit, keeps the text, says the format on the field and lists nothing', async () => {
+    render(
+      <IntlProvider {...intl}>
+        <AuditClient filters={{ params: {}, operators: [] }} table={ready([suspended])} />
+      </IntlProvider>,
+    );
     const from = screen.getByRole('textbox', { name: 'From (UTC)' });
+    await userEvent.type(from, 'rubbish');
+    await userEvent.click(screen.getByRole('button', { name: 'Apply filters' }));
+    expect(submits).toEqual([false]);
     expect(from).toHaveProperty('value', 'rubbish');
     expect(from.getAttribute('aria-invalid')).toBe('true');
-    expect(screen.getByText('Type a day like 8 December 2026.')).toBeTruthy();
+    const line = screen.getByText('Type a day like 8 December 2026.');
+    expect(line.closest('[id]')?.id).toBe(from.getAttribute('aria-describedby'));
+    await waitFor(() => expect(document.activeElement).toBe(from));
     expect(screen.getByText('Nothing is shown: fix the date and apply the filters again.')).toBeTruthy();
-  });
-});
+    expect(screen.queryByText('Pia Platform')).toBeNull();
 
-describe('a refused day whose text is not repeated', () => {
-  it('leaves the field empty and marked, and the browser sends only what is written like a day', () => {
-    show({ filters: { params: {}, operators: [], invalid: { from: 'invalid' } }, table: ready([]) });
-    const from = screen.getByRole('textbox', { name: 'From (UTC)' }) as HTMLInputElement;
-    expect([from.value, from.getAttribute('aria-invalid')]).toEqual(['', 'true']);
-    const allowed = new RegExp(`^(?:${from.pattern})$`, 'v');
-    expect(['8 December 2026', '2026-12-08', 'rubbish'].map((v) => allowed.test(v))).toEqual([true, true, true]);
-    expect(allowed.test('pia.platform@example.com')).toBe(false);
+    await userEvent.clear(from);
+    await userEvent.type(from, '8 December 2026');
+    await userEvent.click(screen.getByRole('button', { name: 'Apply filters' }));
+    expect(submits).toEqual([false, true]);
+    expect(from.getAttribute('aria-invalid')).toBeNull();
+  });
+
+  it('marks the field of a hand-typed address, repeats no text and lists nothing', () => {
+    show({ filters: { params: {}, operators: [], invalid: { from: true } }, table: ready([suspended]) });
+    const from = screen.getByRole('textbox', { name: 'From (UTC)' });
+    expect(from).toHaveProperty('value', '');
+    expect(from.getAttribute('aria-invalid')).toBe('true');
+    expect(screen.queryByText('Pia Platform')).toBeNull();
   });
 });
 

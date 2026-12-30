@@ -15,21 +15,13 @@ const day = param(
     .pipe(z.iso.date()),
 );
 
-/** What stands in the address for a refused day whose text is not repeated. */
-export const BAD_DAY = 'invalid';
-// Short, only characters a day is written with, and a digit: never an email, a name or other free text (AGENTS.md 1.2).
-const DAY_LIKE = /^(?=.*\d)[0-9A-Za-z ,./-]{1,20}$/;
-
-/**
- * From and To that are not a day: kept on their fields when they look like a mistyped one, else BAD_DAY. Nothing is
- * filtered or listed while either is set.
- */
+/** From and To that are not a day. Nothing is filtered or listed while either is set. */
+export type BadDays = { from?: true; to?: true };
 export const badDays = (raw: Record<string, unknown>) => {
-  const bad: { from?: string; to?: string } = {};
+  const bad: BadDays = {};
   for (const key of ['from', 'to'] as const) {
     const typed = raw[key];
-    if (typeof typed === 'string' && typed !== '' && day.parse(typed) === undefined)
-      bad[key] = DAY_LIKE.test(typed) ? typed : BAD_DAY;
+    if (typeof typed === 'string' && typed !== '' && day.parse(typed) === undefined) bad[key] = true;
   }
   return bad;
 };
@@ -84,7 +76,7 @@ export type AuditOperator = { id: string; name: string };
 
 export type AuditLogView = {
   /** The filter form (absent while loading or after an error), with the values the page was opened with. */
-  filters?: { params: AuditParams; operators: AuditOperator[]; invalid?: ReturnType<typeof badDays> };
+  filters?: { params: AuditParams; operators: AuditOperator[]; invalid?: BadDays };
   table:
     | { status: 'loading' }
     | { status: 'error'; onRetry: () => void }
