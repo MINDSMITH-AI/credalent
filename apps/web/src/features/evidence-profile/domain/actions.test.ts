@@ -78,3 +78,11 @@ describe('nextStepState', () => {
     expect(nextStepState({ state: null, readOnly: false })).toBeNull();
   });
 });
+
+// AIV-P1-774: scored before its time still reads scheduled (AIV-P1-487), but there is nothing to start.
+it('offers the submitted scorecard, not "Start interview", for one scored early', () => {
+  expect(interviewAction({ interview: { id: 'i1', status: 'scheduled', scored: true } })).toEqual({
+    kind: 'open',
+    interviewId: 'i1',
+  });
+});

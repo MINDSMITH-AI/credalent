@@ -13,7 +13,7 @@ export type RankedRow = {
   /** Null until the candidate is assessed. */
   score: object | null;
   inPack?: true;
-  interview?: { id: string; status: InterviewStatus };
+  interview?: { id: string; status: InterviewStatus; scored?: true };
 };
 
 /**
@@ -50,6 +50,8 @@ export function neighbours(rows: readonly Pick<RankedRow, 'personId'>[], candida
 export function interviewAction(row: Pick<RankedRow, 'interview'> | undefined) {
   const interview = row?.interview;
   if (!interview) return null;
+  // Scored before its time (AIV-P1-487): it has not been held, but its scorecard is what there is to open.
+  if (interview.scored) return { kind: 'open' as const, interviewId: interview.id };
   if (interview.status === 'to_schedule' || interview.status === 'scheduled')
     return { kind: 'start' as const, interviewId: interview.id };
   if (interview.status === 'in_progress' || interview.status === 'scorecard_due')

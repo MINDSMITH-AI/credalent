@@ -84,7 +84,7 @@ export function PackMember({
                 )}
               </div>
             )}
-            <Interviews scorecards={m.scorecards} />
+            <Interviews scorecards={m.scorecards} early={m.early} />
           </div>
           <SnapshotScore member={m} />
           <div className="min-w-0">{decision}</div>
@@ -194,12 +194,12 @@ function CurrentScore({ now, joined }: { now: ScoreNow; joined: number }) {
  * scorecard, with the interviewer's own recommendation when the reader may see it. Deviation: no overall rating, which
  * a scorecard does not have (it rates each competency).
  */
-function Interviews({ scorecards }: { scorecards: Member['scorecards'] }) {
+function Interviews({ scorecards, early }: { scorecards: Member['scorecards']; early: Member['early'] }) {
   const t = useTranslations('decisionPack.interviews');
   const tRound = useTranslations('interviews');
   const tRecommend = useTranslations('scorecard.recommendations');
   const rounds = [...new Set(scorecards.map((s) => s.round))];
-  if (!rounds.length) return <p className="text-meta text-text-2">{t('none')}</p>;
+  if (!rounds.length && !early.length) return <p className="text-meta text-text-2">{t('none')}</p>;
   return (
     <ul aria-label={t('label')} className="flex flex-col gap-1 text-meta text-text">
       {rounds.map((round) => {
@@ -225,6 +225,9 @@ function Interviews({ scorecards }: { scorecards: Member['scorecards'] }) {
           </li>
         );
       })}
+      {early.map((e) => (
+        <li key={`early-${e.round}`}>{t('early', { round: e.roundName ?? tRound('roundNumber', { n: e.round }) })}</li>
+      ))}
     </ul>
   );
 }

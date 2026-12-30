@@ -312,6 +312,18 @@ describe('current interviews and their round line (AIV-P2-007)', () => {
     expect(current.get('a-arjun')?.id).toBe('i5');
   });
 
+  // AIV-P1-774: scored before its time (AIV-P1-487) stands as held, so it never hides a round still to be held.
+  it('marks an early scorecard, and prefers a panel interview still to be held over it, in either order', () => {
+    const early = { ...held({ id: 'early', status: 'scheduled' }), scorecardEarly: true };
+    const open = held({ id: 'open', status: 'scheduled', createdAt: new Date('2026-11-09T08:00:00.000Z') });
+    expect(currentInterviews([early], () => false).get('a-sara')).toMatchObject({ id: 'early', scored: true });
+    for (const order of [
+      [early, open],
+      [open, early],
+    ])
+      expect(currentInterviews(order, () => false).get('a-sara')?.id).toBe('open');
+  });
+
   it('reads "today" only for a scheduled round on the viewer\'s day', () => {
     const when = { scheduledAt: '2026-11-20T10:00:00.000Z' };
     expect(roundLabelKey({ ...when, status: 'scheduled', today: true })).toBe('today');
@@ -466,6 +478,9 @@ describe('stageLineIsStage (AIV-P1-689)', () => {
     ['interview', afterRound1, false],
     ['round2_shortlist', afterRound1, true],
     ['round2_shortlist', { ...afterRound1, round: 2 }, false],
+    // AIV-P1-774: a Round 1 scorecard in before its time still reads scheduled, and the person has moved on.
+    ['round2_shortlist', { ...afterRound1, status: 'scheduled', scored: true }, true],
+    ['interview', { ...afterRound1, status: 'scheduled', scored: true }, false],
     ['round2_shortlist', { ...afterRound1, round: 2, status: 'scheduled' }, false],
     ['not_advanced', afterRound1, true],
     ['withdrawn', afterRound1, true],

@@ -82,7 +82,8 @@ import { ClientSaid, LinkedOnce, LinksAndAccess, ShareWithClient } from './Share
 // AIV-P1-287 adds, beyond the artboard: under the score, the current backed score when it differs from the snapshot
 // ("31 now · 0 when added on 6 Dec"), its cause and the Observed marker; under each name, the submitted scorecards by
 // round, each linked to its scorecard by its interviewer's name, with their recommendation for a reader who may see
-// that scorecard (no overall rating: a scorecard has none), or "No scorecard submitted yet"; and under
+// that scorecard (no overall rating: a scorecard has none), or "No scorecard submitted yet" (a round scored before its
+// time says so instead, AIV-P1-774); and under
 // "What the job needs", the must-haves with the level each needs, or "This job has no must-haves".
 // Deviations:
 // - the name is an h2 under the shared job header, whose h1 is the job and whose breadcrumb is Jobs / job (AIV-P1-011),

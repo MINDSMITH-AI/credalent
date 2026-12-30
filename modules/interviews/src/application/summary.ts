@@ -208,6 +208,9 @@ export function summaryUseCases(ports: SummaryPorts & DecisionPorts) {
     ): Promise<ScorePreview> {
       const changes = scorecardRatingsSchema.parse(raw);
       const interview = await scorecardHolder(ports, ctx, interviewId);
+      // Said as what it is (AIV-P1-774): the assessment refuses it too, but only as a refused preview. A scorecard
+      // already in before its time is `completed`, so it is not caught here.
+      if (interview.status === 'scheduled' && !held(interview, now())) throw new InterviewError('interview_not_held');
       const latest = await ports.latestAssessment(ctx, interview.candidateId, interview.jobId);
       if (!latest) throw new InterviewError('not_assessed');
       try {

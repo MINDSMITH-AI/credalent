@@ -34,6 +34,8 @@ export function nextAction(
     return { kind: 'openScorecard', interviewId: interview.id };
   if (interview?.status === 'to_schedule')
     return { kind: 'schedule', round: interview.round, roundName: interview.roundName };
+  // A Round 1 scored before its time still reads "Open Round 1" on a Round 2 shortlist: Round 2 cannot be planned until
+  // that time passes (`planNextRound` refuses it, AIV-P1-487), so "Schedule Round 2" would be a step that fails.
   if (interview?.status === 'scheduled')
     return { kind: 'openRound', interviewId: interview.id, round: interview.round, roundName: interview.roundName };
   // A Round 2 shortlist is a recorded decision: the next round is scheduled next.

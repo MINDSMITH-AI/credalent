@@ -109,23 +109,29 @@ export function resultsReport(
         ];
   };
 
-  const interviews = (scorecards: Member['scorecards']): Section => {
+  const interviews = ({ scorecards, early }: Member): Section => {
     const rounds = [...new Set(scorecards.map((s) => s.round))];
     return section(
       t('decisionPack.interviews.label'),
-      rounds.map((round) => {
-        const inRound = scorecards.filter((s) => s.round === round);
-        return {
-          text: [
-            t('decisionPack.interviews.round', {
-              round: roundName(round, inRound[0]?.roundName ?? null),
-              count: inRound.length,
-            }),
-            ...inRound.flatMap((s) => named(s.by) ?? []),
-          ].join(t('decisionPack.interviews.separator')),
+      [
+        ...rounds.map((round) => {
+          const inRound = scorecards.filter((s) => s.round === round);
+          return {
+            text: [
+              t('decisionPack.interviews.round', {
+                round: roundName(round, inRound[0]?.roundName ?? null),
+                count: inRound.length,
+              }),
+              ...inRound.flatMap((s) => named(s.by) ?? []),
+            ].join(t('decisionPack.interviews.separator')),
+            source: null,
+          };
+        }),
+        ...early.map((e) => ({
+          text: t('decisionPack.interviews.early', { round: roundName(e.round, e.roundName) }),
           source: null,
-        };
-      }),
+        })),
+      ],
       t('decisionPack.interviews.none'),
     );
   };
@@ -149,7 +155,7 @@ export function resultsReport(
             ]
           : []),
       ],
-      sections: [interviews(m.scorecards), ...evidence(m)],
+      sections: [interviews(m), ...evidence(m)],
     })),
     closing: [t('emails.packResults.basis'), t('emails.packResults.closing')],
   });
