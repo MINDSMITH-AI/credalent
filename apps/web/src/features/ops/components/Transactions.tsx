@@ -99,7 +99,10 @@ export function Transactions({
   companies,
   view: { totals, rows, page, pages, total },
   pageSize,
+  formKey,
 }: {
+  /** New on every server render, see the form's key. */
+  formKey: string;
   filters: TransactionFilters;
   companies: { id: string; name: string }[];
   view: ReturnType<typeof transactionsView>;
@@ -119,8 +122,9 @@ export function Transactions({
           <Form
             action={TRANSACTIONS_PAGE}
             aria-label={t('filters')}
-            // Uncontrolled fields: a new URL starts a new form with its values.
-            key={transactionsHref(filters, 1)}
+            // Uncontrolled fields: every navigation starts a new form, so they show the dates used. Keyed on the filters or
+            // the address, a corrected or repeated one would keep what was typed.
+            key={formKey}
           >
             <Toolbar
               label={t('filters')}
@@ -192,7 +196,7 @@ export function Transactions({
             descendingLabel: tc('descending'),
           }}
           // Totals mean the period has events, so no row is the type filter's doing.
-          emptyMessage={t(totals ? 'emptyType' : 'empty')}
+          emptyMessage={t(totals ? 'emptyType' : filters.company ? 'emptyCompany' : 'empty')}
           footer={
             pages > 1 && (
               <Pager

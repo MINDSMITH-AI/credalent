@@ -2463,6 +2463,7 @@
       "issued": "Issued",
       "empty": "There is nothing in this period.",
       "emptyType": "Nothing of this type in this period.",
+      "emptyCompany": "Nothing for this company in this period.",
       "paidDetail": "Worked out, see the note below",
       "paymentNote": "A payment is the invoice total minus the credit notes issued on or before the paid date.",
       "plusNote": "Candidate Plus payments are not listed here because they are not stored.",

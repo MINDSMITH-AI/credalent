@@ -23,6 +23,7 @@ export default async function TransactionsPage({ searchParams }: PageProps<'/ops
       companies={customers.toSorted((a, b) => a.name.localeCompare(b.name))}
       view={transactionsView(all, { ...filters, page })}
       pageSize={PAGE_SIZE}
+      formKey={crypto.randomUUID()}
     />
   );
 }

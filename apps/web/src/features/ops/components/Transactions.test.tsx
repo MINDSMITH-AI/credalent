@@ -21,17 +21,18 @@ beforeAll(async () => {
 afterEach(cleanup);
 
 const filters: TransactionFilters = { from: '2026-12-01', to: '2026-12-31' };
-const show = (rows: InvoiceListRow[], asked: TransactionFilters = filters) =>
-  render(
-    <IntlProvider {...intl}>
-      <Transactions
-        filters={asked}
-        companies={[{ id: WORKSPACE, name: 'QA Blue Falcon' }]}
-        view={transactionsView(rows, { ...asked, page: 1 })}
-        pageSize={10}
-      />
-    </IntlProvider>,
-  );
+const page = (rows: InvoiceListRow[], asked: TransactionFilters = filters, formKey = 'first') => (
+  <IntlProvider {...intl}>
+    <Transactions
+      filters={asked}
+      companies={[{ id: WORKSPACE, name: 'QA Blue Falcon' }]}
+      view={transactionsView(rows, { ...asked, page: 1 })}
+      pageSize={10}
+      formKey={formKey}
+    />
+  </IntlProvider>
+);
+const show = (rows: InvoiceListRow[], asked?: TransactionFilters) => render(page(rows, asked));
 const text = () => (document.body.textContent ?? '').replace(/\u00a0/g, ' ');
 const clean = async () => {
   const { violations } = await axe.run(document.body, {
@@ -90,6 +91,7 @@ it('an empty period says so, and shows no figure', async () => {
   expect(screen.getByText('There is nothing in this period.')).toBeTruthy();
   expect(screen.getAllByText('Not yet available')).toHaveLength(3);
   expect(text()).not.toContain('AED');
+  expect(text()).not.toContain('Worked out');
   await clean();
 });
 
@@ -97,6 +99,22 @@ it('a type with nothing in a period that has events does not call the period emp
   show([paid], { ...filters, type: 'credit_note' });
   expect(screen.getByText('Nothing of this type in this period.')).toBeTruthy();
   expect(screen.queryByText('There is nothing in this period.')).toBeNull();
+});
+
+it('a chosen company with nothing in the period is named as the reason', () => {
+  show([paid], { ...filters, company: '0190d4a2-0000-4000-8000-00000000b002' });
+  expect(screen.getByText('Nothing for this company in this period.')).toBeTruthy();
+  expect(screen.getAllByText('Not yet available')).toHaveLength(3);
+});
+
+it('a From cleared and applied shows the date used again, though the range is the one already shown', async () => {
+  const { rerender } = show([paid]);
+  const user = userEvent.setup();
+  await user.clear(screen.getByLabelText('From'));
+  expect(screen.getByLabelText<HTMLInputElement>('From').value).toBe('');
+  // What the server answers: the same corrected filters, in a new render.
+  rerender(page([paid], filters, 'second'));
+  expect(screen.getByLabelText<HTMLInputElement>('From').value).toBe('2026-12-01');
 });
 
 it('the filters are reached and submitted by keyboard, with their values in the form', async () => {
