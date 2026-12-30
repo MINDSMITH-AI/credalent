@@ -3,6 +3,7 @@
 // No artboard draws it: it is the shared Toast, neutral, as arriving is news and not a status.
 import { useTranslations } from '@credalent/i18n/react';
 import { Button, buttonClassName, Toast, ToastProvider } from '@credalent/ui';
+import { Bell } from 'lucide-react';
 import type { Route } from 'next';
 import Link from 'next/link';
 
@@ -22,7 +23,9 @@ export function ArrivalToast({ count, onSeen, href, onView }: Props) {
       <Toast
         tone="info"
         type="background"
+        icon={<Bell className="size-5" />}
         title={t('title', { count })}
+        description={t('body')}
         closeLabel={t('close')}
         duration={SHOWN_MS}
         open={count > 0}

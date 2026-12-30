@@ -106,6 +106,9 @@ describe('the bell (AIV-P2-180)', () => {
     expect(within(panel()).getByRole('radio', { name: 'All' })).toBeDefined();
     expect(within(panel()).getByRole('radio', { name: 'Good to know' })).toBeDefined();
     const needs = await within(panel()).findByRole('region', { name: 'Needs you' });
+    // The pinned foot has the mark Dialog scrolls a focused row clear of (WCAG 2.4.11).
+    const foot = panel().querySelector<HTMLElement>('[data-dialog-footer]');
+    expect(foot && within(foot).getByRole('button', { name: 'Mark all as read' })).toBeTruthy();
     expect(within(needs).getAllByRole('listitem')).toHaveLength(3);
     expect(within(needs).getAllByRole('link', { name: 'Fill it in' })[0]?.getAttribute('href')).toBe(
       '/app/interviews/1',

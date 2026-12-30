@@ -4,12 +4,16 @@ import { cx } from './cx.ts';
 export type NoteTone = 'ok' | 'warn' | 'err' | 'ai';
 
 // The rest reaches the box, for a note that is a live region or takes focus (role, tabIndex, ref).
-type Base = Omit<ComponentProps<'p'>, 'children'> & { as?: 'p' | 'output'; children?: ReactNode };
+type Base = Omit<ComponentProps<'p'>, 'children'> & {
+  as?: 'p' | 'output';
+  children?: ReactNode;
+  /** A button or link at the end of the note, under its words where they would get too narrow to read. */
+  action?: ReactNode;
+};
 // Status colour always travels with an icon and a word (DESIGN.md): a toned note needs its bold lead word.
 export type NoteProps = Base & ({ tone?: undefined; lead?: string } | { tone: NoteTone; lead: string });
 
-// Shared with Toast, so a status has one colour, icon and rule everywhere.
-export const noteTones: Record<NoteTone | 'info', string> = {
+const noteTones: Record<NoteTone | 'info', string> = {
   info: 'border-border bg-surface-subtle text-text-2',
   ok: 'border-ok-border bg-ok-bg text-ok-text',
   warn: 'border-warn-border bg-warn-bg text-warn-text',
@@ -44,10 +48,16 @@ export function NoteIcon({ tone }: { tone: NoteTone | 'info' }) {
 }
 
 /** Credalent Blue `.cr-note`: one or two sentences beside what they explain. `ai` is only for the assistant's own suggestion. */
-export function Note({ tone, lead, children, className, as = 'p', ...box }: NoteProps) {
+export function Note({ tone, lead, children, className, action, as = 'p', ...box }: NoteProps) {
   // Both tags take the same attributes here; the cast spares a union of element prop types.
   const Box = as as 'p';
   const t = tone ?? 'info';
+  const words = (
+    <span className={action ? 'min-w-0 flex-1 basis-64 break-words' : undefined}>
+      {lead && <b className="font-bold">{children ? `${lead} ` : lead}</b>}
+      {children}
+    </span>
+  );
   return (
     <Box
       {...box}
@@ -58,10 +68,14 @@ export function Note({ tone, lead, children, className, as = 'p', ...box }: Note
       )}
     >
       <NoteIcon tone={t} />
-      <span>
-        {lead && <b className="font-bold">{children ? `${lead} ` : lead}</b>}
-        {children}
-      </span>
+      {action ? (
+        <span className="flex min-w-0 flex-1 flex-wrap items-center gap-3">
+          {words}
+          {action}
+        </span>
+      ) : (
+        words
+      )}
     </Box>
   );
 }

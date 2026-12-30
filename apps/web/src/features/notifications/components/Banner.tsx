@@ -11,19 +11,28 @@ type Props = { banner: BannerView; onOpen: () => void; onDismiss: () => void };
 export function Banner({ banner, onOpen, onDismiss }: Props) {
   const t = useTranslations('bell');
   return (
-    <Note as="output" tone="warn" lead={banner.title} className="mb-4 items-center">
-      <span className="flex flex-wrap items-center gap-3">
-        <span className="min-w-0 flex-1 break-words">{banner.body}</span>
-        <Link href={banner.action.href as Route} className={buttonClassName('secondary')} onClick={onOpen}>
-          {banner.action.label}
-        </Link>
-        <IconButton
-          variant="ghost"
-          label={t('dismiss')}
-          icon={<X aria-hidden="true" className="size-4" />}
-          onClick={onDismiss}
-        />
-      </span>
+    <Note
+      as="output"
+      tone="warn"
+      lead={banner.title}
+      className="relative mb-4 pe-14"
+      action={
+        <>
+          <Link href={banner.action.href as Route} className={buttonClassName('secondary')} onClick={onOpen}>
+            {banner.action.label}
+          </Link>
+          {/* Always in the corner, wherever the words and the link wrap to. */}
+          <IconButton
+            variant="ghost"
+            className="absolute end-1.5 top-3"
+            label={t('dismiss')}
+            icon={<X aria-hidden="true" className="size-4" />}
+            onClick={onDismiss}
+          />
+        </>
+      }
+    >
+      <span className="block text-text">{banner.body}</span>
     </Note>
   );
 }
