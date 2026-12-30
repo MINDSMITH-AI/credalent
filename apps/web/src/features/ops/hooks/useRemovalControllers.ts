@@ -31,19 +31,8 @@ export function useRestorePlanController(planId: string, onDone: () => void) {
   return useReasonedAction({ confirm: (reason) => restorePlan({ planId, reason }), onDone });
 }
 
-export function useRestoreSubscriptionController({
-  workspaceId,
-  subscriptionId,
-  onDone,
-}: {
-  workspaceId: string;
-  subscriptionId: string;
-  onDone: () => void;
-}) {
-  return useReasonedAction({
-    confirm: (reason) => restoreSubscription({ workspaceId, subscriptionId, reason }),
-    onDone,
-  });
+export function useRestoreSubscriptionController(workspaceId: string, subscriptionId: string) {
+  return useReasonedAction({ confirm: (reason) => restoreSubscription({ workspaceId, subscriptionId, reason }) });
 }
 
 export function useDeleteSubscriptionController({ workspaceId, offered }: { workspaceId: string; offered: boolean }) {

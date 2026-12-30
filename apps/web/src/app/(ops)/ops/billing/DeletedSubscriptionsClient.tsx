@@ -11,11 +11,7 @@ const REFUSALS = ['workspace_has_subscription', 'not_deleted', 'reason_required'
 
 function Restore({ row }: { row: DeletedSubscriptionRow }) {
   const t = useTranslations('ops.billing.deleted');
-  const view = useRestoreSubscriptionController({
-    workspaceId: row.workspaceId,
-    subscriptionId: row.id,
-    onDone: () => {},
-  });
+  const view = useRestoreSubscriptionController(row.workspaceId, row.id);
   const code = view.failure && (REFUSALS.find((known) => known === view.failure) ?? 'other');
   return (
     <RestoreDeleted

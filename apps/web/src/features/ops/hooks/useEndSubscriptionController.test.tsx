@@ -85,3 +85,21 @@ describe('End subscription', () => {
     expect(result.current.done).toBe(false);
   });
 });
+
+describe('after the planned end is taken back (AIV-P2-240)', () => {
+  it('drops the "will end" confirmation', async () => {
+    const hook = renderHook(
+      ({ ended }) => useEndSubscriptionController({ workspaceId: 'w', today: '2026-12-20', ended }),
+      { initialProps: { ended: false } },
+    );
+    act(() => hook.result.current.onOpenChange(true));
+    act(() => hook.result.current.onEndsOnChange('2027-01-01'));
+    await act(async () => hook.result.current.onPreview());
+    act(() => hook.result.current.onReasonChange('Agreed with the workspace admin'));
+    await act(async () => void (await hook.result.current.onConfirm()));
+    hook.rerender({ ended: true });
+    expect(hook.result.current.done).toBe(true);
+    hook.rerender({ ended: false });
+    expect(hook.result.current.done).toBe(false);
+  });
+});
