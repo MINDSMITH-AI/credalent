@@ -242,7 +242,7 @@ describe('Scenario: Usage shows counts, not names', () => {
   // leaves this test green (RLS still isolates), so the name filter is the mutation-checked part (catalogue-usage.test.ts).
   it('counts jobs per workspace inside withWorkspace and adds them up, with no name, title or text', async () => {
     const reads = createCatalogueUsage(app);
-    const perWorkspace = await Promise.all(WS.map((w) => reads.workspaceUse(w)));
+    const perWorkspace = await Promise.all(WS.map((w) => reads.workspaceUse(w, [])));
     expect(perWorkspace[0]?.jobTypes).toEqual({ software_engineering: 2 });
     expect(perWorkspace[1]?.jobTypes).toEqual({ sales: 1 });
     const total = mergeUse(perWorkspace, await published());

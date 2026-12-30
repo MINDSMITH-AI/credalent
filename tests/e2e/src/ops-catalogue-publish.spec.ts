@@ -129,7 +129,7 @@ test('Scenarios: add, edit and delete are live at once, and recruiters follow', 
   await expect(row(page, IDEMPOTENT)).toContainText('Deprecated');
 
   // Archiving is soft and a state change (AIV-P1-568): Archive on the record asks for its reason in the state dialog;
-  // the row stays, marked "Archived", with no actions.
+  // the row stays, marked "Archived", with Restore as its only action (AIV-P2-244).
   await expect(await find(page, LEDGER)).toBeVisible();
   const edit = row(page, LEDGER).getByRole('link', { name: `Edit ${LEDGER}` });
   // Only the first attempt finds it live.
@@ -143,7 +143,7 @@ test('Scenarios: add, edit and delete are live at once, and recruiters follow', 
     await agreed(browser, baseURL, page);
   }
   await expect(await find(page, LEDGER)).toContainText('Archived');
-  await expect(row(page, LEDGER).getByRole('button')).toHaveCount(0);
+  await expect(row(page, LEDGER).getByRole('button')).toHaveText(['Restore']);
   await expect(row(page, LEDGER).getByRole('link')).toHaveCount(0);
 
   // The eval is a check on the live version; it blocks nothing.

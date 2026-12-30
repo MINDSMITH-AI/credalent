@@ -7,7 +7,10 @@ import { stateTargets, type EditorViewModel } from '../domain/catalogueEditor.ts
 import { RefusalText } from './CatalogueFormParts.tsx';
 
 // Change a definition's lifecycle state (AIV-P1-555, AIV-P1-568): two fields (the new state and the reason), so a dialog
-// by the Forms rule in DESIGN.md. It is also the second confirmation of Archive on a record form.
+// by the Forms rule in DESIGN.md. It is also the second confirmation of Archive on a record form, and Restore of an
+// archived entry (AIV-P2-244), which has one target (draft) and so no choice to draw.
+// Deviations: Restore has no artboard (it follows the ticket's picture), and the lists keep their columns, so the
+// "Used by" column drawn there is not added; the count is in this dialog.
 
 /** "Change state": the allowed states for the entry, and the reason the audit log keeps. */
 export function CatalogueStateDialog({ view }: { view: EditorViewModel }) {
@@ -19,6 +22,8 @@ export function CatalogueStateDialog({ view }: { view: EditorViewModel }) {
     void view.onSave();
   };
   const targets = form ? stateTargets(form.from) : [];
+  const restoring = form?.from === 'archived';
+  const asks = view.draft.asks ?? false;
   // A competency job types use cannot be archived: the refusal says how many use it.
   const competency = form?.target.entry === 'platformCompetency' ? form.target.competency : undefined;
   const jobTypes = view.draft.competencyEntries.find((c) => c.key === competency)?.jobTypes.length;
@@ -29,24 +34,40 @@ export function CatalogueStateDialog({ view }: { view: EditorViewModel }) {
     <Dialog
       open={form !== null}
       onOpenChange={(open) => !open && view.onClose()}
-      title={t('state.title', { name: form?.name ?? '' })}
+      title={t(restoring ? 'state.restoreTitle' : 'state.title', { name: form?.name ?? '' })}
       closeLabel={t('close')}
     >
       {form && (
         <form noValidate className="flex flex-col gap-5" onSubmit={submit}>
-          {form.use && form.use.jobs > 0 && (
-            <p className="text-body text-text">{t('state.usedBy', { jobs: form.use.jobs })}</p>
+          {restoring && <p className="text-body text-text">{t('state.restoreAs')}</p>}
+          <p className="text-body text-text">
+            {form.use
+              ? t(restoring ? 'state.restoreUsedBy' : 'state.usedBy', { jobs: form.use.jobs })
+              : t('state.usedByUnknown')}
+          </p>
+          {/* Rubrics keep a competency's name, not its key, so a rename leaves older jobs out of the count. */}
+          {form.use && (form.target.entry === 'platformCompetency' || form.target.entry === 'competency') && (
+            <p className="text-meta text-text-2">{t('state.countByName')}</p>
           )}
-          <RadioGroup
-            legend={t('state.to')}
-            options={targets.map((state) => ({ value: state, label: t(`state.names.${state}`) }))}
-            value={form.to}
-            onValueChange={(value) => view.onStateChange({ to: targets.find((s) => s === value) ?? '' })}
-          />
+          {!restoring && (
+            <RadioGroup
+              legend={t('state.to')}
+              options={targets.map((state) => ({ value: state, label: t(`state.names.${state}`) }))}
+              value={form.to}
+              onValueChange={(value) => view.onStateChange({ to: targets.find((s) => s === value) ?? '' })}
+            />
+          )}
           <Field
             label={t('state.reason')}
             help={t('state.reasonHint')}
-            error={reasonRefused && view.error ? <RefusalText error={view.error} /> : undefined}
+            error={
+              !reasonRefused || !view.error ? undefined : view.error.error === 'invalid' &&
+                view.error.field === 'reason' ? (
+                t('problems.reason')
+              ) : (
+                <RefusalText error={view.error} />
+              )
+            }
           >
             {(control) => (
               <Textarea
@@ -58,17 +79,18 @@ export function CatalogueStateDialog({ view }: { view: EditorViewModel }) {
               />
             )}
           </Field>
+          {restoring && asks && <p className="text-meta text-text-2">{t('state.secondPerson')}</p>}
           <DialogFooter
             cancel={<Button onClick={view.onClose}>{t('cancel')}</Button>}
             main={
               <Button type="submit" variant="primary" disabled={view.pending}>
-                {view.draft.asks
+                {asks
                   ? view.pending
                     ? ta('asking')
-                    : ta('changeState')
+                    : ta(restoring ? 'restore' : 'changeState')
                   : view.pending
-                    ? t('state.saving')
-                    : t('state.save')}
+                    ? t(restoring ? 'state.restoring' : 'state.saving')
+                    : t(restoring ? 'restore' : 'state.save')}
               </Button>
             }
           >

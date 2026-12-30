@@ -29,7 +29,15 @@ export type ImportRefusal =
   | { error: 'notCatalogue' }
   | { error: 'tooLarge' | 'unreadable' | 'stale' | 'no_changes' | 'reason' | 'failed' }
   /** A definition one of the catalogue's rules refused; `code` is the rule, as the editor names it. */
-  | { error: 'refused'; group: FileGroup; entry: string; code: CatalogueErrorCode | 'invalid'; detail: string | null };
+  | {
+      error: 'refused';
+      group: FileGroup;
+      entry: string;
+      code: CatalogueErrorCode | 'invalid';
+      detail: string | null;
+      /** The entry in the way, for the refusals that name one. */
+      blockedBy?: string;
+    };
 
 export type ImportPreviewResult =
   { ok: true; version: number; changes: readonly CatalogueChange[] } | ({ ok: false } & ImportRefusal);

@@ -2,6 +2,7 @@
 
 import { useTranslations } from '@credalent/i18n/react';
 import {
+  Button,
   DataTable,
   IconButton,
   Menu,
@@ -11,7 +12,7 @@ import {
   ToolbarSelect,
   type DataTableColumn,
 } from '@credalent/ui';
-import { ArrowRightLeft, Check, Copy, Ellipsis, Pencil } from 'lucide-react';
+import { ArchiveRestore, ArrowRightLeft, Check, Copy, Ellipsis, Pencil } from 'lucide-react';
 import type { Route } from 'next';
 import Link from 'next/link';
 import type { ReactNode } from 'react';
@@ -29,7 +30,7 @@ import { EntryStatusBadge } from './CatalogueEditor.tsx';
  *   of M", Next) and, below 768 px, each row a card (stackBelow), as every list; 10 a page, paged in the browser.
  * - Add <thing> is the one primary, in the footer bar fixed to the window's bottom (owner, 19 Dec 2026), not in the header.
  * - The pencil is the shared RowActions and the ⋯ menu the shared Menu (Change state…, Copy key); nothing is deleted
- *   (an entry leaves by its state).
+ *   (an entry leaves by its state). An archived row has Restore instead (AIV-P2-244).
  * - Lists without a list filter (all but Skills) show search and status only.
  */
 
@@ -38,7 +39,7 @@ export type MasterListKind = 'job-types' | 'competencies' | 'families' | 'indust
 export const keyText = (value: string) => <span className="font-mono text-meta text-text-2">{value}</span>;
 export const strong = (value: ReactNode) => <span className="text-body font-bold text-text">{value}</span>;
 
-/** The status column, then the row's actions (header read, not drawn); an archived row has none. */
+/** The status column, then the row's actions (header read, not drawn); an archived row's only one is Restore. */
 export const statusAndActions = <Row extends { status: EntryStatus }>(
   t: ReturnType<typeof useTranslations<'ops.catalogue'>>,
   actions: ((row: Row) => ReactNode) | undefined,
@@ -50,7 +51,7 @@ export const statusAndActions = <Row extends { status: EntryStatus }>(
           id: 'actions',
           header: t('columns.actions'),
           actions: true,
-          cell: (row: Row) => row.status !== 'archived' && actions(row),
+          cell: (row: Row) => actions(row),
         },
       ]
     : []),
@@ -65,6 +66,7 @@ export function ListRowActions({
   entryKey,
   edit,
   onState,
+  archived,
   view,
 }: {
   name: string;
@@ -72,12 +74,25 @@ export function ListRowActions({
   entryKey?: string;
   edit?: { href: string } | { onClick: () => void } | undefined;
   onState: () => void;
+  /** An archived row offers only Restore, which opens the same state dialog. */
+  archived: boolean;
   view: EditorViewModel;
 }) {
   const t = useTranslations('ops.catalogue');
   const copied = entryKey !== undefined && view.copiedKey === entryKey;
   const editName = t('editor.editNamed', { name });
   const pencil = <Pencil aria-hidden="true" className="size-4" />;
+  if (archived)
+    return (
+      !view.readOnly && (
+        <div className="flex justify-end">
+          <Button size="compact" aria-label={t('list.restoreNamed', { name })} onClick={onState}>
+            <ArchiveRestore aria-hidden="true" className="size-4" />
+            {t('editor.restore')}
+          </Button>
+        </div>
+      )
+    );
   // A role that may only read gets no Edit and no Change state (their pages and actions answer 403); Copy key stays.
   if (view.readOnly && entryKey === undefined) return null;
   return (

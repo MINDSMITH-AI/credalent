@@ -157,6 +157,23 @@ describe('Feature: Import and export the platform catalogue', () => {
     expect(screen.getByRole('button', { name: 'Import' })).toBeTruthy();
   });
 
+  it('a refusal that names an entry in the way shows its name', async () => {
+    preview.mockResolvedValueOnce({
+      ok: false,
+      error: 'refused',
+      group: 'skills',
+      entry: 'python',
+      code: 'live_duplicate',
+      detail: null,
+      blockedBy: 'Python scripting',
+    });
+    show();
+    await choose();
+    expect((await screen.findByRole('alert')).textContent).toContain(
+      'The live skill “Python scripting” reads the same.',
+    );
+  });
+
   it('a file that changes nothing says so and offers no Import', async () => {
     preview.mockResolvedValueOnce({ ok: true, version: 14, changes: [] });
     show();

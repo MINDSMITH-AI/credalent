@@ -17,6 +17,7 @@ import {
   type PlatformCompetency,
 } from './catalogue.ts';
 import {
+  findSkillDuplicate,
   IMPORTANCE_LEVELS,
   LINK_ROLES,
   SKILL_CATEGORIES,
@@ -412,6 +413,10 @@ export const CATALOGUE_ERROR_CODES = [
   'weights_total',
   'competency_in_use',
   'name_taken',
+  'restore_family',
+  'restore_kit',
+  'default_competency',
+  'live_duplicate',
   'fairness_employer',
   'fairness_origin',
   'fairness_residency',
@@ -443,9 +448,17 @@ export class CatalogueError extends Error {
   readonly duplicateOf: string | null;
   /** For `duplicate` of a pack competency: the key of the kit it is in (an id has no colon, so the id's head is the kit). */
   readonly duplicateIn: string | null;
+  /** For a refused restore or publish: the name of the family, competency, kit or skill in the way (catalogue data). */
+  readonly blockedBy: string | null;
   constructor(
     code: CatalogueErrorCode,
-    detail: { field?: CatalogueField; by?: string | null; duplicateOf?: string; duplicateIn?: string } = {},
+    detail: {
+      field?: CatalogueField;
+      by?: string | null;
+      duplicateOf?: string;
+      duplicateIn?: string;
+      blockedBy?: string;
+    } = {},
   ) {
     super(`Catalogue draft: ${code}`);
     this.name = 'CatalogueError';
@@ -454,6 +467,52 @@ export class CatalogueError extends Error {
     this.by = detail.by ?? null;
     this.duplicateOf = detail.duplicateOf ?? null;
     this.duplicateIn = detail.duplicateIn ?? null;
+    this.blockedBy = detail.blockedBy ?? null;
+  }
+}
+
+/**
+ * What an entry rests on, checked when it is restored from the archive and again when it is published (AIV-P2-244),
+ * since a state change runs none of the form's checks: a job type's family and default competencies, a kit
+ * competency's kit and the core limit, and that no live skill reads the same as a skill being published. A restore lets
+ * the family and a default be drafts (restored first); a publish needs both offered.
+ */
+export function assertStands(
+  draft: EditorVersion,
+  entry: { entry: string; jobTypeKey?: string; packKey?: string; position?: number; skill?: string },
+  to: EntryState,
+) {
+  if (entry.entry === 'jobType') {
+    const jobType = draft.jobTypes.find((t) => t.key === entry.jobTypeKey);
+    const family = draft.families.find((f) => f.key === jobType?.family);
+    const unusable = (e: { state: EntryState }) => (to === 'published' ? !isOffered(e) : isArchived(e));
+    if (family && unusable(family)) throw new CatalogueError('restore_family', { blockedBy: family.label.en });
+    for (const { competency } of jobType?.defaults ?? []) {
+      const found = draft.competencies.find((c) => c.key === competency);
+      if (!found || unusable(found))
+        throw new CatalogueError('default_competency', { blockedBy: found?.name ?? competency });
+    }
+  } else if (entry.entry === 'competency') {
+    const pack = draft.packs.find((p) => p.key === entry.packKey);
+    if (pack && isArchived(pack)) throw new CatalogueError('restore_kit', { blockedBy: pack.label.en });
+    const own = pack?.competencies.find((c) => c.position === entry.position);
+    // Skill links name a kit competency by its kit and name, and no index backs it: an archived twin stays archived.
+    if (
+      own &&
+      pack?.competencies.some(
+        (c) => !isArchived(c) && c.position !== own.position && nameKey(c.name) === nameKey(own.name),
+      )
+    )
+      throw new CatalogueError('name_taken');
+    const others = pack?.competencies.filter((c) => isOffered(c) && c.position !== entry.position) ?? [];
+    const core = own?.core ?? [];
+    if (core.some((t) => others.filter((c) => c.core.includes(t)).length >= CORE_LIMIT))
+      throw new CatalogueError('core_limit');
+  } else if (entry.entry === 'skill' && to === 'published') {
+    const skill = draft.skills.find((k) => k.key === entry.skill);
+    // shortcut: its name only, not its own aliases; `resolveSkill` answers `ambiguous` and never guesses.
+    const other = skill && findSkillDuplicate(draft.skills.filter(isOffered), skill.name, skill.key);
+    if (other) throw new CatalogueError('live_duplicate', { blockedBy: other.name });
   }
 }
 

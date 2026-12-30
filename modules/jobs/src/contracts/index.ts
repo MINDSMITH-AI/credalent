@@ -784,8 +784,10 @@ export interface CatalogueEditor {
    */
   retireDraftEntry(operatorId: string, input: RetireEntryInput): Promise<'retired' | 'removed'>;
   /**
-   * Moves an entry along its lifecycle with a reason (AIV-P1-555): draft, published, deprecated, archived (final);
-   * `bad_state` for a move not allowed. Audited with the reason (`catalogue.entry_edited`).
+   * Moves an entry along its lifecycle with a reason (AIV-P1-555): draft, published, deprecated, archived (restored
+   * only to draft, AIV-P2-244); `bad_state` for a move not allowed. A restore or publish is refused as
+   * `restore_family`, `restore_kit`, `default_competency`, `core_limit` or `live_duplicate` while what the entry rests on
+   * is not available. Audited with the reason (`catalogue.entry_edited`).
    */
   setEntryState(operatorId: string, input: EntryStateInput): Promise<void>;
   /**
@@ -978,7 +980,8 @@ export interface JobCounts {
  * check the platformOperator policy first and add the workspaces up with `mergeUse`.
  */
 export interface CatalogueUsageReads {
-  workspaceUse(workspaceId: string): Promise<WorkspaceUse>;
+  /** `platformCompetencies`: the catalogue's competency names, so only those are counted by name. */
+  workspaceUse(workspaceId: string, platformCompetencies: readonly string[]): Promise<WorkspaceUse>;
 }
 
 /** A published listing a rule flagged and no person has decided yet (#530): its public words only, and the owner's id. */

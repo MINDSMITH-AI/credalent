@@ -2946,7 +2946,8 @@
         "import": "Ask a second person to import",
         "agree": "Ask a second person to agree",
         "asking": "Asking…",
-        "note": "A second person approves before this goes live."
+        "note": "A second person approves before this goes live.",
+        "restore": "Ask to restore"
       },
       "see": "See what is waiting"
     },
@@ -3969,7 +3970,14 @@
             "deprecated": "Deprecated: still valid, with a warning on new jobs",
             "archived": "Archived: hidden, kept for history"
           },
-          "usedBy": "Used by {jobs, number} {jobs, plural, one {job} other {jobs}}. Changing its state changes none of them."
+          "usedBy": "Used by {jobs, number} {jobs, plural, one {job} other {jobs}}. Changing its state changes none of them.",
+          "restoreTitle": "Restore {name}",
+          "restoreAs": "It comes back as a draft. It is not offered for new jobs until it is published.",
+          "usedByUnknown": "Jobs that use it: not yet available.",
+          "restoreUsedBy": "{jobs, number} {jobs, plural, one {job uses} other {jobs use}} it now. Restoring changes none of them.",
+          "secondPerson": "A second person must agree.",
+          "restoring": "Restoring…",
+          "countByName": "Counted by the current name, so jobs made before a rename are not included."
         },
         "fields": {
           "key": "Key",
@@ -4054,7 +4062,11 @@
           "weights_total": "Weights must total 100%.",
           "competency_in_use": "A job type uses this competency. Remove it from the job type first.",
           "name_taken": "Another competency has this name.",
-          "competencyInUseCount": "Used by {count, plural, one {# job type} other {# job types}}. Remove it from them first."
+          "competencyInUseCount": "Used by {count, plural, one {# job type} other {# job types}}. Remove it from them first.",
+          "restore_family": "Its job family “{name}” is not available. Restore or publish the family first.",
+          "live_duplicate": "The live skill “{name}” reads the same. Archive one of them, or publish this one from its record with a reason.",
+          "restore_kit": "Its industry kit “{name}” is archived. Restore the kit first.",
+          "default_competency": "Its default competency “{name}” is not available. Restore or publish that competency first."
         },
         "eval": {
           "title": "AI eval",
@@ -4250,7 +4262,8 @@
           "roleOf": "Core or supporting for {name}",
           "importanceOf": "Importance of {name}"
         },
-        "errorWord": "Error"
+        "errorWord": "Error",
+        "restore": "Restore"
       },
       "empty": "Nothing here yet.",
       "lists": {
@@ -4437,7 +4450,8 @@
         "jobTypeCount": "{count, plural, one {# job type} other {# job types}}",
         "noFamily": "No family",
         "inactive": "Inactive (deprecated or archived)",
-        "empty": "No {noun} yet."
+        "empty": "No {noun} yet.",
+        "restoreNamed": "Restore {name}"
       }
     },
     "approvals": {

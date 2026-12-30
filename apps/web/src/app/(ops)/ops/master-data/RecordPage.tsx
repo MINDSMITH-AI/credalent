@@ -10,7 +10,7 @@ export async function recordModel() {
   const { role } = await platformOperator('master_data.view');
   const [view, usage] = await Promise.all([
     catalogueEditorView(),
-    // A failed usage read leaves the form working; the Archive dialog then shows no count rather than a wrong zero.
+    // A failed usage read leaves the form working; the Archive dialog then says the count is not yet available, never a wrong zero.
     catalogueUsage().catch(() => undefined),
   ]);
   // Whether a save only asks a second person, so each form's button says so (AIV-P2-200).

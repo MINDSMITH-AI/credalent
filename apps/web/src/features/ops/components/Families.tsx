@@ -37,6 +37,7 @@ const familyColumns = (
       entryKey={row.key}
       edit={{ onClick: () => view.onRename(row.key, row.label) }}
       onState={() => editor.onChangeState({ entry: 'family', family: row.key }, row.label, row.status)}
+      archived={row.status === 'archived'}
       view={editor}
     />
   )),

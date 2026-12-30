@@ -67,6 +67,7 @@ function refusal(error: unknown): { ok: false } & ImportRefusal {
       entry: error.entry,
       code: error.code,
       detail: error.detail,
+      ...(error.blockedBy && { blockedBy: error.blockedBy }),
     };
   if (error instanceof CatalogueError && (error.code === 'stale' || error.code === 'no_changes'))
     return { ok: false, error: error.code };

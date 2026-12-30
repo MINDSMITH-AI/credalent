@@ -65,7 +65,7 @@ const draft: DraftModel = {
   ],
   familyOptions: [{ key: 'ai_data', label: 'AI and data' }],
   changes: [],
-  usage: { jobTypes: {}, packs: {}, competencies: {} },
+  usage: { jobTypes: {}, packs: {}, competencies: {}, skills: {}, platformCompetencies: {}, families: {} },
 };
 const at = { packKey: 'insurance', position: null };
 const filled = {

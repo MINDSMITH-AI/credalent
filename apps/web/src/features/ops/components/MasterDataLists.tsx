@@ -70,6 +70,7 @@ export function JobTypesList({ draft, view, list }: Props<JobTypeRow>) {
         entryKey={row.key}
         edit={{ href: jobTypeEditHref(row.key) }}
         onState={() => view.onChangeState({ entry: 'jobType', jobTypeKey: row.key }, row.label, row.status)}
+        archived={row.status === 'archived'}
         view={view}
       />
     )),
@@ -109,6 +110,7 @@ export function CompetenciesList({ view, list }: Omit<Props<PlatformCompetencyRo
         entryKey={row.key}
         edit={{ href: platformCompetencyEditHref(row.key) }}
         onState={() => view.onChangeState({ entry: 'platformCompetency', competency: row.key }, row.name, row.status)}
+        archived={row.status === 'archived'}
         view={view}
       />
     )),
@@ -138,6 +140,7 @@ export function SkillsList({ view, list }: Omit<Props<SkillRow>, 'draft'>) {
         entryKey={row.key}
         edit={{ href: skillEditHref(row.key) }}
         onState={() => view.onChangeState({ entry: 'skill', skill: row.key }, row.name, row.status)}
+        archived={row.status === 'archived'}
         view={view}
       />
     )),
@@ -185,6 +188,7 @@ export function PacksList({ view, list }: Omit<Props<PackRow>, 'draft'>) {
         entryKey={row.key}
         edit={{ href: packEditHref(row.key) }}
         onState={() => view.onChangeState({ entry: 'pack', packKey: row.key }, row.label, row.status)}
+        archived={row.status === 'archived'}
         view={view}
       />
     )),
@@ -201,7 +205,7 @@ export function PacksList({ view, list }: Omit<Props<PackRow>, 'draft'>) {
   );
 }
 
-/** One industry kit's competencies; an archived kit's are read-only. */
+/** One industry kit's competencies; an archived kit's cannot be changed. */
 export function KitCompetenciesList({ pack, view, list }: Omit<Props<CompetencyRow>, 'draft'> & { pack: PackRow }) {
   const t = useTranslations('ops.catalogue');
   const tp = useTranslations('proficiency');
@@ -219,22 +223,23 @@ export function KitCompetenciesList({ pack, view, list }: Omit<Props<CompetencyR
     },
     ...statusAndActions<CompetencyRow>(
       t,
-      pack.status === 'archived'
-        ? undefined
-        : (row) => (
-            <ListRowActions
-              name={row.name}
-              edit={{ href: competencyEditHref(pack.key, row.position) }}
-              onState={() =>
-                view.onChangeState(
-                  { entry: 'competency', packKey: pack.key, position: row.position },
-                  row.name,
-                  row.status,
-                )
-              }
-              view={view}
-            />
-          ),
+      // An archived kit's live rows are read-only; its archived ones still offer Restore, which says to restore the kit.
+      (row) =>
+        (pack.status !== 'archived' || row.status === 'archived') && (
+          <ListRowActions
+            name={row.name}
+            edit={{ href: competencyEditHref(pack.key, row.position) }}
+            onState={() =>
+              view.onChangeState(
+                { entry: 'competency', packKey: pack.key, position: row.position },
+                row.name,
+                row.status,
+              )
+            }
+            archived={row.status === 'archived'}
+            view={view}
+          />
+        ),
     ),
   ];
   return (
