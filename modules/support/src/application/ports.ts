@@ -74,6 +74,8 @@ export type Store = {
   list(askerUserId: string | null, page: number): Promise<{ requests: SupportRequest[]; total: number }>;
   /** The asker's requests that are not closed, oldest first (AIV-P2-213). */
   openOf(askerUserId: string): Promise<SupportRequest[]>;
+  /** The owner's requests with this number or these words in the title, open ones first, then latest change. */
+  search(number: number | null, words: string, limit: number): Promise<SupportRequest[]>;
   messages(requestId: string, audience: 'member' | 'team'): Promise<SupportMessage[]>;
   /** A null author finds the key whoever wrote it. */
   findMessage(requestId: string, authorUserId: string | null, key: string): Promise<string | null>;
@@ -136,6 +138,8 @@ export type Index = {
     page: number,
   ): Promise<{ rows: IndexRow[]; counts: Record<QueueFilter, number> }>;
   openByAssignee(): Promise<Record<string, number>>;
+  /** Every workspace and candidate account that has a request, each once. */
+  owners(): Promise<Owner[]>;
   /** Every open request as the operator bell counts it (AIV-P2-230), oldest first. */
   open(): Promise<OpenRequest[]>;
   /** The open requests one operator holds, oldest first. */

@@ -9,7 +9,7 @@
 // - "Choose from a list" is offered only to a role that may see workspaces.
 // - The email preview names no recipient ("To Ayesha Perera"): the console shows counts, never names.
 // - The breadcrumb is "Notifications / Write a message", which the artboard does not draw (AIV-P1-764).
-import { useTranslations, zoneLabel } from '@credalent/i18n/react';
+import { useFormatter, useTranslations, zoneLabel } from '@credalent/i18n/react';
 import {
   AUDIENCE_ROLES,
   BODY_MAX,
@@ -39,8 +39,8 @@ import {
   Tile,
 } from '@credalent/ui';
 import { Bell, Megaphone } from 'lucide-react';
-import { useId, useState } from 'react';
-import { needsSecondPerson, type ComposeFacts, type ComposeView } from '../domain/messages.ts';
+import { useId, useState, type Ref } from 'react';
+import { inScope, needsSecondPerson, type ComposeFacts, type ComposeView } from '../domain/messages.ts';
 
 const PAGE = 10;
 type MemberRole = Exclude<AudienceRole, 'candidate'>;
@@ -93,7 +93,9 @@ function Workspaces({ names, view }: { names: NonNullable<ComposeFacts['names']>
   );
 }
 
-export function ComposeMessage({ facts, view }: { facts: ComposeFacts; view: ComposeView }) {
+type Props = { facts: ComposeFacts; view: ComposeView & { formRef?: Ref<HTMLFormElement> } };
+
+export function ComposeMessage({ facts, view }: Props) {
   const t = useTranslations('ops.messages.compose');
   const tm = useTranslations('ops.messages');
   const { form, count, onChange } = view;
@@ -102,12 +104,28 @@ export function ComposeMessage({ facts, view }: { facts: ComposeFacts; view: Com
   // A button that only asks says so (AIV-P2-226); the server counts again and is the control.
   const send = tooMany ? t('askSecond') : form.when === 'now' ? t('sendNow') : t('planIt');
   const reasonId = useId();
-  const roleCount = (role: MemberRole) => new Set(facts.workspaces.flatMap((w) => w[role])).size;
+  const audienceId = useId();
+  const missingId = useId();
+  const format = useFormatter();
+  const roleCount = (role: MemberRole) => new Set(inScope(facts, form).flatMap((w) => w[role])).size;
+  const labels = { title: 'titleLabel', body: 'bodyLabel', button: 'button', day: 'day', time: 'time' } as const;
+  const missing = view.missing.map((field) => t(labels[field], { zone }));
+  // Why the count is nobody, in the order the form asks.
+  const noAudience =
+    form.roles.length > 0 && form.scope === 'problem' && !form.problemId
+      ? t('chooseProblemFirst')
+      : form.roles.length > 0 && form.scope === 'chosen' && form.workspaceIds.length === 0
+        ? t('chooseWorkspaceFirst')
+        : form.roles.length > 0
+          ? t('nobody')
+          : t('chooseFirst');
+  const { past } = view;
   const scopes = SCOPES.filter((s) => (s === 'chosen' ? facts.names : s === 'problem' ? facts.problems.length : true));
   const kinds = NOTIFICATION_KINDS.filter((k) => k !== 'act_now' || facts.mayActNow);
   return (
     <div className="grid items-start gap-5 xl:grid-cols-[minmax(0,1fr)_22rem]">
       <form
+        ref={view.formRef}
         className="flex flex-col gap-5"
         onSubmit={(event) => {
           event.preventDefault();
@@ -266,7 +284,7 @@ export function ComposeMessage({ facts, view }: { facts: ComposeFacts; view: Com
             />
             {form.when === 'later' && (
               <div className="flex flex-wrap gap-4">
-                <Field label={t('day')}>
+                <Field label={t('day')} error={past === 'day' && tm('errors.past_time')}>
                   {(control) => (
                     <Input
                       {...control}
@@ -277,7 +295,7 @@ export function ComposeMessage({ facts, view }: { facts: ComposeFacts; view: Com
                     />
                   )}
                 </Field>
-                <Field label={t('time', { zone })}>
+                <Field label={t('time', { zone })} error={past === 'time' && tm('errors.past_time')}>
                   {(control) => (
                     <Input
                       {...control}
@@ -294,22 +312,33 @@ export function ComposeMessage({ facts, view }: { facts: ComposeFacts; view: Com
         </Card>
         <Card as="section">
           <div className="flex flex-col gap-3">
-            <output className="text-body font-bold text-text">
-              {count === 0 ? t('chooseFirst') : t('people', { count, where: tm(`where.${form.kind}`) })}
+            <output id={audienceId} className="text-body font-bold text-text">
+              {count === 0 ? noAudience : t('people', { count, where: tm(`where.${form.kind}`) })}
             </output>
+            {missing.length > 0 && (
+              <p id={missingId} className="text-meta text-text-2">
+                {t('missing', { fields: format.list(missing, { type: 'unit' }) })}
+              </p>
+            )}
             {tooMany && <Note tone="warn" lead={t('tooMany')} />}
-            {view.error && <Note as="output" tone="err" lead={tm(`errors.${view.error}`)} />}
+            {view.error && !past && <Note as="output" tone="err" lead={tm(`errors.${view.error}`)} />}
             {view.tested && <Note as="output" tone="ok" lead={t('testSent')} />}
             <div className="flex flex-wrap gap-3">
               <Button
                 type="button"
                 variant="secondary"
-                disabled={view.busy || !view.complete || !facts.testOn}
+                disabled={view.busy || missing.length > 0 || !facts.testOn}
+                aria-describedby={missing.length > 0 ? missingId : undefined}
                 onClick={view.onTest}
               >
                 {t('test')}
               </Button>
-              <Button type="submit" variant="primary" disabled={view.busy || !view.complete || count === 0}>
+              <Button
+                type="submit"
+                variant="primary"
+                disabled={view.busy || missing.length > 0 || count === 0}
+                aria-describedby={missing.length > 0 ? `${missingId} ${audienceId}` : audienceId}
+              >
                 {send}
               </Button>
             </div>

@@ -1,10 +1,12 @@
 import type { Route } from 'next';
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
-import { targetsFor } from '@credalent/notifications';
+import { sendTime, targetsFor } from '@credalent/notifications';
 import { usePending } from '@/features/pending';
 import {
   audienceCount,
+  gulfFields,
+  missingFields,
   toInput,
   type ComposeFacts,
   type ComposeForm,
@@ -12,9 +14,10 @@ import {
   type ComposeView,
 } from '../domain/messages.ts';
 import { saveMessage, sendMeATest } from '../services/messages.ts';
+import { useFocusInvalid } from './useFocusInvalid.ts';
 
 /** The write page: the draft, its count, the test and the confirmed send. A refusal keeps the draft. */
-export function useComposeController(facts: ComposeFacts, initial: ComposeForm, editing: string | null): ComposeView {
+export function useComposeController(facts: ComposeFacts, initial: ComposeForm, editing: string | null) {
   const router = useRouter();
   const [form, setForm] = useState(initial);
   const [confirming, setConfirming] = useState(false);
@@ -22,16 +25,24 @@ export function useComposeController(facts: ComposeFacts, initial: ComposeForm, 
   const [tested, setTested] = useState(false);
   const [busy, run] = usePending();
   const count = audienceCount(facts, form);
-  const complete =
-    !!(form.title.trim() && form.body.trim() && form.button.trim()) &&
-    (form.when === 'now' || !!(form.day && form.time));
+  const [past, setPast] = useState<'day' | 'time'>('time');
+  const { formRef, focusInvalid } = useFocusInvalid();
+  /** A refusal; a past time is shown on its field, which takes the focus. */
+  const refuse = (refused: MessageError) => {
+    setError(refused);
+    if (refused !== 'past_time') return;
+    // The day when the day itself is past, else the time.
+    setPast(form.day < gulfFields(new Date()).day ? 'day' : 'time');
+    focusInvalid();
+  };
 
-  return {
+  const view: ComposeView = {
     form,
     count,
-    complete,
+    missing: missingFields(form),
     busy,
     error,
+    past: error === 'past_time' ? past : null,
     tested,
     confirming,
     onChange(change: Partial<ComposeForm>) {
@@ -53,6 +64,8 @@ export function useComposeController(facts: ComposeFacts, initial: ComposeForm, 
       }),
     onReview() {
       setError(null);
+      // The server refuses it too; this says so before the confirm step.
+      if (form.when === 'later' && sendTime(toInput(form).at, new Date()) <= new Date()) return refuse('past_time');
       setConfirming(true);
     },
     onCancel: () => setConfirming(false),
@@ -60,8 +73,9 @@ export function useComposeController(facts: ComposeFacts, initial: ComposeForm, 
       run(async () => {
         const result = await saveMessage(editing, toInput(form)).catch(() => ({ error: 'failed' as const }));
         setConfirming(false);
-        if (result.error) setError(result.error);
+        if (result.error) refuse(result.error);
         else router.push('/ops/notifications' as Route);
       }),
   };
+  return { ...view, formRef };
 }

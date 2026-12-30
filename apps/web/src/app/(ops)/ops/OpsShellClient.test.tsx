@@ -16,6 +16,7 @@ vi.mock('@/features/ops/services/searchConsole.ts', () => ({
   searchConsole: async () => ({
     workspaces: [{ id: 'w1', name: 'Gulf Talent Partners', type: 'agency' }],
     requests: [],
+    support: [],
     more: false,
   }),
 }));

@@ -46,6 +46,7 @@ export default async function NotificationsSentPage({ searchParams }: PageProps<
             kind: b.kind,
             roles: b.roles,
             scope: b.scope,
+            ...(b.companies && { companies: b.companies }),
             status,
             live: isLive(status, b.kind),
             sendAt: b.sendAt,

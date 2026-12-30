@@ -9,6 +9,7 @@ import {
   buttonClassName,
   Chip,
   DataTable,
+  FieldError,
   IconButton,
   Input,
   Label,
@@ -34,14 +35,23 @@ import {
 import Form from 'next/form';
 import type { Route } from 'next';
 import Link from 'next/link';
-import { useState } from 'react';
-import { auditHref, auditQuery, type AuditLogView, type AuditRow } from '../domain/audit.ts';
+import { useState, type FormEvent, type MouseEvent, type Ref } from 'react';
+import { auditHref, auditQuery, type AuditLogView, type AuditRow, type BadDays } from '../domain/audit.ts';
 import { idEnding } from '../domain/subscriptions.ts';
 import { workspaceHref } from '../domain/workspaces.ts';
 
+const EXAMPLE_DAY = new Date('2026-12-08T00:00:00Z');
+
+/** From and To, checked at submit by the page's controller; absent while loading or after an error. */
+type DateCheck = {
+  invalid: BadDays;
+  formRef: Ref<HTMLFormElement>;
+  onSubmit: (event: FormEvent<HTMLFormElement>) => void;
+  onClear: (event: MouseEvent<HTMLElement>) => void;
+};
+
 type ColumnId = keyof Messages['ops']['audit']['columns'];
 type ValueKey = keyof Messages['ops']['audit']['values'];
-type StatusKey = keyof Messages['ops']['workspaces']['status'];
 type Value = string | number | boolean | null | undefined;
 /** Values that are money in minor units, by the key that holds their currency, and rates in basis points. */
 const MONEY_CURRENCY_KEY: Record<string, string> = {
@@ -51,6 +61,23 @@ const MONEY_CURRENCY_KEY: Record<string, string> = {
   planExtraMemberMinor: 'planCurrency',
 };
 const RATE_KEYS = new Set(['subscriptionVatBp', 'vatRateBp']);
+/** Where the word for a stored code is, under `ops`, by the key that holds it. */
+const CODE_LABELS: Record<string, (code: string) => string[]> = {
+  status: (code) => [`workspaces.status.${code}`, `support.statuses.${code}`],
+  operatorRole: (code) => [`team.roles.${code}.name`],
+  operatorAction: (code) => [`team.actions.${code}`],
+  section: (code) => [`supportSetup.sections.${code}`],
+  planAudience: (code) => [`audit.codes.audience.${code}`],
+  planPricing: (code) => [`audit.codes.pricing.${code}`],
+  planStatus: (code) => [`plans.status.${code}`],
+  planVisibility: (code) => [`plans.visibility.${code}`],
+  planEligibility: (code) => [`plans.eligibility.${code}`],
+  planVat: (code) => [`plans.vat.${code}`],
+  planPeriod: (code) => [`plans.periods.${code}`],
+  subscriptionPeriod: (code) => [`plans.periods.${code}`],
+  subscriptionPayment: (code) => [`audit.codes.payment.${code}`],
+  vatTreatment: (code) => [`audit.codes.vatTreatment.${code}`],
+};
 
 const cells: (Omit<DataTableColumn<AuditRow>, 'header'> & { id: ColumnId })[] = [
   { id: 'time', nowrap: true, cell: (row) => <TimeCell row={row} /> },
@@ -113,7 +140,9 @@ const ACTION_LOOKS: [RegExp, ChipTone, LucideIcon][] = [
  *   so From and To stay two typed days in UTC (AIV-P1-353).
  * - Seconds in the time and the sort arrow: the time token has no seconds, and the log is newest first only.
  */
-export function AuditLog({ filters, table }: AuditLogView) {
+export function AuditLog({ filters, table, dates }: AuditLogView & { dates?: DateCheck }) {
+  const invalid = dates?.invalid ?? filters?.invalid ?? {};
+  const bad = Boolean(invalid.from || invalid.to);
   const t = useTranslations('ops.audit');
   const tc = useTranslations('tableCards');
   const tp = useTranslations('pager');
@@ -145,8 +174,9 @@ export function AuditLog({ filters, table }: AuditLogView) {
       autoComplete: 'off',
       id: `ops-audit-${name}`,
       className: 'w-44 max-md:w-full',
-      placeholder: format.dateTime(new Date('2026-12-08T00:00:00Z'), 'fullDate'),
+      placeholder: format.dateTime(EXAMPLE_DAY, 'fullDate'),
       defaultValue: iso ? format.dateTime(new Date(`${iso}T00:00:00Z`), 'fullDate') : '',
+      ...(invalid[name] && { 'aria-invalid': true, 'aria-describedby': `ops-audit-${name}-error` }),
     } as const;
   };
   const ready = table.status === 'ready' ? table : null;
@@ -157,6 +187,7 @@ export function AuditLog({ filters, table }: AuditLogView) {
       {filters && (
         <search>
           <Form
+            {...(dates && { ref: dates.formRef, onSubmit: dates.onSubmit })}
             action="/ops/audit"
             aria-label={t('filters')}
             // Uncontrolled fields: a new URL starts a new form with its values.
@@ -203,12 +234,21 @@ export function AuditLog({ filters, table }: AuditLogView) {
                         {t(name, { zone })}
                       </Label>
                       <Input {...dayField(name)} />
+                      {invalid[name] && (
+                        <FieldError id={`ops-audit-${name}-error`}>
+                          {t('dayFormat', { example: format.dateTime(EXAMPLE_DAY, 'fullDate') })}
+                        </FieldError>
+                      )}
                     </span>
                   ))}
                   <Button type="submit" variant="secondary">
                     {t('apply')}
                   </Button>
-                  <Link href="/ops/audit" className={buttonClassName('ghost')}>
+                  <Link
+                    href="/ops/audit"
+                    className={buttonClassName('ghost')}
+                    {...(dates && { onClick: dates.onClear })}
+                  >
                     {t('clear')}
                   </Link>
                 </>
@@ -232,15 +272,16 @@ export function AuditLog({ filters, table }: AuditLogView) {
           ascendingLabel: tc('ascending'),
           descendingLabel: tc('descending'),
         }}
-        rows={ready?.rows ?? []}
+        rows={bad ? [] : (ready?.rows ?? [])}
         getRowId={(row) => row.id}
-        emptyMessage={ready?.filtered ? t('noMatch') : t('empty')}
+        emptyMessage={bad ? t('badDays') : ready?.filtered ? t('noMatch') : t('empty')}
         loading={table.status === 'loading'}
         loadingLabel={t('loading')}
         {...(table.status === 'error' && {
           error: { message: t('error'), retryLabel: t('retry'), onRetry: table.onRetry },
         })}
         footer={
+          !bad &&
           ready &&
           (ready.nextHref || filters?.params.cursor) && (
             <Pager
@@ -349,7 +390,7 @@ function TargetCell({ row }: { row: AuditRow }) {
 /** A changed value in words: money in its currency, a rate as a percent, a status by its name. */
 function useChanges(row: AuditRow) {
   const t = useTranslations('ops.audit');
-  const ts = useTranslations('ops.workspaces.status');
+  const tOps = useTranslations('ops');
   const format = useFormatter();
   // Writers also record values that stayed the same (a plan's name and currency on every edit): those are not changes.
   const keys = [...new Set([...Object.keys(row.before ?? {}), ...Object.keys(row.after ?? {})])].filter(
@@ -365,7 +406,9 @@ function useChanges(row: AuditRow) {
       if (RATE_KEYS.has(key)) return format.number(value / 10_000, { style: 'percent', maximumFractionDigits: 2 });
       return t('values.count', { count: value });
     }
-    return key === 'status' && ts.has(value as StatusKey) ? ts(value as StatusKey) : value;
+    // A stored code reads as the console's own word for it; anything else as written.
+    const path = CODE_LABELS[key]?.(value).find((each) => tOps.has(each as 'title'));
+    return path ? tOps(path as 'title') : value;
   };
   return keys.map((key) => ({
     key,

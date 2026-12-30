@@ -28,6 +28,7 @@ afterEach(() => {
 const FOUND: ConsoleResults = {
   workspaces: [{ id: 'w1', name: 'Gulf Talent Partners', type: 'agency' }],
   requests: [{ kind: 'privacy', id: 'r1', workspaceName: 'Gulf Talent Partners', ending: '204' }],
+  support: [],
   more: false,
 };
 const choose = vi.fn();
@@ -50,6 +51,22 @@ const box = () => screen.getByRole('searchbox', { name: 'Search workspaces and r
 const said = () => document.querySelector('[aria-live="polite"]')?.textContent;
 
 describe('The console search box', () => {
+  it('links a support request to its page, with its number, title, company and status', async () => {
+    const id = '0190d4a2-0000-7000-8000-00000000c004';
+    search.mockResolvedValue({
+      workspaces: [],
+      requests: [],
+      support: [
+        { id, number: 'CR-1004', title: 'Upload stops', status: 'closed', workspaceName: 'Demo Co', candidate: null },
+      ],
+      more: false,
+    });
+    show();
+    await userEvent.type(box(), 'CR-1004');
+    const option = await screen.findByRole('option', { name: /CR-1004 · Upload stops.*Demo Co · Closed/ });
+    expect(option.getAttribute('href')).toBe(`/ops/support/${id}`);
+  });
+
   it('holds an empty live region, and no status, before anything is typed', () => {
     show();
     expect(said()).toBe('');
@@ -145,13 +162,15 @@ describe('The console search box', () => {
     await act(() => vi.advanceTimersByTimeAsync(1000));
     expect(search).not.toHaveBeenCalled();
     expect(said()).toBe(
-      'Search by workspace name or the end of a privacy request’s id. The console never looks people up by name or email.',
+      'Search by workspace name, a support request’s number or title, or the end of a privacy request’s id. The console never looks people up by name or email.',
     );
   });
 
   it('says it is searching, that nothing matches, and that it is not available', async () => {
     vi.useFakeTimers();
-    search.mockResolvedValueOnce({ workspaces: [], requests: [], more: false }).mockResolvedValueOnce(null);
+    search
+      .mockResolvedValueOnce({ workspaces: [], requests: [], support: [], more: false })
+      .mockResolvedValueOnce(null);
     show();
     fireEvent.change(box(), { target: { value: 'zzz' } });
     expect(said()).toBe('Searching…');

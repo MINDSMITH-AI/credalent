@@ -21,6 +21,8 @@ export type MessageRowView = {
   kind: NotificationKind;
   roles: AudienceRole[];
   scope: Scope;
+  /** For a chosen list, up to three names and how many more; absent for a role that may not see workspaces. */
+  companies?: { names: string[]; more: number };
   status: BroadcastStatus;
   live: boolean;
   sendAt: Date;
@@ -113,23 +115,29 @@ export const gulfFields = (at: Date) => {
   return { day: iso.slice(0, 10), time: iso.slice(11, 16) };
 };
 
+/** The workspaces the form's choice covers: all, the chosen ones, or those a problem hit. */
+export function inScope(facts: ComposeFacts, form: ComposeForm): ComposeFacts['workspaces'] {
+  if (form.scope === 'all') return facts.workspaces;
+  const ids = new Set(
+    form.scope === 'chosen' ? form.workspaceIds : facts.problems.find((p) => p.id === form.problemId)?.workspaceIds,
+  );
+  return facts.workspaces.filter((workspace) => ids.has(workspace.id));
+}
+
 /** How many people the form reaches now, each once; the server counts again and is the control. */
 export function audienceCount(facts: ComposeFacts, form: ComposeForm): number {
   const roles = rolesReached(toInput(form));
-  const ids =
-    form.scope === 'all'
-      ? null
-      : new Set(
-          form.scope === 'chosen'
-            ? form.workspaceIds
-            : facts.problems.find((p) => p.id === form.problemId)?.workspaceIds,
-        );
   const people = new Set<number>();
-  for (const workspace of facts.workspaces)
-    if (!ids || ids.has(workspace.id))
-      for (const role of roles) if (role !== 'candidate') for (const person of workspace[role]) people.add(person);
+  for (const workspace of inScope(facts, form))
+    for (const role of roles) if (role !== 'candidate') for (const person of workspace[role]) people.add(person);
   return people.size;
 }
+
+/** The fields still empty: while there are any, nothing can be sent or tested. */
+export const missingFields = (f: ComposeForm) =>
+  (['title', 'body', 'button', ...(f.when === 'later' ? (['day', 'time'] as const) : [])] as const).filter(
+    (field) => !f[field].trim(),
+  );
 
 /** A saved message, as the write page needs it. */
 export type SavedMessage = Omit<ComposeForm, 'when' | 'day' | 'time' | 'problemId'> & {
@@ -180,9 +188,11 @@ export type RuleResult = { error?: RuleErrorCode | 'failed' };
 export type ComposeView = {
   form: ComposeForm;
   count: number;
-  complete: boolean;
+  missing: ReturnType<typeof missingFields>;
   busy: boolean;
   error: MessageError | null;
+  /** The field a past time is said on; null unless the send was refused for one. */
+  past: 'day' | 'time' | null;
   tested: boolean;
   confirming: boolean;
   onChange: (change: Partial<ComposeForm>) => void;

@@ -113,6 +113,7 @@ const session = vi.fn<() => Promise<string | null>>();
 // AIV-P2-187: support, behind its contract.
 const supportConsole = vi.hoisted(() => ({
   requestsSince: vi.fn(async () => []),
+  search: vi.fn(async (_term: string, _limit: number): Promise<unknown[]> => []),
   listRequests: vi.fn(),
   openCounts: vi.fn(),
   todayFigures: vi.fn(),
@@ -3821,6 +3822,14 @@ describe("a company's places and its owner (AIV-P2-205)", () => {
   });
 });
 
+const supportFound = (n: number) => ({
+  id: `0190d4a2-0000-7000-8000-00000000c00${n}`,
+  number: `CR-100${n}`,
+  title: 'Upload stops',
+  status: 'working',
+  workspaceId: 'w-gulf',
+  candidate: null,
+});
 const asRole = (role: OperatorRole) => roles.set('rania.k@example.com', role);
 
 const byWorkspace = (parts: Record<string, unknown[]>) =>
@@ -3929,6 +3938,7 @@ describe('Feature: Search from the console top bar (AIV-P5-063)', () => {
     expect(await operatorModule.consoleSearch('gulf')).toEqual({
       workspaces: [{ id: 'w-gulf', name: 'Gulf Talent Partners', type: 'agency' }],
       requests: [{ kind: 'listing', id: 'j1', workspaceName: 'Gulf Talent Partners', title: 'Accountant' }],
+      support: [],
       more: false,
     });
   });
@@ -3941,7 +3951,12 @@ describe('Feature: Search from the console top bar (AIV-P5-063)', () => {
         { kind: 'privacy', id: asked(end).requestId, workspaceName: 'Demo Hiring Co', ending: end },
       ]);
     }
-    expect(await operatorModule.consoleSearch('777')).toEqual({ workspaces: [], requests: [], more: false });
+    expect(await operatorModule.consoleSearch('777')).toEqual({
+      workspaces: [],
+      requests: [],
+      support: [],
+      more: false,
+    });
     expect(JSON.stringify(await operatorModule.consoleSearch('204'))).not.toContain(person);
   });
 
@@ -3989,7 +4004,7 @@ describe('Feature: Search from the console top bar (AIV-P5-063)', () => {
     await operatorModule.consoleSearch('204');
     expect(listSummaries).toHaveBeenCalledOnce();
     listSummaries.mockClear();
-    expect(await operatorModule.consoleSearch('g')).toEqual({ workspaces: [], requests: [], more: false });
+    expect(await operatorModule.consoleSearch('g')).toEqual({ workspaces: [], requests: [], support: [], more: false });
     expect(listSummaries).not.toHaveBeenCalled();
   });
 
@@ -4007,14 +4022,70 @@ describe('Feature: Search from the console top bar (AIV-P5-063)', () => {
 
   it('a role that opens none of the pages reads nothing', async () => {
     asRole('marketing');
-    expect(await operatorModule.consoleSearch('gulf')).toEqual({ workspaces: [], requests: [], more: false });
+    expect(await operatorModule.consoleSearch('gulf')).toEqual({
+      workspaces: [],
+      requests: [],
+      support: [],
+      more: false,
+    });
     expect(listSummaries).not.toHaveBeenCalled();
+  });
+
+  it.each(['owner', 'admin', 'support'] as const)('%s finds support requests, five at most', async (role) => {
+    asRole(role);
+    supportConsole.search.mockResolvedValueOnce([1, 2, 3, 4, 5, 6].map(supportFound));
+    const results = await operatorModule.consoleSearch('upload');
+    expect(supportConsole.search).toHaveBeenLastCalledWith('upload', 6);
+    expect(results.support).toHaveLength(5);
+    expect(results.support[0]).toEqual({
+      id: supportFound(1).id,
+      number: 'CR-1001',
+      title: 'Upload stops',
+      status: 'working',
+      workspaceName: 'Gulf Talent Partners',
+      candidate: null,
+    });
+    expect(results.more).toBe(true);
+  });
+
+  // SAFETY: mutation check: removed the operatorMay(role, 'support.answer') guard on the search -> this test failed
+  it.each(['sales', 'quality', 'view_only', 'marketing'] as const)(
+    '%s gets no support result, and no request is read',
+    async (role) => {
+      asRole(role);
+      supportConsole.search.mockClear();
+      supportConsole.search.mockResolvedValue([supportFound(1)]);
+      expect((await operatorModule.consoleSearch('CR-1001')).support).toEqual([]);
+      expect(supportConsole.search).not.toHaveBeenCalled();
+      supportConsole.search.mockResolvedValue([]);
+    },
+  );
+
+  // SAFETY: mutation check: removed operatorMay(role, 'workspaces.view') in listMessages -> this test failed
+  it('names up to three workspaces of a chosen list, and only for a role that may see workspaces', async () => {
+    const list = vi.fn(async () => ({
+      rows: [{ id: 'b1', scope: 'chosen', workspaceIds: ['a', 'b', 'c', 'd', 'e'] }],
+      total: 1,
+      held: false,
+      stopped: false,
+    }));
+    Object.assign(news, { list, week: vi.fn(async () => ({})) });
+    asRole('admin');
+    const { rows } = await operatorModule.listMessages({ filter: 'all', page: 1 });
+    expect(rows[0]?.companies).toEqual({ names: Array(3).fill(summary.name), more: 2 });
+    asRole('marketing');
+    expect((await operatorModule.listMessages({ filter: 'all', page: 1 })).rows[0]).not.toHaveProperty('companies');
   });
 
   it('looks an email address or a phone number up nowhere', async () => {
     asRole('owner');
     for (const term of ['candidate.one@example.com', '+971 50 000 0000'])
-      expect(await operatorModule.consoleSearch(term)).toEqual({ workspaces: [], requests: [], more: false });
+      expect(await operatorModule.consoleSearch(term)).toEqual({
+        workspaces: [],
+        requests: [],
+        support: [],
+        more: false,
+      });
     expect(listSummaries).not.toHaveBeenCalled();
     expect(deletions.listDeletionRequests).not.toHaveBeenCalled();
   });
