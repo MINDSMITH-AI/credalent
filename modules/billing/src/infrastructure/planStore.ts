@@ -1,4 +1,5 @@
 import type { AuditContract } from '@credalent/audit';
+import { gulfDay } from '@credalent/i18n/gulf-day';
 import type { Tx } from '@credalent/db/client';
 import { and, asc, desc, eq, gt, isNotNull, isNull, or, sql } from 'drizzle-orm';
 import type { NewPlan, PlanStore } from '../application/plans.ts';
@@ -141,7 +142,7 @@ export function planStore(tx: Tx, audit: Pick<AuditContract, 'recordPlatform'>):
       return subs.filter((sub) => {
         const own = changes
           .filter((change) => change.subscriptionId === sub.id)
-          .map((change) => ({ ...change, recordedOn: change.createdAt.toISOString().slice(0, 10) }));
+          .map((change) => ({ ...change, recordedOn: gulfDay(change.createdAt) }));
         return [termsOn(sub, own, today), pendingChange(sub, own, today)].some((terms) => terms?.planId === planId);
       }).length;
     },

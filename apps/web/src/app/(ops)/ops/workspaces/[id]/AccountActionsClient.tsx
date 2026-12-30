@@ -47,7 +47,7 @@ export function AccountActionsClient({
   subscription: SubscriptionOverview | null;
   plans: PlanOption[];
   trial: CurrentTrial | null;
-  /** The server's UTC day. */
+  /** The server's Gulf day. */
   today: string;
 }) {
   // Once an end is recorded the terms no longer change, until it is taken back.

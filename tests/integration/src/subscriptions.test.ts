@@ -27,6 +27,7 @@ import { createWorkspaces, endTrialAsSystem, restoreTrialAsSystem } from '@creda
 import { createDb, withCandidateAccount, type Db } from '@credalent/db';
 import { sql } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
+import { gulfDay } from '@credalent/i18n/gulf-day';
 
 // AIV-P5-028: workspace subscriptions and a complimentary Plus against real PostgreSQL as the non-owner aivera_app role.
 // Synthetic cast only: Sample Logistics LLC is a workspace id here, Sara a candidate account id.
@@ -336,6 +337,19 @@ describe('A workspace subscription (AIV-P5-028)', () => {
     now = new Date('2026-11-29T09:00:00.000Z');
   });
 
+  // SAFETY: mutation check: priced on the UTC day -> this test failed (30 December was accepted)
+  it('takes the start day from the Gulf: after Gulf midnight the day before is in the past', async () => {
+    const workspaceId = '0190d4a2-0000-7000-8000-00000000a0e1';
+    const preview = (startsOn: string) =>
+      code(subscriptions.previewWorkspaceSubscription(fields({ workspaceId, startsOn })));
+    now = new Date('2026-12-30T19:59:00.000Z');
+    expect(await preview('2026-12-30')).toBeNull();
+    now = new Date('2026-12-30T20:00:00.000Z');
+    expect(await preview('2026-12-30')).toBe('starts_on_invalid');
+    expect(await preview('2026-12-31')).toBeNull();
+    now = new Date('2026-11-29T09:00:00.000Z');
+  });
+
   it('refuses a workspace that does not exist, before any amount is made', async () => {
     expect(await code(start('0190d4a2-0000-7000-8000-0000000000cd', { workspaceId: GHOST }))).toBe(
       'workspace_not_found',
@@ -381,11 +395,11 @@ describe('A complimentary Plus (AIV-P5-028)', () => {
     await grant(SARA, '2027-02-28', reason);
     expect(await billing.getEntitlements(SARA, SARA)).toMatchObject({
       plan: 'plus',
-      plusUntil: new Date('2027-03-01T00:00:00.000Z'),
+      plusUntil: new Date('2027-02-28T20:00:00.000Z'),
     });
-    now = new Date('2027-02-28T23:00:00.000Z');
+    now = new Date('2027-02-28T19:59:00.000Z');
     expect((await billing.getEntitlements(SARA, SARA))?.plan).toBe('plus');
-    now = new Date('2027-03-01T00:00:00.000Z');
+    now = new Date('2027-02-28T20:00:00.000Z');
     expect((await billing.getEntitlements(SARA, SARA))?.plan).toBe('free');
     now = new Date('2026-11-29T09:00:00.000Z');
     const [entry] = await log('subscription.complimentary_granted');
@@ -626,9 +640,9 @@ describe('Add-ons and agreed overrides (AIV-P5-041)', () => {
     const read = () => reader.extrasFor(GULF);
     expect(await read()).toMatchObject({ planId: plusId, members: 12, addOns: ['interviews.live'] });
     expect((await read())?.overrides).toHaveLength(2);
-    now = new Date('2027-03-31T23:00:00.000Z');
+    now = new Date('2027-03-31T19:59:00.000Z');
     expect((await read())?.overrides).toEqual([seats]);
-    now = new Date('2027-04-01T00:00:00.000Z');
+    now = new Date('2027-03-31T20:00:00.000Z');
     expect((await read())?.overrides).toEqual([]);
     now = new Date('2026-11-29T09:00:00.000Z');
     expect(await reader.extrasFor(OTHER)).toBeNull();
@@ -913,11 +927,11 @@ describe('Change plan or seats (AIV-P5-057)', () => {
   // B2: what is confirmed is what was shown, the start day included.
   // SAFETY: mutation check: removed the effectiveOn comparison from changePlan -> this test failed
   it('a preview made before a renewal and confirmed after it is refused, and nothing is written', async () => {
-    now = new Date('2027-02-28T23:59:00.000Z');
+    now = new Date('2027-02-28T19:59:00.000Z');
     const lateFields = change({ planId: teamId, members: 9 });
     const { basedOn, effectiveOn } = await subscriptions.previewPlanChange(lateFields);
     expect(effectiveOn).toBe('2027-03-01');
-    now = new Date('2027-03-01T00:01:00.000Z');
+    now = new Date('2027-02-28T20:00:00.000Z');
     const before = await changes();
     await expect(
       subscriptions.changePlan({
@@ -954,6 +968,33 @@ describe('Change plan or seats (AIV-P5-057)', () => {
     expect((await subscriptions.previewPlanChange(change({ workspaceId, planId, members: 11 }))).next).toEqual(
       aed(157_000),
     );
+  });
+
+  // SAFETY: mutation check: read recordedOn as the UTC day -> this test failed (the add-on was held again)
+  it('a change made just after Gulf midnight on a booked change’s day does not undo that the booked one applied', async () => {
+    const workspaceId = '0190d4a2-0000-7000-8000-00000000a0d1';
+    const [plus] = await admin.execute<{ id: string }>(
+      sql`select id from billing.plan where name = 'Team with add-ons'`,
+    );
+    const planId = plus?.id ?? '';
+    now = new Date('2027-03-05T09:00:00.000Z');
+    await subscriptions.createWorkspaceSubscription({
+      operatorId: PIA,
+      requestKey: '0190d4a2-0000-7000-8000-00000000a0d2',
+      fields: fields({ workspaceId, planId, startsOn: '2027-03-05', addOns: ['interviews.live'] }),
+    });
+    const record = async (requestKey: string, basedOn: number, over: Partial<PlanChangeFields>) => {
+      const wanted = change({ workspaceId, members: 10, ...over });
+      const { effectiveOn } = await subscriptions.previewPlanChange(wanted);
+      const reason = 'Agreed on a call with the workspace admin';
+      await subscriptions.changePlan({ operatorId: PIA, requestKey, basedOn, effectiveOn, reason, fields: wanted });
+    };
+    // Booked for 5 April: a plan without the add-on.
+    await record('0190d4a2-0000-7000-8000-00000000a0d3', 0, { when: 'renewal' });
+    now = new Date('2027-04-04T20:00:00.000Z');
+    await record('0190d4a2-0000-7000-8000-00000000a0d4', 1, { planId, when: 'now' });
+    expect(await reader.extrasFor(workspaceId)).toMatchObject({ planId, addOns: [] });
+    now = new Date('2027-03-05T09:00:00.000Z');
   });
 
   // S2. SAFETY: mutation check: removed `await onSubscribed(...)` from createWorkspaceSubscription -> this test failed
@@ -1001,7 +1042,7 @@ const written = async () => [
 describe('Change plan from the console is for operators only (AIV-P5-057)', () => {
   // SAFETY: mutation check: removed the operator check (forbidden() in platformOperator) -> the 403 test failed (the change was made)
   it('a signed-in non-operator gets 403, and no change and no audit entry is written', async () => {
-    const today = new Date().toISOString().slice(0, 10);
+    const today = gulfDay(new Date());
     const { id } = await createWorkspaces(app, audit).createWorkspace({
       name: 'Meridian Talent',
       company: 'Meridian Talent',
@@ -1178,12 +1219,12 @@ describe('End a workspace subscription (AIV-P5-079)', () => {
     for (const entry of logs)
       expect(entry).toMatchObject({ actor_id: PIA, note: reason, after: { subscriptionEndsOn: '2027-01-01' } });
 
-    now = new Date('2026-12-31T23:59:59.000Z');
+    now = new Date('2026-12-31T19:59:00.000Z');
     expect((await reads().entitlementsFor(ENDING))['packs.client']).toEqual({ kind: 'on', source: 'plan' });
     expect(await reads().check(ENDING, 'packs.client')).toBe('allowed');
     const onPlan = await subscriptions.workspacesPerPlan();
 
-    for (const at of ['2027-01-01T00:00:00.000Z', '2027-01-02T09:00:00.000Z']) {
+    for (const at of ['2026-12-31T20:00:00.000Z', '2027-01-01T00:00:00.000Z', '2027-01-02T09:00:00.000Z']) {
       now = new Date(at);
       const from = await reads().entitlementsFor(ENDING);
       expect(from['packs.client']).toEqual({ kind: 'off', source: 'default-plan' });
@@ -1281,7 +1322,7 @@ describe('End a workspace subscription (AIV-P5-079)', () => {
   // SAFETY: mutation check: removed the operator check (forbidden() in platformOperator) -> the 403 case failed (the end was stored)
   // SAFETY: mutation check: called platformOperator instead of billingConsole in endWorkspaceSubscription -> the pilot case failed (the end was stored)
   it('Scenario: Only operators end a subscription, and the pilot ends nothing', async () => {
-    const today = new Date().toISOString().slice(0, 10);
+    const today = gulfDay(new Date());
     const { id } = await createWorkspaces(app, audit).createWorkspace({
       name: 'Gulf Talent Partners',
       company: 'Gulf Talent Partners',
@@ -1367,6 +1408,7 @@ describe('Taking back an end, a trial that comes back, and a deleted plan (AIV-P
   });
 
   // SAFETY: mutation check: removed the `end_arrived` refusal from cancelSubscriptionEnd -> this test failed (taken back)
+  // SAFETY: mutation check: counted a plan's workspaces on the UTC day (previewDeletePlan) -> this test failed (no change)
   it('takes a planned end back until its day, and audits both logs', async () => {
     const id = await newWorkspace();
     await subscribe(id, '0190d4a2-0000-7000-8000-00000000b001');
@@ -1379,9 +1421,14 @@ describe('Taking back an end, a trial that comes back, and a deleted plan (AIV-P
       fields: { workspaceId: id, endsOn: '2027-03-10' },
     });
     expect(await code(cancel('2027-03-11'))).toBe('changed');
-    now = new Date('2027-03-10T00:00:00.000Z');
+    // Midnight in the Gulf (ADR-023 point 23), not in UTC.
+    now = new Date('2027-03-09T20:00:00.000Z');
     expect(await code(cancel('2027-03-10'))).toBe('end_arrived');
-    now = new Date('2027-03-09T23:00:00.000Z');
+    // The plan's own count of workspaces turns at the same moment.
+    const onTeam = async () => (await createPlans(app, audit, () => now).previewDeletePlan(teamId)).workspaces;
+    const after = await onTeam();
+    now = new Date('2027-03-09T19:59:00.000Z');
+    expect(await onTeam()).toBe(after + 1);
     await cancel('2027-03-10');
     expect(await consoleWith().subscriptionOf(id)).toMatchObject({ endsOn: null });
     const logs = await admin.execute<{ n: number }>(

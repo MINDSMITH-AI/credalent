@@ -18,6 +18,7 @@ import { ForbiddenError, type WorkspaceContext, type WorkspacesContract } from '
 import { createWorkspaces } from '@credalent/workspaces/composition';
 import { sql } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { gulfDay } from '@credalent/i18n/gulf-day';
 
 // AIV-P1-030 against real PostgreSQL, connected as the non-owner aivera_app role (ADR-004, ADR-005). Synthetic cast only.
 
@@ -952,7 +953,7 @@ const onPlan = async (name: string, on: boolean, checks: number, requestKey: str
       planId,
       members: on ? 50 : 1,
       period: 'monthly',
-      startsOn: new Date().toISOString().slice(0, 10),
+      startsOn: gulfDay(new Date()),
       payment: 'invoice',
       addOns: [],
       overrides: [],
@@ -972,7 +973,7 @@ const ends = (workspaceId: string) =>
   }).endSubscription({
     operatorId: ALEX,
     reason: 'Agreed with the workspace admin',
-    fields: { workspaceId, endsOn: new Date().toISOString().slice(0, 10) },
+    fields: { workspaceId, endsOn: gulfDay(new Date()) },
   });
 
 /** A job's ranking as rows of candidate, backed score and upper bound. */

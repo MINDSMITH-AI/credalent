@@ -48,9 +48,9 @@ describe('how people come', () => {
     expect(view.sources).toMatchObject({ showVisits: false, showCustomers: false, showSpend: false });
   });
 
-  it('counts a trial as running through its last UTC day, just after midnight Gulf time', () => {
+  it('counts a trial as running through its last day', () => {
     const trial = company('trial', '2026-12-20', 0, { trialEndsOn: '2026-12-30' });
-    const view = howPeopleComeView({ ...fullBook, today: '2026-12-31', trialToday: '2026-12-30', companies: [trial] });
+    const view = howPeopleComeView({ ...fullBook, today: '2026-12-30', companies: [trial] });
     expect(view.trials?.running).toBe(1);
   });
 

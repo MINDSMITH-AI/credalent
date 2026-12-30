@@ -1,5 +1,6 @@
 // What one workspace takes on top of its plan (AIV-P5-041): the plan's add-ons, and agreed overrides that end. Pure.
 // Entitlements (#1356) read it as "plan value, then add-ons, then live overrides"; assessment and ranking never do (1.8).
+import { gulfDay } from '@credalent/i18n/gulf-day';
 import type { Feature } from './feature.ts';
 import { PLAN_ROW_FEATURES, type Money, type Plan } from './plan.ts';
 import { isIsoDay } from './vat.ts';
@@ -7,7 +8,7 @@ import { SubscriptionError } from './subscriptionError.ts';
 
 export type OverrideValue = { kind: 'number'; value: number } | { kind: 'on' } | { kind: 'off' };
 
-/** A value agreed for one workspace instead of the plan's, on through its last day `endsOn` (UTC, `YYYY-MM-DD`). */
+/** A value agreed for one workspace instead of the plan's, on through its last day `endsOn` (Gulf day, `YYYY-MM-DD`). */
 export type Override = { featureKey: string; value: OverrideValue; endsOn: string };
 
 /** An add-on the workspace takes, with the plan's price a month for it. */
@@ -58,10 +59,10 @@ export function checkExtras(
 }
 
 /**
- * The overrides still on at `now`: through the end of the last day, UTC. Evaluated when read (ADR-023 point 4), so the
+ * The overrides still on at `now`: through the end of the last Gulf day. Evaluated when read (ADR-023 point 4), so the
  * plan's value comes back with no job having run.
  */
 export function liveOverrides(overrides: readonly Override[], now: Date): Override[] {
-  const today = now.toISOString().slice(0, 10);
+  const today = gulfDay(now);
   return overrides.filter((override) => override.endsOn >= today);
 }

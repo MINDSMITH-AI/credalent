@@ -32,7 +32,6 @@ const plus = (id: string, startedOn: string, endedOn: string | null = null) => (
 });
 const book = (over: Partial<Book> = {}): Book => ({
   today: '2026-12-26',
-  trialToday: '2026-12-26',
   pilot: false,
   money: true,
   companies: [
