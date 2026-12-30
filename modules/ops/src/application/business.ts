@@ -13,8 +13,6 @@ import {
   type VisitKey,
 } from '../domain/business.ts';
 
-export { gulfDay };
-
 export type BusinessStore = {
   months(): Promise<BusinessMonth[]>;
   saveMonth(month: string, fields: MonthFields, operatorId: string, now: Date): Promise<void>;

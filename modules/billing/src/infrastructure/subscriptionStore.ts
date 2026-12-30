@@ -127,6 +127,7 @@ const readChanges = async (tx: Tx, subscriptionId: string): Promise<Change[]> =>
     planId,
     members,
     effectiveOn,
+    // So a change superseded by one made from 00:00 Gulf on its own due day has applied (ADR-023 point 22).
     recordedOn: gulfDay(createdAt),
   }));
 };

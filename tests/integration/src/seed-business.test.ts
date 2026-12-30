@@ -14,6 +14,7 @@ import { seedExampleRequest } from '@credalent/support/composition';
 import { createWorkspaces, endTrialAsSystem, seedExampleSignUp } from '@credalent/workspaces/composition';
 import { sql } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { gulfDay } from '@credalent/i18n/gulf-day';
 import type { Book, Company } from '../../../apps/web/src/features/ops-business/domain/book.ts';
 import { costsOf, movement, payingOn } from '../../../apps/web/src/features/ops-business/domain/figures.ts';
 import { closingDay } from '../../../apps/web/src/features/ops-business/domain/months.ts';
@@ -109,7 +110,7 @@ async function realRows() {
       planId: plan?.id as string,
       members: 2,
       period: 'monthly',
-      startsOn: new Date().toISOString().slice(0, 10),
+      startsOn: gulfDay(new Date()),
       payment: 'invoice',
       addOns: [],
       overrides: [],

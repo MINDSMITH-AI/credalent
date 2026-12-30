@@ -1047,6 +1047,17 @@ describe('each operator role reaches only its own part of the console', () => {
     expect(catalogue.getEditor).not.toHaveBeenCalled();
   });
 
+  // SAFETY: mutation check: gave the UTC day as today -> this test failed (30 December)
+  it('gives a workspace’s account actions the Gulf day as today, from 20:00 UTC', async () => {
+    roles.set('rania.k@example.com', 'owner');
+    vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-12-30T20:00:00Z') });
+    try {
+      expect(await getWorkspaceSubscription(DEMO)).toMatchObject({ today: '2026-12-31' });
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it('plans and prices of a workspace are not read for a role that may not change a subscription', async () => {
     roles.set('rania.k@example.com', 'sales');
     expect(await getWorkspaceSubscription(DEMO)).toBeNull();

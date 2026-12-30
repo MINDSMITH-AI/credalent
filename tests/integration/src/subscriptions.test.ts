@@ -27,6 +27,7 @@ import { createWorkspaces, endTrialAsSystem } from '@credalent/workspaces/compos
 import { createDb, withCandidateAccount, type Db } from '@credalent/db';
 import { sql } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
+import { gulfDay } from '@credalent/i18n/gulf-day';
 
 // AIV-P5-028: workspace subscriptions and a complimentary Plus against real PostgreSQL as the non-owner aivera_app role.
 // Synthetic cast only: Sample Logistics LLC is a workspace id here, Sara a candidate account id.
@@ -969,6 +970,33 @@ describe('Change plan or seats (AIV-P5-057)', () => {
     );
   });
 
+  // SAFETY: mutation check: read recordedOn as the UTC day -> this test failed (the add-on was held again)
+  it('a change made just after Gulf midnight on a booked change’s day does not undo that the booked one applied', async () => {
+    const workspaceId = '0190d4a2-0000-7000-8000-00000000a0d1';
+    const [plus] = await admin.execute<{ id: string }>(
+      sql`select id from billing.plan where name = 'Team with add-ons'`,
+    );
+    const planId = plus?.id ?? '';
+    now = new Date('2027-03-05T09:00:00.000Z');
+    await subscriptions.createWorkspaceSubscription({
+      operatorId: PIA,
+      requestKey: '0190d4a2-0000-7000-8000-00000000a0d2',
+      fields: fields({ workspaceId, planId, startsOn: '2027-03-05', addOns: ['interviews.live'] }),
+    });
+    const record = async (requestKey: string, basedOn: number, over: Partial<PlanChangeFields>) => {
+      const wanted = change({ workspaceId, members: 10, ...over });
+      const { effectiveOn } = await subscriptions.previewPlanChange(wanted);
+      const reason = 'Agreed on a call with the workspace admin';
+      await subscriptions.changePlan({ operatorId: PIA, requestKey, basedOn, effectiveOn, reason, fields: wanted });
+    };
+    // Booked for 5 April: a plan without the add-on.
+    await record('0190d4a2-0000-7000-8000-00000000a0d3', 0, { when: 'renewal' });
+    now = new Date('2027-04-04T20:00:00.000Z');
+    await record('0190d4a2-0000-7000-8000-00000000a0d4', 1, { planId, when: 'now' });
+    expect(await reader.extrasFor(workspaceId)).toMatchObject({ planId, addOns: [] });
+    now = new Date('2027-03-05T09:00:00.000Z');
+  });
+
   // S2. SAFETY: mutation check: removed `await onSubscribed(...)` from createWorkspaceSubscription -> this test failed
   it('subscribing clears the trial’s end day, in the subscription’s own transaction', async () => {
     const workspaces = createWorkspaces(app, audit);
@@ -1014,7 +1042,7 @@ const written = async () => [
 describe('Change plan from the console is for operators only (AIV-P5-057)', () => {
   // SAFETY: mutation check: removed the operator check (forbidden() in platformOperator) -> the 403 test failed (the change was made)
   it('a signed-in non-operator gets 403, and no change and no audit entry is written', async () => {
-    const today = new Date().toISOString().slice(0, 10);
+    const today = gulfDay(new Date());
     const { id } = await createWorkspaces(app, audit).createWorkspace({
       name: 'Meridian Talent',
       company: 'Meridian Talent',
@@ -1294,7 +1322,7 @@ describe('End a workspace subscription (AIV-P5-079)', () => {
   // SAFETY: mutation check: removed the operator check (forbidden() in platformOperator) -> the 403 case failed (the end was stored)
   // SAFETY: mutation check: called platformOperator instead of billingConsole in endWorkspaceSubscription -> the pilot case failed (the end was stored)
   it('Scenario: Only operators end a subscription, and the pilot ends nothing', async () => {
-    const today = new Date().toISOString().slice(0, 10);
+    const today = gulfDay(new Date());
     const { id } = await createWorkspaces(app, audit).createWorkspace({
       name: 'Gulf Talent Partners',
       company: 'Gulf Talent Partners',
