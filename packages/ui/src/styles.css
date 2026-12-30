@@ -355,6 +355,12 @@ html:has([data-page-bar]) {
 body:has([data-bulk-bar]) [data-toasts] {
   inset-block-end: 9rem;
 }
+/* The job page's Apply bar, which from 1024 px is a card at the side; with a closing date it is about 164 px high. */
+@media (width < 64rem) {
+  body:has([data-apply-bar]) [data-toasts] {
+    inset-block-end: 10rem;
+  }
+}
 @media (width >= 64rem) {
   body:has([data-page-scroll]) [data-toasts] {
     inset-inline-start: var(--shell-rail);

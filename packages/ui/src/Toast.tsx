@@ -36,8 +36,6 @@ type Base = {
   description?: ReactNode;
   /** Accessible name of the close button, from i18n. */
   closeLabel: string;
-  /** In place of the tone's own icon, at `size-5`, e.g. a bell for news. */
-  icon?: ReactNode;
   /** One button or link; using it closes the toast. `altText` tells a screen reader user another way to do it. */
   action?: { altText: string; children: ReactElement };
   open?: boolean;
@@ -49,14 +47,15 @@ type Base = {
   type?: 'foreground' | 'background';
 };
 // Status colour always travels with an icon and a word (DESIGN.md): a status toast needs its lead word, as a Note does.
+// `icon` stands in for the tone's own, at `size-5`, e.g. a bell for news.
 export type ToastProps = Base &
   (
-    | { tone?: undefined; lead?: undefined }
-    | { tone: 'info'; lead?: string }
-    | { tone: Exclude<NoteTone, 'ai'>; lead: string }
+    | { tone?: undefined; lead?: undefined; icon?: undefined }
+    | { tone: 'info'; lead?: string; icon?: ReactNode }
+    | { tone: Exclude<NoteTone, 'ai'>; lead: string; icon?: ReactNode }
   );
 
-// shortcut: no RTL swipe direction yet (always left); add it when Arabic ships (epic #33)
+// shortcut: no RTL swipe or slide-in direction yet (always left); add it when Arabic ships (epic #33)
 export function Toast({ title, description, closeLabel, icon, action, tone, lead, ...root }: ToastProps) {
   return (
     <ToastPrimitive.Root
