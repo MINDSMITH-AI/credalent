@@ -23,7 +23,7 @@ export function transactionsOf(rows: readonly InvoiceListRow[]): Transaction[] {
   return rows.flatMap((row): Transaction[] => {
     if (row.status === 'draft' || !row.issuedOn) return [];
     if (row.kind === 'credit_note')
-      return [{ type: 'credit_note', day: row.issuedOn, amountMinor: -row.totalMinor, row }];
+      return [{ type: 'credit_note', day: row.issuedOn, amountMinor: 0 - row.totalMinor, row }];
     const issued: Transaction = { type: 'invoice', day: row.issuedOn, amountMinor: row.totalMinor, row };
     if (row.status !== 'paid' || !row.paidOn) return [issued];
     const amountMinor = paidMinor(row.totalMinor, row.paidOn, notes.get(row.id) ?? []);

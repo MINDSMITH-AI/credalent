@@ -1025,7 +1025,8 @@ describe('Soft delete of a subscription made by mistake (AIV-P2-240)', () => {
 
 // AIV-P2-246: the console's Transactions page is made from each company's invoices, read under its own row-level security.
 describe('Transactions (AIV-P2-246)', () => {
-  // SAFETY: mutation check: the draft exclusion removed from transactionsOf -> this test failed
+  // SAFETY: mutation check: the whole draft guard line removed from transactionsOf -> this test failed. Its status half
+  // alone fails no test: an undone send has no issued day either.
   // SAFETY: mutation check: the company filter removed from transactionsView -> this test failed
   it('lists two companies’ issued invoices, a credit note and a payment, and no draft or undone send', async () => {
     await invoices.saveSettings({ operatorId: PIA, reason: 'Registered for VAT', settings: SETTINGS });

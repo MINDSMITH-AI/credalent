@@ -83,9 +83,16 @@ function useTransactionColumns(): DataTableColumn<Transaction>[] {
  * Transactions at /ops/billing/transactions (AIV-P2-246): invoices, credit notes and payments by date, read-only.
  * Deviation: the design's A-Payments artboard is not in the repository, so the picture in the ticket (#2133) is the spec.
  * Where this differs from that picture:
- * - Each total is its own card with its "Observed" marker, and says "incl. VAT".
+ * - The title has no "Subscription >" breadcrumb, as every console list (owner, 27 Dec 2026).
+ * - Each total is its own card with its "Observed" marker and "incl. VAT", and "Paid" says it is worked out.
+ * - "Apply" and "Clear filters" send and reset the filters, which are in the address.
+ * - The column is "Amount incl. VAT".
  * - A payment and a credit note name their invoice too, and an invoice taken back says so beside its status, as on the
  *   invoices list.
+ * - Lines it does not draw: what the totals cover, how a payment is worked out, that Candidate Plus is left out, and
+ *   that nothing is changed here.
+ * - The dates are the browser's own date fields, shown in its format.
+ * - A type with nothing in a period that has other events has its own empty words.
  */
 export function Transactions({
   filters,
@@ -162,7 +169,14 @@ export function Transactions({
         </search>
         <div className="grid gap-4 sm:grid-cols-3">
           {(['invoiced', 'credited', 'paid'] as const).map((tile) => (
-            <Kpi key={tile} {...basis} label={t(`tiles.${tile}`)} value={totals && aed(totals[`${tile}Minor`])} />
+            <Kpi
+              key={tile}
+              {...basis}
+              label={t(`tiles.${tile}`)}
+              value={totals && aed(totals[`${tile}Minor`])}
+              // The paid amount is not stored (AGENTS.md 1.7): the figure says it is derived.
+              detail={tile === 'paid' && totals && t('paidDetail')}
+            />
           ))}
         </div>
         <p className="text-meta text-text-2">{t('totalsNote')}</p>
@@ -177,7 +191,8 @@ export function Transactions({
             ascendingLabel: tc('ascending'),
             descendingLabel: tc('descending'),
           }}
-          emptyMessage={t('empty')}
+          // Totals mean the period has events, so no row is the type filter's doing.
+          emptyMessage={t(totals ? 'emptyType' : 'empty')}
           footer={
             pages > 1 && (
               <Pager

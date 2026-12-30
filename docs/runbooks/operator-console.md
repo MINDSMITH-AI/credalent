@@ -316,7 +316,7 @@ Where `OUTBOUND` is off, no email leaves: download the PDF and send it yourself.
 
 The amount paid is not stored and there are no part payments, so a payment is the invoice total minus the credit notes issued on or before the paid date. A draft, including one whose send was undone, is not listed. A subscription with a numbered invoice cannot be deleted, so no issued invoice is hidden by a deletion.
 
-Filters (dates as Gulf days, type, company) are in the address; with none, the page shows the current month. The totals **Invoiced**, **Credited** and **Paid** follow the dates and company, not the type, and read "Not yet available" for a period with nothing in it. Candidate Plus payments are not stored, so they are not listed. These totals come from invoices and are not expected to match the Business pages, which work from subscription terms.
+Filters (dates as Gulf days, type, company) are in the address; with none, the page shows the current month. One date alone takes the rest of its month, and two the wrong way round are swapped. A type with nothing in a period that has other events says so. The totals **Invoiced**, **Credited** and **Paid** follow the dates and company, not the type, and read "Not yet available" for a period with nothing in it. Candidate Plus payments are not stored, so they are not listed. These totals come from invoices and are not expected to match the Business pages, which work from subscription terms.
 
 ## Scoring quality by workspace (`/ops/quality`, AIV-P5-024)
 

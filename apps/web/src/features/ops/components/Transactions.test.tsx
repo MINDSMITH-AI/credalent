@@ -21,13 +21,13 @@ beforeAll(async () => {
 afterEach(cleanup);
 
 const filters: TransactionFilters = { from: '2026-12-01', to: '2026-12-31' };
-const show = (rows: InvoiceListRow[]) =>
+const show = (rows: InvoiceListRow[], asked: TransactionFilters = filters) =>
   render(
     <IntlProvider {...intl}>
       <Transactions
-        filters={filters}
+        filters={asked}
         companies={[{ id: WORKSPACE, name: 'QA Blue Falcon' }]}
-        view={transactionsView(rows, { ...filters, page: 1 })}
+        view={transactionsView(rows, { ...asked, page: 1 })}
         pageSize={10}
       />
     </IntlProvider>,
@@ -75,7 +75,7 @@ it('shows each event with its record link, the totals with their basis, and what
   expect(text()).toContain('-AED 210.00');
   expect(text()).toContain('Invoiced, incl. VATAED 1,050.00Observed');
   expect(text()).toContain('Credited, incl. VATAED 210.00Observed');
-  expect(text()).toContain('Paid, incl. VATAED 840.00Observed');
+  expect(text()).toContain('Paid, incl. VATAED 840.00ObservedWorked out, see the note below');
   expect(text()).toContain('the invoice total minus the credit notes issued on or before the paid date');
   expect(text()).toContain('Candidate Plus payments are not listed');
   expect(text()).toContain('Correct a mistake with a credit note');
@@ -91,6 +91,12 @@ it('an empty period says so, and shows no figure', async () => {
   expect(screen.getAllByText('Not yet available')).toHaveLength(3);
   expect(text()).not.toContain('AED');
   await clean();
+});
+
+it('a type with nothing in a period that has events does not call the period empty', () => {
+  show([paid], { ...filters, type: 'credit_note' });
+  expect(screen.getByText('Nothing of this type in this period.')).toBeTruthy();
+  expect(screen.queryByText('There is nothing in this period.')).toBeNull();
 });
 
 it('the filters are reached and submitted by keyboard, with their values in the form', async () => {

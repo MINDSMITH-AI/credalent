@@ -39,13 +39,18 @@ const shown = (view: ReturnType<typeof transactionsView>) =>
   view.rows.map((one) => [one.day, one.type, one.amountMinor]);
 
 describe('transactionsOf', () => {
-  // SAFETY: mutation check: the draft exclusion removed from transactionsOf -> this test failed
+  // SAFETY: mutation check: the whole draft guard line removed from transactionsOf -> this test failed. Its status half
+  // alone fails no test: an undone send has no issued day either.
   it('has no row for a draft, an undone send among them, which keeps its number', () => {
     const drafts = [
       rowFixture({ status: 'draft', number: null, issuedOn: null }),
       rowFixture({ status: 'draft', number: 'CR-INV-2026-0009', issuedOn: null }),
     ];
     expect(transactionsOf(drafts)).toEqual([]);
+  });
+
+  it('shows a credit note of nothing as 0, not -0', () => {
+    expect(transactionsOf([{ ...note('0004', '2026-12-15'), totalMinor: 0 }])[0]?.amountMinor).toBe(0);
   });
 
   it('counts in a payment only the credit notes issued on or before the paid day', () => {
@@ -97,6 +102,15 @@ describe('transactionsView', () => {
 });
 
 describe('transactionFilters', () => {
+  it.each([
+    ['only From, after this month', { from: '2027-01-10' }, '2027-01-10', '2027-01-31'],
+    ['only To, before this month', { to: '2026-11-30' }, '2026-11-01', '2026-11-30'],
+    ['From cleared in the form', { from: '', to: '2026-11-15' }, '2026-11-01', '2026-11-15'],
+    ['both, the wrong way round', { from: '2026-12-31', to: '2026-11-01' }, '2026-11-01', '2026-12-31'],
+  ])('%s', (_name, raw, from, to) => {
+    expect(transactionFilters(raw, '2026-12-30')).toMatchObject({ from, to });
+  });
+
   it('defaults to the whole Gulf month of today, and drops what is not a day, a type or an opaque id', () => {
     expect(transactionFilters({}, '2027-02-03')).toEqual({ from: '2027-02-01', to: '2027-02-28', page: 1 });
     const bad = { from: '31/12/2026', to: '', type: 'refund', company: 'QA Palm Tech', page: '-1' };
