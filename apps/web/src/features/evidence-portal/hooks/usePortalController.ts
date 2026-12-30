@@ -1,6 +1,7 @@
 import type { PortalView } from '@credalent/evidence';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { uploadDefaults, uploadFile } from '@/features/files';
+import { useLeaveGuard } from '@/features/forms';
 import { acceptFor } from '@/features/files/domain/files.ts';
 import {
   answersOf,
@@ -35,6 +36,14 @@ export type PortalOptions = {
   sendAndLink?: PortalServices['savePortalAnswers'] | undefined;
 };
 
+const subscribeNever = () => () => {};
+
+/** What a candidate gave in the fields, to tell what is not saved yet; an upload's progress is not part of it. */
+const given = (items: Record<string, ItemState>, questions: Record<string, QuestionState>) =>
+  JSON.stringify([items, questions], (key, value: unknown) =>
+    key === 'upload' || key === 'tooLarge' ? undefined : value,
+  );
+
 /**
  * The portal's fields (AIV-P1-041): a link, a file or the interview choice per item, saved against the link or sent.
  * Each item's upload goes straight to Blob storage through the files feature's `uploadFile`, authorised by the token.
@@ -56,11 +65,20 @@ export function usePortalController(
   const [factsErrors, setFactsErrors] = useState<DetailsErrors>({});
   const [phase, setPhase] = useState<Phase>('editing');
   const [message, setMessage] = useState(proofMessage);
+  const [saved, setSaved] = useState(() => given(initialItems(page), initialQuestions(page)));
   const [linkConsent, setLinkConsent] = useState(false);
   // Once a send found something missing, each missing field is marked until it is given (AIV-P2-165).
   const [checked, setChecked] = useState(false);
   const [focusTick, setFocusTick] = useState(0);
   const formRef = useRef<HTMLFormElement>(null);
+  // AIV-P1-777: a field can hold a value the state never heard of (the browser refilling it on Back, where the field
+  // keeps its own autoComplete). False on the server and while hydrating, then true: that second render writes every
+  // field from state again.
+  const ready = useSyncExternalStore(
+    subscribeNever,
+    () => true,
+    () => false,
+  );
   useEffect(() => {
     if (focusTick === 0) return;
     // The first invalid field, or the first control of a marked group (a choice, a file), in the page's order.
@@ -107,10 +125,24 @@ export function usePortalController(
     );
   }
 
+  // AIV-P1-777: leaving asks first while something is not saved. Once sent there is nothing left to lose.
+  const dirty =
+    token !== null &&
+    !['sent', 'linkCode', 'linkRefused', 'answered'].includes(phase) &&
+    (given(items, questions) !== saved ||
+      // Never saved: the practical facts go only with the send.
+      JSON.stringify(facts) !== JSON.stringify(NO_DETAILS) ||
+      [...Object.values(items), ...Object.values(questions)].some(
+        (field) => field.upload.phase === 'uploading' || field.upload.phase === 'checking',
+      ));
+  const guard = useLeaveGuard(dirty);
+
   async function submit(send: boolean, signingIn = false) {
     // A ref, not state: two presses in one tick both see the state from before.
     if (!token || busy.current) return;
-    const given = questionAnswersOf(questions);
+    const answered = questionAnswersOf(questions);
+    // As pressed: what is typed while this saves stays unsaved.
+    const sending = given(items, questions);
     // Said at once, at each field: the server refuses it too (`incomplete`), but could not say which part.
     const gaps = send ? missingOf(page, items, questions) : NOTHING_MISSING;
     if (gaps.items.length > 0 || gaps.questions.length > 0) {
@@ -130,13 +162,14 @@ export function usePortalController(
     const input = {
       token,
       answers: answersOf(items),
-      questions: given,
+      questions: answered,
       ...(details?.facts && { facts: details.facts }),
       send,
     };
     const result = await (
       send && linkConsent && sendAndLink ? sendAndLink({ ...input, linkConsent }) : services.savePortalAnswers(input)
     ).catch(() => 'failed' as const);
+    if (result === 'saved') setSaved(sending);
     if (signingIn && result === 'saved' && prove) {
       const outcome = await prove(token).catch(() => 'failed' as const);
       busy.current = false;
@@ -152,11 +185,13 @@ export function usePortalController(
 
   return {
     preview: token === null,
+    ready,
     account,
     linkConsent: sendAndLink ? linkConsent : null,
     onLinkConsent: setLinkConsent,
     items,
     questions,
+    guard,
     onQuestion: updateQuestion,
     onQuestionFile: (id, file) => upload(`question:${id}`, file, (patch) => updateQuestion(id, patch)),
     facts,

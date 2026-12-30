@@ -7,7 +7,7 @@ import { getEvidence } from '@/server/evidence';
 import { getPortal } from '@/server/portal';
 import { getWorkspaces, inActiveWorkspace } from '@/server/workspace';
 import { portalToken, type PortalLoad } from '../domain/portal.ts';
-import { portalAllowed } from './limit.ts';
+import { portalPageAllowed } from './limit.ts';
 
 /**
  * The portal page for a link (AIV-P1-041): its request's items and saved answers; the first view of a sent request
@@ -15,7 +15,7 @@ import { portalAllowed } from './limit.ts';
  * token, or a request closed, is `gone`, with nothing about which.
  */
 export async function loadPortal(token: string): Promise<PortalLoad> {
-  if (!(await portalAllowed())) return { status: 'limited' };
+  if (!(await portalPageAllowed())) return { status: 'limited' };
   const parsed = portalToken.safeParse(token);
   if (!parsed.success) return { status: 'gone' };
   const page = await getPortal().openPortal(parsed.data);

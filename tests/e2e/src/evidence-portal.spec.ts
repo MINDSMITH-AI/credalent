@@ -204,16 +204,64 @@ test('Scenario: The recruiter is told (AIV-P1-042): once his answers are read, M
   await expect(page).toHaveURL(/\/app\/candidates\/[0-9a-f-]{36}\?job=[0-9a-f-]{36}$/);
 });
 
-test('Scenario: Save and finish later: the link is still there when he opens the link again', async ({ page }) => {
-  const { requestId, token } = await sendToYoussef();
+// AIV-P1-777: only a real browser refills fields on Back past the page's state, so this is proven here.
+test('Scenario: Type, leave, come back, save and send: he is warned, and what he sees is what is stored', async ({
+  page,
+}) => {
+  // The location field keeps its own autoComplete (WCAG 1.3.5), so the browser may still refill it.
+  const { requestId, token } = await sendToYoussef(undefined, ['location']);
   await page.goto(portalPath(token));
-  const link = 'https://work.credalent.example/youssef/gulf-arabic-eval';
-  await item(page, ARABIC_CLAIM).getByRole('textbox', { name: 'Link to the work' }).fill(link);
+  const location = page.getByRole('textbox', { name: 'Where you would work from' });
+  const arabic = item(page, ARABIC_CLAIM);
+  const note = arabic.getByRole('textbox', { name: /short note/i });
+  const tick = arabic.getByRole('checkbox');
+  const link = item(page, COST_CLAIM).getByRole('textbox', { name: 'Link to the work' });
+  await note.fill('Synthetic note, never saved.');
+  await tick.check();
+  await location.fill('Sharjah');
+  const warned = page.waitForEvent('dialog');
+  const leaving = page.goto('/privacy');
+  const dialog = await warned;
+  expect(dialog.type()).toBe('beforeunload');
+  await dialog.accept();
+  await leaving;
+  await page.goBack();
+  // Nothing is shown that will not be sent.
+  await expect(note).toHaveValue('');
+  await expect(tick).not.toBeChecked();
+  await expect(location).toHaveValue('');
+
+  const url = 'https://work.credalent.example/youssef/cost-per-request';
+  await note.fill('Synthetic note on the evaluation set.');
+  await tick.check();
+  await link.fill(url);
   await page.getByRole('button', { name: 'Save and finish later' }).click();
   await expect(page.getByText('Saved. Open the link in the email again to finish.')).toBeVisible();
+  // Saved, so leaving is silent. Back shows what was saved, not the page as it was before the save.
+  await page.getByRole('banner').getByRole('link', { name: 'Credalent' }).click();
+  await page.waitForURL((to) => !to.pathname.startsWith('/r/'));
+  await page.goBack();
+  await expect(note).toHaveValue('Synthetic note on the evaluation set.');
+  await expect(tick).toBeChecked();
+  await expect(link).toHaveValue(url);
+  // And the same link brings it back.
   await page.goto(portalPath(token));
-  await expect(item(page, ARABIC_CLAIM).getByRole('textbox', { name: 'Link to the work' })).toHaveValue(link);
+  await expect(note).toHaveValue('Synthetic note on the evaluation set.');
+  await expect(tick).toBeChecked();
+  await expect(link).toHaveValue(url);
   expect(await statusOf(requestId)).toBe('opened');
+
+  await page.getByRole('button', { name: 'Send to the hiring team' }).click();
+  await expect(page.getByRole('status').filter({ hasText: DONE })).toBeVisible();
+  const stored = await asAp((ctx) =>
+    ctx.tx.execute<{ link: string | null; interview: boolean; note: string | null }>(
+      sql`select link, interview, note from evidence.request_answer where request_id = ${requestId} order by note`,
+    ),
+  );
+  expect([...stored]).toEqual([
+    { link: null, interview: true, note: 'Synthetic note on the evaluation set.' },
+    { link: url, interview: false, note: null },
+  ]);
 });
 
 test('Scenario: See what she will see (AIV-P1-038): the portal in preview mode with her one item and no submit button', async ({

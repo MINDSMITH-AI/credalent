@@ -51,7 +51,8 @@ describe('answerRows', () => {
           fileName: 'e2e-approach.docx',
           href: '/api/files/f-e2e/link',
           answeredAt: AT,
-          status: 'used',
+          status: 'claim',
+          next: 'source',
         },
         // Read, but cited by no competency: not inspected yet.
         {
@@ -78,6 +79,63 @@ describe('answerRows', () => {
     });
   });
 
+  // AIV-P1-777: cited only as a claim is not "used": it counts zero until a second source confirms it.
+  // SAFETY: mutation check: counted claimItemIds as backing -> this test failed
+  it('an answer that backs a score reads used; one cited only as a claim reads as a claim', () => {
+    const backing = {
+      competencyId: 'e2e',
+      proven: { level: 3, itemIds: ['i-e2e'] },
+      claimItemIds: [],
+    } as unknown as CompetencyResult;
+    const made = [item('i-e2e', 's-e2e'), item('i-api', 's-api')];
+    const view = answerRows(answers, names, [backing, result('api', ['i-api'])], made, files);
+    expect(view.rows.map((r) => r.status)).toEqual(['used', 'claim', null]);
+  });
+
+  // SAFETY: mutation check: joined every competency's results for a normal row -> this test failed
+  it('reads only its own competency’s result, and a link item reads any', () => {
+    const elsewhere = [
+      { competencyId: 'api', proven: { level: 0, itemIds: [] }, claimItemIds: ['i-e2e'] },
+      { competencyId: 'e2e', proven: { level: 3, itemIds: ['i-other'] }, claimItemIds: [] },
+      { competencyId: 'strategy', proven: { level: 3, itemIds: ['i-e2e'] }, claimItemIds: [] },
+    ] as unknown as CompetencyResult[];
+    const row = (over: Partial<RequestAnswers['rows'][number]>) =>
+      answerRows(
+        { ...answers, rows: [{ ...(answers.rows[2] as RequestAnswers['rows'][number]), ...over }] },
+        names,
+        elsewhere,
+        [item('i-e2e', 's-e2e')],
+        files,
+      ).rows[0];
+    expect(row({})?.status).toBe('not_inspected');
+    expect(row({ competencyId: 'api' })?.status).toBe('claim');
+    expect(row({ competencyId: 's-cv', linkItem: true })?.status).toBe('used');
+  });
+
+  // SAFETY: mutation check: gave every claim the "ask a source" step -> this test failed
+  it('names the next step by what it rests on: a note, an issuer’s confirmation, or a source', () => {
+    const note = {
+      id: 'i-note',
+      source: { id: 's-note', kind: 'portal_submission', url: null, blobFileId: null },
+    } as unknown as EvidenceItemView;
+    const next = (over: Partial<RequestAnswers['rows'][number]>, items = [note]) =>
+      answerRows(
+        {
+          ...answers,
+          rows: [{ ...(answers.rows[1] as RequestAnswers['rows'][number]), sourceIds: ['s-note'], ...over }],
+        },
+        names,
+        [result('api', ['i-note', 'i-api'])],
+        items,
+        files,
+      ).rows[0]?.next;
+    expect(next({ answer: 'note', fileId: null })).toBe('work');
+    expect(next({ answer: 'cannot_share', fileId: null })).toBe('work');
+    expect(next({ sourceIds: ['s-api', 's-note'] }, [note, item('i-api', 's-api')])).toBe('source');
+    const credential = { sourceId: 's-api', issuer: 'x', name: 'y', awardedOn: null, confirmed: true };
+    expect(next({ sourceIds: ['s-api'], credential }, [item('i-api', 's-api')])).toBe('issued');
+  });
+
   it('an answer in a contradiction nobody resolved reads "Contradicts the CV: check", cited or not', () => {
     const view = answerRows(answers, names, [result('e2e', ['i-e2e'])], [item('i-e2e', 's-e2e', true)], files);
     expect(view.rows[0]?.status).toBe('contradicts');
@@ -100,7 +158,7 @@ describe('answerRows', () => {
       ],
     };
     const [row] = answerRows(noted, names, [result('api', ['i-api'])], [item('i-api', 's-api')], files).rows;
-    expect(row).toMatchObject({ answer: 'note', status: 'used', href: null });
+    expect(row).toMatchObject({ answer: 'note', status: 'claim', href: null });
   });
 
   // SAFETY: mutation check: dropped `r.sourceIds.length > 0` from the status rule -> this test failed (no status)
