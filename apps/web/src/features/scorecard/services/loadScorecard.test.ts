@@ -55,7 +55,11 @@ vi.mock('@/server/interviews', () => ({
     getRoundPlan: async () => ({ rounds: [{ name: 'Screen' }, { name: 'Technical' }], source: 'job' }),
   }),
 }));
-vi.mock('@/features/interviews', () => ({ toInterviewRows: fake.rows }));
+vi.mock('@/features/interviews', () => ({
+  toInterviewRows: fake.rows,
+  plansRounds: () => true,
+  nextRoundOffer: async () => null,
+}));
 // SAFETY: the assessment fake has the two stored reads and nothing else: a call that could reach a model
 // (explainRanking, suggestInterviewQuestions, previewScoreChange) would throw here.
 vi.mock('@/server/assessment', () => ({

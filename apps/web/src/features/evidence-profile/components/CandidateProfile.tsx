@@ -82,7 +82,7 @@ import { AgainstNeed } from './AgainstNeed.tsx';
 import { CorrectName } from './CorrectName.tsx';
 import { CvStatusLine } from './CvStatusLine.tsx';
 import { EvidenceCards } from './EvidenceCards.tsx';
-import { compareItem, GlanceActions, GlanceSummary, GlanceWhy } from './Glance.tsx';
+import { compareItem, GlanceActions, GlanceSummary, GlanceWhy, goesOn } from './Glance.tsx';
 import { ListedProfiles } from './ListedProfiles.tsx';
 import { SkillAssessment } from './SkillAssessment.tsx';
 import { ScoreTimeline } from './ScoreTimeline.tsx';
@@ -408,6 +408,7 @@ export function CandidateProfile({
           requestState={actions?.requestState}
           requestFailure={actions?.requestFailure}
           nextRound={actions?.nextRound}
+          mayAsk={!!actions?.requestEvidence}
           actions={
             actions && (
               <GlanceActions
@@ -424,6 +425,7 @@ export function CandidateProfile({
                   !view.hired &&
                   !actions.requestedAt &&
                   actions.requestState !== 'answered' &&
+                  !(glance.row && goesOn(glance.row)) &&
                   (glance.row?.noEvidence === true || score?.backedScore === 0)
                 }
               />

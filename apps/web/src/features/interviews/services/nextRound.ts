@@ -5,6 +5,10 @@ import { getInterviews } from '@/server/interviews';
 import { getJobs } from '@/server/jobs';
 import type { NextRoundOffer } from '../domain/interviews.ts';
 
+/** Admins, and recruiters who act on the job: one who only looks at it (ADR-029 point 11) plans no round. */
+export const plansRounds = (ctx: WorkspaceContext, jobId: string) =>
+  recruits(ctx.role) && !ctx.reach?.lookJobIds.includes(jobId);
+
 /** Off the job, or decided against: no round to offer. */
 const NO_ROUND: readonly string[] = ['not_advanced', 'withdrawn', 'removed', 'in_pool'];
 
@@ -20,7 +24,8 @@ export async function nextRoundOffer(
   ctx: WorkspaceContext,
   { applicationId, jobId }: { applicationId: string; jobId: string },
 ): Promise<NextRoundOffer | null> {
-  if (!recruits(ctx.role)) return null;
+  // SAFETY: asked before any read below refuses: a refusal here would take the whole profile or scorecard page with it.
+  if (!plansRounds(ctx, jobId)) return null;
   const interviews = getInterviews();
   const mine = (i: { applicationId: string }) => i.applicationId === applicationId;
   // "Ongoing" holds a scorecard sent in before its interview's time too: that round is not held yet (AIV-P1-487).
@@ -30,6 +35,12 @@ export async function nextRoundOffer(
   const last = held.filter((i) => i.round === round);
   const [first] = last;
   if (!first || (await getJobs().getJob(ctx, jobId))?.stage === 'closed') return null;
+  // A guest put on the round who has not accepted yet still has their part to come (AIV-P1-486).
+  const waiting = await interviews.listPendingInterviewers(
+    ctx,
+    last.map((i) => i.id),
+  );
+  if (Object.values(waiting).some((ids) => ids.length > 0)) return null;
   const next = (await interviews.getRoundPlan(ctx, jobId))?.rounds[round];
   const stage = (await getIntake().listApplicationsForJob(ctx, jobId)).find(
     (a) => a.applicationId === applicationId,

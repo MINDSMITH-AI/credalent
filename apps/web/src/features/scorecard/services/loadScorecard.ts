@@ -1,12 +1,12 @@
 import 'server-only';
 import { scorecardCompetencyIds } from '@credalent/interviews';
-import { JOB_SCOPED_ROLES, recruits } from '@credalent/workspaces';
+import { JOB_SCOPED_ROLES } from '@credalent/workspaces';
 import { z } from 'zod';
 import { toConsentView } from '@/features/interview-consent';
 import { evidenceCards } from '@/features/evidence-profile/domain/evidenceCards.ts';
 import { profileHref } from '@/features/evidence-profile/domain/profile.ts';
 import { questionsView } from '@/features/evidence-profile/domain/questions.ts';
-import { nextRoundOffer, toInterviewRows } from '@/features/interviews';
+import { nextRoundOffer, plansRounds, toInterviewRows } from '@/features/interviews';
 import { getAssessment } from '@/server/assessment';
 import { getEvidence } from '@/server/evidence';
 import { getFiles } from '@/server/files';
@@ -121,7 +121,7 @@ export async function loadScorecard(interviewId: string): Promise<ScorecardData 
       // Scored before its time reads scheduled (AIV-P1-487) but its scorecard is in.
       submitted,
       nextRound: submitted ? await nextRoundOffer(ctx, interview) : null,
-      mayPlan: recruits(ctx.role),
+      mayPlan: plansRounds(ctx, jobId),
       assessed: assessed && {
         at: assessed.assessedAt.toISOString(),
         backedScore: assessed.backedScore,

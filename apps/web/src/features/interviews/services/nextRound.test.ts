@@ -5,6 +5,7 @@ import { nextRoundOffer } from './nextRound.ts';
 const fake = vi.hoisted(() => ({
   ongoing: [] as object[],
   completed: [] as object[],
+  pending: {} as Record<string, string[]>,
   recommendations: {} as Record<string, string>,
   stage: 'interview',
   jobStage: 'interviewing',
@@ -13,6 +14,7 @@ vi.mock('@/server/interviews', () => ({
   getInterviews: () => ({
     listInterviews: async (_ctx: object, filter: 'ongoing' | 'completed') => fake[filter],
     submittedRecommendations: async () => fake.recommendations,
+    listPendingInterviewers: async () => fake.pending,
     getRoundPlan: async () => ({ rounds: [{ name: null }, { name: 'Technical' }], source: 'job' }),
   }),
 }));
@@ -29,7 +31,7 @@ beforeEach(() => {
   fake.recommendations = { 'i-1': 'shortlist' };
 });
 afterEach(() => {
-  Object.assign(fake, { ongoing: [], stage: 'interview', jobStage: 'interviewing' });
+  Object.assign(fake, { ongoing: [], pending: {}, stage: 'interview', jobStage: 'interviewing' });
 });
 
 describe('nextRoundOffer', () => {
@@ -60,6 +62,7 @@ describe('nextRoundOffer', () => {
     ['the job is closed', () => void (fake.jobStage = 'closed')],
     ['they were not advanced', () => void (fake.stage = 'not_advanced')],
     ['they withdrew', () => void (fake.stage = 'withdrawn')],
+    ['an invited guest has not accepted yet', () => void (fake.pending = { 'i-1': ['inv-1'] })],
     ['nothing is held yet', () => void (fake.completed = [])],
   ])('offers nothing when %s', async (_case, given) => {
     given();

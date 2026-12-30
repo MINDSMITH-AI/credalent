@@ -103,6 +103,10 @@ const answersLink = (chunks: ReactNode) => (
 /** The summary lines that tell the person to request evidence: a request already waiting replaces them (AIV-P1-466). */
 const ASKS_FOR_EVIDENCE: readonly string[] = ['verifyFirst', 'moreEvidence'];
 
+/** A round after the first is planned or under way: the person goes on, whatever is still thin (AIV-P1-784). */
+export const goesOn = ({ interview }: Pick<CandidateRow, 'interview'>) =>
+  !!interview && interview.round > 1 && interview.status !== 'completed';
+
 export function GlanceSummary({
   row,
   rows,
@@ -114,6 +118,7 @@ export function GlanceSummary({
   requestState = null,
   requestFailure = null,
   nextRound = null,
+  mayAsk = true,
 }: {
   /** The candidate's ranking row; null or unscored while the assessment is not ready. */
   row: CandidateRow | null;
@@ -131,6 +136,8 @@ export function GlanceSummary({
   requestFailure?: 'failed' | 'bounced' | null | undefined;
   /** The round to plan after a recommended one (AIV-P1-784): the headline says so, never "Request evidence". */
   nextRound?: NextRoundOffer | null | undefined;
+  /** The viewer may request evidence: a hiring owner or an interviewer is never told to (AIV-P1-784). */
+  mayAsk?: boolean;
 }) {
   const t = useTranslations();
   const tRank = useTranslations('ranking');
@@ -181,6 +188,9 @@ export function GlanceSummary({
       ]
     : [];
   const line = score ? suggestionLine(score, top) : null;
+  const asks = line !== null && ASKS_FOR_EVIDENCE.includes(line);
+  const interview = row?.interview;
+  const roundName = interview && (interview.roundName ?? t('interviews.roundNumber', { n: interview.round }));
   const caption = score ? formatScore(t, scoreOf(score)).caption : '';
   return (
     <section aria-labelledby="glance" className="flex flex-col gap-4">
@@ -230,9 +240,13 @@ export function GlanceSummary({
                       after: t('interviews.roundNumber', { n: nextRound.after }),
                       round: nextRound.name ?? t('interviews.roundNumber', { n: nextRound.round }),
                     })
-                  : waiting && line && ASKS_FOR_EVIDENCE.includes(line)
-                    ? waiting
-                    : t(`evidenceProfile.simple.line.${line ?? 'moreEvidence'}`, { name })}
+                  : asks && row && goesOn(row)
+                    ? t('evidenceProfile.simple.goesOn', { name, round: roundName ?? '' })
+                    : asks && waiting
+                      ? waiting
+                      : asks && !mayAsk && interview?.status === 'completed'
+                        ? t('evidenceProfile.simple.held', { name, round: roundName ?? '' })
+                        : t(`evidenceProfile.simple.line.${line ?? 'moreEvidence'}`, { name })}
             </p>
             {/* The ring already names the caption to assistive technology. */}
             <p aria-hidden="true" className="text-body text-on-panel-2">
