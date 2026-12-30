@@ -1,9 +1,10 @@
 'use client';
 
 import { useTranslations } from '@credalent/i18n/react';
-import { APPROVAL_REASON_MAX, RETURN_NOTE_MAX } from '@credalent/jobs';
+import { APPROVAL_REASON_MAX, RETURN_NOTE_MAX, type ProtectedLine } from '@credalent/jobs';
 import { ButtonRow, Button, Card, Label, Note, PreviewConfirmCard, SuccessBanner, Textarea } from '@credalent/ui';
 import { useId } from 'react';
+import { ListedWordingNote } from '@/features/job-header/index.ts';
 import type { ReviewView, RubricDecisionView } from '../domain/rubric.ts';
 
 type Props = {
@@ -17,6 +18,12 @@ type Props = {
   canSend: boolean;
   /** A version the viewer sent: it is with the hiring owner, and they may still approve it themselves. */
   withOwner: boolean;
+  /**
+   * Lines of the job's title and description that ask for a gender, an age, a marital status, a nationality or a photo
+   * (AIV-P1-773): quoted in the approval preview, because an approved job may be listed as written. A warning only.
+   * The title alone is read for an agency client's job, whose description is not listed.
+   */
+  flagged: Pick<ProtectedLine, 'line' | 'asks'>[];
 };
 
 /**
@@ -26,7 +33,13 @@ type Props = {
  * competencies and a required reason; only its Confirm approves, and the reason goes to the audit log (AIV-P1-165).
  * No artboard draws it; it follows the Rubric artboard's publish panel and the ERubric and ENewer emails' words.
  */
-export function RubricDecision({ review, decision, outdatedLink, canReturn, withOwner }: Omit<Props, 'canSend'>) {
+export function RubricDecision({
+  review,
+  decision,
+  outdatedLink,
+  canReturn,
+  withOwner,
+}: Omit<Props, 'canSend' | 'flagged'>) {
   const title = withOwner ? 'titleSent' : canReturn ? 'title' : 'titleDraft';
   const t = useTranslations('rubric.decide');
   const ta = useTranslations('access');
@@ -116,7 +129,8 @@ export function RubricDecisionActions({
   decision,
   canReturn,
   canSend,
-}: Pick<Props, 'review' | 'decision' | 'canReturn' | 'canSend'>) {
+  flagged,
+}: Pick<Props, 'review' | 'decision' | 'canReturn' | 'canSend' | 'flagged'>) {
   const t = useTranslations('rubric.decide');
   const tr = useTranslations('rubric');
   const tp = useTranslations('proficiency');
@@ -155,6 +169,7 @@ export function RubricDecisionActions({
         onCancel={() => {}}
       >
         <div className="flex flex-col gap-4">
+          <ListedWordingNote lines={flagged} />
           <ul className="flex flex-col gap-2">
             {review.competencies.map((c) => (
               <li key={c.name} className="flex flex-col">

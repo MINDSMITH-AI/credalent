@@ -27,7 +27,6 @@ export function ListingDecision({
   const headingId = useId();
   const decisionErrorId = useId();
   const name = t('heading', { title: item.title, workspace: item.workspaceName });
-  const fixes = item.flags.map((f) => t(`fix.${f.rule}`));
   const cardRef = useRef<HTMLElement>(null);
   const { decision, message, reason } = view.errors;
   // The shared field error has no live region: a failed review moves focus to the first invalid field, which reads it.
@@ -47,14 +46,15 @@ export function ListingDecision({
           </h2>
         </div>
         <ListingFinding flags={item.flags} />
-        <p className="text-meta text-text-2">
-          {t('suggested', {
-            count: fixes.length,
-            first: fixes[0] ?? '',
-            second: fixes[1] ?? '',
-            third: fixes[2] ?? '',
-          })}
-        </p>
+        {/* One fix for each rule that matched, in the order the finding names them. */}
+        <div className="text-meta text-text-2">
+          <p>{t('suggested')}</p>
+          <ul className="list-disc ps-5">
+            {item.flags.map((f) => (
+              <li key={f.rule}>{t(`fix.${f.rule}`)}</li>
+            ))}
+          </ul>
+        </div>
         <SegmentedControl
           legend={t('decision')}
           value={view.decision ?? ''}

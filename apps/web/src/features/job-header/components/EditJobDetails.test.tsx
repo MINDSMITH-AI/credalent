@@ -5,6 +5,7 @@ import { IntlProvider } from '@credalent/i18n/react';
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { nativeSelect } from '@credalent/ui/testing';
+import type { ProtectedLine } from '@credalent/jobs';
 import type { EditDetailsView } from '../domain/editDetails.ts';
 import { EditJobDetails } from './EditJobDetails.tsx';
 
@@ -38,12 +39,40 @@ const view: EditDetailsView = {
   onSave: vi.fn(),
 };
 
-const show = (published: boolean, more: Partial<EditDetailsView> = {}) =>
+const show = (
+  published: boolean,
+  more: Partial<EditDetailsView> = {},
+  flagged: Pick<ProtectedLine, 'line' | 'asks'>[] = [],
+) =>
   render(
     <IntlProvider {...intl}>
-      <EditJobDetails view={{ ...view, ...more }} jobId="0190d4a2-0000-7000-8000-000000000003" published={published} />
+      <EditJobDetails
+        view={{ ...view, ...more }}
+        jobId="0190d4a2-0000-7000-8000-000000000003"
+        published={published}
+        flagged={flagged}
+      />
     </IntlProvider>,
   );
+
+// AIV-P1-773 (S2 of the review): an edit to a listed job is public as soon as it is saved.
+describe('A listed job whose words ask for a protected trait', () => {
+  it('quotes the line under the description, and still lets her save', () => {
+    const onSave = vi.fn();
+    show(true, { onSave }, [{ line: 'Women only.', asks: ['gender'] }]);
+    expect(
+      screen.getByText('It asks for something other than the work. Consider removing it.', { exact: false }),
+    ).toBeTruthy();
+    expect(screen.getByText('“Women only.” asks for a gender.')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+    expect(onSave).toHaveBeenCalledOnce();
+  });
+
+  it('says nothing with no such line', () => {
+    show(true);
+    expect(screen.queryByText(/asks for/)).toBeNull();
+  });
+});
 
 describe('Edit job details (AIV-P1-207)', () => {
   it('Scenario: the form says the scoring guide does not change, and links to it', () => {

@@ -1976,6 +1976,8 @@
     "redraftRenamed": "Renamed “{from}” to “{to}”.",
     "renamed": "Renamed “{from}” to “{to}”, so it is judged on work shown, not time spent.",
     "leftOutGuard": "Left out: “{line}” {reason}",
+    "leftOutProtected": "Left out of scoring: “{line}” It asks for {asks}, which says nothing about the work.",
+    "leftOutWith": "Also left out: {names}, which rested on this line alone.",
     "leftOutReason": {
       "pedigree": "It asks for a kind of employer or school, not a competency.",
       "years": "It asks for years, not work.",
@@ -5095,14 +5097,20 @@
         "photo": "Asks for a photo. It is not evidence of ability to do the job.",
         "age": "States an age limit of {age}. It is not evidence of ability to do the job.",
         "photoAge": "Asks for a photo and states an age limit of {age}. Neither is evidence of ability to do the job.",
+        "gender": "Asks for a gender. It is not evidence of ability to do the job.",
+        "marital": "Asks about marital status. It is not evidence of ability to do the job.",
+        "nationality": "Asks for a nationality. It is not evidence of ability to do the job.",
         "pay": "Asks applicants to pay. A job must cost them nothing."
       },
       "fix": {
-        "photo": "the photo request",
-        "age": "the age limit",
-        "pay": "the request to pay"
+        "photo": "Remove the photo request.",
+        "age": "Remove the age limit.",
+        "gender": "Remove the gender requirement.",
+        "marital": "Remove the marital status requirement.",
+        "nationality": "Remove the nationality requirement.",
+        "pay": "Remove the request to pay."
       },
-      "suggested": "{count, plural, one {Suggested: Remove {first}.} =2 {Suggested: Remove {first}, then remove {second}.} other {Suggested: Remove {first}, then remove {second}, then remove {third}.}}",
+      "suggested": "Suggested:",
       "decision": "Decision",
       "chooseDecision": "Choose a decision.",
       "choices": {
@@ -8541,6 +8549,19 @@
       "total": "Total applications",
       "basis": "Applications received, not page visits. An application that arrived by two sources shows under both, so the sources can add up to more than the total. The source is never used in scoring or ranking."
     }
+  },
+  "fairWording": {
+    "traits": {
+      "gender": "a gender",
+      "age": "an age",
+      "marital": "a marital status",
+      "nationality": "a nationality",
+      "photo": "a photo"
+    },
+    "listed": "{count, plural, one {Candidates who can see this job read this line as written.} other {Candidates who can see this job read these lines as written.}}",
+    "listedDescription": "{count, plural, one {Where candidates can see this job’s description, they read this line as written.} other {Where candidates can see this job’s description, they read these lines as written.}}",
+    "consider": "{count, plural, one {It asks for something other than the work. Consider removing it.} other {They ask for something other than the work. Consider removing them.}}",
+    "line": "“{line}” asks for {asks}."
   },
   "proficiency": {
     "level": "{level, select, 1 {Foundation} 2 {Developing} 3 {Proficient} 4 {Advanced} 5 {Expert} other {{level}}} ({level} of 5)"

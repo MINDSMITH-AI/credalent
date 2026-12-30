@@ -1,6 +1,7 @@
 'use client';
 
 import { useTranslations } from '@credalent/i18n/react';
+import type { ProtectedLine } from '@credalent/jobs';
 import { Button, Dialog, DialogClose, DialogFooter, IconButton, Input, Label, Select, Textarea } from '@credalent/ui';
 import { Pencil } from 'lucide-react';
 import type { Route } from 'next';
@@ -12,6 +13,7 @@ import { DESCRIPTION_MAX, TEXT_MAX } from '@/features/job-new/domain/jobNew.ts';
 import { SENIORITY_LEVELS, SENIORITY_TRACKS, type EditDetailsView } from '../domain/editDetails.ts';
 import { jobPageHref } from '../domain/jobHeader.ts';
 import { ApplicationDaysFields } from './ApplicationDaysFields.tsx';
+import { ListedWordingNote } from './ListedWordingNote.tsx';
 
 // AIV-P1-556 deviation: the seniority's track and level selects, as on Add a job; no artboard draws them yet.
 /**
@@ -19,6 +21,7 @@ import { ApplicationDaysFields } from './ApplicationDaysFields.tsx';
  * (AIV-P2-018, what "Jobs by pace" on My desk measures it against), prefilled, with
  * Save as the one primary button. The scoring guide never changes here; the form says so and links to it.
  * With the days public applications open and close (AIV-P3-017).
+ * A listed job's title or description that asks for a protected trait is quoted under the description (AIV-P1-773).
  * Deviations: the Rubric artboard draws no edit form for the job fields (this ticket adds it), nor the application days
  * (no artboard draws them); a controller hook with
  * the add-a-job zod rules instead of React Hook Form, which is not installed (AGENTS.md 4 allows a small form).
@@ -27,10 +30,13 @@ export function EditJobDetails({
   view,
   jobId,
   published,
+  flagged,
 }: {
   view: EditDetailsView;
   jobId: string;
   published: boolean;
+  /** Lines of the title and description, as typed, that ask for a protected trait (AIV-P1-773); empty when not listed. */
+  flagged: Pick<ProtectedLine, 'line' | 'asks'>[];
 }) {
   const t = useTranslations('jobHeader.details');
   const tCard = useTranslations('jobHeader.owner');
@@ -99,6 +105,7 @@ export function EditJobDetails({
             value={view.values.description}
             onChange={(event) => view.onChange('description', event.target.value)}
           />
+          <ListedWordingNote lines={flagged} />
         </div>
         <div className="flex flex-col gap-2">
           <Label htmlFor={`${id}-location`}>{t('location')}</Label>

@@ -35,6 +35,42 @@ describe('listingFlags', () => {
     expect(listingFlags({ ...listing, title: 'Senior Product Manager, Payments' })).toEqual([]);
   });
 
+  it('Scenario: Operator moderation covers the same kinds (AIV-P1-773)', () => {
+    const description = 'Male candidates only, aged 25 to 35, single, Arab nationals preferred.';
+    expect(listingFlags({ ...listing, description })).toEqual([
+      { rule: 'age', limit: 35 },
+      { rule: 'gender' },
+      { rule: 'marital' },
+      { rule: 'nationality' },
+    ]);
+    for (const [line, rule] of [
+      ['Female candidates only.', 'gender'],
+      ['Single applicants preferred.', 'marital'],
+      ['Filipino nationals only.', 'nationality'],
+    ] as const)
+      expect(listingFlags({ ...listing, description: line })).toEqual([{ rule }]);
+    expect(
+      listingFlags({ ...listing, description: 'Build single sign-on for Arabic speakers. All nationalities welcome.' }),
+    ).toEqual([]);
+  });
+
+  // S4 of the review: one multi-line pattern over the whole listing took seconds on blank lines.
+  it('reads a long, mostly blank listing in well under a second', () => {
+    const started = performance.now();
+    expect(listingFlags({ ...listing, description: `${'\n'.repeat(50_000)}Women only.` })).toEqual([
+      { rule: 'gender' },
+    ]);
+    expect(performance.now() - started).toBeLessThan(1_000);
+  });
+
+  // Review 2: main matched a label and its value across a line break.
+  it('reads a label and its value on two lines as one', () => {
+    expect(listingFlags({ ...listing, description: 'Age limit:\n30\nGender:\nMale' })).toEqual([
+      { rule: 'age', limit: 30 },
+      { rule: 'gender' },
+    ]);
+  });
+
   it('reads every public word: a competency the candidate sees counts too', () => {
     const job = {
       ...listing,

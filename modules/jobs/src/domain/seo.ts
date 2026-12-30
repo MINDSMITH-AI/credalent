@@ -34,18 +34,26 @@ export const asksApplicantsToPay = (text: string): boolean =>
 
 // The photo and age-limit rules (#530) in the same style: phrasings, with the same negation window, so "photo editing",
 // "photo ID", "product photos", "minimum age 18", "under 30 minutes" and "a team of up to 30" do not match.
-// shortcut: English phrasings only; a match only puts the listing in the moderation queue, never takes it down. Extend
-// the lists as the queue shows real cases.
-const PHOTO = String.raw`(?:photo(?:graph)?|picture|headshot|selfie)s?\b(?![\s-]*(?:id|identification|editing|retouching)\b)`;
-const ADJECTIVES = String.raw`(?:(?:a|an|your|one|recent|current|clear|passport[\s-]sized?|full[\s-]length|colou?r|professional|personal)\s+){0,3}`;
+// A photo of something else is not a request (AIV-P1-773): "a photo of the damage", "photos required for each asset";
+// so "Send a photo of the full body" is missed.
+// shortcut: English phrasings only; a match only puts the listing in the moderation queue, never takes it down.
+// "Upload photos to the product catalogue" still matches: a thing's photo worded as a person's would be. Extend the
+// lists as the queue shows real cases.
+const PHOTO = String.raw`(?:photo(?:graph)?|picture|headshot|selfie)s?\b(?![\s-]*(?:id|identification|editing|retouching|library|editor|desk)\b)(?!\s+per\b)(?!\s+of\s+(?!you\b|your|(?:(?:the|an?|each|every|job)\s+)*(?:applicants?|candidates?)\b))`;
+const ADJECTIVES = String.raw`(?:(?:a|an|your|one|two|recent|current|clear|passport|passport[\s-]sized?|full[\s-]length|colou?r|professional|personal)\s+){0,3}`;
 const PHOTO_PATTERNS = [
-  // "Send your CV with a recent photo", "attach a passport-size photo".
+  // "Send your CV with a recent photo", "attach a passport-size photo", "share your photo".
   new RegExp(
-    String.raw`\b(?:attach|send|include|upload|submit|enclose|provide|with|add)\s+${ADJECTIVES}${PHOTO}`,
+    String.raw`\b(?:attach|send|include|upload|submit|enclose|provide|with|add|share)\s+${ADJECTIVES}${PHOTO}`,
     'gi',
   ),
-  // "Photo required", "a photograph is mandatory".
-  new RegExp(String.raw`\b${PHOTO}\s+(?:is\s+|are\s+)?(?:required|mandatory|needed|a must)\b`, 'gi'),
+  // "Photo required", "a photograph is mandatory", "photo must be attached"; not "photos required for each asset".
+  new RegExp(
+    String.raw`\b${PHOTO}\s+(?:is\s+|are\s+)?(?:required|mandatory|needed|a must|must\s+be\s+(?:attached|included|enclosed|provided|submitted|sent))\b(?!\s+(?:for|on|in)\s+(?:each|every|all)\s+(?!(?:applicants?|candidates?|applications?|cvs?)\b))`,
+    'gi',
+  ),
+  // "Send CV and photo".
+  new RegExp(String.raw`\b(?:cv|resume|résumé)\s+(?:and|with|plus|&)\s+${ADJECTIVES}${PHOTO}`, 'gi'),
 ];
 
 export const asksForPhoto = (text: string): boolean =>
@@ -56,20 +64,34 @@ export const asksForPhoto = (text: string): boolean =>
   );
 
 // An upper age only: a legal minimum ("minimum age 18", "aged 18 or over") is not a limit on who may apply.
+// Not the age of the people or things the work is about (AIV-P1-773): "Teach adults aged 18 to 65", "buildings under
+// 30 years old". So "Adults aged 21 to 35 may apply", "Young adults aged 18 to 25 wanted", "Residents aged 21 to 40
+// may apply" and "University students aged 18 to 24" are missed. Extend the list when the queue shows another.
+const NOT_OTHERS = String.raw`(?<!\b(?:adults?|children|kids|minors|pupils|students|learners|patients|residents|customers|clients|guests|users|classes|groups|buildings|vehicles|properties|assets)\s*,?\s+)`;
+const RANGE = String.raw`(?:between\s+)?\d{2}\s*(?:-|–|to|and)\s*(\d{2})`;
 const AGE_PATTERNS = [
   // "age limit of 30", "Age limit: 30", "maximum age 35", "Age: below 30".
   /\bage\s*(?:limit|max(?:imum)?)\s*(?:of|is|:)?\s*(\d{2})\b/gi,
   /\bmax(?:imum|\.)?\s+age\s*(?:of|is|:)?\s*(\d{2})\b/gi,
   /\bage\s*:?\s*(?:below|under|less than|up to)\s*(\d{2})\b/gi,
   // "under the age of 30", "not older than 35 years", "below 30 years old".
-  /\b(?:under|below|younger than|no older than|not older than|not over)\s+(?:the\s+age\s+of\s+(\d{2})\b|(\d{2})\s*(?:years?|yrs?)(?:\s+(?:old|of\s+age))?\b)/gi,
+  new RegExp(
+    String.raw`\b${NOT_OTHERS}(?:under|below|younger than|no older than|not older than|not over)\s+(?:the\s+age\s+of\s+(\d{2})\b|(\d{2})\s*(?:years?|yrs?)(?:\s+(?:old|of\s+age))?\b)`,
+    'gi',
+  ),
   // "30 years or under", "35 years old or younger".
   /\b(\d{2})\s*(?:years?|yrs?)(?:\s+old)?\s+or\s+(?:under|younger|below|less)\b/gi,
-  // "Aged 22-30", "aged between 25 and 35": the upper end.
-  /\baged?\s*(?:between\s+)?\d{2}\s*(?:-|–|to|and)\s*(\d{2})\b/gi,
+  // "Aged 22-30", "staff aged between 25 and 35": the upper end.
+  new RegExp(String.raw`\b${NOT_OTHERS}aged?\s*${RANGE}\b`, 'gi'),
+  // "Age: 25 to 35 years", "Age range: 20-30", "Age should be between 25 and 35", "Preferred age 25-30".
+  new RegExp(String.raw`\bage(?:\s+(?:range|group|bracket))?\s*(?:[:–-]|(?:should|must)\s+be)\s*${RANGE}\b`, 'gi'),
+  // "Between 25 and 35 years old", "candidates should be 25-35 years old".
+  new RegExp(String.raw`\b${NOT_OTHERS}${RANGE}\s*(?:years?|yrs?)\s+(?:old|of\s+age)\b`, 'gi'),
+  // "Must be under 35.", and nothing after the number: "replies must be under 30 minutes" is not an age.
+  /(?<=^|\b(?:candidates?|applicants?)\s+)(?:must|should)\s+be\s+(?:under|below|younger\s+than)\s+(\d{2})\b(?=\s*(?:[.,;)]|$))/gi,
 ];
 
-/** The upper age a listing states for applicants (18 to 70, so "pupils aged 11 to 14" is not one), or null. */
+/** The upper age one line of a listing states for applicants (18 to 70, so "pupils aged 11 to 14" is not one), or null. */
 export function ageLimitIn(text: string): number | null {
   for (const pattern of AGE_PATTERNS)
     for (const m of text.matchAll(pattern)) {

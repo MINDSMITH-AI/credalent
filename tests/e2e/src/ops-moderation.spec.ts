@@ -146,9 +146,11 @@ test("Feature: Moderation queue: Remove never deletes, and the owner's appeal pu
     await expect(card(page, warehouse)).toContainText(
       'Asks for a photo and states an age limit of 30. Neither is evidence of ability to do the job.',
     );
-    await expect(card(page, warehouse)).toContainText(
-      'Suggested: Remove the photo request, then remove the age limit.',
-    );
+    await expect(card(page, warehouse)).toContainText('Suggested:');
+    await expect(card(page, warehouse).getByRole('listitem')).toHaveText([
+      'Remove the photo request.',
+      'Remove the age limit.',
+    ]);
     await expectAccessible(page);
 
     // Scenario: Remove unpublishes (a missing reason is refused in Moderation.test.tsx).
