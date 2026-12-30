@@ -1607,6 +1607,26 @@ describe('operator messages', () => {
     await admin.execute(sql`delete from notifications.wording`);
   });
 
+  // AIV-P2-245. SAFETY: mutation check: made the list's `company` filter undefined -> this test failed
+  it('a company’s messages: to everyone, to it by name, and a known problem’s once it was told', async () => {
+    const create = (title: string, over: Parameters<typeof message>[0]) =>
+      operator().messages.create(PIA, message({ title, ...over }));
+    await create('To all', {});
+    await create('To Ws', { scope: 'chosen', workspaceIds: [ws] });
+    await create('To Other', { scope: 'chosen', workspaceIds: [other] });
+    await create('Problem', { scope: 'problem', problemId: '0190d4a2-0000-7000-8000-00000000c001' });
+    const titles = async (workspaceId: string) =>
+      (await operator().messages.list({ workspaceId })).rows.map((r) => r.title).toSorted();
+    expect(await titles(ws)).toEqual(['To Ws', 'To all']);
+    // The problem hit the other company only: it is sent to it once delivered.
+    expect(await titles(other)).toEqual(['To Other', 'To all']);
+    await fanOut();
+    expect(await titles(other)).toEqual(['Problem', 'To Other', 'To all']);
+    expect(await titles(ws)).toEqual(['To Ws', 'To all']);
+    expect((await operator().messages.list({ workspaceId: ws })).total).toBe(2);
+    await expect(operator().messages.list({ workspaceId: 'ws' })).rejects.toThrow();
+  });
+
   // SAFETY: mutation check: told every member instead of the ids the recipient insert returns -> this test failed
   it('tells each person once, of two workspaces too, after a crash halfway and a retry', async () => {
     const id = await operator().messages.create(PIA, message());

@@ -442,6 +442,25 @@ describe('the one list', () => {
     expect((await ids('solved')).toSorted()).toEqual([a.id, c.id].toSorted());
   });
 
+  // AIV-P2-245. SAFETY: mutation check: made the queue's `company` filter undefined -> this test failed
+  it('a company’s requests are its own only, open and solved, and never a candidate’s question', async () => {
+    const [a, b, c] = await three();
+    await withCandidateAccount(app, '0190d4a2-0000-7000-8000-00000000b552', (tx) =>
+      createCandidateQuestions(tx, '0190d4a2-0000-7000-8000-00000000b552', clock).ask({
+        requestKey: crypto.randomUUID(),
+        text: 'Synthetic upload stops',
+      }),
+    );
+    const of = (workspaceId: string, filter = 'all') => team.listRequests(PIA, { workspaceId, filter });
+    expect((await of(harbour)).requests.map((r) => r.id)).toEqual([b.id]);
+    expect((await of(harbour)).counts).toEqual({ all: 1, new: 1, mine: 0, waiting: 0, solved: 0 });
+    await team.solveAsTeam(PIA, a.id);
+    expect((await of(gulf)).requests.map((r) => r.id)).toEqual([c.id]);
+    expect((await of(gulf, 'solved')).requests.map((r) => r.id)).toEqual([a.id]);
+    expect((await of(gulf)).total).toBe(1);
+    await expect(of('gulf')).rejects.toThrow(SupportError);
+  });
+
   it('search finds requests of every workspace by number or title words, open ones first, with no text', async () => {
     const [a, b, c] = await three();
     const ids = async (term: string) => (await team.search(term, 6)).map((r) => r.id);

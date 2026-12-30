@@ -136,6 +136,7 @@ export type Index = {
     filter: QueueFilter,
     operatorId: string,
     page: number,
+    workspaceId?: string,
   ): Promise<{ rows: IndexRow[]; counts: Record<QueueFilter, number> }>;
   openByAssignee(): Promise<Record<string, number>>;
   /** Every workspace and candidate account that has a request, each once. */

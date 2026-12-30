@@ -67,7 +67,9 @@ export type ConsolePorts = {
 };
 
 const id = z.uuid();
-const querySchema = z.object({ filter: z.enum(QUEUE_FILTERS).default('all'), page: pageSchema }).strict();
+const querySchema = z
+  .object({ filter: z.enum(QUEUE_FILTERS).default('all'), page: pageSchema, workspaceId: id.optional() })
+  .strict();
 
 const done = (r: SupportRequest) => Number(r.status === 'fixed' || r.status === 'closed');
 
@@ -183,10 +185,13 @@ export function consoleUseCases(p: ConsolePorts) {
   }
 
   return {
-    /** Open requests of every workspace, least time left first: unanswered ones, then answered, then waiting. */
+    /**
+     * Open requests of every workspace, least time left first: unanswered ones, then answered, then waiting. With
+     * `workspaceId`, that company's only (the counts too); a candidate's question has none, so it is never among them.
+     */
     async listRequests(operatorId: string, query: unknown = {}) {
-      const { filter, page } = parse(querySchema, query);
-      const { rows, counts } = await p.index.queue(filter, parse(id, operatorId), page);
+      const { filter, page, workspaceId } = parse(querySchema, query);
+      const { rows, counts } = await p.index.queue(filter, parse(id, operatorId), page, workspaceId);
       const requests = await rowsOf(rows);
       return {
         requests,
