@@ -144,3 +144,22 @@ describe('QualityReport', () => {
     expect(found.violations).toEqual([]);
   });
 });
+
+const signalRows = () => screen.getAllByRole('button', { name: /^Show AI quality signals of/ });
+
+describe('"By workspace"', () => {
+  it('shows 10 a page with the pager', () => {
+    draw(
+      qualityView(
+        Array.from({ length: 12 }, (_, n) => ({
+          id: `w${n}`,
+          name: `Sample Workspace ${String(n).padStart(2, '0')}`,
+          counts: { feedback: [], outcomes: [] },
+        })),
+      ),
+    );
+    expect(signalRows()).toHaveLength(10);
+    fireEvent.click(screen.getByRole('button', { name: 'Next page' }));
+    expect(signalRows()).toHaveLength(2);
+  });
+});

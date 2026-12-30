@@ -26,10 +26,11 @@ import {
   SegmentedControl,
   Steps,
   Textarea,
+  FieldError,
 } from '@credalent/ui';
 import { Check, Clock, FileText, Lock, Send, UserPlus } from 'lucide-react';
 import Link from 'next/link';
-import type { ReactNode } from 'react';
+import { useId, type ReactNode, type Ref } from 'react';
 import type {
   AssignTarget,
   ReplyView,
@@ -224,7 +225,7 @@ function Composer({
   asker,
   candidate,
 }: {
-  reply: ReplyView;
+  reply: ReplyView & { formRef?: Ref<HTMLFormElement> };
   answers: SavedAnswer[];
   asker: string;
   candidate: boolean;
@@ -233,8 +234,9 @@ function Composer({
   const ts = useTranslations('ops.support');
   const tForm = useTranslations('forms');
   const note = reply.mode === 'note';
+  const errorId = useId();
   return (
-    <>
+    <form ref={reply.formRef} className="flex flex-col gap-3" onSubmit={(event) => event.preventDefault()}>
       <SegmentedControl
         legend={<span className="sr-only">{t('write')}</span>}
         value={reply.mode}
@@ -257,7 +259,9 @@ function Composer({
         readOnly={reply.pending}
         value={reply.text}
         onChange={(e) => reply.onTextChange(e.target.value)}
+        {...(reply.missing && { 'aria-invalid': true, 'aria-describedby': errorId })}
       />
+      {reply.missing && <FieldError id={errorId}>{t(note ? 'writeNote' : 'writeMessage')}</FieldError>}
       <SupportError error={reply.error} />
       <div className="flex flex-wrap items-center justify-between gap-2">
         <Dialog
@@ -312,7 +316,7 @@ function Composer({
           )}
         </div>
       </div>
-    </>
+    </form>
   );
 }
 

@@ -1,11 +1,11 @@
 import { defaultLocale, defaultTimeZone, getTranslations, intlConfig } from '@credalent/i18n';
 import type { Metadata, Route } from 'next';
 import { redirect } from 'next/navigation';
-import { AuditLog } from '@/features/ops/components/AuditLog.tsx';
-import { auditHref, auditParamsSchema, toEntryQuery } from '@/features/ops/domain/audit.ts';
+import { auditHref, auditParamsSchema, badDays, toEntryQuery } from '@/features/ops/domain/audit.ts';
 import { PageHeader } from '@credalent/ui';
 import { RootIntl } from '@/features/shell/components/RootIntl.tsx';
 import { listPlatformAudit, platformOperator } from '@/server/operator';
+import { AuditClient } from './AuditClient.tsx';
 
 export async function generateMetadata(): Promise<Metadata> {
   await platformOperator('audit.read');
@@ -21,9 +21,13 @@ export default async function AuditPage({ searchParams }: PageProps<'/ops/audit'
   const params = auditParamsSchema.parse(raw);
   // Every given parameter must be one the page keeps, as written: an empty (an unset GET form field), repeated, malformed
   // or unknown one is dropped, and a day typed as "8 December 2026" becomes its ISO day, so the URL is the canonical one.
-  const kept = params as Record<string, string | undefined>;
+  // A hand-typed day that cannot be read is replaced by the word "invalid", so its text leaves the address; the field is
+  // marked and no entry is shown. The form itself never sends one (useAuditDatesController).
+  const invalid = badDays(raw);
+  const canonical = { ...params, ...(invalid.from && { from: 'invalid' }), ...(invalid.to && { to: 'invalid' }) };
+  const kept: Record<string, string | undefined> = canonical;
   if (!Object.entries(raw).every(([key, value]) => value !== '' && value === kept[key]))
-    redirect(auditHref(params) as Route);
+    redirect(auditHref(canonical) as Route);
   const [t, utc, { rows, nextCursor, operators }] = await Promise.all([
     getTranslations(defaultLocale, defaultTimeZone),
     intlConfig(defaultLocale, 'UTC'),
@@ -34,8 +38,8 @@ export default async function AuditPage({ searchParams }: PageProps<'/ops/audit'
       <PageHeader title={t('ops.audit.title')} />
       {/* The log is bucketed by UTC day, so its times and day filters read in UTC, stated beside them (AIV-P1-353). */}
       <RootIntl {...utc}>
-        <AuditLog
-          filters={{ params, operators }}
+        <AuditClient
+          filters={{ params, operators, invalid }}
           table={{
             status: 'ready',
             rows,

@@ -6,10 +6,15 @@ import { PostgreSqlContainer, type StartedPostgreSqlContainer } from '@testconta
 import type { AuditContract } from '@credalent/audit';
 import { createAudit } from '@credalent/audit/composition';
 import { storeNotification } from '@credalent/notifications/composition';
-import { createDb, withWorkspace, type Db, type Tx } from '@credalent/db';
+import { createDb, withCandidateAccount, withWorkspace, type Db, type Tx } from '@credalent/db';
 import { log } from '@credalent/observability';
 import { SupportError, type SupportConsole, type SupportContract, type TeamReply } from '@credalent/support';
-import { createSupport, createSupportConsole, createSupportPurge } from '@credalent/support/composition';
+import {
+  createSupport,
+  createSupportConsole,
+  createSupportPurge,
+  createCandidateQuestions,
+} from '@credalent/support/composition';
 import { WorkspacePausedError, type WorkspaceContext, type WorkspacesContract } from '@credalent/workspaces';
 import { activeMemberAsSystem, createWorkspaces } from '@credalent/workspaces/composition';
 import { sql } from 'drizzle-orm';
@@ -140,6 +145,7 @@ beforeEach(async () => {
   replies = [];
   hookFails = false;
   await admin.execute(sql`truncate support.request, support.message, support.request_index, support.problem,
+    support.candidate_request, support.candidate_message,
     support.problem_follower, support.problem_follower_index, notifications.notification`);
 });
 
@@ -421,7 +427,7 @@ describe('the one list', () => {
       [c.id, 150],
     ]);
     expect(all.requests.map((r) => r.workspaceId)).toEqual([gulf, harbour, gulf]);
-    expect(all.counts).toEqual({ all: 3, new: 3, mine: 0, waiting: 0 });
+    expect(all.counts).toEqual({ all: 3, new: 3, mine: 0, waiting: 0, solved: 0 });
     await team.takeRequest(PIA, c.id);
     await teamReply(b.id);
     const ids = async (filter: string) => (await team.listRequests(PIA, { filter })).requests.map((r) => r.id);
@@ -432,7 +438,40 @@ describe('the one list', () => {
     expect(await ids('all')).toEqual([a.id, c.id, b.id]);
     await team.solveAsTeam(PIA, a.id);
     await as(FAROUK, (ctx) => support.close(ctx, c.id));
-    expect((await team.listRequests(PIA)).counts).toEqual({ all: 1, new: 0, mine: 0, waiting: 1 });
+    expect((await team.listRequests(PIA)).counts).toEqual({ all: 1, new: 0, mine: 0, waiting: 1, solved: 2 });
+    expect((await ids('solved')).toSorted()).toEqual([a.id, c.id].toSorted());
+  });
+
+  it('search finds requests of every workspace by number or title words, open ones first, with no text', async () => {
+    const [a, b, c] = await three();
+    const ids = async (term: string) => (await team.search(term, 6)).map((r) => r.id);
+    expect(await ids(a.number)).toEqual([a.id]);
+    expect(await ids(b.number.replace('CR-', 'cr '))).toEqual([b.id]);
+    now = gulfTime(24, '11:00');
+    await team.solveAsTeam(PIA, a.id);
+    const found = await team.search('OPEN ANY', 6);
+    expect(found.map((r) => r.id).toSorted()).toEqual([a.id, b.id, c.id].toSorted());
+    expect(found.at(-1)).toMatchObject({ id: a.id, status: 'fixed' });
+    expect(found[0]).not.toHaveProperty('text');
+    expect(await ids('stays empty')).toEqual([]);
+    expect(await ids('100%')).toEqual([]);
+
+    // A candidate's question is found in the account's own scope, by how the account id ends and never who asked.
+    const SARA = '0190d4a2-0000-7000-8000-00000000b551';
+    await withCandidateAccount(app, SARA, (tx) =>
+      createCandidateQuestions(tx, SARA, clock).ask({
+        requestKey: crypto.randomUUID(),
+        text: 'Synthetic upload stops',
+      }),
+    );
+    expect(await team.search('upload stops', 6)).toMatchObject([
+      { askerUserId: null, workspaceId: null, candidate: { ending: '551' } },
+    ]);
+
+    // The solved one with that number stays first, however many open titles hold the same digits.
+    const digits = a.number.slice(3);
+    for (let i = 0; i < 6; i++) await ask(LAYLA, { title: `See ${digits}` });
+    expect((await ids(digits))[0]).toBe(a.id);
   });
 
   it('shows 10 a page', async () => {

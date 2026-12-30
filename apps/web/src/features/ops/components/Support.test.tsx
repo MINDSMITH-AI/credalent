@@ -90,7 +90,7 @@ const queue = (over: Partial<SupportQueue> = {}): SupportQueue => ({
   page: 1,
   total: 3,
   pageSize: 10,
-  counts: { all: 3, new: 2, mine: 1, waiting: 1 },
+  counts: { all: 3, new: 2, mine: 1, waiting: 1, solved: 0 },
   rows: [
     row(1, {}),
     row(2, { stuck: 'slow', minutesLeft: 150, assigneeUserId: PIA, assigneeName: 'Pia Platform' }),
@@ -129,6 +129,29 @@ describe('the one list', () => {
     expect(within(bar).getByRole('button', { name: 'New request for a customer' })).toBeTruthy();
     expect(within(bar).queryByRole('button', { name: 'Saved answers' })).toBeNull();
     expect(screen.getAllByRole('button', { name: 'New request for a customer' })).toHaveLength(1);
+  });
+
+  it('"Solved" lists fixed and closed requests with their status, and offers no "Take it" or "Assign"', async () => {
+    const solved = queue({
+      filter: 'solved',
+      total: 2,
+      counts: { all: 0, new: 0, mine: 0, waiting: 0, solved: 2 },
+      rows: [
+        row(1, { status: 'closed', minutesLeft: -30 }),
+        row(2, { status: 'fixed', assigneeUserId: PIA, assigneeName: 'Pia Platform' }),
+      ],
+    });
+    show(<SupportClient queue={solved} answers={[]} />);
+    expect(screen.getByRole('radio', { name: 'Solved 2' })).toBeTruthy();
+    const table = screen.getByRole('table', { name: 'Support requests' });
+    expect(within(table).getByRole('columnheader', { name: 'Status' })).toBeTruthy();
+    expect(table.textContent).toMatch(/Closed.*Nobody yet/);
+    expect(table.textContent).toMatch(/Fixed.*You/);
+    expect(table.textContent).not.toMatch(/Late by|Take it/);
+    expect(within(table).queryByRole('button')).toBeNull();
+    cleanup();
+    show(<SupportClient queue={{ ...solved, rows: [], total: 0 }} answers={[]} />);
+    expect(screen.getByText('Nothing under this filter.')).toBeTruthy();
   });
 
   it('names a candidate only by how their account id ends', () => {
@@ -174,7 +197,7 @@ describe('the one list', () => {
     cleanup();
     show(
       <SupportClient
-        queue={queue({ rows: [], total: 0, counts: { all: 0, new: 0, mine: 0, waiting: 0 } })}
+        queue={queue({ rows: [], total: 0, counts: { all: 0, new: 0, mine: 0, waiting: 0, solved: 0 } })}
         answers={[]}
       />,
     );
@@ -354,6 +377,20 @@ describe('one request', () => {
     expect(second).toMatchObject({ solve: true, key: first.key });
     await waitFor(() => expect(box()).toHaveProperty('value', ''));
   });
+
+  it.each([['Send and solve'], ['Send, wait for them']])(
+    '"%s" with an empty box marks the box, focuses it and sends nothing',
+    async (name) => {
+      show(<RequestClient request={detail()} answers={[]} />);
+      await userEvent.click(screen.getByRole('button', { name }));
+      expect(screen.getByText('Write your message first.')).toBeTruthy();
+      expect(box().getAttribute('aria-invalid')).toBe('true');
+      await waitFor(() => expect(document.activeElement).toBe(box()));
+      expect(actions.sendReply).not.toHaveBeenCalled();
+      await userEvent.type(box(), 'S');
+      expect(box().getAttribute('aria-invalid')).toBeNull();
+    },
+  );
 
   it('a send refused as closed gives the reason and keeps the text', async () => {
     actions.sendReply.mockResolvedValue({ error: 'closed' });

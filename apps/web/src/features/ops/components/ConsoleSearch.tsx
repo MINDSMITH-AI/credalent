@@ -6,6 +6,7 @@ import type { Route } from 'next';
 import Link from 'next/link';
 import { useId, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
 import { CONSOLE_TERM_MAX, type ConsoleRequestResult, type ConsoleSearchView } from '../domain/consoleSearch.ts';
+import { requestHref } from '../domain/support.ts';
 
 // AIV-P5-063: the search box every admin artboard draws in the console's top bar (AAudit, APrivacy: label "Search
 // workspaces, people and requests"). No artboard draws the results. Deviations:
@@ -22,11 +23,12 @@ const option =
 export function ConsoleSearch({ view, onChoose }: { view: ConsoleSearchView; onChoose: () => void }) {
   const t = useTranslations('ops.search');
   const tType = useTranslations('ops.workspaces.type');
+  const tSupport = useTranslations('ops.support');
   const id = useId();
   const box = useRef<HTMLDivElement>(null);
   const [focused, setFocused] = useState<string | null>(null);
-  const { workspaces, requests } = view.results;
-  const found = workspaces.length + requests.length;
+  const { workspaces, requests, support } = view.results;
+  const found = workspaces.length + requests.length + support.length;
   const options = () => [...(box.current?.querySelectorAll<HTMLElement>('[role="option"]') ?? [])];
   const input = () => box.current?.querySelector('input');
 
@@ -91,7 +93,7 @@ export function ConsoleSearch({ view, onChoose }: { view: ConsoleSearchView; onC
     r.kind === 'privacy'
       ? link(r.id, '/ops/privacy', t('privacy', { ending: r.ending }), r.workspaceName)
       : link(r.id, '/ops/moderation', t('listing', { title: r.title }), r.workspaceName);
-  const group = (name: 'workspaces' | 'requests', items: ReactNode[]) =>
+  const group = (name: 'workspaces' | 'requests' | 'support', items: ReactNode[]) =>
     items.length > 0 && (
       // oxlint-disable-next-line jsx-a11y/prefer-tag-over-role -- ARIA's group inside a listbox; no native tag
       <div role="group" aria-labelledby={`${id}-${name}`}>
@@ -152,6 +154,22 @@ export function ConsoleSearch({ view, onChoose }: { view: ConsoleSearchView; onC
               'workspaces',
               workspaces.map((w) =>
                 link(w.id, `/ops/workspaces/${w.id}`, t('workspace', { name: w.name, type: tType(w.type) })),
+              ),
+            )}
+            {group(
+              'support',
+              support.map((r) =>
+                link(
+                  r.id,
+                  requestHref(r.id),
+                  t('support', { number: r.number, title: r.title ?? tSupport('removed') }),
+                  [
+                    r.candidate ? tSupport('candidate', { ending: r.candidate }) : r.workspaceName,
+                    tSupport(`statuses.${r.status}`),
+                  ]
+                    .filter(Boolean)
+                    .join(' · '),
+                ),
               ),
             )}
             {group('requests', requests.map(request))}

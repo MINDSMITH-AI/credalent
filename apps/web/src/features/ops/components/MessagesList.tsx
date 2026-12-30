@@ -141,6 +141,8 @@ function Actions({ row }: { row: Row }) {
 /** Behind the row's arrow: only what the row does not say. */
 function Details({ row }: { row: Row }) {
   const t = useTranslations('ops.messages');
+  const format = useFormatter();
+  const { companies } = row;
   return (
     <div className="flex flex-col items-start gap-2 text-body text-text">
       <p className="break-words">{row.body}</p>
@@ -151,6 +153,16 @@ function Details({ row }: { row: Row }) {
           scope: t(`scope.${row.scope}`),
         })}
       </p>
+      {companies && companies.names.length > 0 && (
+        <p>
+          {t('companies', {
+            names: format.list(
+              companies.more > 0 ? [...companies.names, t('more', { count: companies.more })] : companies.names,
+              { type: 'conjunction' },
+            ),
+          })}
+        </p>
+      )}
       {row.sent > 0 &&
         (row.seen === null ? (
           <p className="text-meta text-text-2">{t('tooFew')}</p>

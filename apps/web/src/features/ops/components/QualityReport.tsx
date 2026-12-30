@@ -7,6 +7,7 @@ import {
   DataTable,
   IconButton,
   Kpi,
+  Pager,
   PeriodBars,
   StatusBadge,
   ValueBasis,
@@ -33,6 +34,8 @@ import { useReleaseDay } from './ModelChangeLog.tsx';
 // - a "Ranking this month" heading above the four tiles, and under "Alert lines" a "Change alert lines" button and a
 //   line saying the dispute line is not checked, none of which the artboard draws;
 // - the lead under the first heading and the "By workspace" intro say what is counted; the artboard's mention fairness.
+
+const PAGE = 10;
 
 type Props = {
   view: QualityView;
@@ -368,7 +371,13 @@ function Workspaces({ rows, ranking }: { rows: WorkspaceRow[]; ranking: RankingV
   const t = useTranslations('ops.quality.workspaces');
   const tq = useTranslations('ops.quality');
   const tc = useTranslations('tableCards');
+  const tp = useTranslations('pager');
   const [openId, setOpenId] = useState<string | null>(null);
+  const [wanted, setPage] = useState(0);
+  const pages = Math.ceil(rows.length / PAGE);
+  // Fewer rows after a re-read: stay on a page that exists.
+  const page = Math.max(0, Math.min(wanted, pages - 1));
+  const shown = rows.slice(page * PAGE, (page + 1) * PAGE);
   const details = detailsColumn(
     t('columns.details'),
     (open) => t(open ? 'hideDetails' : 'showDetails'),
@@ -395,7 +404,21 @@ function Workspaces({ rows, ranking }: { rows: WorkspaceRow[]; ranking: RankingV
         ascendingLabel: tc('ascending'),
         descendingLabel: tc('descending'),
       }}
-      rows={rows.map((row) => ({ ...row, ranking: ranking[row.id] }))}
+      rows={shown.map((row) => ({ ...row, ranking: ranking[row.id] }))}
+      footer={
+        pages > 1 && (
+          <Pager
+            page={page}
+            pages={pages}
+            onPage={setPage}
+            summary={tp('summary', { from: page * PAGE + 1, to: page * PAGE + shown.length, total: rows.length })}
+            label={tp('label')}
+            previousLabel={tp('previous')}
+            nextLabel={tp('next')}
+            status={tp('status', { page: page + 1, pages })}
+          />
+        )
+      }
       getRowId={(row) => row.id}
       emptyMessage={t('empty')}
     />

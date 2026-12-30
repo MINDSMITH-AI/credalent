@@ -177,6 +177,29 @@ export function supportStore(tx: Tx, owner: Owner): Store {
         .orderBy(asc(requests.createdAt), asc(requests.id));
       return rows.map(toRequest);
     },
+    async search(number, words, limit) {
+      const rows = await tx
+        .select()
+        .from(requests)
+        .where(
+          and(
+            ofOwner(),
+            or(
+              number === null ? undefined : eq(requests.number, number),
+              sql`strpos(lower(${requests.title}), lower(${words})) > 0`,
+            ),
+          ),
+        )
+        .orderBy(
+          // The one with that number first, so this owner's limit never drops it.
+          ...(number === null ? [] : [sql`${requests.number} = ${number} desc`]),
+          sql`${requests.status} in ('fixed', 'closed')`,
+          desc(requests.updatedAt),
+          desc(requests.id),
+        )
+        .limit(limit);
+      return rows.map(toRequest);
+    },
     async messages(requestId, audience) {
       const rows = await tx
         .select()
@@ -327,16 +350,19 @@ export function candidateQuestions(tx: Tx, accountId: string): Questions {
 }
 
 const open = inArray(requestIndex.status, ['received', 'working']);
+const solved = inArray(requestIndex.status, ['fixed', 'closed']);
 const inFilter = (filter: QueueFilter, operatorId: string): SQL | undefined =>
-  and(
-    open,
-    {
-      all: undefined,
-      new: eq(requestIndex.status, 'received'),
-      mine: eq(requestIndex.assigneeUserId, operatorId),
-      waiting: eq(requestIndex.waiting, true),
-    }[filter],
-  );
+  filter === 'solved'
+    ? solved
+    : and(
+        open,
+        {
+          all: undefined,
+          new: eq(requestIndex.status, 'received'),
+          mine: eq(requestIndex.assigneeUserId, operatorId),
+          waiting: eq(requestIndex.waiting, true),
+        }[filter],
+      );
 const ids = {
   requestId: requestIndex.requestId,
   workspaceId: requestIndex.workspaceId,
@@ -367,10 +393,11 @@ export function supportIndex(run: Unscoped): Index {
           .from(requestIndex)
           .where(inFilter(filter, operatorId))
           // The team's turn first, unanswered before answered; the earlier due time has less support time left.
+          // Solved ones: the latest first.
           .orderBy(
-            asc(requestIndex.waiting),
-            sql`${requestIndex.firstAnsweredAt} is not null`,
-            asc(requestIndex.dueAt),
+            ...(filter === 'solved'
+              ? [sql`coalesce(${requestIndex.closedAt}, ${requestIndex.fixedAt}) desc`]
+              : [asc(requestIndex.waiting), sql`${requestIndex.firstAnsweredAt} is not null`, asc(requestIndex.dueAt)]),
             asc(requestIndex.requestId),
           )
           .limit(PAGE_SIZE)
@@ -401,6 +428,13 @@ export function supportIndex(run: Unscoped): Index {
           fresh: status === 'received',
           nearDueAt: nearDueAt(row.createdAt, row.dueAt),
         }));
+      }),
+    owners: () =>
+      run(async (tx) => {
+        const rows = await tx
+          .selectDistinct({ workspaceId: requestIndex.workspaceId, accountId: requestIndex.candidateAccountId })
+          .from(requestIndex);
+        return rowsWithOwner(rows.map((row) => ({ ...row, requestId: '' }))).map((row) => row.owner);
       }),
     openByAssignee: () =>
       run(async (tx) => {

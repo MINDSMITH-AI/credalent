@@ -20,6 +20,7 @@ import {
   problemAnswerSchema,
   problemSchema,
   QUEUE_FILTERS,
+  requestNumber,
   savedAnswerSchema,
   SupportError,
   teamReplySchema,
@@ -45,8 +46,12 @@ export type ConsolePorts = {
    * The index and each owner's requests on a transaction the caller holds (AIV-P2-203), so a hand-over commits with
    * the removal that caused it: `scoped` moves that transaction into the owner's scope, `unscoped` out of every scope.
    */
-  onTx(tx: Tx): { index: Pick<Index, 'heldBy'>; scoped(owner: Owner): Promise<Store>; unscoped(): Promise<void> };
-  /** `work` in one transaction with no workspace set: the saved answers. */
+  onTx(tx: Tx): {
+    index: Pick<Index, 'heldBy' | 'owners'>;
+    scoped(owner: Owner): Promise<Store>;
+    unscoped(): Promise<void>;
+  };
+  /** `work` in one transaction with no workspace set: the saved answers, and the console's search. */
   answers<T>(work: (store: AnswerStore, tx: Tx) => Promise<T>): Promise<T>;
   /** `work` in one transaction with no workspace set: the known problems. */
   problems<T>(work: (store: ProblemStore, tx: Tx) => Promise<T>): Promise<T>;
@@ -63,6 +68,8 @@ export type ConsolePorts = {
 
 const id = z.uuid();
 const querySchema = z.object({ filter: z.enum(QUEUE_FILTERS).default('all'), page: pageSchema }).strict();
+
+const done = (r: SupportRequest) => Number(r.status === 'fixed' || r.status === 'closed');
 
 export function consoleUseCases(p: ConsolePorts) {
   async function record(
@@ -188,6 +195,33 @@ export function consoleUseCases(p: ConsolePorts) {
         page,
         pageSize: PAGE_SIZE,
       };
+    },
+
+    /**
+     * Requests, solved ones too, by number ("CR-1004", "1004") or words of the title: the one with that number first,
+     * then open ones. Never the text of a request, and the term is kept nowhere. The caller has checked `support.answer`.
+     * shortcut: one scoped read for each workspace and candidate account with a request, per search. Workspaces stay few;
+     * candidate accounts are unbounded, so hold the number (or the title) where one read covers them once there are
+     * hundreds.
+     */
+    async search(term: string, limit: number) {
+      const words = term.trim();
+      const digits = /^(?:cr-?\s*)?(\d{1,9})$/i.exec(words)?.[1];
+      const number = digits ? Number(digits) : null;
+      // One transaction, moved into each owner's scope in turn as `handOver` does, so row-level security is unchanged.
+      const found = await p.answers(async (_answers, tx) => {
+        const { index, scoped } = p.onTx(tx);
+        const rows: SupportRequest[] = [];
+        for (const owner of await index.owners())
+          rows.push(...(await (await scoped(owner)).search(number, words, limit)));
+        return rows;
+      });
+      const exact = number === null ? null : requestNumber(number);
+      const rank = (r: SupportRequest) => (r.number === exact ? -1 : done(r));
+      return found
+        .toSorted((a, b) => rank(a) - rank(b) || b.updatedAt.getTime() - a.updatedAt.getTime())
+        .slice(0, limit)
+        .map(({ text: _text, ...row }) => row);
     },
 
     /** How many open requests each filter shows: the console menu's count is `all`. */

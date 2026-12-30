@@ -1,11 +1,12 @@
 // @vitest-environment jsdom
 import { intlConfig } from '@credalent/i18n';
 import { IntlProvider } from '@credalent/i18n/react';
-import { cleanup, render, screen, within } from '@testing-library/react';
+import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import axe from 'axe-core';
-import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { AuditLogView, AuditRow } from '../domain/audit.ts';
+import { AuditClient } from '@/app/(ops)/ops/audit/AuditClient.tsx';
 import { AuditLog } from './AuditLog.tsx';
 
 // AIV-P2-054: the platform audit log, rendered with the console's translations. Synthetic people (personas.md).
@@ -374,5 +375,67 @@ describe('Scenario: A model change entry (AIV-P5-073)', () => {
     expect(table.textContent).toContain('What changed');
     expect(table.textContent).not.toContain('modelSentence');
     expect(table.textContent).not.toContain('modelVersion');
+  });
+});
+
+describe('a From or To that is not a day', () => {
+  const submits: boolean[] = [];
+  const seen = (event: Event) => {
+    // false: the browser would navigate. next/form skips its navigation once a submit is prevented.
+    submits.push(!event.defaultPrevented);
+    event.preventDefault();
+  };
+  beforeEach(() => {
+    submits.length = 0;
+    window.addEventListener('submit', seen);
+  });
+  afterEach(() => window.removeEventListener('submit', seen));
+
+  it('stops the submit, keeps the text, says the format on the field and lists nothing', async () => {
+    render(
+      <IntlProvider {...intl}>
+        <AuditClient filters={{ params: {}, operators: [] }} table={ready([suspended])} />
+      </IntlProvider>,
+    );
+    const from = screen.getByRole('textbox', { name: 'From (UTC)' });
+    await userEvent.type(from, 'rubbish');
+    await userEvent.click(screen.getByRole('button', { name: 'Apply filters' }));
+    expect(submits).toEqual([false]);
+    expect(from).toHaveProperty('value', 'rubbish');
+    expect(from.getAttribute('aria-invalid')).toBe('true');
+    const line = screen.getByText('Type a day like 8 December 2026.');
+    expect(line.closest('[id]')?.id).toBe(from.getAttribute('aria-describedby'));
+    await waitFor(() => expect(document.activeElement).toBe(from));
+    expect(screen.getByText('Nothing is shown: fix the date and apply the filters again.')).toBeTruthy();
+    expect(screen.queryByText('Pia Platform')).toBeNull();
+
+    await userEvent.clear(from);
+    await userEvent.type(from, '8 December 2026');
+    await userEvent.click(screen.getByRole('button', { name: 'Apply filters' }));
+    expect(submits).toEqual([false, true]);
+    expect(from.getAttribute('aria-invalid')).toBeNull();
+  });
+
+  it('marks the field of a hand-typed address, repeats no text and lists nothing', () => {
+    show({ filters: { params: {}, operators: [], invalid: { from: true } }, table: ready([suspended]) });
+    const from = screen.getByRole('textbox', { name: 'From (UTC)' });
+    expect(from).toHaveProperty('value', '');
+    expect(from.getAttribute('aria-invalid')).toBe('true');
+    expect(screen.queryByText('Pia Platform')).toBeNull();
+  });
+});
+
+describe('stored codes', () => {
+  it.each([
+    [{ operatorRole: 'view_only' }, 'Role: — Not recorded → View only'],
+    [{ operatorAction: 'workspaces.suspend' }, 'Action: — Not recorded → Suspend a workspace'],
+    [{ section: 'guides' }, 'Part of the setup opened: — Not recorded → Scoring guides'],
+    [{ planPricing: 'by_agreement' }, 'Pricing: — Not recorded → By agreement'],
+    [{ subscriptionPeriod: 'yearly' }, 'Billing period: — Not recorded → Yearly'],
+    [{ status: 'working' }, 'Status: — Not recorded → Working on it'],
+    [{ planName: 'starter' }, 'Plan name: — Not recorded → starter'],
+  ])('%o reads in words', (after, text) => {
+    show({ table: ready([{ ...suspended, before: null, after }]) });
+    expect(cellsOf(1)[4]).toBe(text);
   });
 });
