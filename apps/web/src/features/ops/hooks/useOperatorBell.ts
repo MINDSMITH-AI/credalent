@@ -4,14 +4,14 @@ import { usePending } from '@/features/pending';
 import { useArrivals, usePolling } from '@/features/polling';
 import type { BellCount, BellPanel, OperatorBellView } from '../domain/bell.ts';
 import { openBell, setBellEmail } from '../services/bell.ts';
-import { fetchBellCount } from '../services/bellCount.ts';
+import { fetchBellCount, onBellChanged } from '../services/bellCount.ts';
 
 /** As often as the recruiter bell. */
 export const BELL_POLL_MS = 60_000;
 
 /**
- * The operator bell (AIV-P2-230): the number is read after the page, on every page change and when the window gets the
- * focus back; the panel only when it is opened. A failed read keeps the last number: it is never shown as zero.
+ * The operator bell (AIV-P2-230): the number is read after the page, on every page change, when the window gets the
+ * focus back and after an approval; the panel only when it is opened. A failed read keeps the last number: it is never shown as zero.
  * It is also read every minute while the tab is visible, until a read is refused, and a rise is an arrival
  * (AIV-P2-247) unless it is a missing source coming back or the panel is open.
  */
@@ -58,7 +58,11 @@ export function useOperatorBell(): OperatorBellView & Pick<ReturnType<typeof use
   useEffect(() => {
     const again = () => void readCount();
     window.addEventListener('focus', again);
-    return () => window.removeEventListener('focus', again);
+    const stop = onBellChanged(again);
+    return () => {
+      window.removeEventListener('focus', again);
+      stop();
+    };
   }, [readCount]);
 
   const load = async () => {
@@ -70,8 +74,10 @@ export function useOperatorBell(): OperatorBellView & Pick<ReturnType<typeof use
     if (found !== 'error' && request === latest.current) {
       take(found.waiting, false);
       partial.current = found.unread.length > 0;
-      setCount({ waiting: found.waiting, partial: partial.current });
+      setCount({ waiting: found.waiting, approvals: found.approvals, partial: partial.current });
     }
+    // Opening dropped a number that was still being read.
+    if (found === 'error') void readCount();
   };
 
   return {

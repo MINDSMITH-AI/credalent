@@ -2,6 +2,7 @@ import { STATUS_CHANGES, type StatusChange } from '@credalent/workspaces';
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 import { canConfirmChange, type StatusChangeView } from '../domain/workspaces.ts';
+import { bellChanged } from '../services/bellCount.ts';
 import { changeWorkspaceStatus } from '../services/changeWorkspaceStatus.ts';
 
 /**
@@ -36,6 +37,7 @@ export function useStatusChangeController(
       setOpen(false);
       setDone(waiting ? 'waiting' : change);
       router.refresh();
+      bellChanged();
     },
     done,
   };

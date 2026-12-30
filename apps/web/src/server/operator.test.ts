@@ -3188,7 +3188,7 @@ describe('The operator bell', () => {
     );
     expect([bell.waiting, bell.needs.length]).toEqual([4, 4]);
     expect(bell.news.map((n) => n.what).toSorted()).toEqual(['published', 'subscription_ended', 'trial_ending']);
-    expect(await operatorBellCount()).toEqual({ waiting: 4, partial: false });
+    expect(await operatorBellCount()).toEqual({ waiting: 4, approvals: 1, partial: false });
     expect(JSON.stringify(bell)).not.toMatch(/nobody may see|@example\.com|Theo/);
   });
 
@@ -3203,7 +3203,15 @@ describe('The operator bell', () => {
     expect(JSON.stringify(bell)).not.toMatch(/Oasis|published|subscription|trial/);
     expect(approvals.waiting).not.toHaveBeenCalled();
     expect(bellRead.listings).not.toHaveBeenCalled();
-    expect(await operatorBellCount()).toEqual({ waiting: 2, partial: false });
+    expect(await operatorBellCount()).toEqual({ waiting: 2, approvals: null, partial: false });
+  });
+
+  // SAFETY: mutation check: removed `needs.failed.includes('approval')` from toApprove -> this test failed (0, not null)
+  it('gives the menu no number of approvals, never a zero, when the workspaces cannot be read', async () => {
+    session.mockResolvedValue(PIA);
+    bellRead.workspaces.mockRejectedValue(new Error('down'));
+    expect(await operatorBellCount()).toMatchObject({ approvals: null, partial: true });
+    expect((await openOperatorBell()).approvals).toBeNull();
   });
 
   it('names a source it could not read, logs which and never why, and does not count this as a visit', async () => {
@@ -3213,7 +3221,7 @@ describe('The operator bell', () => {
     expect(bell.failed).toEqual(['support']);
     expect(bell.needs.map((n) => n.kind)).toEqual(expect.arrayContaining(['approval', 'second_ok']));
     expect(bellRead.open).toHaveBeenCalledWith(PIA, null);
-    expect(await operatorBellCount()).toEqual({ waiting: 2, partial: true });
+    expect(await operatorBellCount()).toEqual({ waiting: 2, approvals: 1, partial: true });
     expect(warn.mock.calls[0]).toEqual([
       { 'credalent.ops.bell_source': 'support', 'error.type': 'Error' },
       'operator bell read failed',

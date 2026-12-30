@@ -2784,10 +2784,23 @@ const bell = () =>
     now: clock,
   });
 
-/** The bell's number for the signed-in operator, and whether something could not be read. Checks the policy itself too. */
-export async function operatorBellCount(): Promise<{ waiting: number; partial: boolean }> {
-  const { items, failed: unread } = await bell().needsYou(await platformOperator('console.open'));
-  return { waiting: items.length, partial: unread.length > 0 };
+/** The menu's number (AIV-P2-250): the workspaces to approve; null when they could not be read, or the role approves none. */
+const toApprove = (needs: { items: NeedsItem[]; failed: NeedsKind[] }, role: OperatorRole) =>
+  needs.failed.includes('approval') || !operatorMay(role, 'workspaces.approve')
+    ? null
+    : needs.items.filter((item) => item.kind === 'approval').length;
+
+/**
+ * The bell's number for the signed-in operator, how many of it are workspaces to approve, and whether something could not be read. Checks the policy itself too.
+ */
+export async function operatorBellCount(): Promise<{ waiting: number; approvals: number | null; partial: boolean }> {
+  const operator = await platformOperator('console.open');
+  const needs = await bell().needsYou(operator);
+  return {
+    waiting: needs.items.length,
+    approvals: toApprove(needs, operator.role),
+    partial: needs.failed.length > 0,
+  };
 }
 
 /** An item with the names it may show: the company's, or a support request's number and how a candidate's id ends. */
@@ -2798,6 +2811,7 @@ export type OperatorBell = {
   /** How many of each kind are left out of `needs`. */
   more: Partial<Record<NeedsKind, number>>;
   waiting: number;
+  approvals: number | null;
   failed: (NeedsKind | NewsKind)[];
   seenAt: Date | null;
   email: boolean;
@@ -2838,6 +2852,7 @@ export async function openOperatorBell(): Promise<OperatorBell> {
     news: news.items.map((item) => ({ ...item, company: company(item.workspaceId) })),
     more,
     waiting: needs.items.length,
+    approvals: toApprove(needs, operator.role),
     failed: unread,
     ...(await getBellSettings().open(operator.userId, unread.length ? null : readAt)),
     now: clock(),
