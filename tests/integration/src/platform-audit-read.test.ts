@@ -207,7 +207,7 @@ describe('Scenario: Invalid input is rejected', () => {
 
 // AIV-P2-245: a company's Activity tab. Last in the file, as it adds entries the counts above do not expect.
 describe('a company’s entries', () => {
-  // SAFETY: mutation check: took the two `workspaceId` clauses out of 0135 -> this test failed
+  // SAFETY: mutation check: took the two `workspaceId` clauses out of 0136 -> this test failed
   it('are those about it and those filed elsewhere that name it, never another company’s', async () => {
     const [mine, theirs] = [id(801), id(802)];
     const filed = (action: NewPlatformEntry['action'], type: string, n: number, workspaceId: string) =>
