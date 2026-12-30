@@ -27,6 +27,8 @@ import Link from 'next/link';
 import { useId, type ReactNode } from 'react';
 import { ACCENT_TEXT, type BrandingView } from '@/features/branding/domain/branding.ts';
 import { firstNameOf } from '@/features/evidence-requests/domain/request.ts';
+import { NO_DETAILS } from '@/features/candidate-apply/domain/practicalDetails.ts';
+import { LeaveDialog } from '@/features/forms';
 import { initials } from '@/features/shell/domain/shell.ts';
 import { FILE_TYPES, type PortalView as Page } from '@credalent/evidence';
 import {
@@ -99,6 +101,8 @@ import { QuestionCard } from './PortalQuestions.tsx';
 // - AIV-P2-163: the recruiter's own questions and a work sample follow the items, each in the item card's layout
 //   (PortalQuestions.tsx lists its deviations); an item the recruiter reworded reads as the job's words ("What would show
 //   it:"), never quoted as hers.
+// - AIV-P1-777: "Leave without saving?" (the shared LeaveDialog and the browser's own prompt) while something is not saved,
+//   and the form turns off the browser's restoring of field values, which the artboard does not draw;
 // - AIV-P2-165: a send with something missing moves focus to the first missing field, and each is marked invalid with its
 //   own error line (WCAG 2.2 3.3.1, DESIGN.md forms); the line under the button stays as the summary.
 
@@ -283,55 +287,65 @@ export function PortalPage({
       {!sent && (
         <form
           ref={model.formRef}
-          className="flex flex-col gap-6"
+          // AIV-P1-777: on Back the browser would refill the fields by itself, past the page's state, and a send would
+          // leave them out.
+          autoComplete="off"
           onSubmit={(event) => {
             event.preventDefault();
             model.onSend();
           }}
         >
-          {/* AIV-P1-561: said before any file is chosen. */}
-          {(!questionsOnly || page.questions.some((q) => FILE_TYPES.includes(q.type))) && (
-            <Note>{t('noProprietary')}</Note>
-          )}
-          {skills > 0 && <p className="text-lead font-bold text-text">{t('skillsOpen', { count: open })}</p>}
-          {page.items.map((item, i) => {
-            const state = model.items[item.competencyId];
-            return state ? <Item key={item.competencyId} n={i + 1} item={item} state={state} model={model} /> : null;
-          })}
-          {page.confirmLogin && <LoginItem n={page.items.length + 1} model={model} />}
-          {page.questions.map((question, i) => {
-            const state = model.questions[question.id];
-            const n = page.items.length + (page.confirmLogin ? 1 : 0) + i + 1;
-            return state ? (
-              <QuestionCard key={question.id} n={n} question={question} state={state} model={model} />
-            ) : null;
-          })}
-          {page.facts.length > 0 && (
-            <PortalFacts
-              n={page.items.length + (page.confirmLogin ? 1 : 0) + page.questions.length + 1}
-              asks={page.facts}
-              model={model}
-            />
-          )}
-          <Note>{t('confidential')}</Note>
-          <Note lead={t('noPenaltyLead')}>{t('noPenalty')}</Note>
-          <p className="text-meta text-text-2">
-            {t('aiDisclosure')} {/* The recruiter's preview has no links, as its header has none. */}
-            {!model.preview && (
-              <Link href="/privacy" target="_blank" rel="noopener" className="underline underline-offset-3">
-                {t('privacyLink')}
-              </Link>
+          {/* AIV-P1-777: no typing before the page runs here, or it would be lost. A fieldset, not `inert`, so a screen
+              reader still reads the request; `data-loading` keeps the controls' usual look meanwhile (styles.css). */}
+          <fieldset
+            disabled={!model.ready}
+            data-loading={(!model.ready && !model.preview) || undefined}
+            className="flex min-w-0 flex-col gap-6"
+          >
+            {/* AIV-P1-561: said before any file is chosen. */}
+            {(!questionsOnly || page.questions.some((q) => FILE_TYPES.includes(q.type))) && (
+              <Note>{t('noProprietary')}</Note>
             )}
-          </p>
-          {model.linkConsent !== null && (
-            <Checkbox
-              className="min-h-11"
-              label={t('linkConsent')}
-              checked={model.linkConsent}
-              onChange={(event) => model.onLinkConsent(event.target.checked)}
-            />
-          )}
-          {!model.preview && <Actions model={model} />}
+            {skills > 0 && <p className="text-lead font-bold text-text">{t('skillsOpen', { count: open })}</p>}
+            {page.items.map((item, i) => {
+              const state = model.items[item.competencyId];
+              return state ? <Item key={item.competencyId} n={i + 1} item={item} state={state} model={model} /> : null;
+            })}
+            {page.confirmLogin && <LoginItem n={page.items.length + 1} model={model} />}
+            {page.questions.map((question, i) => {
+              const state = model.questions[question.id];
+              const n = page.items.length + (page.confirmLogin ? 1 : 0) + i + 1;
+              return state ? (
+                <QuestionCard key={question.id} n={n} question={question} state={state} model={model} />
+              ) : null;
+            })}
+            {page.facts.length > 0 && (
+              <PortalFacts
+                n={page.items.length + (page.confirmLogin ? 1 : 0) + page.questions.length + 1}
+                asks={page.facts}
+                model={model}
+              />
+            )}
+            <Note>{t('confidential')}</Note>
+            <Note lead={t('noPenaltyLead')}>{t('noPenalty')}</Note>
+            <p className="text-meta text-text-2">
+              {t('aiDisclosure')} {/* The recruiter's preview has no links, as its header has none. */}
+              {!model.preview && (
+                <Link href="/privacy" target="_blank" rel="noopener" className="underline underline-offset-3">
+                  {t('privacyLink')}
+                </Link>
+              )}
+            </p>
+            {model.linkConsent !== null && (
+              <Checkbox
+                className="min-h-11"
+                label={t('linkConsent')}
+                checked={model.linkConsent}
+                onChange={(event) => model.onLinkConsent(event.target.checked)}
+              />
+            )}
+            {!model.preview && <Actions model={model} />}
+          </fieldset>
         </form>
       )}
       {/* Mounted with the page: a status region that mounts with its text already in it is often not announced. */}
@@ -339,6 +353,11 @@ export function PortalPage({
       {sent && <p className="max-w-[62ch] text-text-2">{t('doneNext')}</p>}
       {sent && afterSent}
       {!sent && <Trust />}
+      <LeaveDialog
+        open={model.guard.asking}
+        onKeepEditing={model.guard.onKeepEditing}
+        onDiscard={model.guard.onDiscard}
+      />
     </PortalFrame>
   );
 }
@@ -521,7 +540,6 @@ function Item({
             id={`${id}-link`}
             type="url"
             inputMode="url"
-            autoComplete="url"
             maxLength={2048}
             placeholder={t('portal.linkPlaceholder')}
             className="min-h-11"
@@ -647,6 +665,8 @@ function Actions({ model }: { model: PortalModel }) {
       />
       <output className="block text-meta text-text-2 empty:hidden">
         {phase === 'saved' && t(model.account ? 'savedAccount' : 'saved')}
+        {/* AIV-P1-777: the facts go only with the send (the shortcut in usePortalController). */}
+        {phase === 'saved' && JSON.stringify(model.facts) !== JSON.stringify(NO_DETAILS) && ` ${t('savedFacts')}`}
         {phase === 'answered' && t('answered')}
         {problem && (
           <span className="flex items-start gap-2 text-err-text">

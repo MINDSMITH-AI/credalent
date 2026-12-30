@@ -159,6 +159,8 @@ export const NOTHING_MISSING: Missing = { items: [], questions: [] };
 /** The portal's view model: answering a link (`preview` false), or a recruiter's preview, which submits nothing. */
 export type PortalModel = {
   preview: boolean;
+  /** False until the page runs in the browser: until then nothing can be typed, so nothing typed is lost. */
+  ready: boolean;
   /** Opened from My applications (AIV-P3-013): the page sits inside the candidate site. */
   account: boolean;
   /** "Link it to my account", offered to a signed-in candidate on an emailed link (AIV-P3-013); null when it is not. */
@@ -166,6 +168,8 @@ export type PortalModel = {
   onLinkConsent: (agreed: boolean) => void;
   items: Record<string, ItemState>;
   questions: Record<string, QuestionState>;
+  /** "Leave without saving?" (AIV-P1-777): open while a click away waits for her answer. */
+  guard: { asking: boolean; onKeepEditing: () => void; onDiscard: () => void };
   onQuestion: (questionId: string, patch: Partial<QuestionState>) => void;
   onQuestionFile: (questionId: string, file: File) => void;
   /** The "Practical facts" block as typed (AIV-P2-163), and each refused field's message key. */

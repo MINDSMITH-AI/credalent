@@ -1,11 +1,14 @@
 // @vitest-environment jsdom
 import type { PortalView } from '@credalent/evidence';
-import { act, renderHook } from '@testing-library/react';
-import { describe, expect, it, vi } from 'vitest';
+import { act, cleanup, renderHook } from '@testing-library/react';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { uploadFile } from '@/features/files';
 import type * as actions from '../services/portal.ts';
 import { usePortalController } from './usePortalController.ts';
 
 vi.mock('@/features/files', () => ({ uploadDefaults: {}, uploadFile: vi.fn() }));
+const push = vi.fn();
+vi.mock('next/navigation', () => ({ useRouter: () => ({ push }) }));
 
 // AIV-P1-187: the GitHub login field on the upload page. Synthetic logins only.
 const TOKEN = 'a'.repeat(43);
@@ -25,6 +28,9 @@ const services = () => {
   const savePortalAnswers = vi.fn(async () => 'saved' as const);
   return { savePortalAnswers } as unknown as typeof actions & { savePortalAnswers: typeof savePortalAnswers };
 };
+
+// A hook left mounted would keep its leave guard on the window.
+afterEach(cleanup);
 
 it('saves the draft without a login before requesting sign-in', async () => {
   const s = services();
@@ -211,5 +217,90 @@ describe('usePortalController: focus after a refused send', () => {
     await act(async () => result.current.onSend());
     expect(document.activeElement?.id).toBe('bad');
     form.remove();
+  });
+});
+
+/** Whether a reload or a closed tab would get the browser's prompt. */
+const warns = () => !window.dispatchEvent(new Event('beforeunload', { cancelable: true }));
+
+// AIV-P1-777: the browser's prompt and the in-app click both ask, only while something is not saved.
+describe('usePortalController: leaving with unsent work', () => {
+  const C1 = '0190d4a2-0000-7000-8000-0000000c0001';
+  const asks: PortalView = {
+    ...page,
+    confirmLogin: false,
+    items: [{ competencyId: C1, claim: 'I built it.', names: ['Testing'] }] as PortalView['items'],
+  };
+  const open = (view = asks, token: string | null = TOKEN) =>
+    renderHook(() => usePortalController(token, view, { services: services() }));
+
+  it('an untouched page, saved answers included, leaves silently', () => {
+    open({ ...asks, answers: [{ competencyId: C1, link: null, fileId: null, interview: true, note: 'Kept.' }] });
+    expect(warns()).toBe(false);
+  });
+
+  // SAFETY: mutation check: passed `false` to useLeaveGuard -> this test and the three below failed
+  it('a note or a tick warns, and no longer once saved', async () => {
+    const { result } = open();
+    act(() => result.current.onNote(C1, 'Synthetic note'));
+    expect(warns()).toBe(true);
+    await act(async () => result.current.onSave());
+    expect(warns()).toBe(false);
+    act(() => result.current.onInterview(C1, true));
+    expect(warns()).toBe(true);
+  });
+
+  it('an upload in progress warns, and so does its file until saved', async () => {
+    let settle: ((next: { phase: 'done'; fileId: string }) => void) | undefined;
+    vi.mocked(uploadFile).mockImplementation(async (_purpose, _file, onState) => {
+      onState({ phase: 'uploading', percent: 10 });
+      settle = onState;
+    });
+    const { result } = open();
+    act(() => result.current.onFile(C1, new File(['x'], 'synthetic.pdf')));
+    expect(warns()).toBe(true);
+    act(() => settle?.({ phase: 'done', fileId: 'f1' }));
+    expect(warns()).toBe(true);
+    await act(async () => result.current.onSave());
+    expect(warns()).toBe(false);
+  });
+
+  it('practical facts stay unsent after "Save and finish later"', async () => {
+    const { result } = open({ ...asks, facts: ['notice'] });
+    act(() => result.current.onFacts({ ...result.current.facts, noticeDays: '30' }));
+    await act(async () => result.current.onSave());
+    expect(warns()).toBe(true);
+  });
+
+  it('nothing warns once sent', async () => {
+    const sent = renderHook(() => {
+      const s = services();
+      s.savePortalAnswers.mockResolvedValue('sent' as never);
+      return usePortalController(TOKEN, asks, { services: s });
+    });
+    act(() => sent.result.current.onNote(C1, 'Synthetic note'));
+    await act(async () => sent.result.current.onSend());
+    expect(sent.result.current.phase).toBe('sent');
+    expect(warns()).toBe(false);
+  });
+
+  it('a click to another page asks first: keep stays, discard goes', () => {
+    const { result } = open();
+    act(() => result.current.onNote(C1, 'Synthetic note'));
+    const link = document.body.appendChild(Object.assign(document.createElement('a'), { href: '/elsewhere' }));
+    act(() => void link.click());
+    expect(result.current.guard.asking).toBe(true);
+    act(() => result.current.guard.onKeepEditing());
+    expect([result.current.guard.asking, push.mock.calls.length]).toEqual([false, 0]);
+    act(() => void link.click());
+    act(() => result.current.guard.onDiscard());
+    expect(push).toHaveBeenCalledWith('/elsewhere');
+    link.remove();
+  });
+
+  it('a recruiter’s preview never warns', () => {
+    const { result } = open(asks, null);
+    act(() => result.current.onNote(C1, 'Synthetic note'));
+    expect(warns()).toBe(false);
   });
 });

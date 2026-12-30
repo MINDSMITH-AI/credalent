@@ -1,6 +1,6 @@
 import { createAudit } from '@credalent/audit/composition';
 import { createDb } from '@credalent/db/client';
-import type { EvidenceContract } from '@credalent/evidence';
+import type { EvidenceContract, FactAsk } from '@credalent/evidence';
 import { createEvidence } from '@credalent/evidence/composition';
 import { createCandidateJobResolver } from '@credalent/intake/composition';
 import { createApprovedRubricReads, createJobs } from '@credalent/jobs/composition';
@@ -42,7 +42,7 @@ export async function asAp<T>(work: (ctx: WorkspaceContext, evidence: EvidenceCo
 }
 
 /** A fresh request to Youssef for Senior AI Engineer, sent: its id and the link's token. Any earlier one is closed. */
-export const sendToYoussef = (takeHomeFor?: string) =>
+export const sendToYoussef = (takeHomeFor?: string, facts: FactAsk[] = []) =>
   asAp(async (ctx, evidence) => {
     const [ids] = await ctx.tx.execute<{ candidateId: string; jobId: string }>(sql`
       select (select id from candidates.person where display_name = 'Youssef Aziz') as "candidateId",
@@ -57,6 +57,7 @@ export const sendToYoussef = (takeHomeFor?: string) =>
     // AIV-P1-561: the item quoting `takeHomeFor` is asked to be shown with a take-home exercise.
     const item = draft.items.find((i) => i.claim === takeHomeFor);
     if (item) await evidence.saveRequestItemAsk(ctx, draft.id, item.competencyId, 'take_home');
+    if (facts.length) await evidence.saveRequestFacts(ctx, draft.id, facts);
     const { portalToken } = await evidence.sendRequest(
       ctx,
       draft.id,

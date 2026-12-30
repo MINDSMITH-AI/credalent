@@ -6,6 +6,8 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 const portal = vi.hoisted(() => ({ saveAnswers: vi.fn() }));
 const log = vi.hoisted(() => ({ warn: vi.fn(), error: vi.fn(), info: vi.fn() }));
 vi.mock('server-only', () => ({}));
+const cache = vi.hoisted(() => ({ refresh: vi.fn() }));
+vi.mock('next/cache', () => cache);
 vi.mock('@/server/portal', () => ({ getPortal: () => portal, getPortalUploads: () => null }));
 vi.mock('@/server/githubProof', () => ({ authorizeGitHub: vi.fn(), githubSettings: () => null }));
 vi.mock('./limit.ts', () => ({ portalAllowed: async () => true }));
@@ -34,6 +36,20 @@ const question = {
 beforeEach(() => vi.clearAllMocks());
 
 describe('saveAnswers', () => {
+  // AIV-P1-777: without it, Back shows the page as it was before the save, and a send would erase what was saved.
+  // SAFETY: mutation check: removed the refresh() call -> this test failed
+  it('after "Save and finish later" drops the browser’s kept copy of the page, and at no other time', async () => {
+    portal.saveAnswers.mockResolvedValue('saved');
+    await saveAnswers(TOKEN, { answers: [], send: false });
+    expect(cache.refresh).toHaveBeenCalledOnce();
+    cache.refresh.mockClear();
+    portal.saveAnswers.mockResolvedValue('sent');
+    await saveAnswers(TOKEN, { answers: [], send: true });
+    portal.saveAnswers.mockResolvedValue('incomplete');
+    await saveAnswers(TOKEN, { answers: [], send: false });
+    expect(cache.refresh).not.toHaveBeenCalled();
+  });
+
   it('passes the question answers to the portal with the item answers', async () => {
     portal.saveAnswers.mockResolvedValue('saved');
     expect(await saveAnswers(TOKEN, { answers: [], send: false, questions: [question] })).toBe('saved');

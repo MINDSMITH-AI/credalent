@@ -11849,8 +11849,14 @@
       "cannotShare": "I cannot share this",
       "linkItem": "A link in the CV we could not open",
       "none": "No answer",
+      "next": {
+        "source": "It counts zero until an independent source confirms it. Next step: ask one, such as a reference.",
+        "work": "It counts zero: there is nothing to inspect behind a note. Next step: ask for the work itself.",
+        "issued": "The issuer confirmed it is held. It still counts zero: a certificate alone does not show how well the skill is used."
+      },
       "status": {
         "used": "Used as evidence",
+        "claim": "Read, counts as a claim",
         "contradicts": "Contradicts the CV: check",
         "not_inspected": "Not inspected yet"
       },
@@ -13532,7 +13538,7 @@
       "observed": "Observed",
       "projection": "Projection",
       "notAvailable": "Not yet available",
-      "ifDetail": "A reply counts only once it is inspected and backs the claim."
+      "ifDetail": "Files and links a candidate sends for a claim stay claims, counting zero, until an independent source, such as a reference, confirms them. A note always counts zero."
     },
     "reason": "Reason, recorded in the audit log",
     "status": {
@@ -13778,6 +13784,7 @@
       "unavailable": "GitHub sign-in is unavailable. Your answers are saved. Contact the hiring team for help."
     },
     "linkConsent": "I agree that this hiring team may see what I send and link it to my Credalent account. I can ask for it to be deleted.",
+    "savedFacts": "Practical details are kept only once you send.",
     "savedAccount": "Saved. Open it again from My applications to finish.",
     "goneAccount": "This request is no longer open. You do not need to do anything else.",
     "linkCode": {
