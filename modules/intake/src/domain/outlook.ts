@@ -54,7 +54,7 @@ export const renewalDue = (expiresAt: Date | null, now: Date) =>
 /** What Microsoft Graph could not do: the kind only, as its answers hold mail (AGENTS.md 1.2). */
 export class OutlookMailError extends Error {
   override name = 'OutlookMailError';
-  readonly kind: 'gone' | 'stale' | 'busy' | 'failed';
+  readonly kind: 'gone' | 'stale' | 'busy' | 'conflict' | 'failed';
   readonly retryAfterSeconds: number;
   constructor(kind: OutlookMailError['kind'], retryAfterSeconds = 300) {
     super(kind);

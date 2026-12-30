@@ -68,6 +68,7 @@ async function get(
     if (body.success && STALE_CODES.includes(body.data.error.code.toLowerCase())) throw new OutlookMailError('stale');
   }
   if (response.status === 404) throw new OutlookMailError('gone');
+  if (response.status === 409) throw new OutlookMailError('conflict');
   if (response.status === 410) throw new OutlookMailError('stale');
   const wait = Number(response.headers.get('retry-after'));
   if (response.status === 429 || response.status >= 500)

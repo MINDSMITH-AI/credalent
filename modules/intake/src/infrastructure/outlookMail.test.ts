@@ -28,6 +28,7 @@ describe('a refused read', () => {
   it.each([
     [400, 'badRequest', 'failed'],
     [403, 'accessDenied', 'failed'],
+    [409, 'conflict', 'conflict'],
     [500, 'syncStateNotFound', 'busy'],
     [502, 'anything', 'busy'],
   ])('%i %s: %s, and the body is not logged', async (status, code, kind) => {

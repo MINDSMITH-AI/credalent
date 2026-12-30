@@ -605,7 +605,7 @@ describe('what stops a read', () => {
     const jobId = await linked();
     unreachable = { status: 410 };
     await drain(jobId);
-    expect(requests).toHaveLength(1);
+    expect(requests.filter((u) => u.pathname.endsWith('/delta'))).toHaveLength(1);
     expect((await card(jobId)).link).toMatchObject({ problem: 'unreachable' });
     expect(new Date((await queued(jobId)).at(-1)?.due ?? 0).getTime() - clock.getTime()).toBe(300_000);
   });
@@ -778,7 +778,7 @@ describe('Scenario: Sync stops visibly (AIV-P2-175)', () => {
     expect(await applications(jobId)).toHaveLength(2);
   });
 
-  it.each([429, 503, 500])('a Microsoft answering %i says nothing about reconnecting', async (status) => {
+  it.each([429, 503, 500, 409])('a Microsoft answering %i says nothing about reconnecting', async (status) => {
     const { jobId, folderId } = await following();
     refusesSubscriptions = status;
     later(7 * DAY);

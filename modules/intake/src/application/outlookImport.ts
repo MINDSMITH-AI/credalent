@@ -349,8 +349,10 @@ export async function syncOutlookFolder(
       return true;
     } catch (error) {
       if (!(error instanceof OutlookMailError)) throw error;
-      // Busy or down says nothing about the subscription: the next run asks again.
-      return error.kind === 'busy' || !link.subscriptionExpiresAt || link.subscriptionExpiresAt > now();
+      // Busy or down says nothing about the subscription, and neither does a 409 (another job holds the folder's one),
+      // which reconnecting cannot fix: the next run asks again.
+      if (error.kind === 'busy' || error.kind === 'conflict') return true;
+      return !link.subscriptionExpiresAt || link.subscriptionExpiresAt > now();
     }
   }
 

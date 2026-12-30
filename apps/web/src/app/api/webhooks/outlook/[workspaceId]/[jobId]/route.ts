@@ -2,6 +2,7 @@ import { log } from '@credalent/observability';
 import { z } from 'zod';
 import { getOutlookNotifications } from '@/server/outlook';
 import { publicEntry } from '@/server/publicEntry';
+import { readBody } from '@/server/readBody';
 
 // Microsoft Graph's change notifications for a linked Outlook folder (AIV-P2-175, ADR-034 point 8). Graph signs no body:
 // the secret `clientState` of the job in the address is the proof. Nothing else in a notification is trusted or logged,
@@ -26,12 +27,12 @@ export const POST = publicEntry(
       });
     const at = ids.safeParse(await params);
     if (!at.success) return status(404);
-    if (Number(request.headers.get('content-length') ?? 0) > MAX_BYTES) return status(413);
-    const body = await request.text().catch(() => '');
-    if (body.length > MAX_BYTES) return status(413);
+    // A route handler has no body limit: never read past the cap, whatever length was declared.
+    const body = await readBody(request, MAX_BYTES).catch(() => new Uint8Array());
+    if (!body) return status(413);
     let parsed;
     try {
-      parsed = notification.safeParse(JSON.parse(body));
+      parsed = notification.safeParse(JSON.parse(Buffer.from(body).toString('utf8')));
     } catch {
       return status(400);
     }
