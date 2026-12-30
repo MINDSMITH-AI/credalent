@@ -1,14 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Feature } from './feature.ts';
-import {
-  checkPlan,
-  displayStatus,
-  planChanges,
-  planProblems,
-  withinLimit,
-  type PlanFeatures,
-  type PlanFields,
-} from './plan.ts';
+import { checkPlan, planChanges, planProblems, withinLimit, type PlanFeatures, type PlanFields } from './plan.ts';
 
 const aed = (amountMinor: number) => ({ amountMinor, currency: 'AED' as const });
 const master: Feature[] = [
@@ -215,12 +207,6 @@ describe('plan rules', () => {
     expect(planChanges(plan, { ...plan, features: { ...plan.features, 'evidence.checks': sold } })).toEqual([
       { field: 'features', key: 'evidence.checks', before: { kind: 'number', value: 500 }, after: sold },
     ]);
-  });
-
-  it('reads a private plan as Private, whether or not it is on sale', () => {
-    expect(displayStatus({ status: 'draft', visibility: 'private' })).toBe('private');
-    expect(displayStatus({ status: 'draft', visibility: 'public' })).toBe('draft');
-    expect(displayStatus({ status: 'on_sale', visibility: 'public' })).toBe('on_sale');
   });
 });
 

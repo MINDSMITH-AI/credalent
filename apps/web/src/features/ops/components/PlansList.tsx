@@ -14,23 +14,27 @@ import {
 } from '@credalent/ui';
 import { Lock, Star } from 'lucide-react';
 import type { ReactNode } from 'react';
-import { displayStatus, type Feature, type Plan, type PlanAudience, type PlanText } from '../domain/plans.ts';
+import { type Feature, type Plan, type PlanAudience, type PlanText } from '../domain/plans.ts';
 import { PlanMatrix } from './PlanMatrix.tsx';
 
 export type PlanRow = Plan & { action: ReactNode };
 type Translate = ReturnType<typeof useTranslations<'ops.plans'>>;
 
 // Draft is the artboard's warning chip, On sale its ok chip, Private its neutral chip: each with an icon and the word.
-const status = (t: Translate, plan: Plan) => {
-  const shown = displayStatus(plan);
-  return shown === 'private' ? (
-    <Chip tone="neutral" icon={<Lock aria-hidden="true" className="size-3.5" />}>
-      {t('status.private')}
-    </Chip>
-  ) : (
-    <StatusBadge status={shown === 'on_sale' ? 'supported' : 'needsValidation'} label={t(`status.${shown}`)} />
-  );
-};
+// Private says who can see a plan, not whether it is on sale, so it stands beside the status, never instead of it.
+const status = (t: Translate, plan: Plan) => (
+  <span className="flex items-center gap-1">
+    <StatusBadge
+      status={plan.status === 'on_sale' ? 'supported' : 'needsValidation'}
+      label={t(`status.${plan.status}`)}
+    />
+    {plan.visibility === 'private' && (
+      <Chip tone="neutral" icon={<Lock aria-hidden="true" className="size-3.5" />}>
+        {t('status.private')}
+      </Chip>
+    )}
+  </span>
+);
 
 const columns = (t: Translate, text: PlanText): DataTableColumn<PlanRow>[] => [
   {
@@ -112,7 +116,8 @@ const columns = (t: Translate, text: PlanText): DataTableColumn<PlanRow>[] => [
  * - The default plan's chip and "Make default" / "Remove default" on a workspace plan on sale (AIV-P5-042) are on no
  *   artboard: ADR-023 point 9 needs an operator to mark the plan.
  * - "Create plan" is in the page's bottom bar, not beside the title (DESIGN.md "List pages", AIV-P1-765).
- * A private plan reads "Private" whether or not it is on sale, as the artboard lists Enterprise.
+ * - A private plan reads "Private" beside "Draft" or "On sale", not instead of them as the artboard's Enterprise row does:
+ *   an operator has to know which it is (AIV-P2-238).
  */
 export function PlansList({
   rows,

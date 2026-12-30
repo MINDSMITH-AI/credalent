@@ -127,6 +127,17 @@ describe('businessHomeView', () => {
     ]);
   });
 
+  it('still names a trial on its last UTC day just after midnight Gulf time', () => {
+    const view = businessHomeView(
+      book({
+        today: '2026-12-27',
+        trialToday: '2026-12-26',
+        companies: [company('today', [], { trialEndsOn: '2026-12-26' })],
+      }),
+    );
+    expect(view.talk?.map((c) => c.id)).toEqual(['today']);
+  });
+
   it('counts visit to sale from the visits and the companies that joined this month', () => {
     const view = businessHomeView(
       december({

@@ -1,6 +1,6 @@
 // What the Customers page shows (AIV-P2-223, A-BizCust). Pure. Companies are named; no Plus member ever is.
 import { LEAVE_REASONS, type LeaveReason, type PlusSales } from '@credalent/billing';
-import type { Book, Company } from './book.ts';
+import type { Book } from './book.ts';
 import { customersIn, firstSale, plusPays, termsOf } from './figures.ts';
 import { addMonths, closingDay, daysBetween, monthOf, monthsTo } from './months.ts';
 
@@ -58,14 +58,14 @@ export const healthOf = (activeDays: number | null): Health =>
   activeDays === null ? 'unknown' : activeDays === 0 ? 'may_leave' : activeDays < 3 ? 'watch' : 'healthy';
 
 /** Every company paying today or on a trial, most urgent first, then by what it pays. */
-function companyRows(companies: Company[], today: string) {
+function companyRows({ companies, today, trialToday }: Book) {
   return companies
     .flatMap((company) => {
       const terms = termsOf(company, today);
       const netMinor = terms && terms.netMinor > 0 ? terms.netMinor : null;
       const trialDaysLeft =
-        netMinor === null && company.trialEndsOn !== null && company.trialEndsOn >= today
-          ? daysBetween(today, company.trialEndsOn)
+        netMinor === null && company.trialEndsOn !== null && company.trialEndsOn >= trialToday
+          ? daysBetween(trialToday, company.trialEndsOn)
           : null;
       if (netMinor === null && trialDaysLeft === null) return [];
       const { id, name, members, jobs, activeDays } = company;
@@ -101,7 +101,7 @@ export function customersView(book: Book) {
       plus: first ? cohorts(book.plus, plusPays, book, first) : [],
     },
     leaving: leaving(book.plus, book.today),
-    companies: companyRows(book.companies, book.today),
+    companies: companyRows(book),
   };
 }
 export type CustomersView = ReturnType<typeof customersView>;

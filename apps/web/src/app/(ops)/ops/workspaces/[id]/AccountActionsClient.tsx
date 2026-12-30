@@ -42,7 +42,7 @@ export function AccountActionsClient({
   // Once an end is recorded the terms no longer change (undoing an end has no ticket yet).
   const running = subscription && !subscription.endsOn ? subscription : null;
   return (
-    <AccountActions subscription={subscription} trialEndsOn={trial?.endsOn ?? null}>
+    <AccountActions workspaceId={workspaceId} subscription={subscription} trialEndsOn={trial?.endsOn ?? null}>
       {running && <ChangePlanFlow current={{ ...running, workspaceId }} plans={plans} />}
       {/* Stays mounted once ended, so its confirmation outlives the refresh that removes the action. */}
       {subscription && <EndSubscriptionFlow ending={{ workspaceId, today, ended: !running }} />}

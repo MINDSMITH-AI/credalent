@@ -166,11 +166,11 @@ describe('Plans', () => {
     expect(found.violations).toEqual([]);
   });
 
-  it('reads status in words with the plan: On sale, Draft and Private (a private plan is Private even as a draft)', () => {
+  it('reads status in words with the plan, and a private plan says both that it is private and whether it is on sale', () => {
     show(
       <List
         features={master}
-        rows={rows}
+        rows={[...rows, { ...enterprise, id: 'p4', name: 'Partner', status: 'on_sale', action: null }]}
         audience="workspace"
         onAudienceChange={() => {}}
         notice={null}
@@ -178,8 +178,20 @@ describe('Plans', () => {
       />,
     );
     const table = screen.getByRole('table', { name: 'Workspace plans' });
-    expect(within(table).getByText('Team').closest('tr')?.textContent).toContain('On sale');
-    expect(within(table).getByText('Enterprise').closest('tr')?.textContent).toContain('Private');
+    const statusOf = (name: string) => within(table).getByText(name).closest('tr')?.textContent ?? '';
+    expect(statusOf('Team')).toContain('On sale');
+    expect(statusOf('Team')).not.toContain('Private');
+    expect(statusOf('Enterprise')).toContain('Draft');
+    expect(statusOf('Enterprise')).toContain('Private');
+    expect(statusOf('Partner')).toContain('On sale');
+    expect(statusOf('Partner')).toContain('Private');
+    // Each word has its own icon (status never by colour alone).
+    for (const word of ['Draft', 'Private'])
+      expect(
+        within(within(table).getByText('Enterprise').closest('tr') as HTMLElement)
+          .getByText(word)
+          .querySelector('svg'),
+      ).toBeTruthy();
   });
 
   it('lists a candidate plan with VAT included and its terms, and offers Put on sale for a draft only', () => {

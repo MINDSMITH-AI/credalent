@@ -3186,7 +3186,8 @@ export const businessBook = cache(async (): Promise<Book> => {
   const { role } = await platformOperator('business.view');
   const pilot = pilotMode();
   const money = !pilot && operatorMay(role, 'business.money');
-  const today = gulfDay(clock());
+  const now = clock();
+  const today = gulfDay(now);
   const records = getBusinessRecords();
   const [workspaces, sources, sales, plus, months, visits, requests, team, decisionOn] = await Promise.all([
     allWorkspaces(),
@@ -3230,6 +3231,7 @@ export const businessBook = cache(async (): Promise<Book> => {
   const examples = new Set(companies.filter((company) => company.example).map((company) => company.id));
   return {
     today,
+    trialToday: now.toISOString().slice(0, 10),
     pilot,
     money,
     companies,

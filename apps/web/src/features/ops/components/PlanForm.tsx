@@ -32,6 +32,7 @@ import {
 } from '../domain/plans.ts';
 import { FieldRow } from './FieldRow.tsx';
 import { PlanFeatureFields } from './PlanFeatureFields.tsx';
+import { reveal } from './reveal.tsx';
 
 const masterLink = (chunks: ReactNode) => (
   <Link href="/ops/billing/features" className="font-bold underline">
@@ -43,12 +44,6 @@ const seeIt = (chunks: ReactNode) => (
     {chunks}
   </Link>
 );
-
-// The preview opens below a long form: take the reader to it. Module level, so it runs only as the preview opens.
-const reveal = (node: HTMLElement | null) => {
-  node?.focus({ preventScroll: true });
-  node?.scrollIntoView?.({ block: 'center' });
-};
 
 /**
  * "Create a plan" at /ops/billing/plans/new (AIV-P5-027), from artboard 2.6 (APlanNew). Deviations from it, each with its

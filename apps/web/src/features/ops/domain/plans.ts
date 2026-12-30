@@ -15,7 +15,6 @@ import {
   planProblems,
   TRIAL_DAYS,
   CANDIDATE_PERIODS,
-  displayStatus,
   WORKSPACE_PERIODS,
   type Feature,
   type FeatureValue,
@@ -32,7 +31,6 @@ import { z } from 'zod';
 
 export {
   CANDIDATE_PERIODS,
-  displayStatus,
   PLAN_ELIGIBILITY,
   PLAN_PRICING,
   PLAN_VAT,

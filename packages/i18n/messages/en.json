@@ -2525,7 +2525,9 @@
         "addLine": "Add a line",
         "removeLine": "Remove {name}",
         "lineN": "line {n}",
-        "lineError": "Enter a description the PDF can print (no Arabic letters yet), a whole quantity from 1 and a price such as 500 or 500.50.",
+        "lineNameError": "Enter a description the PDF can print (no Arabic letters yet).",
+        "lineQuantityError": "Enter a whole quantity from 1 to {max, number}.",
+        "lineUnitError": "Enter a price such as 500 or 500.50, up to AED {max, number}.",
         "period": "Supply period",
         "from": "From",
         "to": "To",
@@ -3672,7 +3674,7 @@
           "pending": "Saving…",
           "done": "Plan or seats changed.",
           "hint": "At least 10 characters. Recorded in the audit logs. No contact details.",
-          "change": "{from} to {to}, {fromSeats} to {toSeats, plural, one {# seat} other {# seats}}, from {date, date, fullDate}.",
+          "change": "{plans, select, same {{to}} other {{from} to {to}}}, {fromSeats} to {toSeats, plural, one {# seat} other {# seats}}, from {date, date, fullDate}.",
           "nextInvoice": "Next invoice {next} before VAT instead of {current}",
           "endedAddOns": "These add-ons end with this change and are no longer charged: {addOns}.",
           "replaces": "This replaces the change to {plan}, {seats, plural, one {# seat} other {# seats}}, on {date, date, dayMonth}.",
@@ -5586,7 +5588,7 @@
       "creating": "Creating…",
       "back": "Back to edit",
       "created": {
-        "workspace": "Subscription created.",
+        "workspace": "Subscription created. <link>See the workspace</link>.",
         "candidate": "Plus is on for the account ending {ending} through {date, date, fullDate}."
       },
       "errors": {

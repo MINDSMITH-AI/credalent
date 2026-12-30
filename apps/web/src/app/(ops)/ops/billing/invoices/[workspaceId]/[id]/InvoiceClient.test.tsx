@@ -96,6 +96,27 @@ describe('a draft', () => {
     expect(call).not.toHaveBeenCalled();
   });
 
+  it('marks only the field of an added line that is wrong, with its own message, and focuses the first', async () => {
+    render(page(draft()));
+    await user.click(button('Add a line'));
+    await user.type(screen.getByLabelText('Description'), 'Onboarding workshop');
+    const price = screen.getByLabelText('Unit price (AED, before VAT)');
+    await user.type(price, 'abc');
+    await user.click(button('Save'));
+    expect(screen.getByLabelText('Description').getAttribute('aria-invalid')).not.toBe('true');
+    expect(screen.getByLabelText('Quantity').getAttribute('aria-invalid')).not.toBe('true');
+    expect(price.getAttribute('aria-invalid')).toBe('true');
+    expect(screen.getByText('Enter a price such as 500 or 500.50, up to AED 10,000,000.')).toBeTruthy();
+    expect(screen.queryByText(/Enter a description|Enter a whole quantity/)).toBeNull();
+    expect(document.activeElement).toBe(price);
+
+    await user.clear(screen.getByLabelText('Quantity'));
+    await user.click(button('Save'));
+    expect(screen.getByText('Enter a whole quantity from 1 to 100,000.')).toBeTruthy();
+    expect(document.activeElement).toBe(screen.getByLabelText('Quantity'));
+    expect(call).not.toHaveBeenCalled();
+  });
+
   // SAFETY: mutation check: the save's version taken from the newest invoice -> this test failed
   it('a second press never overwrites what someone else saved meanwhile', async () => {
     call.mockResolvedValue({ ok: false, error: 'changed' });

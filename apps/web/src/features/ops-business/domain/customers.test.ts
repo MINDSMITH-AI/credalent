@@ -6,6 +6,15 @@ const left = (id: string, endedOn: string, leaveReason: 'found_job' | 'too_expen
   member(id, '2026-01-01', { endedOn, leaveReason });
 
 describe('customersView', () => {
+  it('counts trial days on the UTC day, as the workspaces list does, either side of midnight Gulf time', () => {
+    const companies = [company('trial', [], { trialEndsOn: '2027-01-12' })];
+    const daysLeft = (today: string, trialToday: string) =>
+      customersView(book({ today, trialToday, companies })).companies[0]?.trialDaysLeft;
+    // 30 Dec 00:30 Gulf is still 29 Dec in UTC; from 04:00 Gulf both read 30 Dec.
+    expect(daysLeft('2026-12-30', '2026-12-29')).toBe(14);
+    expect(daysLeft('2026-12-30', '2026-12-30')).toBe(13);
+  });
+
   it('counts who pays, who came and who left, against the month before', () => {
     const view = customersView(
       book({

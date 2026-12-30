@@ -879,6 +879,7 @@ describe('Real Plus members on the Business dashboard (AIV-P2-228)', () => {
     customersIn(
       {
         today,
+        trialToday: today,
         pilot: false,
         money: false,
         companies: [],

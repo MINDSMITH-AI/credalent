@@ -121,6 +121,22 @@ describe('Change plan or seats', () => {
     expect(screen.getByText(words)).toBeDefined();
   });
 
+  it('names the plan once when only the seats change', () => {
+    const preview = {
+      from: { planName: 'QA Team Monthly', members: 7 },
+      to: { planName: 'QA Team Monthly', members: 10 },
+      replaces: null,
+      effectiveOn: '2026-12-29',
+      renewsOn: '2027-01-29',
+      currentNext: aed(145_000),
+      next: aed(181_000),
+      endedAddOns: [],
+      basedOn: 0,
+    };
+    show(<ChangePlan {...plan({ preview })} />);
+    expect(screen.getByText('QA Team Monthly, 7 to 10 seats, from 29 December 2026.')).toBeTruthy();
+  });
+
   it('says how many seats are in use when too few are asked for', () => {
     show(<ChangePlan {...plan({ refusal: { error: 'seats_in_use', seats: 5 } })} />);
     expect(screen.getByRole('alert').textContent).toBe(
@@ -237,8 +253,10 @@ describe('End subscription', () => {
   });
 
   it('a workspace with no subscription is offered the way to start one', () => {
-    show(<AccountActions subscription={null} trialEndsOn={null} />);
-    expect(screen.getByRole('link', { name: 'Start a subscription' }).getAttribute('href')).toBe('/ops/billing/new');
+    show(<AccountActions workspaceId="0190d4a2-0000-7000-8000-0000000000a1" subscription={null} trialEndsOn={null} />);
+    expect(screen.getByRole('link', { name: 'Start a subscription' }).getAttribute('href')).toBe(
+      '/ops/billing/new?workspace=0190d4a2-0000-7000-8000-0000000000a1',
+    );
   });
 
   it('the account card says the day an ended subscription ends', () => {
@@ -252,7 +270,13 @@ describe('End subscription', () => {
       pending: null,
       basedOn: 0,
     };
-    show(<AccountActions subscription={subscription} trialEndsOn={null} />);
+    show(
+      <AccountActions
+        workspaceId="0190d4a2-0000-7000-8000-0000000000a1"
+        subscription={subscription}
+        trialEndsOn={null}
+      />,
+    );
     expect(
       screen.getByText('The subscription ends on 1 January 2027. From that day the workspace reads the default plan.'),
     ).toBeTruthy();

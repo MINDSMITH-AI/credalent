@@ -85,6 +85,18 @@ describe('supportFiguresView', () => {
     ]);
   });
 
+  it('still calls a company on trial on its last UTC day, just after midnight Gulf time', () => {
+    const view = supportFiguresView(
+      emptyBook({
+        today: '2026-12-31',
+        trialToday: '2026-12-30',
+        companies: [aCompany('trial', { trialEndsOn: '2026-12-30' })],
+        requests: [aRequest('2026-12-10', { workspaceId: 'trial' })],
+      }),
+    );
+    expect(view.whoAsks.map((r) => r.key)).toEqual(['trial']);
+  });
+
   it('works out the Owner support cost for a request and for each AED 100 sold', () => {
     const month = {
       month: '2026-12',

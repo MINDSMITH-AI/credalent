@@ -9,10 +9,13 @@ export function SubscriptionFormClient({
   plans,
   today,
   features,
+  workspace = null,
 }: {
   plans: Plan[];
   today: string;
   features: Feature[];
+  /** Chosen already, when the operator came from a workspace's page. */
+  workspace?: { id: string; name: string } | null;
 }) {
-  return <SubscriptionForm {...useSubscriptionFormController(plans, today, features)} />;
+  return <SubscriptionForm {...useSubscriptionFormController(plans, today, features, workspace)} />;
 }
