@@ -59,7 +59,7 @@ describe('Scenario: a person choosing between offered times', () => {
     expect(screen.queryByText('To schedule')).toBeNull();
     cleanup();
     // No times left: there is a time to give again.
-    people({ i1: { state: 'closed' } });
+    people({ i1: { state: 'allGone' } });
     expect(screen.getByText('To schedule')).toBeTruthy();
   });
 });

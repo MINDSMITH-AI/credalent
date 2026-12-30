@@ -51,10 +51,10 @@ export type TimeOfferPreview =
 export type TimeOfferResult = { status: 'sent' } | { status: 'linked'; path: string; reason: LinkReason } | Refused;
 
 /**
- * Where an interview's offer stands, for who may schedule: `undelivered` when its email never arrived, `closed` once
- * every time is gone or past.
+ * Where an interview's offer stands, for who may schedule: `undelivered` when its email never arrived, `allGone` while
+ * no time can be booked but the link still opens (one may come free again), `closed` once the link has ended.
  */
-export type OfferState = { state: 'waiting'; until: string } | { state: 'undelivered' | 'closed' };
+export type OfferState = { state: 'waiting'; until: string } | { state: 'undelivered' | 'allGone' | 'closed' };
 
 /** What "Withdraw the times" posts (AIV-P1-784). */
 export const withdrawTimesSchema = z.strictObject({ interviewId: z.uuid() });

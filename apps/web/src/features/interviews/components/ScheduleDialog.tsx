@@ -55,7 +55,8 @@ export function ScheduleDialog({
   const moving = row?.scheduledAt ? new Date(row.scheduledAt) : null;
   // Only who may interview on this job (AIV-P1-486); an invited guest can join the panel but not lead the round.
   const offers = use(TimeOfferActions).offer?.offers;
-  const openOffer = row && offers?.[row.id] && offers[row.id]?.state !== 'closed';
+  const offer = row && offers?.[row.id];
+  const openOffer = offer && offer.state !== 'closed';
   const forJob = interviewersFor(view.interviewers, row?.jobId);
   return (
     <Dialog

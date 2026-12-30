@@ -197,7 +197,7 @@ async function openOffers(ctx: WorkspaceContext): Promise<Record<string, OfferSt
         offer.interviewId,
         offer.state === 'waiting'
           ? { state: 'waiting', until: offer.expiresAt.toISOString() }
-          : { state: offer.state === 'undelivered' ? 'undelivered' : 'closed' },
+          : { state: offer.state === 'expired' ? 'closed' : offer.state },
       ]);
   return Object.fromEntries(offers);
 }

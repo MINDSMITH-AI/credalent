@@ -24,7 +24,7 @@ import {
 } from '@credalent/workspaces/composition';
 import { sql } from 'drizzle-orm';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
-import { holdInterviewer, whileHeld } from './lockWait.ts';
+import { holdInterviewer, untilLockWait, whileHeld } from './lockWait.ts';
 
 // AIV-P1-312 against real PostgreSQL, connected as the non-owner aivera_app role: a recruiter offers times, and the
 // candidate books one by a signed link. Synthetic cast only (docs/00-product/personas.md).
@@ -301,6 +301,27 @@ describe('Scenario: An offer is withdrawn (AIV-P1-784)', () => {
     const before = await writes();
     await expect(withdraw(huda)).rejects.toMatchObject({ code: 'not_schedulable' });
     expect(await writes()).toEqual(before);
+  });
+
+  // SAFETY: mutation check: withdrawTimes without the round's lock -> this test failed (the times were audited as
+  // withdrawn under the booking)
+  it('a pick under way when it is withdrawn wins: the withdrawal waits, then finds the booking', async () => {
+    const huda = await newInterview('Huda Al Mansoori');
+    const token = await offer(huda);
+    const other = createDb(urlFor('aivera_app'), { max: 2 });
+    try {
+      let late: Promise<unknown> | undefined;
+      const picked = await picksOn(other).pickTime(token, WED, async () => {
+        late = withdraw(huda).catch((error: unknown) => error);
+        await untilLockWait(admin);
+      });
+      expect(picked).toEqual({ status: 'booked', at: WED });
+      expect(await late).toMatchObject({ code: 'not_schedulable' });
+      expect(await stored(huda)).toMatchObject({ status: 'scheduled' });
+      expect(await lastEntry()).toMatchObject({ action: 'interview.time_picked' });
+    } finally {
+      await other.$client.end();
+    }
   });
 
   it('only who schedules on the job withdraws it: an interviewer is refused, another workspace finds nothing', async () => {
