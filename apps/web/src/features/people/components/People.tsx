@@ -34,6 +34,7 @@ import {
   type PersonRow,
   type StageGroup,
   type StatusTab,
+  unscoredAhead,
 } from '../domain/people.ts';
 
 // AIV-P1-516: Candidates (all jobs), ported from R-People (docs/01-design/artboards/R-People.dc.html). Deviations,
@@ -55,6 +56,7 @@ import {
 // - "Next step" stays (AIV-P1-332): one rule names each person's real next action, a link to where it is done; the
 //   column is not drawn when no row has a step;
 // - a person's other jobs open under the "In N jobs" chip in their row (a native disclosure), as before;
+// - an interview on a job with no score is also one line under the job shown, which no artboard draws (AIV-P1-776);
 // - the Agent strip's suggested question asks Ask Credalent and is drawn only when the member may ask (`onAsk`); no MCP
 //   tool name is drawn until the tool it names is confirmed;
 // - a pager under the table, 10 people a page (AIV-P1-694), which no artboard draws;
@@ -95,7 +97,7 @@ const cells: (Omit<DataTableColumn<PersonRow>, 'header'> & { id: keyof Messages[
   { id: 'open', cell: (row) => <OpenCell row={row} />, actions: true },
 ];
 
-/** Everyone in a live process, one row per person, furthest along first. Ranking orders attention (AGENTS.md 1.5). */
+/** Everyone in a live process, one row per person: the scored first, then furthest along. Ranking orders attention (AGENTS.md 1.5). */
 export function People({
   view,
   onAsk,
@@ -304,7 +306,7 @@ function OpenCell({ row }: { row: PersonRow }) {
 function JobCell({ row }: { row: PersonRow }) {
   const t = useTranslations();
   // Live applications the list below does not show. Nothing says why: a job that is closed, a saved-for-later application or
-  // a person assessed with nothing cited are all left out of Candidates (AIV-P1-527).
+  // one not assessed yet are all left out of Candidates (AIV-P1-527).
   const unlisted = row.liveJobs - row.others.length - 1;
   const chip = (
     <Chip tone="info" icon={<PeopleIcon />}>
@@ -314,6 +316,12 @@ function JobCell({ row }: { row: PersonRow }) {
   return (
     <>
       <span className="font-bold">{row.job.jobTitle}</span>
+      {/* AIV-P1-776: an interview on a job with nothing cited is said without opening "In N jobs". */}
+      {unscoredAhead(row).map(({ jobId, jobTitle: job, row: { stage } }) => (
+        <span key={jobId} className="block text-meta text-text-2">
+          {t('people.otherJobNotScored', { job, stage: t(`ranking.stages.${stage}`) })}
+        </span>
+      ))}
       {row.liveJobs > 1 &&
         (row.others.length === 0 ? (
           chip
@@ -321,14 +329,16 @@ function JobCell({ row }: { row: PersonRow }) {
           <details className="text-meta text-text-2">
             <summary className="min-h-11 cursor-pointer py-2 pointer-coarse:min-h-11">{chip}</summary>
             <ul className="mt-1 flex flex-col gap-1">
-              {row.others.map((other) => (
-                <li key={other.jobId}>
-                  {t('people.otherJob', {
-                    job: other.jobTitle,
-                    stage: t(`ranking.stages.${other.row.stage}`),
-                    backed: other.row.score.backedScore,
-                    upTo: other.row.score.upperBound,
-                  })}
+              {row.others.map(({ jobId, jobTitle: job, row: { stage, score } }) => (
+                <li key={jobId}>
+                  {score
+                    ? t('people.otherJob', {
+                        job,
+                        stage: t(`ranking.stages.${stage}`),
+                        backed: score.backedScore,
+                        upTo: score.upperBound,
+                      })
+                    : t('people.otherJobNotScored', { job, stage: t(`ranking.stages.${stage}`) })}
                 </li>
               ))}
               {unlisted > 0 && <li>{t('people.notAssessedElsewhere', { count: unlisted })}</li>}

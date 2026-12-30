@@ -118,7 +118,7 @@ export type EffectLine = {
 
 /** The panel's states: nothing rated yet, the first preview on its way, not previewable now, or the preview. */
 export type EffectState =
-  | { status: 'empty' | 'pending' | 'unavailable' }
+  | { status: 'empty' | 'pending' | 'unavailable' | 'notHeld' }
   | { status: 'ready'; lines: EffectLine[]; backedScore: EffectPreview['backedScore']; previewId: string };
 
 // Strong 4, Medium 3, Supporting 2, Claim only 1, no evidence 0.
@@ -199,6 +199,8 @@ export type ScorecardData = {
   plan: (string | null)[];
   /** ISO time; null while the interview has no time. */
   scheduledAt: string | null;
+  /** A person has started the interview and its scorecard is not in yet. */
+  started: boolean;
   today: boolean;
   /** Their title or name; null for the signed-in member, shown as "you". */
   interviewer: string | null;

@@ -29,9 +29,16 @@ export async function editJobDetails(input: unknown): Promise<EditDetailsResult>
     description,
     location,
     team,
+    workPattern,
     ...factValues
   } = parsed.data;
-  const details = { title, description, location, ...(team !== undefined && { team: team || null }) };
+  const details = {
+    title,
+    description,
+    location,
+    ...(team !== undefined && { team: team || null }),
+    ...(workPattern !== undefined && { workPattern: workPattern || null }),
+  };
   // The form posts every field or none: none keeps the job's (AIV-P1-687).
   const facts = Object.values(factValues).some((v) => v !== undefined) ? factsFromValues(factValues) : undefined;
   if (facts === 'invalid') return { ok: false, error: 'facts' };

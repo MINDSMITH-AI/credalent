@@ -21,8 +21,9 @@ export function useReferenceController({ candidateId, jobId, today }: ReferenceF
   const [failure, setFailure] = useState<ReferenceError | null>(null);
   const form = useForm<DraftReference, unknown, StructuredReference>({
     resolver: zodResolver<DraftReference, unknown, StructuredReference>(referenceSchema(today)),
-    mode: 'onBlur',
-    reValidateMode: 'onBlur',
+    // A field is first checked when it is left, then on every change, so its error goes once it is fixed (AIV-P1-775).
+    mode: 'onTouched',
+    reValidateMode: 'onChange',
     // Every control has its empty value here, or an untouched select already counts as a change to lose.
     defaultValues: {
       candidateId,
@@ -64,6 +65,14 @@ export function useReferenceController({ candidateId, jobId, today }: ReferenceF
     failure,
     onSubmit: submit,
     onCancel: () => guard.leaveTo(href),
+    // The same claim twice is the list's error, not this field's, so it is checked again with the list.
+    onClaimChosen: () => {
+      if (errors.claims?.root || errors.claims?.message) void form.trigger('claims');
+    },
+    // The order error sits on "from"; checked only once shown, so an untouched "from" is not marked wrong early.
+    onOverlapToChange: () => {
+      if (errors.overlapFrom) void form.trigger('overlapFrom');
+    },
     onAdd: () => append({ itemId: '', notes: '', answer: '' }),
   };
 }

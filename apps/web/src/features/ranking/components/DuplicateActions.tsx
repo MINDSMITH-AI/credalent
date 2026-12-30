@@ -2,7 +2,7 @@
 
 import { useTranslations } from '@credalent/i18n/react';
 import { Button, Card, Chip, Label, PreviewConfirmCard, Textarea } from '@credalent/ui';
-import { useId } from 'react';
+import { useId, type ReactNode } from 'react';
 import {
   basisKey,
   differences,
@@ -29,7 +29,8 @@ import {
 //   each with its basis ("…: same email and phone.") and its own "Merge?"; the preview sets both records side by side
 //   with their emails, phones, files (each opens through the 5-minute file link, never a URL in the address bar) and
 //   jobs, a basis line ("Same email, same phone, same name"), and "Different" on what does not match. None of it is
-//   drawn on an artboard.
+//   drawn on an artboard;
+// - AIV-P1-776: several possible duplicates sit under one "3 possible duplicates" disclosure, which no artboard draws.
 
 /** The row's duplicate flags and actions; renders nothing for a row without duplicates or a viewer who cannot merge. */
 export function DuplicateActions({
@@ -91,50 +92,66 @@ export function DuplicateActions({
           )}
         </span>
       )}
-      {possible.map((p) => {
-        const basis = t('flagBasis', { basis: flagBasisKey(p.reasons) });
-        if ('askAdmin' in p)
+      <Possible count={possible.length}>
+        {possible.map((p) => {
+          const basis = t('flagBasis', { basis: flagBasisKey(p.reasons) });
+          if ('askAdmin' in p)
+            return (
+              <span key={p.personId} className="text-meta text-text-2">
+                {t('possible', { name: p.name, basis })} {t('askAdmin')}
+              </span>
+            );
+          const different = differences(p);
           return (
-            <span key={p.personId} className="text-meta text-text-2">
-              {t('possible', { name: p.name, basis })} {t('askAdmin')}
+            <span key={p.personId} className="flex flex-wrap items-center gap-2 text-meta text-text-2">
+              {/* Several flags in a row: each "Merge?" is described by its own flag, so a screen reader tells them apart. */}
+              <span id={`${reasonId}-${p.personId}`}>
+                {p.from
+                  ? t('possibleFrom', { name: p.name, job: p.from, basis })
+                  : t('possible', { name: p.name, basis })}
+              </span>
+              <PreviewConfirmCard
+                {...card}
+                title={t('mergeTitle', { merged: p.merged.name, survivor: p.survivor.name })}
+                trigger={
+                  <Button size="compact" aria-describedby={`${reasonId}-${p.personId}`}>
+                    {t('merge')}
+                  </Button>
+                }
+                open={view.isOpen(rowId, 'merge', p.personId)}
+                onOpenChange={(open) => view.onOpenChange(rowId, 'merge', open, p.personId)}
+                confirmLabel={t('confirm')}
+                pendingLabel={t('pending')}
+                confirmDisabled={!view.canConfirm(duplicates, 'merge')}
+                onConfirm={() => view.onConfirm(duplicates, 'merge')}
+              >
+                <p className="font-bold">{t('basis', { basis: basisKey(p.reasons) })}</p>
+                <div className="mt-4 grid gap-4 sm:grid-cols-2">
+                  <Side heading={t('stays', { name: p.survivor.name })} side={p.survivor} different={different} />
+                  <Side heading={t('mergedIn', { name: p.merged.name })} side={p.merged} different={different} />
+                </div>
+                <p className="mt-4 font-bold">{t('nothingDeleted', { name: p.survivor.name })}</p>
+                {reasonField}
+              </PreviewConfirmCard>
             </span>
           );
-        const different = differences(p);
-        return (
-          <span key={p.personId} className="flex flex-wrap items-center gap-2 text-meta text-text-2">
-            {/* Several flags in a row: each "Merge?" is described by its own flag, so a screen reader tells them apart. */}
-            <span id={`${reasonId}-${p.personId}`}>
-              {p.from
-                ? t('possibleFrom', { name: p.name, job: p.from, basis })
-                : t('possible', { name: p.name, basis })}
-            </span>
-            <PreviewConfirmCard
-              {...card}
-              title={t('mergeTitle', { merged: p.merged.name, survivor: p.survivor.name })}
-              trigger={
-                <Button size="compact" aria-describedby={`${reasonId}-${p.personId}`}>
-                  {t('merge')}
-                </Button>
-              }
-              open={view.isOpen(rowId, 'merge', p.personId)}
-              onOpenChange={(open) => view.onOpenChange(rowId, 'merge', open, p.personId)}
-              confirmLabel={t('confirm')}
-              pendingLabel={t('pending')}
-              confirmDisabled={!view.canConfirm(duplicates, 'merge')}
-              onConfirm={() => view.onConfirm(duplicates, 'merge')}
-            >
-              <p className="font-bold">{t('basis', { basis: basisKey(p.reasons) })}</p>
-              <div className="mt-4 grid gap-4 sm:grid-cols-2">
-                <Side heading={t('stays', { name: p.survivor.name })} side={p.survivor} different={different} />
-                <Side heading={t('mergedIn', { name: p.merged.name })} side={p.merged} different={different} />
-              </div>
-              <p className="mt-4 font-bold">{t('nothingDeleted', { name: p.survivor.name })}</p>
-              {reasonField}
-            </PreviewConfirmCard>
-          </span>
-        );
-      })}
+        })}
+      </Possible>
     </span>
+  );
+}
+
+/** AIV-P1-776: several possible duplicates are one prompt with their number, so the row stays short. */
+function Possible({ count, children }: { count: number; children: ReactNode }) {
+  const t = useTranslations('ranking.duplicates');
+  if (count < 2) return children;
+  return (
+    <details className="text-meta text-text-2">
+      <summary className="min-h-11 cursor-pointer rounded-xs py-2 text-text underline underline-offset-2">
+        {t('several', { count })}
+      </summary>
+      <div className="flex flex-col items-start gap-2">{children}</div>
+    </details>
   );
 }
 

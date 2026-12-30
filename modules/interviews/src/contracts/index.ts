@@ -611,7 +611,8 @@ export interface InterviewsContract {
    * backed score. Writes nothing. Who as `saveScorecardDraft`: its interviewer or a workspace admin, on a job they can
    * reach (`scorecard.submit`); anyone else, a recruiter or hiring owner included, gets `ForbiddenError`. Throws
    * `InterviewError` `interview_not_found`, `not_assessed` (no assessment yet) and `preview_changed` (the assessment
-   * refused it: not the latest, evidence not yet scored, an interview not held); a zod error for malformed ratings.
+   * refused it: not the latest, evidence not yet scored), and `interview_not_held` (still ahead and not started,
+   * AIV-P1-774); a zod error for malformed ratings.
    */
   previewScorecardRatings(ctx: WorkspaceContext, interviewId: string, ratings: ScorecardRatings): Promise<ScorePreview>;
   /**

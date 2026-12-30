@@ -3,7 +3,7 @@
 exports[`AIV-P1-574: the pages read in batches > Scenario: Every page shows the same figures and rows > Inbox, Candidates, Interviews and Value of a recruiter 1`] = `
 {
   "candidates": {
-    "all": "8e28cf8f0253be44",
+    "all": "933cc7cbbf8eb33d",
     "first": [
       {
         "job": {
@@ -105,6 +105,7 @@ exports[`AIV-P1-574: the pages read in batches > Scenario: Every page shows the 
               "round": 1,
               "roundName": null,
               "scheduledAt": "2026-12-20T15:40:00.000Z",
+              "scored": true,
               "status": "scheduled",
               "today": false,
             },
@@ -142,7 +143,7 @@ exports[`AIV-P1-574: the pages read in batches > Scenario: Every page shows the 
     "people": 3394,
   },
   "inbox": {
-    "all": "14151823f3189df0",
+    "all": "9e26b69fdc8d72cb",
     "first": [
       {
         "answered": false,

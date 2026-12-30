@@ -37,6 +37,7 @@ describe('parseNewJobForm', () => {
         hiringOwnerUserId: null,
         notes: null,
         workPattern: null,
+        applicationsCloseOn: null,
         seniority: null,
       },
     });
@@ -123,6 +124,7 @@ describe('parseNewJobForm', () => {
           hiringOwnerUserId: '',
           workMode: '',
           notes: '',
+          applicationsCloseOn: '',
           seniorityTrack: '',
           seniorityLevel: '',
           ...factsToValues(null),

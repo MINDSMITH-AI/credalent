@@ -637,6 +637,7 @@ describe('AIV-P1-743: the kept draft holds the skill tags', () => {
         string
       >),
       workMode: '',
+      applicationsCloseOn: '',
       notes: '',
       seniorityTrack: '',
       seniorityLevel: '',

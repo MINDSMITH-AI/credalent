@@ -2,7 +2,7 @@ import type { ListingFlag } from '@credalent/jobs';
 import { useTranslations } from '@credalent/i18n/react';
 import { findingKey } from '../domain/moderation.ts';
 
-/** What the rules found in a listing, in the operator's words: one line for a photo or age rule, one for payment. */
+/** What the rules found in a listing, in the operator's words: one line for a photo or age rule, one for each other rule. */
 export function ListingFinding({ flags }: { flags: ListingFlag[] }) {
   const t = useTranslations('ops.moderation.finding');
   const finding = findingKey(flags);
@@ -10,7 +10,14 @@ export function ListingFinding({ flags }: { flags: ListingFlag[] }) {
   return (
     <>
       {finding && <p className="text-body text-text-2">{t(finding, { age: age ?? 0 })}</p>}
-      {flags.some((f) => f.rule === 'pay') && <p className="text-body text-text-2">{t('pay')}</p>}
+      {(['gender', 'marital', 'nationality', 'pay'] as const).map(
+        (rule) =>
+          flags.some((f) => f.rule === rule) && (
+            <p key={rule} className="text-body text-text-2">
+              {t(rule)}
+            </p>
+          ),
+      )}
     </>
   );
 }

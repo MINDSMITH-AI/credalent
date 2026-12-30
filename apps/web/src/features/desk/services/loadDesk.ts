@@ -10,8 +10,10 @@ import { profileHref } from '@/features/evidence-profile/domain/profile.ts';
 import { packHref } from '@/features/ranking/domain/pack.ts';
 import { toInterviewRows } from '@/features/interviews';
 import { scorecardDue } from '@/features/interviews/domain/interviews.ts';
+import { assessedResults } from '@/features/evidence-profile/domain/cvStatus.ts';
 import { needsPerson } from '@/features/mcp/domain/progress.ts';
 import { latestRound } from '@/features/job-header/domain/jobHeader.ts';
+import { assessedRankings } from '@/server/assessed';
 import { getAssessment } from '@/server/assessment';
 import { getIdentity, getSessionUserId } from '@/server/auth';
 import { getDecisions } from '@/server/decisions';
@@ -155,7 +157,14 @@ async function jobItems(
   const cvStatuses = sends
     ? await getEvidence().listCvStatusesForJobs(
         ctx,
-        new Map([...inboxOf].map(([id, inbox]) => [id, [...new Set(inbox.map((a) => a.personId))]])),
+        // With the people whose result cites nothing, for the counts below (AIV-P1-776): still one read.
+        new Map(
+          [...inboxOf].map(([id, inbox]) => {
+            const ranking = rankings[id];
+            const empty = ranking?.status === 'ranked' ? ranking.rows.filter((r) => r.notYetScored) : [];
+            return [id, [...new Set([...inbox.map((a) => a.personId), ...empty.map((r) => r.candidateId)])]];
+          }),
+        ),
       )
     : null;
   const openRequests = sends ? await getEvidence().listOpenRequestsForJobs(ctx, ids) : null;
@@ -164,6 +173,21 @@ async function jobItems(
     sends ? [...ongoing, ...(await getInterviews().listInterviews(ctx, 'completed'))] : [],
     (i) => i.jobId,
   );
+  // A hiring owner reads no statuses above; their counts still leave out an unread CV's empty result (AIV-P1-776).
+  // SAFETY: only people with an application: `listRankings` keeps a merged-away person's result, and evidence refuses
+  // a hiring owner anyone with no job.
+  const ownerRows = sends
+    ? null
+    : await assessedRankings(
+        ctx,
+        Object.fromEntries(
+          Object.entries(rankings).map(([id, ranking]) => {
+            if (ranking.status !== 'ranked') return [id, ranking];
+            const people = new Set(applied.get(id)?.map((a) => a.personId));
+            return [id, { ...ranking, rows: ranking.rows.filter((r) => people.has(r.candidateId)) }];
+          }),
+        ),
+      );
   const jobs: JobCard[] = [];
   const interview: Unaged<YouItem>[] = [];
   const proof: Unaged<YouItem>[] = [];
@@ -176,10 +200,13 @@ async function jobItems(
     const onJob = packs.get(job.id) ?? [];
     const inPacks = members?.get(job.id);
     const jobPacks = inPacks ? unsentPacks(onJob, new Map(inPacks.map((p) => [p.id, p.candidateIds]))) : onJob;
+    const ranking = rankings[job.id];
     const { card, toInvite, readySince } = jobCard(
       { ...job, client },
       applied.get(job.id) ?? [],
-      rankings[job.id],
+      ranking?.status === 'ranked'
+        ? { ...ranking, rows: ownerRows?.get(job.id) ?? assessedResults(ranking.rows, cvStatuses?.get(job.id) ?? []) }
+        : ranking,
       jobPacks,
       sends,
     );
@@ -225,7 +252,6 @@ async function jobItems(
           Math.max(...onRounds.filter((i) => i.round === round.n).map((i) => (i.scheduledAt ?? i.createdAt).getTime())),
         ),
       });
-    const ranking = rankings[job.id];
     const ranked = new Set(ranking?.status === 'ranked' ? ranking.rows.map((r) => r.candidateId) : []);
     const looks = new Set((cvStatuses?.get(job.id) ?? []).filter(needsPerson).map((s) => s.candidateId));
     for (const a of inboxOf.get(job.id) ?? []) {

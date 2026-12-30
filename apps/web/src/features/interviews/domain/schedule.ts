@@ -2,7 +2,7 @@ import { KEPT_CLASHES_MAX, MEETING_URL_MAX, PANEL_MAX } from '@credalent/intervi
 import { z } from 'zod';
 import type { PickedTime } from './calendar.ts';
 import type { InterviewRow } from './interviews.ts';
-import type { InvitationDraft, InvitationError } from './invitation.ts';
+import type { InvitationDraft, InvitationError, StoredInvitation } from './invitation.ts';
 
 // AIV-P2-007: giving an interview its time and interviewer from the Interviews page; the candidate's invitation is a
 // separate, confirmed step (AIV-P2-090).
@@ -162,6 +162,8 @@ export type ScheduleView = {
   canCopy: boolean;
   /** The candidate's invitation preview, once the time is saved where email can be sent (AIV-P2-090). */
   invitation: InvitationDraft | null;
+  /** The stored interview's address and call tool for the preview, or why there is none; null while being read. */
+  stored: StoredInvitation | 'changed' | 'pastTime' | 'unread' | null;
   /** Why the last "Send invitation" sent nothing. */
   invitationError: InvitationError | null;
   /** The link and invitation text just created, where email is off (AIV-P1-307); held in this state only, shown once. */

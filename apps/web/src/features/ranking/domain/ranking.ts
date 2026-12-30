@@ -152,19 +152,26 @@ export type RowInterview = {
   scheduledAt: string | null;
   /** Its time falls on the viewer's calendar day, decided on the server: "Round 1 today, 14:00". */
   today: boolean;
+  /** Its scorecard is in before its time (AIV-P1-487): it still reads scheduled, but there is nothing to start. */
+  scored?: true;
 };
 
 const OPEN: readonly InterviewStatus[] = ['to_schedule', 'scheduled', 'in_progress', 'scorecard_due'];
 
-const standing = (i: Interview) => (OPEN.includes(i.status) ? 2 : i.status === 'completed' ? 1 : 0);
+// One scored before its time reads scheduled but stands as held, so a panel interview still to be held comes first.
+const standing = (i: Interview & { scorecardEarly?: boolean }) =>
+  i.scorecardEarly || i.status === 'completed' ? 1 : OPEN.includes(i.status) ? 2 : 0;
 
 /**
  * Each application's current interview: an open one (the latest round when several), else the last one held. A
  * cancelled interview is never shown. `interviews` are those the interviews contract returned for the member; `today`
  * says whether a time falls on the viewer's day.
  */
-export function currentInterviews(interviews: Interview[], today: (at: Date) => boolean): Map<string, RowInterview> {
-  const current = new Map<string, Interview>();
+export function currentInterviews(
+  interviews: (Interview & { scorecardEarly?: boolean })[],
+  today: (at: Date) => boolean,
+): Map<string, RowInterview> {
+  const current = new Map<string, Interview & { scorecardEarly?: boolean }>();
   for (const i of interviews) {
     if (standing(i) === 0) continue;
     const held = current.get(i.applicationId);
@@ -185,6 +192,7 @@ export function currentInterviews(interviews: Interview[], today: (at: Date) => 
                 status: i.status,
                 scheduledAt: i.scheduledAt?.toISOString() ?? null,
                 today: !!i.scheduledAt && today(i.scheduledAt),
+                ...(i.scorecardEarly && { scored: true as const }),
               },
             ] as const,
           ],
@@ -213,7 +221,7 @@ export const stageLineIsStage = ({ stage, interview }: Pick<CandidateRow, 'stage
   stage === 'not_advanced' ||
   stage === 'withdrawn' ||
   stage === 'removed' ||
-  (stage === 'round2_shortlist' && interview.status === 'completed' && interview.round === 1);
+  (stage === 'round2_shortlist' && (interview.status === 'completed' || !!interview.scored) && interview.round === 1);
 
 /** An undecided decision pack of the job, for "Add to decision pack" (AIV-P2-010); its members by person id. */
 export type PackChoice = { id: string; name: string; candidateIds: string[] };

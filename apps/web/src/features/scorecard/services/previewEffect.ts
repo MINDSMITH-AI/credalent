@@ -12,10 +12,10 @@ import { previewInput, type EffectPreview } from '../domain/scorecard.ts';
  * contract's `previewScorecardRatings`. It stores, audits and applies nothing; a submitted scorecard applies the
  * preview its `previewId` names (AIV-P2-006). The interviews module authorises as for saving the draft: only its interviewer, holding a grant on the
  * job, or a workspace admin; anyone else gets the 403 page. A malformed input, or an interview the workspace does not
- * have, is not found. Null when it cannot be previewed now (no assessment yet, evidence still being scored, an
- * interview not held): the panel says so and the rating is kept.
+ * have, is not found. 'notHeld' for an interview still ahead and not started; null when it cannot be previewed for
+ * another reason (no assessment yet, evidence still being scored). The panel says which, and the rating is kept.
  */
-export async function previewScorecardRatings(input: unknown): Promise<EffectPreview | null> {
+export async function previewScorecardRatings(input: unknown): Promise<EffectPreview | 'notHeld' | null> {
   const parsed = previewInput.safeParse(input);
   if (!parsed.success) notFound();
   const { interviewId, ratings } = parsed.data;
@@ -32,8 +32,8 @@ export async function previewScorecardRatings(input: unknown): Promise<EffectPre
     unstable_rethrow(error);
     if (error instanceof InterviewError) {
       if (error.code === 'interview_not_found') notFound();
-      // An expected refusal ("not assessed", "preview again"): the panel says so, nothing to log.
-      return null;
+      // An expected refusal ("not started", "not assessed", "preview again"): the panel says so, nothing to log.
+      return error.code === 'interview_not_held' ? 'notHeld' : null;
     }
     // The name only: an error's detail is never needed to say "Preview unavailable" (AGENTS.md 1.2).
     log.warn(

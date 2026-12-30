@@ -78,13 +78,36 @@ describe('Scenario: A listing that asks for a photo and an age limit', () => {
     expect(
       screen.getByText('Asks for a photo and states an age limit of 30. Neither is evidence of ability to do the job.'),
     ).toBeTruthy();
-    expect(screen.getByText('Suggested: Remove the photo request, then remove the age limit.')).toBeTruthy();
+    expect(screen.getByText('Suggested:')).toBeTruthy();
+    expect(screen.getAllByRole('listitem').map((li) => li.textContent)).toEqual([
+      'Remove the photo request.',
+      'Remove the age limit.',
+    ]);
   });
 
   it('a listing that asks applicants to pay says so', () => {
     showCard({ ...warehouse, flags: [{ rule: 'pay' }] });
     expect(screen.getByText('Asks applicants to pay. A job must cost them nothing.')).toBeTruthy();
-    expect(screen.getByText('Suggested: Remove the request to pay.')).toBeTruthy();
+    expect(screen.getAllByRole('listitem').map((li) => li.textContent)).toEqual(['Remove the request to pay.']);
+  });
+});
+
+describe('Scenario: Operator moderation covers the same kinds (AIV-P1-773)', () => {
+  it('says each finding, and suggests every fix', () => {
+    showCard({
+      ...warehouse,
+      flags: [{ rule: 'age', limit: 35 }, { rule: 'gender' }, { rule: 'marital' }, { rule: 'nationality' }],
+    });
+    expect(screen.getByText('States an age limit of 35. It is not evidence of ability to do the job.')).toBeTruthy();
+    expect(screen.getByText('Asks for a gender. It is not evidence of ability to do the job.')).toBeTruthy();
+    expect(screen.getByText('Asks about marital status. It is not evidence of ability to do the job.')).toBeTruthy();
+    expect(screen.getByText('Asks for a nationality. It is not evidence of ability to do the job.')).toBeTruthy();
+    expect(screen.getAllByRole('listitem').map((li) => li.textContent)).toEqual([
+      'Remove the age limit.',
+      'Remove the gender requirement.',
+      'Remove the marital status requirement.',
+      'Remove the nationality requirement.',
+    ]);
   });
 });
 

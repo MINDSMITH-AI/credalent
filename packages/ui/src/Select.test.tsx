@@ -1,4 +1,4 @@
-import { render, screen, waitFor, within } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import axe from 'axe-core';
 import { useState } from 'react';
@@ -222,5 +222,47 @@ describe('ToolbarSelect', () => {
     expect((await screen.findByRole('listbox')).closest('[data-side]')?.getAttribute('data-side')).toBe('bottom');
     await userEvent.click(screen.getByRole('option', { name: 'Referral' }));
     expect(onValueChange).toHaveBeenCalledWith('referral');
+  });
+
+  // AIV-P1-775 (F5): a value filled by script (the job's details read from its description) shows on the button.
+  it('shows a value set on the hidden select from outside, once a change says so', async () => {
+    const { container } = render(<Stage />);
+    const native = container.querySelector('select') as HTMLSelectElement;
+    native.value = 'r2';
+    fireEvent.change(native);
+    await waitFor(() => expect(screen.getByRole('combobox', { name: 'Stage' }).textContent).toBe('Round 2'));
+  });
+
+  // AIV-P1-775 (F51): a form that listens to `input`, as a native select sends it, hears a choice from the list.
+  it('tells the form of a choice with input, as a native select does, controlled or not', async () => {
+    const heard: string[] = [];
+    render(
+      <form onInput={(e) => heard.push((e.target as HTMLSelectElement).value)}>
+        <Controlled locked={false} />
+        <Stage aria-label="Other" name="other" />
+      </form>,
+    );
+    await chooseOption(userEvent, screen.getByRole('combobox', { name: 'Stage' }), 'Round 2');
+    await chooseOption(userEvent, screen.getByRole('combobox', { name: 'Other' }), 'Round 2');
+    expect(heard).toEqual(['r2', 'r2']);
+    for (const button of screen.getAllByRole('combobox')) expect(button.textContent).toBe('Round 2');
+  });
+
+  // AIV-P1-775 (F56): two ungrouped runs of options had the same empty key, which React warns about.
+  it('draws ungrouped options before and after a group without a React warning', async () => {
+    const warned = vi.spyOn(console, 'error').mockImplementation(() => {});
+    render(
+      <Select aria-label="Job type" defaultValue="a">
+        <option value="a">Choose</option>
+        <optgroup label="Engineering">
+          <option value="b">Backend</option>
+        </optgroup>
+        <option value="c">Other</option>
+      </Select>,
+    );
+    await userEvent.click(screen.getByRole('combobox', { name: 'Job type' }));
+    await screen.findByRole('listbox');
+    expect(warned).not.toHaveBeenCalled();
+    warned.mockRestore();
   });
 });

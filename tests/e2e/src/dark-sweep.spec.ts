@@ -270,7 +270,7 @@ test.beforeAll(async ({ browser }) => {
 /** Why the focus ring is not visible on the focused control, or '' when it is (WCAG 2.4.7); in dark it is the highlighter yellow. */
 async function focusRingProblem(page: Page) {
   await tab(page);
-  // The page opens with focus on <main>; where it holds no control (Support access with no request) the first Tab
+  // The page opens with focus on <main>; where it holds no control the first Tab
   // leaves the document, and the next one comes back in at the skip link.
   if (await page.evaluate(() => document.activeElement === document.body)) await tab(page);
   return page.evaluate(async () => {

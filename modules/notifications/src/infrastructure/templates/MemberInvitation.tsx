@@ -19,6 +19,8 @@ import type { TemplateContext } from './render.ts';
 // Deviation from ERoles: the recruiter "cannot" line names the admin-only actions; the artboard predates ADR-014.
 // Deviation from EInvite (AIV-P2-209): the inviter's own words, when they wrote any, are quoted under the intro as the
 // join page shows them (R-Join); the artboard draws none. Plain text, never highlighted and never in the subject.
+// Deviation from EInvite and ERoles (AIV-P1-778): the hiring owner "can" line leaves out "and record the hiring
+// decision", which both still draw: `decision.record` is refused to that role.
 
 export function memberInvitation(data: MemberInvitationData, { t, layout, sender }: TemplateContext) {
   const dir = layout.dir;

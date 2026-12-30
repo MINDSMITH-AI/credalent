@@ -3,6 +3,7 @@
 import { useTranslations } from '@credalent/i18n/react';
 import { useMemo, useState } from 'react';
 import { withOrigin, type Trail } from '@/features/interviews/domain/origin.ts';
+import { useStartController } from '@/features/interviews/hooks/useStartController.ts';
 import { useAskAssistant } from '@/features/assistant';
 import { ScoreHistory } from '@/features/evidence-profile/components/ScoreHistory.tsx';
 import { findingsOf, type HistoryView } from '@/features/evidence-profile/domain/history.ts';
@@ -52,6 +53,11 @@ export function ScorecardClient({
   const scorecard = useScorecardController(data, trail?.back);
   const canAsk = useAskAssistant() !== null;
   const effect = useScoreEffectController(data, scorecard.draft);
+  const starter = useStartController();
+  const start = {
+    pending: starter.pending,
+    onStart: () => void scorecard.onSaveThen(() => starter.onStart(data.interviewId, from)),
+  };
   const layout = useScorecardLayout({ refused: scorecard.focusNote, liveTasks: liveTasks?.length ?? 0 });
   const [first] = data.competencies;
   // Who holds the scorecard knows its ratings from the form; a recruiter, who never gets the draft, from the server's
@@ -73,7 +79,7 @@ export function ScorecardClient({
         ...data,
         ...scorecard,
         // No preview, no submit: with ratings, it waits for their preview (AGENTS.md 1.5).
-        previewBlock: effect.status === 'pending' || effect.status === 'unavailable' ? effect.status : null,
+        previewBlock: effect.status === 'ready' || effect.status === 'empty' ? null : effect.status,
         // The preview shown is what the submit applies (AIV-P2-006): the assessment refuses any other.
         onSubmit: () => void scorecard.onSubmit(effect.status === 'ready' ? effect.previewId : null),
       }}
@@ -83,7 +89,7 @@ export function ScorecardClient({
       findings={findingsOf(history)}
       {...(trail && { trail })}
       {...(data.video && liveAllowed && { liveHref: withOrigin(`/app/interviews/${data.interviewId}/live`, from) })}
-      effect={data.canEdit && first && <ScoreEffect state={effect} first={first.name} />}
+      effect={data.canEdit && first && <ScoreEffect state={effect} first={first.name} start={start} />}
       confirmBody={
         effect.status === 'ready' ? (
           <EffectLines state={effect} live={false} />

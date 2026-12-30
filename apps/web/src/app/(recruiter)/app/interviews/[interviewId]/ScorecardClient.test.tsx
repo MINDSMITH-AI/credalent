@@ -14,6 +14,7 @@ import { ScorecardClient } from './ScorecardClient.tsx';
 // on Senior AI Engineer, as the Interview artboard draws it (synthetic cast, personas.md).
 const fake = vi.hoisted(() => ({
   save: vi.fn(),
+  start: vi.fn(),
   push: vi.fn(),
   preview: vi.fn(),
   submit: vi.fn(),
@@ -23,6 +24,7 @@ const fake = vi.hoisted(() => ({
 vi.mock('@/features/scorecard/services/saveDraft.ts', () => ({ saveScorecardDraft: fake.save }));
 vi.mock('@/features/scorecard/services/submitScorecard.ts', () => ({ submitScorecard: fake.submit }));
 vi.mock('@/features/scorecard/services/previewEffect.ts', () => ({ previewScorecardRatings: fake.preview }));
+vi.mock('@/features/interviews/services/startInterview.ts', () => ({ startInterview: fake.start }));
 vi.mock('next/navigation', () => ({ useRouter: () => ({ push: fake.push, refresh: fake.refresh }) }));
 vi.mock('@/features/interview-summary/services/summaryActions.ts', () => ({ fillScorecard: fake.fill }));
 vi.mock('next/link', () => ({
@@ -125,6 +127,7 @@ const data = (over: Partial<ScorecardData> = {}): ScorecardData => ({
   roundName: null,
   plan: [null, null, null],
   scheduledAt: '2026-11-18T10:00:00.000Z',
+  started: false,
   today: true,
   interviewer: null,
   profileHref: '/app/candidates/p-daniel?job=j-ai',
@@ -296,7 +299,7 @@ describe('Scenario: No AI or overall judgement of the person', () => {
         cost,
       ],
     });
-    expect(screen.getByText('Round 1 guide generated from 2 evidence gaps.')).toBeTruthy();
+    expect(screen.getByText('Round 1 guide generated with questions for 2 competencies.')).toBeTruthy();
     const first = within(card('Retrieval and evaluation'));
     expect(first.getByText('In this part you will walk us through how you measured answer quality.')).toBeTruthy();
     expect(first.getByText('Design how you would grade 200 made-up answers.')).toBeTruthy();
@@ -1455,12 +1458,16 @@ describe('Scenario: A shorter, focused interview scorecard (AIV-P1-714)', () => 
     expect((screen.getByRole('button', { name: 'Next' }) as HTMLButtonElement).disabled).toBe(true);
   });
 
-  it('a Video round offers "Resume video interview" once something is rated', async () => {
+  // AIV-P1-774: marking or rating starts no call, so the button never turns into "Resume".
+  it('a Video round still offers "Start video interview" after a mark and a rating', async () => {
     const user = userEvent.setup();
     show();
-    expect(screen.getByRole('button', { name: 'Start video interview' })).toBeTruthy();
+    const [notAsked] = within(card('Retrieval and evaluation')).getAllByRole('radio', { name: 'Not asked' });
+    if (!notAsked) throw new Error('fixture');
+    await user.click(notAsked);
     await user.click(within(rating('Retrieval and evaluation')).getByRole('radio', { name: 'Partly shown' }));
-    expect(screen.getByRole('button', { name: 'Resume video interview' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Start video interview' })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Resume video interview' })).toBeNull();
     cleanup();
     show({ video: false });
     expect(screen.queryByRole('button', { name: /video interview/ })).toBeNull();
@@ -1549,5 +1556,74 @@ describe('the audit trail (AIV-P1-046, AIV-P1-715)', () => {
     await userEvent.click(screen.getByText('Audit history'));
     const trail = screen.getByRole('region', { name: 'Audit trail' });
     expect(within(trail).getByRole('listitem').textContent).toContain('· by Credalent');
+  });
+});
+
+describe('Scenario: No question is not "covered" (AIV-P1-774)', () => {
+  it('says none is written, and counts what is left to rate the same way everywhere', async () => {
+    const [retrieval, cost] = competencies;
+    if (!retrieval || !cost) throw new Error('fixture');
+    const user = userEvent.setup();
+    const planned = [retrieval, { ...cost, questions: [] }];
+    show({ competencies: planned, draft: startingDraft(planned, null) });
+    openTab('Interview guide');
+    const row = screen.getByRole('button', { name: /^Cost and reliability/ });
+    expect(row.textContent).toContain('No question written yet');
+    expect(row.textContent).not.toContain('All questions covered');
+    expect(screen.getByText('2 competencies left to rate')).toBeTruthy();
+    for (const radio of within(card('Retrieval and evaluation')).getAllByRole('radio', { name: 'Not asked' }))
+      await user.click(radio);
+    // Not tested: neither "left to rate" here nor "not rated" in the review.
+    expect(screen.getByText('1 competency left to rate')).toBeTruthy();
+  });
+});
+
+describe('Scenario: The scorecard says why it cannot submit (AIV-P1-774)', () => {
+  const NOT_STARTED =
+    'This interview has not been marked as started, so your ratings cannot be previewed or submitted yet. Your rating is kept as a draft.';
+
+  it('says the interview has not been started, offers to start it and promises nothing on submit', async () => {
+    fake.preview.mockResolvedValue('notHeld');
+    const user = userEvent.setup();
+    show();
+    await user.click(within(rating('Retrieval and evaluation')).getByRole('radio', { name: 'Clearly shown' }));
+    await user.type(within(card('Retrieval and evaluation')).getByLabelText('What you saw or heard'), NOTE);
+    expect(await within(effectCard()).findByText(NOT_STARTED)).toBeTruthy();
+    expect(screen.queryByText(UNAVAILABLE)).toBeNull();
+    expect(screen.getByText('Start the interview before you submit.')).toBeTruthy();
+    await user.click(within(effectCard()).getByRole('button', { name: 'Start interview' }));
+    // Starting reloads this same page: what was typed is still there, and saved.
+    await waitFor(() => expect(fake.start).toHaveBeenCalledWith(data().interviewId, undefined));
+    expect(fake.save.mock.calls.at(-1)?.[0]).toMatchObject({
+      draft: { competencies: [{ note: NOTE }, expect.anything()] },
+    });
+    expect(noteOf('Retrieval and evaluation')).toBe(NOTE);
+    expect(fake.submit).not.toHaveBeenCalled();
+  });
+
+  // Point 5: once started, the same ratings are asked for again, so the refusal does not stay on screen.
+  it('previews the same ratings again once the interview has started', async () => {
+    fake.preview.mockResolvedValue('notHeld');
+    const user = userEvent.setup();
+    const view = show();
+    await user.click(within(rating('Retrieval and evaluation')).getByRole('radio', { name: 'Clearly shown' }));
+    expect(await within(effectCard()).findByText(NOT_STARTED)).toBeTruthy();
+    fake.preview.mockResolvedValue(RATED['Clearly shown']);
+    view.rerender(
+      <IntlProvider {...intl}>
+        <ScorecardClient data={data({ started: true })} />
+      </IntlProvider>,
+    );
+    expect(await within(effectCard()).findByText('From 55 to 67 of 100 backed by evidence.')).toBeTruthy();
+    expect(fake.preview).toHaveBeenCalledTimes(2);
+  });
+
+  it('any other preview failure still reads "Preview unavailable"', async () => {
+    fake.preview.mockResolvedValue(null);
+    const user = userEvent.setup();
+    show();
+    await user.click(within(rating('Retrieval and evaluation')).getByRole('radio', { name: 'Clearly shown' }));
+    expect(await within(effectCard()).findByText(UNAVAILABLE)).toBeTruthy();
+    expect(within(effectCard()).queryByRole('button', { name: 'Start interview' })).toBeNull();
   });
 });

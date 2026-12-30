@@ -84,7 +84,7 @@ describe('Add CVs list (AIV-P1-111)', () => {
       'PDFcv-sample-0.pdfWaiting',
       'PDFcv-sample-1.pdfUploading… 40%',
       'PDFcv-sample-2.pdfChecking…',
-      'PDFcv-sample-3.pdfReady',
+      'PDFcv-sample-3.pdfUploaded',
       'PDFcv-sample-4.pdfPDF, Word, JPG or PNG, up to 10 MB.Not added',
       'PDFcv-sample-5.pdfWe cannot use this file. Try a different file.Not added',
     ]);
@@ -98,13 +98,13 @@ describe('Add CVs list (AIV-P1-111)', () => {
 
   it('one polite status line gives the totals; the rows are not live regions', () => {
     show();
-    expect(screen.getByText('1 of 6 ready · 2 could not be used').tagName).toBe('OUTPUT');
+    expect(screen.getByText('1 of 6 uploaded · 2 could not be used').tagName).toBe('OUTPUT');
     expect(screen.getByRole('list', { name: '6 files' }).querySelector('[role="status"], output, [aria-live]')).toBe(
       null,
     );
     cleanup();
     show({ readyCount: 48, unsavedCount: 48, failedCount: 0, rows: rows.slice(3, 4) });
-    expect(screen.getByText('48 of 48 ready').tagName).toBe('OUTPUT');
+    expect(screen.getByText('48 of 48 uploaded').tagName).toBe('OUTPUT');
   });
 
   it('Remove drops the row and moves focus to the next Remove button, then to the list', async () => {
@@ -229,10 +229,10 @@ describe('Scenario: The check summarises the batch', () => {
     ).toBeTruthy();
     const items = screen.getAllByRole('listitem').map((li) => li.textContent);
     expect(items).toEqual([
-      'PDFcv-sample-a.pdfAnna Schmidt · Candidate on recordReadyAlready submitted to this clientSubmitted to Falcon Pay on Tue 3 Nov',
-      'PDFcv-sample-s1.pdfSneha Iyer · Candidate on recordReadyExisting candidate in this workspaceAlso in Staff Backend Engineer. This is a cross-job match, not a duplicate within this upload.',
-      'PDFcv-sample-s2.pdfSneha Iyer · Duplicate mergedReady',
-      'PDFcv-sample-n.pdfNew candidateReady',
+      'PDFcv-sample-a.pdfAnna Schmidt · Candidate on recordUploadedAlready submitted to this clientSubmitted to Falcon Pay on Tue 3 Nov',
+      'PDFcv-sample-s1.pdfSneha Iyer · Candidate on recordUploadedExisting candidate in this workspaceAlso in Staff Backend Engineer. This is a cross-job match, not a duplicate within this upload.',
+      'PDFcv-sample-s2.pdfSneha Iyer · Duplicate mergedUploaded',
+      'PDFcv-sample-n.pdfNew candidateUploaded',
     ]);
   });
 

@@ -298,6 +298,20 @@ describe('draftCompetencies (server action)', () => {
     });
   });
 
+  // AIV-P1-775 (F6). SAFETY: mutation check: `withCloseDay` not applied -> this test failed
+  it('fills the day applications close from the description, never as the start date', async () => {
+    extract.mockResolvedValue({
+      title: { value: 'Senior AI Engineer', quote: 'Senior AI Engineer' },
+      company: null,
+      location: null,
+      workMode: null,
+      facts: { startDate: '31 Jan 2027' },
+    });
+    const result = await submit({ description: `${description}\nApplications close on 31 Jan 2027.`, extract: '1' });
+    expect(result).toMatchObject({ details: { values: { applicationsCloseOn: '2027-01-31' } } });
+    expect(result).not.toHaveProperty('details.values.startDate');
+  });
+
   it('reads nothing again on a redraft, and never overwrites what the recruiter typed', async () => {
     const result = await submit(job);
     expect(extract).not.toHaveBeenCalled();

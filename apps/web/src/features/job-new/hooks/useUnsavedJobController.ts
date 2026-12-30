@@ -40,6 +40,7 @@ export function useUnsavedJobController({ scope, unsaved, values, kept, restoreV
   const [leavingTo, setLeavingTo] = useState<string | null>(null);
   // The snapshot "Save draft" kept; the status shows only while nothing has changed since.
   const [saved, setSaved] = useState<string | null>(null);
+  const [notKept, setNotKept] = useState(false);
   // Set once the page is leaving or starting again, so nothing is kept after the clear.
   const done = useRef(false);
 
@@ -76,11 +77,13 @@ export function useUnsavedJobController({ scope, unsaved, values, kept, restoreV
     /** "Save draft": keeps the half-made job in this browser tab (sessionStorage, gone when the tab closes) now; the page keeps it as you type anyway. No server call. */
     onSaveDraft: () => {
       const draft = JSON.parse(snapshot) as KeptDraft;
-      writeDraft(scope, draft);
-      writeSavedDraft(scope, draft);
-      setSaved(fingerprint(draft));
+      const stored = writeDraft(scope, draft) && writeSavedDraft(scope, draft);
+      setSaved(stored ? fingerprint(draft) : null);
+      setNotKept(!stored);
     },
     draftSaved,
+    /** The browser refused the last "Save draft". */
+    draftNotKept: notKept,
     onStartAgain: () => {
       done.current = true;
       clearDraft(scope);

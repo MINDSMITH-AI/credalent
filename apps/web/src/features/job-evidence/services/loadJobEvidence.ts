@@ -106,7 +106,13 @@ export async function loadJobEvidence(jobId: string): Promise<JobEvidenceData | 
               ))
           ? 'ask'
           : 'met';
-    const read = readTally(people.map((p) => ({ read: figures.has(p.personId), cv: p.cv?.state })));
+    // A score stands however the newest CV reads, so only the unscored can be "could not be read" (AIV-P1-776).
+    const read = readTally(
+      people.map((p) => {
+        const figure = figures.get(p.personId);
+        return { read: !!figure, cv: figure && !figure.notYetScored ? null : p.cv?.state };
+      }),
+    );
     return {
       status: 'ready',
       jobId,

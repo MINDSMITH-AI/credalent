@@ -46,7 +46,8 @@ export function interviewInvitation(data: InterviewInvitationData, { t, zone, la
   ];
   const expect = data.competencies.length > 0 ? t(`${k}.expect`, { list: data.competencies.join(', ') }) : null;
   const call = data.meetingTool ? t(`${k}.call.${data.meetingTool}`) : null;
-  const pageLead = t(`${k}.pageLead`);
+  // No meeting link saved: the page has no call to join, so none is promised.
+  const pageLead = t(data.meetingTool ? `${k}.pageLead` : `${k}.pageLeadNoLink`);
   const button = t(`${k}.button`);
 
   const element = (

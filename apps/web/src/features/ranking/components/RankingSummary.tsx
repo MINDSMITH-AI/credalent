@@ -24,7 +24,7 @@ import { claimsBandOf } from '../domain/order.ts';
 import { rowName, type CandidateRow } from '../domain/ranking.ts';
 import { headline } from '../domain/review.ts';
 import { MAX_REQUEST } from '../domain/selection.ts';
-import { assessedRows, backedShare, openClaims, scored, suggestionCounts, topPick } from '../domain/simple.ts';
+import { backedShare, openClaims, scored, suggestionCounts, topPick } from '../domain/simple.ts';
 
 const TOP = 3;
 
@@ -59,6 +59,8 @@ export function RankingSummary({
   const ranked = scored(rows);
   const counts = suggestionCounts(rows);
   const competencies = ranked[0]?.score.competencyCount ?? skills ?? 0;
+  // One tally for the figure and its line, so an unreadable CV is counted in neither (AIV-P1-776).
+  const tally = readTally(rows.map((row) => ({ read: row.score !== null || !!row.noEvidence, cv: row.cv?.state })));
   const share = backedShare(rows);
   const state = headline(rows);
   const band = claimsBandOf(rows);
@@ -149,12 +151,9 @@ export function RankingSummary({
           <dl className="grid grid-cols-2 gap-x-6 gap-y-3 md:grid-cols-4">
             <Figure
               label={t('board.assessed')}
-              value={t('summary.ofTotal', { count: assessedRows(rows).length, total: rows.length })}
+              value={t('summary.ofTotal', { count: tally.count, total: rows.length })}
             >
-              {t('simple.analysedDetail', {
-                skills: competencies,
-                ...readTally(rows.map((row) => ({ read: row.score !== null || !!row.noEvidence, cv: row.cv?.state }))),
-              })}
+              {t('simple.analysedDetail', { skills: competencies, ...tally })}
             </Figure>
             <Figure label={t('simple.ready')} value={String(counts.interview)}>
               {t('simple.readyDetail')}

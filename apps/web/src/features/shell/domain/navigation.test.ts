@@ -5,6 +5,7 @@ import { activeScreen, canOpen, inMenu, navigation } from './navigation.ts';
 import { parseTheme } from './shell.ts';
 
 const appDir = new URL('../../../app/', import.meta.url).pathname;
+const GROUPS = '(recruiter)/app/settings/groups/page.tsx';
 
 // "(recruiter)/app/inbox/page.tsx" -> "/app/inbox": route groups do not appear in the URL.
 const pages = globSync('**/page.tsx', { cwd: appDir }).map((file) => ({
@@ -29,6 +30,12 @@ const appPages = pages.filter(({ path }) => path === '/app' || path.startsWith('
 
 describe('navigation map (ADR-002 item 4)', () => {
   // AIV-P2-154: no page answers /app/pool (404). The words are packages/i18n/test/copy.test.ts.
+  it('AIV-P1-778 F38: Groups lights Team, as People and Roles do', () => {
+    for (const path of ['/app/settings/members', '/app/settings/members/roles', '/app/settings/groups'])
+      expect(activeScreen(path), path).toBe('team');
+    expect(activeScreen('/app/settings/library')).toBe('settings');
+  });
+
   it('the talent pool is gone', () => {
     expect(pages.map(({ path }) => path)).not.toContain('/app/pool');
   });
@@ -59,7 +66,8 @@ describe('navigation map (ADR-002 item 4)', () => {
         page.file !== UPLOAD &&
         page.file !== CONFIRM,
     )) {
-      const id = activeScreen(path) ?? '?';
+      // Groups lights Team but opens under Settings' guard, as before (AIV-P1-778): who may open it is unchanged.
+      const id = file === GROUPS ? 'settings' : (activeScreen(path) ?? '?');
       const source = readFileSync(join(appDir, file), 'utf8');
       expect(source, file).toMatch(new RegExp(`(screen=|requireScreen\\()["']${id}["']`));
     }

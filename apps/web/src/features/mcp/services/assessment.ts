@@ -47,15 +47,16 @@ async function readProgress(
   ctx: WorkspaceContext,
   jobId: string,
   applicants: readonly ApplicationListItem[],
+  // The ranking's rows, not only their count: who was assessed decides who else is counted (AIV-P1-776).
+  results: readonly { candidateId: string; notYetScored: boolean }[],
   { evidenceReads = true } = {},
 ) {
   const personIds = [...new Set(applicants.map((a) => a.personId))];
   const statuses = await getEvidence().listCvStatuses(ctx, jobId, personIds);
-  const assessed = (await getAssessment().countAssessed(ctx, [jobId]))[jobId] ?? 0;
   // The ranking's line needs no evidence reads; get_job_progress counts them.
   const pending = evidenceReads ? await getEvidence().countPendingReads(ctx, jobId, personIds) : 0;
   const held = new Set(applicants.filter((a) => a.held).map((a) => a.personId));
-  return countProgress(personIds.length, statuses, assessed, pending, held);
+  return countProgress(personIds.length, statuses, results, pending, held);
 }
 
 /**
@@ -94,7 +95,7 @@ export const getRanking = mcpTool(
         : null;
       rows.push({ personId, name, score, cited });
     }
-    const progress = await readProgress(ctx, jobId, applicants, { evidenceReads: false });
+    const progress = await readProgress(ctx, jobId, applicants, ranking.rows, { evidenceReads: false });
     return getRankingResult(
       t,
       timeZone,
@@ -181,7 +182,10 @@ export const getJobProgress = mcpTool(
   async (ctx, { jobId }) => {
     const applicants = await getIntake().listApplicationsForJob(ctx, jobId);
     const t = await getTranslations(defaultLocale, defaultTimeZone);
-    return getJobProgressResult(t, `${origin()}/app/jobs/${jobId}`, await readProgress(ctx, jobId, applicants));
+    const ranking = await getAssessment().listRanking(ctx, jobId);
+    const results = ranking.status === 'ranked' ? ranking.rows : [];
+    const progress = await readProgress(ctx, jobId, applicants, results);
+    return getJobProgressResult(t, `${origin()}/app/jobs/${jobId}`, progress);
   },
   {
     name: 'get_job_progress',

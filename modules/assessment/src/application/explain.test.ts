@@ -1,5 +1,12 @@
 import { readFileSync } from 'node:fs';
-import { createAiClient, fakeProvider, memoryTokenBudget, recordFallback } from '@credalent/ai';
+import {
+  createAiClient,
+  EXPLAIN_RANKING_VERSION,
+  EXPLAIN_REFUSED,
+  fakeProvider,
+  memoryTokenBudget,
+  recordFallback,
+} from '@credalent/ai';
 import type { EvidenceItemView } from '@credalent/evidence';
 import { ForbiddenError, type InWorkspace, type WorkspaceContext } from '@credalent/workspaces';
 import { describe, expect, it, vi } from 'vitest';
@@ -145,12 +152,15 @@ function setup(
   {
     failure,
     refused = false,
+    tokens,
     evidence = EVIDENCE,
     names = NAMES,
     latest = snapshot('r1', evidence),
   }: {
     failure?: number;
     refused?: boolean;
+    /** The workspace's daily token budget; none left at 0. */
+    tokens?: number;
     latest?: StoredAssessment | null;
     evidence?: EvidenceItemView[];
     names?: [string, string, number][];
@@ -160,14 +170,17 @@ function setup(
   const calls = { model: 0, sources: [] as { id: string; text: string }[][] };
   const store: ExplanationStore = {
     get: async (_w, resultId, version) => (cache.get(`${resultId} ${version}`) as never) ?? null,
-    put: async (row) => void cache.set(`${row.resultId} ${row.promptVersion}`, row.statements),
+    put: async (row) => {
+      const key = `${row.resultId} ${row.promptVersion}`;
+      if (!cache.has(key)) cache.set(key, row.statements);
+    },
   };
   const provider = fakeProvider({
     completion: JSON.stringify(answer),
     ...(failure && { failures: [failure, failure, failure] }),
     ...(refused && { fixtures: [{ when: 'S1', status: 400, body: REFUSAL }] }),
   });
-  const real = createAiClient({ provider, budget: memoryTokenBudget(), sleep: async () => {} });
+  const real = createAiClient({ provider, budget: memoryTokenBudget(tokens), sleep: async () => {} });
   const ai: ExplainPorts['ai'] = {
     generateStructured: (input) => (
       calls.model++,
@@ -189,7 +202,7 @@ function setup(
     evidence: async () => evidence,
     identifiersOf: async () => ({ names: ['Sara Al Qahtani'], emails: [], phones: [] }),
   } as unknown as ExplainPorts & Ports);
-  return { useCases, calls, state };
+  return { useCases, calls, state, cache };
 }
 
 const cite = (sourceId: string, quote: string) => ({ sourceId, quote });
@@ -314,7 +327,7 @@ describe('one competency whose name holds "and"', () => {
 
 describe('Scenario: A reworded facts line is rejected, never shown', () => {
   // SAFETY: mutation check: explainRankingRequest given the static explainRankingSchema -> this test failed (the paraphrase was shown)
-  it('falls back to the template, uncached, when a statement citing the facts source rewords its line', async () => {
+  it('falls back to the template, not asked again, when a statement citing the facts source rewords its line', async () => {
     const reworded = {
       text: "The candidate's score is based on claims.",
       citations: [cite('S1', 'Still resting on claims')],
@@ -324,7 +337,102 @@ describe('Scenario: A reworded facts line is rejected, never shown', () => {
     expect(explained?.source).toBe('template');
     expect(JSON.stringify(explained)).not.toContain('based on claims');
     await useCases.explainRanking(run, 'sara', JOB);
+    expect(calls.model).toBe(1);
+  });
+});
+
+describe('AIV-P1-779: a refused answer is remembered for the snapshot and prompt version', () => {
+  const REFUSED = {
+    'off the schema': { statements: [{ text: 'Built two services.', citations: [cite('S2', EXCERPT)] }] },
+    'quoting words not in the source': {
+      statements: [{ text: 'The candidate built a service.', citations: [cite('S2', 'no such words')] }],
+    },
+    'with every statement dropped': { statements: [{ text: 'The candidate built a service.', citations: [] }] },
+  };
+
+  // SAFETY: mutation check: returned the template without storing after a refusal -> these tests failed (2 model calls)
+  it.each(Object.entries(REFUSED))('an answer %s: the next view shows the template with no AI call', async (_, bad) => {
+    const { useCases, calls, cache } = setup(bad);
+    vi.mocked(recordFallback).mockClear();
+    const first = await useCases.explainRanking(run, 'sara', JOB);
+    expect(first?.source).toBe('template');
+    expect(first?.statements.every((s) => s.citations.length > 0)).toBe(true);
+    expect([...cache]).toEqual([[`r1 ${EXPLAIN_REFUSED}`, []]]);
+    expect(await useCases.explainRanking(run, 'sara', JOB)).toEqual(first);
+    expect(calls.model).toBe(1);
+    // Counted once, when it happened: the alert divides fallbacks by calls.
+    expect(recordFallback).toHaveBeenCalledOnce();
+  });
+
+  // SAFETY: mutation check: keyed the stored refusal on the result alone -> this test failed (the old version was reused)
+  it('a new snapshot, or a new prompt version, asks the model once more', async () => {
+    const { useCases, calls, state, cache } = setup(REFUSED['off the schema']);
+    await useCases.explainRanking(run, 'sara', JOB);
+    state.latest = snapshot('r2');
+    await useCases.explainRanking(run, 'sara', JOB);
+    await useCases.explainRanking(run, 'sara', JOB);
     expect(calls.model).toBe(2);
+    cache.clear();
+    cache.set('r2 assessment.explainRanking@1/rules@1', []);
+    await useCases.explainRanking(run, 'sara', JOB);
+    expect(calls.model).toBe(3);
+    // Another rules number of this prompt version: asked again too.
+    cache.clear();
+    cache.set(`r2 ${EXPLAIN_RANKING_VERSION}/rules@0`, []);
+    await useCases.explainRanking(run, 'sara', JOB);
+    expect(calls.model).toBe(4);
+  });
+
+  // SAFETY: mutation check: `refused` returned true for every unusable error -> these tests failed (1 model call)
+  it.each([
+    ['an outage', { failure: 503 }],
+    ['the content filter', { refused: true }],
+    ['a used-up budget', { tokens: 0 }],
+  ])('%s is not remembered: the next view asks again', async (_, options) => {
+    const { useCases, calls, cache } = setup(GOOD, options);
+    expect((await useCases.explainRanking(run, 'sara', JOB))?.source).toBe('template');
+    await useCases.explainRanking(run, 'sara', JOB);
+    expect(calls.model).toBe(2);
+    expect([...cache.keys()]).not.toContain(`r1 ${EXPLAIN_REFUSED}`);
+  });
+
+  // SAFETY: mutation check: stored a refusal in a step with no `authorized` call -> this test failed (it was stored)
+  it('access withdrawn while the model answered stores no refusal', async () => {
+    const { useCases, state, cache } = setup(REFUSED['off the schema']);
+    let steps = 0;
+    const withdrawn: InWorkspace = async (work) => {
+      if (steps++ === 1) state.revoked = true;
+      return work(ctx);
+    };
+    await expect(useCases.explainRanking(withdrawn, 'sara', JOB)).rejects.toBeInstanceOf(ForbiddenError);
+    expect(cache.size).toBe(0);
+  });
+
+  // SAFETY: mutation check: stored a refusal under the prompt version -> this test failed (the template was shown)
+  it("an accepted answer wins over another viewer's refusal, whichever was stored first", async () => {
+    const { useCases, cache, calls } = setup(GOOD);
+    let steps = 0;
+    const raced: InWorkspace = async (work) => {
+      // The other request stored its refusal between this one's read and store.
+      if (steps++ === 1) cache.set(`r1 ${EXPLAIN_REFUSED}`, []);
+      return work(ctx);
+    };
+    expect((await useCases.explainRanking(raced, 'sara', JOB))?.statements).toHaveLength(3);
+    expect((await useCases.explainRanking(run, 'sara', JOB))?.source).toBe('ai');
+    expect(calls.model).toBe(1);
+  });
+
+  it('a refusal that lost the race to an accepted answer shows that answer', async () => {
+    const { useCases, cache } = setup(REFUSED['off the schema']);
+    let steps = 0;
+    const raced: InWorkspace = async (work) => {
+      if (steps++ === 1) cache.set(`r1 ${EXPLAIN_RANKING_VERSION}`, [{ text: 'Accepted.', citations: [] }]);
+      return work(ctx);
+    };
+    expect(await useCases.explainRanking(raced, 'sara', JOB)).toMatchObject({
+      source: 'ai',
+      statements: [{ text: 'Accepted.' }],
+    });
   });
 });
 

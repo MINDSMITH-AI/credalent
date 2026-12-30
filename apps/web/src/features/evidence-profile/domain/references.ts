@@ -17,6 +17,8 @@ export type ReferenceFormView = {
   isSubmitting: boolean;
   onSubmit: () => Promise<void>;
   onCancel: () => void;
+  onClaimChosen: () => void;
+  onOverlapToChange: () => void;
   onAdd: () => void;
   guard: { asking: boolean; onKeepEditing: () => void; onDiscard: () => void };
 };

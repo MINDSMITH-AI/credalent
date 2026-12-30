@@ -523,7 +523,7 @@ export function assertStands(
  * shortcut: the country and employer lists are short; extend them when an operator finds a gap (each addition must
  * keep the version 1 test passing).
  */
-const COUNTRIES = [
+export const COUNTRIES = [
   'uae',
   'emirates',
   'emirati',

@@ -9,6 +9,7 @@ import { createAssessment } from '@credalent/assessment/composition';
 import type { AuditContract } from '@credalent/audit';
 import { createAudit } from '@credalent/audit/composition';
 import { createCandidates, displayNamesInWorkspace } from '@credalent/candidates/composition';
+import { createDecisions } from '@credalent/decisions/composition';
 import { createDb, withWorkspace, type Db, type Tx } from '@credalent/db';
 import type { EvidenceContract } from '@credalent/evidence';
 import { createEvidence, readEvidenceForJobAsSystem } from '@credalent/evidence/composition';
@@ -21,13 +22,32 @@ import { createApprovedRubricReads, createJobs, readJobAsSystem } from '@credale
 import { ForbiddenError, type WorkspaceContext, type WorkspacesContract } from '@credalent/workspaces';
 import { createWorkspaces, workspaceActiveAsSystem } from '@credalent/workspaces/composition';
 import { sql } from 'drizzle-orm';
-import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { untilLockWait, whileHeld } from './lockWait.ts';
 
 // AIV-P2-006 against real PostgreSQL, connected as the non-owner aivera_app role (ADR-004, ADR-005): the real
 // interviews, assessment, evidence and audit modules wired as apps/web/src/server wires them. Synthetic cast only. The
 // numbers follow the scoring formula (Clearly shown adds Medium at the level the job needs: 55 to 75), not the ticket's
 // illustrative 61 (owner decision, 20 Nov 2026). Two connections, so two submits can race for the interview's row.
+
+// What apps/web's server code reads of the environment and the session; the database and modules are real.
+const web = vi.hoisted(() => ({ db: (): unknown => null, userId: '' }));
+vi.mock('../../../apps/web/src/server/env.ts', () => ({
+  env: () => ({ APP_ENV: 'local', OUTBOUND: 'off', ADMIN_SECOND_FACTOR: 'off' }),
+}));
+vi.mock('../../../apps/web/src/server/db.ts', () => ({ getDb: () => web.db(), getSideDb: () => web.db() }));
+vi.mock('../../../apps/web/src/server/auth.ts', () => ({
+  getSessionUserId: async () => web.userId,
+  sessionProof: async () => null,
+  getIdentity: () => ({
+    getUser: async (id: string) => ({ id, displayName: 'Ayesha Perera', email: 'ayesha.perera@example.com' }),
+    getUsers: async (ids: string[]) =>
+      new Map(ids.map((id) => [id, { displayName: 'Ayesha Perera', email: 'ayesha.perera@example.com' }])),
+  }),
+}));
+
+// Loaded by path: the app's own tsconfig checks these files.
+const webFile = (path: string) => join(import.meta.dirname, '../../../apps/web/src/features', path);
 
 const rolesSql = readFileSync(createRequire(import.meta.url).resolve('@credalent/db/sql/roles.sql'), 'utf8');
 const dbCli = join(import.meta.dirname, '..', '..', '..', 'packages', 'db', 'src', 'cli.ts');
@@ -603,6 +623,12 @@ describe('Scenario: Submitting before the scheduled time', () => {
     await as(AYESHA, w1, (ctx) =>
       interviews.scheduleInterview(ctx, { interviewId: d.interviewId, scheduledAt: START, interviewerUserId: LINA }),
     );
+    // AIV-P1-774: still ahead and not started, the preview says why it is refused.
+    await expect(
+      as(LINA, w1, (ctx) =>
+        interviews.previewScorecardRatings(ctx, d.interviewId, [{ competencyId: RETRIEVAL, rating: 'clearly_shown' }]),
+      ),
+    ).rejects.toEqual(new InterviewError('interview_not_held'));
     await as(LINA, w1, (ctx) => interviews.startInterview(ctx, d.interviewId));
     // Rated, so the assessment applies the change: an early scorecard is still a submitted one for the assessment.
     await submit(d.interviewId, await prepared(d.interviewId, rated()));
@@ -614,6 +640,10 @@ describe('Scenario: Submitting before the scheduled time', () => {
       as(AYESHA, w1, async (ctx) => (await interviews.listInterviews(ctx, filter)).map((i) => i.id));
     expect(await ids('completed')).not.toContain(d.interviewId);
     expect(await ids('ongoing')).toContain(d.interviewId);
+    // What the pack and the profile read (AIV-P1-774).
+    expect(await as(AYESHA, w1, (ctx) => interviews.listInterviews(ctx, 'ongoing'))).toContainEqual(
+      expect.objectContaining({ id: d.interviewId, scorecardEarly: true }),
+    );
     expect(await as(AYESHA, w1, (ctx) => interviews.submittedRecommendations(ctx, sae))).not.toHaveProperty(
       d.interviewId,
     );
@@ -630,6 +660,58 @@ describe('Scenario: Submitting before the scheduled time', () => {
       scorecardEarly: false,
     });
     expect(await as(AYESHA, w1, (ctx) => later.submittedRecommendations(ctx, sae))).toHaveProperty(d.interviewId);
+  });
+});
+
+// AIV-P1-774: what the pack page and the profile read, through the web app's own loaders on the real modules.
+describe('Scenario: The pack and the profile read the same early scorecard', () => {
+  // SAFETY: mutation check: removed `scored` from currentInterviews -> this test failed. Negated loadPack's
+  // `scorecardEarly` filter -> this test failed.
+  it('both say it is in: the pack names the round and counts no recommendation, the profile offers the scorecard', async () => {
+    const d = await daniel();
+    // Far enough ahead to be early for the web app's real clock too.
+    const start = new Date('2099-01-05T07:00:00.000Z');
+    await as(AYESHA, w1, (ctx) =>
+      interviews.scheduleInterview(ctx, { interviewId: d.interviewId, scheduledAt: start, interviewerUserId: LINA }),
+    );
+    await as(LINA, w1, (ctx) => interviews.startInterview(ctx, d.interviewId));
+    const decisions = createDecisions(workspaces, jobs, assessment, audit, () => NOW);
+    const { packId } = await as(AYESHA, w1, (ctx) =>
+      decisions.createPack(ctx, {
+        jobId: sae,
+        name: 'Shortlist',
+        members: [{ candidateId: d.candidateId }],
+        reason: 'Shortlist for the hiring decision',
+      }),
+    );
+
+    const added = (await latest(d.candidateId))?.backedScore;
+    await submit(d.interviewId, await prepared(d.interviewId, rated()));
+    // The ratings count at once, before the scheduled time.
+    const current = (await latest(d.candidateId))?.backedScore;
+    expect(current).toBeGreaterThan(added ?? Number.NaN);
+
+    const webDb = createDb(urlFor('aivera_app'), { max: 4 });
+    web.db = () => webDb;
+    web.userId = AYESHA;
+    try {
+      await workspaces.switchWorkspace({ userId: AYESHA }, w1);
+      const { loadPack } = await import(webFile('decision-pack/services/loadPack.ts'));
+      const { loadRanking } = await import(webFile('ranking/services/loadRanking.ts'));
+      const { interviewAction } = await import(webFile('evidence-profile/domain/actions.ts'));
+
+      const pack = await loadPack(sae, packId);
+      expect(pack.members).toMatchObject([{ early: [{ round: 1 }], scorecards: [] }]);
+      // The pack keeps the score each was added with, and reads the new one beside it.
+      expect(pack.members[0]).toMatchObject({ backedScore: added, now: { backedScore: current } });
+      // The profile's actions read this candidate's row of the job's ranking.
+      const ranking = await loadRanking(sae);
+      const row = ranking.rows.find((r: { personId: string }) => r.personId === d.candidateId);
+      expect(row.interview).toMatchObject({ id: d.interviewId, round: 1, status: 'scheduled', scored: true });
+      expect(interviewAction(row)).toEqual({ kind: 'open', interviewId: d.interviewId });
+    } finally {
+      await webDb.$client.end();
+    }
   });
 });
 

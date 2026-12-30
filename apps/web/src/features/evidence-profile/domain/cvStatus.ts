@@ -70,13 +70,32 @@ export const notReadCv = (cv: CvView) => NOT_READ.includes(cv.state);
 export const UNREAD: readonly CvState[] = ['unreadable', 'refused', 'failed'];
 
 /**
+ * The ranking's results that count as assessed (AIV-P1-776): a result citing nothing whose CV gave nothing to read is
+ * not one, so that person reads as not assessed yet. A score stands however their newest CV reads.
+ */
+export function assessedResults<R extends { candidateId: string; notYetScored: boolean }>(
+  results: readonly R[],
+  statuses: readonly (Pick<CvStatusView, 'cv' | 'mappingFailed'> & { candidateId?: string })[],
+): R[] {
+  const unread = new Set(
+    statuses.flatMap((s) =>
+      !s.mappingFailed && s.cv && !s.cv.stuck && (UNREAD as readonly string[]).includes(s.cv.status)
+        ? [s.candidateId]
+        : [],
+    ),
+  );
+  return results.filter((r) => !r.notYetScored || !unread.has(r.candidateId));
+}
+
+/**
  * "3 of 4 read against the 8 competencies · 1 could not be read" (AIV-P1-468), the `ranking.simple.analysedDetail`
- * values: read is a candidate with an assessment result; could not be read, one whose CV gave nothing to read. The job
- * never says every CV was read when one was not.
+ * values: read is a candidate with an assessment result whose CV did give something to read; could not be read, one
+ * whose CV gave nothing, result or not (AIV-P1-776). The job never says every CV was read when one was not.
  */
 export function readTally(people: readonly { read: boolean; cv: CvState | null | undefined }[]) {
-  const count = people.filter((p) => p.read).length;
-  const unread = people.filter((p) => !p.read && p.cv && UNREAD.includes(p.cv)).length;
+  const gaveNothing = (p: (typeof people)[number]) => !!p.cv && UNREAD.includes(p.cv);
+  const count = people.filter((p) => p.read && !gaveNothing(p)).length;
+  const unread = people.filter(gaveNothing).length;
   return { count, total: people.length, unread, all: count === people.length && count > 0 ? 'yes' : 'no' } as const;
 }
 

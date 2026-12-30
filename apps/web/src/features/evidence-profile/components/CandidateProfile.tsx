@@ -51,13 +51,15 @@ import {
   type MenuItem,
   PageHeader,
   ScoreWithUncertainty,
+  Skeleton,
   StatusBadge,
   SuccessBanner,
   ValueBasis,
 } from '@credalent/ui';
 import { Archive, ArchiveRestore, Ellipsis, Link2, Pencil, TriangleAlert } from 'lucide-react';
 import type { Route } from 'next';
-import type { ReactNode } from 'react';
+import { catchError } from 'next/error';
+import { Suspense, use, type ReactNode } from 'react';
 import Link from 'next/link';
 import { AiFeedback, type FeedbackTarget, type FeedbackView } from '@/features/ai-feedback';
 import { jobPageHref } from '@/features/job-header/domain/jobHeader.ts';
@@ -70,7 +72,7 @@ import type { ContradictionView } from '../domain/contradictions.ts';
 import type { DuplicateView } from '../domain/duplicates.ts';
 import type { NameView } from '../domain/name.ts';
 import type { RereadView } from '../domain/reread.ts';
-import { evidenceAnchor, SECTIONS, type Fit, type ProfileData } from '../domain/profile.ts';
+import { evidenceAnchor, SECTIONS, type Fit, type ProfileData, type ProfileExplanation } from '../domain/profile.ts';
 import { findingsOf, type HistoryView, type RolesView } from '../domain/history.ts';
 import { CvCard } from './CvCard.tsx';
 import { FilesRead } from './FilesRead.tsx';
@@ -120,7 +122,8 @@ import { ScoreTimeline } from './ScoreTimeline.tsx';
 //   cite an evidence item's quoted words (AIV-P1-033). It links to that item on its evidence card (AIV-P1-045), the
 //   first card that cites it when it backs two competencies, and stays plain text if no card cites the item;
 // - "Summary written from the evidence" shows when the explanation is the template (AIV-P1-033), which the artboard does not draw;
-//   nor "Explanation unavailable, try again" when it could not be read or stored this time (AIV-P1-421);
+//   nor "Explanation unavailable, try again" when it could not be read or stored this time (AIV-P1-421), nor the two
+//   loading lines while it is still being written (AIV-P1-779);
 // - the fit line sits beside the big score, under the bar, not under both: it is the shared ScoreWithUncertainty's caption;
 // - a line under the fit gives the figures' basis, "Observed" (AGENTS.md 1.7), which the artboard does not draw;
 // - the big score is the 28 px title size, not 40 px, and the card's padding is the shared Card's 16 px, not 24 px:
@@ -482,16 +485,21 @@ export function CandidateProfile({
               {view.fit.status === 'scored' && (
                 <section className="flex min-w-0 flex-[2_1_420px] flex-col gap-2">
                   <h3 className="text-card text-text">{t('candidateProfile.whyTitle')}</h3>
-                  <RankingWhy
-                    explanation={view.explanation}
-                    onCards={new Set(view.competencies.flatMap((card) => card.items.map((item) => item.id)))}
-                  />
-                  {feedback &&
-                  view.resultId &&
-                  view.explanation !== 'unavailable' &&
-                  view.explanation?.statements.length ? (
-                    <AiFeedback view={feedback({ subjectKind: 'explanation', subjectId: view.resultId })} />
-                  ) : null}
+                  {/* Keyed by the result: a refresh after a new assessment shows the loading lines, where React would
+                      otherwise hold the old page until the model answers (AIV-P1-779). */}
+                  <WhyBoundary key={view.resultId}>
+                    <Suspense fallback={<WhyLoading />}>
+                      <Why
+                        explanation={view.explanation}
+                        onCards={new Set(view.competencies.flatMap((card) => card.items.map((item) => item.id)))}
+                        feedback={
+                          feedback && view.resultId
+                            ? feedback({ subjectKind: 'explanation', subjectId: view.resultId })
+                            : null
+                        }
+                      />
+                    </Suspense>
+                  </WhyBoundary>
                 </section>
               )}
             </div>
@@ -689,12 +697,51 @@ function FitBlock({
   );
 }
 
+function WhyLoading() {
+  const t = useTranslations('candidateProfile');
+  return (
+    <output className="flex flex-col gap-2">
+      <span className="sr-only">{t('explanationLoading')}</span>
+      <Skeleton className="h-4 w-full" />
+      <Skeleton className="h-4 w-full" />
+      <Skeleton className="h-4 w-3/4" />
+    </output>
+  );
+}
+
+// A stream cut while the explanation is on its way rejects its promise: the line says so, and the rest of the profile
+// stays. `catchError` lets Next's own 403, 404 and redirect errors through.
+const WhyBoundary = catchError(function WhyFailed() {
+  return <RankingWhy explanation="unavailable" onCards={new Set()} />;
+});
+
+/** The explanation once it is here, with its feedback; suspends while it is still being written (AIV-P1-779). */
+function Why({
+  explanation,
+  onCards,
+  feedback,
+}: {
+  explanation: ProfileData['explanation'];
+  onCards: ReadonlySet<string>;
+  feedback: FeedbackView | null;
+}) {
+  // By its `then`, not `instanceof`: a promise sent from a server component need only be a thenable.
+  const value =
+    explanation && typeof explanation === 'object' && 'then' in explanation ? use(explanation) : explanation;
+  return (
+    <>
+      <RankingWhy explanation={value} onCards={onCards} />
+      {feedback && value !== 'unavailable' && value?.statements.length ? <AiFeedback view={feedback} /> : null}
+    </>
+  );
+}
+
 /** "Why they are ranked here" (AIV-P1-033): each statement with its cited words; an item on `onCards` links to its card. */
 export function RankingWhy({
   explanation,
   onCards,
 }: {
-  explanation: ProfileData['explanation'];
+  explanation: ProfileExplanation;
   onCards: ReadonlySet<string>;
 }) {
   const t = useTranslations('candidateProfile');

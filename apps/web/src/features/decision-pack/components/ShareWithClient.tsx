@@ -19,12 +19,13 @@ import { RecipientFields } from './RecipientFields.tsx';
 // AIV-P1-218: 1 to 10 people, one fieldset each with "Add another person", the job's hiring owner offered first; one
 // link per person, all or nothing.
 
-type PackFacts = { job: string; count: number; competencies: number };
+type PackFacts = { job: string; count: number; competencies: number; decided: boolean };
 
 /** The trigger and the preview-confirm card: who gets a link, the links' expiry and the email preview. */
 export function ShareWithClient({ view, links, pack }: { view: ShareView; links: ClientLinks; pack: PackFacts }) {
   const t = useTranslations('decisionPack.share');
   const tEmail = useTranslations('emails.packShared');
+  const tAsks = useTranslations(pack.decided ? 'emails.packShared.decided' : 'emails.packShared');
   const count = view.recipients.length;
   const { expiresAt } = links;
   const tl = useTranslations('featureLock');
@@ -56,11 +57,11 @@ export function ShareWithClient({ view, links, pack }: { view: ShareView; links:
               <Chip>{t('notSent')}</Chip>
             </span>
             <p className="text-body text-text">
-              <span className="text-text-2">{t('subject')}</span> {tEmail('subject', { jobTitle: pack.job })}
+              <span className="text-text-2">{t('subject')}</span> {tAsks('subject', { jobTitle: pack.job })}
             </p>
-            <p className="text-body font-bold text-text">{tEmail('heading')}</p>
+            <p className="text-body font-bold text-text">{tAsks('heading')}</p>
             <p className="text-body text-text">
-              {tEmail('intro', {
+              {tAsks('intro', {
                 sender: links.sender,
                 workspace: links.workspace,
                 count: pack.count,

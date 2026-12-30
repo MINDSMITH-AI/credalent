@@ -168,7 +168,7 @@ describe('Scenario: Change a role after a preview', () => {
     [/^Workspace admin/, 'From Recruiter to Workspace admin. They will see every job and can add people.'],
     [
       /^Hiring owner/,
-      'From Recruiter to Hiring owner. They will only see jobs they decide on. Their place becomes free.',
+      'From Recruiter to Hiring owner. They will only see the jobs they are given. Their place becomes free.',
     ],
     [/^Interviewer/, 'From Recruiter to Interviewer. They will only see their interviews. Their place becomes free.'],
   ])('choosing %s says what changes', async (card, says) => {

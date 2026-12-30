@@ -1,5 +1,5 @@
 import { defaultLocale, defaultTimeZone, getTranslations } from '@credalent/i18n';
-import { roleLabel } from '@credalent/jobs';
+import { listedLines, roleLabel } from '@credalent/jobs';
 import type { Route } from 'next';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
@@ -84,6 +84,10 @@ export default async function RubricPage({ params, searchParams }: PageProps<'/a
       link={reviewLink(query)}
       // Add a job moved here after its save (AIV-P1-481): "Job saved", once.
       saved={query['saved'] === '1'}
+      // An approved job may be listed with its title and description as written: the approval preview quotes each line
+      // that asks for a gender, an age, a marital status, a nationality or a photo (AIV-P1-773). A warning: nothing is
+      // blocked.
+      flagged={header ? listedLines(header.job.title, header.job.description, header.job.clientId !== null) : []}
       outbound={outboundOn()}
     />,
   );

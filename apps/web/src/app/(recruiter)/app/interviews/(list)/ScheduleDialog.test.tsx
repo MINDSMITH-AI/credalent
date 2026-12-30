@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { intlConfig } from '@credalent/i18n';
 import { IntlProvider } from '@credalent/i18n/react';
-import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { chooseOption } from '@credalent/ui/testing';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
@@ -55,6 +55,8 @@ const daniel: InterviewRow = {
 type Send = (input: unknown) => Promise<SendInvitationResult>;
 type MakeLink = (input: unknown) => Promise<CreateLinkResult>;
 type Copy = (text: string) => Promise<void>;
+type Stored = { email: string | null; meetingTool: 'teams' | 'meet' | 'zoom' | null };
+type Read = () => Promise<Stored | 'changed' | 'pastTime' | null>;
 
 function Harness({
   schedule,
@@ -64,6 +66,7 @@ function Harness({
   copy,
   canCopy = true,
   createsTeams = false,
+  read,
 }: {
   schedule: (input: unknown) => Promise<ScheduleResult>;
   send?: Send | undefined;
@@ -72,6 +75,7 @@ function Harness({
   copy?: Copy | undefined;
   canCopy?: boolean;
   createsTeams?: boolean;
+  read?: Read | undefined;
 }) {
   const view = useScheduleController(
     [
@@ -83,6 +87,7 @@ function Harness({
       scheduleInterview: schedule,
       rescheduleInterview: schedule,
       ...(send && { sendInterviewInvitation: send }),
+      invitationRecipient: read ?? (async () => ({ email: 'daniel.novak@example.com', meetingTool: null })),
       ...(makeLink && { createInterviewLink: makeLink }),
       ...(copy && { copyText: copy }),
     },
@@ -115,7 +120,7 @@ const show = (
   schedule: (input: unknown) => Promise<ScheduleResult>,
   send?: Send,
   row?: InterviewRow,
-  link?: { makeLink?: MakeLink; copy?: Copy; canCopy?: boolean; createsTeams?: boolean },
+  link?: { makeLink?: MakeLink; copy?: Copy; canCopy?: boolean; createsTeams?: boolean; read?: Read },
 ) =>
   render(
     <IntlProvider {...intl}>
@@ -127,6 +132,7 @@ const show = (
         copy={link?.copy}
         canCopy={link?.canCopy ?? true}
         createsTeams={link?.createsTeams ?? false}
+        read={link?.read}
       />
     </IntlProvider>,
   );
@@ -311,8 +317,8 @@ describe('Schedule dialog: Create a Teams meeting (AIV-P1-198)', () => {
 });
 
 /** Saves next 3 Dec at 11:00 with email on, and returns the invitation preview that follows. */
-const saved = async (send: Send) => {
-  show(async () => ({ ok: true }), send);
+const saved = async (send: Send, row?: InterviewRow) => {
+  show(async () => ({ ok: true }), send, row);
   await userEvent.click(screen.getByRole('button', { name: 'Schedule Daniel Novak' }));
   const dialog = screen.getByRole('dialog');
   await chooseOption(userEvent, within(dialog).getByLabelText('Interviewer'), LINA);
@@ -321,6 +327,27 @@ const saved = async (send: Send) => {
   await userEvent.click(within(dialog).getByRole('button', { name: 'Schedule' }));
   return within(dialog).getByRole('region', { name: 'Preview: invitation to Daniel Novak' });
 };
+
+// The dialog's row is as it was before the save: the preview draws the call from the interview as stored.
+const previewAfter = async (
+  link: string,
+  read: Read,
+  schedule: () => Promise<ScheduleResult> = async (): Promise<ScheduleResult> => ({ ok: true }),
+) => {
+  show(schedule, vi.fn(), { ...daniel, roundFormat: 'video_call' }, { read, createsTeams: true });
+  await userEvent.click(screen.getByRole('button', { name: 'Schedule Daniel Novak' }));
+  const dialog = screen.getByRole('dialog');
+  await chooseOption(userEvent, within(dialog).getByLabelText('Interviewer'), LINA);
+  await userEvent.type(within(dialog).getByLabelText('Date'), '2099-12-03');
+  await userEvent.type(within(dialog).getByLabelText('Time (Gulf time)'), '11:00');
+  if (link) await userEvent.type(within(dialog).getByLabelText('Meeting link (optional)'), link);
+  await userEvent.click(within(dialog).getByRole('button', { name: 'Schedule' }));
+  return within(dialog).getByRole('region', { name: 'Preview: invitation to Daniel Novak' });
+};
+const stored = (meetingTool: 'zoom' | null) => async () => ({ email: 'daniel.novak@example.com', meetingTool });
+
+const sendButton = (card: HTMLElement) =>
+  within(card).getByRole('button', { name: 'Send invitation' }) as HTMLButtonElement;
 
 // AIV-P2-090: where email can be sent, a saved time turns the dialog into the candidate's invitation preview.
 describe('Schedule dialog: the invitation preview (AIV-P2-090)', () => {
@@ -336,6 +363,58 @@ describe('Schedule dialog: the invitation preview (AIV-P2-090)', () => {
     expect(text).not.toMatch(/choose a time/i);
     expect(within(card).getByRole('button', { name: 'Send invitation' })).toBeTruthy();
     expect(within(card).getByRole('button', { name: 'Not now' })).toBeTruthy();
+  });
+
+  // Nothing is sent before the person has seen who gets it.
+  it('AIV-P1-774: "Send invitation" waits until the address is on screen', async () => {
+    const answers: ((stored: Stored) => void)[] = [];
+    const card = await previewAfter('', () => new Promise((resolve) => answers.push(resolve)));
+    expect(card.textContent).toContain('ToReading…');
+    expect(sendButton(card).disabled).toBe(true);
+    answers[0]?.({ email: 'daniel.novak@example.com', meetingTool: null });
+    await waitFor(() => expect(sendButton(card).disabled).toBe(false));
+    expect(card.textContent).toContain('Todaniel.novak@example.com');
+  });
+
+  it.each([
+    ['changed', 'This interview has changed. Reload the page to see it.'],
+    ['pastTime', 'This time has passed. Choose a new time first.'],
+  ] as const)('AIV-P1-774: says why nothing can be sent when the slot reads %s', async (why, message) => {
+    const card = await previewAfter('', async () => why);
+    expect((await within(card).findByRole('alert')).textContent).toBe(message);
+    expect(sendButton(card).disabled).toBe(true);
+  });
+
+  it('AIV-P1-774: a link pasted in the same dialog is in the preview, with who gets it', async () => {
+    const card = await previewAfter('https://us02web.zoom.us/j/81000000000', stored('zoom'));
+    await waitFor(() => expect(card.textContent).toContain('Todaniel.novak@example.com'));
+    expect(card.textContent).toContain('Your interview is a Zoom call.');
+    expect(card.textContent).toContain('the link to join the call');
+  });
+
+  it('AIV-P1-774: a Teams meeting that could not be created promises no call', async () => {
+    const card = await previewAfter('', stored(null), async (): Promise<ScheduleResult> => ({
+      ok: true,
+      teams: 'not_created',
+    }));
+    await waitFor(() => expect(card.textContent).toContain('Your interview page shows the time and a few guidelines.'));
+    expect(card.textContent).not.toContain('join the call');
+    expect(card.textContent).not.toContain('Your interview is a');
+  });
+
+  it.each([
+    [
+      'no address is on record',
+      async (): ReturnType<Read> => ({ email: null, meetingTool: null }),
+      'ToNo email address on record',
+    ],
+    ['the read fails', async () => Promise.reject(new Error('offline')), 'ToCould not be read'],
+    ['the slot is not answered for', async (): ReturnType<Read> => null, 'ToCould not be read'],
+  ] as const)('AIV-P1-774: says so in the "To" row when %s', async (_why, read, row) => {
+    const card = await previewAfter('', read);
+    await waitFor(() => expect(card.textContent).toContain(row));
+    // Unread, nothing is said of the call: either line could contradict the email.
+    if (row.endsWith('read')) expect(card.textContent).not.toContain('Your interview page shows');
   });
 
   it('Scenario: Not now contacts nobody', async () => {
