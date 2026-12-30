@@ -607,6 +607,9 @@ describe('Feature: Suspend a workspace, the worker (AIV-P2-037)', () => {
     expect(ai).not.toHaveBeenCalled();
     expect(await reminders(id)).toBe(0);
     expect(await heldIn(w1)).toBe(3);
+    // The unsent email sweep leaves a workspace alone while anything of it is held (AIV-P2-242).
+    expect(await held.waiting(w1)).toBe(true);
+    expect(await held.waiting(HUDA)).toBe(false);
     expect(logged).toHaveBeenCalledWith(
       expect.objectContaining({ 'credalent.worker.outcome': 'workspace_suspended' }),
       'message held',

@@ -109,7 +109,10 @@ describe('Scenario: One workspace bouncing', () => {
   });
 
   it('an email due and not gone degrades, even with nothing sent; a paused workspace’s waits on purpose', () => {
-    expect(state({ credalentEmails: stuck }, 'email')).toEqual({ kind: 'degraded', reason: 'emailsStuck' });
+    expect(state({ credalentEmails: stuck }, 'email')).toEqual({ kind: 'degraded', reason: 'emailsStuck', count: 1 });
+    // By template, across workspaces and Credalent's own mail (AIV-P2-242).
+    const more = workspace('Gulf Talent Partners', [{ template: 'invoice', status: 'sending', count: 2, stuck: 2 }]);
+    expect(view({ credalentEmails: stuck, workspaces: [more] }).stuck).toEqual([{ template: 'invoice', count: 3 }]);
     const paused = { ...workspace('Example Retail Group', stuck), paused: true };
     expect(state({ workspaces: [paused] }, 'email')).toEqual({ kind: 'unavailable' });
   });
