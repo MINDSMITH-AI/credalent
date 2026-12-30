@@ -440,7 +440,8 @@ describe('Feature: Evidence mapped to competencies with cited excerpts (AIV-P1-0
         ]);
       });
 
-      // SAFETY: mutation check: the `overlaps(source.fileSpans, ...)` clause removed from `claim` -> the claim row failed
+      // SAFETY: mutation check: the `overlaps(source.fileSpans, ...)` clause removed from `claim` -> the claim row failed;
+      // made settleProvenance lift a claim (`l.provenance !== 'submitted'` guard removed) -> the claim row failed
       // (the candidate's comment in a spec was stored Candidate-submitted at Strong and counted)
       it.each([
         ['claim', '// I designed the payment platform', 'claim', 'supporting'],
@@ -644,6 +645,38 @@ describe("Feature: Candidate-written sources cannot be proven on the model's wor
     const call = guard([expert('reference_call')], [own('reference_call')]).links;
     expect(settleProvenance(call, [own('reference_call')], new Map())[0]?.provenance).toBe('submitted');
   });
+
+  // Today's rule, pinned (found on dev, 30 Dec 2026): for an uploaded answer the model's label alone decides whether a
+  // nominated referee's confirmation counts. A sentence it labels a claim (the prompt's rule 2, first person) stays a
+  // claim counting zero, though AIV-P2-117 corroborates a confirmed write-up. Changing it is the owner's decision.
+  // SAFETY: mutation check: dropped `l.provenance === 'submitted'` from corroboratedItems' eligible -> the claim row failed
+  it.each([
+    ['submitted', 'medium', 'corroborated'],
+    ['claim', 'claim', 'claim'],
+  ] as const)(
+    'a nominated referee confirms an uploaded sentence the model labelled %s: stored %s, it ends %s',
+    (label, strength, provenance) => {
+      const quote = 'I built the evaluation harness and wrote about nine in ten of its test runners';
+      const upload = own('portal_submission', 'upload');
+      const { links } = guard([link({ competencyId: LLM, sourceId: 'upload', quote, strength, label })], [upload]);
+      const corroborated = corroboratedItems({
+        links,
+        sources: [origin('upload', 'portal_submission'), origin('ref', 'reference_call')],
+        originGroups: [],
+        logins: [],
+        references: [
+          {
+            origin: 'nominated',
+            sourceId: 'ref',
+            claims: [{ answer: 'confirmed', sourceId: 'upload', excerpt: quote, competencies: [LLM] }],
+          },
+        ],
+      });
+      expect(corroborated.size).toBe(label === 'claim' ? 0 : 1);
+      // settleProvenance is a second layer: it never lifts a link the guards stored as a claim.
+      expect(settleProvenance(links, [upload], new Set(links))[0]).toMatchObject({ provenance, strength });
+    },
+  );
 
   it('Scenario: A second independent source can still raise strength', () => {
     const sources = [own('document', 'letter'), repo()];
