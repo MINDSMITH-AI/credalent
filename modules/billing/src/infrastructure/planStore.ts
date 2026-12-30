@@ -1,10 +1,11 @@
 import type { AuditContract } from '@credalent/audit';
 import type { Tx } from '@credalent/db/client';
-import { and, asc, desc, eq, sql } from 'drizzle-orm';
+import { and, asc, desc, eq, gt, isNotNull, isNull, or, sql } from 'drizzle-orm';
 import type { NewPlan, PlanStore } from '../application/plans.ts';
 import { CURRENCY, type FeatureValue, type Money, type Plan, type PlanFeatures } from '../domain/plan.ts';
 import { featureStore } from './featureStore.ts';
-import { plan, planFeature } from './schema.ts';
+import { pendingChange, termsOn } from '../domain/subscriptionChange.ts';
+import { plan, planFeature, subscriptionChange, workspaceSubscription } from './schema.ts';
 
 const money = (amountMinor: number | null): Money | null =>
   amountMinor === null ? null : { amountMinor, currency: CURRENCY };
@@ -53,6 +54,12 @@ const toPlan = (row: typeof plan.$inferSelect, features: PlanFeatures): Plan => 
   status: row.status,
   isDefault: row.isDefault,
   updatedAt: row.updatedAt.toISOString(),
+  everOnSale: row.everOnSale,
+  // The table's check ties the three together.
+  deleted:
+    row.deletedAt && row.deletedBy && row.deleteReason !== null
+      ? { at: row.deletedAt.toISOString(), by: row.deletedBy, reason: row.deleteReason }
+      : null,
 });
 
 // Every column an operator writes: an insert and a draft's edit set the same ones.
@@ -89,10 +96,13 @@ const featureRows = (p: NewPlan) =>
     overageCurrency: value.kind === 'number' ? (value.overage?.currency ?? null) : null,
   }));
 
-/** One plan with its features; null when there is none. */
-export async function findPlan(tx: Tx, id: string, options?: { lock: boolean }): Promise<Plan | null> {
+/**
+ * One plan with its features, deleted ones included (workspaces keep them); null when there is none. `lock: 'share'`
+ * holds it against a change (a delete) to the end of the transaction, without holding off other readers.
+ */
+export async function findPlan(tx: Tx, id: string, options?: { lock: boolean | 'share' }): Promise<Plan | null> {
   const query = tx.select().from(plan).where(eq(plan.id, id));
-  const [row] = await (options?.lock ? query.for('update') : query);
+  const [row] = await (options?.lock ? query.for(options.lock === 'share' ? 'share' : 'update') : query);
   if (!row) return null;
   return toPlan(row, featuresOf(await tx.select().from(planFeature).where(eq(planFeature.planId, id))));
 }
@@ -105,14 +115,47 @@ export async function findDefaultPlan(tx: Tx): Promise<Plan | null> {
 
 /** The plans over one transaction; the platform audit write joins that transaction. */
 export function planStore(tx: Tx, audit: Pick<AuditContract, 'recordPlatform'>): PlanStore {
+  // Workspace plans first ("workspace" sorts after "candidate"), then the order they were saved: a UUIDv7 id sorts by time.
+  const listWhere = async (where: ReturnType<typeof isNull>) => {
+    const [rows, values] = await Promise.all([
+      tx.select().from(plan).where(where).orderBy(desc(plan.audience), asc(plan.id)),
+      tx.select().from(planFeature),
+    ]);
+    return rows.map((row) => toPlan(row, featuresOf(values.filter((value) => value.planId === row.id))));
+  };
   return {
-    // Workspace plans first ("workspace" sorts after "candidate"), then the order they were saved: a UUIDv7 id sorts by time.
-    list: async () => {
-      const [rows, values] = await Promise.all([
-        tx.select().from(plan).orderBy(desc(plan.audience), asc(plan.id)),
-        tx.select().from(planFeature),
-      ]);
-      return rows.map((row) => toPlan(row, featuresOf(values.filter((value) => value.planId === row.id))));
+    list: () => listWhere(isNull(plan.deletedAt)),
+    deleted: () => listWhere(isNotNull(plan.deletedAt)),
+    // shortcut: reads every running subscription, fine to a few hundred companies; count in SQL past that.
+    async workspacesOn(planId, today) {
+      const subs = await tx
+        .select()
+        .from(workspaceSubscription)
+        .where(
+          and(
+            isNull(workspaceSubscription.deletedAt),
+            or(isNull(workspaceSubscription.endsOn), gt(workspaceSubscription.endsOn, today)),
+          ),
+        );
+      const changes = await tx.select().from(subscriptionChange).orderBy(asc(subscriptionChange.seq));
+      return subs.filter((sub) => {
+        const own = changes
+          .filter((change) => change.subscriptionId === sub.id)
+          .map((change) => ({ ...change, recordedOn: change.createdAt.toISOString().slice(0, 10) }));
+        return [termsOn(sub, own, today), pendingChange(sub, own, today)].some((terms) => terms?.planId === planId);
+      }).length;
+    },
+    async markDeleted(id, { at, by, reason }) {
+      await tx
+        .update(plan)
+        .set({ deletedAt: at, deletedBy: by, deleteReason: reason, updatedAt: sql`now()` })
+        .where(eq(plan.id, id));
+    },
+    async restore(id) {
+      await tx
+        .update(plan)
+        .set({ status: 'draft', deletedAt: null, deletedBy: null, deleteReason: null, updatedAt: sql`now()` })
+        .where(eq(plan.id, id));
     },
     // FOR SHARE: an operator cannot edit a feature (editFeature locks it) while this plan is checked against it.
     master: () => featureStore(tx, audit).list({ share: true }),

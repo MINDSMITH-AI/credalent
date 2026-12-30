@@ -2,7 +2,16 @@
 
 import { defaultLocale, formatMoney } from '@credalent/i18n';
 import { emptyValue, useFormatter, useTranslations } from '@credalent/i18n/react';
-import { buttonClassName, Chip, DataTable, Kpi, PageHeader, Pager, type DataTableColumn } from '@credalent/ui';
+import {
+  buttonClassName,
+  Chip,
+  DataTable,
+  FilterTabs,
+  Kpi,
+  PageHeader,
+  Pager,
+  type DataTableColumn,
+} from '@credalent/ui';
 import { AlertTriangle, CalendarClock, CalendarX, Check } from 'lucide-react';
 import type { Route } from 'next';
 import Link from 'next/link';
@@ -82,9 +91,19 @@ const columns = (t: ReturnType<typeof useTranslations<'ops.billing'>>): DataTabl
  * - A workspace on a trial has no subscription yet, so it has no row: the "Paying workspaces" tile counts it.
  * - No line under a customer's name, and the latest invoices are the Invoices list's own columns (Period and Due, not
  *   Issued), so a row reads the same on both pages.
+ * - The "Deleted" view of the subscriptions and its "Restore" (AIV-P2-240) are on no artboard.
  * - Two tables on one page, so the page scrolls as a whole; the title has no line under it (owner, 27 Dec 2026).
  */
-export function BillingOverview({ view }: { view: BillingOverviewView }) {
+export function BillingOverview({
+  view,
+  deleted,
+}: {
+  view: BillingOverviewView;
+  /** The soft-deleted subscriptions (AIV-P2-240): how many, and their table. */
+  deleted: { count: number; list: ReactNode };
+}) {
+  const td = useTranslations('ops.deleted');
+  const [shows, setShows] = useState('current');
   const t = useTranslations('ops.billing');
   const tp = useTranslations('pager');
   const format = useFormatter();
@@ -138,32 +157,45 @@ export function BillingOverview({ view }: { view: BillingOverviewView }) {
         </div>
         <section className="flex flex-col gap-3">
           <h2 className="font-display text-section text-text">{t('subscriptions')}</h2>
-          <DataTable
-            caption={t('caption')}
-            columns={columns(t)}
-            rows={shown}
-            getRowId={(row) => row.workspaceId}
-            emptyMessage={t('empty')}
-            footer={
-              pages > 1 && (
-                <Pager
-                  page={at}
-                  pages={pages}
-                  onPage={setPage}
-                  summary={tp('summary', {
-                    from: at * PAGE + 1,
-                    to: at * PAGE + shown.length,
-                    total: subscriptions.length,
-                  })}
-                  label={tp('label')}
-                  previousLabel={tp('previous')}
-                  nextLabel={tp('next')}
-                  status={tp('status', { page: at + 1, pages })}
-                />
-              )
-            }
+          <FilterTabs
+            label={t('subscriptions')}
+            value={shows}
+            onValueChange={setShows}
+            tabs={[
+              { value: 'current', label: td('current'), count: subscriptions.length },
+              { value: 'deleted', label: td('tab'), count: deleted.count },
+            ]}
           />
-          <p className="text-meta text-text-2">{t('exclVat')}</p>
+          {shows === 'deleted' ? (
+            deleted.list
+          ) : (
+            <DataTable
+              caption={t('caption')}
+              columns={columns(t)}
+              rows={shown}
+              getRowId={(row) => row.workspaceId}
+              emptyMessage={t('empty')}
+              footer={
+                pages > 1 && (
+                  <Pager
+                    page={at}
+                    pages={pages}
+                    onPage={setPage}
+                    summary={tp('summary', {
+                      from: at * PAGE + 1,
+                      to: at * PAGE + shown.length,
+                      total: subscriptions.length,
+                    })}
+                    label={tp('label')}
+                    previousLabel={tp('previous')}
+                    nextLabel={tp('next')}
+                    status={tp('status', { page: at + 1, pages })}
+                  />
+                )
+              }
+            />
+          )}
+          {shows === 'current' && <p className="text-meta text-text-2">{t('exclVat')}</p>}
         </section>
         <section className="flex flex-col gap-3">
           <div className="flex flex-wrap items-center justify-between gap-3">

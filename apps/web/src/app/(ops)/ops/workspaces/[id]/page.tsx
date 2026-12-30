@@ -6,7 +6,7 @@ import { z } from 'zod';
 import { BillingDetailsCard } from '@/features/ops/components/BillingDetailsCard.tsx';
 import { WorkspaceTags } from '@/features/ops/components/WorkspaceBadges.tsx';
 import { WorkspaceDetail } from '@/features/ops/components/WorkspaceDetail.tsx';
-import { sellablePlans } from '@/features/ops/domain/subscriptions.ts';
+import { sellablePlans, type Plan } from '@/features/ops/domain/subscriptions.ts';
 import { nextChange, statusChangeAction } from '@/features/ops/domain/workspaces.ts';
 import { needsSecondPerson, operatorMay } from '@credalent/ops';
 import { Breadcrumb, PageHeader } from '@credalent/ui';
@@ -26,6 +26,14 @@ import { AiBudgetClient } from './AiBudgetClient.tsx';
 import { FirstAdminClient } from './FirstAdminClient.tsx';
 import { SupportAccessClient } from './SupportAccessClient.tsx';
 import { StatusChangeClient } from '../../StatusChangeClient.tsx';
+
+/** The plans to move to, and the one the workspace has even when it is no longer on sale (AIV-P2-240). */
+const planOptions = (plans: Plan[], current: { planId: string; planName: string } | null) => {
+  const options = sellablePlans(plans).map(({ id, name }) => ({ id, name }));
+  return !current || options.some((option) => option.id === current.planId)
+    ? options
+    : [...options, { id: current.planId, name: current.planName }];
+};
 
 export async function generateMetadata({ params }: PageProps<'/ops/workspaces/[id]'>): Promise<Metadata> {
   await platformOperator('workspaces.view');
@@ -104,7 +112,7 @@ export default async function WorkspacePage({ params }: PageProps<'/ops/workspac
                 workspaceId={workspace.id}
                 subscription={account.subscription}
                 today={account.today}
-                plans={sellablePlans(account.plans).map((plan) => ({ id: plan.id, name: plan.name }))}
+                plans={planOptions(account.plans, account.subscription)}
                 trial={
                   workspace.trialEndsOn
                     ? {

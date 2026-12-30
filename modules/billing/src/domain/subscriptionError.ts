@@ -30,7 +30,11 @@ export type SubscriptionErrorCode =
   | 'unchanged'
   | 'changed'
   | 'places_not_more'
-  | 'change_pending';
+  | 'change_pending'
+  | 'invoiced'
+  | 'not_deleted'
+  | 'no_planned_end'
+  | 'end_arrived';
 
 export class SubscriptionError extends Error {
   readonly code: SubscriptionErrorCode;

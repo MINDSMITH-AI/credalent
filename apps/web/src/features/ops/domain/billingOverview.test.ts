@@ -7,6 +7,7 @@ import { rowFixture } from './invoices.fixture.ts';
 const held = (workspaceId: string, over: { period?: 'monthly' | 'yearly'; endsOn?: string } = {}) => ({
   workspaceId,
   subscription: {
+    id: 'sub-1',
     planId: 'team',
     planName: 'Team',
     members: 10,

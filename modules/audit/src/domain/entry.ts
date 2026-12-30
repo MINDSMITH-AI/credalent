@@ -259,6 +259,10 @@ export const ACTIONS = [
   'workspace.created_by_operator',
   // AIV-P5-079: an operator ended the workspace's subscription from a day; the reason is the note.
   'subscription.ended',
+  // AIV-P2-240: a subscription made by mistake soft-deleted or brought back, and a planned end taken back.
+  'subscription.deleted',
+  'subscription.restored',
+  'subscription.end_cancelled',
   // AIV-P1-198: a member connected their own Microsoft Teams, or it ended: they disconnected it, Microsoft ended the
   // access ("access ended"), they left the workspace ("membership_ended") or their new role schedules no interview
   // ("role_changed"), the note. Never a token or an account.
@@ -407,6 +411,12 @@ export const PLATFORM_ACTIONS = [
   'workspace.created_by_operator',
   // AIV-P5-079: the end of a workspace's subscription, by the workspace's id.
   'subscription.ended',
+  // AIV-P2-240: soft delete and restore of a subscription (by the workspace's id), and of a plan (by its id).
+  'subscription.deleted',
+  'subscription.restored',
+  'subscription.end_cancelled',
+  'plan.deleted',
+  'plan.restored',
   'ops.approval_mode_changed',
   // AIV-P5-024: an operator changed a scoring quality alert line (the lines before and after, and why).
   'ops.alert_lines_changed',
@@ -844,6 +854,8 @@ const DAY_VALUES: Partial<Record<Action, readonly string[]>> = {
   'workspace.plan_changed': ['subscriptionEffectiveOn'],
   'workspace.trial_extended': ['trialEndsOn'],
   'subscription.ended': ['subscriptionEndsOn'],
+  'subscription.deleted': ['trialEndsOn'],
+  'subscription.end_cancelled': ['subscriptionEndsOn'],
 };
 const day = z.iso.date().nullable();
 /**

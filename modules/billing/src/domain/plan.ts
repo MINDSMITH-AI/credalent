@@ -81,7 +81,10 @@ export type PlanErrorCode =
   | 'default_not_allowed'
   | 'currency_invalid'
   | 'changed'
-  | 'unchanged';
+  | 'unchanged'
+  | 'is_default'
+  | 'not_deleted'
+  | 'was_on_sale';
 
 export class PlanError extends Error {
   readonly code: PlanErrorCode;
@@ -154,7 +157,13 @@ export type Plan = PlanFields & {
   isDefault: boolean;
   /** ISO time of the last change: an edit names the version it was made on (AIV-P5-077). */
   updatedAt: string;
+  /** Soft delete (AIV-P2-240): who, when and why; absent or null while the plan is offered. */
+  deleted?: Deletion | null;
+  /** Once on sale a plan's content never changes again, also after it is deleted and restored as a draft. */
+  everOnSale?: boolean;
 };
+/** `at` is an ISO time, `by` the operator's opaque id. */
+export type Deletion = { at: string; by: string; reason: string };
 
 // The platform audit log refuses an email address or a phone number in any value, and an edit records the description.
 // Must match `looksPersonal` in modules/audit/src/domain/entry.ts (not exported): a number inside a sentence passes both.

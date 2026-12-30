@@ -12,11 +12,18 @@ import {
 } from '../domain/plan.ts';
 
 /** What is written: the database sets the change time, and the default mark has its own operator action. */
-export type NewPlan = Omit<Plan, 'updatedAt' | 'isDefault'>;
+export type NewPlan = Omit<Plan, 'updatedAt' | 'isDefault' | 'deleted' | 'everOnSale'>;
 
 /** The plans over one transaction, with the platform audit write in it. */
 export type PlanStore = {
+  /** The plans not deleted. */
   list(): Promise<Plan[]>;
+  deleted(): Promise<Plan[]>;
+  /** Workspaces on the plan on `today` (a UTC day) or booked to move to it, in subscriptions still running. */
+  workspacesOn(planId: string, today: string): Promise<number>;
+  markDeleted(id: string, deletion: { at: Date; by: string; reason: string }): Promise<void>;
+  /** Back as a draft. */
+  restore(id: string): Promise<void>;
   /** The feature master, read in this transaction: a plan's features are checked against it. */
   master(): Promise<Feature[]>;
   insert(plan: NewPlan): Promise<void>;
@@ -26,7 +33,7 @@ export type PlanStore = {
    */
   updateDraft(plan: NewPlan, expectedUpdatedAt: string): Promise<boolean>;
   /** The plan, locked for the change; null when there is none. */
-  find(id: string, options?: { lock: boolean }): Promise<Plan | null>;
+  find(id: string, options?: { lock: boolean | 'share' }): Promise<Plan | null>;
   markOnSale(id: string): Promise<void>;
   defaultPlan(): Promise<Plan | null>;
   /** One change of the default at a time, so two operators never both clear the old mark and add their own. */
@@ -36,11 +43,16 @@ export type PlanStore = {
   recordPlatform(entry: NewPlatformEntry): Promise<void>;
 };
 
-export type Ports = { inTransaction<T>(work: (store: PlanStore) => Promise<T>): Promise<T>; newId(): string };
+export type Ports = {
+  inTransaction<T>(work: (store: PlanStore) => Promise<T>): Promise<T>;
+  newId(): string;
+  now(): Date;
+};
 
 /** An operator's change: the operator's id comes from the session, never the form. */
 export type CreatePlanInput = { operatorId: string; fields: PlanFields };
 export type PutOnSaleInput = { operatorId: string; planId: string; reason: string };
+export type DeletePlanInput = { operatorId: string; planId: string; reason: string };
 /** `isDefault` false removes the mark from that plan. */
 export type SetDefaultPlanInput = { operatorId: string; planId: string; isDefault: boolean; reason: string };
 /** `expectedUpdatedAt` is the `updatedAt` of the plan the operator's form was opened on. */
@@ -95,9 +107,66 @@ const reasonOf = (raw: string) => {
   return reason;
 };
 
-export function planUseCases({ inTransaction, newId }: Ports) {
+/** The plan, locked, if it is there and not deleted: a deleted one is only restored. */
+const offered = async (store: PlanStore, planId: string) => {
+  const plan = await store.find(planId, { lock: true });
+  if (!plan || plan.deleted) throw new PlanError('not_found');
+  return plan;
+};
+
+export function planUseCases({ inTransaction, newId, now }: Ports) {
   return {
     list: () => inTransaction((store) => store.list()),
+    deletedPlans: () => inTransaction((store) => store.deleted()),
+
+    /** What deleting the plan would touch (AIV-P2-240). Writes nothing. */
+    previewDeletePlan: (planId: string): Promise<{ name: string; workspaces: number; isDefault: boolean }> =>
+      inTransaction(async (store) => {
+        const plan = await store.find(planId);
+        if (!plan || plan.deleted) throw new PlanError('not_found');
+        const workspaces = await store.workspacesOn(planId, now().toISOString().slice(0, 10));
+        return { name: plan.name, workspaces, isDefault: plan.isDefault };
+      }),
+
+    /**
+     * Soft delete (AIV-P2-240): the plan leaves every list and picker for something new. Workspaces on it keep it, with
+     * their terms, renewals and invoices. Refused for the default plan.
+     */
+    async deletePlan({ operatorId, planId, reason: raw }: DeletePlanInput): Promise<void> {
+      const reason = reasonOf(raw);
+      await inTransaction(async (store) => {
+        await store.lockDefault();
+        const plan = await offered(store, planId);
+        // SAFETY: workspaces with no subscription read the default plan; it must be one that is offered.
+        if (plan.isDefault) throw new PlanError('is_default');
+        await store.markDeleted(planId, { at: now(), by: operatorId, reason });
+        await store.recordPlatform({
+          actorId: operatorId,
+          action: 'plan.deleted',
+          subject: { type: 'plan', id: planId },
+          note: reason,
+          before: valuesOf(plan),
+        });
+      });
+    },
+
+    /** Brings a deleted plan back as a draft (AIV-P2-240). One that was ever on sale stays frozen. */
+    async restorePlan({ operatorId, planId, reason: raw }: DeletePlanInput): Promise<void> {
+      const reason = reasonOf(raw);
+      await inTransaction(async (store) => {
+        const plan = await store.find(planId, { lock: true });
+        if (!plan) throw new PlanError('not_found');
+        if (!plan.deleted) throw new PlanError('not_deleted');
+        await store.restore(planId);
+        await store.recordPlatform({
+          actorId: operatorId,
+          action: 'plan.restored',
+          subject: { type: 'plan', id: planId },
+          note: reason,
+          after: valuesOf({ ...plan, status: 'draft' }),
+        });
+      });
+    },
 
     /** Saves a draft: nobody can buy it until it is put on sale. Returns the plan's id. */
     async createPlan({ operatorId, fields }: CreatePlanInput): Promise<string> {
@@ -122,9 +191,9 @@ export function planUseCases({ inTransaction, newId }: Ports) {
     async editDraftPlan({ operatorId, planId, expectedUpdatedAt, fields, reason: raw }: EditDraftPlanInput) {
       const reason = reasonOf(raw);
       await inTransaction(async (store) => {
-        const before = await store.find(planId, { lock: true });
-        if (!before) throw new PlanError('not_found');
+        const before = await offered(store, planId);
         if (before.status !== 'draft' || before.updatedAt !== expectedUpdatedAt) throw new PlanError('changed');
+        if (before.everOnSale) throw new PlanError('was_on_sale');
         if (fields.audience !== before.audience) throw new PlanError('audience_invalid');
         const after = { ...checkPlan(fields, await store.master()), id: planId, status: 'draft' as const };
         if (planChanges(before, after).length === 0) throw new PlanError('unchanged');
@@ -148,8 +217,7 @@ export function planUseCases({ inTransaction, newId }: Ports) {
     async putOnSale({ operatorId, planId, reason: raw }: PutOnSaleInput): Promise<void> {
       const reason = reasonOf(raw);
       await inTransaction(async (store) => {
-        const before = await store.find(planId, { lock: true });
-        if (!before) throw new PlanError('not_found');
+        const before = await offered(store, planId);
         if (before.status !== 'draft') throw new PlanError('not_a_draft');
         // shortcut: the plan is not re-checked against the master, so a draft saved before a feature was added goes on sale
         // without its value unless an operator edits it first (an edit checks it); re-check here if that happens.
@@ -173,8 +241,7 @@ export function planUseCases({ inTransaction, newId }: Ports) {
       const reason = reasonOf(raw);
       await inTransaction(async (store) => {
         await store.lockDefault();
-        const plan = await store.find(planId, { lock: true });
-        if (!plan) throw new PlanError('not_found');
+        const plan = await offered(store, planId);
         if (isDefault && (plan.audience !== 'workspace' || plan.status !== 'on_sale'))
           throw new PlanError('default_not_allowed');
         if (plan.isDefault === isDefault) throw new PlanError('unchanged');

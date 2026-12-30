@@ -116,6 +116,8 @@ const columns = (t: Translate, text: PlanText): DataTableColumn<PlanRow>[] => [
  * - The default plan's chip and "Make default" / "Remove default" on a workspace plan on sale (AIV-P5-042) are on no
  *   artboard: ADR-023 point 9 needs an operator to mark the plan.
  * - "Create plan" is in the page's bottom bar, not beside the title (DESIGN.md "List pages", AIV-P1-765).
+ * - "Delete plan", its "Deleted" view and "Restore" (AIV-P2-240) are on no artboard. A plan restored after it was on sale
+ *   has no "Edit": its content is frozen.
  * - A private plan reads "Private" beside "Draft" or "On sale", not instead of them as the artboard's Enterprise row does:
  *   an operator has to know which it is (AIV-P2-238).
  */
@@ -127,12 +129,15 @@ export function PlansList({
   notice,
   text,
   features,
+  deleted,
 }: {
   rows: PlanRow[];
+  /** The soft-deleted plans (AIV-P2-240): how many, and their table. */
+  deleted: { count: number; list: ReactNode };
   /** The feature master, for the comparison table. */
   features: Feature[];
   text: PlanText;
-  audience: PlanAudience;
+  audience: PlanAudience | 'deleted';
   onAudienceChange: (value: string) => void;
   create: ReactNode;
   /** The confirmation of the last "Put on sale": here, not on the row, which becomes a plan on sale and loses its card. */
@@ -142,6 +147,7 @@ export function PlansList({
   const tc = useTranslations('tableCards');
   const shown = rows.filter((row) => row.audience === audience);
   const count = (a: PlanAudience) => rows.filter((row) => row.audience === a).length;
+  const td = useTranslations('ops.deleted');
   return (
     <>
       <PageHeader title={t('title')} />
@@ -154,27 +160,34 @@ export function PlansList({
           tabs={[
             { value: 'workspace', label: t('tabs.workspace'), count: count('workspace') },
             { value: 'candidate', label: t('tabs.candidate'), count: count('candidate') },
+            { value: 'deleted', label: td('tab'), count: deleted.count },
           ]}
         />
-        <section className="flex flex-col gap-3">
-          <h2 className="font-display text-section text-text">{t(`sections.${audience}.title`)}</h2>
-          <p className="text-body text-text-2">{t(`sections.${audience}.note`)}</p>
-          <DataTable
-            caption={t(`sections.${audience}.title`)}
-            columns={columns(t, text)}
-            stackBelow={{
-              title: 'plan',
-              action: 'actions',
-              sortLabel: tc('sortLabel'),
-              ascendingLabel: tc('ascending'),
-              descendingLabel: tc('descending'),
-            }}
-            rows={shown}
-            getRowId={(row) => row.id}
-            emptyMessage={t('empty')}
-          />
-        </section>
-        {audience === 'workspace' && <PlanMatrix plans={shown} features={features} />}
+        {audience === 'deleted' ? (
+          deleted.list
+        ) : (
+          <>
+            <section className="flex flex-col gap-3">
+              <h2 className="font-display text-section text-text">{t(`sections.${audience}.title`)}</h2>
+              <p className="text-body text-text-2">{t(`sections.${audience}.note`)}</p>
+              <DataTable
+                caption={t(`sections.${audience}.title`)}
+                columns={columns(t, text)}
+                stackBelow={{
+                  title: 'plan',
+                  action: 'actions',
+                  sortLabel: tc('sortLabel'),
+                  ascendingLabel: tc('ascending'),
+                  descendingLabel: tc('descending'),
+                }}
+                rows={shown}
+                getRowId={(row) => row.id}
+                emptyMessage={t('empty')}
+              />
+            </section>
+            {audience === 'workspace' && <PlanMatrix plans={shown} features={features} />}
+          </>
+        )}
       </div>
       {create && <FormFooter>{create}</FormFooter>}
     </>

@@ -147,6 +147,9 @@ export type OperatorActionRow = {
     | 'workspace.trial_extended'
     | 'workspace.created_by_operator'
     | 'subscription.ended'
+    | 'subscription.deleted'
+    | 'subscription.restored'
+    | 'subscription.end_cancelled'
     | 'support_access.requested'
     | 'support_access.withdrawn';
   occurredAt: Date;

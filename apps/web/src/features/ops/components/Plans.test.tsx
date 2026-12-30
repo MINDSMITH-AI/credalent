@@ -123,6 +123,7 @@ describe('Plans', () => {
     show(
       <List
         features={master}
+        deleted={{ count: 0, list: null }}
         rows={rows}
         audience="workspace"
         onAudienceChange={() => {}}
@@ -150,6 +151,7 @@ describe('Plans', () => {
     const { container } = show(
       <List
         features={master}
+        deleted={{ count: 0, list: null }}
         rows={rows.map((row) => ({ ...row, isDefault: row.id === team.id }))}
         audience="workspace"
         onAudienceChange={() => {}}
@@ -170,6 +172,7 @@ describe('Plans', () => {
     show(
       <List
         features={master}
+        deleted={{ count: 0, list: null }}
         rows={[...rows, { ...enterprise, id: 'p4', name: 'Partner', status: 'on_sale', action: null }]}
         audience="workspace"
         onAudienceChange={() => {}}
@@ -198,6 +201,7 @@ describe('Plans', () => {
     show(
       <List
         features={master}
+        deleted={{ count: 0, list: null }}
         rows={rows}
         audience="candidate"
         onAudienceChange={() => {}}
@@ -218,6 +222,7 @@ describe('Plans', () => {
     show(
       <List
         features={master}
+        deleted={{ count: 0, list: null }}
         rows={rows}
         audience="workspace"
         onAudienceChange={() => {}}
@@ -232,6 +237,7 @@ describe('Plans', () => {
     show(
       <List
         features={master}
+        deleted={{ count: 0, list: null }}
         rows={rows}
         audience="workspace"
         onAudienceChange={() => {}}
@@ -264,6 +270,7 @@ describe('Plans', () => {
     show(
       <List
         features={master}
+        deleted={{ count: 0, list: null }}
         rows={rows}
         audience="candidate"
         onAudienceChange={() => {}}
@@ -277,7 +284,15 @@ describe('Plans', () => {
   it('says when there is no plan, and reports a tab change', async () => {
     const onChange = vi.fn();
     show(
-      <List features={master} rows={[]} audience="workspace" onAudienceChange={onChange} notice={null} create={null} />,
+      <List
+        features={master}
+        deleted={{ count: 0, list: null }}
+        rows={[]}
+        audience="workspace"
+        onAudienceChange={onChange}
+        notice={null}
+        create={null}
+      />,
     );
     expect(screen.getByText('No plans saved yet.')).toBeTruthy();
     await userEvent.click(screen.getByRole('radio', { name: /Candidate plans/ }));

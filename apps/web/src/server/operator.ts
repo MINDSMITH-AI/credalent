@@ -26,6 +26,9 @@ import type {
   EndSubscriptionFields,
   EndSubscriptionInput,
   EndSubscriptionPreview,
+  CancelEndInput,
+  DeleteSubscriptionPreview,
+  SubscriptionRemovalInput,
   ComplimentaryFields,
   EditDraftPlanInput,
   Feature,
@@ -564,6 +567,9 @@ type OperatorActionName =
   | 'workspace.trial_extended'
   | 'workspace.created_by_operator'
   | 'subscription.ended'
+  | 'subscription.deleted'
+  | 'subscription.restored'
+  | 'subscription.end_cancelled'
   | 'support_access.requested'
   | 'support_access.withdrawn';
 const OPERATOR_ACTIONS: readonly string[] = [
@@ -573,6 +579,9 @@ const OPERATOR_ACTIONS: readonly string[] = [
   'workspace.trial_extended',
   'workspace.created_by_operator',
   'subscription.ended',
+  'subscription.deleted',
+  'subscription.restored',
+  'subscription.end_cancelled',
   'support_access.requested',
   'support_access.withdrawn',
 ];
@@ -2192,6 +2201,104 @@ export async function previewSubscriptionEnd(fields: EndSubscriptionFields): Pro
 export async function endWorkspaceSubscription(input: Omit<EndSubscriptionInput, 'operatorId'>): Promise<void> {
   const { userId } = await billingConsole('subscription.change');
   await subscriptionConsole().endSubscription({ ...input, operatorId: userId });
+}
+
+/** Who deleted a record, by name, for the console's "Deleted" lists (AIV-P2-240). */
+const deleterNames = async (ids: readonly string[]) =>
+  new Map(await Promise.all([...new Set(ids)].map(async (id) => [id, await nameOf(id)] as const)));
+
+export type DeletedPlanRow = {
+  id: string;
+  name: string;
+  audience: Plan['audience'];
+  at: string;
+  by: string | null;
+  reason: string;
+};
+
+/** The soft-deleted plans (AIV-P2-240), newest first. */
+export async function listDeletedPlans(): Promise<DeletedPlanRow[]> {
+  const plans = await (await plansFor()).plans.deletedPlans();
+  const names = await deleterNames(plans.flatMap((plan) => (plan.deleted ? [plan.deleted.by] : [])));
+  return plans
+    .toSorted((a, b) => (b.deleted?.at ?? '').localeCompare(a.deleted?.at ?? ''))
+    .flatMap(({ id, name, audience, deleted }) =>
+      deleted
+        ? [
+            {
+              id,
+              name,
+              audience,
+              at: gulfDay(new Date(deleted.at)),
+              by: names.get(deleted.by) ?? null,
+              reason: deleted.reason,
+            },
+          ]
+        : [],
+    );
+}
+
+/** How many workspaces keep the plan, and whether it is the default (which cannot be deleted). Writes nothing. */
+export async function previewPlanDeletion(planId: string) {
+  return (await plansFor()).plans.previewDeletePlan(planId);
+}
+
+export async function removePlan(planId: string, reason: string): Promise<void> {
+  const { userId, plans } = await plansFor();
+  await plans.deletePlan({ operatorId: userId, planId, reason });
+}
+
+export async function restoreDeletedPlan(planId: string, reason: string): Promise<void> {
+  const { userId, plans } = await plansFor();
+  await plans.restorePlan({ operatorId: userId, planId, reason });
+}
+
+export async function previewSubscriptionDeletion(workspaceId: string): Promise<DeleteSubscriptionPreview> {
+  await billingConsole('subscription.change');
+  return subscriptionConsole().previewDeleteSubscription(workspaceId);
+}
+
+export async function deleteWorkspaceSubscription(input: Omit<SubscriptionRemovalInput, 'operatorId'>): Promise<void> {
+  const { userId } = await billingConsole('subscription.change');
+  await subscriptionConsole().deleteSubscription({ ...input, operatorId: userId });
+}
+
+export async function restoreWorkspaceSubscription(input: Omit<SubscriptionRemovalInput, 'operatorId'>): Promise<void> {
+  const { userId } = await billingConsole('subscription.change');
+  await subscriptionConsole().restoreSubscription({ ...input, operatorId: userId });
+}
+
+export async function cancelWorkspaceSubscriptionEnd(input: Omit<CancelEndInput, 'operatorId'>): Promise<void> {
+  const { userId } = await billingConsole('subscription.change');
+  await subscriptionConsole().cancelSubscriptionEnd({ ...input, operatorId: userId });
+}
+
+export type DeletedSubscriptionRow = {
+  id: string;
+  workspaceId: string;
+  customer: string;
+  planName: string;
+  at: string;
+  by: string | null;
+  reason: string;
+};
+
+/** Deleted subscriptions (AIV-P2-240), newest first, with the workspace's name. Metadata only (ADR-012 point 7). */
+export async function listDeletedSubscriptions(): Promise<DeletedSubscriptionRow[]> {
+  await billingConsole('subscription.change');
+  const [deleted, workspaces] = await Promise.all([subscriptionConsole().deletedSubscriptions(), allWorkspaces()]);
+  const names = await deleterNames(deleted.map((row) => row.deletedBy));
+  const customers = new Map(workspaces.map(({ id, name }) => [id, name]));
+  return deleted.map(({ id, workspaceId, planName, deletedAt, deletedBy, reason }) => ({
+    id,
+    workspaceId,
+    // A purged workspace has no name left: its row still says what was deleted.
+    customer: customers.get(workspaceId) ?? workspaceId,
+    planName,
+    at: gulfDay(new Date(deletedAt)),
+    by: names.get(deletedBy) ?? null,
+    reason,
+  }));
 }
 
 /** Changes a workspace's plan or seats as the signed-in operator, once per `requestKey`, audited in both logs. */

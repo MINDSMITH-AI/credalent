@@ -2777,6 +2777,20 @@
       "period": {
         "monthly": "Monthly",
         "yearly": "Yearly"
+      },
+      "deleted": {
+        "caption": "Deleted subscriptions",
+        "plan": "Plan",
+        "restoreBody": "The subscription on {plan} counts again, with its draft invoices. A trial that came back ends.",
+        "refusals": {
+          "workspace_has_subscription": "This workspace has another subscription.",
+          "not_deleted": "This subscription is not deleted.",
+          "reason_required": "Give a reason of at least 10 characters.",
+          "reason_has_contact": "Leave contact details out of the reason.",
+          "other": "That did not go through.",
+          "workspace_not_found": "This workspace no longer exists."
+        },
+        "done": "Subscription restored."
       }
     },
     "title": "Credalent operations",
@@ -3534,7 +3548,10 @@
             "created_by_operator": "Created from the console"
           },
           "subscription": {
-            "ended": "Subscription ended"
+            "ended": "Subscription ended",
+            "deleted": "Subscription deleted",
+            "restored": "Subscription restored",
+            "end_cancelled": "Planned subscription end cancelled"
           },
           "ai_budget": {
             "changed": "Daily AI budget changed"
@@ -3704,6 +3721,43 @@
           "hint": "At least 10 characters. Recorded in the audit logs. No contact details.",
           "pending": "Saving…",
           "done": "Trial extended."
+        },
+        "remove": {
+          "open": "Delete subscription",
+          "title": "Delete subscription",
+          "body": "Only for a subscription made by mistake. It leaves billing and the business figures at once. Nothing is erased.",
+          "reads": "The workspace leaves {plan} and reads {next} at once.",
+          "readsNone": "The workspace leaves {plan}. No default plan is marked, so every feature stays on with no limit.",
+          "trial": "Its trial runs again until {date, date, fullDate}.",
+          "drafts": "{count, plural, =0 {No draft invoice to hide.} one {# draft invoice is hidden with it.} other {# draft invoices are hidden with it.}}",
+          "locks": "For new actions only:",
+          "pending": "Deleting…",
+          "done": "The subscription was deleted. It can be restored from Billing.",
+          "hint": "At least 10 characters. Recorded in the audit logs. No contact details.",
+          "refusals": {
+            "invoiced": "An invoice was already issued for this subscription. End the subscription instead.",
+            "changed": "The subscription has changed. Open this again.",
+            "no_subscription": "This workspace has no subscription.",
+            "reason_required": "Give a reason of at least 10 characters.",
+            "reason_has_contact": "Leave contact details out of the reason.",
+            "other": "That did not go through."
+          }
+        },
+        "cancelEnd": {
+          "open": "Cancel the planned end",
+          "title": "Cancel the planned end",
+          "body": "{plan} is set to end on {end, date, fullDate}. Without that end it keeps running and renews on {renews, date, fullDate}.",
+          "pending": "Saving…",
+          "done": "The planned end was cancelled.",
+          "hint": "At least 10 characters. Recorded in the audit logs. No contact details.",
+          "refusals": {
+            "changed": "The end day has changed. Open this again.",
+            "end_arrived": "The end day has arrived, so it can no longer be taken back.",
+            "no_planned_end": "No end is planned.",
+            "reason_required": "Give a reason of at least 10 characters.",
+            "reason_has_contact": "Leave contact details out of the reason.",
+            "other": "That did not go through."
+          }
         }
       },
       "onTrial": "{count, number} on trial.",
@@ -4833,7 +4887,9 @@
           "put_on_sale": "Plan put on sale",
           "edited": "Draft plan edited",
           "default_set": "Default plan marked",
-          "default_cleared": "Default plan mark removed"
+          "default_cleared": "Default plan mark removed",
+          "deleted": "Plan deleted",
+          "restored": "Plan restored"
         },
         "vat": {
           "country_added": "Country added to VAT master data",
@@ -4844,7 +4900,10 @@
           "created": "Workspace subscription started",
           "ended": "Workspace subscription ended",
           "complimentary_granted": "Complimentary Plus given to a candidate account",
-          "plus_changed": "A candidate’s Plus changed after a Stripe payment event"
+          "plus_changed": "A candidate’s Plus changed after a Stripe payment event",
+          "deleted": "Workspace subscription deleted",
+          "restored": "Workspace subscription restored",
+          "end_cancelled": "Planned subscription end cancelled"
         },
         "skill_proposal": {
           "approved": "Proposed skill approved",
@@ -5467,7 +5526,10 @@
           "pricing_invalid": "Choose how the plan is priced.",
           "currency_invalid": "Prices are in AED.",
           "changed": "This plan changed since you opened it. Reload to see the latest version.",
-          "unchanged": "Nothing has changed."
+          "unchanged": "Nothing has changed.",
+          "is_default": "This is the default plan. Choose another default plan first.",
+          "not_deleted": "This plan is not deleted.",
+          "was_on_sale": "This plan was on sale before, so its content cannot change."
         },
         "features": {
           "legend": "Features, from the feature master",
@@ -5525,6 +5587,20 @@
         "reason": "Reason",
         "nothingChanged": "Nothing has changed.",
         "saved": "Changes saved. <link>See it in Plans</link>."
+      },
+      "remove": {
+        "open": "Delete plan",
+        "openLabel": "Delete plan: {name}",
+        "title": "Delete {name}?",
+        "body": "The plan leaves this list and can no longer be chosen. Nothing is erased.",
+        "held": "{count, plural, =0 {No workspace is on this plan.} one {# workspace is on this plan and keeps it, with its terms, renewals and invoices.} other {# workspaces are on this plan and keep it, with their terms, renewals and invoices.}}",
+        "pending": "Deleting…",
+        "hint": "At least 10 characters. Recorded in the audit log. No contact details.",
+        "done": "{name} was deleted.",
+        "restored": "Plan restored: {name} is a draft.",
+        "restoreBody": "It comes back as a draft. A plan that was on sale before keeps its content.",
+        "caption": "Deleted plans",
+        "audience": "Plan for"
       }
     },
     "subscriptions": {
@@ -5643,7 +5719,11 @@
         "unchanged": "This is already the plan and seats.",
         "changed": "The subscription has changed. Preview again.",
         "places_not_more": "Choose more places than the workspace has now.",
-        "change_pending": "A change of plan is still to come. Change the subscription instead."
+        "change_pending": "A change of plan is still to come. Change the subscription instead.",
+        "invoiced": "An invoice was already issued for this subscription.",
+        "not_deleted": "This subscription is not deleted.",
+        "no_planned_end": "No end is planned.",
+        "end_arrived": "The end day has arrived."
       },
       "extras": {
         "title": "What they get",
@@ -7422,6 +7502,27 @@
         "places-given": "Places given",
         "privacy-check": "Data request identity check",
         "privacy-done": "Correction done"
+      }
+    },
+    "deleted": {
+      "tab": "Deleted",
+      "current": "Current",
+      "restore": "Restore",
+      "restoreLabel": "Restore: {name}",
+      "restoreTitle": "Restore {name}?",
+      "pending": "Restoring…",
+      "hint": "At least 10 characters. Recorded in the audit log.",
+      "why": "Why",
+      "whyLabel": "Why it was deleted: {name}",
+      "reason": "Reason: {reason}",
+      "empty": "Nothing has been deleted.",
+      "on": "{date, date, fullDate}",
+      "unknown": "Unknown operator",
+      "columns": {
+        "name": "Name",
+        "at": "Deleted",
+        "by": "Deleted by",
+        "actions": "Actions"
       }
     }
   },
@@ -9708,7 +9809,10 @@
         },
         "subscription": {
           "created": "Started the subscription",
-          "ended": "Ended the subscription"
+          "ended": "Ended the subscription",
+          "deleted": "Deleted the subscription",
+          "restored": "Restored the subscription",
+          "end_cancelled": "Cancelled the planned end of the subscription"
         },
         "teams": {
           "connected": "Connected Microsoft Teams",
