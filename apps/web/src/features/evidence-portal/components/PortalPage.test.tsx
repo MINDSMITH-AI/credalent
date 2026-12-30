@@ -5,6 +5,7 @@ import { IntlProvider } from '@credalent/i18n/react';
 import { tap } from '@credalent/ui/testing';
 import { useState } from 'react';
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import axe from 'axe-core';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { ACCENTS, type BrandingView } from '@/features/branding/domain/branding.ts';
 import { NO_DETAILS } from '@/features/candidate-apply/domain/practicalDetails.ts';
@@ -53,11 +54,13 @@ const item = (over: Partial<ItemState> = {}): ItemState => ({
 });
 const model = (over: Partial<PortalModel> = {}): PortalModel => ({
   preview: false,
+  ready: true,
   account: false,
   linkConsent: null,
   onLinkConsent: vi.fn(),
   items: { [C1]: item() },
   questions: {},
+  guard: { asking: false, onKeepEditing: vi.fn(), onDiscard: vi.fn() },
   onQuestion: vi.fn(),
   onQuestionFile: vi.fn(),
   facts: NO_DETAILS,
@@ -84,6 +87,40 @@ const show = (m: PortalModel, p = page) =>
       <PortalPage page={p} model={m} />
     </IntlProvider>,
   );
+
+describe('the portal page: saved with a practical fact filled in', () => {
+  const kept = 'Practical details are kept only once you send.';
+  it('says the fact is not kept, and says nothing of it otherwise', () => {
+    show(model({ phase: 'saved', facts: { ...NO_DETAILS, location: 'Sharjah' } }), { ...page, facts: ['location'] });
+    expect(screen.getByText(new RegExp(kept))).toBeTruthy();
+    cleanup();
+    show(model({ phase: 'saved' }), { ...page, facts: ['location'] });
+    expect(screen.queryByText(new RegExp(kept))).toBeNull();
+  });
+});
+
+// AIV-P1-777: what is on screen is what is sent, and leaving with unsent work asks first.
+describe('the portal page: unsent work', () => {
+  // SAFETY: mutation check: removed `autoComplete="off"` from the form -> this test failed
+  it('turns off the browser’s own restoring of values on the form, and no field of an item overrides it', () => {
+    const { container } = show(model({}));
+    const form = container.querySelector('form');
+    expect(form?.getAttribute('autocomplete')).toBe('off');
+    expect(form?.querySelector('[autocomplete]')).toBeNull();
+  });
+
+  it('asks before leaving: Keep editing has the focus, Escape keeps, Discard leaves, and axe passes', async () => {
+    const guard = { asking: true, onKeepEditing: vi.fn(), onDiscard: vi.fn() };
+    show(model({ guard }));
+    const dialog = screen.getByRole('dialog', { name: 'Leave without saving?' });
+    expect(document.activeElement).toBe(within(dialog).getByRole('button', { name: 'Keep editing' }));
+    expect((await axe.run(dialog, { rules: { 'color-contrast': { enabled: false } } })).violations).toEqual([]);
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Discard changes' }));
+    expect(guard.onDiscard).toHaveBeenCalledOnce();
+    fireEvent.keyDown(dialog, { key: 'Escape' });
+    expect(guard.onKeepEditing).toHaveBeenCalledOnce();
+  });
+});
 
 // AIV-P2-165: WCAG 2.2 3.3.1, each missing field is named at the field, not only under the button.
 describe('the portal page: a send with an item left empty', () => {
