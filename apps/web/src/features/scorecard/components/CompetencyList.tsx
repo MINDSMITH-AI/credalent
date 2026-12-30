@@ -8,14 +8,16 @@ import type { ScorecardCompetency } from '../domain/scorecard.ts';
 /** One competency's row: how far it is (rated, not tested or not yet), its evidence gap and its questions left. */
 export function progressOf(competency: ScorecardCompetency, draft: ScorecardDraft) {
   const d = draft.competencies.find((c) => c.competencyId === competency.competencyId);
-  const left = d ? d.questions.filter((q) => q.text && q.mark === null).length : 0;
+  const written = d ? d.questions.filter((q) => q.text) : [];
+  const total = written.length;
+  const left = written.filter((q) => q.mark === null).length;
   const state = !d ? 'open' : notAssessed(d) ? 'untested' : d.rating ? 'rated' : 'open';
   const gap = competency.evidence?.claimOnly
     ? 'claimToTest'
     : !competency.evidence || competency.evidence.items.length === 0
       ? 'unassessed'
       : null;
-  return { state, left, gap } as const;
+  return { state, total, left, gap } as const;
 }
 
 /**
@@ -75,7 +77,12 @@ export function CompetencyList({
           <span className="flex flex-wrap items-center gap-x-2 gap-y-1 text-meta text-text-2">
             <span>{t(`scorecard.list.${p.state}`)}</span>
             {p.gap && <Chip>{t(`scorecard.${p.gap}`)}</Chip>}
-            <span>{t('scorecard.list.left', { count: p.left })}</span>
+            {/* No question is not "covered". Questions about their code take no mark, so nothing is said of them. */}
+            {p.total > 0 ? (
+              <span>{t('scorecard.list.left', { count: p.left })}</span>
+            ) : (
+              !c.codeQuestions?.length && <span>{t('scorecard.list.noQuestion')}</span>
+            )}
           </span>
         </button>
       </li>

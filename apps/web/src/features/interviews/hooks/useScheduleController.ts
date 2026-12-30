@@ -204,6 +204,7 @@ export function useScheduleController(
     canCopy,
     invitation: invite.invitation,
     invitationError: invite.error,
+    stored: invite.stored,
     created: invite.created,
     copied: invite.copied,
     onCopy: invite.onCopy,

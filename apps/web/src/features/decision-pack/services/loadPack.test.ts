@@ -271,6 +271,28 @@ describe('loadPack', () => {
     expect(JSON.stringify(await loadPackPreview(JOB, PACK))).not.toContain('"shortlist"');
   });
 
+  // AIV-P1-774: scored before its time, the interview is listed as ongoing and its recommendation is not counted.
+  it('says which rounds were scored before their time, once each, and counts none of them', async () => {
+    const early = (interviewId: string) => ({
+      id: interviewId,
+      jobId: JOB,
+      candidateId: 'p1',
+      round: 1,
+      roundName: null,
+      status: 'scheduled',
+      scorecardEarly: true,
+      interviewerUserId: id(38),
+    });
+    fake.interviews.mockImplementation(async (_ctx: object, filter: string) =>
+      filter === 'ongoing' ? [early(id(36)), early(id(37))] : [],
+    );
+    const page = await loadPack(JOB, PACK);
+    expect(page !== 'notFound' && page?.members[0]).toMatchObject({
+      scorecards: [],
+      early: [{ round: 1, roundName: null }],
+    });
+  });
+
   it('the pack with the job, its scoring guide version, each member by name, and how many others stay in the ranking', async () => {
     expect(await loadPack(JOB, PACK)).toEqual({
       jobId: JOB,
@@ -299,6 +321,7 @@ describe('loadPack', () => {
           summary: { status: 'preparing' },
           decision: null,
           facts: SARA_FACTS,
+          early: [],
           scorecards: [],
           now: null,
         },

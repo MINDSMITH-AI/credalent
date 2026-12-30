@@ -552,6 +552,14 @@ describe('previewScorecardRatings', () => {
     expect(s.decisions.previewScoreChange).not.toHaveBeenCalled();
   });
 
+  it('an interview still ahead and not started is refused as not held (AIV-P1-774)', async () => {
+    const s = setup({ ...INTERVIEW, status: 'scheduled', scheduledAt: new Date(NOW.getTime() + 3_600_000) });
+    await expect(
+      s.useCases.previewScorecardRatings(ctxAs('interviewer', LINA), INTERVIEW.id, ratings),
+    ).rejects.toMatchObject({ code: 'interview_not_held' });
+    expect(s.decisions.previewScoreChange).not.toHaveBeenCalled();
+  });
+
   it('no assessment, a refusal by the assessment, another interview and malformed ratings are refused', async () => {
     const s = setup();
     const lina = ctxAs('interviewer', LINA);

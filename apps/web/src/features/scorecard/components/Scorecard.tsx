@@ -48,8 +48,8 @@
 // - the questions are the stored suggested ones (AIV-P1-113, owner decision 24 Nov 2026), each with "A strong answer
 //   shows" and "A weak answer shows"; once the worker has stored the interview's guide (AIV-P2-003) they are the guide's,
 //   with "What the candidate is told", its optional live task (time, AI-use policy, the words it probes) or "No live
-//   task for this competency", and "Round 1 guide generated from 2 evidence gaps." above the cards, not in the "Audit
-//   trail" card, which reads score changes only (the entry is in the audit log). This page asks for no questions
+//   task for this competency", and "Round 1 guide generated with questions for 2 competencies." above the cards,
+//   not in the "Audit trail" card, which reads score changes only (the entry is in the audit log). This page asks for no questions
 //   itself: it makes no AI call;
 // - the evidence is each cited item's own words on a line, not a sentence written around them, with an item's own
 //   strength and tag when weaker than the row's, the sources and the "Limit:" lines, as on the evidence profile
@@ -71,7 +71,8 @@
 //   rating that lowers evidence; the artboard draws no error under a note), and is
 //   disabled while the preview of the current ratings is on its way, so what is applied is what the person saw. Under
 //   "Scorecard submitted and logged" its name is the candidate's full name, not the first name. While the preview of
-//   the ratings is on its way or unavailable a line under the button says why it waits (no preview, no submit,
+//   the ratings is on its way or unavailable, or the interview is not marked as started (AIV-P1-774), a line under the
+//   button says why it waits (no preview, no submit,
 //   AGENTS.md 1.5); a submitted scorecard keeps it disabled;
 // - a line under "Submit scorecard" says what submitting does and that the recommendation changes no stage, which
 //   the artboard leaves to the panel above (AGENTS.md 1.5: nothing applies unseen);
@@ -122,8 +123,8 @@ export type ScorecardHandlers = {
   noNote: string[];
   focusNote: string | null;
   outcome: SubmitOutcome | 'submitting' | null;
-  /** Why submitting waits: the preview of the ratings now is on its way, or unavailable; null when it is ready. */
-  previewBlock: 'pending' | 'unavailable' | null;
+  /** Why submitting waits: the ratings' preview is on its way or unavailable, or the interview is not marked as started; else null. */
+  previewBlock: 'pending' | 'unavailable' | 'notHeld' | null;
   onRate: (competencyId: string, rating: Rating) => void;
   onNote: (competencyId: string, note: string) => void;
   onMark: (competencyId: string, index: number, mark: Mark) => void;

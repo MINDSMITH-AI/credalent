@@ -75,6 +75,7 @@ const member = (
   decision: null,
   facts: null,
   scorecards: [] as PackPage['members'][number]['scorecards'],
+  early: [] as PackPage['members'][number]['early'],
   now: null as PackPage['members'][number]['now'],
 });
 const page = (members: PackPage['members'], client: string | null = null): PackPage => ({
@@ -187,6 +188,16 @@ describe('DecisionPack', () => {
     show({ ...page([member('p1', 'Youssef Aziz', { status: 'preparing' })]), nextRound: null });
     expect(screen.getByRole('radio', { name: 'Advance to the next stage' })).toBeTruthy();
     expect(screen.getByText('No scorecard submitted yet')).toBeTruthy();
+  });
+
+  it('AIV-P1-774: a scorecard in before its time is said as such, never "No scorecard submitted yet"', () => {
+    show(page([{ ...member('p1', 'Youssef Aziz', { status: 'preparing' }), early: [{ round: 1, roundName: null }] }]));
+    expect(
+      screen.getByText(
+        'Round 1: scorecard submitted before the scheduled time. Any ratings that change the score counted when it was submitted. Any recommendation counts from the scheduled time.',
+      ),
+    ).toBeTruthy();
+    expect(screen.queryByText('No scorecard submitted yet')).toBeNull();
   });
 
   it('AIV-P1-287: a scoring guide with no mandatory competency says so, and no success statement draws no empty line', () => {

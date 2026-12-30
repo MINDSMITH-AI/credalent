@@ -11,10 +11,6 @@ import { trailItems } from './trailItems.tsx';
 
 const tick = <CheckIcon className="size-3.5 flex-none" />;
 
-/** A round's interviewer has started when anything is rated, marked or noted: the live page then "resumes". */
-const started = (view: Ready) =>
-  view.draft.competencies.some((c) => c.rating || c.note || c.questions.some((q) => q.mark));
-
 /**
  * The compact header (AIV-P1-714): candidate, job link, round, time with its zone, interviewer, status, save status,
  * "Save and close" and the video interview button (video rounds only), with the rounds as one quiet line under it.
@@ -89,7 +85,8 @@ export function ScorecardHeader({
                   disabled={view.saving === 'saving' || leaveBlocked}
                   onClick={() => view.onSaveAndGo(liveHref)}
                 >
-                  {t(started(view) ? 'scorecard.resumeLive' : 'scorecard.startLive')}
+                  {/* Credalent is never told a call started (it runs in their meeting software), so it never "resumes". */}
+                  {t('scorecard.startLive')}
                 </Button>
               )}
               <Button disabled={view.saving === 'saving' || leaveBlocked} onClick={view.onSaveAndClose}>

@@ -270,7 +270,12 @@ async function openPack<T>(
   const submitted = (await getInterviews().listInterviews(ctx, 'completed')).filter(
     (i) => i.jobId === jobId && pack.members.some((m) => m.candidateId === i.candidateId),
   );
-  const roundOf = new Map(submitted.map((i) => [i.id, { round: i.round, roundName: i.roundName }] as const));
+  // Scorecards in before their interview's time read scheduled (AIV-P1-487). Their ratings are already in the current
+  // score; the pack says so, and that only the recommendation waits for the time.
+  const early = (await getInterviews().listInterviews(ctx, 'ongoing')).filter(
+    (i) => i.scorecardEarly && i.jobId === jobId && pack.members.some((m) => m.candidateId === i.candidateId),
+  );
+  const roundOf = new Map([...submitted, ...early].map((i) => [i.id, { round: i.round, roundName: i.roundName }]));
   // AIV-P1-471: admins and recruiters on the job see every submitted scorecard's recommendation beside Credalent's
   // suggestion; anyone else only what `getScorecard` gives them (their own scorecard).
   const recommendations = pack.mayPrepare ? await getInterviews().submittedRecommendations(ctx, jobId) : null;
@@ -318,6 +323,15 @@ async function openPack<T>(
       summary: await cardOf(ctx, m, summaries.get(m.candidateId), competencies),
       decision: decisions.get(m.candidateId) ?? null,
       facts: facts.get(m.candidateId) ?? null,
+      // One line a round, whatever the size of its panel.
+      early: [
+        ...new Map(
+          early
+            .filter((i) => i.candidateId === m.candidateId)
+            .toSorted((a, b) => a.round - b.round)
+            .map((i) => [i.round, { round: i.round, roundName: i.roundName }] as const),
+        ).values(),
+      ],
       // Their current score beside the snapshot, and what changed it (AIV-P1-287); the snapshot is never rewritten.
       // Only on the pack's rubric version, and not for a member the reader may no longer see.
       now: onPack ? await nowOf(ctx, m, jobId, pack.rubricVersionId, roundOf) : null,

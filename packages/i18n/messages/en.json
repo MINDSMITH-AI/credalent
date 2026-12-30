@@ -8821,6 +8821,7 @@
         "zoom": "Your interview is a Zoom call. You can join from your browser."
       },
       "pageLead": "Your interview page shows the time, a few guidelines and the link to join the call. Keep it open beside the call.",
+      "pageLeadNoLink": "Your interview page shows the time and a few guidelines.",
       "button": "Open your interview page",
       "reply": "<hl>Reply to this email</hl> if this time does not suit you."
     },
@@ -10884,6 +10885,7 @@
     "interviews": {
       "label": "Interview results",
       "none": "No scorecard submitted yet",
+      "early": "{round}: scorecard submitted before the scheduled time. Any ratings that change the score counted when it was submitted. Any recommendation counts from the scheduled time.",
       "round": "{round} · {count, plural, one {# scorecard} other {# scorecards}}",
       "separator": " · ",
       "recommendation": " · Recommendation: {recommendation}",
@@ -12440,6 +12442,10 @@
       "title": "Preview: invitation to {name}",
       "unnamed": "the candidate",
       "notSent": "Not sent yet",
+      "to": "To",
+      "toReading": "Reading…",
+      "toNone": "No email address on record",
+      "toUnread": "Could not be read, and neither could the call details",
       "subject": "Subject:",
       "consequence": "{name} gets this email from you.",
       "send": "Send invitation",
@@ -12781,7 +12787,7 @@
     "suggestOnProfile": "Suggest questions on the candidate profile",
     "ownQuestions": "Your own questions on this competency",
     "guide": {
-      "generated": "Round {round} guide generated from {gaps, plural, one {# evidence gap} other {# evidence gaps}}.",
+      "generated": "Round {round} guide generated with questions for {gaps, plural, one {# competency} other {# competencies}}.",
       "noGaps": "No open gaps. Use the structured questions for this round.",
       "failed": "Guide could not be generated. Write your own questions on each competency.",
       "forCandidate": "What the candidate is told",
@@ -12843,7 +12849,8 @@
     "submit": "Submit scorecard",
     "waits": {
       "pending": "Submitting waits for the preview of your ratings.",
-      "unavailable": "Submitting needs the preview of your ratings, which is unavailable now."
+      "unavailable": "Submitting needs the preview of your ratings, which is unavailable now.",
+      "notHeld": "Start the interview before you submit."
     },
     "noteCount": "{count, number} of {max, number} characters",
     "rateOrMark": "Rate at least one competency before submitting, or mark its questions Not asked or Not answered. Leave the rest unrated: they stay gaps.",
@@ -12907,6 +12914,9 @@
       "score": "From {from} to {to} of 100 backed by evidence.",
       "scoreStays": "Stays at {score} of 100 backed by evidence.",
       "unavailable": "Preview unavailable. Your rating is kept and will be applied when you submit.",
+      "notStarted": "This interview has not been marked as started, so your ratings cannot be previewed or submitted yet. Your rating is kept as a draft.",
+      "start": "Start interview",
+      "startOnScorecard": "Start it from the scorecard.",
       "title": "Score if you submit now",
       "now": "now",
       "after": "after",
@@ -12944,7 +12954,6 @@
     "yourCall": "You record the outcome. Submitting is logged.",
     "clearMark": "Clear mark",
     "clearMarkFor": "Clear mark: {question}",
-    "resumeLive": "Resume video interview",
     "questionOf": "Question {number} of {of}",
     "answerGuide": "What a strong or weak answer shows",
     "viewEvidence": "View supporting evidence",
@@ -12967,7 +12976,8 @@
       "rated": "Rated",
       "open": "Not rated yet",
       "untested": "Not tested",
-      "left": "{count, plural, =0 {All questions covered} one {# question left} other {# questions left}}"
+      "left": "{count, plural, =0 {All questions covered} one {# question left} other {# questions left}}",
+      "noQuestion": "No question written yet"
     },
     "nav": {
       "previous": "Previous",
