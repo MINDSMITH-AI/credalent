@@ -47,6 +47,7 @@ export default async function CandidateLayout({ children }: { children: ReactNod
     <CandidateSite
       intl={{ ...intl, messages: clientMessages(intl.messages) }}
       signedIn={signedIn}
+      needsYou={needsYou}
       bell={
         signedIn && (
           <NotificationsBell

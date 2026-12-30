@@ -4,10 +4,11 @@ import type { BellCount } from '../domain/bell.ts';
 
 const answer = z.object({ waiting: z.int().min(0), partial: z.boolean() });
 
-/** The number, and whether a source could not be read; null when this read failed. */
-export async function fetchBellCount(): Promise<BellCount | null> {
+/** The number, and whether a source could not be read; null when this read failed, `'stop'` when it was refused. */
+export async function fetchBellCount(): Promise<BellCount | null | 'stop'> {
   try {
     const response = await fetch('/api/ops/bell', { cache: 'no-store' });
+    if (response.status === 401 || response.status === 403) return 'stop';
     return response.ok ? answer.parse(await response.json()) : null;
   } catch {
     return null;

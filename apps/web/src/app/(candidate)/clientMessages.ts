@@ -6,6 +6,7 @@ import type { Messages } from '@credalent/i18n';
 export const CLIENT_NAMESPACES = [
   'access',
   'app',
+  'arrivals',
   'applicationDates',
   'applicationFacts',
   'branding',

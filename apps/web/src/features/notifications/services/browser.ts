@@ -3,15 +3,16 @@
 // and a poll never waits in the queue of server actions.
 import { z } from 'zod';
 
-const answer = z.object({ waiting: z.number().int().min(0) });
+const answer = z.object({ waiting: z.number().int().min(0), workspace: z.string() });
+export type Waiting = z.infer<typeof answer>;
 const CHANGED = 'credalent:notifications';
 
-/** The number; `null` when this read failed, `'stop'` when the session or membership is gone. */
-export async function fetchWaiting(): Promise<number | null | 'stop'> {
+/** The number and the workspace it is of; `null` when this read failed, `'stop'` when the session or membership is gone. */
+export async function fetchWaiting(): Promise<Waiting | null | 'stop'> {
   try {
     const response = await fetch('/api/notifications', { cache: 'no-store' });
     if (response.status === 401 || response.status === 403) return 'stop';
-    return response.ok ? answer.parse(await response.json()).waiting : null;
+    return response.ok ? answer.parse(await response.json()) : null;
   } catch {
     return null;
   }

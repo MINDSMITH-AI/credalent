@@ -1,15 +1,21 @@
 import { usePathname } from 'next/navigation';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { usePending } from '@/features/pending';
+import { useArrivals, usePolling } from '@/features/polling';
 import type { BellCount, BellPanel, OperatorBellView } from '../domain/bell.ts';
 import { openBell, setBellEmail } from '../services/bell.ts';
 import { fetchBellCount } from '../services/bellCount.ts';
 
+/** As often as the recruiter bell. */
+export const BELL_POLL_MS = 60_000;
+
 /**
  * The operator bell (AIV-P2-230): the number is read after the page, on every page change and when the window gets the
  * focus back; the panel only when it is opened. A failed read keeps the last number: it is never shown as zero.
+ * It is also read every minute while the tab is visible, until a read is refused, and a rise is an arrival
+ * (AIV-P2-247) unless it is a missing source coming back or the panel is open.
  */
-export function useOperatorBell(): OperatorBellView {
+export function useOperatorBell(): OperatorBellView & Pick<ReturnType<typeof useArrivals>, 'arrived' | 'onSeen'> {
   const pathname = usePathname();
   const [open, setOpen] = useState(false);
   const [count, setCount] = useState<BellCount | null>(null);
@@ -17,13 +23,35 @@ export function useOperatorBell(): OperatorBellView {
   const [emailFailed, setEmailFailed] = useState(false);
   const [emailPending, run] = usePending();
   const latest = useRef(0);
+  const { arrived, take, onSeen } = useArrivals();
+  const [gone, setGone] = useState(false);
+  const partial = useRef(false);
+  const looking = useRef(false);
+  useEffect(() => {
+    looking.current = open;
+  }, [open]);
 
   const readCount = useCallback(async () => {
     const request = ++latest.current;
     const found = await fetchBellCount();
     // An answer that a newer read has overtaken is dropped.
-    if (found && request === latest.current) setCount(found);
-  }, []);
+    if (found && found !== 'stop' && request === latest.current) {
+      // Not news: a source that could not be read is back, or the open panel lists what came.
+      take(found.waiting, !(partial.current && !found.partial) && !looking.current);
+      partial.current = found.partial;
+      setCount(found);
+    }
+    return found;
+  }, [take]);
+  usePolling(
+    !gone,
+    async () => {
+      const refused = (await readCount()) === 'stop';
+      if (refused) setGone(true);
+      return !refused;
+    },
+    BELL_POLL_MS,
+  );
   useEffect(() => {
     if (pathname) void readCount();
   }, [readCount, pathname]);
@@ -39,19 +67,28 @@ export function useOperatorBell(): OperatorBellView {
     const request = ++latest.current;
     const found = await openBell().catch(() => 'error' as const);
     setPanel(found);
-    if (found !== 'error' && request === latest.current)
-      setCount({ waiting: found.waiting, partial: found.unread.length > 0 });
+    if (found !== 'error' && request === latest.current) {
+      take(found.waiting, false);
+      partial.current = found.unread.length > 0;
+      setCount({ waiting: found.waiting, partial: partial.current });
+    }
   };
 
   return {
     open,
     count,
+    arrived,
+    onSeen,
     panel,
     emailPending,
     emailFailed,
     onOpenChange(next) {
       setOpen(next);
-      if (next) void load();
+      if (next) {
+        // The panel lists what arrived.
+        onSeen();
+        void load();
+      }
     },
     onRetry: () => void load(),
     onEmail: (on) =>

@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { intlConfig } from '@credalent/i18n';
 import { IntlProvider } from '@credalent/i18n/react';
-import { act, cleanup, render, screen, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import axe from 'axe-core';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -12,6 +12,7 @@ import {
 } from '@/features/notifications/domain/notifications.ts';
 import { BELL_POLL_MS, useNotificationBell } from '@/features/notifications/hooks/useNotificationBell.ts';
 import { NotificationBell } from '@/features/notifications/components/NotificationBell.tsx';
+import { ArrivalToast } from '@/features/polling/components/ArrivalToast.tsx';
 import { NotificationsPage } from '@/features/notifications/components/NotificationsPage.tsx';
 
 // AIV-P2-180, AIV-P2-181: the bell with its real controller over faked actions, and the page's list and pager. The
@@ -46,7 +47,8 @@ const list = (): List => ({
   waiting: stored.filter((r) => r.group === 'needs_you' && !r.done).length,
   page: 1,
 });
-const number = vi.fn(async () => Response.json({ waiting: list().waiting }));
+let workspace = 'a';
+const number = vi.fn(async () => Response.json({ waiting: list().waiting, workspace }));
 const nothing = () => {};
 // "How we tell you" beside the list is HowWeTellYou.test.tsx.
 const choicesForm = {
@@ -61,6 +63,7 @@ beforeAll(async () => {
   intl = await intlConfig('en', 'Asia/Dubai');
 });
 beforeEach(() => {
+  workspace = 'a';
   stored = [
     due,
     row('2', 'Hessa Al Mazrouei sent evidence'),
@@ -218,7 +221,7 @@ describe('the bell (AIV-P2-180)', () => {
     expect(button.textContent).toBe('');
     await user.click(screen.getByRole('button', { name: 'Try again' }));
     expect(await screen.findByText('Scorecard due today')).toBeDefined();
-    number.mockImplementation(async () => Response.json({ waiting: list().waiting }));
+    number.mockImplementation(async () => Response.json({ waiting: list().waiting, workspace }));
   });
 
   it('reads its number once a minute, and stops when the session is gone', async () => {
@@ -231,6 +234,116 @@ describe('the bell (AIV-P2-180)', () => {
     await act(() => vi.advanceTimersByTimeAsync(1));
     await act(() => vi.advanceTimersByTimeAsync(BELL_POLL_MS * 3));
     expect(number).toHaveBeenCalledTimes(2);
+  });
+});
+
+function BellAndToast() {
+  const view = useNotificationBell();
+  return (
+    <>
+      <NotificationBell view={view} />
+      <ArrivalToast count={view.arrived} onSeen={view.onSeen} href="/app/notifications" />
+    </>
+  );
+}
+const toast = (words: string) => screen.queryAllByText(words).length > 0;
+const tick = (ms = 0) => act(() => vi.advanceTimersByTimeAsync(ms));
+const minute = () => tick(BELL_POLL_MS);
+const quiet = () => !toast('New notification') && !toast('2 new notifications');
+const arrive = (id: string) => (stored = [...stored, row(id, 'Synthetic')]);
+
+describe('the arrival toast (AIV-P2-247)', () => {
+  beforeEach(() => {
+    vi.useFakeTimers();
+    show(<BellAndToast />);
+  });
+
+  it('says how many arrived on the minute read, and closes itself after 6 seconds', async () => {
+    await tick();
+    expect(quiet()).toBe(true);
+    arrive('8');
+    await minute();
+    expect(toast('New notification')).toBe(true);
+    expect(screen.getByRole('link', { name: 'View' }).getAttribute('href')).toBe('/app/notifications');
+    // Announced politely, and with nothing of the notification itself.
+    expect(document.querySelector('[aria-live="polite"]')).not.toBeNull();
+    expect(document.querySelector('[aria-live="assertive"]')).toBeNull();
+    expect(toast('Synthetic')).toBe(false);
+    await tick(5999);
+    expect(toast('New notification')).toBe(true);
+    await tick(1);
+    expect(quiet()).toBe(true);
+    // The next read counts afresh, and the bell keeps the whole number.
+    arrive('9');
+    arrive('10');
+    await minute();
+    expect(toast('2 new notifications')).toBe(true);
+    expect(screen.getByRole('button', { name: 'Notifications, 6 things need you' })).toBeDefined();
+  });
+
+  // SAFETY: mutation check: `live &&` removed from useArrivals.take -> this test failed (a toast after "Undo")
+  it('never on the first read, a fall, or my own change', async () => {
+    await tick();
+    stored = stored.slice(1);
+    await minute();
+    expect(quiet()).toBe(true);
+    // My own "Undo" puts a row back, and the page says so.
+    arrive('5');
+    await act(async () => void window.dispatchEvent(new Event('credalent:notifications')));
+    await tick();
+    expect(quiet()).toBe(true);
+    await minute();
+    expect(quiet()).toBe(true);
+  });
+
+  // SAFETY: mutation check: `&& counted.current === found.workspace` removed from readNumber -> this test failed
+  it('never for another workspace, switched here or in another tab', async () => {
+    await tick();
+    workspace = 'b';
+    arrive('6');
+    arrive('7');
+    await minute();
+    expect(quiet()).toBe(true);
+    // From there on it counts in the new one.
+    arrive('8');
+    await minute();
+    expect(toast('New notification')).toBe(true);
+  });
+
+  // SAFETY: mutation check: `!looking.current &&` removed from readNumber -> this test failed
+  it('never while the panel is open: it lists what came', async () => {
+    await tick();
+    fireEvent.click(screen.getByRole('button', { name: 'Notifications, 3 things need you' }));
+    await tick();
+    arrive('5');
+    await minute();
+    expect(quiet()).toBe(true);
+  });
+
+  // SAFETY: mutation check: `&& request === reads.current` removed from readNumber -> this test failed
+  it('drops a read that a newer one has overtaken', async () => {
+    await tick();
+    const late = Promise.withResolvers<Response>();
+    number.mockImplementationOnce(() => late.promise);
+    await minute();
+    arrive('5');
+    await act(async () => void window.dispatchEvent(new Event('credalent:notifications')));
+    await tick();
+    late.resolve(Response.json({ waiting: 9, workspace }));
+    await tick();
+    expect(screen.getByRole('button', { name: 'Notifications, 4 things need you' })).toBeDefined();
+    expect(screen.queryByRole('link', { name: 'View' })).toBeNull();
+  });
+
+  it('stays quiet when a read fails, and compares the next one with the last number', async () => {
+    await tick();
+    number.mockResolvedValueOnce(new Response(null, { status: 500 }));
+    await minute();
+    expect(quiet()).toBe(true);
+    expect(screen.getByRole('button', { name: 'Notifications, 3 things need you' })).toBeDefined();
+    arrive('5');
+    await minute();
+    expect(toast('New notification')).toBe(true);
   });
 });
 
