@@ -21,7 +21,9 @@ const fake = vi.hoisted(() => ({
   submit: vi.fn(),
   refresh: vi.fn(),
   fill: vi.fn(),
+  plan: vi.fn(),
 }));
+vi.mock('@/features/interviews/services/planNextRound.ts', () => ({ planNextRound: fake.plan }));
 vi.mock('@/features/scorecard/services/saveDraft.ts', () => ({ saveScorecardDraft: fake.save }));
 vi.mock('@/features/scorecard/services/submitScorecard.ts', () => ({ submitScorecard: fake.submit }));
 vi.mock('@/features/scorecard/services/previewEffect.ts', () => ({ previewScorecardRatings: fake.preview }));
@@ -1238,6 +1240,40 @@ describe('Scenario: The submit names a missing recommendation and previews it wi
     expect(dialog.getAllByText(/up to 58/i).length).toBeGreaterThan(0);
     expect(dialog.queryByText(/up to 70/i)).toBeNull();
     expect((await axe.run(screen.getByRole('dialog'))).violations).toEqual([]);
+  });
+});
+
+// AIV-P1-784, F123.
+describe('Scenario: Round 1 leads to Round 2 on the confirmation', () => {
+  const done = {
+    submitted: true,
+    canEdit: false,
+    draft: { ...startingDraft(competencies, null), recommendation: 'shortlist' as const },
+  };
+  const nextRound = { interviewId: 'i-1', after: 1, round: 2, name: null };
+
+  it('offers "Plan Round 2" to who may plan it, says what happened and where to give it a time', async () => {
+    fake.plan.mockResolvedValue('planned');
+    show({ ...done, mayPlan: true, nextRound });
+    review();
+    expect(screen.queryByText(/can plan Round 2 next/)).toBeNull();
+    await userEvent.click(screen.getByRole('button', { name: 'Plan Round 2' }));
+    expect(fake.plan).toHaveBeenCalledWith('i-1');
+    expect(await screen.findByText(/Next round planned, not scheduled yet\./)).toBeTruthy();
+    expect(screen.getByRole('link', { name: 'Schedule it' }).getAttribute('href')).toBe(
+      `/app/jobs/${data().jobId}/interviews`,
+    );
+  });
+
+  it('tells an interviewer who plans it, and nothing when they did not recommend the person', () => {
+    show({ ...done, mayPlan: false });
+    review();
+    expect(screen.queryByRole('button', { name: 'Plan Round 2' })).toBeNull();
+    expect(screen.getByText('An admin or a recruiter on this job can plan Round 2 next.')).toBeTruthy();
+    cleanup();
+    show({ ...done, mayPlan: false, draft: { ...done.draft, recommendation: 'more_evidence' } });
+    review();
+    expect(screen.queryByText(/can plan Round 2 next/)).toBeNull();
   });
 });
 

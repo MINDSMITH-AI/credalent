@@ -6,7 +6,7 @@
 //   the artboard's "Up to N / if the claims hold" is the shared Stat beside the ring;
 // - the ring and the "Top pick" word are not the highlighter: its exception list is frozen (AIV-P1-384, DESIGN.md);
 // - "Request evidence", "Choose for interview" and "Add to shortlist" sit under the band, not inside it: the shared
-//   buttons are drawn for a surface, and the board's "Plan Round 2" is the interview's own action in the header;
+//   buttons are drawn for a surface, and the board's "Plan Round 2" leads them once a held round recommends the person (AIV-P1-784);
 // - the board's fourth figure repeats the score the ring shows, so the tiles are the rank, the skills at the needed level
 //   and the share confirmed by a second source (not yet available when no score rests on checked work);
 // - with a backed score of 0, "Request evidence" is the one primary button and comes first (AIV-P1-278); on a held
@@ -56,6 +56,7 @@ import {
   topPick,
   verifiedPercent,
 } from '@/features/ranking/domain/simple.ts';
+import type { NextRoundOffer } from '@/features/interviews/domain/interviews.ts';
 import type { CvFacts as Facts } from '../domain/cvFacts.ts';
 import { compareWith, suggestionLine } from '../domain/simple.ts';
 import { CvFacts } from './CvFacts.tsx';
@@ -112,6 +113,7 @@ export function GlanceSummary({
   requestedAt = null,
   requestState = null,
   requestFailure = null,
+  nextRound = null,
 }: {
   /** The candidate's ranking row; null or unscored while the assessment is not ready. */
   row: CandidateRow | null;
@@ -127,6 +129,8 @@ export function GlanceSummary({
   /** The open request's status chip state (AIV-P2-163): an answer or an undelivered email replaces the waiting line. */
   requestState?: RequestState | null | undefined;
   requestFailure?: 'failed' | 'bounced' | null | undefined;
+  /** The round to plan after a recommended one (AIV-P1-784): the headline says so, never "Request evidence". */
+  nextRound?: NextRoundOffer | null | undefined;
 }) {
   const t = useTranslations();
   const tRank = useTranslations('ranking');
@@ -220,9 +224,15 @@ export function GlanceSummary({
             <p className="font-display text-title font-bold">
               {decided
                 ? t(`evidenceProfile.simple.decided.${decided}`, { name })
-                : waiting && line && ASKS_FOR_EVIDENCE.includes(line)
-                  ? waiting
-                  : t(`evidenceProfile.simple.line.${line ?? 'moreEvidence'}`, { name })}
+                : nextRound
+                  ? t('evidenceProfile.simple.recommended', {
+                      name,
+                      after: t('interviews.roundNumber', { n: nextRound.after }),
+                      round: nextRound.name ?? t('interviews.roundNumber', { n: nextRound.round }),
+                    })
+                  : waiting && line && ASKS_FOR_EVIDENCE.includes(line)
+                    ? waiting
+                    : t(`evidenceProfile.simple.line.${line ?? 'moreEvidence'}`, { name })}
             </p>
             {/* The ring already names the caption to assistive technology. */}
             <p aria-hidden="true" className="text-body text-on-panel-2">
@@ -319,6 +329,7 @@ export function GlanceWhy({ skills }: { skills: readonly Skill[] }) {
 /** "Assess fully" on a held person, "Choose for interview", "Add to shortlist" and "Request evidence": each opens a preview; one is primary. */
 export function GlanceActions({
   assess,
+  planNext,
   invite,
   shortlist,
   requestEvidence,
@@ -328,6 +339,8 @@ export function GlanceActions({
 }: {
   /** Held, not assessed yet (AIV-P2-164): "Assess fully" is the one primary button and comes first. */
   assess?: (() => void) | null | undefined;
+  /** "Plan Round 2" (AIV-P1-784): the one primary button, first; asking for evidence steps back. */
+  planNext?: ReactNode;
   invite: (() => void) | null;
   shortlist: (() => void) | null;
   requestEvidence: (() => void) | null;
@@ -338,7 +351,7 @@ export function GlanceActions({
   removal?: ReactNode;
 }) {
   const t = useTranslations();
-  const lead = assess ? 'assess' : nothingBacked ? 'request' : 'invite';
+  const lead = assess ? 'assess' : planNext ? 'round' : nothingBacked ? 'request' : 'invite';
   const request = requestEvidence && (
     <Button
       variant={lead === 'request' ? 'primary' : 'secondary'}
@@ -356,6 +369,7 @@ export function GlanceActions({
           {t('ranking.assess.run')}
         </Button>
       )}
+      {planNext}
       {lead === 'request' && request}
       {invite && (
         <Button variant={lead === 'invite' ? 'primary' : 'secondary'} onClick={invite}>

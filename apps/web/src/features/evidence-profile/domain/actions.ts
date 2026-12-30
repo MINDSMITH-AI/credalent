@@ -1,6 +1,7 @@
 import { chosenOrDecided, type Stage } from '@credalent/intake';
 import type { RequestState } from '@credalent/evidence';
 import type { InterviewStatus } from '@credalent/interviews';
+import type { NextRoundOffer } from '@/features/interviews/domain/interviews.ts';
 import { profileHref } from './profile.ts';
 
 // AIV-P1-165 §11 and §12: what a recruiter does next from one candidate's profile. Pure. The rows are the job's
@@ -72,6 +73,8 @@ export type ProfileActions = {
   shortlist: (() => void) | null;
   /** "Start interview" (a button: it marks the interview started) or "Open scorecard" (a link). */
   interview: { kind: 'start'; pending: boolean; onStart: () => void } | { kind: 'open'; href: string } | null;
+  /** "Plan Round 2" after a recommended round (AIV-P1-784): it leads, and the summary says why; absent when not offered. */
+  nextRound?: NextRoundOffer | null;
   /** "Request evidence" (AIV-P1-038), for admins and recruiters; it opens the request's preview, which sends nothing. */
   requestEvidence: (() => void) | null;
   /** My desk's "Step in": the button takes focus on arrival; opening it stays the person's step. */

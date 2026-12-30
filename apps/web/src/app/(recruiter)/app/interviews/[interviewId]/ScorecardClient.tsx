@@ -3,6 +3,8 @@
 import { useTranslations } from '@credalent/i18n/react';
 import { useMemo, useState } from 'react';
 import { withOrigin, type Trail } from '@/features/interviews/domain/origin.ts';
+import { PlanNextOutcomeLine, PlanNextRound } from '@/features/interviews/components/PlanNextRound.tsx';
+import { usePlanNextController } from '@/features/interviews/hooks/usePlanNextController.ts';
 import { useStartController } from '@/features/interviews/hooks/useStartController.ts';
 import { useAskAssistant } from '@/features/assistant';
 import { ScoreHistory } from '@/features/evidence-profile/components/ScoreHistory.tsx';
@@ -57,6 +59,7 @@ export function ScorecardClient({
   const canAsk = useAskAssistant() !== null;
   const effect = useScoreEffectController(data, scorecard.draft);
   const starter = useStartController();
+  const planNext = usePlanNextController();
   const start = {
     pending: starter.pending,
     onStart: () => void scorecard.onSaveThen(() => starter.onStart(data.interviewId, from)),
@@ -92,6 +95,8 @@ export function ScorecardClient({
       }}
       quietSubmit={proposalsOpen || taskPreviewOpen}
       canAsk={canAsk}
+      planNext={data.nextRound && <PlanNextRound offer={data.nextRound} view={planNext} variant="primary" />}
+      planNextOutcome={<PlanNextOutcomeLine view={planNext} jobId={data.jobId} />}
       leaveBlocked={summaryBusy}
       findings={findingsOf(history)}
       {...(trail && { trail })}

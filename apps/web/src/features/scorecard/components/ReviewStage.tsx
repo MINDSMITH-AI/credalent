@@ -66,6 +66,8 @@ export function ReviewStage({
   confirmBody,
   quietSubmit,
   onEdit,
+  planNext,
+  planNextOutcome,
 }: {
   view: Ready;
   trail: Trail;
@@ -78,6 +80,9 @@ export function ReviewStage({
   confirmBody: ReactNode;
   quietSubmit: boolean;
   onEdit: (competencyId: string) => void;
+  /** "Plan Round 2" once submitted, when it is offered (AIV-P1-784), and what planning it did. */
+  planNext?: ReactNode;
+  planNextOutcome?: ReactNode;
 }) {
   const t = useTranslations();
   const timeZone = useTimeZone();
@@ -320,6 +325,7 @@ export function ReviewStage({
           {/* Nothing advanced, rejected or scheduled by itself: the next step is the person's (AGENTS.md 1.5). */}
           {submitted && (
             <div className="flex flex-wrap gap-2">
+              {planNext}
               <Link href={trail.back as Route} className={buttonClassName('secondary')}>
                 {t(`scorecard.review.back.${trail.nav}`, { job: view.job, name })}
               </Link>
@@ -328,6 +334,15 @@ export function ReviewStage({
               </Link>
             </div>
           )}
+          {/* An interviewer plans no rounds: say who does, so the recommendation is not a dead end (AIV-P1-784). */}
+          {submitted && !view.mayPlan && view.draft.recommendation === 'shortlist' && view.plan.length > view.round && (
+            <p className="text-meta text-text-2">
+              {t('scorecard.review.planner', {
+                round: view.plan[view.round] ?? t('interviews.roundNumber', { n: view.round + 1 }),
+              })}
+            </p>
+          )}
+          {planNextOutcome}
         </section>
       </Card>
     </section>

@@ -11789,6 +11789,7 @@
       "strengthCv": "{name}, from the CV, not yet checked",
       "gap": "{name} below what the job needs",
       "nothingYet": "Nothing inspected stands out yet.",
+      "recommended": "{name} was recommended after {after}. Plan {round} next.",
       "ask": "Ask in the interview",
       "askIntro": "The two weakest areas against the job.",
       "askNote": "The questions are suggestions for the person who interviews: they change no score, stage or rank.",
@@ -12350,6 +12351,7 @@
     "roundNumber": "Round {n}",
     "planNext": "Plan {round}",
     "planNextFor": "Plan {round} for {name}",
+    "scheduleIt": "Schedule it",
     "planNextOutcome": {
       "planned": "Next round planned, not scheduled yet.",
       "next_round_planned": "The next round is already planned for this candidate.",
@@ -13040,6 +13042,7 @@
       "editFor": "Edit {name}",
       "what": "Submitting saves your ratings and updates the evidence. It does not advance or reject anyone.",
       "openRanking": "Open ranking",
+      "planner": "An admin or a recruiter on this job can plan {round} next.",
       "back": {
         "jobs": "Back to {job}",
         "interviews": "Back to Interviews",

@@ -1,0 +1,43 @@
+import 'server-only';
+import { recruits, type WorkspaceContext } from '@credalent/workspaces';
+import { getIntake } from '@/server/intake';
+import { getInterviews } from '@/server/interviews';
+import { getJobs } from '@/server/jobs';
+import type { NextRoundOffer } from '../domain/interviews.ts';
+
+/** Off the job, or decided against: no round to offer. */
+const NO_ROUND: readonly string[] = ['not_advanced', 'withdrawn', 'removed', 'in_pool'];
+
+/**
+ * The round to offer after an application's last held one (AIV-P1-784), on its submitted scorecard and the candidate's
+ * profile: only once every interviewer of that round has submitted and recommended the person, or the hiring owner has
+ * put them on the Round 2 shortlist. Null with no further round on the job's plan, for a closed job and for a member
+ * who may not plan interviews. A read: `planNextRound` authorises and checks again, and only a person's click calls it.
+ */
+// SAFETY: a recommendation is offered as a next step, never taken as one: nothing here plans, moves or contacts anyone
+// (AGENTS.md 1.5).
+export async function nextRoundOffer(
+  ctx: WorkspaceContext,
+  { applicationId, jobId }: { applicationId: string; jobId: string },
+): Promise<NextRoundOffer | null> {
+  if (!recruits(ctx.role)) return null;
+  const interviews = getInterviews();
+  const mine = (i: { applicationId: string }) => i.applicationId === applicationId;
+  // "Ongoing" holds a scorecard sent in before its interview's time too: that round is not held yet (AIV-P1-487).
+  if ((await interviews.listInterviews(ctx, 'ongoing')).some(mine)) return null;
+  const held = (await interviews.listInterviews(ctx, 'completed')).filter(mine);
+  const round = Math.max(0, ...held.map((i) => i.round));
+  const last = held.filter((i) => i.round === round);
+  const [first] = last;
+  if (!first || (await getJobs().getJob(ctx, jobId))?.stage === 'closed') return null;
+  const next = (await interviews.getRoundPlan(ctx, jobId))?.rounds[round];
+  const stage = (await getIntake().listApplicationsForJob(ctx, jobId)).find(
+    (a) => a.applicationId === applicationId,
+  )?.stage;
+  if (!next || !stage || NO_ROUND.includes(stage)) return null;
+  const recommendations = await interviews.submittedRecommendations(ctx, jobId);
+  const recommended = last.every((i) => recommendations[i.id] === 'shortlist');
+  return recommended || (stage === 'round2_shortlist' && round === 1)
+    ? { interviewId: first.id, after: round, round: round + 1, name: next.name }
+    : null;
+}
