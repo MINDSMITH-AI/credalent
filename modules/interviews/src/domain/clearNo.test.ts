@@ -18,7 +18,8 @@ describe('isClearNo', () => {
     'Not really, I haven’t worked on that.',
     'I have never run one in production.',
     "I haven't, no.",
-    'Unfortunately I did not get to that.',
+    'Unfortunately I did not work on that.',
+    'No, I have not.',
     'No experience with that, no.',
   ])('is one: "%s"', (reply) => expect(isClearNo(reply)).toBe(true));
 
@@ -29,6 +30,10 @@ describe('isClearNo', () => {
     'I built one, and it never went down.',
     'Now we have not one but three of them.',
     'Yes, I built it.',
+    'No, I have not only built one, I have run three.',
+    'No. I haven’t just built one, I ran it for two years.',
+    'I have never seen it fail in three years of running it.',
+    'No, that is wrong, I built it and it never went down.',
   ])('is not one: "%s"', (reply) => expect(isClearNo(reply)).toBe(false));
 });
 
@@ -66,6 +71,28 @@ describe('clearNos', () => {
     expect(pasted('Lina Panel: Do we run a retrieval pipeline?', 'Rami Panel: No, we have never built one.').size).toBe(
       0,
     );
+  });
+
+  // SAFETY: mutation check: one shared name word made a label the candidate's (some, not every) -> this test failed
+  it('never takes an interviewer who shares a name with the candidate for the candidate', () => {
+    const text = 'Lina Panel: Do we run a retrieval pipeline?\nOmar Al Mansoori: No, we have never built one.';
+    expect(clearNos(pastedTurns(text, ['Sara Al Qahtani']), COMPETENCIES).size).toBe(0);
+  });
+
+  it('reads a line with its time before the speaker, and never cuts a no from a turn that began with a yes', () => {
+    expect(
+      pasted(
+        '[00:01:05] Lina Panel: Have you built a retrieval pipeline?',
+        '[00:01:09] Daniel Novak: No, I have never built one.',
+      ).get('retrieval')?.excerpt.quote,
+    ).toBe('No, I have never built one.');
+    expect(
+      pasted(
+        'Lina Panel: Have you built a retrieval pipeline?',
+        'Daniel Novak: Yes, I built it.',
+        'Daniel Novak: Never used a vendor one, I did not need to.',
+      ).size,
+    ).toBe(0);
   });
 
   it('leaves out a no that answers no question, or that names no competency', () => {

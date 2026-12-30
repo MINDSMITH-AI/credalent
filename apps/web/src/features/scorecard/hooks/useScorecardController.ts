@@ -83,11 +83,16 @@ export function useScorecardController(data: ScorecardData, back = '/app/intervi
   };
 
   // Closing or reloading the tab gets the browser's own prompt; a link saves first and stays, saying so, when that fails.
-  // Pressed again after a failed save, it leaves: the person has been told.
+  // Pressed again with nothing changed since, it leaves: the person has been told.
+  const told = useRef<ScorecardDraft | null>(null);
   // No dependency list: the guard calls this render's functions, and listening again costs nothing.
   useEffect(() =>
     dirty
-      ? guardLeaving((href) => (saving === 'failed' ? router.push(href as Route) : void saveAndGo(href)))
+      ? guardLeaving((href) => {
+          if (told.current === latest.current) return router.push(href as Route);
+          told.current = latest.current;
+          void saveAndGo(href);
+        })
       : undefined,
   );
 

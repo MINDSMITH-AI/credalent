@@ -25,17 +25,19 @@ export const storedTurns = (lines: readonly TranscriptLine[], words: readonly { 
   }));
 
 /**
- * A pasted transcript's "Speaker: words" lines as turns. Only a label that says "candidate" or holds one of the
- * candidate's names is theirs, so an interviewer's own "No, we never have" is never quoted as an answer.
+ * A pasted transcript's "Speaker: words" lines, with or without a time before them, as turns. Only a label that says
+ * "candidate" or is made of the candidate's names is theirs, so an interviewer's own "No, we never have" is never
+ * quoted as an answer.
  */
+// SAFETY: every word of the label must be the candidate's: people share an "Al" or a first name.
 export function pastedTurns(text: string, candidateNames: readonly string[]): Turn[] {
   const names = candidateNames.flatMap((name) => tokens(name));
-  return [...text.matchAll(/^[ \t]*([^:\n]{1,60}):[ \t]*(\S.*)$/gm)].map((match) => {
+  return [...text.matchAll(/^[ \t]*(?:\[?\d[\d:.]*\]?[ \t]+)?([^:\n]{1,60}):[ \t]*(\S.*)$/gm)].map((match) => {
     const [whole, speaker = '', words = ''] = match;
     const said = tokens(speaker);
     return {
       speaker,
-      candidate: said.includes('candidate') || said.some((word) => names.includes(word)),
+      candidate: said.includes('candidate') || (said.length > 0 && said.every((word) => names.includes(word))),
       text: words,
       start: match.index + whole.length - words.length,
       atMs: null,
@@ -43,14 +45,19 @@ export function pastedTurns(text: string, candidateNames: readonly string[]): Tu
   });
 }
 
-// shortcut: English only, and only a reply that opens with the "no" and denies in the first person's own words
-// ("never", "have not", "did not", "no experience"); a bare "No." or one said another way stays "not covered". Widen it,
-// or have the model report it, when interviewers show one it misses.
+// shortcut: English only. A reply counts when it opens with the "no" and says the candidate has not done the work ("never
+// built", "have not", "didn't use"), from a list of verbs, so "never seen it fail" and "not only built" do not. A bare
+// "No.", a verb off the list, or a speaker's name on a line of its own is missed and stays "not covered". Widen it, or
+// have the model report it, when interviewers show one it misses.
 const OPENS = /^\W*(?:no|nope|never|not really|unfortunately|i(?:['’]ve|\s+have)?\s+(?:never|not)|i\s+haven['’]?t)\b/i;
-const DENIES = /\b(?:never|have\s+not|haven['’]?t|did\s+not|didn['’]?t|no\s+experience)\b/i;
+const DENIES =
+  /\b(?:never|have\s+not|haven['’]?t|did\s+not|didn['’]?t)(?=\W*(?:no\W*)?$|\W+(?!only\b|just\b)(?:\w+\W+){0,2}?(?:buil[dt]|us(?:e|ed)|work(?:ed)?|do(?:ne)?|writ(?:e|ten)|run|set\s+up|led|lead|manag(?:e|ed)|design(?:ed)?|made|make|own(?:ed)?|touch(?:ed)?|tr(?:y|ied)|ship(?:ped)?|deploy(?:ed)?|handled?|implement(?:ed)?|creat(?:e|ed)|test(?:ed)?)\b)|\bno\s+experience\b/i;
 
 /** Whether a reply is a clear no: "No, I have never built one", not "No, but I built the reranker" or "No problem". */
 export const isClearNo = (reply: string) => OPENS.test(reply) && DENIES.test(reply);
+
+// Said before the no in the same turn, these leave it a no: "Hmm.", never "Yes, I built it."
+const isFiller = (text: string) => text.trim().split(/\s+/).length < 4 && !/^\W*(?:yes|yeah|yep|i)\b/i.test(text);
 
 // Words that name no subject by themselves.
 const COMMON = new Set(
@@ -82,6 +89,7 @@ export function clearNos(
     const end = before.findLastIndex((turn) => !turn.candidate) + 1;
     const asker = before[end - 1]?.speaker;
     const from = before.slice(0, end).findLastIndex((turn) => turn.speaker !== asker) + 1;
+    if (!before.slice(end).every((turn) => isFiller(turn.text))) return;
     const question = before
       .slice(from, end)
       .map((turn) => turn.text)
