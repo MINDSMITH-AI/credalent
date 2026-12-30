@@ -324,7 +324,7 @@ export async function applyCatalogueFile(
     );
   }
 
-  // States.
+  // Now that every content save is done, the other state moves, in the order described above.
   ({ draft, now } = await current());
   for (const e of [...onlyArchived(file.skills ?? []), ...live(file.skills ?? [])])
     await move('skills', e.key, now.skills?.find((k) => k.key === e.key)?.state, e.state, {

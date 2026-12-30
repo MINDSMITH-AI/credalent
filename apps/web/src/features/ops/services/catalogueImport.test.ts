@@ -123,6 +123,22 @@ describe('Feature: Import the platform catalogue', () => {
     expect(revalidatePath).not.toHaveBeenCalled();
   });
 
+  // Mutation check: removed the `blockedBy` line from refusal() -> this test failed
+  it('a refusal that names an entry in the way passes its name to the page', async () => {
+    importCatalogue.mockRejectedValueOnce(
+      new CatalogueImportError('skills', 'python', 'live_duplicate', null, 'Python scripting'),
+    );
+    expect(await confirmImportAction(form(FILE, { reason: REASON, version: '14' }))).toEqual({
+      ok: false,
+      error: 'refused',
+      group: 'skills',
+      entry: 'python',
+      code: 'live_duplicate',
+      detail: null,
+      blockedBy: 'Python scripting',
+    });
+  });
+
   // SAFETY: mutation check: removed `await platformOperator()` from previewImportAction -> this test failed
   // SAFETY: mutation check: removed `await platformOperator()` from confirmImportAction -> this test failed
   it('Scenario: Only operators import: a workspace admin calling the action directly gets 403 and nothing changes', async () => {

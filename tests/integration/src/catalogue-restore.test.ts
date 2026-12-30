@@ -543,7 +543,7 @@ describe('Feature: Publishing restored entries', () => {
     for (const target of [jobType, competency, family]) await move(target, 'archived');
   });
 
-  // SAFETY: mutation check: restored the import's old order of state moves -> this test and the next failed
+  // SAFETY: mutation check: restored the import's old order of state moves -> this test and "archives a kit competency before it publishes another" failed
   it('Scenario: An import publishes a restored family and competency before the job type that needs them', async () => {
     await restoreDraft([family, competency, jobType]);
     // A refused import names what is in the way.
