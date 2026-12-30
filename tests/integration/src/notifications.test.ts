@@ -5,9 +5,10 @@ import { createRequire } from 'node:module';
 import { join } from 'node:path';
 import { PostgreSqlContainer, type StartedPostgreSqlContainer } from '@testcontainers/postgresql';
 import { createAudit } from '@credalent/audit/composition';
-import { createDb, uuidv7, withWorkspace, type Db, type Envelope } from '@credalent/db';
+import { createDb, newEnvelope, uuidv7, withWorkspace, type Db, type Envelope } from '@credalent/db';
 import { createConsumer, type Delivery, type Handler } from '@credalent/db/consumer';
 import { createRelay } from '@credalent/db/relay';
+import { log } from '@credalent/observability';
 import {
   EmailError,
   EmailQueuedV1,
@@ -23,7 +24,12 @@ import {
   NOTIFICATIONS_QUEUE,
   ReportTooEarly,
 } from '@credalent/notifications/composition';
-import { createWorkspaces, timeZoneAsSystem } from '@credalent/workspaces/composition';
+import {
+  createHeldMessages,
+  createWorkspaceDirectory,
+  createWorkspaces,
+  timeZoneAsSystem,
+} from '@credalent/workspaces/composition';
 import { sql } from 'drizzle-orm';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { recheckReads } from './recheckReads.ts';
@@ -47,6 +53,8 @@ let app: Db;
 let relayDb: Db;
 let acsCalls: { url: string; headers: Record<string, string>; body: Record<string, unknown> }[];
 let acsStatus: number;
+/** Runs while ACS is being called. */
+let duringSend: (() => Promise<unknown>) | undefined;
 
 const urlFor = (role: string) =>
   `postgres://${role}:local_dev_only@${container.getHost()}:${container.getPort()}/${container.getDatabase()}`;
@@ -120,6 +128,7 @@ async function relayAndConsume(copies = 1, relayAt = new Date(NOW.getTime() + 10
           headers,
           body: JSON.parse(String(init?.body)) as Record<string, unknown>,
         });
+        await duringSend?.();
         return acsStatus === 202
           ? Response.json({ id: `acs-${headers['operation-id']}`, status: 'Running' }, { status: 202 })
           : new Response(null, { status: acsStatus });
@@ -162,6 +171,7 @@ beforeEach(async () => {
   await admin.execute(sql`update notifications.outbox set sent_at = now() where sent_at is null`);
   acsCalls = [];
   acsStatus = 202;
+  duringSend = undefined;
 });
 
 afterAll(async () => {
@@ -221,9 +231,24 @@ describe('Scenario: An email is queued in the transaction and sent by the worker
   it('two copies of one message in flight send the email once', async () => {
     const { messageId } = await confirm(evidenceRequest());
     // The second copy waits (AIV-P2-242): completing it would leave nothing to retry a send that then fails.
+    const warned = vi.spyOn(log, 'warn');
     expect((await relayAndConsume(2)).toSorted()).toEqual(['abandon', 'complete']);
+    expect(warned).not.toHaveBeenCalled();
+    warned.mockRestore();
     expect((await row(messageId))?.status).toBe('sent');
     expect(acsCalls).toHaveLength(1);
+  });
+
+  it.each([
+    ['an accepted send records sent', 202, 'sent'],
+    ['a send that throws leaves an ended row ended', 503, 'failed'],
+    ['a refused send leaves it failed', 400, 'failed'],
+  ])('the row is ended while ACS is called: %s (AIV-P2-242)', async (_case, answer, status) => {
+    const { messageId } = await confirm();
+    acsStatus = answer;
+    duringSend = () => admin.execute(sql`update notifications.message set status = 'failed' where id = ${messageId}`);
+    await relayAndConsume();
+    expect((await row(messageId))?.status).toBe(status);
   });
 
   it('ends a row left sending, and never sends it (AIV-P2-242)', async () => {
@@ -711,50 +736,94 @@ describe('A workspace shows its own time zone in its emails', () => {
   });
 });
 
-/** The sweep at `NOW`, over the workspaces it is given. */
-const sweep = (workspaceIds = [W1]) =>
-  createUnsentEmailSweep({ db: app, workspaceIds: async () => workspaceIds, now: () => NOW })();
+const audit = () => createAudit(app, () => NOW);
+const workspaces = () => createWorkspaces(app, audit());
+const statusOf = async (messageId: string) => (await row(messageId))?.status;
+
+const HOUR = 3_600_000;
+const PIA = '0190d4a2-0000-7000-8000-0000000000a9';
+
+const workspace = async (name: string) =>
+  (
+    await workspaces().createWorkspace({
+      name,
+      company: name,
+      hiringFocus: 'AI',
+      synthetic: true,
+      creatorUserId: uuidv7(),
+    })
+  ).id;
+const change = (workspaceId: string, to: 'suspend' | 'reactivate') =>
+  workspaces().changeStatus({ operatorId: PIA, workspaceId, change: to, reason: 'Synthetic: an unpaid invoice' });
+const due = async (workspaceId: string, hoursAgo: number, status = 'queued') => {
+  const { messageId } = await confirm(evidenceRequest(), workspaceId);
+  await admin.execute(
+    sql`update notifications.message set status = ${status}, created_at = ${new Date(NOW.getTime() - hoursAgo * HOUR).toISOString()} where id = ${messageId}`,
+  );
+  return messageId;
+};
+const sweep = (at = NOW) =>
+  createUnsentEmailSweep({
+    db: app,
+    now: () => at,
+    statuses: () => createWorkspaceDirectory(app).listStatuses(),
+    reactivatedSince: async (since) =>
+      (await audit().listPlatformNews(['workspace.reactivated'], since)).flatMap((e) =>
+        e.subject ? [e.subject.id] : [],
+      ),
+    holding: createHeldMessages(app, () => at).waiting,
+  })();
 
 describe('Scenario: The unsent email sweep (AIV-P2-242)', () => {
-  const HOUR = 3_600_000;
-  // Its event is taken as sent and lost: only the sweep can bring the row back.
-  const lost = async (hoursDue: number, status = 'queued', workspaceId = W1) => {
-    const { messageId } = await confirm(evidenceRequest(), workspaceId);
-    await admin.execute(
-      sql`update notifications.message set status = ${status}, created_at = ${new Date(NOW.getTime() - hoursDue * HOUR).toISOString()} where id = ${messageId}`,
-    );
-    await admin.execute(sql`update notifications.outbox set sent_at = now() where sent_at is null`);
-    return messageId;
-  };
-
-  // SAFETY: mutation check: the retry's dedupeKey made unique per run -> this test failed (retried twice)
-  it('asks once a day for an email due over an hour ago, which is then sent once', async () => {
+  beforeEach(async () => {
     await admin.execute(
       sql`update notifications.message set status = 'cancelled' where status in ('queued', 'sending')`,
     );
-    const recent = await lost(0.5);
-    const late = await lost(2);
-    expect(await sweep()).toEqual({ retried: 1, ended: 0 });
-    expect(await sweep()).toEqual({ retried: 0, ended: 0 });
-    expect(await relayAndConsume(1, new Date(NOW.getTime() + 1000))).toEqual(['complete']);
-    expect((await row(late))?.status).toBe('sent');
-    expect((await row(recent))?.status).toBe('queued');
-    expect(acsCalls).toHaveLength(1);
   });
 
-  it('gives up after 3 days, reported and never sent, and leaves a workspace it is not given', async () => {
-    await admin.execute(
-      sql`update notifications.message set status = 'cancelled' where status in ('queued', 'sending')`,
-    );
-    const old = [await lost(96), await lost(96, 'sending')];
-    const paused = await lost(96, 'queued', W2);
-    expect(await sweep()).toEqual({ retried: 0, ended: 2 });
+  // SAFETY: mutation check: `sendQueued` took a `failed` row as sendable -> this test failed (ACS was called)
+  it('ends what is due over 24 hours ago, reports it once, and it never reaches the sender', async () => {
+    const gulf = await workspace('Gulf Talent Partners');
+    const old = [await due(gulf, 25), await due(gulf, 25, 'sending')];
+    const recent = await due(gulf, 23, 'sending');
+    expect(await sweep()).toEqual({ ended: 2, failed: 0 });
+    expect(await sweep()).toEqual({ ended: 0, failed: 0 });
     for (const messageId of old) {
-      expect((await row(messageId))?.status).toBe('failed');
+      expect(await statusOf(messageId)).toBe('failed');
       expect(await notDelivered(messageId)).toHaveLength(1);
     }
-    expect((await row(paused))?.status).toBe('queued');
+    expect(await statusOf(recent)).toBe('sending');
+    await admin.execute(sql`update notifications.message set status = 'cancelled' where id = ${recent}`);
+    // Their EmailQueued.v1 events are still to be delivered.
     await relayAndConsume();
     expect(acsCalls).toHaveLength(0);
+  });
+
+  it('leaves the emails that wait on purpose: suspended, just reactivated, or with messages still held', async () => {
+    const [suspended, back, holding] = [
+      await workspace('Example Retail Group'),
+      await workspace('Demo Hiring Co'),
+      await workspace('Gulf hiring team'),
+    ];
+    const waiting = [await due(suspended, 48), await due(back, 48), await due(holding, 48)];
+    await change(suspended, 'suspend');
+    await change(back, 'suspend');
+    await change(back, 'reactivate');
+    const held = createHeldMessages(app, () => NOW);
+    await held.hold(
+      NOTIFICATIONS_QUEUE,
+      newEnvelope(EmailQueuedV1, {
+        workspaceId: holding,
+        payload: { messageId: waiting[2] as string },
+        occurredAt: NOW,
+      }),
+    );
+    expect((await sweep()).ended).toBe(0);
+    for (const messageId of waiting) expect(await statusOf(messageId)).toBe('queued');
+    // 24 hours after its reactivation the workspace is swept like any other; the other two still wait.
+    expect((await sweep(new Date(NOW.getTime() + 25 * HOUR))).ended).toBe(1);
+    expect(await statusOf(waiting[1] as string)).toBe('failed');
+    expect(await statusOf(waiting[0] as string)).toBe('queued');
+    expect(await statusOf(waiting[2] as string)).toBe('queued');
   });
 });

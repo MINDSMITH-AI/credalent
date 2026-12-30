@@ -250,7 +250,7 @@ describe('An evidence request not delivered (AIV-P1-170)', () => {
     showWith([sara, { ...sara, key: 'a', requestId: 'r2', candidate: null, failure: 'failed', age: 0 }], resend);
     expect(screen.getAllByRole('listitem').map((r) => r.textContent?.replace(WAITING, ''))).toEqual([
       'Evidence request not delivered: Sara Al QahtaniSenior AI Engineer. The email bounced.Send again',
-      'Evidence request not delivered: an applicantSenior AI Engineer. The email could not be delivered.Send again',
+      'Evidence request not delivered: an applicantSenior AI Engineer. The email may not have arrived.Send again',
     ]);
     // The name carries the candidate, so no two buttons read alike (AIV-P1-497).
     const [first] = screen.getAllByRole('button', {

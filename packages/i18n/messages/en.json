@@ -7366,7 +7366,7 @@
         },
         "allFrom": "All emails from {workspace}",
         "sender": "More than 3% of {workspace}’s emails bounced.",
-        "stuck": "{template}: {count, plural, one {# email} other {# emails}} not sent {minutes} minutes after {count, plural, one {it was} other {they were}} due.",
+        "stuck": "{template}: {count, plural, one {# email} other {# emails}} not confirmed as sent {minutes} minutes after {count, plural, one {it was} other {they were}} due.",
         "delivered": "“Delivered” means sent with no failure or bounce reported since.",
         "empty": "No email sent in the last 7 days."
       },
@@ -10143,7 +10143,7 @@
     "completeScorecard": "Complete the scorecard",
     "completeScorecardLabel": "Complete the scorecard: round {round}, {job}",
     "undelivered": "Evidence request not delivered: {named, select, yes {{name}} other {an applicant}}",
-    "undeliveredContext": "{job}. {failure, select, bounced {The email bounced.} other {The email could not be delivered.}}",
+    "undeliveredContext": "{job}. {failure, select, bounced {The email bounced.} other {The email may not have arrived.}}",
     "sendAgain": "Send again",
     "sendAgainLabel": "Send again: evidence request to {named, select, yes {{name}} other {an applicant}} for {job}",
     "resend": {
@@ -10154,7 +10154,7 @@
       "pending": "Sending…",
       "cancel": "Cancel",
       "address": "Email address",
-      "addressHint": "It went to this address and did not arrive. Correct it if it is wrong: the new address is saved on the candidate.",
+      "addressHint": "{failure, select, bounced {It went to this address and did not arrive.} other {It may not have arrived, and sending again may give the person two copies.}} Correct it if it is wrong: the new address is saved on the candidate.",
       "failed": "That did not go through.",
       "invalidEmail": "Enter a valid email address. Nothing was sent.",
       "emailTaken": "Another candidate already has that address. Nothing was sent. Merge the two candidates instead.",
@@ -13265,7 +13265,7 @@
       "askQuestions": "Thank you for applying for {jobTitle}. Could you answer a few questions for us? It takes a few minutes."
     },
     "notDelivered": {
-      "failed": "The email could not be delivered. Send it again from My desk.",
+      "failed": "The email may not have arrived. Sending it again from My desk may give the person two copies.",
       "bounced": "The email bounced. Check the address on record, then send it again from My desk."
     },
     "nothingSent": "Nothing is sent until you confirm. Cancel keeps a draft, not sent: open it again with “Request evidence”. {followUp, select, on {A reminder after {days, plural, one {# day} other {# days}}, at most {max, plural, one {once} =2 {twice} other {# times}}.} other {No automatic reminders.}}",

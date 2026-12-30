@@ -1329,19 +1329,19 @@ const releaseHeld = systemConsumer(
         ),
     ),
 );
-// An email that never left is asked for again, or ended (AIV-P2-242). Not a suspended workspace's, nor one whose held
-// messages are still going back on their queues.
+// An email that never left is ended and reported, never sent late (AIV-P2-242).
 const sweepUnsentEmails = systemConsumer(
-  'retry or end unsent emails: every workspace not suspended and holding nothing, in its own transaction, under its RLS',
+  'end unsent emails: every workspace not suspended, just reactivated or holding messages, in its own transaction, under its RLS',
   createUnsentEmailSweep({
     db: appDb,
     now,
-    workspaceIds: async () => {
-      const ids: string[] = [];
-      for (const { id, status } of await createWorkspaceDirectory(appDb).listStatuses())
-        if (status !== 'suspended' && !(await held.waiting(id))) ids.push(id);
-      return ids;
-    },
+    statuses: () => createWorkspaceDirectory(appDb).listStatuses(),
+    reactivatedSince: async (since) =>
+      // shortcut: the newest 50 reactivations (listPlatformNews); more than that in a day needs its own read.
+      (await createAudit(appDb, now).listPlatformNews(['workspace.reactivated'], since)).flatMap((entry) =>
+        entry.subject ? [entry.subject.id] : [],
+      ),
+    holding: held.waiting,
   }),
 );
 const NOTIFY_EVERY_MS = 60_000;
@@ -1517,11 +1517,8 @@ while (!stop.signal.aborted) {
     try {
       const swept = await sweepUnsentEmails();
       // Counts only (AGENTS.md 1.2).
-      if (swept.retried || swept.ended)
-        log.warn(
-          { 'credalent.notifications.queued': swept.retried, 'credalent.notifications.failed': swept.ended },
-          'unsent emails swept',
-        );
+      if (swept.ended || swept.failed)
+        log.warn({ 'credalent.notifications.failed': swept.ended }, 'unsent emails ended');
     } catch (error) {
       log.error({ 'error.type': error instanceof Error ? error.name : 'unknown' }, 'unsent email sweep failed');
     }

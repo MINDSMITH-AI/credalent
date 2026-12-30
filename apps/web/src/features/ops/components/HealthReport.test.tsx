@@ -69,7 +69,7 @@ describe('HealthReport', () => {
   it('says how many emails are stuck and in which template (AIV-P2-242)', () => {
     draw({ ...empty, credalentEmails: [{ template: 'invoice', status: 'queued', count: 2, stuck: 2 }] });
     expect(screen.getByText('Degraded: 2 emails not going out')).toBeTruthy();
-    expect(screen.getByText('Invoice: 2 emails not sent 30 minutes after they were due.')).toBeTruthy();
+    expect(screen.getByText('Invoice: 2 emails not confirmed as sent 30 minutes after they were due.')).toBeTruthy();
   });
 
   it('with nothing to count: never "Operational" for work or email, and 0 waiting', () => {

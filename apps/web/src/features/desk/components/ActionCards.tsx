@@ -193,7 +193,7 @@ export function ActionCards({
               value={resend.address}
               onChange={(e) => resend.onAddress(e.target.value)}
             />
-            <p className="text-meta text-text-2">{t('resend.addressHint')}</p>
+            <p className="text-meta text-text-2">{t('resend.addressHint', { failure: opened.failure })}</p>
           </div>
           <p className="mt-2 text-meta text-text-2">{t('resend.message')}</p>
           <p className="mt-1 text-body whitespace-pre-wrap">{opened.message}</p>

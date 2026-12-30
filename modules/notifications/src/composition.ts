@@ -4,7 +4,7 @@ import type { Db, Tx } from '@credalent/db';
 import { DbQueryError } from '@credalent/db/client';
 import { withCandidateAccount, withWorkspace } from '@credalent/db/with-workspace';
 import type { Handler } from '@credalent/db/consumer';
-import { enqueue, enqueueOnce, type EventDefinition } from '@credalent/db/outbox';
+import { enqueue, type EventDefinition } from '@credalent/db/outbox';
 import { uuidv7 } from '@credalent/db/uuidv7';
 import { defaultLocale, defaultTimeZone } from '@credalent/i18n';
 import { log } from '@credalent/observability';
@@ -28,8 +28,7 @@ import {
   renderOnly,
   renderText,
   sendQueued,
-  GIVE_UP_UNSENT_AFTER_MS,
-  RETRY_UNSENT_AFTER_MS,
+  END_UNSENT_AFTER_MS,
   stillDue,
   turnedOff,
   type MessageRow,
@@ -158,8 +157,11 @@ export type TeamInbox = {
 export const NOTIFICATIONS_QUEUE = 'notifications';
 
 const insert: QueuePorts['insert'] = async (tx, row) => void (await tx.insert(message).values(row));
-const mark: SendPorts['mark'] = async (tx, id, change) =>
-  void (await tx.update(message).set(change).where(eq(message.id, id)));
+const mark: SendPorts['mark'] = async (tx, id, change, from) =>
+  void (await tx
+    .update(message)
+    .set(change)
+    .where(and(eq(message.id, id), from && inArray(message.status, from))));
 const publishQueued: QueuePorts['publishQueued'] = (tx, row, notBefore) =>
   enqueue(tx, outbox, EmailQueuedV1, {
     workspaceId: row.workspaceId,
@@ -802,55 +804,58 @@ export function createEmailHandler(config: {
 }
 
 /**
- * The worker's sweep of emails that never left (AIV-P2-242): one due over an hour ago gets EmailQueued.v1 again, once a
- * day, and `sendQueued` decides (a `queued` row is sent, a `sending` one ends `failed`); one due over 3 days ago is
- * marked `failed` and reported, never sent late. `workspaceIds` leaves out the workspaces whose emails wait on purpose.
+ * The worker's sweep of emails that never left (AIV-P2-242): a `queued` or `sending` row due over 24 hours ago is marked
+ * `failed` and reported. It only ends rows, never sends or re-publishes: a person sends again. Left alone: a suspended
+ * workspace, one reactivated in the last 24 hours and one still holding messages, whose emails waited on purpose.
  */
 export function createUnsentEmailSweep({
   db,
-  workspaceIds,
+  statuses,
+  reactivatedSince,
+  holding,
   now = () => new Date(),
 }: {
   db: Db;
-  workspaceIds(): Promise<string[]>;
+  statuses(): Promise<{ id: string; status: string }[]>;
+  /** The workspaces an operator reactivated since then (the platform audit log). */
+  reactivatedSince(since: Date): Promise<string[]>;
+  /** Whether any of the workspace's messages is still held (`createHeldMessages`). */
+  holding(workspaceId: string): Promise<boolean>;
   now?: () => Date;
 }) {
-  const due = sql`coalesce(${message.sendAfter}, ${message.createdAt})`;
-  const dueBefore = (ms: number) =>
-    and(
-      // Literal statuses, so the planner can use the partial index.
-      sql`${message.status} in ('queued', 'sending')`,
-      sql`${due} < ${new Date(now().getTime() - ms).toISOString()}`,
-    );
-  return async function sweep(): Promise<{ retried: number; ended: number }> {
-    const swept = { retried: 0, ended: 0 };
-    for (const workspaceId of [CREDALENT_TENANT, ...(await workspaceIds())]) {
-      const mine = eq(message.workspaceId, workspaceId);
-      await withWorkspace(db, workspaceId, async (tx) => {
-        const ended = await tx
-          .update(message)
-          .set({ status: 'failed' })
-          .where(and(mine, dueBefore(GIVE_UP_UNSENT_AFTER_MS)))
-          .returning();
-        for (const row of ended) await publishNotDelivered(now)(tx, row, 'failed');
-        swept.ended += ended.length;
-        const late = await tx
-          .select({ id: message.id })
-          .from(message)
-          .where(and(mine, dueBefore(RETRY_UNSENT_AFTER_MS)));
-        const day = now().toISOString().slice(0, 10);
-        for (const { id } of late)
-          if (
-            await enqueueOnce(tx, outbox, EmailQueuedV1, {
-              workspaceId,
-              payload: { messageId: id },
-              dedupeKey: `email:${id}:retry:${day}`,
-              occurredAt: now(),
-            })
-          )
-            swept.retried++;
-      });
-    }
+  return async function sweep(): Promise<{ ended: number; failed: number }> {
+    const swept = { ended: 0, failed: 0 };
+    const before = new Date(now().getTime() - END_UNSENT_AFTER_MS);
+    const justBack = new Set(await reactivatedSince(before));
+    // SAFETY: mutation check: the suspended filter removed -> "leaves the emails that wait on purpose" failed
+    const open = (await statuses()).filter((w) => w.status !== 'suspended' && !justBack.has(w.id));
+    for (const workspaceId of [CREDALENT_TENANT, ...open.map((w) => w.id)])
+      try {
+        // SAFETY: mutation check: `holding` ignored -> "leaves the emails that wait on purpose" failed
+        if (workspaceId !== CREDALENT_TENANT && (await holding(workspaceId))) continue;
+        swept.ended += await withWorkspace(db, workspaceId, async (tx) => {
+          const rows = await tx
+            .update(message)
+            .set({ status: 'failed' })
+            .where(
+              and(
+                eq(message.workspaceId, workspaceId),
+                // Literal statuses, so the planner can use the partial index.
+                sql`${message.status} in ('queued', 'sending')`,
+                sql`coalesce(${message.sendAfter}, ${message.createdAt}) < ${before.toISOString()}`,
+              ),
+            )
+            .returning();
+          for (const row of rows) await publishNotDelivered(now)(tx, row, 'failed');
+          return rows.length;
+        });
+      } catch (error) {
+        swept.failed++;
+        log.error(
+          { area: 'notifications', 'workspace.id': workspaceId, 'error.type': (error as Error).name },
+          'unsent email sweep failed for a workspace',
+        );
+      }
     return swept;
   };
 }

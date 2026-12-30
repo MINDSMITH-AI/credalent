@@ -379,9 +379,13 @@ export async function handOverRequestEmail(
   );
 }
 
-/** An unsent email this long past due is asked for again; this long past due it is given up (AIV-P2-242). */
-export const RETRY_UNSENT_AFTER_MS = 60 * 60_000;
-export const GIVE_UP_UNSENT_AFTER_MS = 3 * 24 * 60 * 60_000;
+/** An email this long past due and still `queued` or `sending` is ended, never sent late (AIV-P2-242). */
+export const END_UNSENT_AFTER_MS = 24 * 60 * 60_000;
+
+/** A duplicate of a delivery still sending: the consumer retries it by this name, without a warning (packages/db). */
+class InFlightElsewhere extends Error {
+  override name = 'InFlightElsewhere';
+}
 
 /** ACS's answer to one send: accepted with its message id, or refused for good (400, 422; see acs.ts). */
 export type SendResult = { accepted: true; providerMessageId: string } | { accepted: false };
@@ -391,7 +395,13 @@ export type SendPorts = {
   open(sealed: string): SealedEmail;
   /** Throws when a retry may help (network, 401, 403, 404, 429, 5xx), so the worker retries the message. */
   send(id: string, email: SealedEmail): Promise<SendResult>;
-  mark(tx: Tx, id: string, change: { status: MessageStatus; providerMessageId?: string; sentAt?: Date }): Promise<void>;
+  /** With `from`, only a row still in one of those statuses moves: one the sweep ended stays ended. */
+  mark(
+    tx: Tx,
+    id: string,
+    change: { status: MessageStatus; providerMessageId?: string; sentAt?: Date },
+    from?: MessageStatus[],
+  ): Promise<void>;
   logSent(row: MessageRow, status: MessageStatus): void;
   /** Writes EmailNotDelivered.v1 for the row to the outbox in `tx` (AIV-P1-170). */
   publishNotDelivered(tx: Tx, row: MessageRow, status: 'failed' | 'bounced'): Promise<void>;
@@ -413,7 +423,7 @@ export async function sendQueued(ports: SendPorts, steps: Steps, messageId: stri
     const row = await ports.find(tx, messageId);
     if (row?.status === 'sending') {
       // Another copy may still be sending it: wait, and never complete this one, or a failed send is never retried.
-      if (!last) throw new Error('The email is being sent by another delivery');
+      if (!last) throw new InFlightElsewhere('The email is being sent by another delivery');
       // SAFETY: mutation check: `sending` rows made sendable here -> "ends a row left sending, and never sends it" failed
       await ports.mark(tx, row.id, { status: 'failed' });
       await ports.publishNotDelivered(tx, row, 'failed');
@@ -437,17 +447,20 @@ export async function sendQueued(ports: SendPorts, steps: Steps, messageId: stri
   try {
     result = await ports.send(row.id, opened);
   } catch (error) {
-    await steps.read((tx) => ports.mark(tx, row.id, { status: 'queued' })).catch(() => undefined);
+    // SAFETY: mutation check: `['sending']` removed -> "a send that throws leaves an ended row ended" failed
+    await steps.read((tx) => ports.mark(tx, row.id, { status: 'queued' }, ['sending'])).catch(() => undefined);
     throw error;
   }
   const status: MessageStatus = result.accepted ? 'sent' : 'failed';
   // A plain step, not the claiming write: the row's status already dedups, and the consumer claims the message after.
   await steps.read(async (tx) => {
-    await ports.mark(
-      tx,
-      row.id,
-      result.accepted ? { status, providerMessageId: result.providerMessageId, sentAt: ports.now() } : { status },
-    );
+    // ACS accepting is the truth, so it also overwrites a row ended meanwhile (the report already published stands).
+    if (result.accepted)
+      await ports.mark(tx, row.id, { status, providerMessageId: result.providerMessageId, sentAt: ports.now() }, [
+        'sending',
+        'failed',
+      ]);
+    else await ports.mark(tx, row.id, { status }, ['sending']);
     // With the row's move, so the module that caused it learns it was never delivered (AIV-P1-170).
     if (!result.accepted) await ports.publishNotDelivered(tx, row, 'failed');
   });
