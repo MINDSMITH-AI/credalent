@@ -1411,9 +1411,6 @@ describe('Taking back an end, a trial that comes back, and a deleted plan (AIV-P
     }
   });
 
-  // SAFETY: mutation check: removed `|| plan.deleted` from checkWorkspaceSubscription -> this test failed (subscribed)
-  // SAFETY: mutation check: dropped `OR OLD.ever_on_sale` from the plan_on_sale_frozen trigger -> this test failed
-
   it('keeps a trial extended between the delete and the restore for the next delete', async () => {
     const id = await newWorkspace();
     const set = (day: string) =>
@@ -1432,6 +1429,9 @@ describe('Taking back an end, a trial that comes back, and a deleted plan (AIV-P
     await consoleWith().deleteSubscription(removal);
     expect(await trialOf(id)).toBe('2027-03-20');
   });
+
+  // SAFETY: mutation check: removed `|| plan.deleted` from checkWorkspaceSubscription -> this test failed (subscribed)
+  // SAFETY: mutation check: dropped `OR OLD.ever_on_sale` from the plan_on_sale_frozen trigger -> this test failed
   it('a deleted plan stays with its workspaces and takes no new one; restored, it is a frozen draft', async () => {
     const plans = createPlans(app, audit, () => now);
     // Team itself: the last test of the file, so no other one needs it after.

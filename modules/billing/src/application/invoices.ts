@@ -269,7 +269,7 @@ async function draftMonth(
     gulfDay(now()),
   );
   // shortcut: the meter holds a month's total, so a subscription that replaces a deleted one bills last month's overage
-  // from before its start too; count from `usage_item.counted_at` if a replacement in the same month ever happens.
+  // from before its start too; count from `usage_item.counted_at` before a plan that sells overage bills a real customer.
   const metered = period.usageMonth && (await store.usage.find(workspaceId, 'evidence.checks', period.usageMonth));
   const lines = subscriptionLines(
     period.planDue ? priced : null,
