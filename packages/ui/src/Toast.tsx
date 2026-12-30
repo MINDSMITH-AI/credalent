@@ -36,6 +36,8 @@ type Base = {
   description?: ReactNode;
   /** Accessible name of the close button, from i18n. */
   closeLabel: string;
+  /** In place of the tone's own icon, at `size-5`, e.g. a bell for news. */
+  icon?: ReactNode;
   /** One button or link; using it closes the toast. `altText` tells a screen reader user another way to do it. */
   action?: { altText: string; children: ReactElement };
   open?: boolean;
@@ -55,24 +57,20 @@ export type ToastProps = Base &
   );
 
 // shortcut: no RTL swipe direction yet (always left); add it when Arabic ships (epic #33)
-export function Toast({ title, description, closeLabel, action, tone, lead, ...root }: ToastProps) {
+export function Toast({ title, description, closeLabel, icon, action, tone, lead, ...root }: ToastProps) {
   return (
     <ToastPrimitive.Root
-      className="pointer-events-auto flex items-start gap-3 rounded-card border border-border bg-surface-raised p-4 text-text sm:w-fit sm:min-w-96 shadow-pop transition-opacity duration-motion ease-case starting:opacity-0 motion-reduce:transition-none"
+      className="pointer-events-auto flex items-start gap-3 rounded-card border border-border bg-surface-raised p-4 text-text sm:w-fit sm:min-w-96 shadow-pop"
       {...root}
     >
-      {tone && (
-        <Tile tone={tone === 'info' ? 'brand' : tone}>
-          <NoteIcon tone={tone} />
-        </Tile>
-      )}
+      {tone && <Tile tone={tone === 'info' ? 'brand' : tone}>{icon ?? <NoteIcon tone={tone} />}</Tile>}
       {/* The action sits beside the words, and under them where they would get too narrow to read. */}
-      <div className="flex min-h-11 min-w-0 flex-1 flex-wrap items-center gap-x-3 gap-y-2">
-        <div className="min-w-0 flex-1 basis-40 break-words">
+      <div className="flex min-w-0 flex-1 flex-wrap items-start gap-x-3 gap-y-2">
+        <div className="flex min-h-11 min-w-0 flex-1 basis-40 flex-col justify-center break-words">
           {lead && <b className="block text-meta font-bold text-text-2">{lead}</b>}
-          <ToastPrimitive.Title className="text-body font-bold">{title}</ToastPrimitive.Title>
+          <ToastPrimitive.Title className="text-body font-bold text-pretty">{title}</ToastPrimitive.Title>
           {description && (
-            <ToastPrimitive.Description className="mt-1 text-meta text-text-2">
+            <ToastPrimitive.Description className="mt-1 text-meta text-pretty text-text-2">
               {description}
             </ToastPrimitive.Description>
           )}

@@ -340,6 +340,18 @@ html:has([data-page-bar]) {
     inset-block-end: max(4rem, var(--page-bar, 0px));
   }
 }
+/* A toast slides in from the edge it sits at. */
+@media (prefers-reduced-motion: no-preference) {
+  [data-toasts] > li {
+    transition:
+      opacity var(--motion-duration) var(--motion-ease),
+      translate var(--motion-duration) var(--motion-ease);
+    @starting-style {
+      opacity: 0;
+      translate: -1.5rem 0;
+    }
+  }
+}
 body:has([data-bulk-bar]) [data-toasts] {
   inset-block-end: 9rem;
 }
