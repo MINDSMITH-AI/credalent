@@ -26,7 +26,6 @@ export function RootError({
       <p className="text-body text-text-2">{t('body')}</p>
       <ReferenceLine digest={digest} />
       <div className="mt-2 flex flex-wrap items-center gap-3">
-        <Button onClick={onRetry}>{t('retry')}</Button>
         {action.href ? (
           <a href={action.href} className={buttonClassName('secondary')}>
             {t(action.key)}
@@ -34,6 +33,7 @@ export function RootError({
         ) : (
           <p className="text-body text-text-2">{t(action.key)}</p>
         )}
+        <Button onClick={onRetry}>{t('retry')}</Button>
       </div>
     </>
   );

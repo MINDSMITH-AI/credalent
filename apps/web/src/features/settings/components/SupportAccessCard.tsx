@@ -9,7 +9,7 @@ import type { AccessRequestView, AccessStep, AccessStepController } from '../dom
 // later), and "End access now" for "Stop now", as the ticket words them; the heading names "{who} from Credalent support"
 // and "24 hours", with no pronoun for the operator; "They could look, not change. They never see candidates, CVs or
 // scores" for the board's reason-specific sentence, the reason shown under it with the time it was asked; "may look
-// until" for "Allowed until"; a preview before each answer; after a refusal no "Change" and no "carries on without it"
+// until" for "Allowed until"; a preview before each answer; "Refuse" before "Approve", the dismissive answer first (AIV-P2-248); after a refusal no "Change" and no "carries on without it"
 // (support asks again); ended and lapsed states, and the card on Settings, which no board draws; it says plainly that
 // an admin who is also on Credalent's team is told another admin must answer.
 
@@ -47,8 +47,8 @@ export function SupportAccessCard({ request, view }: { request: AccessRequestVie
           </Note>
         ) : (
           <div className="flex flex-wrap gap-2">
-            {preview('approve', 'primary', t('approve.body', { workspace, until: view.wouldEnd, zone }))}
             {preview('refuse', 'secondary', t('refuse.body', { workspace }))}
+            {preview('approve', 'primary', t('approve.body', { workspace, until: view.wouldEnd, zone }))}
           </div>
         )}
       </Card>

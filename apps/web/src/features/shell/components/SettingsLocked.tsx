@@ -13,11 +13,11 @@ export function SettingsLocked({ signInHref }: { signInHref: string }) {
     <section className="flex max-w-xl flex-col gap-4">
       <PageHeader title={t('title')} description={t('body')} />
       <div className="flex flex-wrap items-center gap-3">
-        <Link href={signInHref as Route} className={buttonClassName('primary')}>
-          {t('signIn')}
-        </Link>
         <Link href="/app" className={buttonClassName('secondary')}>
           {t('stay')}
+        </Link>
+        <Link href={signInHref as Route} className={buttonClassName('primary')}>
+          {t('signIn')}
         </Link>
       </div>
     </section>

@@ -34,8 +34,8 @@ export default async function ApprovalsPage() {
             waitingDays: daysWaiting(row.createdAt, now),
             decide: (
               <>
-                <StatusChangeClient workspace={row} change="approve" />
                 <StatusChangeClient workspace={row} change="reject" />
+                <StatusChangeClient workspace={row} change="approve" />
               </>
             ),
           }))}

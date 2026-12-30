@@ -125,6 +125,15 @@ describe('role requests', () => {
     expect(retry).toHaveBeenCalled();
   });
 
+  it('"Decline" comes before "Mark handled", on screen and for Tab (AIV-P2-248)', async () => {
+    show(<Actions onDecline={async () => {}} />);
+    const [decline, handle] = screen.getAllByRole('button');
+    expect([decline?.textContent, handle?.textContent]).toEqual(['Decline', 'Mark handled']);
+    decline?.focus();
+    await userEvent.tab();
+    expect(document.activeElement).toBe(handle);
+  });
+
   it('Scenario: Declining needs a note of 10 characters', async () => {
     const onDecline = vi.fn(async () => {});
     show(<Actions onDecline={onDecline} />);

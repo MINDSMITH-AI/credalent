@@ -223,10 +223,10 @@ export function JobDetailFailed({ onRetry }: { onRetry: () => void }) {
         {t('failed')}
       </p>
       <div className="flex flex-wrap gap-2">
-        <Button onClick={onRetry}>{t('retry')}</Button>
         <Link href="/jobs" className={buttonClassName('ghost')}>
           {t('allJobs')}
         </Link>
+        <Button onClick={onRetry}>{t('retry')}</Button>
       </div>
     </div>
   );

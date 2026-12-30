@@ -46,6 +46,8 @@ describe('Scenario Outline: A server error shows a reference and the surface’s
     expect(screen.getByText('500')).toBeDefined();
     expect(screen.getByText('Reference a1b2c3')).toBeDefined();
     expect(screen.getByText(action)).toBeDefined();
+    // AIV-P2-248: the way out (a link, or whom to ask) comes before "Try again".
+    expect(screen.getByText(action).nextElementSibling?.textContent).toBe('Try again');
     expect(document.body.textContent).not.toMatch(/select|candidates|example\.com/);
     // AIV-P1-347: never indexed.
     expect(document.head.querySelector('meta[name="robots"]')?.getAttribute('content')).toBe('noindex');

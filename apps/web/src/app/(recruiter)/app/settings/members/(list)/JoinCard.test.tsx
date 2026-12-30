@@ -123,10 +123,21 @@ describe('the requests', () => {
       'Hana Saleh',
       'hana.saleh@example.com',
       'Today 09:05 Gulf time',
-      'YesNo',
+      'NoYes',
     ]);
     expect(screen.queryByText(/Nobody is waiting/)).toBeNull();
     expect((await axe.run(container, { rules: { 'color-contrast': { enabled: false } } })).violations).toEqual([]);
+  });
+
+  it('"No" comes before "Yes, add", on screen and for Tab (AIV-P2-248)', async () => {
+    render(page(facts({ requests: [row('Hana Saleh')] })));
+    const [no, yes] = within(screen.getByRole('table'))
+      .getAllByRole('button')
+      .filter((button) => /^(Yes|No)$/.test(button.textContent));
+    expect([no?.textContent, yes?.textContent]).toEqual(['No', 'Yes']);
+    no?.focus();
+    await userEvent.tab();
+    expect(document.activeElement).toBe(yes);
   });
 
   // The admin's choice is an informed one: a removed person is said to be one, in words with an icon, before the yes.

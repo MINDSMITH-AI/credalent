@@ -13,19 +13,20 @@ const repoRoot = join(import.meta.dirname, '..', '..', '..');
  * a main button before another one; a main button in the `cancel` slot or a Cancel in another; and a button among a
  * shared footer's children, also through a constant or as a link styled with `buttonClassName`.
  *
- * shortcut: it reads the source and knows a button only by "cancel" in its source and `primary` in its variant. These
- * pass: a hand-made row in the right order with a primary and no Cancel (a left-aligned "Decline", then primary
- * "Save"); a wrong-ordered row with neither word ("Submit now", "Close"); a button inside a component wrapper such as
- * Tooltip; a row split over components or mapped from data; and alignment. Check those in review, and move to a
- * render-level check if one slips through.
+ * AIV-P2-248: a decision pair is also flagged when the accepting action is drawn before the declining one, also in a
+ * table cell or card, as two buttons, two self-closing components or two calls side by side. It knows the two by a
+ * message key (`t('agree')`, `t('noTo')`), a `change="approve"` prop or a `preview('refuse')` argument.
+ *
+ * shortcut: it reads the source and knows a button only by "cancel" in its source, `primary` in its variant and the
+ * decision words above. These pass: a hand-made row in the right order with a primary and no Cancel (a left-aligned
+ * "Decline", then primary "Save"); a wrong-ordered row with none of those words ("Submit now", "Close"; "Take back",
+ * "Keep"); a button inside a component wrapper such as Tooltip; a component with children that is not a button; a row
+ * split over components or mapped from data; and alignment. Check those in review, and move to a render-level check if
+ * one slips through.
  *
  * ALLOWED holds what is not such a row, counted per file, so a second one in the same file still fails.
  */
 const ALLOWED: Record<string, number> = {
-  // A status or locked page's two ways on, under its message.
-  'apps/web/src/app/(marketing)/invite/page.tsx': 1,
-  'apps/web/src/app/forbidden.tsx': 1,
-  'apps/web/src/features/shell/components/SettingsLocked.tsx': 1,
   // A page header's or page summary's actions.
   'apps/web/src/features/ranking/components/RankingSummary.tsx': 1,
   'apps/web/src/features/calibrate/components/Calibrate.tsx': 1,
@@ -45,8 +46,25 @@ const ALLOWED: Record<string, number> = {
 
 type Found = { main: boolean; cancel: boolean };
 
+// A decision's two answers, by the message key or the value that names them (AIV-P2-248).
+const answer = (words: string) =>
+  new RegExp(
+    `(?:\\bt\\w*\\(\\s*'(?:\\w+\\.)*|\\bchange="|\\bpreview\\(\\s*')(?:${words})(?:Label|Name|For|To)?(?=['".])`,
+  );
+const ACCEPT = answer('agree|accept|approve|allow|yes|handle');
+const DECLINE = answer('refuse|decline|reject|deny|no');
+
 const SHARED = new Set(['ButtonRow', 'DialogFooter', 'FormFooter']);
 const BUTTONS = new Set(['Button', 'IconButton', 'LockedButton', 'Submit', 'button']);
+
+/** A decision's answer in the other's slot: ButtonRow draws `cancel` first and `main` last. */
+const swapped = (open: ts.JsxOpeningLikeElement) =>
+  open.attributes.properties.some((property) => {
+    if (!ts.isJsxAttribute(property) || !property.initializer) return false;
+    const slot = property.name.getText();
+    const text = property.initializer.getText();
+    return (slot === 'main' && DECLINE.test(text)) || (slot === 'cancel' && ACCEPT.test(text) && !DECLINE.test(text));
+  });
 
 function offendingRows(file: string, source: string): number[] {
   const tree = ts.createSourceFile(file, source, ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);
@@ -120,11 +138,26 @@ function offendingRows(file: string, source: string): number[] {
       return places(property.initializer, new Set()).some((b) => (slot === 'cancel' ? b.main : b.cancel));
     });
 
+  /** What a child answers, if it is one button, one self-closing component or one call; a wider block is not. */
+  const answers = (node: ts.Node): 'accept' | 'decline' | null => {
+    const one =
+      places(node, new Set()).length === 1 ||
+      ts.isJsxSelfClosingElement(node) ||
+      (ts.isJsxExpression(node) && !!node.expression && ts.isCallExpression(node.expression));
+    if (!one) return null;
+    const text = node.getText();
+    return DECLINE.test(text) ? 'decline' : ACCEPT.test(text) ? 'accept' : null;
+  };
+  const acceptFirst = (row: readonly ts.Node[]) => {
+    const found = row.map(answers);
+    const accept = found.indexOf('accept');
+    return accept >= 0 && found.lastIndexOf('decline') > accept;
+  };
   const lines: number[] = [];
   const flag = (node: ts.Node) => lines.push(tree.getLineAndCharacterOfPosition(node.getStart()).line + 1);
   const visit = (node: ts.Node) => {
     if ((ts.isJsxOpeningElement(node) || ts.isJsxSelfClosingElement(node)) && SHARED.has(node.tagName.getText())) {
-      if (wrongSlot(node)) flag(node);
+      if (wrongSlot(node) || swapped(node)) flag(node);
     }
     if (ts.isJsxElement(node) || ts.isJsxFragment(node)) {
       const tag = ts.isJsxElement(node) ? node.openingElement.tagName.getText() : '';
@@ -133,7 +166,8 @@ function offendingRows(file: string, source: string): number[] {
       const found = drawn.flat();
       const wrong = SHARED.has(tag)
         ? node.children.some(holdsButton)
-        : drawn.length > 1 && (found.some((b) => b.cancel) || found.slice(0, -1).some((b) => b.main));
+        : acceptFirst(node.children) ||
+          (drawn.length > 1 && (found.some((b) => b.cancel) || found.slice(0, -1).some((b) => b.main)));
       if (wrong) flag(node);
     }
     ts.forEachChild(node, visit);
@@ -166,6 +200,26 @@ describe('The button order cannot drift (AIV-P2-243)', () => {
   it('every allowed file still exists', () => {
     const files = new Set(tracked());
     expect(Object.keys(ALLOWED).filter((file) => !files.has(file))).toEqual([]);
+  });
+
+  // SAFETY: mutation check: SettingsLocked's primary link put first again -> the sweep above failed and named the
+  // file; SupportAccessCard's "Approve" put before "Refuse" again -> the same
+  it('sees a decision pair with the accepting action first', () => {
+    const agree = `<Button>{t('agree')}</Button>`;
+    const refuse = `<Button>{t('refuse')}</Button>`;
+    const bad = {
+      'two buttons': `<div>${agree}${refuse}</div>`,
+      'by their labels': `<div><Button aria-label={t('yesTo', { person })}>A</Button><Button aria-label={t('noTo')}>B</Button></div>`,
+      'two components': `<div><StatusChange change="approve" /><StatusChange change="reject" /></div>`,
+      'two calls': `<div>{preview('approve', 'primary')}{preview('refuse', 'secondary')}</div>`,
+      'a component for the declining one': `<div><Button>{t('handle')}</Button><Reasoned labels={{ open: t('decline.open') }} /></div>`,
+      'accept named cancel': `<ButtonRow cancel={${agree}} main={${refuse}} />`,
+      'decline named main': `<ButtonRow main={${refuse}} />`,
+    };
+    for (const [name, jsx] of Object.entries(bad)) expect(rows(jsx), name).toBeGreaterThan(0);
+    expect(rows(`<div>${refuse}${agree}</div>`)).toBe(0);
+    expect(rows(`<ButtonRow cancel={${refuse}} main={${agree}} />`)).toBe(0);
+    expect(rows(`<div><Button>{t('notifications')}</Button><Button>{t('noGaps')}</Button></div>`)).toBe(0);
   });
 
   it('sees the rows it is there to stop', () => {
