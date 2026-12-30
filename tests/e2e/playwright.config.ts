@@ -55,6 +55,8 @@ export const e2eAuthSecret = 'e2e-only-not-a-secret-e2e-only-not-a-secret';
 const recruiterAuth = {
   AUTH_SECRET: e2eAuthSecret,
   AUTH_ENTRA_ISSUER: oidc,
+  // AIV-P1-772: the mocked tenant sends auth_time, so the suite runs with the check on.
+  AUTH_ENTRA_REQUIRE_AUTH_TIME: '1',
   AUTH_ENTRA_CLIENT_ID: 'credalent-e2e',
   AUTH_ENTRA_CLIENT_SECRET: 'e2e-only',
 };

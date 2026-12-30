@@ -9,7 +9,7 @@ const noWorkspace = async (page: Page) => {
   await expect(page.getByRole('button', { name: 'Create workspace' })).toBeVisible();
 };
 
-// SAFETY: mutation check: sent login_hint=nadia@example.com in SIGN_UP_PARAMS -> the URL check failed
+// SAFETY: mutation check: sent login_hint=nadia@example.com from /signup/start -> the URL check failed
 test('Scenario: A visitor goes from the home page to the workspace form, with no personal data in a URL', async ({
   page,
 }) => {
@@ -24,7 +24,7 @@ test('Scenario: A visitor goes from the home page to the workspace form, with no
   await expectAccessible(page);
   await page.getByRole('link', { name: 'Continue with email' }).click();
   await expect(page.getByRole('heading', { name: 'Mock tenant sign-in' })).toBeVisible();
-  await expect(page.getByText('Prompt: create', { exact: true })).toBeVisible();
+  await expect(page.getByText('Prompt: login', { exact: true })).toBeVisible();
   await page.getByLabel('Email', { exact: true }).fill(`nadia+signup-${Date.now()}@example.com`);
   await page.getByRole('button', { name: 'Continue' }).click();
   await expect(page).toHaveURL(/\/app$/);

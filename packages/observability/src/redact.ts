@@ -50,6 +50,8 @@ const ALLOWED = [
   // The sign-in token's authentication method names (pwd, otp, mfa) and policy value, logged when no second factor shows (AIV-P1-396).
   'auth.amr',
   'auth.acr',
+  // The age in seconds of a tenant token's `auth_time` at sign-in (AIV-P1-772), from apps/web auth.ts only.
+  'auth.auth_time_age',
   // Which payment a person must look at in Stripe (AIV-P4-029): Stripe's own opaque ids, never an account, email or
   // amount. Not named `_id`, which keeps hex only: Stripe's start with a word (`evt_…`).
   'stripe.event',
@@ -196,6 +198,8 @@ export const LISTED = {
     'content_filtered',
     'source_too_long',
   ],
+  // How a tenant token's `auth_time` read at sign-in (AIV-P1-772, apps/web auth.ts).
+  'auth.auth_time': ['fresh', 'stale', 'future', 'missing', 'malformed', 'no_start'],
   // A message the worker did not run (AIV-P2-037).
   'credalent.worker.outcome': ['workspace_suspended'],
   // How one CV parse or document read ended (AIV-P1-125): a fixed word, never the file or its text.

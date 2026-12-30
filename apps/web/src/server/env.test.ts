@@ -238,6 +238,17 @@ const candidate = {
 };
 const google = { AUTH_GOOGLE_CLIENT_ID: 'google-id', AUTH_GOOGLE_CLIENT_SECRET: 'google-secret-value' };
 
+// AIV-P1-772: the owner's switch for the auth_time check.
+// SAFETY: mutation check: dropped requireAuthTime from the auth settings -> this test failed
+it('turns the auth_time check on for both sides only when AUTH_ENTRA_REQUIRE_AUTH_TIME is 1', () => {
+  const on = parseWebEnv({ ...valid, ...auth, ...candidate, AUTH_ENTRA_REQUIRE_AUTH_TIME: '1' });
+  expect([on.auth?.requireAuthTime, on.candidateAuth?.requireAuthTime]).toEqual([true, true]);
+  expect(parseWebEnv({ ...valid, ...auth }).auth).not.toHaveProperty('requireAuthTime');
+  expect(() => parseWebEnv({ ...valid, ...auth, AUTH_ENTRA_REQUIRE_AUTH_TIME: 'true' })).toThrow(
+    'missing or invalid: AUTH_ENTRA_REQUIRE_AUTH_TIME',
+  );
+});
+
 describe('parseWebEnv Google sign-in settings (AIV-P0-928)', () => {
   it('adds Google to the recruiter sign-in when both values are set', () => {
     expect(parseWebEnv({ ...valid, ...auth, ...google }).auth?.google).toEqual({

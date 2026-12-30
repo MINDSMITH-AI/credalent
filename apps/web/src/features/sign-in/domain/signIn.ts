@@ -66,7 +66,8 @@ export const signInPath = (pathname: string, search: string, page = '/sign-in', 
 
 /**
  * Authorisation request parameters for the External ID user flow: email and password are entered on the tenant's own
- * page, so the app never sees a password. Google does not use the tenant (AIV-P0-928, startSignIn).
+ * page, so the app never sees a password. Google does not use the tenant (AIV-P0-928, startSignIn). Sign-up uses the
+ * same request as sign-in, with no email (AIV-P1-772): no URL in sign-up carries personal data.
  */
 export function authorizationParams(email: string | undefined): Record<string, string> {
   // `prompt=login`: the tenant always asks for the password again. Sign out ends only our session, so
@@ -92,8 +93,8 @@ export function signInError(value: string | string[] | undefined): SignInError |
 
 /**
  * Where `/signup` sends a visitor (AIV-P1-059): with no tenant, the sign-in page's "not set up" message; signed in,
- * `next` (My desk, or the no-workspace page, when there was none); otherwise null: the tenant's sign-up page, returning
- * to `next`. `next` is already sanitised by `safeNext`.
+ * `next` (My desk, or the no-workspace page, when there was none); otherwise null: the tenant's page, where a new person creates
+ * an account, returning to `next`. `next` is already sanitised by `safeNext`.
  */
 export function signUpRedirect(configured: boolean, signedIn: boolean, next: string) {
   if (!configured) return '/sign-in?error=unavailable';
@@ -109,7 +110,3 @@ export const signUpStartPath = (next: string) =>
 
 /** `/sign-in`, carrying any return but the desk. */
 export const signInHref = (next: string) => (next === DESK ? '/sign-in' : signInPath(next, ''));
-
-// External ID opens its sign-up page for `prompt=create`; a tenant that ignores it shows the same user flow, which
-// offers "Sign up". No login_hint: no URL in sign-up carries personal data.
-export const SIGN_UP_PARAMS = { prompt: 'create' } as const;

@@ -1,7 +1,7 @@
 // Create your workspace (AIV-P1-516), the form of R-SignUp on the shared AuthPage, whose header lists the page's shared
 // deviations. Also: no "Workspace name", "Work email" or "We are" fields, no "An agency" or "An in-house team" choice and
 // no "Continue with Microsoft" here: the tenant's page holds the email, the workspace is named and made after
-// sign-up (every workspace starts in-house; an admin sets an agency, AIV-P0-906), and "Continue with Google" posts to the sign-in action (AIV-P0-928, AIV-P1-493). The button reads "Continue with email", not "Create workspace": it starts the tenant's sign-up, and the
+// sign-up (every workspace starts in-house; an admin sets an agency, AIV-P0-906), and "Continue with Google" posts to the sign-in action (AIV-P0-928, AIV-P1-493). The button reads "Continue with email", not "Create workspace": it opens the tenant's page, where the account is created, and the
 // workspace is created after it. The button is a link to the flow-start route, which refuses prefetches so a visit never overwrites a
 // sign-in's PKCE cookies (AIV-P0-009).
 import { Button, buttonClassName, Link as TextLink, Note } from '@credalent/ui';

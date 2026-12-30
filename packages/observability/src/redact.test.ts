@@ -489,6 +489,13 @@ describe('Scenario: Every item names its environment (AIV-P1-124)', () => {
       REDACTED,
     );
   });
+
+  // AIV-P1-772. SAFETY: mutation check: moved 'auth.auth_time' from LISTED to ALLOWED -> this test failed
+  it('how auth_time read exports as one of its six words, with its age, and any other value as "[redacted]"', () => {
+    const exported = exportSpan({ 'auth.auth_time': 'stale', 'auth.auth_time_age': 600 } as never)?.attributes;
+    expect(exported).toMatchObject({ 'auth.auth_time': 'stale', 'auth.auth_time_age': 600 });
+    expect(exportSpan({ 'auth.auth_time': 'sara@example.com' })?.attributes['auth.auth_time']).toBe(REDACTED);
+  });
 });
 
 describe('Scenario Outline: A value outside its list never leaves the process (AIV-P1-125)', () => {

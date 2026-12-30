@@ -33,6 +33,9 @@ param teamsClientId string = ''
 param outlookEnabled bool = false
 @description('AUTH_ENTRA_MFA_ACR (AIV-P1-396): the acr value the tenant sets after a second factor, when its ID token does not list mfa in amr (docs/runbooks/apply-auth-hardening.md). Empty leaves the setting out: only amr counts.')
 param entraMfaAcr string = ''
+
+@description('AUTH_ENTRA_REQUIRE_AUTH_TIME (AIV-P1-772): sign a person in at the tenant only when the ID token\'s auth_time is from that attempt. True only once both app registrations send that optional claim and the app\'s log reads fresh (docs/runbooks/recruiter-sign-in.md), or nobody can sign in there. False leaves the setting out: the verdict is only logged.')
+param entraRequireAuthTime bool = false
 @description('The uploads storage account\'s blob endpoint (modules/storage.bicep, AIV-P0-016).')
 param blobUrl string
 @description('The AI service\'s internal URL and app registration audience (AIV-P2-068); empty when it is not deployed.')
@@ -90,6 +93,7 @@ var candidateEnv = empty(entraCandidateClientId)
     ]
 // AIV-P1-396: the tenant's second-factor acr, only when the owner found the ID token needs it.
 var mfaAcrEnv = empty(entraMfaAcr) ? [] : [{ name: 'AUTH_ENTRA_MFA_ACR', value: entraMfaAcr }]
+var requireAuthTimeEnv = entraRequireAuthTime ? [{ name: 'AUTH_ENTRA_REQUIRE_AUTH_TIME', value: '1' }] : []
 // Behind Front Door the client address is one hop further, and a request without the profile's id is refused.
 var edgeEnv = empty(frontDoorId)
   ? []
@@ -272,7 +276,7 @@ resource web 'Microsoft.App/containerApps@2024-03-01' = {
             // AIV-P2-182: the worker sends the 09:00 summary, so this app leaves those emails to it.
             { name: 'NEEDS_YOU_SUMMARY', value: outbound ? 'on' : 'off' }
             { name: 'MAINTENANCE', value: maintenance ? 'on' : 'off' }
-          ], candidateEnv, googleEnv, proofEnv, stripeEnv, teamsEnv, outlookEnv, mfaAcrEnv, aiServiceEnv, edgeEnv, webhookEnv, statusEnv)
+          ], candidateEnv, googleEnv, proofEnv, stripeEnv, teamsEnv, outlookEnv, mfaAcrEnv, requireAuthTimeEnv, aiServiceEnv, edgeEnv, webhookEnv, statusEnv)
           resources: { cpu: json('0.5'), memory: '1Gi' }
           probes: [
             { type: 'Liveness', httpGet: union(probe, { path: '/api/health' }), periodSeconds: 30 }
