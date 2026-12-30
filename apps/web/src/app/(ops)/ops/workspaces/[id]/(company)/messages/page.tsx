@@ -20,7 +20,7 @@ export default async function CompanyMessagesPage({
 }: PageProps<'/ops/workspaces/[id]/messages'>) {
   await platformOperator('news.write');
   const asked = await searchParams;
-  const { workspace } = await openCompany(params, asked);
+  const { workspace } = await openCompany(params);
   const query = messagesQuery.parse(asked);
   const found = await listMessages({ ...query, workspaceId: workspace.id });
   return (

@@ -22,7 +22,7 @@ export default async function CompanyInvoicesPage({
 }: PageProps<'/ops/workspaces/[id]/invoices'>) {
   await platformOperator('subscription.change');
   const query = await searchParams;
-  const { workspace } = await openCompany(params, query);
+  const { workspace } = await openCompany(params);
   const rows = await listCompanyInvoices(workspace);
   const pages = Math.max(1, Math.ceil(rows.length / PAGE_SIZE));
   // A page past the end, or none, is one that exists.

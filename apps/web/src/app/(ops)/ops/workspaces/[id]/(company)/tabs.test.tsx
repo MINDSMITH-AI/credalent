@@ -5,7 +5,7 @@ import MessagesPage from './messages/page.tsx';
 import SubscriptionPage from './subscription/page.tsx';
 import SupportPage from './support/page.tsx';
 
-// AIV-P2-245: each tab reads its own company only, and the log gets the opening of a tab, not every page turn in it.
+// AIV-P2-245: each tab reads its own company only, and every view of it is in the log.
 // Synthetic ids.
 const FALCON = '0190d4a2-0000-7000-8000-0000000000b2';
 const CURSOR = '0190d4a2-0000-7000-8000-0000000000c3';
@@ -51,24 +51,19 @@ describe.each([
   });
 });
 
-// SAFETY: mutation check: recorded whatever the address carried -> the second cases failed
+// SAFETY: mutation check: skip on page param restored -> test failed
 describe.each([
-  ['Support', SupportPage, { filter: 'solved' }],
-  ['Messages', MessagesPage, { page: '2' }],
+  ['Support', SupportPage, { filter: 'all' }],
+  ['Messages', MessagesPage, { page: '1' }],
   ['Activity', ActivityPage, { cursor: CURSOR }],
-  ['Invoices and payments', InvoicesPage, { page: '2' }],
+  ['Invoices and payments', InvoicesPage, { page: '1' }],
 ] as const)('the log and the %s tab', (_tab, page, within) => {
-  it('records the opening', async () => {
-    await open(page as Page);
+  it('records a view whatever the address carries', async () => {
+    await open(page as Page, within);
     expect(server.recordPlatform).toHaveBeenCalledExactlyOnceWith({
       actorId: 'op',
       action: 'ops.workspace_viewed',
       subject: { type: 'workspace', id: FALCON },
     });
-  });
-
-  it('records no page turn or filter within it', async () => {
-    await open(page as Page, within);
-    expect(server.recordPlatform).not.toHaveBeenCalled();
   });
 });

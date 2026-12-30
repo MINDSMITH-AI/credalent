@@ -16,7 +16,7 @@ export async function generateMetadata(): Promise<Metadata> {
 export default async function CompanySupportPage({ params, searchParams }: PageProps<'/ops/workspaces/[id]/support'>) {
   await platformOperator('support.answer');
   const query = await searchParams;
-  const { workspace } = await openCompany(params, query);
+  const { workspace } = await openCompany(params);
   const queue = await supportQueue({ ...queueParamsSchema.parse(query), workspaceId: workspace.id });
   return (
     <CompanySupportClient queue={queue} workspaceId={workspace.id} base={companyTabHref(workspace.id, 'support')} />
