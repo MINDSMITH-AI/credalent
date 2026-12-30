@@ -67,7 +67,12 @@ export { compareExcerptsRequest, flaggedPairs } from './prompts/evidence.compare
 export { draftInvitationRequest } from './prompts/evidence.draftInvitation.ts';
 export { draftRequestRequest } from './prompts/evidence.draftRequest.ts';
 export { firstPassRequest } from './prompts/evidence.firstPass.ts';
-export { EXPLAIN_RANKING_VERSION, explainRankingRequest, figuresQuoted } from './prompts/assessment.explainRanking.ts';
+export {
+  EXPLAIN_RANKING_VERSION,
+  EXPLAIN_REFUSED,
+  explainRankingRequest,
+  figuresQuoted,
+} from './prompts/assessment.explainRanking.ts';
 export { compareTradeoffsRequest, keptTradeoffs, type TradeoffGroup } from './prompts/assessment.compareTradeoffs.ts';
 export {
   SUGGEST_QUESTIONS_VERSION,

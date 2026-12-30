@@ -30,7 +30,7 @@ import { citation, evidenceCards, sourceNotes, type SourceNoteView } from '../do
 import { filesReadOf } from '../domain/filesRead.ts';
 import { isReferable, referenceHref } from '../domain/references.ts';
 import { needRows } from '../domain/needs.ts';
-import type { Fit, ProfileData } from '../domain/profile.ts';
+import type { Fit, ProfileData, ProfileExplanation } from '../domain/profile.ts';
 import { addedLinkState, unreadCvLinks, type AddedLink } from '../domain/workLinks.ts';
 
 const notInProgress = (cv: CvView | null) => (cv && !inProgressCv(cv) ? cv : null);
@@ -129,8 +129,6 @@ async function addedLinksOf(
  * the 403 page (`inActiveWorkspace`). A hiring owner or interviewer granted the job reads the cited excerpts and the
  * sources' names, never a link to an uploaded file nor the "Unusual content" quotes (AGENTS.md 1.9).
  */
-// shortcut: the explanation loads with the page, so the first view of a new snapshot waits for the model (cached after,
-// AIV-P1-033); stream it under Suspense if pilot recruiters wait on it.
 export async function loadProfile(
   candidateId: string,
   jobId: string | undefined,
@@ -357,7 +355,11 @@ export async function loadProfile(
   if (!result) return null;
   const profile = result.value;
   if (typeof profile === 'string' || profile.fit.status !== 'scored') return profile;
-  return { ...profile, explanation: await explanationOf(workspaceId, candidateId, job) };
+  // Not awaited: the score and evidence show while the model writes, and the explanation streams in (AIV-P1-779).
+  const explanation = explanationOf(workspaceId, candidateId, job);
+  // A refusal it rethrows is raised where the page reads it; this only stops Node calling it unhandled before then.
+  explanation.catch(() => {});
+  return { ...profile, explanation };
 }
 
 /** Each required skill's state and what was asked of it (AIV-P1-564), as the evidence module says who may read it. */
@@ -385,11 +387,7 @@ async function skillGapsOf(ctx: WorkspaceContext, jobId: string, candidateId: st
  * failure of these steps (a pool timeout, a database error) other than a refusal shows the profile with "Explanation
  * unavailable, try again"; a model failure gives the template, as before (AIV-P1-033).
  */
-async function explanationOf(
-  workspaceId: string,
-  candidateId: string,
-  jobId: string,
-): Promise<ProfileData['explanation']> {
+async function explanationOf(workspaceId: string, candidateId: string, jobId: string): Promise<ProfileExplanation> {
   try {
     const explanation = await getAssessment().explainRanking(workspaceSteps(workspaceId), candidateId, jobId);
     return explanation && { source: explanation.source, statements: explanation.statements };

@@ -201,6 +201,12 @@ afterEach(() => {
   fake.storage = true;
 });
 
+/** The profile with its streamed explanation arrived, as the page shows it in the end. */
+const ready = async (loading: ReturnType<typeof loadProfile>) => {
+  const profile = await loading;
+  return profile && typeof profile === 'object' ? { ...profile, explanation: await profile.explanation } : profile;
+};
+
 describe('loadProfile: someone removed from the job (AIV-P1-465)', () => {
   // SAFETY: mutation check: read `ranking.rows` instead of `onJob` for the rank and total -> this test failed (rank 2 of 2)
   it('another candidate removed above her: Sara reads #1 of 1, with her status line', async () => {
@@ -472,7 +478,7 @@ describe('loadProfile', () => {
 
   it("Scenario: Sara's fit: the ranking row, the candidates ranked, her open claims and the explanation", async () => {
     assessed();
-    expect(await loadProfile(SARA, JOB)).toEqual({
+    expect(await ready(loadProfile(SARA, JOB))).toEqual({
       jobId: JOB,
       jobTitle: 'Senior AI Engineer',
       client: null,
@@ -533,7 +539,7 @@ describe('loadProfile', () => {
       openDuringExplain = fake.open;
       return { resultId: 'r1', source: 'ai', statements };
     });
-    expect(await loadProfile(SARA, JOB)).toMatchObject({ explanation: { source: 'ai', statements } });
+    expect(await ready(loadProfile(SARA, JOB))).toMatchObject({ explanation: { source: 'ai', statements } });
     expect(openDuringExplain).toBe(false);
     // Pinned to the workspace the profile was read in, not the one active when the steps start.
     expect(fake.pinned).toBe(ctx.workspaceId);
@@ -543,7 +549,7 @@ describe('loadProfile', () => {
   it('Scenario: the explanation steps fail (a pool timeout): the profile without the explanation, nothing about the candidate logged', async () => {
     assessed();
     fake.explain.mockRejectedValue(new Error('Sara Al Qahtani: no connection was free'));
-    const profile = await loadProfile(SARA, JOB);
+    const profile = await ready(loadProfile(SARA, JOB));
     expect(profile).toMatchObject({ name: 'Sara Al Qahtani', fit: { status: 'scored' }, explanation: 'unavailable' });
     expect(fake.warn).toHaveBeenCalledExactlyOnceWith(
       { area: 'evidence-profile', 'error.type': 'Error' },
@@ -555,7 +561,14 @@ describe('loadProfile', () => {
   it('a refusal in the explanation steps is still the 403 page, not the fallback', async () => {
     assessed();
     fake.explain.mockRejectedValue(new Error('NEXT_HTTP_ERROR_FALLBACK;403'));
-    await expect(loadProfile(SARA, JOB)).rejects.toThrow('NEXT_HTTP_ERROR_FALLBACK;403');
+    await expect(ready(loadProfile(SARA, JOB))).rejects.toThrow('NEXT_HTTP_ERROR_FALLBACK;403');
+  });
+
+  // SAFETY: mutation check: awaited explanationOf in loadProfile again -> this test failed (timed out)
+  it('AIV-P1-779: the score and evidence do not wait for the model', async () => {
+    assessed();
+    fake.explain.mockReturnValue(new Promise(() => {}));
+    expect(await loadProfile(SARA, JOB)).toMatchObject({ fit: { status: 'scored' }, competencies: [card] });
   });
 
   it('Scenario: Unusual content: the fit and the card are the same with the note as without it', async () => {

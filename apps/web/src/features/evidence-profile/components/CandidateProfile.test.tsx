@@ -1,14 +1,16 @@
 // @vitest-environment jsdom
 import { intlConfig } from '@credalent/i18n';
 import { IntlProvider } from '@credalent/i18n/react';
-import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import axe from 'axe-core';
+import { Component, startTransition, type ReactNode } from 'react';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import type { ProfileActions } from '../domain/actions.ts';
 import type { CvRetryView } from '../domain/cvStatus.ts';
 import type { EvidenceCard } from '../domain/evidenceCards.ts';
 import type { NameView } from '../domain/name.ts';
-import type { Fit, ProfileData } from '../domain/profile.ts';
+import type { Fit, ProfileData, ProfileExplanation } from '../domain/profile.ts';
 import { CandidateProfile, type CandidateProfileView } from './CandidateProfile.tsx';
 import { GlanceActions } from './Glance.tsx';
 
@@ -19,6 +21,18 @@ let intl: Awaited<ReturnType<typeof intlConfig>>;
 beforeAll(async () => {
   intl = await intlConfig('en', 'Asia/Dubai');
 });
+
+/** Stands in for the route's error boundary. */
+class PageBoundary extends Component<{ onError: (error: unknown) => void; children: ReactNode }, { failed: boolean }> {
+  override state = { failed: false };
+  static getDerivedStateFromError = () => ({ failed: true });
+  override componentDidCatch(error: unknown) {
+    this.props.onError(error);
+  }
+  override render() {
+    return this.state.failed ? null : this.props.children;
+  }
+}
 
 const scored: Fit = {
   status: 'scored',
@@ -55,6 +69,7 @@ const ready = (
       | 'addedLinks'
       | 'cvLinks'
       | 'cvLinksNotRead'
+      | 'resultId'
       | 'cvFacts'
     >
   > = {},
@@ -105,6 +120,13 @@ const show = (
       <CandidateProfile view={view} linkCandidates={linkCandidates} retry={retry} {...more} />
     </IntlProvider>,
   );
+
+/** The profile of one stored result, to render again with the next one. */
+const refreshed = (resultId: string, explanation: ProfileData['explanation']) => (
+  <IntlProvider {...intl}>
+    <CandidateProfile view={ready(scored, explanation, { resultId })} linkCandidates={false} />
+  </IntlProvider>
+);
 
 // AIV-P1-165 §8, §11, §12.
 const JOB_Q = '?job=0190d4a2-0000-7000-9000-000000001031';
@@ -731,6 +753,58 @@ describe('CandidateProfile states', () => {
     expect(screen.getByText(/#1 of 8/)).toBeTruthy();
     expect(screen.getByText('Explanation unavailable, try again')).toBeTruthy();
   });
+
+  it('AIV-P1-779: while it is written the fit shows with a loading state, then the explanation, both axe clean', async () => {
+    const written = Promise.withResolvers<ProfileExplanation>();
+    await act(async () => show(ready(scored, written.promise)));
+    expect(screen.getByText(/#1 of 8/)).toBeTruthy();
+    const section = screen.getByText('Writing the explanation').closest('section') as HTMLElement;
+    expect((await axe.run(section)).violations).toEqual([]);
+
+    await act(async () => written.resolve({ source: 'template', statements: [cited] }));
+    expect(screen.queryByText('Writing the explanation')).toBeNull();
+    expect(within(section).getByText('Summary written from the evidence')).toBeTruthy();
+    expect((await axe.run(section)).violations).toEqual([]);
+  });
+
+  // Mutation check: removed the key on WhyBoundary -> this test failed (the old explanation stayed, no loading lines)
+  it('AIV-P1-779: a refresh with a new result shows the loading lines, not the old explanation', async () => {
+    const first: ProfileExplanation = { source: 'template', statements: [cited] };
+    const written = Promise.resolve(first);
+    const { rerender } = await act(async () => render(refreshed('r1', written)));
+    expect(screen.getByText('Summary written from the evidence')).toBeTruthy();
+    await act(async () => startTransition(() => rerender(refreshed('r2', new Promise(() => {})))));
+    expect(screen.getByText('Writing the explanation')).toBeTruthy();
+    expect(screen.queryByText('Summary written from the evidence')).toBeNull();
+  });
+
+  it('AIV-P1-779: a stream cut on the way says the explanation is unavailable, and the profile stays', async () => {
+    const written = Promise.withResolvers<ProfileExplanation>();
+    await act(async () => show(ready(scored, written.promise)));
+    await act(async () => written.reject(new Error('Connection closed.')));
+    expect(screen.getByText('Explanation unavailable, try again')).toBeTruthy();
+    expect(screen.getByText(/#1 of 8/)).toBeTruthy();
+  });
+
+  it.each(['NEXT_HTTP_ERROR_FALLBACK;403', 'NEXT_REDIRECT;replace;/sign-in;307;'])(
+    'AIV-P1-779: %s from the explanation passes through to the page boundary',
+    async (digest) => {
+      const caught = vi.fn();
+      const written = Promise.withResolvers<ProfileExplanation>();
+      await act(async () =>
+        render(
+          <PageBoundary onError={caught}>
+            <IntlProvider {...intl}>
+              <CandidateProfile view={ready(scored, written.promise)} linkCandidates={false} />
+            </IntlProvider>
+          </PageBoundary>,
+        ),
+      );
+      await act(async () => written.reject(Object.assign(new Error(digest), { digest })));
+      expect(caught).toHaveBeenCalledWith(expect.objectContaining({ digest }));
+      expect(screen.queryByText('Explanation unavailable, try again')).toBeNull();
+    },
+  );
 });
 
 // AIV-P1-045: "Competency by competency". Sara’s cards as the Candidate artboard draws them.
