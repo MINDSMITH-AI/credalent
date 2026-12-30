@@ -117,6 +117,12 @@ export const revealInputSchema = z.strictObject({
       finding: z.number().int().min(0),
       question: z.string().max(SCENARIO_MAX),
     }),
+    // A task the interviewer writes for this interview (AIV-P1-784): their words, on one of its competencies.
+    z.strictObject({
+      kind: z.literal('own'),
+      competencyId: z.uuid(),
+      scenario: z.string().trim().min(1).max(SCENARIO_MAX),
+    }),
   ]),
   title: z.string().trim().min(1).max(TITLE_MAX),
   aiPolicy: z.enum(AI_POLICIES),

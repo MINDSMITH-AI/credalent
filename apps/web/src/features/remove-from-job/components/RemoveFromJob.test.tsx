@@ -85,4 +85,18 @@ describe('RemoveFromJob', () => {
     ).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Undo' })).toBeTruthy();
   });
+
+  // AIV-P1-784, F164.
+  it('Scenario: moved on in another tab: nobody removed is said as that, not as a success, with no Undo', () => {
+    show(
+      view({
+        done: { kind: 'removed', removed: [], skipped: [{ name: 'Huda Al Mansoori', reason: 'moved' }], total: 1 },
+      }),
+    );
+    const said = screen.getByRole('alert').textContent;
+    expect(said).toContain('Nobody was removed.');
+    expect(said).toContain('Huda Al Mansoori had already moved on this job and stays as they are.');
+    expect(screen.getByRole('status').textContent).toBe('');
+    expect(screen.queryByRole('button', { name: 'Undo' })).toBeNull();
+  });
 });

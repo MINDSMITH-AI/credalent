@@ -3,6 +3,7 @@ import { intlConfig } from '@credalent/i18n';
 import { IntlProvider } from '@credalent/i18n/react';
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import axe from 'axe-core';
 import type { ReactNode } from 'react';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import type { LiveTaskModel, TaskPage as TaskPageData, TaskPageModel } from '../domain/liveTask.ts';
@@ -99,6 +100,7 @@ const panel = (error: LiveTaskModel['error'], over: Partial<LiveTaskModel> = {})
   onPick: async () => {},
   onUse: noop,
   onOwnCode: async () => {},
+  onWrite: noop,
   onExplain: noop,
   onChange: noop,
   onCancel: noop,
@@ -160,6 +162,41 @@ describe('Scenario: The task preview’s actions fit its narrow card (AIV-P1-724
   it('while a variant is drafted the card says so in place of the menu', () => {
     wrap(<LiveTaskPanel model={panel(null, { busy: true, drafting: true })} />);
     expect(shown()).toEqual(['Cancel', 'Making a variant…', 'Reveal and copy link']);
+  });
+});
+
+const own = (over: Partial<NonNullable<LiveTaskModel['preview']>> = {}) =>
+  ({
+    title: 'Cache it',
+    scenario: '',
+    aiPolicy: 'not_allowed',
+    minutes: 10,
+    source: { kind: 'own', competencyId: 'c1' },
+    ...over,
+  }) as LiveTaskModel['preview'];
+
+const confirm = () => screen.getByRole('button', { name: 'Reveal and copy link' }) as HTMLButtonElement;
+
+describe('Scenario: Write a live task (AIV-P1-784)', () => {
+  it('is offered beside the library, and an empty library says so', async () => {
+    const onWrite = vi.fn();
+    wrap(<LiveTaskPanel model={panel(null, { preview: null, library: [], onWrite })} />);
+    expect(screen.getByText(/Write one instead\.$/)).toBeTruthy();
+    await userEvent.click(screen.getByRole('button', { name: 'Write a task' }));
+    expect(onWrite).toHaveBeenCalledOnce();
+  });
+
+  it('takes the task’s words before it can go out, offers no variant or library, and has no axe violation', async () => {
+    const onChange = vi.fn();
+    const { container } = wrap(<LiveTaskPanel model={panel(null, { preview: own(), onChange })} />);
+    expect(confirm().disabled).toBe(true);
+    await userEvent.type(screen.getByLabelText('The task'), 'S');
+    expect(onChange).toHaveBeenCalledWith({ scenario: 'S' });
+    expect(screen.queryByRole('button', { name: 'More actions' })).toBeNull();
+    expect((await axe.run(container)).violations).toEqual([]);
+    cleanup();
+    wrap(<LiveTaskPanel model={panel(null, { preview: own({ scenario: 'Sketch a cache.' }) })} />);
+    expect(confirm().disabled).toBe(false);
   });
 });
 

@@ -1211,6 +1211,19 @@ const preview = () => screen.getByRole('dialog', { name: /^Preview: / });
 // SAFETY: mutation check: useChooseController's onPreview also called chooseForInterview (applied on open) -> this
 // describe's test and the "changes nothing until a person confirms" tests failed
 describe('Scenario: Preview, then confirm (AIV-P1-114)', () => {
+  // AIV-P1-784, F164.
+  it('someone removed in another tab meanwhile: the page says so, and not as a success', async () => {
+    fake.choose.mockResolvedValue({ ok: true, chosen: 0, nobody: 'removed' });
+    choosable();
+    await pick('Sara Al Qahtani');
+    await userEvent.click(within(bar()).getByRole('button', { name: 'Choose for interview' }));
+    await userEvent.click(within(preview()).getByRole('button', { name: 'Choose 1 for interview' }));
+    const said = await screen.findByText(/^Nobody was chosen: they were removed from this job meanwhile\./);
+    expect(said.closest('[role="alert"]')).toBeTruthy();
+    expect(said.closest('[role="status"]')).toBeNull();
+    expect(screen.queryByText(/chosen for interview\. They are on the Interviews page/)).toBeNull();
+  });
+
   // SAFETY: mutation check: dropped `|| !view.reasonValid` from confirmDisabled -> this test failed (sent with no reason)
   it('shows each person with their scores and gaps, round, interviewer and reason; only Confirm sends, with the reason', async () => {
     fake.choose.mockResolvedValue({ ok: true, chosen: 2 });

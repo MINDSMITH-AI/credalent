@@ -9,7 +9,7 @@ import { chooseForInterview } from './chooseForInterview.ts';
 const JOB = '0190d4a2-0000-7000-9000-000000001031';
 const DANIEL = '0190d4a2-0000-7000-8000-0000000000a1';
 const PRIYA = '0190d4a2-0000-7000-8000-0000000000a2';
-const intake = { chooseForInterview: vi.fn() };
+const intake = { chooseForInterview: vi.fn(), listApplicationsForJob: vi.fn() };
 vi.mock('@/server/intake', () => ({ getIntake: () => intake }));
 vi.mock('@/server/workspace', () => ({
   inActiveWorkspace: async (fn: (ctx: object) => unknown) => ({ value: await fn({}) }),
@@ -42,6 +42,22 @@ describe('the choose-for-interview action', () => {
       {},
       { jobId: JOB, applicationIds: [DANIEL, PRIYA], reason: 'First shortlist' },
     );
+  });
+
+  // AIV-P1-784, F164.
+  it('nobody chosen says whether they were removed from the job or had moved on', async () => {
+    const nobody = { chosen: [], skipped: [DANIEL, PRIYA] };
+    const at = (daniel: string, priya: string) =>
+      intake.listApplicationsForJob.mockResolvedValueOnce([
+        { applicationId: DANIEL, stage: daniel },
+        { applicationId: PRIYA, stage: priya },
+        { applicationId: 'someone-else', stage: 'new' },
+      ]);
+    intake.chooseForInterview.mockResolvedValue(nobody);
+    at('removed', 'removed');
+    expect(await choose()).toEqual({ ok: true, chosen: 0, nobody: 'removed' });
+    at('removed', 'interview');
+    expect(await choose()).toEqual({ ok: true, chosen: 0, nobody: 'moved' });
   });
 
   // SAFETY: mutation check: dropped `if (error instanceof ForbiddenError) forbidden()` -> this test failed (came back as 'failed')

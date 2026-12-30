@@ -216,6 +216,8 @@ const MESSAGES = {
   // Its variants (AIV-P2-056).
   variant_failed: 'Could not make a variant. Use the original or try again.',
   variant_duplicate: 'Could not make a different variant. Edit the task or use the original.',
+  // The interviewer's own task (AIV-P1-784).
+  own_task_invalid: 'This task is too long, or asks for something personal.',
   variant_invalid: 'This variant cannot be revealed. Make another or use the original.',
 } as const;
 

@@ -22,6 +22,7 @@ export function useChooseController(
   const [reason, setReason] = useState(defaultReason);
   const [error, setError] = useState<ChooseView['error']>(null);
   const [done, setDone] = useState<number | null>(null);
+  const [nobody, setNobody] = useState<ChooseView['nobody']>(null);
   const input = { jobId, applicationIds: ids ?? [], reason };
 
   return {
@@ -33,12 +34,14 @@ export function useChooseController(
       setReason(defaultReason);
       setError(null);
       setDone(null);
+      setNobody(null);
     },
     reason,
     onReasonChange: setReason,
     reasonValid: chooseSchema.shape.reason.safeParse(reason).success,
     error,
     done,
+    nobody,
     async onConfirm() {
       const result = await services.chooseForInterview(input);
       if (!result.ok) {
@@ -47,7 +50,8 @@ export function useChooseController(
         throw new Error(result.error);
       }
       setIds(null);
-      setDone(result.chosen);
+      setDone(result.nobody ? null : result.chosen);
+      setNobody(result.nobody ?? null);
       // Or the next bulk action would start from the rows just confirmed (AGENTS.md 1.5).
       clearSelection();
       // No router.refresh(): the action's revalidatePath returns the new page, and a refresh beside it

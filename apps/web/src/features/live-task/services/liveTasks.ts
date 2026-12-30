@@ -33,6 +33,7 @@ const KNOWN: readonly string[] = [
   'variant_failed',
   'variant_duplicate',
   'variant_invalid',
+  'own_task_invalid',
 ];
 
 async function run<T>(what: string, fn: (ctx: WorkspaceContext) => Promise<T>): Promise<T | { error: PanelError }> {

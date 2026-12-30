@@ -1,7 +1,7 @@
 'use client';
 
 import { useTranslations } from '@credalent/i18n/react';
-import { Button, Label, PreviewConfirmCard, RadioGroup, SuccessBanner, Textarea } from '@credalent/ui';
+import { Button, Label, Note, PreviewConfirmCard, RadioGroup, SuccessBanner, Textarea } from '@credalent/ui';
 import { useId } from 'react';
 import {
   jobsOf,
@@ -22,20 +22,28 @@ export function RemoveFromJob({ view }: { view: RemoveFromJobView }) {
   const id = useId();
   const { preview, done } = view;
   const name = (n: string | null) => n ?? t('unnamed');
+  const why =
+    done?.kind === 'removed' && done.skipped.map((s) => t(`skipped.${s.reason}`, { name: name(s.name) })).join(' ');
   return (
     <>
+      {/* Nobody removed is no success (AIV-P1-784): the lines say why. Mounted empty, so they are announced. */}
+      <div role="alert" className="empty:hidden">
+        {done?.kind === 'removed' && done.removed.length === 0 && (
+          <Note tone="warn" lead={t('none')}>
+            {why}
+          </Note>
+        )}
+      </div>
       <SuccessBanner>
-        {done?.kind === 'removed' && (
+        {done?.kind === 'removed' && done.removed.length > 0 && (
           <>
             {done.skipped.length === 0
               ? t('done', { count: done.removed.length, job: jobsOf(done.removed) })
-              : t('some', { done: done.removed.length, total: done.total })}
-            {done.skipped.map((s) => ` ${t(`skipped.${s.reason}`, { name: name(s.name) })}`).join('')}
-            {done.removed.length > 0 && (
-              <Button size="compact" variant="secondary" className="ms-3" disabled={view.pending} onClick={view.onUndo}>
-                {view.pending ? t('restoring') : t('undo')}
-              </Button>
-            )}
+              : t('some', { done: done.removed.length, total: done.total })}{' '}
+            {why}
+            <Button size="compact" variant="secondary" className="ms-3" disabled={view.pending} onClick={view.onUndo}>
+              {view.pending ? t('restoring') : t('undo')}
+            </Button>
           </>
         )}
         {done?.kind === 'restored' &&

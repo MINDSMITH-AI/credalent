@@ -1,7 +1,7 @@
 'use client';
 
 import { useTranslations } from '@credalent/i18n/react';
-import { Label, PreviewConfirmCard, Textarea } from '@credalent/ui';
+import { Label, Note, PreviewConfirmCard, SuccessBanner, Textarea } from '@credalent/ui';
 import { useId } from 'react';
 import { CHOICE_REASON_MAX, chosenOrDecided, type ChooseView } from '../domain/choose.ts';
 import { ScoreCell } from './ScoreCell.tsx';
@@ -14,6 +14,20 @@ import { ScoreCell } from './ScoreCell.tsx';
 // - its preview is an evidence request; this one lists each person with their backed score and claim range, what
 //   Round 1 should investigate (the evidence gaps, AIV-P1-113), the round, the interviewer and a required reason;
 // - no "Not sent yet" chip: nothing is sent to anyone, so the consequence line says "Nobody is contacted" instead.
+
+/** What the last confirm did: chosen, or that nobody was and why, which is no success (AIV-P1-784). */
+export function ChooseOutcome({ view }: { view: ChooseView }) {
+  const t = useTranslations('ranking.choose');
+  return (
+    <>
+      <SuccessBanner>{view.done !== null && t('done', { count: view.done })}</SuccessBanner>
+      {/* Mounted empty, so the line is announced. */}
+      <div role="alert" className="empty:hidden">
+        {view.nobody && <Note tone="warn" lead={t(`nobody.${view.nobody}`)} />}
+      </div>
+    </>
+  );
+}
 
 export function ChooseForInterview({ view }: { view: ChooseView }) {
   const t = useTranslations('ranking.choose');

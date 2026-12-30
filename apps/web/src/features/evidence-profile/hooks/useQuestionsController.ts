@@ -7,7 +7,12 @@ import { suggestQuestions } from '../services/suggestQuestions.ts';
  * asks the server once a click. A refusal (today's AI allowance, a rejected answer) keeps what is on the page and
  * says why.
  */
-export function useQuestionsController(ids: { candidateId: string; jobId: string }, initial: QuestionsView) {
+export function useQuestionsController(
+  ids: { candidateId: string; jobId: string },
+  initial: QuestionsView,
+  /** After new questions are stored, for a page that reads them itself (the scorecard, AIV-P1-784). */
+  onSuggested?: () => void,
+) {
   const [view, setView] = useState(initial);
   const [problem, setProblem] = useState<'waiting' | 'failed' | null>(null);
   const [pending, startSuggesting] = useTransition();
@@ -28,6 +33,7 @@ export function useQuestionsController(ids: { candidateId: string; jobId: string
         else {
           setProblem(null);
           setView(next);
+          onSuggested?.();
         }
       }),
   };

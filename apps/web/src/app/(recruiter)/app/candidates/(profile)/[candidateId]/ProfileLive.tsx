@@ -38,7 +38,7 @@ import { AddToPack } from '@/features/ranking/components/AddToPack.tsx';
 import { AssessPreview } from '@/features/ranking/components/AssessFully.tsx';
 import type { AssessWhy } from '@/features/ranking/domain/assessFully.ts';
 import { useAssessFullyController } from '@/features/ranking/hooks/useAssessFullyController.ts';
-import { ChooseForInterview } from '@/features/ranking/components/ChooseForInterview.tsx';
+import { ChooseForInterview, ChooseOutcome } from '@/features/ranking/components/ChooseForInterview.tsx';
 import { ArchiveDialog, useArchiveController } from '@/features/people';
 import { packHref } from '@/features/ranking/domain/pack.ts';
 import type { CandidateRow, PackChoice } from '@/features/ranking/domain/ranking.ts';
@@ -273,7 +273,7 @@ export function ProfileLive({
       banner={
         <>
           <PlanNextOutcomeLine view={planNext} jobId={jobId} />
-          <SuccessBanner>{choose.done !== null && t('choose.done', { count: choose.done })}</SuccessBanner>
+          <ChooseOutcome view={choose} />
           <ChooseForInterview view={choose} />
           <SuccessBanner>
             {pack.done && (

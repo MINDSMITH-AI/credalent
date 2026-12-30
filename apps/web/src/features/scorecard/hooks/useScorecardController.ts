@@ -12,7 +12,7 @@ import { useRouter } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
 import { guardLeaving } from '@/features/forms';
 import { JOB_GONE } from '@/features/interviews/domain/origin.ts';
-import { othersOf, unratedCount, type ScorecardData, type SubmitOutcome } from '../domain/scorecard.ts';
+import { othersOf, startingDraft, unratedCount, type ScorecardData, type SubmitOutcome } from '../domain/scorecard.ts';
 import { saveScorecardDraft } from '../services/saveDraft.ts';
 import { submitScorecard } from '../services/submitScorecard.ts';
 
@@ -127,6 +127,19 @@ export function useScorecardController(data: ScorecardData, back = '/app/intervi
       ...latest.current,
       competencies: latest.current.competencies.map((c) => (c.competencyId === competencyId ? edit(c) : c)),
     });
+
+  // The page read new questions (a guide, or those just suggested, AIV-P1-784): they join the form with every note,
+  // rating and mark kept, unsaved ones included.
+  const asked = JSON.stringify(data.competencies.map((c) => [c.competencyId, c.questions.map((q) => q.text)]));
+  const shown = useRef(asked);
+  useEffect(() => {
+    if (shown.current === asked || !data.canEdit) return;
+    // SAFETY: never fewer competencies than the form holds (a newer scoring guide reads as none): that would save it empty.
+    if (!latest.current.competencies.every((c) => data.competencies.some((d) => d.competencyId === c.competencyId)))
+      return;
+    shown.current = asked;
+    change(startingDraft(data.competencies, latest.current));
+  });
 
   const blocked = checked && nothingAssessed(draft);
   const noNote = checked ? unexplained(draft) : [];

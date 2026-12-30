@@ -100,6 +100,7 @@ export {
   DISCLOSURE_MAX,
   MINUTES_MAX,
   MINUTES_MIN,
+  SCENARIO_MAX,
   revealInputSchema,
   taskPath,
   TITLE_MAX,
@@ -417,7 +418,8 @@ export interface InterviewsContract {
    * `task_not_started` unless the interview is in progress, `task_open` while another task takes answers,
    * `no_task_consent` when the candidate said no to live tasks (AIV-P1-200), `task_not_found`, `interview_not_found`,
    * `variant_duplicate` for a variant (AIV-P2-056) matching its original or a task already revealed on the job;
-   * a zod error for a malformed input. Writes no score, stage or status.
+   * a zod error for a malformed input. Source `own` is a task the interviewer writes on one of the interview's
+   * competencies: `own_task_invalid` when it is too long or a known phrase in it asks for a personal trait. Writes no score, stage or status.
    */
   revealLiveTask(ctx: WorkspaceContext, interviewId: string, input: RevealInput): Promise<RevealedTask>;
   /**
