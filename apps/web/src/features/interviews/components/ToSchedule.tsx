@@ -27,7 +27,7 @@ import { zonedParts, type ScheduleView } from '../domain/schedule.ts';
 import { ClockIcon, PenIcon } from './CalendarIcons.tsx';
 import { RowAction, RowActions } from './InterviewsList.tsx';
 import { Match, PlanOutcome } from './SelectedInterview.tsx';
-import { LetPickButton, OfferStatus } from './TimeOffer.tsx';
+import { LetPickButton, OfferStatus, useOpenOffer, WithdrawTimesButton } from './TimeOffer.tsx';
 
 const RECORDS = ['in_progress', 'completed', 'cancelled'] as const;
 /** A row of the card, as the row Accordion draws its summary. */
@@ -156,6 +156,9 @@ function Person({ row, view, schedule }: { row: InterviewRow; view: CalendarView
   const c = useTranslations('interviews.calendar.queue');
   const { start } = use(RowActions);
   const name = row.candidate ?? t('unnamed');
+  const offer = useOpenOffer(row);
+  // With no time left to choose, there is one to schedule again.
+  const offered = offer !== null && offer.state !== 'allGone';
   const finding = view.finding?.row.id === row.id ? view.finding : null;
   const times = finding?.times ?? null;
   // List has no calendar to drag onto or draw a time on.
@@ -189,9 +192,12 @@ function Person({ row, view, schedule }: { row: InterviewRow; view: CalendarView
           </>
         }
         action={
-          <Chip tone="info" icon={<ClockIcon className="size-3.5" />}>
-            {c('chip')}
-          </Chip>
+          // An offer waiting for the candidate's choice says so under the name: not "To schedule" as well (AIV-P1-784).
+          !offered && (
+            <Chip tone="info" icon={<ClockIcon className="size-3.5" />}>
+              {c('chip')}
+            </Chip>
+          )
         }
       >
         {times && (
@@ -217,6 +223,7 @@ function Person({ row, view, schedule }: { row: InterviewRow; view: CalendarView
             </div>
             <div className="flex flex-wrap items-center gap-2">
               <LetPickButton row={row} times={times.map((time) => time.start)} />
+              <WithdrawTimesButton row={row} />
               <Button size="compact" onClick={() => schedule.onOpen(row)}>
                 {c('another')}
               </Button>

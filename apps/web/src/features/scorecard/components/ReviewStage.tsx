@@ -66,6 +66,8 @@ export function ReviewStage({
   confirmBody,
   quietSubmit,
   onEdit,
+  planNext,
+  planNextOutcome,
 }: {
   view: Ready;
   trail: Trail;
@@ -78,6 +80,9 @@ export function ReviewStage({
   confirmBody: ReactNode;
   quietSubmit: boolean;
   onEdit: (competencyId: string) => void;
+  /** "Plan Round 2" once submitted, when it is offered (AIV-P1-784), and what planning it did. */
+  planNext?: ReactNode;
+  planNextOutcome?: ReactNode;
 }) {
   const t = useTranslations();
   const timeZone = useTimeZone();
@@ -237,11 +242,17 @@ export function ReviewStage({
               {view.unrated && (
                 // Nothing is submitted until "Submit anyway": an unrated competency stays a gap (AIV-P1-172).
                 <div role="alert" className="flex flex-col gap-3 rounded-control border border-border-strong p-3">
-                  <p className="text-body font-normal text-text">{t('scorecard.unrated.ask', view.unrated)}</p>
+                  <p className="text-body font-normal text-text">
+                    {t('scorecard.unrated.ask', {
+                      count: view.unrated.count,
+                      of: view.unrated.of,
+                      missing: view.unrated.noRecommendation ? 'recommendation' : 'none',
+                    })}
+                  </p>
                   <ButtonRow
                     cancel={
                       <Button variant="secondary" onClick={view.onRateThem}>
-                        {t('scorecard.unrated.rateThem')}
+                        {t(view.unrated.count > 0 ? 'scorecard.unrated.rateThem' : 'scorecard.unrated.goBack')}
                       </Button>
                     }
                     main={
@@ -274,6 +285,21 @@ export function ReviewStage({
                 <div className="flex flex-col gap-3">
                   <span className="font-bold">{t('scorecard.confirm.adds')}</span>
                   {confirmBody}
+                  {proposed && (
+                    <ScoreLine
+                      label={t('scorecard.effect.after')}
+                      score={proposed}
+                      basis={<ValueBasis basis="observed" label={t('ranking.observed')} />}
+                    />
+                  )}
+                  <div className="flex flex-col gap-1">
+                    <span className="font-bold">{t('scorecard.recommendation')}</span>
+                    <span>
+                      {view.draft.recommendation
+                        ? t(`scorecard.recommendations.${view.draft.recommendation}`, { round: view.round })
+                        : t('scorecard.confirm.noRecommendation')}
+                    </span>
+                  </div>
                 </div>
               </PreviewConfirmCard>
               {view.previewBlock && (
@@ -299,6 +325,7 @@ export function ReviewStage({
           {/* Nothing advanced, rejected or scheduled by itself: the next step is the person's (AGENTS.md 1.5). */}
           {submitted && (
             <div className="flex flex-wrap gap-2">
+              {planNext}
               <Link href={trail.back as Route} className={buttonClassName('secondary')}>
                 {t(`scorecard.review.back.${trail.nav}`, { job: view.job, name })}
               </Link>
@@ -307,6 +334,15 @@ export function ReviewStage({
               </Link>
             </div>
           )}
+          {/* An interviewer plans no rounds: say who does, so the recommendation is not a dead end (AIV-P1-784). */}
+          {submitted && !view.mayPlan && view.draft.recommendation === 'shortlist' && view.plan.length > view.round && (
+            <p className="text-meta text-text-2">
+              {t('scorecard.review.planner', {
+                round: view.plan[view.round] ?? t('interviews.roundNumber', { n: view.round + 1 }),
+              })}
+            </p>
+          )}
+          {planNextOutcome}
         </section>
       </Card>
     </section>

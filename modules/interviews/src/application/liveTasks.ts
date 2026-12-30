@@ -303,7 +303,9 @@ export function liveTaskUseCases(ports: LiveTaskPorts) {
     const picked =
       source.kind === 'explain_own_code'
         ? own && { competencyId: own.competencyId, scenario: own.question }
-        : await originOf(ctx, interview, source.kind === 'variant' ? source.of : source);
+        : source.kind === 'own'
+          ? interview.competencyIds.includes(source.competencyId) && source
+          : await originOf(ctx, interview, source.kind === 'variant' ? source.of : source);
     if (!picked) throw new InterviewError('task_not_found');
     const store = tasksFor(ctx.tx);
     // A variant keeps its original's competency (and the preview's policy and minutes); it is never a task already
@@ -311,6 +313,14 @@ export function liveTaskUseCases(ports: LiveTaskPorts) {
     // SAFETY: a variant's text comes from the request: it must pass the rules the drafted variant passed.
     if (source.kind === 'variant' && ports.variantRules(source.scenario).length > 0)
       throw new InterviewError('variant_invalid');
+    // SAFETY: the interviewer's words pass the same rules: a task found to ask for a personal trait, in its title or options too, is not sent.
+    // shortcut: the rule knows phrases ("your age", "how old"), so a trait asked in other words passes, and the interviewer
+    // who writes it is the backstop; widen `asksProtectedTrait` if the pilot shows one.
+    if (
+      source.kind === 'own' &&
+      [source.scenario, input.title, ...(input.options ?? [])].some((text) => ports.variantRules(text).length > 0)
+    )
+      throw new InterviewError('own_task_invalid');
     if (
       source.kind === 'variant' &&
       sameTask(source.scenario, [picked.scenario, ...(await store.scenariosOnJob(ctx.workspaceId, interview.jobId))])
@@ -325,14 +335,15 @@ export function liveTaskUseCases(ports: LiveTaskPorts) {
       if (!seen || at.getTime() - seen.getTime() > PAGE_OPEN_MS) throw new InterviewError('page_not_open');
     }
     // SAFETY: the page takes a task only from a candidate who said yes to live tasks: no answer is not a yes here.
-    if (toPage && !consent?.challenges) throw new InterviewError('no_task_consent');
+    // A no was refused in `revealable`, so here it is no answer, said as that (AIV-P1-784).
+    if (toPage && !consent?.challenges) throw new InterviewError('task_consent_unanswered');
     // SAFETY: a warm-up is never a competency's only task: a written one was sent on it first.
     if (input.options && !earlier.some((a) => a.competencyId === picked.competencyId && !isWarmUp(a)))
       throw new InterviewError('warm_up_only');
     const { token, hash } = ports.newToken();
     const attemptId = ports.newId();
-    // SAFETY: the scenario is the stored guide's or library's, or the own-code list's question for lines of the
-    // candidate's stored evidence (AIV-P2-103), never the request's: the preview is what is sent. A
+    // SAFETY: the scenario is the stored guide's or library's, the interviewer's own task checked above (AIV-P1-784), or the own-code list's question for lines of the
+    // candidate's stored evidence (AIV-P2-103), never other text of the request's: the preview is what is sent. A
     // variant's text is the request's, checked above against the drafted variant's rules and every task revealed on
     // the job, on its original's competency (no draft is stored between "Make a variant" and "Use this variant").
     await store.insert({

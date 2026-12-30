@@ -193,7 +193,8 @@ const MESSAGES = {
   interview_not_held: 'This interview has not been held.',
   not_assessed: 'The candidate has no assessment to change yet.',
   // The transcript by speaker (AIV-P2-099).
-  no_transcription_consent: 'The candidate did not agree to transcription. Notes only.',
+  // Said of a no and of no answer alike, so true of both.
+  no_transcription_consent: 'The candidate has not agreed to transcription. Notes only.',
   transcript_empty: 'The transcript has no lines to keep.',
   transcript_too_long: 'Shorten the transcript to 60,000 characters or fewer.',
   transcript_invalid: 'The transcript could not be read.',
@@ -207,12 +208,16 @@ const MESSAGES = {
   task_not_found: 'This task is not in the guide or the library for this interview.',
   task_closed: 'This task is no longer open.',
   no_task_consent: 'The candidate did not agree to live tasks.',
+  // No answer is not a refusal (AIV-P1-784).
+  task_consent_unanswered: 'The candidate has not been asked about live tasks yet, or has not answered.',
   // Sending it to the candidate's interview page (AIV-P2-102).
   page_not_open: "The candidate's interview page is not open.",
   warm_up_only: 'A multiple-choice warm-up cannot be the only task on a competency.',
   // Its variants (AIV-P2-056).
   variant_failed: 'Could not make a variant. Use the original or try again.',
   variant_duplicate: 'Could not make a different variant. Edit the task or use the original.',
+  // The interviewer's own task (AIV-P1-784).
+  own_task_invalid: 'This task is too long, or asks for something personal.',
   variant_invalid: 'This variant cannot be revealed. Make another or use the original.',
 } as const;
 

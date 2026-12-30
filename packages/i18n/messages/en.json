@@ -9932,6 +9932,7 @@
           "interviewer_added": "Added an interviewer",
           "interviewer_withdrawn": "Took an interviewer off a round",
           "times_offered": "Offered interview times",
+          "times_withdrawn": "Withdrew offered interview times",
           "time_picked": "Chose an interview time",
           "guidelines_read": "Read the interview guidelines",
           "consent_recorded": "Recorded a candidate’s consent",
@@ -11647,7 +11648,11 @@
       "failed": "That did not go through.",
       "notOnJob": "This candidate has not applied to this job. Nothing was changed.",
       "notAssessed": "Assess them fully first: the Round 1 guide is written from what the work does not show. Nothing was changed.",
-      "done": "{count, plural, =0 {Nobody new was chosen for interview.} one {# person chosen for interview. They are on the Interviews page, not scheduled yet.} other {# people chosen for interview. They are on the Interviews page, not scheduled yet.}}"
+      "nobody": {
+        "removed": "Nobody was chosen: they were removed from this job meanwhile. Restore them to the job first.",
+        "moved": "Nobody was chosen: they had already moved on, for example chosen by someone else. The page now shows where they stand."
+      },
+      "done": "{count, plural, one {# person chosen for interview. They are on the Interviews page, not scheduled yet.} other {# people chosen for interview. They are on the Interviews page, not scheduled yet.}}"
     },
     "pack": {
       "consequence": "Nothing changes until you confirm. Nobody is contacted.",
@@ -11789,6 +11794,9 @@
       "strengthCv": "{name}, from the CV, not yet checked",
       "gap": "{name} below what the job needs",
       "nothingYet": "Nothing inspected stands out yet.",
+      "recommended": "{name} was recommended after {after}. Plan {round} next.",
+      "goesOn": "{name} goes on to {round}.",
+      "held": "{name} has completed {round}.",
       "ask": "Ask in the interview",
       "askIntro": "The two weakest areas against the job.",
       "askNote": "The questions are suggestions for the person who interviews: they change no score, stage or rank.",
@@ -12350,6 +12358,7 @@
     "roundNumber": "Round {n}",
     "planNext": "Plan {round}",
     "planNextFor": "Plan {round} for {name}",
+    "scheduleIt": "Schedule it",
     "planNextOutcome": {
       "planned": "Next round planned, not scheduled yet.",
       "next_round_planned": "The next round is already planned for this candidate.",
@@ -12369,6 +12378,8 @@
     "guestPending": "{name} (Invited · not accepted yet)",
     "scorecardDueFor": "{days, plural, =0 {Due today} one {Overdue by # day} other {Overdue by # days}}",
     "schedule": {
+      "offerOpen": "{known, select, yes {{name} still has times to choose from.} other {This candidate still has times to choose from.}} Booking a time here closes that offer.",
+      "guestsNotYet": "{names} cannot be chosen until {count, plural, one {they accept their invitation} other {each accepts their invitation}}.",
       "open": "Schedule",
       "openFor": "Schedule {name}",
       "title": "Schedule {round}",
@@ -12711,7 +12722,20 @@
         "tooMany": "Offer three times at most.",
         "notInterviewing": "The job is closed, or this candidate is no longer in it."
       },
-      "undelivered": "Email not delivered"
+      "undelivered": "Email not delivered",
+      "withdraw": {
+        "open": "Withdraw the times",
+        "title": "Withdraw the times offered to {name}?",
+        "consequence": "The link {name} has stops working. Credalent does not tell them.",
+        "confirm": "Withdraw the times",
+        "pending": "Withdrawing…",
+        "cancel": "Keep the offer",
+        "done": "The times offered to {name} are withdrawn.",
+        "errors": {
+          "changed": "Nothing was withdrawn: a time was chosen or booked meanwhile. Reload the page to see it.",
+          "failed": "The times were not withdrawn. Try again."
+        }
+      }
     },
     "reminder": {
       "ask": "Remind me at 17:00",
@@ -12822,7 +12846,14 @@
       },
       "probes": "Probes",
       "noLiveTask": "No live task for this competency",
-      "none": "No guide yet. You can still rate each competency and take notes."
+      "none": "No guide yet. You can still rate each competency and take notes.",
+      "suggest": "Suggest questions",
+      "suggesting": "Suggesting questions…",
+      "said": {
+        "waiting": "Today’s AI allowance is used up. Write your own questions, or try again tomorrow.",
+        "failed": "No questions could be suggested. Write your own, or try again.",
+        "no_gaps": "No open gaps to ask about. Write your own questions."
+      }
     },
     "question": "Question {number}",
     "marks": {
@@ -12883,8 +12914,9 @@
       "submitNow": "Submit now"
     },
     "unrated": {
-      "ask": "{count, plural, one {# of {of} competencies is not rated} other {# of {of} competencies are not rated}}. Submit anyway?",
+      "ask": "{count, plural, =0 {No recommendation is chosen} one {# of {of} competencies is not rated{missing, select, recommendation {, and no recommendation is chosen} other {}}} other {# of {of} competencies are not rated{missing, select, recommendation {, and no recommendation is chosen} other {}}}}. Submit anyway?",
       "rateThem": "Rate them",
+      "goBack": "Go back",
       "submitAnyway": "Submit anyway"
     },
     "addNote": "Write what you saw or heard before submitting: it is kept with your rating, and logged with any change it makes. For Not shown, write what you asked and what was missing.",
@@ -12915,6 +12947,7 @@
       "title": "Preview: submit this scorecard",
       "adds": "Evidence this adds, from your scorecard",
       "nothing": "Nothing is added to the evidence.",
+      "noRecommendation": "None chosen",
       "consequence": "Submitting completes the interview.",
       "confirm": "Confirm and submit",
       "pending": "Submitting…",
@@ -12948,6 +12981,7 @@
       "withRatings": "with these ratings"
     },
     "startLive": "Start video interview",
+    "openLive": "Open the live page",
     "live": {
       "pageTitle": "Live interview",
       "crumb": "Live",
@@ -13005,7 +13039,8 @@
     "nav": {
       "previous": "Previous",
       "next": "Next",
-      "position": "Competency {n} of {of}"
+      "position": "Competency {n} of {of}",
+      "positionOther": "Other competency {n} of {of}"
     },
     "summary": {
       "title": "This scorecard",
@@ -13037,6 +13072,7 @@
       "editFor": "Edit {name}",
       "what": "Submitting saves your ratings and updates the evidence. It does not advance or reject anyone.",
       "openRanking": "Open ranking",
+      "planner": "If the job goes on to {round}, an admin or a recruiter plans it.",
       "back": {
         "jobs": "Back to {job}",
         "interviews": "Back to Interviews",
@@ -13054,7 +13090,7 @@
       "status": {
         "waiting": "Fetching the transcript from Teams…",
         "received": "Teams transcript received · {lines, plural, one {# line} other {# lines}}",
-        "no_consent": "The candidate did not agree to transcription. Notes only.",
+        "no_consent": "The candidate has not agreed to transcription. Notes only.",
         "not_allowed": "Allow Teams transcripts in Settings to fetch them, or upload the file.",
         "no_transcript": "Teams has no transcript for this meeting. Was transcription turned on?",
         "access_removed": "Teams access was removed by your Microsoft 365 admin.",
@@ -13074,7 +13110,8 @@
     "kept": "Transcript kept by speaker. It is deleted after {days, number} days.",
     "notes": {
       "led_by_interviewer": "{name}: Answer led by the interviewer · not counted",
-      "unclear": "{name}: Unclear in the transcript"
+      "unclear": "{name}: Unclear in the transcript",
+      "said_no": "{name}: the candidate said no"
     },
     "label": "Summary or transcript of the interview",
     "count": "{count, number} of {max, number} characters",
@@ -13090,6 +13127,9 @@
     "fillTitle": "Fill the scorecard from the summary",
     "rating": "{name}: {rating}",
     "notCovered": "{name}: not covered in the summary · stays a gap",
+    "asked": "Asked: “{question}”",
+    "saidNoHint": "Nothing is rated from this. Check what was asked, then decide the rating yourself.",
+    "notPlanned": "Not looked at, because this round does not plan them: {names}.",
     "include": "Fill this competency",
     "lowers": "Lowers the evidence. Tick it only if the summary says this was not shown. Its note must say what was asked and what was missing.",
     "alreadyRated": "Already rated on the scorecard. Ticking it replaces that rating and note, which only the interviewer or an admin may do.",
@@ -13110,7 +13150,7 @@
       "scorecard_submitted": "This scorecard is already submitted.",
       "scorecard_closed": "This interview is cancelled, so its scorecard takes no changes.",
       "competency_rated": "The interviewer has already rated a ticked competency. Untick it, then fill the rest.",
-      "no_transcription_consent": "The candidate did not agree to transcription. Notes only.",
+      "no_transcription_consent": "The candidate has not agreed to transcription. Notes only.",
       "transcript_empty": "The transcript has no lines to keep.",
       "transcript_too_long": "Shorten the transcript to 60,000 characters or fewer.",
       "transcript_purged": "Transcript deleted after 30 days",
@@ -14503,7 +14543,13 @@
     "reveal": "Reveal task",
     "pick": "Pick from library",
     "libraryTitle": "Library tasks for this interview",
-    "libraryEmpty": "No library task matches the competencies of this interview yet.",
+    "libraryEmpty": "No library task matches the competencies of this interview yet. Write one instead.",
+    "own": {
+      "open": "Write a task",
+      "competency": "Competency it tests",
+      "scenario": "The task",
+      "hint": "What the candidate should do, in 120 words at most. Ask for nothing personal, such as age, nationality or family."
+    },
     "ownCode": {
       "title": "Explain your own code",
       "listTitle": "The candidate’s own files their evidence cites",
@@ -14558,6 +14604,7 @@
       "task_not_started": "Start the interview before revealing a task.",
       "task_open": "Close the open task before sending another.",
       "no_task_consent": "The candidate did not agree to live tasks.",
+      "task_consent_unanswered": "The candidate has not been asked about live tasks yet, or has not answered. They are asked on their interview page.",
       "page_not_open": "Send a task once the candidate has opened their interview page.",
       "warm_up_only": "Send a written task on this competency first. A warm-up is never its only task.",
       "task_not_found": "This task is no longer in the guide, the library or the evidence.",
@@ -14565,7 +14612,8 @@
       "failed": "That did not work. Try again.",
       "variant_failed": "Could not make a variant. Use the original or try again.",
       "variant_duplicate": "Could not make a different variant. Edit the task or use the original.",
-      "variant_invalid": "This variant cannot be revealed. Make another or use the original."
+      "variant_invalid": "This variant cannot be revealed. Make another or use the original.",
+      "own_task_invalid": "Keep the task to 120 words, and ask for nothing personal, such as age, nationality or family."
     },
     "makeVariant": "Make a variant for this candidate",
     "variantDrafting": "Making a variant…",
@@ -14783,6 +14831,7 @@
     "failed": "That did not go through. Nothing was changed.",
     "done": "{count, plural, one {# person} other {# people}} removed from {job}.",
     "some": "{done} of {total} done.",
+    "none": "Nobody was removed.",
     "skipped": {
       "chosen": "{name} was chosen for interview meanwhile and stays on the job.",
       "pack": "{name} is in a decision pack. End it there with a decision.",

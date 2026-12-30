@@ -149,6 +149,8 @@ export const ACTIONS = [
   // AIV-P1-312: a recruiter offered a candidate times to choose from (the times, the channel and the link's end, never
   // the link), and the candidate chose one by that signed link (the time).
   'interview.times_offered',
+  // AIV-P1-784: the offer was taken back before a time was chosen (the times), so its link opens nothing.
+  'interview.times_withdrawn',
   'interview.time_picked',
   // AIV-P1-199: the candidate ticked "I have read the guidelines" on their interview page, by the signed link: the
   // wording version only, never a name or the link.

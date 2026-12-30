@@ -277,7 +277,7 @@ exports[`AIV-P1-574: the pages read in batches > Scenario: Every page shows the 
     "worth": 20,
   },
   "interviews": {
-    "all": "25025684a8a2cdd7",
+    "all": "5e06a3510c8e6992",
     "cancelled": 0,
     "completed": 15,
     "first": [
@@ -854,7 +854,7 @@ exports[`AIV-P1-574: the pages read in batches > Scenario: Every page shows the 
   "layout": {
     "clients": null,
     "counts": {
-      "interviews": 120,
+      "interviews": 80,
     },
     "interviewsDue": 0,
     "workspaces": null,
@@ -1584,7 +1584,7 @@ exports[`AIV-P1-574: the pages read in batches > Scenario: Every page shows the 
     ],
     "counts": {
       "inbox": 2412,
-      "interviews": 885,
+      "interviews": 675,
     },
     "interviewsDue": 0,
     "workspaces": null,

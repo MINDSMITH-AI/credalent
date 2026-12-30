@@ -99,7 +99,8 @@ export const unexplained = (draft: ScorecardDraft) =>
 
 /**
  * The draft for the competencies shown, each with the questions shown for it now (`['']` with none suggested: the
- * interviewer's own questions), its stored rating and note, and the mark stored for the same words. A competency not in
+ * interviewer's own questions), its stored rating and note, and the mark stored for the same words, or the one set on the
+ * competency before it had questions. A competency not in
  * `stored` starts unrated. The form starts from it, and the submit (AIV-P2-006) rebuilds the stored draft with it, so a
  * competency is "not assessed" only by the questions the page showed, never by questions a request made up.
  */
@@ -115,7 +116,11 @@ export function rebuildDraft(
         competencyId,
         rating: saved?.rating ?? null,
         note: saved?.note ?? '',
-        questions: (questions.length > 0 ? questions : ['']).map((text) => ({ text, mark: marks.get(text) ?? null })),
+        questions: (questions.length > 0 ? questions : ['']).map((text) => ({
+          text,
+          // SAFETY: a mark set before there was any question stays: without it an ignored rating would start to count.
+          mark: marks.get(text) ?? marks.get('') ?? null,
+        })),
       };
     }),
     recommendation: stored?.recommendation ?? null,

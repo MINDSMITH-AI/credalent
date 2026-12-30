@@ -11,7 +11,8 @@ import { LiveClient } from './LiveClient.tsx';
 
 // AIV-P1-196: the live interview page over the scorecard's own draft, the server action and the router faked. Daniel
 // Novak's Round 1 on Senior AI Engineer (synthetic cast, personas.md).
-const fake = vi.hoisted(() => ({ save: vi.fn(), push: vi.fn(), refresh: vi.fn(), preview: vi.fn() }));
+const fake = vi.hoisted(() => ({ save: vi.fn(), push: vi.fn(), refresh: vi.fn(), preview: vi.fn(), link: vi.fn() }));
+vi.mock('@/features/interviews/services/setMeetingLink.ts', () => ({ setMeetingLink: fake.link }));
 const follow = vi.hoisted(() => vi.fn(async (_interviewId: unknown) => {}));
 vi.mock('@/features/interview-summary/services/summaryActions.ts', () => ({ followTranscript: follow }));
 vi.mock('@/features/scorecard/services/saveDraft.ts', () => ({ saveScorecardDraft: fake.save }));
@@ -32,7 +33,12 @@ afterEach(() => {
 });
 beforeEach(() => {
   fake.save.mockResolvedValue(true);
-  fake.preview.mockResolvedValue({ previewId: 'p1', backedScore: { from: 55, to: 67 }, changes: [] });
+  fake.preview.mockResolvedValue({
+    previewId: 'p1',
+    backedScore: { from: 55, to: 67 },
+    upperBound: { from: 70, to: 70 },
+    changes: [],
+  });
 });
 
 let intl: Awaited<ReturnType<typeof intlConfig>>;
@@ -129,6 +135,22 @@ describe('Scenario: The live page lays out the scorecard for the call', () => {
     expect(screen.queryByRole('link', { name: /^Open meeting/ })).toBeNull();
   });
 
+  // AIV-P1-784, F127.
+  it('offers to add a meeting link where there is none, to who may set it, and saves what was pasted', async () => {
+    fake.link.mockResolvedValue({ ok: true });
+    show({ mayPlan: true });
+    await userEvent.click(screen.getByRole('button', { name: 'Add meeting link' }));
+    const link = 'https://meet.google.com/abc-defg-hij';
+    await userEvent.type(screen.getByRole('textbox', { name: 'Meeting link' }), link);
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }));
+    expect(fake.link).toHaveBeenCalledExactlyOnceWith({ interviewId: data().interviewId, url: link });
+    for (const over of [{ mayPlan: false }, { mayPlan: true, meetingUrl: link, meetingTool: 'meet' as const }]) {
+      cleanup();
+      show(over);
+      expect(screen.queryByRole('button', { name: 'Add meeting link' })).toBeNull();
+    }
+  });
+
   it('counts a competency covered once it is rated, and saves the rating to the draft', async () => {
     show();
     expect(screen.getByText('0 of 2 competencies rated')).toBeTruthy();
@@ -164,7 +186,7 @@ describe('Scenario: The live page lays out the scorecard for the call', () => {
     const sent = fake.save.mock.calls.at(-1)?.[0] as { draft: ScorecardData['draft'] };
     expect(sent.draft.competencies[0]?.rating).toBe('clearly_shown');
     saving.resolve(true);
-    await waitFor(() => expect(fake.push).toHaveBeenCalledWith(`/app/interviews/${data().interviewId}`));
+    await waitFor(() => expect(fake.push).toHaveBeenCalledWith(`/app/interviews/${data().interviewId}?tab=review`));
   });
 
   it("ending a Teams call has its transcript follow; another tool's does not (AIV-P2-100)", async () => {
@@ -275,7 +297,7 @@ describe('Scenario F: Round trip through the live interview (AIV-P1-710)', () =>
       `/app/jobs/${d.jobId}/interviews?tab=upcoming`,
     );
     await userEvent.click(screen.getByRole('button', { name: 'End interview and review' }));
-    await waitFor(() => expect(fake.push).toHaveBeenCalledWith(back));
+    await waitFor(() => expect(fake.push).toHaveBeenCalledWith(`${back}&tab=review`));
   });
 });
 

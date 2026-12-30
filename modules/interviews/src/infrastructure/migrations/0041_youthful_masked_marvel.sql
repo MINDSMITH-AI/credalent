@@ -1,0 +1,4 @@
+ALTER TABLE "interviews"."summary_proposals" DROP CONSTRAINT "summary_proposals_note_check";--> statement-breakpoint
+ALTER TABLE "interviews"."summary_proposals" DROP CONSTRAINT "summary_proposals_excerpt_check";--> statement-breakpoint
+ALTER TABLE "interviews"."summary_proposals" ADD CONSTRAINT "summary_proposals_note_check" CHECK ("interviews"."summary_proposals"."note" in ('led_by_interviewer', 'unclear', 'said_no') and "interviews"."summary_proposals"."finding" = 'not_mentioned' or "interviews"."summary_proposals"."note" is null);--> statement-breakpoint
+ALTER TABLE "interviews"."summary_proposals" ADD CONSTRAINT "summary_proposals_excerpt_check" CHECK (("interviews"."summary_proposals"."finding" = 'not_mentioned' and "interviews"."summary_proposals"."note" is distinct from 'said_no') = ("interviews"."summary_proposals"."excerpt" is null));

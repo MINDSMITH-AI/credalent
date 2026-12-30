@@ -11,4 +11,6 @@ export type { Finding } from './domain/history.ts';
 export { useCvRetryController, useLiveRefresh } from './hooks/useCvRetryController.ts';
 // "Re-read CV and links", for the ranking's row menu (AIV-P1-703).
 export { Reread } from './components/Reread.tsx';
+// "Suggest interview questions", for a scorecard with no guide yet (AIV-P1-784).
+export { useQuestionsController } from './hooks/useQuestionsController.ts';
 export { useRereadController } from './hooks/useRereadController.ts';

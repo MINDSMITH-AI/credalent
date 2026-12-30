@@ -346,7 +346,7 @@ test('The recruiter journey: a job from its description to recorded decisions, w
   await expect(submit).toBeEnabled();
   await submit.click();
   await expect(page.getByRole('alert').filter({ hasText: t('scorecard.unrated.submitAnyway') })).toContainText(
-    t('scorecard.unrated.ask', { count: competencies - 1, of: competencies }),
+    t('scorecard.unrated.ask', { count: competencies - 1, of: competencies, missing: 'recommendation' }),
   );
   await page.getByRole('button', { name: t('scorecard.unrated.submitAnyway') }).click();
   await page.getByRole('button', { name: t('scorecard.confirm.confirm') }).click();

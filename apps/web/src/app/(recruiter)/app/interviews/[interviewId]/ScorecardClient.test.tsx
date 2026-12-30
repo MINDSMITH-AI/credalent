@@ -3,6 +3,7 @@ import { intlConfig } from '@credalent/i18n';
 import { IntlProvider } from '@credalent/i18n/react';
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import axe from 'axe-core';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ScorecardState } from '@/features/scorecard/components/ScorecardState.tsx';
 import { startingDraft, type ScorecardCompetency, type ScorecardData } from '@/features/scorecard/domain/scorecard.ts';
@@ -20,7 +21,11 @@ const fake = vi.hoisted(() => ({
   submit: vi.fn(),
   refresh: vi.fn(),
   fill: vi.fn(),
+  plan: vi.fn(),
+  suggest: vi.fn(),
 }));
+vi.mock('@/features/evidence-profile/services/suggestQuestions.ts', () => ({ suggestQuestions: fake.suggest }));
+vi.mock('@/features/interviews/services/planNextRound.ts', () => ({ planNextRound: fake.plan }));
 vi.mock('@/features/scorecard/services/saveDraft.ts', () => ({ saveScorecardDraft: fake.save }));
 vi.mock('@/features/scorecard/services/submitScorecard.ts', () => ({ submitScorecard: fake.submit }));
 vi.mock('@/features/scorecard/services/previewEffect.ts', () => ({ previewScorecardRatings: fake.preview }));
@@ -140,7 +145,8 @@ const data = (over: Partial<ScorecardData> = {}): ScorecardData => ({
   competencies,
   guide: null,
   canEdit: true,
-  draft: startingDraft(competencies, null),
+  // Chosen, so a submit asks nothing about it; the scenario without one says so.
+  draft: { ...startingDraft(competencies, null), recommendation: 'more_evidence' },
   ...over,
 });
 
@@ -381,6 +387,69 @@ describe('Scenario: Rate and note', () => {
   });
 });
 
+// Whether closing the tab now would ask first.
+const closing = () => {
+  const unload = new Event('beforeunload', { cancelable: true });
+  window.dispatchEvent(unload);
+  return unload.defaultPrevented;
+};
+/** A link to another page of the app, as the sidebar's. */
+const link = () => {
+  const away = document.createElement('a');
+  away.href = '/app/jobs';
+  document.body.append(away);
+  fireEvent.click(away);
+  away.remove();
+};
+const rateCost = () => fireEvent.click(within(rating('Cost and reliability')).getAllByRole('radio')[1] as HTMLElement);
+
+describe('Scenario: Typed text is not lost (AIV-P1-784)', () => {
+  // SAFETY: mutation check: removed setDirty(true) from change -> both tests failed (no prompt, no save before leaving)
+  it('closing the tab right after a change asks first, and no longer once it is saved', async () => {
+    vi.useFakeTimers();
+    show();
+    expect(closing()).toBe(false);
+    rateCost();
+    expect(closing()).toBe(true);
+    await act(() => vi.advanceTimersByTimeAsync(1500));
+    expect(closing()).toBe(false);
+  });
+
+  it('a link saves first; when that fails it stays and says so, and a second press leaves', async () => {
+    vi.useFakeTimers();
+    show();
+    rateCost();
+    fake.save.mockResolvedValue(false);
+    await act(async () => link());
+    expect(fake.push).not.toHaveBeenCalled();
+    expect(screen.getByText('We could not save your draft. Try again.')).toBeTruthy();
+    await act(async () => link());
+    expect(fake.push).toHaveBeenCalledWith('/app/jobs');
+    cleanup();
+    fake.push.mockClear();
+    fake.save.mockReset().mockResolvedValue(true);
+    show();
+    rateCost();
+    await act(async () => link());
+    expect(fake.save).toHaveBeenCalledOnce();
+    expect(fake.push).toHaveBeenCalledWith('/app/jobs');
+  });
+});
+
+// SAFETY: mutation check: any failed save let the next link leave at once -> this test failed (one save, the note lost)
+it('a link pressed after a failed autosave tries the save again before it leaves (AIV-P1-784)', async () => {
+  vi.useFakeTimers();
+  fake.save.mockResolvedValue(false);
+  show();
+  rateCost();
+  await act(() => vi.advanceTimersByTimeAsync(1500));
+  expect(fake.save).toHaveBeenCalledOnce();
+  fake.save.mockResolvedValue(true);
+  await act(async () => link());
+  expect(fake.save).toHaveBeenCalledTimes(2);
+  expect(fake.push).toHaveBeenCalledWith('/app/jobs');
+});
+
 describe('Scenario Outline: A competency that was not tested stays a gap', () => {
   it.each(['Not asked', 'Not answered'])('every question marked "%s" disables the rating', async (mark) => {
     const user = userEvent.setup();
@@ -460,7 +529,7 @@ describe('Scenario: Every competency can be rated', () => {
     fake.submit.mockResolvedValue('updated');
     fake.preview.mockResolvedValue(RATED['Clearly shown']);
     const user = userEvent.setup();
-    show({ competencies: all, draft: startingDraft(all, null) });
+    show({ competencies: all, draft: { ...startingDraft(all, null), recommendation: 'shortlist' } });
     // Listed under their own heading, and drawn only once chosen.
     expect(screen.getByRole('heading', { level: 3, name: 'Other competencies in this job' })).toBeTruthy();
     expect(screen.queryByRole('radiogroup', { name: 'Your assessment: Python service engineering' })).toBeNull();
@@ -744,6 +813,7 @@ const PROPOSALS = [
     excerpt: NOTE,
     atMs: null,
     note: null,
+    question: null,
   },
   {
     competencyId: COST,
@@ -752,13 +822,21 @@ const PROPOSALS = [
     excerpt: 'rolled it back',
     atMs: null,
     note: null,
+    question: null,
   },
 ];
 const summary = (status: 'proposed' | 'filled') => ({
   interviewId: '0190d4a2-0000-7000-9000-000000000060',
   canRateAi: false,
   teams: null,
-  summary: { summaryId: 's-1', status, unusual: false, proposals: status === 'proposed' ? PROPOSALS : [], rated: [] },
+  summary: {
+    summaryId: 's-1',
+    status,
+    unusual: false,
+    proposals: status === 'proposed' ? PROPOSALS : [],
+    notPlanned: [],
+    rated: [],
+  },
 });
 const noteOf = (name: string) =>
   (within(card(name)).getByLabelText('What you saw or heard') as HTMLTextAreaElement).value;
@@ -784,7 +862,7 @@ describe('beside the meeting summary (AIV-P1-115, AIV-P2-097)', () => {
     expect(primary('Submit scorecard')).toBe(true);
   });
 
-  // SAFETY: mutation check: dropped `|| leaveBlocked` from "Start video interview" -> this test failed
+  // SAFETY: mutation check: dropped `|| leaveBlocked` from the live page's button -> this test failed
   it('waits for a running fill before it leaves for the live page or the list (AIV-P1-196)', async () => {
     const user = userEvent.setup();
     const filling = Promise.withResolvers<{ panel: ReturnType<typeof summary>; draft: null }>();
@@ -792,7 +870,7 @@ describe('beside the meeting summary (AIV-P1-115, AIV-P2-097)', () => {
     withSummary('proposed');
     notes();
     await user.click(screen.getByRole('button', { name: 'Fill the scorecard' }));
-    const start = screen.getByRole('button', { name: 'Start video interview' }) as HTMLButtonElement;
+    const start = screen.getByRole('button', { name: 'Open the live page' }) as HTMLButtonElement;
     const close = screen.getByRole('button', { name: 'Save and close' }) as HTMLButtonElement;
     await waitFor(() => expect(start.disabled).toBe(true));
     expect(close.disabled).toBe(true);
@@ -892,6 +970,8 @@ const state = (strength: string | null, provenLevel = 0) => ({ strength, provenL
 const answer = (from: ReturnType<typeof state>, to: ReturnType<typeof state>, score: [number, number]) => ({
   previewId: `p-${String(to.strength)}`,
   backedScore: { from: score[0], to: score[1] },
+  // Not shown takes the claim out of the range too.
+  upperBound: { from: 70, to: to.strength === 'claim' ? 58 : 70 },
   changes: from === to ? [] : [{ competencyId: RETRIEVAL, from, to }],
 });
 const supporting = state('supporting');
@@ -1035,9 +1115,9 @@ describe('a member who may not change the scorecard (AIV-P2-005)', () => {
 });
 
 /** Retrieval rated Clearly shown (previewed), Cost and reliability not tested. */
-async function ready(user: ReturnType<typeof userEvent.setup>, note = NOTE) {
+async function ready(user: ReturnType<typeof userEvent.setup>, note = NOTE, over: Partial<ScorecardData> = {}) {
   fake.preview.mockResolvedValue(RATED['Clearly shown']);
-  show();
+  show(over);
   await user.click(within(rating('Retrieval and evaluation')).getByRole('radio', { name: 'Clearly shown' }));
   if (note) await user.type(within(card('Retrieval and evaluation')).getByLabelText('What you saw or heard'), note);
   for (const button of within(card('Cost and reliability')).getAllByRole('radio', { name: 'Not asked' }))
@@ -1097,6 +1177,220 @@ describe('Scenario: Submitting applies the change', () => {
 });
 
 const FAILED = 'Could not submit. Your ratings are saved.';
+
+// AIV-P1-784, F118 and F122.
+describe('Scenario: The submit names a missing recommendation and previews it with the new range', () => {
+  const none = { draft: startingDraft(competencies, null) };
+
+  // SAFETY: mutation check: dropped the recommendation from submit's ask -> this test failed (the preview opened unasked)
+  it('asks when only the recommendation is missing, "Go back" sends nothing, and "Submit anyway" previews "None chosen"', async () => {
+    const user = userEvent.setup();
+    fake.preview.mockResolvedValue(RATED['Clearly shown']);
+    show(none);
+    for (const name of ['Retrieval and evaluation', 'Cost and reliability']) {
+      await user.click(within(rating(name)).getByRole('radio', { name: 'Clearly shown' }));
+      await user.type(within(card(name)).getByLabelText('What you saw or heard'), NOTE);
+    }
+    await within(effectCard()).findByText('From 55 to 67 of 100 backed by evidence.');
+    await user.click(screen.getByRole('button', { name: 'Submit scorecard' }));
+    expect(screen.getByRole('alert').textContent).toContain('No recommendation is chosen. Submit anyway?');
+    await user.click(screen.getByRole('button', { name: 'Go back' }));
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(screen.queryByText(/No recommendation is chosen/)).toBeNull();
+    await user.click(screen.getByRole('button', { name: 'Submit scorecard' }));
+    await user.click(screen.getByRole('button', { name: 'Submit anyway' }));
+    expect(within(screen.getByRole('dialog')).getByText('None chosen')).toBeTruthy();
+    expect(fake.submit).not.toHaveBeenCalled();
+  });
+
+  // SAFETY: mutation check: left the ask open in change -> this test failed ("No recommendation is chosen", untrue)
+  it('choosing one while it asks takes the question away', async () => {
+    const user = userEvent.setup();
+    await ready(user, NOTE, none);
+    await user.click(screen.getByRole('button', { name: 'Submit scorecard' }));
+    expect(screen.getByText(/No recommendation is chosen/)).toBeTruthy();
+    await user.click(screen.getByRole('radio', { name: 'Ask for more evidence first' }));
+    expect(screen.queryByText(/No recommendation is chosen/)).toBeNull();
+    expect(fake.submit).not.toHaveBeenCalled();
+  });
+
+  it('names both in one question when a competency is not rated either', async () => {
+    const user = userEvent.setup();
+    fake.preview.mockResolvedValue(RATED['Clearly shown']);
+    show(none);
+    await user.click(within(rating('Retrieval and evaluation')).getByRole('radio', { name: 'Clearly shown' }));
+    await user.type(within(card('Retrieval and evaluation')).getByLabelText('What you saw or heard'), NOTE);
+    await within(effectCard()).findByText('From 55 to 67 of 100 backed by evidence.');
+    await user.click(screen.getByRole('button', { name: 'Submit scorecard' }));
+    expect(screen.getByRole('alert').textContent).toContain(
+      '1 of 2 competencies is not rated, and no recommendation is chosen. Submit anyway?',
+    );
+  });
+
+  // SAFETY: mutation check: took the "up to" from the assessment before the ratings -> this test failed (up to 70)
+  it('the preview shows the recommendation and the range after a Not shown, which lowers "up to"', async () => {
+    const user = userEvent.setup();
+    fake.preview.mockResolvedValue(RATED['Not shown']);
+    show({ draft: { ...startingDraft(competencies, null), recommendation: 'not_recommended' } });
+    await user.click(within(rating('Retrieval and evaluation')).getByRole('radio', { name: 'Not shown' }));
+    await user.type(within(card('Retrieval and evaluation')).getByLabelText('What you saw or heard'), NOTE);
+    await within(effectCard()).findByText('Stays at 55 of 100 backed by evidence.');
+    await user.click(screen.getByRole('button', { name: 'Submit scorecard' }));
+    await user.click(screen.getByRole('button', { name: 'Submit anyway' }));
+    const dialog = within(screen.getByRole('dialog'));
+    expect(dialog.getByText('Do not recommend for Round 2')).toBeTruthy();
+    expect(dialog.getAllByText(/up to 58/i).length).toBeGreaterThan(0);
+    expect(dialog.queryByText(/up to 70/i)).toBeNull();
+    expect((await axe.run(screen.getByRole('dialog'))).violations).toEqual([]);
+  });
+});
+
+const guidePage = (over: Partial<ScorecardData>) => (
+  <IntlProvider {...intl}>
+    <ScorecardClient data={data(over)} />
+  </IntlProvider>
+);
+
+// AIV-P1-784, F113.
+describe('Scenario: "No guide yet" is resolved from the scorecard', () => {
+  const bare = competencies.map((c) => ({ ...c, questions: [] }));
+  const none = { guide: null, competencies: bare, draft: startingDraft(bare, null) };
+  // SAFETY: mutation check: the new questions replaced the draft, not joined it -> this test failed (the note was gone)
+  it('suggests questions on a click, and they join the form with the unsaved note and rating kept', async () => {
+    fake.suggest.mockResolvedValue({ status: 'suggested', resultId: 'r1', stale: false, gaps: [] });
+    const user = userEvent.setup();
+    const { rerender } = render(guidePage(none));
+    expect(fake.suggest).not.toHaveBeenCalled();
+    await user.type(within(card('Cost and reliability')).getByLabelText('What you saw or heard'), NOTE);
+    await user.click(within(rating('Cost and reliability')).getByRole('radio', { name: 'Clearly shown' }));
+    await user.click(screen.getByRole('button', { name: 'Suggest questions' }));
+    expect(fake.suggest).toHaveBeenCalledExactlyOnceWith({ candidateId: data().candidateId, jobId: data().jobId });
+    await waitFor(() => expect(fake.refresh).toHaveBeenCalled());
+    // The page reads them again and hands them to the open form.
+    rerender(guidePage({ guide: null }));
+    expect(
+      within(card('Cost and reliability')).getByText(
+        'In the March incident, what did you do in the first thirty minutes?',
+      ),
+    ).toBeTruthy();
+    expect(noteOf('Cost and reliability')).toBe(NOTE);
+    expect(
+      (within(rating('Cost and reliability')).getByRole('radio', { name: 'Clearly shown' }) as HTMLInputElement)
+        .checked,
+    ).toBe(true);
+    expect(screen.queryByText(/^No guide yet\./)).toBeNull();
+  });
+
+  // SAFETY: mutation check: rebuildDraft without the unnamed mark -> this test failed (the ignored rating counted)
+  it('"Not asked" set before there were questions stays, so an ignored rating never starts to count', async () => {
+    fake.suggest.mockResolvedValue({ status: 'suggested', resultId: 'r1', stale: false, gaps: [] });
+    const user = userEvent.setup();
+    const { rerender } = render(guidePage(none));
+    await user.click(within(rating('Cost and reliability')).getByRole('radio', { name: 'Not shown' }));
+    await user.click(within(card('Cost and reliability')).getByRole('radio', { name: 'Not asked' }));
+    await user.click(screen.getByRole('button', { name: 'Suggest questions' }));
+    rerender(guidePage({ guide: null }));
+    expect(within(card('Cost and reliability')).getByText('Not assessed in this round · stays a gap')).toBeTruthy();
+  });
+
+  // SAFETY: mutation check: merged whatever the page read -> this test failed (an empty draft was saved)
+  it('a page that reads no competencies meanwhile never empties the form', async () => {
+    vi.useFakeTimers();
+    const { rerender } = render(guidePage({}));
+    rateCost();
+    await act(() => vi.advanceTimersByTimeAsync(1500));
+    fake.save.mockClear();
+    rerender(guidePage({ competencies: [] }));
+    await act(() => vi.advanceTimersByTimeAsync(3000));
+    expect(fake.save).not.toHaveBeenCalled();
+  });
+
+  it('says why none came, and offers nothing to who may not fill it in or before an assessment', async () => {
+    fake.suggest.mockResolvedValue({ status: 'waiting' });
+    render(guidePage(none));
+    await userEvent.click(screen.getByRole('button', { name: 'Suggest questions' }));
+    expect(await screen.findByText(/^Today’s AI allowance is used up\./)).toBeTruthy();
+    for (const over of [{ canEdit: false }, { assessed: null }]) {
+      cleanup();
+      render(guidePage({ ...none, ...over }));
+      expect(screen.getByText(/^No guide yet\./)).toBeTruthy();
+      expect(screen.queryByRole('button', { name: 'Suggest questions' })).toBeNull();
+    }
+  });
+});
+
+// AIV-P1-784, F123.
+describe('Scenario: Round 1 leads to Round 2 on the confirmation', () => {
+  const done = {
+    submitted: true,
+    canEdit: false,
+    draft: { ...startingDraft(competencies, null), recommendation: 'shortlist' as const },
+  };
+  const nextRound = { interviewId: 'i-1', after: 1, round: 2, name: null };
+
+  it('offers "Plan Round 2" to who may plan it, says what happened and where to give it a time', async () => {
+    fake.plan.mockResolvedValue('planned');
+    show({ ...done, mayPlan: true, nextRound });
+    review();
+    expect(screen.queryByText(/If the job goes on to Round 2/)).toBeNull();
+    await userEvent.click(screen.getByRole('button', { name: 'Plan Round 2' }));
+    expect(fake.plan).toHaveBeenCalledWith('i-1');
+    expect(await screen.findByText(/Next round planned, not scheduled yet\./)).toBeTruthy();
+    expect(screen.getByRole('link', { name: 'Schedule it' }).getAttribute('href')).toBe(
+      `/app/jobs/${data().jobId}/interviews`,
+    );
+  });
+
+  it('tells an interviewer who plans it, and nothing when they did not recommend the person', () => {
+    show({ ...done, mayPlan: false });
+    review();
+    expect(screen.queryByRole('button', { name: 'Plan Round 2' })).toBeNull();
+    expect(screen.getByText('If the job goes on to Round 2, an admin or a recruiter plans it.')).toBeTruthy();
+    cleanup();
+    show({ ...done, mayPlan: false, draft: { ...done.draft, recommendation: 'more_evidence' } });
+    review();
+    expect(screen.queryByText(/If the job goes on to Round 2/)).toBeNull();
+  });
+});
+
+// AIV-P1-784, F115, F117 and F129.
+describe('Scenario: The same count everywhere, and links that land where they say', () => {
+  const other = { ...(competencies[0] as ScorecardCompetency), competencyId: 'c-other', name: 'Python', other: true };
+  const all = [...competencies, other];
+
+  it('the tab, the summary and the position count this round’s competencies only', async () => {
+    show({ competencies: all, draft: startingDraft(all, null) });
+    fireEvent.click(within(rating('Python')).getAllByRole('radio')[1] as HTMLElement);
+    expect(screen.getByText('Other competency 1 of 1')).toBeTruthy();
+    // Rated outside the round: counted nowhere as one of its own.
+    expect(screen.getByRole('radio', { name: /^Interview guide.*0\/2/ })).toBeTruthy();
+    expect(screen.getByText('0 of 2 competencies rated')).toBeTruthy();
+    rating('Cost and reliability');
+    expect(screen.getByText('Competency 2 of 2')).toBeTruthy();
+  });
+
+  it('"Upload transcript" opens the notes with the upload button focused', async () => {
+    withSummary('filled');
+    await userEvent.click(screen.getByRole('button', { name: 'Upload transcript' }));
+    expect(document.activeElement).toBe(screen.getByRole('button', { name: /^Upload transcript \(/ }));
+  });
+
+  it('"Upload transcript" goes to the panel’s title while a summary waits for a decision', async () => {
+    withSummary('proposed');
+    await userEvent.click(screen.getByRole('button', { name: 'Upload transcript' }));
+    expect(document.activeElement).toBe(screen.getByRole('heading', { name: 'Meeting summary' }));
+  });
+
+  it('opens on Review and submit when the live interview ended', () => {
+    render(
+      <IntlProvider {...intl}>
+        <ScorecardClient data={data()} tab="review" />
+      </IntlProvider>,
+    );
+    expect((screen.getByRole('radio', { name: 'Review and submit' }) as HTMLInputElement).checked).toBe(true);
+    expect(screen.getByRole('button', { name: 'Submit scorecard' })).toBeTruthy();
+  });
+});
 
 describe('Scenario: Double submit, and a submit that fails', () => {
   it('"already" says "Already submitted" as submitted, with the ranking, and Submit stays disabled', async () => {
@@ -1246,11 +1540,11 @@ describe('the note limit', () => {
 });
 
 describe('Scenario: A video round offers the live interview page (AIV-P1-196)', () => {
-  it('offers "Start video interview" for an open video round only, saving the draft before it opens the page', async () => {
+  it('offers the live page for an open video round only, saving the draft before it opens the page', async () => {
     const saving = Promise.withResolvers<boolean>();
     fake.save.mockReturnValue(saving.promise);
     show();
-    await userEvent.click(screen.getByRole('button', { name: 'Start video interview' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Open the live page' }));
     // SAFETY: mutation check: pushed before awaiting the save in saveAndGo -> this test failed
     expect(fake.push).not.toHaveBeenCalled();
     saving.resolve(true);
@@ -1258,10 +1552,16 @@ describe('Scenario: A video round offers the live interview page (AIV-P1-196)', 
     cleanup();
     // In person or by phone (AIV-P2-095): no call, so no live page.
     show({ video: false });
-    expect(screen.queryByRole('button', { name: 'Start video interview' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Open the live page' })).toBeNull();
     cleanup();
     show({ submitted: true, canEdit: false });
-    expect(screen.queryByRole('button', { name: 'Start video interview' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Open the live page' })).toBeNull();
+  });
+
+  it('says "video" only with a meeting link (AIV-P1-784)', () => {
+    show({ meetingTool: 'teams', meetingUrl: 'https://teams.live.com/meet/9300000000000' });
+    expect(screen.getByRole('button', { name: 'Start video interview' })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Open the live page' })).toBeNull();
   });
 });
 
@@ -1317,7 +1617,7 @@ describe('Scenario: The scorecard returns to where it was opened from (AIV-P1-71
     await userEvent.click(screen.getByRole('button', { name: 'Save and close' }));
     await waitFor(() => expect(fake.push).toHaveBeenCalledWith(`/app/jobs/${d.jobId}/interviews`));
     fake.push.mockClear();
-    await userEvent.click(screen.getByRole('button', { name: 'Start video interview' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Open the live page' }));
     await waitFor(() =>
       expect(fake.push).toHaveBeenCalledWith(`/app/interviews/${d.interviewId}/live?from=${encodeOrigin(origin)}`),
     );
@@ -1427,7 +1727,7 @@ describe('Scenario: A shorter, focused interview scorecard (AIV-P1-714)', () => 
   });
 
   it('says "No guide yet" and still lets the interviewer rate and take notes', () => {
-    show({ guide: null });
+    show({ guide: null, competencies: competencies.map((c) => ({ ...c, questions: [] })) });
     expect(screen.getByText(/^No guide yet\./)).toBeTruthy();
     expect(within(rating('Retrieval and evaluation')).getAllByRole('radio')).toHaveLength(4);
   });
@@ -1459,14 +1759,14 @@ describe('Scenario: A shorter, focused interview scorecard (AIV-P1-714)', () => 
   });
 
   // AIV-P1-774: marking or rating starts no call, so the button never turns into "Resume".
-  it('a Video round still offers "Start video interview" after a mark and a rating', async () => {
+  it('a Video round still offers the live page after a mark and a rating', async () => {
     const user = userEvent.setup();
     show();
     const [notAsked] = within(card('Retrieval and evaluation')).getAllByRole('radio', { name: 'Not asked' });
     if (!notAsked) throw new Error('fixture');
     await user.click(notAsked);
     await user.click(within(rating('Retrieval and evaluation')).getByRole('radio', { name: 'Partly shown' }));
-    expect(screen.getByRole('button', { name: 'Start video interview' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Open the live page' })).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'Resume video interview' })).toBeNull();
     cleanup();
     show({ video: false });

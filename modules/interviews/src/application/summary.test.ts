@@ -60,6 +60,7 @@ const ctxAs = (role: Role, userId = AYESHA) => ({ workspaceId: 'w1', userId, rol
 const PREVIEW: ScorePreview = {
   previewId: 'p-1',
   backedScore: { from: 55, to: 71 },
+  upperBound: { from: 80, to: 80 },
   changes: [
     {
       competencyId: RETRIEVAL,
@@ -210,6 +211,29 @@ describe('Scenario: Analysing a summary proposes a change and applies nothing', 
     for (const port of Object.values(s.decisions)) expect(port).not.toHaveBeenCalled();
     // The summary's own text never comes back in the view.
     expect(JSON.stringify(read)).not.toContain('showed how answers were graded');
+  });
+
+  // SAFETY: mutation check: gave the said_no proposal the finding not_shown -> this test failed (it could be filled)
+  it('a clear no is quoted beside its competency with no rating, and cannot fill one (AIV-P1-784)', async () => {
+    const s = setup();
+    const no = 'No, I have never run one.';
+    const summaryId = await s.submit(
+      `${TEXT}\nLina Panel: Have you handled the cost of a service?\nDaniel Novak: ${no}`,
+    );
+    await s.analyse(summaryId);
+    const [retrieval, cost] = await s.store.proposals('w1', summaryId);
+    expect(retrieval).toMatchObject({ finding: 'clearly_shown', note: null });
+    expect(cost).toMatchObject({
+      finding: 'not_mentioned',
+      note: 'said_no',
+      excerpt: no,
+      reason: 'Have you handled the cost of a service?',
+      proposedStrength: null,
+    });
+    await expect(
+      s.useCases.fillScorecardFromSummary(ctxAs('interviewer', LINA), summaryId, [COST], LINA),
+    ).rejects.toMatchObject({ code: 'proposal_not_found' });
+    expect(s.calls).not.toContain('draft');
   });
 
   it('a duplicated message stores one proposal set', async () => {

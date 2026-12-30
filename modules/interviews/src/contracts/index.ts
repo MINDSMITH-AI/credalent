@@ -100,6 +100,7 @@ export {
   DISCLOSURE_MAX,
   MINUTES_MAX,
   MINUTES_MIN,
+  SCENARIO_MAX,
   revealInputSchema,
   taskPath,
   TITLE_MAX,
@@ -417,12 +418,14 @@ export interface InterviewsContract {
    * `task_not_started` unless the interview is in progress, `task_open` while another task takes answers,
    * `no_task_consent` when the candidate said no to live tasks (AIV-P1-200), `task_not_found`, `interview_not_found`,
    * `variant_duplicate` for a variant (AIV-P2-056) matching its original or a task already revealed on the job;
-   * a zod error for a malformed input. Writes no score, stage or status.
+   * a zod error for a malformed input. Source `own` is a task the interviewer writes on one of the interview's
+   * competencies: `own_task_invalid` when it is too long or a known phrase in it asks for a personal trait. Writes no score, stage or status.
    */
   revealLiveTask(ctx: WorkspaceContext, interviewId: string, input: RevealInput): Promise<RevealedTask>;
   /**
    * "Send to candidate" (AIV-P2-102): as `revealLiveTask`, but bound to the candidate's interview page, with no token to
-   * paste. Also throws `page_not_open` unless that page asked in the last 30 seconds, and `warm_up_only` for a
+   * paste. Also throws `task_consent_unanswered` until the candidate said yes to live tasks, `page_not_open` unless that
+   * page asked in the last 30 seconds, and `warm_up_only` for a
    * multiple-choice task (`options`) that is the competency's first. Extra time the candidate agreed to is added.
    */
   sendLiveTask(ctx: WorkspaceContext, interviewId: string, input: RevealInput): Promise<SentTask>;
@@ -462,6 +465,16 @@ export interface InterviewsContract {
   listConsents(ctx: WorkspaceContext, interviewIds: string[]): Promise<Record<string, Consent | null>>;
   /** What `offerTimes` would answer, with the same refusals, writing nothing: for its preview. */
   checkTimes(ctx: WorkspaceContext, input: CheckTimesInput): Promise<CheckTimesResult>;
+  /**
+   * Takes back an offer nobody has chosen from yet (AIV-P1-784): its link opens nothing. `alongside` stops its email if it
+   * has not left. `interview.times_withdrawn` is audited last. Who as `offerTimes`. Throws `not_schedulable` once a time
+   * was chosen or booked; with no open offer it does nothing. Contacts nobody.
+   */
+  withdrawTimes(
+    ctx: WorkspaceContext,
+    interviewId: string,
+    alongside?: (offerId: string) => Promise<void>,
+  ): Promise<void>;
   /**
    * The offers still to act on or just answered (AIV-P1-312), for admins and recruiters (none for other roles): waiting,
    * its email not delivered, every time gone, expired, or picked and not yet held. Writes nothing.

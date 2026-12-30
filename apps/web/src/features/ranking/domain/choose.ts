@@ -15,7 +15,9 @@ export const chooseSchema = z.object({
 });
 
 export type ChooseResult =
-  { ok: true; chosen: number } | { ok: false; error: 'invalid' | 'notOnJob' | 'notAssessed' | 'refused' | 'failed' };
+  /** `nobody`: why no one was chosen: all were removed from the job, or had moved on otherwise. */
+  | { ok: true; chosen: number; nobody?: 'removed' | 'moved' }
+  | { ok: false; error: 'invalid' | 'notOnJob' | 'notAssessed' | 'refused' | 'failed' };
 
 /**
  * The selected rows in rank order. Someone already chosen (`interview`) gets no second interview, and someone the hiring
@@ -38,8 +40,10 @@ export type ChooseView = {
   reasonValid: boolean;
   /** Why the last confirm was refused, for the card's message. */
   error: 'notOnJob' | 'notAssessed' | 'failed' | null;
-  /** How many were chosen by the last confirm, for the success message. */
+  /** How many were chosen by the last confirm, for the success message; null when it chose nobody. */
   done: number | null;
+  /** The last confirm chose nobody, and why: said as that, never as a success (AIV-P1-784). */
+  nobody: 'removed' | 'moved' | null;
   /** Rejects when nothing was saved, so the card shows "Nothing was changed". */
   onConfirm: () => Promise<void>;
   onCancel: () => void;

@@ -96,13 +96,20 @@ export type Preview = z.infer<typeof previewSchema>;
 export type TaskSource =
   | { kind: 'guide'; competencyId: string }
   | { kind: 'library'; taskId: string; competencyId: string }
-  | { kind: 'explain_own_code'; itemId: string; finding: number; question: string; competencyId: string };
+  | { kind: 'explain_own_code'; itemId: string; finding: number; question: string; competencyId: string }
+  /** Written by the interviewer in the preview card (AIV-P1-784). */
+  | { kind: 'own'; competencyId: string };
+
+/** What the preview card may change; the scenario and competency only on the interviewer's own task. */
+export type PreviewPatch = Partial<Preview> & { scenario?: string; competencyId?: string };
 
 /** A task shown in the preview card: exactly what the candidate will see, bar the time left and the answer box. */
 export type Candidate = Preview & { source: TaskSource; scenario: string; code?: TaskPage['code'] };
 
 /** The suggested time to explain a file (AIV-P2-103); the interviewer may change it in the preview. */
 export const OWN_CODE_MINUTES = 5;
+/** The time a task written here starts with; the interviewer may change it. */
+export const OWN_TASK_MINUTES = 10;
 
 /**
  * A multiple-choice warm-up's options, one per line (AIV-P2-102); undefined for a written task. More or fewer than 2 to 6
@@ -127,10 +134,15 @@ export type LiveTaskPanelData = {
   canReveal: boolean;
   /** `send`: the live page (AIV-P2-102), a task goes to the candidate's interview page; `link`: the scorecard, a link to paste. */
   mode: 'link' | 'send';
-  /** Whether a task may go to the candidate's page, and whether their tasks run longer (derived by the scorecard). */
-  sendTo: { agreed: boolean; longer: boolean };
+  /** What the candidate answered about live tasks, and whether their tasks run longer (derived by the scorecard). */
+  sendTo: { tasks: 'agreed' | 'declined' | 'unanswered'; longer: boolean };
   /** Only an interview in progress takes a reveal; the server says so to anyone who tries before. */
-  competencies: { competencyId: string; name: string; guideTask: (Preview & { scenario: string }) | null }[];
+  competencies: {
+    competencyId: string;
+    name: string;
+    /** Not planned for this round: no task is written on it. */ other?: boolean;
+    guideTask: (Preview & { scenario: string }) | null;
+  }[];
   tasks: LiveTaskView[];
 };
 
@@ -138,6 +150,7 @@ export type PanelError =
   | 'task_not_started'
   | 'task_open'
   | 'no_task_consent'
+  | 'task_consent_unanswered'
   | 'task_not_found'
   | 'task_closed'
   | 'page_not_open'
@@ -145,6 +158,7 @@ export type PanelError =
   | 'variant_failed'
   | 'variant_duplicate'
   | 'variant_invalid'
+  | 'own_task_invalid'
   | 'failed';
 
 /** The interviewer panel's model (`useLiveTaskController`). */
@@ -172,6 +186,8 @@ export type LiveTaskModel = {
   drafting: boolean;
   onReveal: (competencyId: string) => void;
   onPick: () => Promise<void>;
+  /** "Write a task" (AIV-P1-784): an empty one in the preview card. */
+  onWrite: () => void;
   /** The multiple-choice options as typed, one per line (AIV-P2-102). */
   onOptions: (text: string) => void;
   optionsText: string;
@@ -179,7 +195,7 @@ export type LiveTaskModel = {
   onOwnCode: () => Promise<void>;
   /** `title`: the task's title in the page's language, which the interviewer may change in the preview. */
   onExplain: (file: OwnCodeFile, title: string) => void;
-  onChange: (patch: Partial<Preview>) => void;
+  onChange: (patch: PreviewPatch) => void;
   onCancel: () => void;
   onConfirm: () => Promise<boolean>;
   onSaveToLibrary: () => Promise<void>;

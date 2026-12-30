@@ -378,16 +378,20 @@ describe('loadInterviews', () => {
 });
 
 describe('countOngoingInterviews (the sidebar count)', () => {
-  it('counts the ongoing list the page shows', async () => {
+  it('counts the interviews booked or under way, never one still to schedule (AIV-P1-784)', async () => {
     inWorkspace();
-    fake.list.mockResolvedValue([interview({}), interview({ id: 'i2' })]);
+    fake.list.mockResolvedValue([
+      interview({}),
+      interview({ id: 'i2', status: 'scheduled' }),
+      interview({ id: 'i3', status: 'in_progress', interviewerUserId: CPO }),
+    ]);
     expect(await countOngoingInterviews()).toEqual({ total: 2, due: 0 });
     expect(fake.list).toHaveBeenCalledExactlyOnceWith(ctx, 'ongoing');
   });
 
   it('says how many of them are scorecards due, for the badge’s accessible name', async () => {
     inWorkspace();
-    fake.list.mockResolvedValue([interview({}), interview({ id: 'i2', status: 'scorecard_due' })]);
+    fake.list.mockResolvedValue([interview({ status: 'scheduled' }), interview({ id: 'i2', status: 'scorecard_due' })]);
     expect(await countOngoingInterviews()).toEqual({ total: 2, due: 1 });
   });
 
@@ -484,7 +488,7 @@ it('gives the offers of times still open or with none left, and my due scorecard
   const data = await loadInterviews();
   expect(data?.timeOffers).toEqual({
     a: { state: 'waiting', until: expiresAt.toISOString() },
-    b: { state: 'closed' },
+    b: { state: 'allGone' },
     c: { state: 'closed' },
     e: { state: 'undelivered' },
   });

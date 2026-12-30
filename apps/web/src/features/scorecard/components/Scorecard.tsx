@@ -137,8 +137,11 @@ export type ScorecardHandlers = {
   confirming: boolean;
   onConfirm: () => Promise<void>;
   onCancelConfirm: () => void;
-  /** "3 of 7 competencies are not rated. Submit anyway?" while it waits for the person (AIV-P1-172); null otherwise. */
-  unrated: { count: number; of: number } | null;
+  /**
+   * What is still open while "Submit anyway?" waits for the person: competencies not rated (AIV-P1-172), no
+   * recommendation chosen (AIV-P1-784), or both; null otherwise.
+   */
+  unrated: { count: number; of: number; noRecommendation: boolean } | null;
   onRateThem: () => void;
   onSubmitAnyway: () => void;
   /** The ISO start of an interview that has not happened yet, while the ask "Submit the scorecard now?" waits (AIV-P1-487). */
@@ -159,7 +162,14 @@ import type { ReactNode } from 'react';
 import { PLAIN_TRAIL as PLAIN, type Trail } from '@/features/interviews/domain/origin.ts';
 import type { Finding } from '@/features/evidence-profile';
 import type { ScoreFigures } from '@/features/ranking/domain/score.ts';
-import type { Layout, ScorecardData, SubmitOutcome, Tab } from '../domain/scorecard.ts';
+import {
+  liveCoverage,
+  othersOf,
+  type Layout,
+  type ScorecardData,
+  type SubmitOutcome,
+  type Tab,
+} from '../domain/scorecard.ts';
 import { Competency } from './Competency.tsx';
 import { CompetencyList } from './CompetencyList.tsx';
 import { ReviewStage } from './ReviewStage.tsx';
@@ -186,10 +196,18 @@ export function Scorecard({
   leaveBlocked = false,
   findings = new Map(),
   canAsk = false,
+  planNext,
+  planNextOutcome,
+  suggest,
 }: {
   view: Ready;
   /** The tab and competency shown (`useScorecardLayout`). */
   layout: Layout;
+  /** "Plan Round 2" on the submitted scorecard (AIV-P1-784). */
+  planNext?: ReactNode;
+  planNextOutcome?: ReactNode;
+  /** "Suggest questions" where there is no guide yet (AIV-P1-784), for who fills the scorecard in. */
+  suggest?: { pending: boolean; says: 'waiting' | 'failed' | 'no_gaps' | null; onSuggest: () => void } | undefined;
   /** The member may ask Credalent (useAskAssistant is not null): the assistant strip shows. */
   canAsk?: boolean;
   /** Each competency's Not shown findings from the score history (AIV-P1-473). */
@@ -216,7 +234,7 @@ export function Scorecard({
   leaveBlocked?: boolean;
 }) {
   const t = useTranslations();
-  const { narrow, tab, setTab, currentId, setCurrentId, taskOpen, openTask, openNote } = layout;
+  const { narrow, tab, setTab, currentId, setCurrentId, taskOpen, openTask, openNote, openUpload } = layout;
   const ready = view;
   const competencies = ready.competencies;
   const current = competencies.find((c) => c.competencyId === currentId) ?? competencies[0];
@@ -225,7 +243,9 @@ export function Scorecard({
   const submitted = ready.submitted || done;
   const index = current ? competencies.indexOf(current) : -1;
   const wideTab: Tab = tab === 'questions' ? 'guide' : tab;
-  const rated = ready.draft.competencies.filter((c) => c.rating).length;
+  // The round's own competencies, as the summary, the review and the live page count them (AIV-P1-784).
+  const cover = liveCoverage(ready.draft, othersOf(competencies));
+  const group = competencies.filter((c) => c.other === current?.other);
   const tabs = narrow
     ? [
         { value: 'guide', label: t('scorecard.tabs.guide') },
@@ -234,7 +254,7 @@ export function Scorecard({
         { value: 'review', label: t('scorecard.tabs.reviewShort') },
       ]
     : [
-        { value: 'guide', label: t('scorecard.tabs.guide'), count: `${rated}/${ready.draft.competencies.length}` },
+        { value: 'guide', label: t('scorecard.tabs.guide'), count: `${cover.rated}/${cover.competencies}` },
         { value: 'notes', label: t('scorecard.tabs.notes') },
         { value: 'review', label: t('scorecard.tabs.review') },
       ];
@@ -287,7 +307,21 @@ export function Scorecard({
                 : t(ready.guide.status === 'no_gaps' ? 'scorecard.guide.noGaps' : 'scorecard.guide.failed')}
             </p>
           )}
-          {!ready.guide && <p className="text-body text-text-2">{t('scorecard.guide.none')}</p>}
+          {/* With questions suggested there is something to ask, guide or not. */}
+          {!ready.guide && competencies.every((c) => c.questions.length === 0) && (
+            <div className="flex flex-wrap items-center gap-3">
+              <p className="text-body text-text-2">{t('scorecard.guide.none')}</p>
+              {suggest && (
+                <Button size="compact" disabled={suggest.pending} onClick={suggest.onSuggest}>
+                  {t(suggest.pending ? 'scorecard.guide.suggesting' : 'scorecard.guide.suggest')}
+                </Button>
+              )}
+              {/* Mounted empty, so what it says is announced. */}
+              <output className="text-body text-text empty:hidden">
+                {suggest?.says && t(`scorecard.guide.said.${suggest.says}`)}
+              </output>
+            </div>
+          )}
           <div className="grid items-start gap-5 min-[1100px]:grid-cols-[250px_minmax(0,1fr)_300px]">
             <div>
               {current && (
@@ -319,7 +353,11 @@ export function Scorecard({
                   {t('scorecard.nav.previous')}
                 </Button>
                 <span className="text-meta text-text-2">
-                  {t('scorecard.nav.position', { n: index + 1, of: competencies.length })}
+                  {current &&
+                    t(current.other ? 'scorecard.nav.positionOther' : 'scorecard.nav.position', {
+                      n: group.indexOf(current) + 1,
+                      of: group.length,
+                    })}
                 </span>
                 <Button
                   variant="secondary"
@@ -337,7 +375,7 @@ export function Scorecard({
                 audit={audit}
                 tools={{
                   addLiveTask: liveTask && !taskOpen ? openTask : null,
-                  transcript: meeting ? () => setTab('notes') : null,
+                  transcript: meeting ? openUpload : null,
                 }}
                 onViewScore={() => setTab('review')}
                 onReview={() => setTab('review')}
@@ -360,6 +398,8 @@ export function Scorecard({
             confirmBody={confirmBody}
             quietSubmit={quietSubmit}
             onEdit={openNote}
+            planNext={planNext}
+            planNextOutcome={planNextOutcome}
           />
         </div>
       </div>

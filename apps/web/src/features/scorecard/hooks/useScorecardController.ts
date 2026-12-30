@@ -10,8 +10,9 @@ import {
 import type { Route } from 'next';
 import { useRouter } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
+import { guardLeaving } from '@/features/forms';
 import { JOB_GONE } from '@/features/interviews/domain/origin.ts';
-import { othersOf, unratedCount, type ScorecardData, type SubmitOutcome } from '../domain/scorecard.ts';
+import { othersOf, startingDraft, unratedCount, type ScorecardData, type SubmitOutcome } from '../domain/scorecard.ts';
 import { saveScorecardDraft } from '../services/saveDraft.ts';
 import { submitScorecard } from '../services/submitScorecard.ts';
 
@@ -33,10 +34,13 @@ export function useScorecardController(data: ScorecardData, back = '/app/intervi
   // SAFETY: kept with the draft it came with: a refresh reads the interview again, while the form keeps these words.
   const [interviewerUserId] = useState(data.interviewerUserId);
   const [saving, setSaving] = useState<'idle' | 'saving' | 'saved' | 'failed' | 'newInterviewer'>('idle');
+  // Typed and not stored yet: closing the tab asks first, and a link saves before it leaves (AIV-P1-784).
+  const [dirty, setDirty] = useState(false);
   // "Submit scorecard" was chosen: from then on the form says what still blocks it.
   const [checked, setChecked] = useState(false);
   const [outcome, setOutcome] = useState<SubmitOutcome | 'submitting' | null>(null);
-  // "3 of 7 competencies are not rated. Submit anyway?": the preview id to submit with once confirmed (AIV-P1-172).
+  // "3 of 7 competencies are not rated. Submit anyway?", or no recommendation is chosen: the preview id to submit with
+  // once confirmed (AIV-P1-172, AIV-P1-784).
   const [unratedAsk, setUnratedAsk] = useState<{ previewId: string | null } | null>(null);
   // "This interview is scheduled for Wed 16 Dec, 10:30. Submit the scorecard now?": the preview id to carry on with (AIV-P1-487).
   const [earlyAsk, setEarlyAsk] = useState<{ previewId: string | null } | null>(null);
@@ -56,14 +60,17 @@ export function useScorecardController(data: ScorecardData, back = '/app/intervi
     // shortcut: a scorecard opened on a closed job looks editable until its first save is refused (the job's page then
     // says the changes were not saved, AIV-P1-766); open it read-only if interviewers report it.
     // A throw would reach the error boundary and take the typed notes with it.
+    const sent = latest.current;
     const saved = await saveScorecardDraft({
       interviewId: data.interviewId,
-      draft: latest.current,
+      draft: sent,
       interviewerUserId,
     }).catch(() => false);
     setSaving(
       saved === true ? 'saved' : saved === false ? 'failed' : saved === 'newInterviewer' ? 'newInterviewer' : 'idle',
     );
+    // Stored, or refused for good (the form says why): either way there is nothing left to wait for.
+    if (saved !== false && latest.current === sent) setDirty(false);
     // Submitted from another tab, or by a request that answered after it had committed, or cancelled: the form says
     // which, and the page reads the closed interview.
     if (saved === 'submitted' || saved === 'closed') {
@@ -76,7 +83,21 @@ export function useScorecardController(data: ScorecardData, back = '/app/intervi
     return saved;
   };
 
-  // Leaving by another link within the autosave delay still saves what was typed.
+  // Closing or reloading the tab gets the browser's own prompt; a link saves first and stays, saying so, when that fails.
+  // Pressed again with nothing changed since, it leaves: the person has been told.
+  const told = useRef<ScorecardDraft | null>(null);
+  // No dependency list: the guard calls this render's functions, and listening again costs nothing.
+  useEffect(() =>
+    dirty
+      ? guardLeaving((href) => {
+          if (told.current === latest.current) return router.push(href as Route);
+          told.current = latest.current;
+          void saveAndGo(href);
+        })
+      : undefined,
+  );
+
+  // Leaving with Back within the autosave delay still saves what was typed.
   useEffect(
     () => () => {
       if (timer.current === undefined) return;
@@ -93,7 +114,10 @@ export function useScorecardController(data: ScorecardData, back = '/app/intervi
   const change = (next: ScorecardDraft) => {
     latest.current = next;
     setDraft(next);
+    setDirty(true);
     setFocusNote(null);
+    // Both were asked about the draft before this change.
+    setUnratedAsk(null);
     setConfirming(null);
     clearTimeout(timer.current);
     timer.current = setTimeout(() => void save(), AUTOSAVE_MS);
@@ -103,6 +127,19 @@ export function useScorecardController(data: ScorecardData, back = '/app/intervi
       ...latest.current,
       competencies: latest.current.competencies.map((c) => (c.competencyId === competencyId ? edit(c) : c)),
     });
+
+  // The page read new questions (a guide, or those just suggested, AIV-P1-784): they join the form with every note,
+  // rating and mark kept, unsaved ones included.
+  const asked = JSON.stringify(data.competencies.map((c) => [c.competencyId, c.questions.map((q) => q.text)]));
+  const shown = useRef(asked);
+  useEffect(() => {
+    if (shown.current === asked || !data.canEdit) return;
+    // SAFETY: never fewer competencies than the form holds (a newer scoring guide reads as none): that would save it empty.
+    if (!latest.current.competencies.every((c) => data.competencies.some((d) => d.competencyId === c.competencyId)))
+      return;
+    shown.current = asked;
+    change(startingDraft(data.competencies, latest.current));
+  });
 
   const blocked = checked && nothingAssessed(draft);
   const noNote = checked ? unexplained(draft) : [];
@@ -149,8 +186,12 @@ export function useScorecardController(data: ScorecardData, back = '/app/intervi
     onSaveAndGo: saveAndGo,
     /** Saves, then runs `go`: what leaves the page reads the draft. */
     onSaveThen: saveThen,
-    /** "N of M competencies are not rated. Submit anyway?" while it waits for the person; null otherwise. */
-    unrated: unratedAsk && { count: unratedCount(draft, others), of: draft.competencies.length - others.size },
+    /** What "Submit anyway?" asks about while it waits for the person; null otherwise. */
+    unrated: unratedAsk && {
+      count: unratedCount(draft, others),
+      of: draft.competencies.length - others.size,
+      noRecommendation: draft.recommendation === null,
+    },
     /** The interview has not started yet: the ask comes before anything else is checked; null otherwise. */
     early: earlyAsk && data.scheduledAt,
     onNotYet: () => setEarlyAsk(null),
@@ -193,8 +234,10 @@ export function useScorecardController(data: ScorecardData, back = '/app/intervi
     // SAFETY: a scorecard for an interview that has not happened yet is sent only once the person says so (AIV-P1-487).
     if (!earlyConfirmed && data.scheduledAt && new Date(data.scheduledAt) > new Date())
       return setEarlyAsk({ previewId });
-    // SAFETY: a competency left unrated stays a gap; nothing is submitted until the person confirms that.
-    if (!unratedConfirmed && unratedCount(latest.current, others) > 0) return setUnratedAsk({ previewId });
+    // SAFETY: a competency left unrated stays a gap, and a missing recommendation is named; nothing is submitted until
+    // the person confirms that.
+    if (!unratedConfirmed && (unratedCount(latest.current, others) > 0 || latest.current.recommendation === null))
+      return setUnratedAsk({ previewId });
     // SAFETY: nothing is sent until the person confirms the preview (AGENTS.md 1.5).
     setConfirming({ previewId });
   }

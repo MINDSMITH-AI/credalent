@@ -6,7 +6,7 @@ import { toConsentView } from '@/features/interview-consent';
 import { evidenceCards } from '@/features/evidence-profile/domain/evidenceCards.ts';
 import { profileHref } from '@/features/evidence-profile/domain/profile.ts';
 import { questionsView } from '@/features/evidence-profile/domain/questions.ts';
-import { toInterviewRows } from '@/features/interviews';
+import { nextRoundOffer, plansRounds, toInterviewRows } from '@/features/interviews';
 import { getAssessment } from '@/server/assessment';
 import { getEvidence } from '@/server/evidence';
 import { getFiles } from '@/server/files';
@@ -95,6 +95,7 @@ export async function loadScorecard(interviewId: string): Promise<ScorecardData 
         },
       };
     });
+    const submitted = interview.status === 'completed' || interview.scorecardEarly;
     return {
       interviewId,
       jobId,
@@ -118,7 +119,9 @@ export async function loadScorecard(interviewId: string): Promise<ScorecardData 
       meetingUrl: interview.meetingUrl,
       meetingTool: interview.meetingTool,
       // Scored before its time reads scheduled (AIV-P1-487) but its scorecard is in.
-      submitted: interview.status === 'completed' || interview.scorecardEarly,
+      submitted,
+      nextRound: submitted ? await nextRoundOffer(ctx, interview) : null,
+      mayPlan: plansRounds(ctx, jobId),
       assessed: assessed && {
         at: assessed.assessedAt.toISOString(),
         backedScore: assessed.backedScore,

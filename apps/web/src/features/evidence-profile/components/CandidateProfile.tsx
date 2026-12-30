@@ -82,7 +82,7 @@ import { AgainstNeed } from './AgainstNeed.tsx';
 import { CorrectName } from './CorrectName.tsx';
 import { CvStatusLine } from './CvStatusLine.tsx';
 import { EvidenceCards } from './EvidenceCards.tsx';
-import { compareItem, GlanceActions, GlanceSummary, GlanceWhy } from './Glance.tsx';
+import { compareItem, GlanceActions, GlanceSummary, GlanceWhy, goesOn } from './Glance.tsx';
 import { ListedProfiles } from './ListedProfiles.tsx';
 import { SkillAssessment } from './SkillAssessment.tsx';
 import { ScoreTimeline } from './ScoreTimeline.tsx';
@@ -178,6 +178,7 @@ export function CandidateProfile({
   target,
   onTargetClosed,
   banner,
+  planNext,
   removal,
   children,
   history,
@@ -221,6 +222,8 @@ export function CandidateProfile({
   /** The competency holding `target` was closed by hand (AIV-P1-257): the page drops the fragment. */
   onTargetClosed?: (() => void) | undefined;
   /** The primary action's preview and its success message, from the feature that owns the action. */
+  /** "Plan Round 2" (AIV-P1-784), with `actions.nextRound`: the summary's one primary button. */
+  planNext?: ReactNode;
   /** "Remove from job" or "Restore to job" (AIV-P1-465): a secondary action in the summary's own row, after its buttons. */
   removal?: ReactNode;
   banner?: ReactNode;
@@ -404,12 +407,15 @@ export function CandidateProfile({
           requestedAt={actions?.requestedAt}
           requestState={actions?.requestState}
           requestFailure={actions?.requestFailure}
+          nextRound={actions?.nextRound}
+          mayAsk={!!actions?.requestEvidence}
           actions={
             actions && (
               <GlanceActions
                 assess={actions.assess}
                 invite={actions.invite}
                 shortlist={actions.shortlist}
+                planNext={planNext}
                 requestEvidence={actions.requestEvidence}
                 focusRequestEvidence={actions.focusRequestEvidence}
                 removal={removal}
@@ -419,6 +425,7 @@ export function CandidateProfile({
                   !view.hired &&
                   !actions.requestedAt &&
                   actions.requestState !== 'answered' &&
+                  !(glance.row && goesOn(glance.row)) &&
                   (glance.row?.noEvidence === true || score?.backedScore === 0)
                 }
               />

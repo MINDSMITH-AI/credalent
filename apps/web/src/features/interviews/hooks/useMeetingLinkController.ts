@@ -1,7 +1,6 @@
 import { meetingUrlSchema } from '@credalent/interviews';
 import { useState } from 'react';
 import { usePending } from '@/features/pending';
-import type { InterviewRow } from '../domain/interviews.ts';
 import type { MeetingLinkError, MeetingLinkView } from '../domain/meetingLink.ts';
 import * as actions from '../services/setMeetingLink.ts';
 
@@ -10,7 +9,7 @@ import * as actions from '../services/setMeetingLink.ts';
  * server's runs first, so a refused link never leaves the browser; a refusal keeps the dialog open with what was typed.
  */
 export function useMeetingLinkController(services: Pick<typeof actions, 'setMeetingLink'> = actions): MeetingLinkView {
-  const [row, setRow] = useState<InterviewRow | null>(null);
+  const [row, setRow] = useState<MeetingLinkView['row']>(null);
   const [url, setUrl] = useState('');
   const [error, setError] = useState<MeetingLinkError | null>(null);
   const [pending, run] = usePending();

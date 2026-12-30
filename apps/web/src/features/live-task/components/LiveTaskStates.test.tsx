@@ -3,6 +3,7 @@ import { intlConfig } from '@credalent/i18n';
 import { IntlProvider } from '@credalent/i18n/react';
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import axe from 'axe-core';
 import type { ReactNode } from 'react';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import type { LiveTaskModel, TaskPage as TaskPageData, TaskPageModel } from '../domain/liveTask.ts';
@@ -74,7 +75,7 @@ describe('Scenario Outline: The cost cap stops model calls (the page)', () => {
 const panel = (error: LiveTaskModel['error'], over: Partial<LiveTaskModel> = {}): LiveTaskModel => ({
   canReveal: true,
   mode: 'link',
-  sendTo: { agreed: true, longer: false },
+  sendTo: { tasks: 'agreed', longer: false },
   sentNote: false,
   optionsText: '',
   onOptions: noop,
@@ -99,6 +100,7 @@ const panel = (error: LiveTaskModel['error'], over: Partial<LiveTaskModel> = {})
   onPick: async () => {},
   onUse: noop,
   onOwnCode: async () => {},
+  onWrite: noop,
   onExplain: noop,
   onChange: noop,
   onCancel: noop,
@@ -163,6 +165,41 @@ describe('Scenario: The task preview’s actions fit its narrow card (AIV-P1-724
   });
 });
 
+const own = (over: Partial<NonNullable<LiveTaskModel['preview']>> = {}) =>
+  ({
+    title: 'Cache it',
+    scenario: '',
+    aiPolicy: 'not_allowed',
+    minutes: 10,
+    source: { kind: 'own', competencyId: 'c1' },
+    ...over,
+  }) as LiveTaskModel['preview'];
+
+const confirm = () => screen.getByRole('button', { name: 'Reveal and copy link' }) as HTMLButtonElement;
+
+describe('Scenario: Write a live task (AIV-P1-784)', () => {
+  it('is offered beside the library, and an empty library says so', async () => {
+    const onWrite = vi.fn();
+    wrap(<LiveTaskPanel model={panel(null, { preview: null, library: [], onWrite })} />);
+    expect(screen.getByText(/Write one instead\.$/)).toBeTruthy();
+    await userEvent.click(screen.getByRole('button', { name: 'Write a task' }));
+    expect(onWrite).toHaveBeenCalledOnce();
+  });
+
+  it('takes the task’s words before it can go out, offers no variant or library, and has no axe violation', async () => {
+    const onChange = vi.fn();
+    const { container } = wrap(<LiveTaskPanel model={panel(null, { preview: own(), onChange })} />);
+    expect(confirm().disabled).toBe(true);
+    await userEvent.type(screen.getByLabelText('The task'), 'S');
+    expect(onChange).toHaveBeenCalledWith({ scenario: 'S' });
+    expect(screen.queryByRole('button', { name: 'More actions' })).toBeNull();
+    expect((await axe.run(container)).violations).toEqual([]);
+    cleanup();
+    wrap(<LiveTaskPanel model={panel(null, { preview: own({ scenario: 'Sketch a cache.' }) })} />);
+    expect(confirm().disabled).toBe(false);
+  });
+});
+
 describe('Scenario: Send a live challenge (AIV-P2-102)', () => {
   it('the live page offers "Send to candidate" and nothing to copy; a sent task reads so', () => {
     wrap(<LiveTaskPanel model={panel(null, { mode: 'send', sentNote: false })} />);
@@ -178,6 +215,10 @@ describe('Scenario: Send a live challenge (AIV-P2-102)', () => {
     ['page_not_open', 'Send a task once the candidate has opened their interview page.'],
     ['task_open', 'Close the open task before sending another.'],
     ['no_task_consent', 'The candidate did not agree to live tasks.'],
+    [
+      'task_consent_unanswered',
+      'The candidate has not been asked about live tasks yet, or has not answered. They are asked on their interview page.',
+    ],
     ['warm_up_only', 'Send a written task on this competency first. A warm-up is never its only task.'],
   ] as const)('says %s in words', (error, words) => {
     wrap(<LiveTaskPanel model={panel(error, { mode: 'send', preview: null })} />);
@@ -186,14 +227,29 @@ describe('Scenario: Send a live challenge (AIV-P2-102)', () => {
 
   it('says the extra time the candidate asked for, and for a candidate who did not agree offers no controls', () => {
     wrap(
-      <LiveTaskPanel model={panel(null, { mode: 'send', preview: null, sendTo: { agreed: true, longer: true } })} />,
+      <LiveTaskPanel model={panel(null, { mode: 'send', preview: null, sendTo: { tasks: 'agreed', longer: true } })} />,
     );
     expect(screen.getByText('The candidate asked for extra time: challenges run 50% longer.')).toBeTruthy();
     cleanup();
     wrap(
-      <LiveTaskPanel model={panel(null, { mode: 'send', preview: null, sendTo: { agreed: false, longer: false } })} />,
+      <LiveTaskPanel
+        model={panel(null, { mode: 'send', preview: null, sendTo: { tasks: 'declined', longer: false } })}
+      />,
     );
     expect(screen.getByText('The candidate did not agree to live tasks.')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: /Preview task/ })).toBeNull();
+  });
+
+  it('Scenario: Not asked is not refused (AIV-P1-784): no answer says so, never "did not agree"', () => {
+    wrap(
+      <LiveTaskPanel
+        model={panel(null, { mode: 'send', preview: null, sendTo: { tasks: 'unanswered', longer: false } })}
+      />,
+    );
+    expect(
+      screen.getByText(/^The candidate has not been asked about live tasks yet, or has not answered\./),
+    ).toBeTruthy();
+    expect(screen.queryByText(/did not agree/)).toBeNull();
     expect(screen.queryByRole('button', { name: /Preview task/ })).toBeNull();
   });
 

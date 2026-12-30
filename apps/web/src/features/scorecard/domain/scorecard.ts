@@ -15,6 +15,7 @@ import type { SuggestedQuestions } from '@credalent/assessment';
 import { z } from 'zod';
 import type { EvidenceCard } from '@/features/evidence-profile/domain/evidenceCards.ts';
 import type { QuestionView } from '@/features/evidence-profile/domain/questions.ts';
+import type { NextRoundOffer } from '@/features/interviews/domain/interviews.ts';
 import { STRENGTHS } from '@/features/rubric/domain/rubric.ts';
 
 // The interview scorecard (AIV-P2-004) as the page hands it to the browser. Pure. The rules (what counts as not
@@ -102,7 +103,7 @@ export const codeQuestions = <Q extends { code?: readonly unknown[] }>(
 type CompetencyState = ScorePreview['changes'][number]['from'];
 
 /** The assessment's preview of the ratings (`previewScorecardRatings`), as far as the panel shows it. */
-export type EffectPreview = Pick<ScorePreview, 'backedScore' | 'previewId'> & {
+export type EffectPreview = Pick<ScorePreview, 'backedScore' | 'upperBound' | 'previewId'> & {
   changes: { competencyId: string; from: CompetencyState; to: CompetencyState }[];
 };
 
@@ -119,7 +120,14 @@ export type EffectLine = {
 /** The panel's states: nothing rated yet, the first preview on its way, not previewable now, or the preview. */
 export type EffectState =
   | { status: 'empty' | 'pending' | 'unavailable' | 'notHeld' }
-  | { status: 'ready'; lines: EffectLine[]; backedScore: EffectPreview['backedScore']; previewId: string };
+  | {
+      status: 'ready';
+      lines: EffectLine[];
+      backedScore: EffectPreview['backedScore'];
+      /** The new "up to N if claims hold". */
+      upTo: number;
+      previewId: string;
+    };
 
 // Strong 4, Medium 3, Supporting 2, Claim only 1, no evidence 0.
 const order = (strength: Strength | null) => (strength ? STRENGTHS.length - STRENGTHS.indexOf(strength) : 0);
@@ -218,6 +226,10 @@ export type ScorecardData = {
   meetingTool: MeetingTool | null;
   /** The scorecard was submitted: the interview is completed (AIV-P2-006). */
   submitted: boolean;
+  /** The round to offer once it is submitted, for who may plan it (AIV-P1-784); null for anyone else. */
+  nextRound?: NextRoundOffer | null;
+  /** Admins and recruiters, who plan the rounds; an interviewer is told who does. */
+  mayPlan?: boolean;
   /** What the candidate agreed to (AIV-P1-200); null: no answer, counts as no; undefined: not visible to this member. Display only: never read for a hiring decision (consent-not-assessed). */
   consent?: ConsentView | null | undefined;
   /** The latest assessment on the interview's rubric version: basis "observed". Null: not yet available. */
@@ -278,7 +290,8 @@ export const liveCoverage = (draft: ScorecardDraft, others: ReadonlySet<string> 
 
 /** What the live page may do for this candidate (AIV-P2-102): a task goes to their page only on a yes to live tasks. */
 export const sendState = (consent: ScorecardData['consent']) => ({
-  agreed: consent?.challenges === true,
+  // SAFETY: no answer is not a yes, and never said to be a no (AIV-P1-784).
+  tasks: consent ? (consent.challenges ? ('agreed' as const) : ('declined' as const)) : ('unanswered' as const),
   longer: consent?.extraTime === true,
 });
 
@@ -296,4 +309,6 @@ export type Layout = {
   openTask: () => void;
   /** Shows a competency's note and moves the focus to it. */
   openNote: (competencyId: string) => void;
+  /** Shows the Meeting notes tab with its upload button in view and focused (AIV-P1-784). */
+  openUpload: () => void;
 };

@@ -29,14 +29,16 @@ import { useContradictionController } from '@/features/evidence-profile/hooks/us
 import { useDuplicateController } from '@/features/evidence-profile/hooks/useDuplicateController.ts';
 import { clearHashTarget, useHashTarget } from '@/features/evidence-profile/hooks/useHashTarget.ts';
 import { useNameController } from '@/features/evidence-profile/hooks/useNameController.ts';
-import { scorecardHref } from '@/features/interviews/domain/interviews.ts';
+import { PlanNextOutcomeLine, PlanNextRound } from '@/features/interviews/components/PlanNextRound.tsx';
+import { scorecardHref, type NextRoundOffer } from '@/features/interviews/domain/interviews.ts';
 import { useOriginToken } from '@/features/interviews/hooks/useOriginToken.ts';
+import { usePlanNextController } from '@/features/interviews/hooks/usePlanNextController.ts';
 import { useStartController } from '@/features/interviews/hooks/useStartController.ts';
 import { AddToPack } from '@/features/ranking/components/AddToPack.tsx';
 import { AssessPreview } from '@/features/ranking/components/AssessFully.tsx';
 import type { AssessWhy } from '@/features/ranking/domain/assessFully.ts';
 import { useAssessFullyController } from '@/features/ranking/hooks/useAssessFullyController.ts';
-import { ChooseForInterview } from '@/features/ranking/components/ChooseForInterview.tsx';
+import { ChooseForInterview, ChooseOutcome } from '@/features/ranking/components/ChooseForInterview.tsx';
 import { ArchiveDialog, useArchiveController } from '@/features/people';
 import { packHref } from '@/features/ranking/domain/pack.ts';
 import type { CandidateRow, PackChoice } from '@/features/ranking/domain/ranking.ts';
@@ -56,6 +58,8 @@ export type ProfileNext = {
   /** Admins and recruiters, who may remove the application from the job and restore it (AIV-P1-465). */
   canRemove: boolean;
   interview: ReturnType<typeof interviewAction>;
+  /** The round to plan after a recommended one (AIV-P1-784); null when there is none to offer. */
+  nextRound: NextRoundOffer | null;
 } & ReturnType<typeof neighbours>;
 
 const nothing = () => {};
@@ -122,6 +126,7 @@ export function ProfileLive({
     nothing,
   );
   const start = useStartController();
+  const planNext = usePlanNextController();
   // The scorecard returns to this profile (AIV-P1-710).
   const from = useOriginToken();
   const feedback = useFeedbackController();
@@ -215,6 +220,7 @@ export function ProfileLive({
           (interview.kind === 'start'
             ? { kind: 'start', pending: start.pending, onStart: () => start.onStart(interview.interviewId, from) }
             : { kind: 'open', href: scorecardHref(interview.interviewId, from) }),
+        nextRound: next.nextRound,
         previous: next.previous,
         next: next.next,
         requestEvidence: profile.canRequestEvidence
@@ -245,6 +251,7 @@ export function ProfileLive({
             : (linkSourceId) => request.onOpen([{ candidateId, name: profile.name, linkSourceId }])
           : null,
       }}
+      planNext={next.nextRound && <PlanNextRound offer={next.nextRound} view={planNext} variant="primary" />}
       removal={
         next.canRemove &&
         row &&
@@ -265,7 +272,8 @@ export function ProfileLive({
       }
       banner={
         <>
-          <SuccessBanner>{choose.done !== null && t('choose.done', { count: choose.done })}</SuccessBanner>
+          <PlanNextOutcomeLine view={planNext} jobId={jobId} />
+          <ChooseOutcome view={choose} />
           <ChooseForInterview view={choose} />
           <SuccessBanner>
             {pack.done && (

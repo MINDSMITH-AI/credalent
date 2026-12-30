@@ -775,6 +775,33 @@ describe('Scenario: Recommendation does not decide', () => {
   });
 });
 
+// AIV-P1-784 (F123): the offer apps/web shows on the scorecard and the profile, on the real modules.
+describe('Scenario: Round 1 leads to Round 2', () => {
+  // SAFETY: mutation check: removed the lookJobIds check from plansRounds -> this test failed (the read was refused, and
+  // the profile with it)
+  it('offers Round 2 to who plans it, and gives nothing, not a refusal, to a recruiter who only looks at the job', async () => {
+    const d = await daniel();
+    await submit(d.interviewId, await prepared(d.interviewId, { ...rated(), recommendation: 'shortlist' }));
+    const webDb = createDb(urlFor('aivera_app'), { max: 2 });
+    web.db = () => webDb;
+    try {
+      const { nextRoundOffer } = await import(webFile('interviews/services/nextRound.ts'));
+      const offer = (userId: string, lookJobIds?: string[]) =>
+        as(userId, w1, (ctx) =>
+          nextRoundOffer(
+            lookJobIds ? { ...ctx, reach: { jobIds: lookJobIds, clientIds: [], hiddenJobIds: [], lookJobIds } } : ctx,
+            { applicationId: d.applicationId, jobId: sae },
+          ),
+        );
+      expect(await offer(RANIA)).toEqual({ interviewId: d.interviewId, after: 1, round: 2, name: null });
+      expect(await offer(RANIA, [sae])).toBeNull();
+      expect(await offer(LINA)).toBeNull();
+    } finally {
+      await webDb.$client.end();
+    }
+  });
+});
+
 describe('Scenario: Double submit', () => {
   // SAFETY: mutation check: removed the `interview.status === 'completed'` refusal -> this test failed (the second
   // submit was refused as "interview_not_held", not "Already submitted").

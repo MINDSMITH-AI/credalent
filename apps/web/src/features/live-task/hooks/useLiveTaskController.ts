@@ -3,6 +3,7 @@ import { usePending } from '@/features/pending';
 import { usePolling } from '@/features/polling';
 import {
   OWN_CODE_MINUTES,
+  OWN_TASK_MINUTES,
   POLL_MS,
   parseOptions,
   type Candidate,
@@ -12,7 +13,7 @@ import {
   type LiveTaskView,
   type OwnCodeFile,
   type PanelError,
-  type Preview,
+  type PreviewPatch,
   type TaskVariant,
 } from '../domain/liveTask.ts';
 import {
@@ -29,13 +30,17 @@ import {
 
 const OPEN: readonly LiveTaskView['status'][] = ['revealed', 'opened'];
 
-/** The source as the server takes it: a library task by its id only, own code by its evidence item. */
-const sourceOf = ({ source }: Candidate) =>
+/** The source a variant may start from, as the server takes it: a library task by its id only, own code by its evidence item. */
+const originOf = (source: Exclude<Candidate['source'], { kind: 'own' }>) =>
   source.kind === 'guide'
     ? source
     : source.kind === 'library'
       ? { kind: source.kind, taskId: source.taskId }
       : { kind: source.kind, itemId: source.itemId, finding: source.finding, question: source.question };
+
+/** The source as the server takes it; the interviewer's own task with its words. */
+const sourceOf = ({ source, scenario }: Candidate) =>
+  source.kind === 'own' ? { ...source, scenario } : originOf(source);
 
 /**
  * The interviewer's live task panel (AIV-P2-055): preview a guide or library task, reveal it and copy its link, then
@@ -94,9 +99,10 @@ export function useLiveTaskController(data: LiveTaskPanelData): LiveTaskModel {
   /** The preview as the server takes it; with a variant shown, "Use this variant" sends it with the task it came from. */
   const posted = (candidate: Candidate, drafted: TaskVariant | null = null) => ({
     interviewId,
-    source: drafted
-      ? { kind: 'variant' as const, of: sourceOf(candidate), scenario: drafted.scenario }
-      : sourceOf(candidate),
+    source:
+      drafted && candidate.source.kind !== 'own'
+        ? { kind: 'variant' as const, of: originOf(candidate.source), scenario: drafted.scenario }
+        : sourceOf(candidate),
     title: candidate.title,
     aiPolicy: candidate.aiPolicy,
     minutes: candidate.minutes,
@@ -147,7 +153,26 @@ export function useLiveTaskController(data: LiveTaskPanelData): LiveTaskModel {
         code,
         source: { kind: 'explain_own_code', itemId, finding, question, competencyId },
       }),
-    onChange: (patch: Partial<Preview>) => setPreview((current) => current && { ...current, ...patch }),
+    onWrite: () => {
+      const first = data.competencies.find((c) => !c.other);
+      if (first)
+        show({
+          title: '',
+          scenario: '',
+          aiPolicy: 'not_allowed',
+          minutes: OWN_TASK_MINUTES,
+          source: { kind: 'own', competencyId: first.competencyId },
+        });
+    },
+    onChange: ({ competencyId, ...patch }: PreviewPatch) =>
+      setPreview(
+        (current) =>
+          current && {
+            ...current,
+            ...patch,
+            ...(competencyId && current.source.kind === 'own' && { source: { ...current.source, competencyId } }),
+          },
+      ),
     onCancel: () => {
       setPreview(null);
       setVariant(null);
@@ -191,9 +216,10 @@ export function useLiveTaskController(data: LiveTaskPanelData): LiveTaskModel {
     },
     /** "Make a variant for this candidate" and "Make another": nothing is stored until "Use this variant". */
     onVariant: async () => {
-      if (!preview) return;
+      if (!preview || preview.source.kind === 'own') return;
+      const { source } = preview;
       setDrafting(true);
-      const outcome = await act(() => draftVariant({ interviewId, source: sourceOf(preview) }));
+      const outcome = await act(() => draftVariant({ interviewId, source: originOf(source) }));
       setDrafting(false);
       if (outcome) setVariant(outcome.variant);
     },

@@ -51,10 +51,15 @@ export type TimeOfferPreview =
 export type TimeOfferResult = { status: 'sent' } | { status: 'linked'; path: string; reason: LinkReason } | Refused;
 
 /**
- * Where an interview's offer stands, for who may schedule: `undelivered` when its email never arrived, `closed` once
- * every time is gone or past.
+ * Where an interview's offer stands, for who may schedule: `undelivered` when its email never arrived, `allGone` while
+ * no time can be booked but the link still opens (one may come free again), `closed` once the link has ended.
  */
-export type OfferState = { state: 'waiting'; until: string } | { state: 'undelivered' | 'closed' };
+export type OfferState = { state: 'waiting'; until: string } | { state: 'undelivered' | 'allGone' | 'closed' };
+
+/** What "Withdraw the times" posts (AIV-P1-784). */
+export const withdrawTimesSchema = z.strictObject({ interviewId: z.uuid() });
+/** `changed`: a time was chosen or booked meanwhile, so nothing was withdrawn. */
+export type WithdrawTimesResult = 'withdrawn' | 'changed' | 'failed';
 
 /** One of the dialog's three times, as its fields hold it; both empty offers nothing. */
 export type TimeField = { date: string; time: string };
@@ -92,4 +97,15 @@ export type TimeOfferView = {
   done: { link: { url: string; reason: LinkReason } | null } | null;
   copied: 'copied' | 'failed' | null;
   onCopy: () => void;
+  /** "Withdraw the times" (AIV-P1-784): the row whose preview is open, and what the last one did. */
+  withdraw: {
+    row: InterviewRow | null;
+    error: Exclude<WithdrawTimesResult, 'withdrawn'> | null;
+    /** Whose times were withdrawn last, to say so. */
+    done: InterviewRow | null;
+    onAsk: (row: InterviewRow) => void;
+    onCancel: () => void;
+    /** Rejects when it was refused, with `error` saying why. */
+    onConfirm: () => Promise<void>;
+  };
 };

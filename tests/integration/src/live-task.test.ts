@@ -256,6 +256,32 @@ describe('Scenario: Reveal a task from the guide after a preview', () => {
     await expect(reveal(interviewId)).resolves.toMatchObject({ token: expect.any(String) });
   });
 
+  // SAFETY: mutation check: dropped the rules on the interviewer's own task from create -> this test failed (revealed)
+  it("the interviewer's own task goes out in their words, never one asking for a personal trait or on another competency", async () => {
+    const interviewId = await newInterview();
+    const own = (scenario: string, on = competencyId) => ({
+      source: { kind: 'own' as const, competencyId: on, scenario },
+    });
+    await expect(
+      reveal(interviewId, LINA, own('What is your nationality, and how old are you?')),
+    ).rejects.toMatchObject({
+      code: 'own_task_invalid',
+    });
+    for (const over of [{ title: 'What is your nationality?' }, { options: ['Under 30', 'What is your age?'] }])
+      await expect(reveal(interviewId, LINA, { ...own('Sketch a cache.'), ...over })).rejects.toMatchObject({
+        code: 'own_task_invalid',
+      });
+    await expect(
+      reveal(interviewId, LINA, own('Sketch a cache.', '0190d4a2-0000-7000-8000-00000000dead')),
+    ).rejects.toMatchObject({ code: 'task_not_found' });
+    expect(await attempts()).toHaveLength(0);
+    const { attemptId } = await reveal(interviewId, LINA, own('  Sketch how you would cache this query.  '));
+    expect((await panel(interviewId)).find((t) => t.id === attemptId)).toMatchObject({
+      scenario: 'Sketch how you would cache this query.',
+      competencyId,
+    });
+  });
+
   it('a candidate who said no to live tasks gets none', async () => {
     const interviewId = await newInterview();
     await admin.execute(sql`insert into interviews.candidate_consents
@@ -1185,7 +1211,9 @@ describe('Scenario: Send a task after a preview (AIV-P2-102)', () => {
     const token = await pageLink(interviewId);
     await admin.execute(sql`delete from interviews.candidate_consents where interview_id = ${interviewId}`);
     await pages.pollTask(token);
-    await expect(send(interviewId)).rejects.toMatchObject({ code: 'no_task_consent' });
+    // Not a refusal, and said as that (AIV-P1-784).
+    // SAFETY: mutation check: removed the consent check from create -> this test failed (the send was stored)
+    await expect(send(interviewId)).rejects.toMatchObject({ code: 'task_consent_unanswered' });
     expect(await attempts()).toHaveLength(0);
   });
 });

@@ -5,6 +5,7 @@
 import type { Tx } from '@credalent/db';
 import { ForbiddenError, missingJobRecord, type WorkspaceContext } from '@credalent/workspaces';
 import { z } from 'zod';
+import { clearNos, pastedTurns, storedTurns } from '../domain/clearNo.ts';
 import { effectiveStatus, InterviewError, type Interview, type InterviewErrorCode } from '../domain/interview.ts';
 import {
   scorecardRatingsSchema,
@@ -64,6 +65,8 @@ type State = { strength: 'strong' | 'medium' | 'supporting' | 'claim' | null; pr
 export type ScorePreview = {
   previewId: string;
   backedScore: { from: number; to: number };
+  /** "Up to N if claims hold": a Not shown lowers it, so it is never read from the assessment before. */
+  upperBound: { from: number; to: number };
   changes: { competencyId: string; from: State; to: State; replaces: Rating | null }[];
 };
 
@@ -435,7 +438,11 @@ export async function analyseSummary(ports: AnalysisPorts, tx: Tx, workspaceId: 
     if (judged.verdict !== 'dropped') notes.set(real, judged.verdict);
     return [];
   });
-  const proposals = toProposals(interview.competencyIds, findings, ports.unusualSpans(text), notes);
+  const saidNo = clearNos(
+    rendered ? storedTurns(lines, rendered.words) : pastedTurns(text, candidate.names),
+    tested.map(({ id, name }) => ({ id, name })),
+  );
+  const proposals = toProposals(interview.competencyIds, findings, ports.unusualSpans(text), notes, saidNo);
   // Claimed first: a second analysis in flight finds the summary no longer waiting and stores nothing.
   if (await end('proposed', result.promptVersion)) await store.insertProposals(workspaceId, summaryId, proposals);
 }
