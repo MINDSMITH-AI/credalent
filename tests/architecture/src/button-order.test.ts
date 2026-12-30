@@ -8,15 +8,16 @@ const repoRoot = join(import.meta.dirname, '..', '..', '..');
 
 /**
  * AIV-P2-243 (owner, 30 Dec 2026): right-aligned, Cancel first, the main button last. `ButtonRow`, `DialogFooter` and
- * `FormFooter` take the buttons by name and place them, so a feature never lays such a row out itself. Flagged: an
- * element whose own children (or their plain wrappers) hold a Cancel beside another button, or a main button before
- * another one, a main button named `cancel` or a Cancel named anything else, and any button handed to a shared footer
- * as a child.
+ * `FormFooter` take the buttons by name and place them, so a feature lays no such row out itself. Flagged: an
+ * element whose own children (each a button, or a plain element holding one) include a Cancel beside another button, or
+ * a main button before another one; a main button in the `cancel` slot or a Cancel in another; and a button among a
+ * shared footer's children, also through a constant or as a link styled with `buttonClassName`.
  *
- * shortcut: it reads the source, so it sees neither alignment nor what a button means. A hand-made row in the right
- * order passes if it says neither "cancel" nor `primary` (a left-aligned "Close, Confirm"), as does a row split over
- * components, mapped from data or wrapped beside other content. Check those in review; move to a render-level check
- * if one slips through.
+ * shortcut: it reads the source and knows a button only by "cancel" in its source and `primary` in its variant. These
+ * pass: a hand-made row in the right order with a primary and no Cancel (a left-aligned "Decline", then primary
+ * "Save"); a wrong-ordered row with neither word ("Submit now", "Close"); a button inside a component wrapper such as
+ * Tooltip; a row split over components or mapped from data; and alignment. Check those in review, and move to a
+ * render-level check if one slips through.
  *
  * ALLOWED holds what is not such a row, counted per file, so a second one in the same file still fails.
  */
@@ -105,6 +106,8 @@ function offendingRows(file: string, source: string): number[] {
 
   /** Any button anywhere under a node: a shared footer's children are its messages, never its buttons. */
   const holdsButton = (node: ts.Node): boolean =>
+    // `places` follows a constant and knows a styled link; the tag alone finds a button beside other content.
+    places(node, new Set()).length > 0 ||
     ((ts.isJsxOpeningElement(node) || ts.isJsxSelfClosingElement(node)) && BUTTONS.has(node.tagName.getText())) ||
     (ts.forEachChild(node, (child) => holdsButton(child) || undefined) ?? false);
 
@@ -183,6 +186,9 @@ describe('The button order cannot drift (AIV-P2-243)', () => {
       'Cancel named main': `<FormFooter main={${cancel}} />`,
       'a main link': `<div><Link className={buttonClassName('primary')}>Go</Link>${cancel}</div>`,
       'a button as a child': `<DialogFooter><Button>Close</Button></DialogFooter>`,
+      'a constant as a child': `null; const btn = <Button>Go</Button>; const y = <DialogFooter>{btn}</DialogFooter>`,
+      'a styled link as a child': `<DialogFooter><Link className={buttonClassName()}>Go</Link></DialogFooter>`,
+      'a styled link deeper in a child': `<DialogFooter><p>Why <a className={buttonClassName()}>Go</a></p></DialogFooter>`,
       'a button deeper in a child': `<DialogFooter><div><p>Why</p><Button>Keep</Button></div></DialogFooter>`,
     };
     for (const [name, jsx] of Object.entries(bad)) expect(rows(jsx), name).toBeGreaterThan(0);
