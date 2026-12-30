@@ -197,7 +197,7 @@ async function openOffers(ctx: WorkspaceContext): Promise<Record<string, OfferSt
         offer.interviewId,
         offer.state === 'waiting'
           ? { state: 'waiting', until: offer.expiresAt.toISOString() }
-          : { state: offer.state === 'undelivered' ? 'undelivered' : 'closed' },
+          : { state: offer.state === 'expired' ? 'closed' : offer.state },
       ]);
   return Object.fromEntries(offers);
 }
@@ -333,7 +333,7 @@ export async function loadInterviews(jobId?: string, now = new Date()): Promise<
 }
 
 /**
- * The sidebar's Interviews count: the member's ongoing interviews, the same list the page's "Ongoing" tab shows. Null
+ * The sidebar's Interviews count: the member's interviews that are booked or under way. Null
  * with no workspace, or when the read fails: the shell then shows no count rather than break every page.
  */
 export async function countOngoingInterviews(): Promise<{ total: number; due: number } | null> {
@@ -344,7 +344,8 @@ export async function countOngoingInterviews(): Promise<{ total: number; due: nu
     }));
     return (
       result && {
-        total: result.value.all.length,
+        // Booked or under way: one still to schedule is not an interview going on (AIV-P1-784).
+        total: result.value.all.filter((i) => i.status !== 'to_schedule').length,
         due: result.value.all.filter((i) => scorecardDue(i, result.value.userId)).length,
       }
     );

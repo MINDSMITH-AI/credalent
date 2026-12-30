@@ -4,7 +4,7 @@ import { PlusIcon } from '@/features/interviews/components/CalendarIcons.tsx';
 import { CalendarSection, ShowControl } from '@/features/interviews/components/CalendarSection.tsx';
 import { InterviewFilters, NoMatch } from '@/features/interviews/components/InterviewFilters.tsx';
 import { InterviewsList } from '@/features/interviews/components/InterviewsList.tsx';
-import { TimeOfferActions, TimeOfferDialog } from '@/features/interviews/components/TimeOffer.tsx';
+import { TimeOfferActions, TimeOfferDialog, WithdrawTimesDialog } from '@/features/interviews/components/TimeOffer.tsx';
 import { atNow } from '@/features/interviews/domain/calendar.ts';
 import {
   applyFilters,
@@ -102,7 +102,7 @@ export function InterviewsClient({
   const meetingLink = useMeetingLinkController();
   const panel = usePanelController(data.interviewers ?? []);
   // The candidate picks a time, and the scorecard reminder (AIV-P1-312): on the calendar page only.
-  const offer = useTimeOfferController(data.interviewers?.filter((o) => !o.pending) ?? [], data.timeOffers);
+  const offer = useTimeOfferController(data.interviewers ?? [], data.timeOffers);
   const reminder = useReminderController(data, clock.now);
   const t = useTranslations();
   // Null for members who may not ask: no assistant strip then (AIV-P1-514).
@@ -135,6 +135,7 @@ export function InterviewsClient({
             {t('scorecard.lastChangesLost')}
           </Note>
         )}
+        <WithdrawTimesDialog view={offer.withdraw} />
         {/* The assistant strip (R-Interviews.dc.html), for who may ask. */}
         {withCalendar && ask && (
           <Agent

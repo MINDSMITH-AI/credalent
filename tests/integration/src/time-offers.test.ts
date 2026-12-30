@@ -24,7 +24,7 @@ import {
 } from '@credalent/workspaces/composition';
 import { sql } from 'drizzle-orm';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
-import { holdInterviewer, whileHeld } from './lockWait.ts';
+import { holdInterviewer, untilLockWait, whileHeld } from './lockWait.ts';
 
 // AIV-P1-312 against real PostgreSQL, connected as the non-owner aivera_app role: a recruiter offers times, and the
 // candidate books one by a signed link. Synthetic cast only (docs/00-product/personas.md).
@@ -189,6 +189,15 @@ beforeAll(async () => {
           after: { times: times.map((t) => t.toISOString()).join(', '), channel, expiresAt: expiresAt.toISOString() },
         },
       ),
+    auditTimesWithdrawn: (ctx, { interviewId, times }) =>
+      audit.record(
+        { tx: ctx.tx, workspaceId: ctx.workspaceId, actor: { type: 'user', id: ctx.userId } },
+        {
+          action: 'interview.times_withdrawn',
+          subject: { type: 'interview', id: interviewId },
+          before: { times: times.map((t) => t.toISOString()).join(', ') },
+        },
+      ),
   });
   picks = picksOn(app);
   const newWorkspace = async (name: string) =>
@@ -255,6 +264,73 @@ afterAll(async () => {
   await app?.$client.end();
   await admin?.$client.end();
   await container?.stop();
+});
+
+const withdraw = (interviewId: string, by = AYESHA, workspace = w1) =>
+  as(by, workspace, (ctx) => interviews.withdrawTimes(ctx, interviewId));
+
+describe('Scenario: An offer is withdrawn (AIV-P1-784)', () => {
+  // SAFETY: mutation check: skipped the offer's delete in withdrawTimes -> this test failed (the link still opened)
+  it('the candidate’s link opens and books nothing from then on, it is audited last, and new times can be offered', async () => {
+    const sara = await newInterview('Sara Al Qahtani');
+    const token = await offer(sara);
+    expect(await picks.openPick(token)).not.toBeNull();
+    await withdraw(sara);
+    expect(await lastEntry()).toMatchObject({
+      action: 'interview.times_withdrawn',
+      actor_id: AYESHA,
+      subject_id: sara,
+      before: { times: [TUE, WED, THU].map((t) => t.toISOString()).join(', ') },
+    });
+    expect(await picks.openPick(token)).toBeNull();
+    expect(await picks.pickTime(token, WED)).toBeNull();
+    expect(await stored(sara)).toEqual(unbooked);
+    expect(await listed()).toEqual([]);
+    // Pressed twice, or by two recruiters: withdrawn once.
+    const before = await writes();
+    await withdraw(sara);
+    expect(await writes()).toEqual(before);
+    expect(await picks.openPick(await offer(sara))).not.toBeNull();
+  });
+
+  // SAFETY: mutation check: removed the status check from withdrawTimes -> this test failed (withdrawn under a booking)
+  it('a time chosen first stands: refused, nothing written', async () => {
+    const huda = await newInterview('Huda Al Mansoori');
+    const token = await offer(huda);
+    expect(await picks.pickTime(token, WED)).toMatchObject({ status: 'booked' });
+    const before = await writes();
+    await expect(withdraw(huda)).rejects.toMatchObject({ code: 'not_schedulable' });
+    expect(await writes()).toEqual(before);
+  });
+
+  // SAFETY: mutation check: withdrawTimes without the round's lock -> this test failed (the times were audited as
+  // withdrawn under the booking)
+  it('a pick under way when it is withdrawn wins: the withdrawal waits, then finds the booking', async () => {
+    const huda = await newInterview('Huda Al Mansoori');
+    const token = await offer(huda);
+    const other = createDb(urlFor('aivera_app'), { max: 2 });
+    try {
+      let late: Promise<unknown> | undefined;
+      const picked = await picksOn(other).pickTime(token, WED, async () => {
+        late = withdraw(huda).catch((error: unknown) => error);
+        await untilLockWait(admin);
+      });
+      expect(picked).toEqual({ status: 'booked', at: WED });
+      expect(await late).toMatchObject({ code: 'not_schedulable' });
+      expect(await stored(huda)).toMatchObject({ status: 'scheduled' });
+      expect(await lastEntry()).toMatchObject({ action: 'interview.time_picked' });
+    } finally {
+      await other.$client.end();
+    }
+  });
+
+  it('only who schedules on the job withdraws it: an interviewer is refused, another workspace finds nothing', async () => {
+    const huda = await newInterview('Huda Al Mansoori');
+    const token = await offer(huda);
+    await expect(withdraw(huda, LINA)).rejects.toBeInstanceOf(ForbiddenError);
+    await expect(withdraw(huda, AYESHA, w2)).rejects.toMatchObject({ code: 'interview_not_found' });
+    expect(await picks.openPick(token)).not.toBeNull();
+  });
 });
 
 describe('Scenario: Offer and pick', () => {

@@ -4,7 +4,7 @@ import { absoluteUrl, copyText } from '@/features/members';
 import type { InterviewRow } from '../domain/interviews.ts';
 import { zonedParts, zonedToUtc, type InterviewerOption } from '../domain/schedule.ts';
 import { OFFER_TIMES_MAX, type TimeField, type TimeOfferView } from '../domain/timeOffer.ts';
-import { previewTimeOffer, sendTimeOffer } from '../services/timeOffer.ts';
+import { previewTimeOffer, sendTimeOffer, withdrawTimeOffer } from '../services/timeOffer.ts';
 
 const EMPTY: TimeField = { date: '', time: '' };
 
@@ -16,7 +16,7 @@ const EMPTY: TimeField = { date: '', time: '' };
 export function useTimeOfferController(
   interviewers: InterviewerOption[],
   offers: TimeOfferView['offers'],
-  services = { previewTimeOffer, sendTimeOffer, copyText },
+  services = { previewTimeOffer, sendTimeOffer, withdrawTimeOffer, copyText },
 ): TimeOfferView {
   const timeZone = useTimeZone();
   const [row, setRow] = useState<InterviewRow | null>(null);
@@ -27,6 +27,9 @@ export function useTimeOfferController(
   const [done, setDone] = useState<TimeOfferView['done']>(null);
   const [copied, setCopied] = useState<TimeOfferView['copied']>(null);
   const [pending, setPending] = useState(false);
+  const [withdrawing, setWithdrawing] = useState<InterviewRow | null>(null);
+  const [withdrawError, setWithdrawError] = useState<TimeOfferView['withdraw']['error']>(null);
+  const [withdrawn, setWithdrawn] = useState<InterviewRow | null>(null);
   // Which opening of the dialog this is, and whether it waits for the server; refs, as an answer reads them later.
   const opening = useRef(0);
   const waiting = useRef(false);
@@ -152,6 +155,28 @@ export function useTimeOfferController(
           () => setCopied('copied'),
           () => setCopied('failed'),
         );
+    },
+    withdraw: {
+      row: withdrawing,
+      error: withdrawError,
+      done: withdrawn,
+      onAsk(asked) {
+        setWithdrawError(null);
+        setWithdrawn(null);
+        setWithdrawing(asked);
+      },
+      onCancel: () => setWithdrawing(null),
+      async onConfirm() {
+        if (!withdrawing) return;
+        const result = await services.withdrawTimeOffer({ interviewId: withdrawing.id }).catch(() => 'failed' as const);
+        if (result !== 'withdrawn') {
+          setWithdrawError(result);
+          // The preview says why when this throws, and stays open.
+          throw new Error(result);
+        }
+        setWithdrawn(withdrawing);
+        setWithdrawing(null);
+      },
     },
   };
 }

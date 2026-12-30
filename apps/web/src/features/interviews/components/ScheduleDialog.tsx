@@ -18,11 +18,12 @@ import { MEETING_URL_MAX } from '@credalent/interviews';
 import { Button, Checkbox, Dialog, DialogFooter, Input, Label, Select, Note } from '@credalent/ui';
 import type { Route } from 'next';
 import Link from 'next/link';
-import { useId, type ReactNode } from 'react';
+import { use, useId, type ReactNode } from 'react';
 import { jobChoices, peopleOf } from '../domain/eligible.ts';
 import { interviewersFor, type ScheduleView } from '../domain/schedule.ts';
 import { InterviewLinkPanel } from './InterviewLinkPanel.tsx';
 import { InvitationPreview } from './InvitationPreview.tsx';
+import { GuestsNotYet, TimeOfferActions } from './TimeOffer.tsx';
 
 /** The time is saved but Teams made no meeting (AIV-P1-198): in the dialog while it stays open, then above the list. */
 export function TeamsProblemNote({ view }: { view: Pick<ScheduleView, 'teamsProblem'> }) {
@@ -53,6 +54,9 @@ export function ScheduleDialog({
     view.interviewers.find((option) => option.value === userId)?.label ?? t('schedule.anInterviewer');
   const moving = row?.scheduledAt ? new Date(row.scheduledAt) : null;
   // Only who may interview on this job (AIV-P1-486); an invited guest can join the panel but not lead the round.
+  const offers = use(TimeOfferActions).offer?.offers;
+  const offer = row && offers?.[row.id];
+  const openOffer = offer && offer.state !== 'closed';
   const forJob = interviewersFor(view.interviewers, row?.jobId);
   return (
     <Dialog
@@ -144,6 +148,16 @@ export function ScheduleDialog({
           }}
           aria-describedby={view.error ? errorId : undefined}
         >
+          {/* Booking closes the offer by itself: the link opens nothing once the interview has a time (AIV-P1-784). */}
+          {openOffer && (
+            <Note
+              tone="warn"
+              lead={t('schedule.offerOpen', {
+                name: row.candidate ?? t('unnamed'),
+                known: row.candidate ? 'yes' : 'no',
+              })}
+            />
+          )}
           {row.competencies.length > 0 && (
             <p className="text-meta text-text-2">{t('schedule.competencies', { list: row.competencies.join(', ') })}</p>
           )}
@@ -175,6 +189,7 @@ export function ScheduleDialog({
                       </option>
                     ))}
                 </Select>
+                <GuestsNotYet options={forJob} />
               </div>
               {forJob.length > 1 && (
                 <fieldset className="flex flex-col">

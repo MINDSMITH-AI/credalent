@@ -1,7 +1,7 @@
 import { InterviewError } from '@credalent/interviews';
 import { ForbiddenError } from '@credalent/workspaces';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { previewTimeOffer, sendTimeOffer } from './timeOffer.ts';
+import { previewTimeOffer, sendTimeOffer, withdrawTimeOffer } from './timeOffer.ts';
 
 // AIV-P1-312: the recruiter's preview and send of interview times. The modules are replaced: the offer, its link and its
 // audit are proven against PostgreSQL in tests/integration/src/time-offers.test.ts. Synthetic cast (personas.md).
@@ -19,6 +19,7 @@ const fake = vi.hoisted(() => ({
   emails: ['huda.almansoori@example.com'],
   check: vi.fn(),
   offer: vi.fn(),
+  withdraw: vi.fn(),
   queueEmail: vi.fn(),
   cancel: vi.fn(),
   log: vi.fn(),
@@ -38,6 +39,7 @@ vi.mock('@/server/interviews', () => ({
     getInterview: async () => ({ id: INTERVIEW, jobId: 'j-ai', candidateId: 'c-huda', round: 1, roundName: null }),
     checkTimes: fake.check,
     offerTimes: fake.offer,
+    withdrawTimes: fake.withdraw,
   }),
 }));
 vi.mock('@/server/jobs', () => ({ getJobs: () => ({ getJob: async () => ({ title: 'Senior AI Engineer' }) }) }));
@@ -107,6 +109,27 @@ describe('Scenario: Nothing is sent before I confirm', () => {
     expect(await previewTimeOffer(times)).toEqual({ status: 'clash', at: WED, clashAt: WED });
     fake.offer.mockResolvedValueOnce({ status: 'clash', at: new Date(WED), clashAt: new Date(WED) });
     expect(await sendTimeOffer(input)).toEqual({ status: 'clash', at: WED, clashAt: WED });
+  });
+});
+
+describe('withdrawTimeOffer (AIV-P1-784)', () => {
+  it('stops an email that has not left, and says what happened', async () => {
+    fake.withdraw.mockImplementation(async (_ctx: object, _id: string, alongside: (offerId: string) => Promise<void>) =>
+      alongside(OFFER),
+    );
+    expect(await withdrawTimeOffer({ interviewId: INTERVIEW })).toBe('withdrawn');
+    expect(fake.cancel).toHaveBeenCalledExactlyOnceWith(expect.anything(), OFFER, 'interview-times');
+    expect(fake.queueEmail).not.toHaveBeenCalled();
+  });
+
+  it('a time chosen meanwhile is "changed"; an unknown failure is "failed"; a refused member gets the 403 page', async () => {
+    fake.withdraw.mockRejectedValueOnce(new InterviewError('not_schedulable'));
+    expect(await withdrawTimeOffer({ interviewId: INTERVIEW })).toBe('changed');
+    fake.withdraw.mockRejectedValueOnce(new Error('down'));
+    expect(await withdrawTimeOffer({ interviewId: INTERVIEW })).toBe('failed');
+    fake.withdraw.mockRejectedValueOnce(new ForbiddenError());
+    await expect(withdrawTimeOffer({ interviewId: INTERVIEW })).rejects.toThrow('403');
+    await expect(withdrawTimeOffer({ interviewId: 'x' })).rejects.toThrow('404');
   });
 });
 
