@@ -3441,7 +3441,9 @@
         "saveLastDay": "Save the last day",
         "lastDayUntil": "Their access stops by itself after {day, date, fullDate}.",
         "lastDayNone": "No end date: their access does not stop by itself.",
-        "ownerNoLastDay": "An owner has no last day. To make them an owner, choose “No end date” below first."
+        "ownerNoLastDay": "An owner has no last day. To make them an owner, choose “No end date” below first.",
+        "roleWaiting": "A change to {role} is waiting for a second person.",
+        "removeWaiting": "Removal is waiting for a second person."
       }
     },
     "nav": {
@@ -3618,7 +3620,8 @@
           "pending": "Saving…",
           "done": "Workspace not approved.",
           "hint": "At least 10 characters. Recorded in the audit logs. The creator sees it."
-        }
+        },
+        "waitingChip": "{action}: waiting for a second person"
       },
       "account": {
         "title": "Account actions",
@@ -3721,7 +3724,7 @@
         "creating": "Creating…",
         "back": "Back to edit",
         "cancel": "Cancel",
-        "summary": "Create {name}, a {days, number}-day trial with {seats, number} seats, data stored in the United Arab Emirates. An invitation goes to the admin’s email.",
+        "summary": "Create {name}, a {days, number}-day trial with {seats, number} seats, data stored in the United Arab Emirates. An invitation goes to {email}.",
         "failed": "That did not go through. Try again: the workspace is created once.",
         "done": "{name} is created. The invitation is on its way to the admin’s email.",
         "doneLink": "{name} is created. Email is off here: copy this invitation link and send it to the admin.",
@@ -3765,7 +3768,8 @@
           "changed": "This invitation changed since the page was opened. Nothing changed. Check it and try again.",
           "not_active": "This workspace is not active. Nothing was sent."
         }
-      }
+      },
+      "searchPlaceholder": "Workspace name"
     },
     "catalogue": {
       "title": "Master data",
@@ -6052,7 +6056,9 @@
       "hideFor": "Hide details of {name}",
       "absent": "{column}: none on every row.",
       "absentNo": "{column}: no on every row.",
-      "newest": "Up to the newest 200 emails. An email about a candidate reads “Candidate email”, whatever it was."
+      "newest": "Up to the newest 200 emails. An email about a candidate reads “Candidate email”, whatever it was.",
+      "noGrant": "You have no support access to this workspace now. It needs an active workspace and its admin’s approval.",
+      "toWorkspaces": "Back to workspaces"
     },
     "supportAccess": {
       "title": "Support access",
@@ -6087,7 +6093,8 @@
         "already_open": "A request is already waiting or access is already open. Nothing was sent.",
         "not_open": "That request is no longer open. Nothing changed.",
         "not_available": "This workspace is not open, so nobody there can answer.",
-        "failed": "That did not work. Nothing changed."
+        "failed": "That did not work. Nothing changed.",
+        "no_admin": "No admin of this workspace is active, so nobody can approve access. You can ask once an admin is active."
       }
     },
     "messages": {
@@ -6728,7 +6735,7 @@
         "toCome": "Money to come in",
         "notOurs": "Not our money",
         "vat": "VAT we collected",
-        "noInvoices": "No invoices are stored yet.",
+        "noInvoices": "This page does not read invoices yet.",
         "toWin": "What a new customer costs",
         "toWinOne": "To win a new customer",
         "payback": "It pays back in {months, number} months",
@@ -6793,7 +6800,8 @@
             "incomplete": "Fill this in too, or empty the whole group.",
             "reason": "Write at least 10 characters.",
             "month": "Pick a month.",
-            "month_ahead": "Costs and the bank balance can only be entered once the month has begun."
+            "month_ahead": "Costs and the bank balance can only be entered once the month has begun.",
+            "over_marketing": "The marketing spend by source adds up to more than this."
           },
           "failures": {
             "invalid": "The figures were not accepted. Nothing was saved.",
@@ -6836,7 +6844,7 @@
         "doing": "How each company is doing",
         "rule": "Days with AI work in the last 7: none is “May leave”, 1 or 2 is “Watch”, 3 or more is “Healthy”. Most urgent first.",
         "noUse": "Active days and a status are not yet available.",
-        "noPayments": "Payment status is not yet available: no invoices are stored.",
+        "noPayments": "Payment status is not yet available: this page does not read invoices yet.",
         "company": "Company",
         "aMonth": "A month",
         "paysNothing": "Pays nothing",

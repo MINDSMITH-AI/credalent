@@ -24,6 +24,7 @@ const panel = (over: Partial<Panel> = {}): Panel => ({
   admins: ['Omar Agency'],
   mine: true,
   canAsk: true,
+  noAdmin: false,
   ...over,
 });
 const view = () => ({ busy: false, error: undefined, onAsk: vi.fn(), onTakeBack: vi.fn() });
@@ -75,6 +76,19 @@ describe('what the panel reads', () => {
 
   it('a workspace that is not active: no form to ask with', () => {
     show(panel({ canAsk: false }));
+    expect(screen.queryByRole('textbox')).toBeNull();
+    expect(screen.queryByRole('button')).toBeNull();
+  });
+
+  it('no admin has joined: says why in place of the form (AIV-P2-237)', () => {
+    const value = accessPanelOf('w', null, 'pia', [], true);
+    expect(value).toMatchObject({ canAsk: false, noAdmin: true });
+    // A suspended workspace has its own reason not to be asked.
+    expect(accessPanelOf('w', null, 'pia', [], false)).toMatchObject({ canAsk: false, noAdmin: false });
+    // An admin with no name still counts.
+    expect(accessPanelOf('w', null, 'pia', [null], true)).toMatchObject({ canAsk: true, noAdmin: false });
+    show(value);
+    expect(screen.getByText(/No admin of this workspace is active/)).toBeTruthy();
     expect(screen.queryByRole('textbox')).toBeNull();
     expect(screen.queryByRole('button')).toBeNull();
   });

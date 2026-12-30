@@ -1,7 +1,7 @@
 import { BusinessError } from '@credalent/ops';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { december } from '../domain/book.fixture.ts';
-import { draftOf } from '../domain/monthForm.ts';
+import { draftOf, SPEND_FIELDS } from '../domain/monthForm.ts';
 import { saveMonthFigures } from './month.ts';
 
 // AIV-P2-223: the save's server action, called directly.
@@ -53,6 +53,22 @@ describe('saveMonthFigures', () => {
     });
     expect(await saveMonthFigures({ ...draft, reason: 'short' })).toEqual({ errors: { reason: 'reason' } });
     expect(server.saveBusinessMonth).not.toHaveBeenCalled();
+  });
+
+  // SAFETY: mutation check: removed the `over_marketing` line from readDraft -> this test failed
+  it('refuses marketing spend by source above the sales and marketing cost (AIV-P2-237)', async () => {
+    const none = Object.fromEntries(SPEND_FIELDS.map((id) => [id, '']));
+    const values = {
+      ...draft.values,
+      ...none,
+      'costs.marketing': '700',
+      'spend.search': '1000',
+      'spend.partner': '200',
+    };
+    expect(await saveMonthFigures({ ...draft, values })).toEqual({ errors: { 'costs.marketing': 'over_marketing' } });
+    expect(server.saveBusinessMonth).not.toHaveBeenCalled();
+    // All of the cost, and no cost typed at all, are both fine.
+    expect(await saveMonthFigures({ ...draft, values: { ...values, 'spend.search': '500' } })).toEqual({});
   });
 
   it('puts a month that has not begun beside the month, and logs a failure without any amount', async () => {

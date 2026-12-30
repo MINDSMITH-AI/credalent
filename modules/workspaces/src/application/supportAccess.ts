@@ -134,6 +134,10 @@ export function supportAccessUseCases(ports: SupportAccessPorts) {
           const at = now();
           const latest = await store.latest(input.workspaceId);
           if (latest && isOpen(latest, at)) throw new SupportAccessError('already_open');
+          // Only an admin can approve: with none, the request would reach nobody (AIV-P2-237).
+          const admins = await adminIds();
+          // SAFETY: mutation check: removed this check -> "with no active admin" failed (supportAccess.test.ts)
+          if (admins.length === 0) throw new SupportAccessError('no_admin');
           const access: SupportAccess = {
             id: ports.newId(),
             workspaceId: input.workspaceId,
@@ -149,7 +153,7 @@ export function supportAccessUseCases(ports: SupportAccessPorts) {
             endedAt: null,
           };
           await store.insert(access);
-          await hooks.asked?.(tx, access, await adminIds());
+          await hooks.asked?.(tx, access, admins);
           await record(tx, access, 'support_access.requested', { type: 'operator', id: input.operatorId });
           return access;
         });

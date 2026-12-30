@@ -123,6 +123,8 @@ describe('Scenario: Searching by name', () => {
     const onQueryChange = vi.fn();
     list(ready([]), { query: 'gulf', onQueryChange, onSearch });
     const box = screen.getByRole('searchbox', { name: 'Search by workspace name' });
+    // AIV-P2-237: short enough for the box.
+    expect(box.getAttribute('placeholder')).toBe('Workspace name');
     await userEvent.type(box, 'x{Enter}');
     expect(onQueryChange).toHaveBeenCalledWith('gulfx');
     expect(onSearch).toHaveBeenCalledOnce();

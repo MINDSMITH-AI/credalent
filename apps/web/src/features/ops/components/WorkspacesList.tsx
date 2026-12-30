@@ -68,6 +68,8 @@ export function WorkspacesList({ search, table }: WorkspacesListView) {
                 <>
                   <ToolbarSearch
                     label={t('searchLabel')}
+                    // The label is cut off in the box; the placeholder is a part of it that fits.
+                    placeholder={t('searchPlaceholder')}
                     maxLength={100}
                     value={search.query}
                     onChange={(event) => search.onQueryChange(event.target.value)}

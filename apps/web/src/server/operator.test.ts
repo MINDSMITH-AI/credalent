@@ -698,6 +698,7 @@ describe('each operator role reaches only its own part of the console', () => {
     ['consoleSearch', 'console.open', () => m.consoleSearch('demo')],
     ['getWorkspaceFacts', 'workspaces.view', () => m.getWorkspaceFacts(DEMO)],
     ['listOperatorActions', 'workspaces.view', () => m.listOperatorActions(DEMO)],
+    ['statusChangeWaiting', 'workspaces.view', () => m.statusChangeWaiting(DEMO, 'suspend')],
     ['getWorkspaceSubscription', 'workspaces.view', () => m.getWorkspaceSubscription(DEMO)],
     ['setWorkspaceAiBudget', 'ai_limit.change', () => m.setWorkspaceAiBudget(any)],
     ['applyStatusChange', 'workspaces.suspend', () => m.applyStatusChange(DEMO, 'suspend', 'r')],
@@ -876,6 +877,7 @@ describe('each operator role reaches only its own part of the console', () => {
       'platformOperator',
       'isPlatformOperator',
       'isConsoleOperator',
+      'consoleOperatorMay',
       'getAudit',
       'billingScreens',
       'notInPilot',
@@ -1278,6 +1280,30 @@ describe('applyStatusChange', () => {
     session.mockResolvedValue(ALEX);
     await expect(applyStatusChange(GULF, 'suspend', 'Pilot ended on 30 Nov 2026')).rejects.toThrow('403');
     expect(changeStatus).not.toHaveBeenCalled();
+  });
+});
+
+// AIV-P2-237: a change that already waits is not asked for twice, whatever the second ask's words.
+const waitingFor = (kind: string, input: Record<string, unknown>) =>
+  approvals.waiting.mockResolvedValue([{ id: 'r', action: 'workspaces.suspend', input: { kind, input } }]);
+describe('asking again for what already waits', () => {
+  // SAFETY: mutation check: removed the `waitingAsk` return from `guarded` -> this test failed
+  it('a second ask with another reason stores nothing and answers as the first did', async () => {
+    session.mockResolvedValue(PIA);
+    waitingFor('status', { workspaceId: GULF, change: 'suspend', reason: 'Pilot ended on 30 Nov 2026' });
+    expect(await applyStatusChange(GULF, 'suspend', 'Another reason altogether')).toBe('waiting');
+    expect(approvals.ask).not.toHaveBeenCalled();
+    expect(await operatorModule.statusChangeWaiting(GULF, 'suspend')).toBe(true);
+    expect(await operatorModule.statusChangeWaiting(GULF, 'reactivate')).toBe(false);
+    expect(await operatorModule.statusChangeWaiting(PIA, 'suspend')).toBe(false);
+  });
+
+  it('a removal that waits is not asked again with another person to take the work', async () => {
+    session.mockResolvedValue(PIA);
+    waitingFor('teamRemove', { operatorId: 'row-1', toUserId: null });
+    teamConsole.person.mockResolvedValue({ role: 'owner' });
+    expect(await operatorModule.removeOperator('row-1', NADIA)).toBe('waiting');
+    expect(approvals.ask).not.toHaveBeenCalled();
   });
 });
 
@@ -1794,6 +1820,8 @@ describe('teamList', () => {
 // AIV-P2-202, AIV-P2-203: the console's changes to the operator team. The team module is replaced: who may act on whom
 // is tests/integration/src/ops-team.test.ts; here, which permission each change asks for, what is queued with it, and
 // what a second person's agreement applies.
+const asks = (kind: string, input: object) => ({ id: kind, input: { kind, input } });
+
 describe('the operator team: invitations, roles and removals', () => {
   const LINA = '0190d4a2-0000-7000-8000-00000000a007';
   const ROW = '0190d4a2-0000-7000-8000-0000000000d1';
@@ -1828,6 +1856,23 @@ describe('the operator team: invitations, roles and removals', () => {
     teamConsole.invite.mockResolvedValue([{ invitation, token: 'secret-token' }]);
     teamConsole.person.mockResolvedValue(person());
     approvals.waiting.mockResolvedValue([]);
+  });
+
+  // AIV-P2-237: the page is told what already waits about this person, and about nobody else.
+  it('a person’s page knows the roles and the removal that wait for them', async () => {
+    const other = '0190d4a2-0000-7000-8000-0000000000d2';
+    supportConsole.openCounts.mockResolvedValue({});
+    listPlatformEntries.mockResolvedValue({ entries: [], nextCursor: null });
+    approvals.waiting.mockResolvedValue([
+      asks('teamRole', { operatorId: ROW, role: 'owner' }),
+      asks('teamRole', { operatorId: other, role: 'admin' }),
+      asks('teamRemove', { operatorId: other, toUserId: null }),
+      asks('places', { operatorId: ROW }),
+    ]);
+    expect((await operatorModule.teamPerson(ROW))?.waiting).toEqual({ roles: ['owner'], remove: false });
+    expect(approvals.waiting).toHaveBeenCalledTimes(1);
+    approvals.waiting.mockResolvedValue([asks('teamRemove', { operatorId: ROW, toUserId: null })]);
+    expect((await operatorModule.teamPerson(ROW))?.waiting).toEqual({ roles: [], remove: true });
   });
 
   it('Scenario: Invite two people: the invitation is applied as the caller, with its email queued in its transaction', async () => {
@@ -2123,6 +2168,7 @@ describe('the operator team: invitations, roles and removals', () => {
       emails: true,
     });
     expect(listPlatformEntries).toHaveBeenCalledWith({ actorId: NADIA, pageSize: 5 });
+    expect(page?.waiting).toEqual({ roles: [], remove: false });
     // Whoever answers support now, never the person themselves.
     expect(page?.receivers.map((r) => r.name).toSorted()).toEqual(['Lina H', 'Pia Platform', 'Theo Platform']);
     expect(page?.may).toMatchObject({ pause: true, signOut: true, remove: 'yes' });
@@ -2307,6 +2353,17 @@ describe('listOperatorActions', () => {
       { action: 'workspace.suspended', occurredAt: at, reason: 'Pilot ended' },
     ]);
     expect(listOperatorEntries).toHaveBeenCalledWith(GULF);
+  });
+
+  it("gives a console-created workspace no reason: its note only repeats the action's name", async () => {
+    session.mockResolvedValue(PIA);
+    const at = new Date('2026-11-19T09:00:00Z');
+    listOperatorEntries.mockResolvedValue([
+      { action: 'workspace.created_by_operator', occurredAt: at, note: 'Created from the console' },
+    ]);
+    expect(await listOperatorActions(GULF)).toEqual([
+      { action: 'workspace.created_by_operator', occurredAt: at, reason: null },
+    ]);
   });
 
   it('refuses a non-operator before reading anything', async () => {

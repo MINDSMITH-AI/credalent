@@ -25,7 +25,8 @@ async function change(work: () => Promise<void>): Promise<AccessResult> {
           error.code === 'reason_required' ||
           error.code === 'already_open' ||
           error.code === 'not_open' ||
-          error.code === 'not_available'
+          error.code === 'not_available' ||
+          error.code === 'no_admin'
             ? error.code
             : 'failed',
       };

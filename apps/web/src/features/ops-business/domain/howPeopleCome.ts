@@ -8,14 +8,17 @@ import { addMonths, closingDay, daysBetween, monthOf } from './months.ts';
 export type Step = {
   id: 'visited' | 'trial' | 'used' | 'pays' | 'account' | 'applied' | 'sawPlus' | 'joined';
   people: number | null;
-  /** How many of 100 of the step before; null on the first step and when either count is unknown or the first is 0. */
+  /**
+   * How many of 100 of the step before; null on the first step, when either count is unknown or the first is 0, and
+   * when more are at this step than at the one before (a trial an operator made had no visit): that is no share.
+   */
   of100: number | null;
 };
 
 const steps = (rows: [Step['id'], number | null][]): Step[] =>
   rows.map(([id, people], i) => {
     const before = i > 0 ? (rows[i - 1]?.[1] ?? null) : null;
-    return { id, people, of100: people === null || !before ? null : (people / before) * 100 };
+    return { id, people, of100: people === null || !before || people > before ? null : (people / before) * 100 };
   });
 
 /** The artboard's rows; "Partners and others" is two source words. */

@@ -18,6 +18,7 @@ import {
   getWorkspaceSubscription,
   listOperatorActions,
   platformOperator,
+  statusChangeWaiting,
   supportAccessPanel,
 } from '@/server/operator';
 import { AccountActionsClient } from './AccountActionsClient.tsx';
@@ -50,7 +51,8 @@ export default async function WorkspacePage({ params }: PageProps<'/ops/workspac
   const next = nextChange(workspace.status);
   const change = next && operatorMay(role, statusChangeAction(next)) ? next : null;
   const setsUp = operatorMay(role, 'workspaces.set_up');
-  const [access, t, history, account, firstAdmin] = await Promise.all([
+  const [waiting, access, t, history, account, firstAdmin] = await Promise.all([
+    change ? statusChangeWaiting(workspace.id, change) : false,
     // Only an operator whose role may ask sees it (ADR-029 point 6).
     operatorMay(role, 'workspace.look_inside') ? supportAccessPanel(workspace.id) : null,
     getTranslations(defaultLocale, defaultTimeZone),
@@ -60,32 +62,35 @@ export default async function WorkspacePage({ params }: PageProps<'/ops/workspac
   ]);
   // Who is billed and how (AIV-P5-046): for the roles that see the account actions, never in the pilot.
   const billing = account && (await getBillingDetails(workspace.id));
+  const header = {
+    breadcrumb: (
+      <Breadcrumb
+        label={t('ops.workspaces.detail.breadcrumb')}
+        items={[
+          <Link key="1" href="/ops/workspaces">
+            {t('ops.workspaces.title')}
+          </Link>,
+          workspace.name,
+        ]}
+      />
+    ),
+    title: workspace.name,
+    description: <WorkspaceTags workspace={workspace} />,
+  };
   return (
     <>
-      <PageHeader
-        breadcrumb={
-          <Breadcrumb
-            label={t('ops.workspaces.detail.breadcrumb')}
-            items={[
-              <Link key="1" href="/ops/workspaces">
-                {t('ops.workspaces.title')}
-              </Link>,
-              workspace.name,
-            ]}
-          />
-        }
-        title={workspace.name}
-        description={<WorkspaceTags workspace={workspace} />}
-        actions={
-          change && (
-            <StatusChangeClient
-              workspace={{ id: workspace.id, name: workspace.name }}
-              change={change}
-              asks={needsSecondPerson(role, statusChangeAction(change))}
-            />
-          )
-        }
-      />
+      {change ? (
+        // The control sits in the header and what it says once confirmed under it (AIV-P2-237).
+        <StatusChangeClient
+          workspace={{ id: workspace.id, name: workspace.name }}
+          change={change}
+          asks={needsSecondPerson(role, statusChangeAction(change))}
+          waiting={waiting}
+          header={header}
+        />
+      ) : (
+        <PageHeader {...header} />
+      )}
       <WorkspaceDetail
         workspace={workspace}
         history={history}

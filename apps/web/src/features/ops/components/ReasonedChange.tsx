@@ -1,7 +1,7 @@
 'use client';
 
 import { Button, Field, IconButton, PreviewConfirmCard, SuccessBanner, Textarea } from '@credalent/ui';
-import type { ReactNode } from 'react';
+import { Fragment, type ReactNode } from 'react';
 
 export type ReasonedChangeProps = {
   labels: {
@@ -35,6 +35,10 @@ export type ReasonedChangeProps = {
   leadingIcon?: ReactNode;
   /** The trigger is the view's one primary action (AIV-P2-049 "Review and publish"); secondary otherwise. */
   primary?: boolean;
+  /** Shown in place of the trigger and its card when the change cannot be offered now. */
+  instead?: ReactNode;
+  /** Places the control elsewhere, e.g. among a page header's actions, leaving the success notice after it. */
+  renderControl?: (control: ReactNode) => ReactNode;
   /** More preview after the body, e.g. a diff (AIV-P2-049). */
   children?: ReactNode;
 };
@@ -58,56 +62,63 @@ export function ReasonedChange({
   icon,
   leadingIcon,
   children,
+  instead,
+  renderControl,
 }: ReasonedChangeProps) {
+  const card = instead ?? (
+    <PreviewConfirmCard
+      title={labels.title}
+      trigger={
+        icon ? (
+          <IconButton label={labels.open} aria-label={labels.openLabel} icon={icon} />
+        ) : (
+          // openLabel starts with the visible word (WCAG 2.5.3) and tells rows of "Approve" apart.
+          <Button
+            {...(size && { size })}
+            className="self-start"
+            variant={primary ? 'primary' : 'secondary'}
+            aria-label={labels.openLabel}
+          >
+            {leadingIcon}
+            {labels.open}
+          </Button>
+        )
+      }
+      open={open}
+      onOpenChange={onOpenChange}
+      closeLabel={labels.close}
+      confirmLabel={labels.confirm}
+      pendingLabel={labels.pending}
+      cancelLabel={labels.cancel}
+      errorMessage={labels.failed}
+      confirmDisabled={!canConfirm}
+      onConfirm={onConfirm}
+      onCancel={() => {}}
+    >
+      <p>{labels.body}</p>
+      {children}
+      {reason && (
+        <Field className="mt-4" label={labels.reason} help={reason.hint} error={reason.error}>
+          {(control) => (
+            <Textarea
+              {...control}
+              required
+              maxLength={500}
+              rows={3}
+              value={reason.value}
+              onChange={(e) => reason.onChange(e.target.value)}
+            />
+          )}
+        </Field>
+      )}
+    </PreviewConfirmCard>
+  );
+  // With `renderControl` the notice is its sibling in the page's own column; without, the two stack where the control is.
+  const Stack = renderControl ? Fragment : 'div';
   return (
-    <div className="flex flex-col gap-3">
-      <PreviewConfirmCard
-        title={labels.title}
-        trigger={
-          icon ? (
-            <IconButton label={labels.open} aria-label={labels.openLabel} icon={icon} />
-          ) : (
-            // openLabel starts with the visible word (WCAG 2.5.3) and tells rows of "Approve" apart.
-            <Button
-              {...(size && { size })}
-              className="self-start"
-              variant={primary ? 'primary' : 'secondary'}
-              aria-label={labels.openLabel}
-            >
-              {leadingIcon}
-              {labels.open}
-            </Button>
-          )
-        }
-        open={open}
-        onOpenChange={onOpenChange}
-        closeLabel={labels.close}
-        confirmLabel={labels.confirm}
-        pendingLabel={labels.pending}
-        cancelLabel={labels.cancel}
-        errorMessage={labels.failed}
-        confirmDisabled={!canConfirm}
-        onConfirm={onConfirm}
-        onCancel={() => {}}
-      >
-        <p>{labels.body}</p>
-        {children}
-        {reason && (
-          <Field className="mt-4" label={labels.reason} help={reason.hint} error={reason.error}>
-            {(control) => (
-              <Textarea
-                {...control}
-                required
-                maxLength={500}
-                rows={3}
-                value={reason.value}
-                onChange={(e) => reason.onChange(e.target.value)}
-              />
-            )}
-          </Field>
-        )}
-      </PreviewConfirmCard>
+    <Stack {...(!renderControl && { className: 'flex flex-col gap-3' })}>
+      {renderControl ? renderControl(card) : card}
       <SuccessBanner>{done}</SuccessBanner>
-    </div>
+    </Stack>
   );
 }

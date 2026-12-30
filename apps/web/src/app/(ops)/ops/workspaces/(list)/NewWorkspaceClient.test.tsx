@@ -17,7 +17,7 @@ const open = async () => {
   const user = userEvent.setup();
   render(
     <IntlProvider {...intl}>
-      <NewWorkspaceClient />
+      <NewWorkspaceClient header={{ title: 'Workspaces' }} />
     </IntlProvider>,
   );
   await user.click(screen.getByRole('button', { name: 'Create workspace' }));
@@ -28,7 +28,7 @@ const fill = async (user: ReturnType<typeof userEvent.setup>, name: string, emai
   await user.type(screen.getByLabelText('Workspace admin’s email'), email);
 };
 const SUMMARY =
-  'Create Trial Agency (example), a 14-day trial with 3 seats, data stored in the United Arab Emirates. An invitation goes to the admin’s email.';
+  'Create Trial Agency (example), a 14-day trial with 3 seats, data stored in the United Arab Emirates. An invitation goes to omar.agency@example.com.';
 
 let intl: Awaited<ReturnType<typeof intlConfig>>;
 beforeAll(async () => {
@@ -59,7 +59,10 @@ describe('Feature: Create a workspace from the console', () => {
     fireEvent.click(sendButton);
     expect(actions.create).toHaveBeenCalledTimes(1);
     expect(actions.create.mock.calls[0]?.[0]).toMatchObject({ type: 'agency', name: 'Trial Agency (example)' });
-    expect((await screen.findByRole('status')).textContent).toContain('Trial Agency (example) is created.');
+    const notice = await screen.findByRole('status');
+    expect(notice.textContent).toContain('Trial Agency (example) is created.');
+    // AIV-P2-237: under the header, not squeezed in beside the button.
+    expect(notice.closest('[data-page-actions]')).toBeNull();
   });
 
   // AIV-P1-767: the name check answers at once here, before the second click.

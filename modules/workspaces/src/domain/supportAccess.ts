@@ -46,7 +46,13 @@ export type SupportAccess = {
 };
 
 export type SupportAccessErrorCode =
-  'reason_required' | 'not_found' | 'not_open' | 'already_open' | 'not_available' | 'operator_cannot_answer';
+  | 'reason_required'
+  | 'not_found'
+  | 'not_open'
+  | 'already_open'
+  | 'not_available'
+  | 'no_admin'
+  | 'operator_cannot_answer';
 
 export class SupportAccessError extends Error {
   readonly code: SupportAccessErrorCode;
