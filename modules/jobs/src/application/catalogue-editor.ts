@@ -28,6 +28,7 @@ import {
   addSkillAliasSchema,
   assertFairSkill,
   assertSkillFits,
+  assertStands,
   entryStateSchema,
   findDuplicate,
   isHintNewInDraft,
@@ -802,8 +803,10 @@ export function catalogueEditor({ inTransaction, inSnapshot, now }: CatalogueEdi
 
     /**
      * Moves an entry along its lifecycle (AIV-P1-555): draft to published or archived, published to deprecated or
-     * archived, deprecated back to published or on to archived; archived is final (`bad_state` otherwise). The reason
-     * goes in the audit entry. Jobs that use the entry keep it: they hold its name and the version they were seeded from.
+     * archived, deprecated back to published or on to archived, archived back to draft (restore, AIV-P2-244; never a
+     * region or a hint); `bad_state` otherwise. A restore or a publish is refused when what the entry rests on is gone
+     * (`assertStands`). The reason goes in the audit entry. Jobs that use the entry keep it: they hold its name and the
+     * version they were seeded from.
      */
     setEntryState: async (operatorId: string, raw: EntryStateInput): Promise<void> => {
       const parsed = entryStateSchema.parse(raw);
@@ -813,6 +816,12 @@ export function catalogueEditor({ inTransaction, inSnapshot, now }: CatalogueEdi
         const target = findEntry(draft, entry);
         if (!target) throw new CatalogueError('not_found');
         if (!canMoveEntry(target.state, to)) throw new CatalogueError('bad_state');
+        // A retired region or hint stays retired: restore is not for them (owner, 30 Dec 2026).
+        if (isArchived(target) && (entry.entry === 'region' || entry.entry === 'regionalHint'))
+          throw new CatalogueError('bad_state');
+        // SAFETY: mutation check: removed this call -> "Restore is refused with a plain reason" failed (catalogue-restore.test.ts)
+        if ((target.state === 'archived' || target.state === 'draft') && to !== 'archived')
+          assertStands(draft, entry, to);
         // As retire: nothing moves under an archived kit, and a hint under an archived region stays as it is.
         const pack = 'packKey' in entry ? draft.packs.find((p) => p.key === entry.packKey) : undefined;
         if (entry.entry !== 'pack' && isArchived(pack)) throw new CatalogueError('pack_retired');

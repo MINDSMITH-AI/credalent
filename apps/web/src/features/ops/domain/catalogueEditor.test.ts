@@ -17,6 +17,9 @@ describe('usedBy', () => {
       jobTypes: { sales: { workspaces: 3, jobs: 12 } },
       packs: {},
       competencies: { 'telecom:network design': { workspaces: 1, jobs: 2 } },
+      skills: { kubernetes: { workspaces: 1, jobs: 3 } },
+      platformCompetencies: {},
+      families: {},
     },
   } as unknown as DraftModel;
 
@@ -27,6 +30,15 @@ describe('usedBy', () => {
       jobs: 2,
     });
     expect(usedBy(draft, { entry: 'pack', packKey: 'telecom' }, 'Telecom')).toEqual({ workspaces: 0, jobs: 0 });
+  });
+
+  it('counts skills, competencies and families too, 0 when no job uses one', () => {
+    expect(usedBy(draft, { entry: 'skill', skill: 'kubernetes' }, 'Kubernetes')).toEqual({ workspaces: 1, jobs: 3 });
+    for (const target of [
+      { entry: 'platformCompetency', competency: 'code_review' },
+      { entry: 'family', family: 'engineering' },
+    ] as const)
+      expect(usedBy(draft, target, 'x')).toEqual({ workspaces: 0, jobs: 0 });
   });
 
   it('is not known when the usage read failed, and for a region, which no job uses', () => {

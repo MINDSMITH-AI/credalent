@@ -25,6 +25,7 @@ import {
   refuseRequest,
   withdrawRequest,
   saveCataloguePack,
+  setCatalogueEntryState,
   teamList,
   waitingRequests,
   cancelWorkspaceSubscriptionEnd,
@@ -336,6 +337,7 @@ const saveDraftPack = vi.hoisted(() =>
 );
 // AIV-P2-200: the save run and rolled back, behind the jobs contract: what it would change, or its refusal.
 const dryRun = vi.hoisted(() => vi.fn(async (_save: string, _by: string, _input: unknown): Promise<unknown[]> => []));
+const setEntryState = vi.hoisted(() => vi.fn(async () => {}));
 const catalogue = vi.hoisted(() => ({
   getEditor: vi.fn(),
   getDraftEval: vi.fn(),
@@ -343,7 +345,7 @@ const catalogue = vi.hoisted(() => ({
   listVersions: vi.fn(),
   listEvalRuns: vi.fn(),
   getVersion: vi.fn(),
-  live: { saveDraftPack, dryRun },
+  live: { saveDraftPack, setEntryState, dryRun },
 }));
 // AIV-P1-404, AIV-P1-425: the deletion queue and the parked events, behind their contracts.
 const deletions = vi.hoisted(() => ({
@@ -1451,6 +1453,20 @@ describe('agreeRequest', () => {
     // With the reason that overrides the warning, the same save passes its dry run and waits.
     expect(await saveCataloguePack({ ...input, duplicateReason: 'A kit of its own' } as never)).toBe('waiting');
     expect(approvals.ask).toHaveBeenCalledOnce();
+  });
+
+  // AIV-P2-244. SAFETY: mutation check: made `guarded` apply for every role -> this test failed (the restore was applied)
+  it('a restore only asks, as the entryState change; nothing is applied until a second person agrees', async () => {
+    const input = { version: 3, revision: 0, entry: 'skill', skill: 'kubernetes', to: 'draft', reason: 'x'.repeat(10) };
+    roles.set('tom.b@example.com', 'quality');
+    session.mockResolvedValue(TOM);
+    expect(await setCatalogueEntryState(input as never)).toBe('waiting');
+    expect(approvals.ask).toHaveBeenCalledWith({
+      actorId: TOM,
+      action: 'master_data.publish',
+      input: { kind: 'entryState', input },
+    });
+    expect(setEntryState).not.toHaveBeenCalled();
   });
 
   it('the preview reads what a master data request would change, from its stored input, as the person who asked', async () => {

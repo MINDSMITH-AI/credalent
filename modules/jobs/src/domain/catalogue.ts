@@ -12,12 +12,15 @@ export type CatalogueStatus = (typeof CATALOGUE_STATUSES)[number];
 export const ENTRY_STATES = ['draft', 'published', 'deprecated', 'archived'] as const;
 export type EntryState = (typeof ENTRY_STATES)[number];
 
-/** The moves an operator may make; archived is final (a key is never reused, ADR-013 point 5). */
+/**
+ * The moves an operator may make. From archived only to draft (restore, AIV-P2-244): a restored entry is offered to
+ * nobody until it is published. Its key was never free, so none is reused (ADR-013 point 5).
+ */
 export const ENTRY_TRANSITIONS: Readonly<Record<EntryState, readonly EntryState[]>> = {
   draft: ['published', 'archived'],
   published: ['deprecated', 'archived'],
   deprecated: ['published', 'archived'],
-  archived: [],
+  archived: ['draft'],
 };
 export const canMoveEntry = (from: EntryState, to: EntryState): boolean => ENTRY_TRANSITIONS[from].includes(to);
 

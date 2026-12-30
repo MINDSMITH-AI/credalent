@@ -3,6 +3,7 @@ import { intlConfig } from '@credalent/i18n';
 import { IntlProvider } from '@credalent/i18n/react';
 import type { CatalogueEditorView } from '@credalent/jobs';
 import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
+import axe from 'axe-core';
 import userEvent from '@testing-library/user-event';
 import { chooseOption } from '@credalent/ui/testing';
 import Link from 'next/link';
@@ -60,7 +61,14 @@ const telecom = full.packs.find((p) => p.key === 'telecom') as DraftModel['packs
 const draft: DraftModel = {
   ...full,
   packs: [telecom],
-  usage: { jobTypes: { sales: { workspaces: 3, jobs: 12 } }, packs: {}, competencies: {} },
+  usage: {
+    jobTypes: { sales: { workspaces: 3, jobs: 12 } },
+    packs: {},
+    competencies: {},
+    skills: {},
+    platformCompetencies: {},
+    families: {},
+  },
 };
 // Version 1 describes levels 1, 3 and 5 only; the row here has all five, so a save of it is complete (`legacy` has not).
 const legacy = telecom.competencies[0] as DraftModel['packs'][number]['competencies'][number];
@@ -411,6 +419,75 @@ describe('Scenario: Retire is a state change', () => {
       reason: 'Replaced by sales development',
     });
     await waitFor(() => expect(push).toHaveBeenCalledWith('/ops/master-data/job-types'));
+  });
+});
+
+// AIV-P2-244: an archived entry comes back through the same state dialog, always as a draft.
+describe('Feature: Restore archived master data', () => {
+  const archived = { ...row, status: 'archived' as const };
+  const open = async (from: DraftModel = draft) => {
+    const view = show(<CompetencyFormClient draft={from} packKey="telecom" row={archived} />);
+    expect(screen.queryByRole('button', { name: 'Archive' })).toBeNull();
+    const restore = screen.getByRole('button', { name: 'Restore' });
+    restore.focus();
+    await userEvent.keyboard('{Enter}');
+    return { view, dialog: screen.getByRole('dialog', { name: `Restore ${row.name}` }) };
+  };
+
+  it('the dialog says it comes back as a draft, how many jobs use it (0 too) and sends it to draft', async () => {
+    const { view, dialog } = await open();
+    expect(
+      within(dialog).getByText('It comes back as a draft. It is not offered for new jobs until it is published.'),
+    ).toBeTruthy();
+    expect(within(dialog).getByText('0 jobs use it now. Restoring changes none of them.')).toBeTruthy();
+    expect(within(dialog).queryByRole('radio')).toBeNull();
+    expect(within(dialog).queryByText('A second person must agree.')).toBeNull();
+    const found = await axe.run(view.baseElement, {
+      rules: { 'color-contrast': { enabled: false }, region: { enabled: false } },
+    });
+    expect(found.violations).toEqual([]);
+    await userEvent.type(within(dialog).getByRole('textbox', { name: 'Reason' }), REASON);
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Restore' }));
+    await waitFor(() => expect(setState).toHaveBeenCalledOnce());
+    expect(setState.mock.calls[0]?.[0]).toMatchObject({ entry: 'competency', to: 'draft', reason: REASON });
+  });
+
+  it('for a role that needs a second person the button asks; a refusal names what is in the way and keeps the reason', async () => {
+    setState.mockResolvedValue({ ok: false, error: 'restore_kit', blockedBy: 'Telecom' });
+    const { dialog } = await open({ ...draft, asks: true });
+    expect(within(dialog).getByText('A second person must agree.')).toBeTruthy();
+    const buttonsShown = within(dialog)
+      .getAllByRole('button')
+      .map((b) => b.textContent)
+      .filter(Boolean);
+    expect(buttonsShown.slice(-2)).toEqual(['Cancel', 'Ask to restore']);
+    const reason = within(dialog).getByRole('textbox', { name: 'Reason' });
+    await userEvent.type(reason, REASON);
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Ask to restore' }));
+    expect(
+      await within(dialog).findByText('Its industry kit “Telecom” is archived. Restore the kit first.'),
+    ).toBeTruthy();
+    expect((reason as HTMLTextAreaElement).value).toBe(REASON);
+  });
+
+  it('a reason the server refuses as too short is said under the field, and what was typed stays', async () => {
+    setState.mockResolvedValue({ ok: false, error: 'invalid', field: 'reason' });
+    const { dialog } = await open();
+    const reason = within(dialog).getByRole('textbox', { name: 'Reason' });
+    await userEvent.type(reason, 'Short');
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Restore' }));
+    expect(await within(dialog).findByText('Write a reason of at least 10 characters.')).toBeTruthy();
+    expect((reason as HTMLTextAreaElement).value).toBe('Short');
+  });
+
+  it('the archive dialog says "0 jobs" for an entry no job uses, and "not yet available" when the read failed', async () => {
+    editCompetency();
+    await userEvent.click(screen.getByRole('button', { name: 'Archive' }));
+    expect(screen.getByText('Used by 0 jobs. Changing its state changes none of them.')).toBeTruthy();
+    cleanup();
+    show(<CompetencyFormClient draft={{ ...draft, usage: null }} packKey="telecom" row={row} />);
+    await userEvent.click(screen.getByRole('button', { name: 'Archive' }));
+    expect(screen.getByText('Jobs that use it: not yet available.')).toBeTruthy();
   });
 });
 

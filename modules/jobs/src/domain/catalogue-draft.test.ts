@@ -5,6 +5,7 @@ import {
   assertFairCompetency,
   assertFairHint,
   assertFairRegion,
+  assertStands,
   CatalogueError,
   defaultNames,
   competencyStatus,
@@ -507,11 +508,11 @@ describe('Feature: Add and retire regions in a catalogue draft', () => {
 const allowed = (from: EntryState) => ENTRY_STATES.filter((to) => canMoveEntry(from, to));
 
 describe('the lifecycle of a definition (AIV-P1-555)', () => {
-  it('moves draft to published or archived, published to deprecated or archived, deprecated back or on; archived is final', () => {
+  it('moves draft to published or archived, published to deprecated or archived, deprecated back or on; archived only back to draft', () => {
     expect(allowed('draft')).toEqual(['published', 'archived']);
     expect(allowed('published')).toEqual(['deprecated', 'archived']);
     expect(allowed('deprecated')).toEqual(['published', 'archived']);
-    expect(allowed('archived')).toEqual([]);
+    expect(allowed('archived')).toEqual(['draft']);
   });
 
   it('offers published and deprecated entries to new jobs, never a draft or an archived one', () => {
@@ -550,5 +551,69 @@ describe('Scenario: Duplicate warning (AIV-P1-555)', () => {
 
   it('does not match the entry being edited against itself', () => {
     expect(findDuplicate(existing, 'Prompt Engineering', 'telecom:0')).toBeUndefined();
+  });
+});
+
+const family = (state: EntryState) => ({ key: 'engineering', label: { en: 'Engineering' }, state });
+
+// AIV-P2-244: what an entry rests on is checked when it is restored and again when it is published.
+describe('Feature: Restore archived master data', () => {
+  const [swe] = v1.jobTypes as [(typeof v1.jobTypes)[number]];
+  const [pack] = v1.packs as [(typeof v1.packs)[number]];
+  const jobType = {
+    ...swe,
+    family: 'engineering',
+    defaults: [{ competency: 'code_review', weightPercent: 100, levelNeeded: 3, type: 'mandatory' as const }],
+  };
+  const draft = (familyState: EntryState, competencyState: 'published' | 'draft' | 'archived') => ({
+    ...v1,
+    families: [family(familyState)],
+    jobTypes: [jobType],
+    competencies: [platformCompetency('code_review', 'Code review', competencyState)],
+  });
+  const stands = (of: ReturnType<typeof draft>, to: EntryState) =>
+    refusal(() => assertStands(of, { entry: 'jobType', jobTypeKey: jobType.key }, to));
+
+  it('refuses a job type whose family or default competency is archived, and a publish while one is a draft', () => {
+    expect(stands(draft('archived', 'published'), 'draft')).toEqual({ code: 'restore_family' });
+    expect(stands(draft('draft', 'archived'), 'draft')).toEqual({ code: 'default_competency' });
+    expect(stands(draft('published', 'draft'), 'draft')).toBe('saved');
+    expect(stands(draft('published', 'draft'), 'published')).toEqual({ code: 'default_competency' });
+    expect(stands(draft('published', 'published'), 'published')).toBe('saved');
+  });
+
+  it('refuses a kit competency whose kit is archived or whose job type already has 4 default suggestions', () => {
+    const first = pack.competencies[0] as (typeof pack.competencies)[number];
+    const of = (others: number, state: EntryState) => ({
+      ...v1,
+      packs: [
+        {
+          ...pack,
+          state,
+          competencies: Array.from({ length: others + 1 }, (_, position) => ({
+            ...first,
+            position,
+            state: position === 0 ? ('archived' as const) : ('published' as const),
+            core: ['software_engineering'],
+          })),
+        },
+      ],
+    });
+    const check = (others: number, state: EntryState = 'published') =>
+      refusal(() => assertStands(of(others, state), { entry: 'competency', packKey: pack.key, position: 0 }, 'draft'));
+    expect(check(3)).toBe('saved');
+    expect(check(4)).toEqual({ code: 'core_limit' });
+    expect(check(0, 'archived')).toEqual({ code: 'restore_kit' });
+  });
+
+  it('asks for a reason of 10 to 500 characters', () => {
+    const input = { version: 2, revision: 0, entry: 'skill', skill: 'kubernetes', to: 'draft' };
+    const ok = (reason: string) => entryStateSchema.safeParse({ ...input, reason }).success;
+    expect([ok('x'.repeat(9)), ok('x'.repeat(10)), ok('x'.repeat(500)), ok('x'.repeat(501))]).toEqual([
+      false,
+      true,
+      true,
+      false,
+    ]);
   });
 });

@@ -230,7 +230,7 @@ describe('a list (AIV-P1-683)', () => {
     expect(screen.getByText('No job types yet.')).toBeTruthy();
   });
 
-  it('a row has Edit (its page) and a ⋯ menu with Change state and Copy key; an archived row has none', async () => {
+  it('a row has Edit (its page) and a ⋯ menu with Change state and Copy key; an archived row has only Restore', async () => {
     const view = viewModel();
     show(<JobTypes view={view} />);
     expect(screen.getByRole('link', { name: 'Edit Sales' }).getAttribute('href')).toBe(
@@ -245,8 +245,23 @@ describe('a list (AIV-P1-683)', () => {
     await chooseOption(userEvent, screen.getByRole('combobox', { name: 'Status' }), 'archived');
     const archived = rowOf('Technical writing and support');
     expect(within(archived).getByText('Archived')).toBeTruthy();
-    expect(within(archived).queryAllByRole('button')).toEqual([]);
     expect(within(archived).queryAllByRole('link')).toEqual([]);
+    const restore = within(archived).getByRole('button', { name: 'Restore Technical writing and support' });
+    expect(within(archived).getAllByRole('button')).toEqual([restore]);
+    expect(restore.textContent).toBe('Restore');
+    restore.focus();
+    await userEvent.keyboard('{Enter}');
+    expect(view.onChangeState).toHaveBeenLastCalledWith(
+      { entry: 'jobType', jobTypeKey: 'technical_writing_support' },
+      'Technical writing and support',
+      'archived',
+    );
+  });
+
+  it('a role that may only read is offered no Restore', async () => {
+    show(<JobTypes view={{ ...viewModel(), readOnly: true }} />);
+    await chooseOption(userEvent, screen.getByRole('combobox', { name: 'Status' }), 'archived');
+    expect(screen.queryByRole('button', { name: /^Restore / })).toBeNull();
   });
 
   it('Retire is a state change: there is no Retire or Delete action', () => {
@@ -293,7 +308,7 @@ describe('industry kits', () => {
     );
   });
 
-  it("a kit's competencies: level needed, how many job types, Edit; an archived one keeps no actions", async () => {
+  it("a kit's competencies: level needed, how many job types, Edit; an archived one keeps only Restore", async () => {
     const view = viewModel();
     show(<Kit view={view} />);
     const first = model.packs[0]?.competencies[1];
@@ -313,7 +328,19 @@ describe('industry kits', () => {
       'live',
     );
     await chooseOption(userEvent, screen.getByRole('combobox', { name: 'Status' }), 'archived');
-    expect(within(rowOf(model.packs[0]?.competencies[0]?.name ?? '')).queryAllByRole('button')).toEqual([]);
+    const gone = model.packs[0]?.competencies[0]?.name ?? '';
+    expect(
+      within(rowOf(gone))
+        .getAllByRole('button')
+        .map((b) => b.getAttribute('aria-label')),
+    ).toEqual([`Restore ${gone}`]);
+  });
+
+  it("an archived kit's competencies cannot be changed, and an archived one still offers Restore", () => {
+    const pack = model.packs[0] as DraftModel['packs'][number];
+    show(<Kit view={viewModel()} pack={{ ...pack, status: 'archived' }} />);
+    expect(screen.queryByRole('link', { name: /^Edit / })).toBeNull();
+    expect(screen.getAllByRole('button', { name: /^Restore / })).toHaveLength(1);
   });
 });
 

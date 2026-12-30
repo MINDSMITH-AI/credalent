@@ -3,7 +3,7 @@
 import { useTranslations } from '@credalent/i18n/react';
 import type { EntryState } from '@credalent/jobs';
 import { Button, Card, Field, FieldError, FormFooter, Input, Textarea, Tooltip, type CardProps } from '@credalent/ui';
-import { Archive, Info, Lock } from 'lucide-react';
+import { Archive, ArchiveRestore, Info, Lock } from 'lucide-react';
 import type { Route } from 'next';
 import Link from 'next/link';
 import type { FormEvent, ReactNode } from 'react';
@@ -28,6 +28,8 @@ import { LEVELS, type RecordFormView } from '../domain/catalogueForm.ts';
 export function RefusalText({ error, jobTypes }: { error: Refusal; jobTypes?: number | undefined }) {
   const t = useTranslations('ops.catalogue.editor.errors');
   if (error.error === 'stale') return error.by ? t('stale', { name: error.by }) : t('staleUnknown');
+  if (error.error === 'restore_family' || error.error === 'restore_kit' || error.error === 'default_competency')
+    return t(error.error, { name: error.blockedBy ?? '' });
   if (error.error === 'competency_in_use' && jobTypes !== undefined)
     return t('competencyInUseCount', { count: jobTypes });
   if (error.error === 'invalid')
@@ -297,7 +299,7 @@ export function DuplicateNotice({
 }
 
 /**
- * The form around an editor's cards: the full-width reason, then the bottom bar with Archive at the far left, then
+ * The form around an editor's cards: the full-width reason, then the bottom bar with Archive (Restore when archived) at the far left, then
  * Cancel and the one primary, Save. Save is the main save: it puts the record live (owner, 27 Dec 2026: "publish is the
  * main save"), through a second person when that is on, which the bar says in one line. `entry` is the entry's state,
  * null while adding.
@@ -354,12 +356,18 @@ export function RecordForm({
         unsaved={form.dirty ? t('unsaved') : undefined}
         note={form.asks ? ta('note') : undefined}
         destructive={
-          entry !== null && entry !== 'archived' && onArchive ? (
+          entry === null || !onArchive ? undefined : entry === 'archived' ? (
+            // The same state dialog, which restores an archived entry (AIV-P2-244).
+            <Button onClick={onArchive}>
+              <ArchiveRestore aria-hidden="true" className="size-4" />
+              {t('restore')}
+            </Button>
+          ) : (
             <Button variant="destructive" onClick={onArchive}>
               <Archive aria-hidden="true" className="size-4" />
               {t('archive')}
             </Button>
-          ) : undefined
+          )
         }
         cancel={
           <Button variant="ghost" onClick={form.onCancel}>

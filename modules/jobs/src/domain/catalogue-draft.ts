@@ -412,6 +412,9 @@ export const CATALOGUE_ERROR_CODES = [
   'weights_total',
   'competency_in_use',
   'name_taken',
+  'restore_family',
+  'restore_kit',
+  'default_competency',
   'fairness_employer',
   'fairness_origin',
   'fairness_residency',
@@ -443,9 +446,17 @@ export class CatalogueError extends Error {
   readonly duplicateOf: string | null;
   /** For `duplicate` of a pack competency: the key of the kit it is in (an id has no colon, so the id's head is the kit). */
   readonly duplicateIn: string | null;
+  /** For a refused restore or publish: the English name of the family, competency or kit in the way (catalogue data). */
+  readonly blockedBy: string | null;
   constructor(
     code: CatalogueErrorCode,
-    detail: { field?: CatalogueField; by?: string | null; duplicateOf?: string; duplicateIn?: string } = {},
+    detail: {
+      field?: CatalogueField;
+      by?: string | null;
+      duplicateOf?: string;
+      duplicateIn?: string;
+      blockedBy?: string;
+    } = {},
   ) {
     super(`Catalogue draft: ${code}`);
     this.name = 'CatalogueError';
@@ -454,6 +465,36 @@ export class CatalogueError extends Error {
     this.by = detail.by ?? null;
     this.duplicateOf = detail.duplicateOf ?? null;
     this.duplicateIn = detail.duplicateIn ?? null;
+    this.blockedBy = detail.blockedBy ?? null;
+  }
+}
+
+/**
+ * What an entry rests on, checked when it is restored from the archive and again when it is published (AIV-P2-244),
+ * since a state change runs none of the form's checks: a job type's family and default competencies, a kit
+ * competency's kit and the core limit. A restore lets a default be a draft (restored first); a publish does not.
+ */
+export function assertStands(
+  draft: EditorVersion,
+  entry: { entry: string; jobTypeKey?: string; packKey?: string; position?: number },
+  to: EntryState,
+) {
+  if (entry.entry === 'jobType') {
+    const jobType = draft.jobTypes.find((t) => t.key === entry.jobTypeKey);
+    const family = draft.families.find((f) => f.key === jobType?.family);
+    if (family && isArchived(family)) throw new CatalogueError('restore_family', { blockedBy: family.label.en });
+    for (const { competency } of jobType?.defaults ?? []) {
+      const found = draft.competencies.find((c) => c.key === competency);
+      if (!found || (to === 'published' ? !isOffered(found) : isArchived(found)))
+        throw new CatalogueError('default_competency', { blockedBy: found?.name ?? competency });
+    }
+  } else if (entry.entry === 'competency') {
+    const pack = draft.packs.find((p) => p.key === entry.packKey);
+    if (pack && isArchived(pack)) throw new CatalogueError('restore_kit', { blockedBy: pack.label.en });
+    const others = pack?.competencies.filter((c) => isOffered(c) && c.position !== entry.position) ?? [];
+    const core = pack?.competencies.find((c) => c.position === entry.position)?.core ?? [];
+    if (core.some((t) => others.filter((c) => c.core.includes(t)).length >= CORE_LIMIT))
+      throw new CatalogueError('core_limit');
   }
 }
 

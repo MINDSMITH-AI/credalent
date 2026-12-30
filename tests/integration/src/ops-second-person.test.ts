@@ -828,6 +828,58 @@ describe('publishing master data through the same agreement', () => {
   });
 });
 
+const skillState = async (key: string) => (await editor.getEditor()).published.skills.find((k) => k.key === key)?.state;
+
+// AIV-P2-244: a restore goes through the same agreement as any master data save (the `entryState` kind).
+describe('restoring an archived skill through the same agreement', () => {
+  const REASON_RESTORE = 'Archived by mistake yesterday';
+  const change = async (skill: string, to: 'archived' | 'draft') => ({
+    version: await version(),
+    revision: 0,
+    entry: 'skill' as const,
+    skill,
+    to,
+    reason: REASON_RESTORE,
+  });
+
+  it('asking changes nothing; the asker cannot agree; refused and expired change nothing; agreeing restores a draft', async () => {
+    const skill = (await editor.getEditor()).published.skills.find((k) => k.state === 'published')?.key ?? '';
+    await editor.live.setEntryState(PIA, await change(skill, 'archived'));
+    const before = await version();
+    const input = { kind: 'entryState', input: await change(skill, 'draft') };
+    const ask = async () => (await approvals.ask({ actorId: PIA, action: 'master_data.publish', input })).id;
+    const agree = async (requestId: string, decider: string) =>
+      editor.live.setEntryState(PIA, await change(skill, 'draft'), (tx) =>
+        approvals.agree(tx, { actorId: decider, requestId, action: 'master_data.publish', input, alsoNeeds: [] }),
+      );
+    const unchanged = async () => [await version(), await skillState(skill)];
+
+    const first = await ask();
+    expect(await unchanged()).toEqual([before, 'archived']);
+    await expect(agree(first, PIA)).rejects.toSatisfy(refusal('same_person'));
+    await approvals.refuse({ actorId: THEO, requestId: first, alsoNeeds: [] });
+    await expect(agree(first, THEO)).rejects.toSatisfy(refusal('not_usable'));
+    const second = await ask();
+    now = new Date(now.getTime() + 25 * 3_600_000);
+    await expect(agree(second, THEO)).rejects.toSatisfy(refusal('not_usable'));
+    expect(await unchanged()).toEqual([before, 'archived']);
+
+    await markLog();
+    await agree(await ask(), THEO);
+    expect(await unchanged()).toEqual([before + 1, 'draft']);
+    // Who asked, who agreed, and the reason; the version's entry is the last write.
+    const log = (await platformLog()).filter((e) => e.action !== 'approval.expired'); // closes the expired ask
+    expect(log.map((e) => [e.action, e.actor_id])).toEqual([
+      ['approval.asked', PIA],
+      ['approval.agreed', THEO],
+      ['catalogue.draft_opened', PIA],
+      ['catalogue.entry_edited', PIA],
+      ['catalogue.published', PIA],
+    ]);
+    expect(log.at(-1)?.note).toBe(REASON_RESTORE);
+  });
+});
+
 /** Everything a dry run must leave as it was. */
 const state = async () => ({
   version: await version(),

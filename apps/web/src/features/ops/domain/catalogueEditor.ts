@@ -221,6 +221,8 @@ export type CatalogueSaveResult =
       duplicateOf?: string;
       /** For a competency: the kit that holds the match. */
       duplicateIn?: string;
+      /** For a refused restore or publish: the family, competency or kit in the way. */
+      blockedBy?: string;
     };
 
 /** The entry a state change names, with the name it is shown by. */
@@ -234,7 +236,7 @@ export type StateForm = {
   from: EntryState;
   to: EntryState | '';
   reason: string;
-  /** What uses the entry, for "Used by N jobs"; null when the usage read failed or the entry has none counted. */
+  /** What uses the entry, for "Used by N jobs" (0 too); null when the usage read failed or the kind is not counted. */
   use: Use | null;
 };
 
@@ -284,7 +286,7 @@ export type EditorViewModel = {
   stateForm: StateForm | null;
   error: Refusal | null;
   pending: boolean;
-  /** Opens the state dialog for an entry; `to` presets the new state (Archive on a form). */
+  /** Opens the state dialog for an entry; `to` presets the new state (Archive on a form). An archived one is restored. */
   onChangeState: (target: StateTarget, name: string, status: EntryStatus, to?: EntryState) => void;
   onStateChange: (patch: Partial<Pick<StateForm, 'to' | 'reason'>>) => void;
   onSave: () => Promise<void>;
@@ -307,5 +309,9 @@ export function usedBy(draft: DraftModel, target: StateTarget, name: string): Us
   if (target.entry === 'jobType') return usageOf(draft, 'jobTypes', target.jobTypeKey);
   if (target.entry === 'pack') return usageOf(draft, 'packs', target.packKey);
   if (target.entry === 'competency') return usageOf(draft, 'competencies', competencyUseKey(target.packKey, name));
+  if (target.entry === 'skill') return usageOf(draft, 'skills', target.skill);
+  if (target.entry === 'platformCompetency') return usageOf(draft, 'platformCompetencies', target.competency);
+  if (target.entry === 'family') return usageOf(draft, 'families', target.family);
+  // Regions and hints are not counted.
   return null;
 }

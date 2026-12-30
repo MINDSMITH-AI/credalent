@@ -6,6 +6,8 @@ const use = (jobTypes: Record<string, number>, packs: Record<string, number> = {
   jobTypes,
   packs,
   competencies: {},
+  skills: {},
+  platformCompetencies: {},
 });
 
 describe('Scenario: Usage shows counts, not names', () => {
@@ -25,8 +27,7 @@ describe('Scenario: Usage shows counts, not names', () => {
     const total = mergeUse(
       [
         {
-          jobTypes: {},
-          packs: {},
+          ...use({}),
           competencies: {
             [competencyUseKey(pack.key, own.name)]: 2,
             [competencyUseKey(pack.key, 'Our bespoke payroll quirks')]: 5,
@@ -37,6 +38,28 @@ describe('Scenario: Usage shows counts, not names', () => {
     );
     expect(Object.keys(total.competencies)).toEqual([competencyUseKey(pack.key, own.name)]);
     expect(JSON.stringify(total)).not.toContain('bespoke');
+  });
+
+  it('counts skills by key, other competencies by their name and families by their job types (AIV-P2-244)', () => {
+    const competency = { key: 'code_review', name: 'Code review' } as (typeof CATALOGUE_V1.competencies)[number];
+    const jobType = CATALOGUE_V1.jobTypes.find((t) => t.key === 'sales') as (typeof CATALOGUE_V1.jobTypes)[number];
+    const catalogue = {
+      ...CATALOGUE_V1,
+      families: [{ key: 'commercial', label: { en: 'Commercial' }, state: 'archived' as const }],
+      jobTypes: [{ ...jobType, family: 'commercial' }],
+      competencies: [competency],
+      skills: [{ key: 'kubernetes' } as (typeof CATALOGUE_V1.skills)[number]],
+    };
+    const total = mergeUse(
+      [
+        { ...use({ sales: 2 }), skills: { kubernetes: 3, gone: 1 }, platformCompetencies: { 'code review': 1 } },
+        { ...use({ sales: 1 }), skills: {}, platformCompetencies: { 'our own wording': 4 } },
+      ],
+      catalogue,
+    );
+    expect(total.skills).toEqual({ kubernetes: { workspaces: 1, jobs: 3 } });
+    expect(total.platformCompetencies).toEqual({ code_review: { workspaces: 1, jobs: 1 } });
+    expect(total.families).toEqual({ commercial: { workspaces: 2, jobs: 3 } });
   });
 
   it('keys a competency by pack and its name without case or extra spaces', () => {

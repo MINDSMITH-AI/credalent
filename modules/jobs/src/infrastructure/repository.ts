@@ -531,9 +531,10 @@ export async function countJobs(tx: Tx, workspaceId: string): Promise<number> {
 }
 
 /**
- * What the workspace's jobs use of the catalogue (AIV-P1-555, ADR-012 point 6): jobs per job type, and jobs per pack and
- * per pack competency (by the name the rubric holds), with the job scope set to all for this transaction only. Counts
- * keyed by the catalogue's own keys; no title, name or text of the workspace leaves.
+ * What the workspace's jobs use of the catalogue (AIV-P1-555, ADR-012 point 6): jobs per job type, per pack, per pack
+ * competency and other competency (by the name the rubric holds) and per required platform skill, with the job scope set
+ * to all for this transaction only. Counts only; `mergeUse` keeps the catalogue's own, so no title or wording of the
+ * workspace leaves.
  */
 export async function catalogueUse(tx: Tx, workspaceId: string): Promise<WorkspaceUse> {
   await tx.execute(sql`select set_config('app.job_scope', 'all', true)`);
@@ -562,7 +563,27 @@ export async function catalogueUse(tx: Tx, workspaceId: string): Promise<Workspa
     )
     .where(and(eq(competency.workspaceId, workspaceId), isNotNull(competency.packKey)))
     .groupBy(competency.packKey);
+  const byOther = await tx
+    .select({ name, n: jobs })
+    .from(competency)
+    .innerJoin(
+      rubricVersion,
+      and(eq(rubricVersion.workspaceId, competency.workspaceId), eq(rubricVersion.id, competency.rubricVersionId)),
+    )
+    .where(and(eq(competency.workspaceId, workspaceId), isNull(competency.packKey)))
+    .groupBy(name);
+  const bySkill = await tx
+    .select({ key: rubricSkill.skillKey, n: jobs })
+    .from(rubricSkill)
+    .innerJoin(
+      rubricVersion,
+      and(eq(rubricVersion.workspaceId, rubricSkill.workspaceId), eq(rubricVersion.id, rubricSkill.rubricVersionId)),
+    )
+    .where(and(eq(rubricSkill.workspaceId, workspaceId), eq(rubricSkill.source, 'platform')))
+    .groupBy(rubricSkill.skillKey);
   return {
+    skills: Object.fromEntries(bySkill.map((r) => [r.key, r.n])),
+    platformCompetencies: Object.fromEntries(byOther.map((r) => [r.name, r.n])),
     jobTypes: Object.fromEntries(types.map((r) => [r.key, r.n])),
     packs: Object.fromEntries(byPack.map((r) => [r.pack ?? '', r.n])),
     competencies: Object.fromEntries(byCompetency.map((r) => [`${r.pack}:${r.name}`, r.n])),

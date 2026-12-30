@@ -68,7 +68,8 @@ export function useCatalogueEditorController(
         target,
         name,
         from: stateOfStatus(status),
-        to: to ?? '',
+        // An archived entry has one way on: restore, whatever the caller preset (a form's Archive button).
+        to: stateOfStatus(status) === 'archived' ? 'draft' : (to ?? ''),
         reason: '',
         use: usedBy(draft, target, name),
       });
