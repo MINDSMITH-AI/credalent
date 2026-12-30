@@ -8,7 +8,7 @@ import { HomeView } from './candidates/HomeView.tsx';
 import { CandidateSite } from './CandidateSite.tsx';
 
 let pathname = '/candidates';
-vi.mock('next/navigation', () => ({ usePathname: () => pathname }));
+vi.mock('next/navigation', () => ({ usePathname: () => pathname, useRouter: () => ({ refresh: () => {} }) }));
 afterEach(() => {
   cleanup(); // Vitest globals are off, so Testing Library cannot register its own cleanup.
   pathname = '/candidates';

@@ -6,7 +6,11 @@ import CandidateLayout from './layout.tsx';
 // AIV-P2-193: the layout decides who gets the bell and its number; the header only draws what it is given.
 const session = vi.hoisted(() => vi.fn<() => Promise<string | null>>());
 const read = vi.hoisted(() => vi.fn());
-vi.mock('next/navigation', () => ({ usePathname: () => '/jobs', unstable_rethrow: () => {} }));
+vi.mock('next/navigation', () => ({
+  usePathname: () => '/jobs',
+  useRouter: () => ({ refresh: () => {} }),
+  unstable_rethrow: () => {},
+}));
 vi.mock('@/server/candidateAuth', () => ({ getCandidateSessionUserId: session }));
 vi.mock('@/server/candidateNotifications', () => ({ readMyNotifications: read }));
 vi.mock('@/server/flags', () => ({ candidateSite: () => {}, pilotMode: () => false }));

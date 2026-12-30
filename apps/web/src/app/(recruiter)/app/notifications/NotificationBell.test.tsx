@@ -12,6 +12,7 @@ import {
 } from '@/features/notifications/domain/notifications.ts';
 import { BELL_POLL_MS, useNotificationBell } from '@/features/notifications/hooks/useNotificationBell.ts';
 import { NotificationBell } from '@/features/notifications/components/NotificationBell.tsx';
+import { ArrivalToast } from '@/features/polling/components/ArrivalToast.tsx';
 import { NotificationsPage } from '@/features/notifications/components/NotificationsPage.tsx';
 
 // AIV-P2-180, AIV-P2-181: the bell with its real controller over faked actions, and the page's list and pager. The
@@ -231,6 +232,75 @@ describe('the bell (AIV-P2-180)', () => {
     await act(() => vi.advanceTimersByTimeAsync(1));
     await act(() => vi.advanceTimersByTimeAsync(BELL_POLL_MS * 3));
     expect(number).toHaveBeenCalledTimes(2);
+  });
+});
+
+function BellAndToast({ workspace }: { workspace: string }) {
+  const view = useNotificationBell(workspace);
+  return (
+    <>
+      <NotificationBell view={view} />
+      <ArrivalToast count={view.arrived} onSeen={view.onSeen} href="/app/notifications" />
+    </>
+  );
+}
+const tree = (workspace: string) => (
+  <IntlProvider {...intl}>
+    <BellAndToast workspace={workspace} />
+  </IntlProvider>
+);
+const toast = (words: string) => screen.queryAllByText(words).length > 0;
+const minute = () => act(() => vi.advanceTimersByTimeAsync(BELL_POLL_MS));
+const quiet = () => !toast('New notification') && !toast('2 new notifications');
+const arrive = (id: string) => (stored = [...stored, row(id, 'Synthetic')]);
+
+describe('the arrival toast (AIV-P2-247)', () => {
+  // SAFETY: mutation check: `live &&` removed from useArrivals.take -> this test failed (a toast after "Undo")
+  it('says how many arrived on the minute read, never on the first read, a fall, my own change or another workspace', async () => {
+    vi.useFakeTimers();
+    const { rerender } = render(tree('a'));
+    await act(() => vi.advanceTimersByTimeAsync(0));
+    expect(toast('New notification')).toBe(false);
+    stored = stored.slice(1);
+    await minute();
+    expect(quiet()).toBe(true);
+    // My own "Undo" puts a row back, and the page says so.
+    arrive('5');
+    await act(async () => void window.dispatchEvent(new Event('credalent:notifications')));
+    await act(() => vi.advanceTimersByTimeAsync(0));
+    expect(quiet()).toBe(true);
+    arrive('6');
+    arrive('7');
+    rerender(tree('b'));
+    await act(() => vi.advanceTimersByTimeAsync(0));
+    expect(quiet()).toBe(true);
+    await minute();
+    expect(quiet()).toBe(true);
+
+    arrive('8');
+    await minute();
+    expect(toast('New notification')).toBe(true);
+    // It closed itself within the minute: the next read counts afresh.
+    arrive('9');
+    arrive('10');
+    await minute();
+    expect(toast('2 new notifications')).toBe(true);
+    expect(screen.getByRole('link', { name: 'View' }).getAttribute('href')).toBe('/app/notifications');
+    // Named in words, never by colour alone, and nothing of the notification itself.
+    expect(toast('Needs you')).toBe(true);
+    expect(toast('Synthetic')).toBe(false);
+  });
+
+  it('stays quiet when a read fails, and compares the next one with the last number', async () => {
+    vi.useFakeTimers();
+    render(tree('a'));
+    await act(() => vi.advanceTimersByTimeAsync(0));
+    number.mockResolvedValueOnce(new Response(null, { status: 500 }));
+    await minute();
+    expect(toast('New notification')).toBe(false);
+    arrive('5');
+    await minute();
+    expect(toast('New notification')).toBe(true);
   });
 });
 
