@@ -74,7 +74,8 @@ describe('MemberFacts', () => {
     await user.type(screen.getByLabelText('Notice period, in days'), '200');
     await user.type(screen.getByLabelText('Minimum amount'), '0');
     await user.click(screen.getByRole('button', { name: 'Save' }));
-    expect(screen.getByText('Give whole days from 0 to 180.')).toBeTruthy();
+    // The form checks its fields a moment after the click, so wait for the first message.
+    expect(await screen.findByText('Give whole days from 0 to 180.')).toBeTruthy();
     expect(screen.getByText('Give an amount more than 0, to at most two decimal places.')).toBeTruthy();
     expect(save).not.toHaveBeenCalled();
   });
@@ -86,7 +87,7 @@ describe('MemberFacts', () => {
     await user.click(screen.getByRole('button', { name: /Add what you know/ }));
     await user.type(screen.getByLabelText('Location'), 'Dubai');
     await user.click(screen.getByRole('button', { name: 'Save' }));
-    expect(screen.getByRole('alert').textContent).toBe('Could not save. Try again.');
+    expect((await screen.findByRole('alert')).textContent).toBe('Could not save. Try again.');
     expect((screen.getByLabelText('Location') as HTMLInputElement).value).toBe('Dubai');
   });
 
@@ -133,7 +134,7 @@ describe('PackNote', () => {
     expect(screen.getByText('Shown to the hiring owner as not checked by Credalent.')).toBeTruthy();
     await user.type(field, 'Huda needs a Sunday slot.');
     await user.click(screen.getByRole('button', { name: 'Save note' }));
-    expect(screen.getByRole('alert').textContent).toBe('Could not save. Try again.');
+    expect((await screen.findByRole('alert')).textContent).toBe('Could not save. Try again.');
     expect((field as HTMLTextAreaElement).value).toBe('Huda needs a Sunday slot.');
     save.mockResolvedValueOnce({ ok: true });
     await user.click(screen.getByRole('button', { name: 'Save note' }));
