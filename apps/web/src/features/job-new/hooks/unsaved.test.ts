@@ -14,9 +14,9 @@ vi.mock('next/navigation', () => ({ useRouter: () => ({ push }) }));
 const tab = vi.hoisted(() => ({ draft: null as unknown, saved: null as unknown }));
 vi.mock('../services/draftStorage.ts', () => ({
   readDraft: (scope: string) => (scope === 'w1:u1' ? tab.draft : null),
-  writeDraft: (_scope: string, draft: unknown) => void (tab.draft = draft),
+  writeDraft: (_scope: string, draft: unknown) => ((tab.draft = draft), true),
   readSavedDraft: () => tab.saved,
-  writeSavedDraft: (_scope: string, draft: unknown) => void (tab.saved = draft),
+  writeSavedDraft: (_scope: string, draft: unknown) => ((tab.saved = draft), true),
   clearDraft: () => void ((tab.draft = null), (tab.saved = null)),
 }));
 
@@ -34,6 +34,7 @@ const values = {
   location: '',
   hiringOwnerUserId: '',
   workMode: '',
+  applicationsCloseOn: '',
   notes: '',
 };
 const kept: Omit<KeptDraft, 'values'> = {

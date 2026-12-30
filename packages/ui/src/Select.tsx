@@ -68,7 +68,8 @@ export function SelectList({ options }: { options: readonly SelectOption[] }) {
               </SelectPrimitive.Item>
             ));
             return label === undefined ? (
-              <Fragment key="">{rows}</Fragment>
+              // Two ungrouped runs (before and after the groups) need their own keys.
+              <Fragment key={items[0]?.value}>{rows}</Fragment>
             ) : (
               <SelectPrimitive.Group key={label}>
                 <SelectPrimitive.Label className="px-2.5 py-1.5 text-meta font-bold text-text-2">
@@ -94,7 +95,7 @@ export type SelectProps = Omit<ComponentProps<'select'>, 'multiple' | 'size'> & 
  * button as the field's value (hidden, same name, `required`, ref, `defaultValue`, `onChange` events), so forms,
  * FormData, React Hook Form and `event.target.value` work unchanged; the button carries the id, the label and the aria-*.
  */
-// shortcut: a value set on the ref from outside (form.reset(), RHF setValue) shows on the button when the parent's value or the options next change, not at once; give it a store when a caller needs that
+// shortcut: a value set on the ref with no `change` event (RHF setValue) shows on the button when the parent's value or the options next change, not at once; give it a store when a caller needs that
 export function Select({
   children,
   className,
@@ -123,10 +124,17 @@ export function Select({
     // oxlint-disable-next-line react/exhaustive-effect-dependencies -- these are the triggers; the value is read from the DOM
   }, [value, optionKey]);
   useLayoutEffect(() => {
-    const reset = () => queueMicrotask(() => setShown(native.current?.value ?? ''));
-    const owner = native.current?.form;
-    owner?.addEventListener('reset', reset);
-    return () => owner?.removeEventListener('reset', reset);
+    const element = native.current;
+    if (!element) return;
+    // A value filled by script shows once its `change` is dispatched.
+    const show = () => queueMicrotask(() => setShown(element.value));
+    const owner = element.form;
+    owner?.addEventListener('reset', show);
+    element.addEventListener('change', show);
+    return () => {
+      owner?.removeEventListener('reset', show);
+      element.removeEventListener('change', show);
+    };
   }, []);
   const setNative = useCallback(
     (element: HTMLSelectElement | null) => {
@@ -140,7 +148,9 @@ export function Select({
     const element = native.current;
     if (!element) return;
     element.value = next;
+    // Both events a native select sends, `change` first: a controlled parent has its new value before a form reads it.
     element.dispatchEvent(new Event('change', { bubbles: true }));
+    element.dispatchEvent(new Event('input', { bubbles: true }));
     // A controlled parent that refused the change has put the old value back by now.
     queueMicrotask(() => setShown(element.value));
   };

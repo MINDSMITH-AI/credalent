@@ -69,6 +69,8 @@ export type ProfileData = {
   /** Null only if the person record is gone. */
   name: string | null;
   stage: Stage;
+  /** Their hire is recorded for this job, which is no intake stage. */
+  hired?: true;
   /** The application's current interview round, so the profile names the stage the ranking does (AIV-P1-321). */
   interview?: RowInterview;
   /** Archived (AIV-P2-140): the "Archived" badge; the profile and its history stay as they are. */

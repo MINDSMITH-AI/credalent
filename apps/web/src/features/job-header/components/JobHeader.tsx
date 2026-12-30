@@ -131,6 +131,7 @@ export function JobHeader({
   const meta = [
     view.team,
     view.location,
+    ...(view.workPattern ? [t(`jobNew.paste.workModes.${view.workPattern}`)] : []),
     <span key="owner" className="inline-flex flex-wrap items-baseline gap-x-2">
       {owner}
       {ownerAction}

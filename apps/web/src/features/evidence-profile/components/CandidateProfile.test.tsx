@@ -55,6 +55,7 @@ const ready = (
   more: Partial<
     Pick<
       ProfileData,
+      | 'hired'
       | 'skillGaps'
       | 'skillScore'
       | 'skillSources'
@@ -332,6 +333,24 @@ describe('Scenario: One primary action and next / previous (AIV-P1-165 §11, AIV
       actions: actions({ requestEvidence: vi.fn(), requestState }),
     });
     expect(screen.getByRole('button', { name: 'Request evidence' }).className.includes('bg-action')).toBe(primary);
+  });
+
+  // SAFETY: mutation check: dropped `!view.hired` from nothingBacked -> this test failed (Request evidence was primary)
+  it('a hired person with nothing backed reads "Hired", and "Request evidence" is not primary (AIV-P1-780)', () => {
+    const row = {
+      id: 'a-1',
+      personId: 'p-1',
+      name: 'Maria Santos',
+      stage: 'round2_shortlist',
+      score: null,
+      noEvidence: true,
+    } as const;
+    show(ready(scored, null, { hired: true }), false, undefined, {
+      glance: { row, rows: [row] },
+      actions: actions({ requestEvidence: vi.fn() }),
+    });
+    expect(screen.getAllByText('Hired').length).toBeGreaterThan(0);
+    expect(screen.getByRole('button', { name: 'Request evidence' }).className).not.toContain('bg-action');
   });
 
   it('a member with no action to take sees neither button', () => {

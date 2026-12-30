@@ -71,7 +71,13 @@ export function insightsStore(tx: Tx): InsightsStore {
         declined: sql<number>`count(*) filter (where not ${shortlistDecision.accepted} and not ${shortlistDecision.held})::int`,
       })
       .from(shortlistDecision)
-      .where(and(eq(shortlistDecision.workspaceId, workspaceId), onJobs(shortlistDecision.jobId, jobIds)));
+      .where(
+        and(
+          eq(shortlistDecision.workspaceId, workspaceId),
+          eq(shortlistDecision.hasHiringOwner, true),
+          onJobs(shortlistDecision.jobId, jobIds),
+        ),
+      );
     return { decided: row?.decided ?? 0, accepted: row?.accepted ?? 0, declined: row?.declined ?? 0 };
   }
 
@@ -146,14 +152,17 @@ export function readModelWriter(tx: Tx) {
     },
     async shortlistDecided(rows: (typeof shortlistDecision.$inferInsert)[]) {
       // A held member's final decision replaces `accepted` and `held` (AIV-P1-515); `decided_at` stays the first one,
-      // which time to decision counts.
+      // which time to decision counts, and so does whether there was a hiring owner: a later one agreed to nothing.
       if (rows.length > 0)
         await tx
           .insert(shortlistDecision)
           .values(rows)
           .onConflictDoUpdate({
             target: [shortlistDecision.workspaceId, shortlistDecision.packId, shortlistDecision.candidateId],
-            set: { accepted: sql`excluded.accepted`, held: sql`excluded.held` },
+            set: {
+              accepted: sql`excluded.accepted`,
+              held: sql`excluded.held`,
+            },
           });
     },
     /** One row per application: a redelivered `HireCompleted.v1` counts one hire. */

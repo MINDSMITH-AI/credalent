@@ -24,6 +24,7 @@ const saved = {
   seniorityTrack: '',
   seniorityLevel: '',
   team: '',
+  workPattern: '',
   ...factsToValues(null),
 };
 const make = (hidden = false) =>

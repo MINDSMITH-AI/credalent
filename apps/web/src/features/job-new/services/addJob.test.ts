@@ -129,6 +129,7 @@ describe('addJob (server action)', () => {
       hiringOwnerUserId: owner,
       notes: null,
       workPattern: null,
+      applicationsCloseOn: null,
       seniority: null,
       synthetic: true,
       // Scenario: Kept suggestions are marked (AIV-P1-009): the origin reaches the jobs module as posted.

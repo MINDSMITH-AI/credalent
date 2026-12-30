@@ -1815,6 +1815,7 @@
     "editDetails": "Edit job details",
     "submit": "Draft competencies",
     "drafting": "Drafting competencies…",
+    "draftingTime": "This usually takes about a minute.",
     "submitting": "Saving the job and scoring guide…",
     "discardTitle": "Discard this job?",
     "discardBody": "What you typed is not saved.",
@@ -1824,6 +1825,7 @@
     "startAgain": "Start again",
     "saveDraft": "Save draft",
     "draftSaved": "Draft kept in this browser tab until you close it. It is not shared, and no job exists until you save the job.",
+    "draftNotKept": "This browser could not keep your draft. It will be lost if you close or reload this page.",
     "leaveTitle": "Leave without saving?",
     "leaveBody": "What you typed is not saved.",
     "stay": "Stay",
@@ -8157,6 +8159,8 @@
     "closedOn": "Applications closed on {day, date, fullDate}",
     "orderError": "The closing day cannot be before the opening day.",
     "pastError": "Choose a closing day that is today or later.",
+    "pastWarning": "This day has passed. Applications would already be closed.",
+    "closeHelp": "Applications from Credalent jobs close at the end of this day. Leave it empty for no limit.",
     "lateSend": "Applications for this job closed on {day, date, fullDate}. Your application was not sent."
   },
   "jobHeader": {
@@ -10935,7 +10939,7 @@
       "back": "Back to the pack",
       "prepared": "Prepared {date, date, fullDate} · Confidential",
       "strengths": "Backed by their work",
-      "risks": "Still their word: test in the interview",
+      "risks": "Not shown at the needed level yet: ask in the interview",
       "noStrengths": "No competency reaches the needed level on inspected work yet.",
       "noProven": "No inspected work yet. A gap to close, not a reason to pass.",
       "candidates": "The candidates",
@@ -11794,7 +11798,8 @@
       "answered": "{firstName} answered your evidence request. <link>Review the answers</link>.",
       "notDelivered": "{failure, select, bounced {The evidence request to {firstName} was not delivered. Check the address and send again.} other {The evidence request to {firstName} may not have arrived. Check the address and send again. Sending again may give {firstName} two copies.}}",
       "decided": {
-        "round2_shortlist": "{name} is on the Round 2 shortlist, by a recorded decision.",
+        "hired": "{name} was hired for this job.",
+        "round2_shortlist": "{name} was advanced to the next round, by a recorded decision.",
         "not_advanced": "{name} was not advanced, by a recorded decision."
       }
     }
@@ -14258,7 +14263,7 @@
         "hiring_manager_hours_per_hire": "Hiring owner hours per hire"
       },
       "definitions": {
-        "shortlist_acceptance_rate": "Submitted candidates the hiring owner agreed to interview",
+        "shortlist_acceptance_rate": "Submitted candidates advanced, on jobs with a hiring owner",
         "evidence_coverage": "Assessed people with at least one competency backed by evidence, every job with an approved scoring guide",
         "time_to_decision": "Shortlist to go or no-go, median",
         "candidates_interviewed_per_completed_hire": "Different people interviewed for each hire. Interviews per completed hire counts every interview.",

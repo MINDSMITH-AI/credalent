@@ -119,3 +119,22 @@ describe('With outbound email off (AIV-P1-165)', () => {
     expect(screen.queryByRole('button', { name: 'Send changes for approval' })).toBeNull();
   });
 });
+
+// AIV-P1-775 (F11). SAFETY: mutation check: the approved check removed -> this test failed
+describe('Scenario: The banner follows the guide', () => {
+  const banner = /marked as a draft/;
+  it('shows after the save while version 1 is a draft, and goes once it is approved', () => {
+    ask = null;
+    show({ saved: true });
+    expect(screen.getByText(banner)).toBeTruthy();
+    cleanup();
+    show({
+      saved: true,
+      rubric: {
+        ...rubric,
+        history: [{ version: 1, status: 'approved', approved: null, note: null, returnNote: null }],
+      },
+    });
+    expect(screen.queryByText(banner)).toBeNull();
+  });
+});

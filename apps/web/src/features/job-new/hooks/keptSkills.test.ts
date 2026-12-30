@@ -67,6 +67,7 @@ const values = {
   hiringOwnerUserId: '',
   workMode: '',
   notes: '',
+  applicationsCloseOn: '',
   seniorityTrack: '',
   seniorityLevel: '',
   ...factsToValues(null),

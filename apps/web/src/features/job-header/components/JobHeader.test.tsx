@@ -387,3 +387,11 @@ describe('Scenario: The header says whether the job is open or closed (AIV-P1-71
     expect(status()).toEqual([]);
   });
 });
+
+// AIV-P1-775 (F8)
+describe('Scenario: Work mode after creation', () => {
+  it('shows the work mode in the header', () => {
+    show(null, { h: { ...qa, job: { ...qa.job, workPattern: 'hybrid' } } });
+    expect(meta()).toContain('DIFC, Dubai · Hybrid ·');
+  });
+});
