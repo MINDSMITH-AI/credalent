@@ -1,7 +1,18 @@
 'use client';
 
 import { useTranslations } from '@credalent/i18n/react';
-import { Button, Checkbox, Field, IconButton, Input, Note, RadioGroup, Select, Textarea } from '@credalent/ui';
+import {
+  ButtonRow,
+  Button,
+  Checkbox,
+  Field,
+  IconButton,
+  Input,
+  Note,
+  RadioGroup,
+  Select,
+  Textarea,
+} from '@credalent/ui';
 import { ArrowDown, ArrowUp, Pencil, Trash2 } from 'lucide-react';
 import { useId } from 'react';
 import {
@@ -85,19 +96,23 @@ export function ItemWording({ n, item, wording }: { n: number; item: RequestItem
         value={wording.draft}
         onChange={(event) => wording.onChange(event.target.value)}
       />
-      <span className="flex flex-wrap gap-2">
-        <Button
-          aria-label={t('save')}
-          size="compact"
-          aria-busy={wording.status === 'saving' || undefined}
-          onClick={wording.onSave}
-        >
-          {tForm('save')}
-        </Button>
-        <Button size="compact" variant="ghost" onClick={wording.onCancel}>
-          {t('cancel')}
-        </Button>
-      </span>
+      <ButtonRow
+        cancel={
+          <Button size="compact" variant="ghost" onClick={wording.onCancel}>
+            {t('cancel')}
+          </Button>
+        }
+        main={
+          <Button
+            aria-label={t('save')}
+            size="compact"
+            aria-busy={wording.status === 'saving' || undefined}
+            onClick={wording.onSave}
+          >
+            {tForm('save')}
+          </Button>
+        }
+      />
     </span>
   );
 }
@@ -304,14 +319,18 @@ function QuestionForm({ editor }: { editor: QuestionEditorView }) {
         />
       )}
       <Checkbox label={t('required')} {...register('required')} />
-      <div className="flex flex-wrap gap-2">
-        <Button aria-label={t('save')} aria-busy={editor.status === 'saving' || undefined} onClick={form.onSubmit}>
-          {tForm('save')}
-        </Button>
-        <Button variant="ghost" onClick={form.onCancel}>
-          {t('cancel')}
-        </Button>
-      </div>
+      <ButtonRow
+        cancel={
+          <Button variant="ghost" onClick={form.onCancel}>
+            {t('cancel')}
+          </Button>
+        }
+        main={
+          <Button aria-label={t('save')} aria-busy={editor.status === 'saving' || undefined} onClick={form.onSubmit}>
+            {tForm('save')}
+          </Button>
+        }
+      />
     </fieldset>
   );
 }

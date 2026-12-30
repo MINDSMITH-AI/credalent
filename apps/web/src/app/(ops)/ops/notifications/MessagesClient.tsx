@@ -17,12 +17,14 @@ export function MessagesClient({ view }: { view: MessagesView }) {
       <PageHeader title={t('title')} />
       <MessageTabs current="messages" />
       <MessagesList view={view} actions={actions} />
-      <FormFooter>
-        <Link href="/ops/notifications/new" className={buttonClassName('primary')}>
-          <Plus aria-hidden="true" className="size-4" />
-          {t('write')}
-        </Link>
-      </FormFooter>
+      <FormFooter
+        main={
+          <Link href="/ops/notifications/new" className={buttonClassName('primary')}>
+            <Plus aria-hidden="true" className="size-4" />
+            {t('write')}
+          </Link>
+        }
+      />
     </>
   );
 }

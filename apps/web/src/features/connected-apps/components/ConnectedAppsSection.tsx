@@ -117,18 +117,28 @@ export function ConnectedAppsSection({ view }: { view: ConnectedAppsView }) {
           title={t('dialogTitle', { app: confirming.name })}
           description={t('dialogBody', { app: confirming.name })}
         >
-          <DialogFooter>
+          <DialogFooter
+            cancel={
+              <Button type="button" disabled={view.pending} onClick={view.onCancel}>
+                {t('cancel')}
+              </Button>
+            }
+            main={
+              <Button
+                type="button"
+                variant="primary"
+                disabled={view.pending}
+                {...onePress(() => void view.onConfirm())}
+              >
+                {t('disconnect')}
+              </Button>
+            }
+          >
             {view.failed && (
               <p role="alert" className="w-full text-body text-err-text">
                 {t('failed', { app: confirming.name })}
               </p>
             )}
-            <Button type="button" disabled={view.pending} onClick={view.onCancel}>
-              {t('cancel')}
-            </Button>
-            <Button type="button" variant="primary" disabled={view.pending} {...onePress(() => void view.onConfirm())}>
-              {t('disconnect')}
-            </Button>
           </DialogFooter>
         </Dialog>
       )}

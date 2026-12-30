@@ -2,6 +2,7 @@
 
 import { Children, useId, useRef, useState, type ReactNode, type RefObject } from 'react';
 import { Button } from './Button.tsx';
+import { ButtonRow } from './ButtonRow.tsx';
 import { Chip } from './Chip.tsx';
 import { cx } from './cx.ts';
 import { Dialog, DialogFooter, type DialogProps } from './Dialog.tsx';
@@ -102,7 +103,7 @@ function PreviewBody({ cancelRef, pinned, ...p }: BodyProps) {
       {p.pending ? p.pendingLabel : p.confirmLabel}
     </Button>
   );
-  const others = (
+  const secondary = (
     <>
       {p.editLabel && p.onEdit && (
         <Button disabled={p.pending} onClick={p.onEdit}>
@@ -117,24 +118,21 @@ function PreviewBody({ cancelRef, pinned, ...p }: BodyProps) {
       {p.cancelLabel}
     </Button>
   );
-  const actions = (
+  const messages = (
     <>
-      {p.consequence && <p className="mt-3 text-body text-text-2">{p.consequence}</p>}
+      {p.consequence && <p className={cx('text-body text-text-2', !pinned && 'mt-3')}>{p.consequence}</p>}
       {p.failed && (
         <p
           role="alert"
-          className="mt-3 flex items-start gap-2 rounded-control border border-err-border bg-err-bg p-3 text-body text-err-text"
+          className={cx(
+            'flex items-start gap-2 rounded-control border border-err-border bg-err-bg p-3 text-body text-err-text',
+            !pinned && 'mt-3',
+          )}
         >
           <AlertIcon />
           {p.errorMessage}
         </p>
       )}
-      <div className="mt-4 flex flex-wrap gap-2">
-        {/* Design system order, in the dialog and the banner: the action, then Edit, then Cancel. */}
-        {confirm}
-        {others}
-        {cancel}
-      </div>
     </>
   );
   return (
@@ -146,11 +144,14 @@ function PreviewBody({ cancelRef, pinned, ...p }: BodyProps) {
       )}
       {p.children && <div className={cx('text-body text-text', pinned && 'mb-4')}>{p.children}</div>}
       {pinned ? (
-        <DialogFooter>
-          <div className="w-full *:first:mt-0">{actions}</div>
+        <DialogFooter cancel={cancel} secondary={secondary} main={confirm}>
+          {messages}
         </DialogFooter>
       ) : (
-        actions
+        <>
+          {messages}
+          <ButtonRow className="mt-4" cancel={cancel} secondary={secondary} main={confirm} />
+        </>
       )}
     </>
   );

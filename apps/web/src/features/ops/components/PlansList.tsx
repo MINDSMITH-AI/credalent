@@ -189,7 +189,7 @@ export function PlansList({
           </>
         )}
       </div>
-      {create && <FormFooter>{create}</FormFooter>}
+      {create && <FormFooter main={create} />}
     </>
   );
 }

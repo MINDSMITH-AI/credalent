@@ -1,5 +1,6 @@
 import { useTranslations } from '@credalent/i18n/react';
 import {
+  ButtonRow,
   Avatar,
   Button,
   buttonClassName,
@@ -167,14 +168,18 @@ const bold = (chunks: ReactNode) => <b>{chunks}</b>;
 function FormButtons({ view, save }: { view: GroupsView; save: string }) {
   const tf = useTranslations('forms');
   return (
-    <div className="flex flex-wrap justify-end gap-3">
-      <Button variant="ghost" onClick={() => view.onPanel(null)}>
-        {tf('cancel')}
-      </Button>
-      <Button type="submit" variant="primary">
-        {save}
-      </Button>
-    </div>
+    <ButtonRow
+      cancel={
+        <Button variant="ghost" onClick={() => view.onPanel(null)}>
+          {tf('cancel')}
+        </Button>
+      }
+      main={
+        <Button type="submit" variant="primary">
+          {save}
+        </Button>
+      }
+    />
   );
 }
 

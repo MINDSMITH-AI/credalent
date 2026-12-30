@@ -186,17 +186,26 @@ export function Families({
                 )}
               </Field>
             )}
-            <DialogFooter>
+            <DialogFooter
+              cancel={<Button onClick={view.onClose}>{t('form.cancel')}</Button>}
+              main={
+                <Button type="submit" variant="primary" disabled={view.pending}>
+                  {view.pending
+                    ? asks
+                      ? ta('asking')
+                      : t('saving')
+                    : view.form.adding
+                      ? t('form.add')
+                      : tForm('save')}
+                </Button>
+              }
+            >
               {footerError && (
                 <p role="alert" className="w-full text-body font-bold text-err-text">
                   <RefusalText error={footerError} />
                 </p>
               )}
               {asks && <p className="w-full text-meta text-text-2">{ta('note')}</p>}
-              <Button onClick={view.onClose}>{t('form.cancel')}</Button>
-              <Button type="submit" variant="primary" disabled={view.pending}>
-                {view.pending ? (asks ? ta('asking') : t('saving')) : view.form.adding ? t('form.add') : tForm('save')}
-              </Button>
             </DialogFooter>
           </form>
         )}

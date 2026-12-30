@@ -206,18 +206,23 @@ export function MemberFacts({
             {text('availability', AVAILABILITY_MAX, p)}
           </>
         ))}
-        <DialogFooter>
+        <DialogFooter
+          cancel={
+            <Button type="button" onClick={() => view.onOpenChange(member.candidateId, false)} disabled={view.pending}>
+              {t('cancel')}
+            </Button>
+          }
+          main={
+            <Button type="submit" variant="primary" disabled={view.pending}>
+              {view.pending ? t('saving') : tForm('save')}
+            </Button>
+          }
+        >
           {view.failed && (
             <p role="alert" className="w-full text-meta font-bold text-err-text">
               {t('failed')}
             </p>
           )}
-          <Button type="button" onClick={() => view.onOpenChange(member.candidateId, false)} disabled={view.pending}>
-            {t('cancel')}
-          </Button>
-          <Button type="submit" variant="primary" disabled={view.pending}>
-            {view.pending ? t('saving') : tForm('save')}
-          </Button>
         </DialogFooter>
       </form>
     </Dialog>

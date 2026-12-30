@@ -130,7 +130,7 @@ describe('Feature: Ask for a public repository when the GitHub profile on a CV c
 });
 
 describe('Feature: Drafted evidence request shown as a preview', () => {
-  it('Scenario: See what she will see: a link that opens the upload page preview in a new tab, between Send and Cancel', () => {
+  it('Scenario: See what she will see: a link that opens the upload page preview in a new tab, between Cancel and Send', () => {
     show(view([person('Sara Al Qahtani', 'Hi Sara,')]));
     const link = screen.getByRole<HTMLAnchorElement>('link', {
       name: 'Preview: see what Sara will see, in a new tab',
@@ -142,7 +142,7 @@ describe('Feature: Drafted evidence request shown as a preview', () => {
     // The dialog's own × close button has no text, so it is not part of the order.
     const order = [...document.querySelectorAll('button, a')].map((e) => e.textContent).filter(Boolean);
     // Short words with an icon, so the five fit one row; "Share on WhatsApp" stays the button's name.
-    expect(order).toEqual(['Send request', 'Preview', 'Copy link', 'WhatsApp', 'Cancel']);
+    expect(order).toEqual(['Cancel', 'Preview', 'Copy link', 'WhatsApp', 'Send request']);
     expect(screen.getByRole('button', { name: 'Share on WhatsApp' })).toBeTruthy();
   });
 

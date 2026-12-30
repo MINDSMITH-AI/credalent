@@ -140,18 +140,23 @@ function CreateForm({ view }: { view: ApiKeysView }) {
           />
         )}
       </Field>
-      <DialogFooter>
+      <DialogFooter
+        cancel={
+          <Button variant="ghost" disabled={view.pending} onClick={() => view.onCreateOpenChange(false)}>
+            {t('cancel')}
+          </Button>
+        }
+        main={
+          <Button type="submit" variant="primary" aria-busy={view.pending || undefined}>
+            {view.pending ? t('creating') : t('create')}
+          </Button>
+        }
+      >
         {view.failed && (
           <p role="alert" className="w-full text-meta font-bold text-err-text">
             {t('createFailed')}
           </p>
         )}
-        <Button variant="ghost" disabled={view.pending} onClick={() => view.onCreateOpenChange(false)}>
-          {t('cancel')}
-        </Button>
-        <Button type="submit" variant="primary" aria-busy={view.pending || undefined}>
-          {view.pending ? t('creating') : t('create')}
-        </Button>
       </DialogFooter>
     </form>
   );
@@ -176,14 +181,18 @@ function CreatedKey({ view, created }: { view: ApiKeysView; created: string }) {
         )}
       </Field>
       <output className={note}>{view.copied === null ? '' : view.copied ? t('copied') : t('copyFailed')}</output>
-      <DialogFooter>
-        <Button variant="ghost" onClick={() => view.onCreateOpenChange(false)}>
-          {t('done')}
-        </Button>
-        <Button variant="primary" onClick={view.onCopy}>
-          {t('copy')}
-        </Button>
-      </DialogFooter>
+      <DialogFooter
+        cancel={
+          <Button variant="ghost" onClick={() => view.onCreateOpenChange(false)}>
+            {t('done')}
+          </Button>
+        }
+        main={
+          <Button variant="primary" onClick={view.onCopy}>
+            {t('copy')}
+          </Button>
+        }
+      />
     </div>
   );
 }

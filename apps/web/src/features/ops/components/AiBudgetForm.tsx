@@ -1,7 +1,7 @@
 'use client';
 
 import { useTranslations } from '@credalent/i18n/react';
-import { Button, Field, Input, PreviewConfirmCard, SuccessBanner, Textarea } from '@credalent/ui';
+import { ButtonRow, Button, Field, Input, PreviewConfirmCard, SuccessBanner, Textarea } from '@credalent/ui';
 import { useEffect, useRef } from 'react';
 import { AI_DAILY_TOKEN_BUDGET, type AiBudgetView } from '../domain/aiBudget.ts';
 
@@ -70,16 +70,20 @@ export function AiBudgetForm({ overridden, view }: { overridden: boolean; view: 
             />
           )}
         </Field>
-        <div className="flex flex-wrap gap-2">
-          <Button type="submit" variant="primary">
-            {t('preview')}
-          </Button>
-          {overridden && (
-            <Button type="button" variant="secondary" onClick={view.onPreviewReset}>
-              {t('reset')}
+        <ButtonRow
+          secondary={
+            overridden && (
+              <Button type="button" variant="secondary" onClick={view.onPreviewReset}>
+                {t('reset')}
+              </Button>
+            )
+          }
+          main={
+            <Button type="submit" variant="primary">
+              {t('preview')}
             </Button>
-          )}
-        </div>
+          }
+        />
       </form>
       <PreviewConfirmCard
         open={preview !== null}

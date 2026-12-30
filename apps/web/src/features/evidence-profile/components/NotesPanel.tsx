@@ -97,14 +97,18 @@ export function NotesPanel({ view }: { view: NotesView }) {
                           />
                         }
                       >
-                        <DialogFooter>
-                          <Button type="button" onClick={() => view.onConfirmChange(null)} disabled={view.pending}>
-                            {t('cancel')}
-                          </Button>
-                          <Button type="button" variant="primary" onClick={view.onDelete} disabled={view.pending}>
-                            {t('confirmDelete')}
-                          </Button>
-                        </DialogFooter>
+                        <DialogFooter
+                          cancel={
+                            <Button type="button" onClick={() => view.onConfirmChange(null)} disabled={view.pending}>
+                              {t('cancel')}
+                            </Button>
+                          }
+                          main={
+                            <Button type="button" variant="primary" onClick={view.onDelete} disabled={view.pending}>
+                              {t('confirmDelete')}
+                            </Button>
+                          }
+                        />
                       </Dialog>
                     </div>
                   )}

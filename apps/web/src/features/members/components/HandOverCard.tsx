@@ -1,5 +1,5 @@
 import { useTranslations } from '@credalent/i18n/react';
-import { Button, Card, Select } from '@credalent/ui';
+import { ButtonRow, Button, Card, Select } from '@credalent/ui';
 import { useEffect, useRef } from 'react';
 import type { HandOverCard as HandOverData, HandOverInput } from '../domain/members.ts';
 
@@ -73,12 +73,23 @@ export function HandOverCard({
             ))}
           </Select>
           <span className="min-w-45 flex-1 text-meta text-text-2">{t('consequence')}</span>
-          <Button variant="ghost" onClick={() => onChoosing(false)}>
-            {t('cancel')}
-          </Button>
-          <Button variant="primary" disabled={pending} onClick={() => onSend({ intent: 'ask', userId: chosen.value })}>
-            {t('ask', { name: chosen.label })}
-          </Button>
+          <ButtonRow
+            className="ms-auto"
+            cancel={
+              <Button variant="ghost" onClick={() => onChoosing(false)}>
+                {t('cancel')}
+              </Button>
+            }
+            main={
+              <Button
+                variant="primary"
+                disabled={pending}
+                onClick={() => onSend({ intent: 'ask', userId: chosen.value })}
+              >
+                {t('ask', { name: chosen.label })}
+              </Button>
+            }
+          />
         </div>
       )}
       {step === 'asked' && (

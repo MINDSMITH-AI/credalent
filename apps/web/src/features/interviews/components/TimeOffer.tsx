@@ -205,19 +205,24 @@ function Times({ view }: { view: TimeOfferView }) {
         </fieldset>
       ))}
       <p className="text-meta text-text-2">{o('help')}</p>
-      <DialogFooter>
+      <DialogFooter
+        cancel={
+          <Button type="button" onClick={view.onClose} disabled={view.pending}>
+            {t('cancel')}
+          </Button>
+        }
+        main={
+          /* Not `disabled` while it waits: that would drop focus out of the dialog. The controller ignores a second press. */
+          <Button type="submit" variant="primary" aria-busy={view.pending || undefined}>
+            {o(view.pending ? 'checking' : 'preview')}
+          </Button>
+        }
+      >
         {says && (
           <p id={`${id}-error`} role="alert" className="w-full text-meta font-bold text-err-text">
             {says}
           </p>
         )}
-        <Button type="button" onClick={view.onClose} disabled={view.pending}>
-          {t('cancel')}
-        </Button>
-        {/* Not `disabled` while it waits: that would drop focus out of the dialog. The controller ignores a second press. */}
-        <Button type="submit" variant="primary" aria-busy={view.pending || undefined}>
-          {o(view.pending ? 'checking' : 'preview')}
-        </Button>
       </DialogFooter>
     </form>
   );
@@ -305,11 +310,13 @@ function Done({ view, name }: { view: TimeOfferView; name: string }) {
           <output className="block text-meta text-text-2">{view.copied && o(`copied.${view.copied}`)}</output>
         </div>
       )}
-      <DialogFooter>
-        <Button {...(!link && { ref: focusOnOpen })} onClick={view.onClose}>
-          {t('close')}
-        </Button>
-      </DialogFooter>
+      <DialogFooter
+        cancel={
+          <Button {...(!link && { ref: focusOnOpen })} onClick={view.onClose}>
+            {t('close')}
+          </Button>
+        }
+      />
     </>
   );
 }

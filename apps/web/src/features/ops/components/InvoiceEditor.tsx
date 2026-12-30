@@ -180,14 +180,19 @@ export function InvoiceEditor({
       <SuccessBanner>{view.saved && t('saved')}</SuccessBanner>
       <InvoiceRefusalText refusal={view.refusal} />
       {view.dirty && (
-        <FormFooter unsaved={t('unsaved')}>
-          <Button variant="ghost" onClick={view.onCancel}>
-            {t('cancel')}
-          </Button>
-          <Button type="submit" variant="primary" disabled={view.saving}>
-            {t(view.saving ? 'saving' : 'save')}
-          </Button>
-        </FormFooter>
+        <FormFooter
+          unsaved={t('unsaved')}
+          cancel={
+            <Button variant="ghost" onClick={view.onCancel}>
+              {t('cancel')}
+            </Button>
+          }
+          main={
+            <Button type="submit" variant="primary" disabled={view.saving}>
+              {t(view.saving ? 'saving' : 'save')}
+            </Button>
+          }
+        />
       )}
     </form>
   );

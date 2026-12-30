@@ -23,7 +23,7 @@
 //   as "You:" and "AI helper:" lines, a prompt box with its hint and a secondary "Send" button; at the allowance, or
 //   when the model is unavailable, one status line under the box says so. A not-allowed task has no such card.
 import { useTranslations } from '@credalent/i18n/react';
-import { Button, Input, Label, RadioGroup, SegmentedControl, Textarea, Card } from '@credalent/ui';
+import { ButtonRow, Button, Input, Label, RadioGroup, SegmentedControl, Textarea, Card } from '@credalent/ui';
 import { useId } from 'react';
 import { ANSWER_FORMATS, ANSWER_MAX, DISCLOSURE_MAX } from '@credalent/interviews';
 import { clock, PROMPT_MAX, type AnswerFormat, type TaskPageModel } from '../domain/liveTask.ts';
@@ -135,14 +135,18 @@ export function TaskPage({ model, heading: Heading = 'h1' }: { model: TaskPageMo
         </div>
       )}
       {page.aiPolicy === 'allowed_with_disclosure' && page.opened && <Assistant model={model} />}
-      <div className="flex flex-wrap items-center gap-3">
-        <Button variant="primary" size="large" onClick={model.onSubmit} disabled={model.saving}>
-          {t('submit')}
-        </Button>
-        <Button variant="secondary" size="large" onClick={model.onAskForTime} disabled={page.timeRequested}>
-          {t('askForTime')}
-        </Button>
-      </div>
+      <ButtonRow
+        secondary={
+          <Button variant="secondary" size="large" onClick={model.onAskForTime} disabled={page.timeRequested}>
+            {t('askForTime')}
+          </Button>
+        }
+        main={
+          <Button variant="primary" size="large" onClick={model.onSubmit} disabled={model.saving}>
+            {t('submit')}
+          </Button>
+        }
+      />
       {/* Mounted empty, so a line that appears is announced. */}
       <output className="block text-meta text-text-2 empty:hidden">{page.timeRequested && t('asked')}</output>
       <p role="alert" className="text-meta font-bold text-err-text empty:hidden">

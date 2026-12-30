@@ -235,14 +235,18 @@ export function RequestView({
         description={t('removeDialog.body')}
         closeLabel={t('removeDialog.closeLabel')}
       >
-        <DialogFooter>
-          <DialogClose asChild>
-            <Button>{th('cancel')}</Button>
-          </DialogClose>
-          <Button variant="destructive" onClick={() => void view.onRemove()} disabled={view.pending}>
-            {t('remove')}
-          </Button>
-        </DialogFooter>
+        <DialogFooter
+          cancel={
+            <DialogClose asChild>
+              <Button>{th('cancel')}</Button>
+            </DialogClose>
+          }
+          main={
+            <Button variant="destructive" onClick={() => void view.onRemove()} disabled={view.pending}>
+              {t('remove')}
+            </Button>
+          }
+        />
       </Dialog>
     </div>
   );

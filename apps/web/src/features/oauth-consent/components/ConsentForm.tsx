@@ -1,4 +1,4 @@
-import { Button, RadioGroup } from '@credalent/ui';
+import { ButtonRow, Button, RadioGroup } from '@credalent/ui';
 
 // The consent step of Credalent's authorization server (AIV-P1-224). No artboard: it sits in the SignIn artboard's
 // shell (AuthPage) with that page's type, 48 px buttons and one primary action. Deviation: no artboard exists for the
@@ -108,14 +108,19 @@ export function ConsentForm({
         <List id="consent-can" title={l.canTitle} items={l.can} />
         <List id="consent-cannot" title={l.cannotTitle} items={l.cannot} />
         <p className="text-meta leading-5 text-text-2">{l.region}</p>
-        <div className="flex flex-wrap gap-3">
-          <Button type="submit" name="decision" value="allow" variant="primary" size="large">
-            {l.allow}
-          </Button>
-          <Button type="submit" name="decision" value="deny" size="large">
-            {l.cancel}
-          </Button>
-        </div>
+        {/* Cancel is first (AIV-P2-243), so it is also what Enter sends: access is never granted by habit. */}
+        <ButtonRow
+          cancel={
+            <Button type="submit" name="decision" value="deny" size="large">
+              {l.cancel}
+            </Button>
+          }
+          main={
+            <Button type="submit" name="decision" value="allow" variant="primary" size="large">
+              {l.allow}
+            </Button>
+          }
+        />
       </form>
       {/* Its own form, as forms do not nest: the "Use another account" button above submits it through `form`. */}
       <form id={SWITCH_FORM} action={switchAccount} hidden>

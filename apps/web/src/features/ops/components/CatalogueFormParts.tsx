@@ -361,14 +361,17 @@ export function RecordForm({
             </Button>
           ) : undefined
         }
-      >
-        <Button variant="ghost" onClick={form.onCancel}>
-          {tForm('cancel')}
-        </Button>
-        <Button type="submit" variant="primary" disabled={pending}>
-          {!pending ? tForm('save') : form.asks ? ta('asking') : tForm('saving')}
-        </Button>
-      </FormFooter>
+        cancel={
+          <Button variant="ghost" onClick={form.onCancel}>
+            {tForm('cancel')}
+          </Button>
+        }
+        main={
+          <Button type="submit" variant="primary" disabled={pending}>
+            {!pending ? tForm('save') : form.asks ? ta('asking') : tForm('saving')}
+          </Button>
+        }
+      />
       <LeaveDialog open={form.guard.asking} onKeepEditing={form.guard.onKeepEditing} onDiscard={form.guard.onDiscard} />
     </form>
   );

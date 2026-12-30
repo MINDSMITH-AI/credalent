@@ -4,6 +4,7 @@ import { STUCK, SUBJECTS, type Stuck, type Subject } from '@credalent/support';
 import { defaultLocale, formatDateTime, zoneLabel } from '@credalent/i18n';
 import { useTimeZone, useTranslations } from '@credalent/i18n/react';
 import {
+  ButtonRow,
   Breadcrumb,
   Button,
   buttonClassName,
@@ -137,15 +138,19 @@ export function NewRequestForm({ view, problems, follow }: Props) {
               {t('new.failed')}
             </p>
           )}
-          <div className="flex flex-wrap justify-end gap-2">
-            <Link href="/app/help" className={buttonClassName('ghost')}>
-              {t('cancel')}
-            </Link>
-            <Button type="submit" variant="primary" disabled={view.pending}>
-              <Send aria-hidden="true" className="size-4" />
-              {view.failed ? t('new.retry') : t('new.send')}
-            </Button>
-          </div>
+          <ButtonRow
+            cancel={
+              <Link href="/app/help" className={buttonClassName('ghost')}>
+                {t('cancel')}
+              </Link>
+            }
+            main={
+              <Button type="submit" variant="primary" disabled={view.pending}>
+                <Send aria-hidden="true" className="size-4" />
+                {view.failed ? t('new.retry') : t('new.send')}
+              </Button>
+            }
+          />
         </form>
         <div className="flex flex-col gap-5">
           <Card title={t('added.title')} level={2}>
