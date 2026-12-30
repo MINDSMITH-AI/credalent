@@ -1,6 +1,6 @@
 // /app/notifications (R-Notify, AIV-P2-181). Deviations from the artboard, besides the rows' (see NotificationList.tsx):
 // - "How we tell you" and "Quiet time" sit beside the list from 1280 px, under it below that (HowWeTellYou.tsx).
-// - Older rows are drawn as the others are, with their button under the text, not beside the age.
+// - Older rows are drawn as the others are, with their link under the text, not beside the age.
 // - 10 rows a page with the shared Pager, and an "Earlier" section for rows older than a week (kept 90 days).
 import { useTranslations } from '@credalent/i18n/react';
 import { Button, Card, FilterTabs, PageHeader, Pager } from '@credalent/ui';

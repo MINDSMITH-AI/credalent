@@ -16,7 +16,7 @@ export type ToastProviderProps = {
 };
 
 /** Mount once near the root; toasts render into its viewport at the start-bottom corner (owner, 30 Dec 2026):
- * beside the signed-in sidebar, above a page's bottom bar (both in styles.css), and on a phone above the assistant's icon.
+ * beside the signed-in sidebar, above what holds the foot of the window (styles.css).
  * A toast is as wide as its words need, up to 36rem; the empty part beside a short one lets clicks through. */
 export function ToastProvider({ toastLabel, regionLabel, children }: ToastProviderProps) {
   return (
@@ -25,7 +25,7 @@ export function ToastProvider({ toastLabel, regionLabel, children }: ToastProvid
       <ToastPrimitive.Viewport
         label={regionLabel}
         data-toasts
-        className="fixed start-0 bottom-0 pointer-events-none z-50 flex w-full max-w-xl flex-col gap-2 p-4 max-sm:bottom-16"
+        className="fixed start-0 pointer-events-none z-50 flex w-full max-w-152 flex-col gap-2 p-4"
       />
     </ToastPrimitive.Provider>
   );
@@ -54,7 +54,7 @@ export type ToastProps = Base &
     | { tone: Exclude<NoteTone, 'ai'>; lead: string }
   );
 
-// shortcut: no RTL swipe direction yet; add it when Arabic ships (epic #33)
+// shortcut: no RTL swipe direction yet (always left); add it when Arabic ships (epic #33)
 export function Toast({ title, description, closeLabel, action, tone, lead, ...root }: ToastProps) {
   return (
     <ToastPrimitive.Root

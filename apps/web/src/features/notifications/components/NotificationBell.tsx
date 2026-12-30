@@ -23,52 +23,53 @@ export function NotificationBell({ view }: { view: BellView }) {
       onOpenChange={view.onOpenChange}
       trigger={<BellButton label={waiting ? t('bellWaiting', { count: waiting }) : t('title')} count={waiting} />}
     >
-      <>
-        <div className="flex items-center justify-between gap-2 px-5 pb-4">
-          <SegmentedControl
-            legend={<span className="sr-only">{t('show')}</span>}
-            value={view.tab}
-            onValueChange={(value) => view.onTabChange(tabs.find((tab) => tab === value) ?? 'all')}
-            options={tabs.map((tab) => ({
-              value: tab,
-              label:
-                tab === 'needs_you' && waiting !== null ? t('tab.needsYouCount', { count: waiting }) : t(`tab.${tab}`),
-            }))}
-          />
-          <Link
-            href="/app/notifications#choices-title"
-            aria-label={t('settings')}
-            onClick={() => view.onOpenChange(false)}
-            className={buttonClassName('ghost', 'iconOnly')}
-          >
-            <Settings aria-hidden="true" className="size-4.5" />
-          </Link>
-        </div>
-        {list && list !== 'error' ? (
-          <NotificationList rows={list.rows} actions={view} />
-        ) : (
-          <NotificationStatus failed={list === 'error'} onRetry={view.onRetry} />
-        )}
-        {/* In view however long the list is; on a short window (200% zoom) it scrolls with it, as DialogFooter does. */}
-        <div className="bottom-0 z-10 flex flex-wrap items-center justify-between border-t border-border bg-surface-raised px-5 py-2 [@media(min-height:40rem)]:sticky">
-          <Button
-            variant="ghost"
-            className="-ms-4"
-            disabled={view.busy || !list || list === 'error'}
-            onClick={view.onMarkAll}
-          >
-            {t('markAll')}
-          </Button>
-          <Link
-            href="/app/notifications"
-            onClick={() => view.onOpenChange(false)}
-            className="inline-flex min-h-11 items-center gap-2 text-label font-bold text-action-text hover:underline"
-          >
-            {t('seeAll')}
-            <ArrowRight aria-hidden="true" className="size-4 rtl:rotate-180" />
-          </Link>
-        </div>
-      </>
+      <div className="flex items-center justify-between gap-2 px-5 pb-4">
+        <SegmentedControl
+          legend={<span className="sr-only">{t('show')}</span>}
+          value={view.tab}
+          onValueChange={(value) => view.onTabChange(tabs.find((tab) => tab === value) ?? 'all')}
+          options={tabs.map((tab) => ({
+            value: tab,
+            label:
+              tab === 'needs_you' && waiting !== null ? t('tab.needsYouCount', { count: waiting }) : t(`tab.${tab}`),
+          }))}
+        />
+        <Link
+          href="/app/notifications#choices-title"
+          aria-label={t('settings')}
+          onClick={() => view.onOpenChange(false)}
+          className={`${buttonClassName('ghost', 'iconOnly')} shrink-0`}
+        >
+          <Settings aria-hidden="true" className="size-4.5" />
+        </Link>
+      </div>
+      {list && list !== 'error' ? (
+        <NotificationList rows={list.rows} actions={view} />
+      ) : (
+        <NotificationStatus failed={list === 'error'} onRetry={view.onRetry} />
+      )}
+      {/* In view however long the list is; on a short window (200% zoom) it scrolls with it. Marked as DialogFooter is, so a focused row scrolls clear of it. */}
+      <div
+        data-dialog-footer
+        className="bottom-0 z-10 flex flex-wrap items-center justify-between border-t border-border bg-surface-raised px-5 py-2 [@media(min-height:40rem)]:sticky"
+      >
+        <Button
+          variant="ghost"
+          className="-ms-4"
+          disabled={view.busy || !list || list === 'error'}
+          onClick={view.onMarkAll}
+        >
+          {t('markAll')}
+        </Button>
+        <Link
+          href="/app/notifications"
+          onClick={() => view.onOpenChange(false)}
+          className="inline-flex min-h-11 items-center gap-2 text-label font-bold text-action-text hover:underline"
+        >
+          {t('seeAll')}
+          <ArrowRight aria-hidden="true" className="size-4 rtl:rotate-180" />
+        </Link>
+      </div>
     </Dialog>
   );
 }
