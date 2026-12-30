@@ -29,7 +29,7 @@ export function OutlookFolderClient({
   const { dialog, stop } = useOutlookFolderController(
     jobId,
     services,
-    view.link !== null && view.link.importing && !view.link.problem,
+    view.link !== null && view.link.importing && !view.link.problem && view.connection === 'connected',
     () => router.refresh(),
   );
   return <OutlookFolderCard view={view} jobTitle={jobTitle} dialog={dialog} stop={stop} />;

@@ -190,6 +190,8 @@ const {
   createDecisionStageHandler,
   createSheetImportHandler,
   createOutlookSyncHandler,
+  createOutlookSweep,
+  OUTLOOK_SWEEP_MS,
   readApplicationsInPlayAsSystem,
   readApplicationIdAsSystem,
   readApplicationSourceAsSystem,
@@ -996,6 +998,7 @@ for (const told of createInboxHandlers({
                 callback: '',
               }
             : undefined,
+        origin: env.APP_ORIGIN,
         now,
       }),
     );
@@ -1449,12 +1452,34 @@ const remap =
   );
 let remapped = !remap;
 
+// Every linked Outlook folder is read on this pass, whether or not Microsoft announced anything (AIV-P2-175): missed
+// notifications, lapsed subscriptions and their renewal.
+const sweepOutlook = systemConsumer(
+  'queue a read of every linked Outlook folder: each workspace in its own transaction, under its RLS',
+  createOutlookSweep({
+    db: appDb,
+    workspaceIds: async () =>
+      (await createWorkspaceDirectory(appDb).listStatuses()).filter((w) => w.status === 'active').map((w) => w.id),
+    now,
+  }),
+);
+let sweptOutlookAt = 0;
+
 const relayPass = createRelayLoop(relayOnce, () => now().getTime());
 log.info('worker started');
 if (env.NEEDS_YOU_SUMMARY === 'off')
   log.info('NEEDS_YOU_SUMMARY is off: no summary email, member emails go one by one');
 while (!stop.signal.aborted) {
   const wait = await relayPass();
+  if (env.OUTLOOK_TOKEN_ENCRYPTION_KEY && now().getTime() - sweptOutlookAt >= OUTLOOK_SWEEP_MS) {
+    sweptOutlookAt = now().getTime();
+    try {
+      // A count only (AGENTS.md 1.2).
+      log.info(await sweepOutlook(), 'outlook folders queued');
+    } catch (error) {
+      log.error({ 'error.type': error instanceof Error ? error.name : 'unknown' }, 'outlook sweep failed');
+    }
+  }
   // On start, then once a day. Idempotent, so a restart that runs it again purges nothing new.
   if (now().getTime() - purgedAt >= PURGE_EVERY_MS) {
     try {

@@ -4,7 +4,7 @@ With this set up, a recruiter connects their own Outlook in Settings, Integratio
 
 ## Owner steps, in order
 
-1. **Accept ADR-034** on #1829.
+1. **ADR-034**: accepted by the owner on 30 Dec 2026; nothing to do.
 2. **App registration.** The same one as Teams ([Teams runbook](microsoft-teams-app.md), steps 1 and 2; do those first). Add:
    - Microsoft Graph, **Delegated**: `Mail.Read` (with `offline_access`, already there). No application permission for mail.
    - Redirect URI, platform Web, per environment: `https://<web address>/api/outlook/callback` (local: `http://localhost:3000/api/outlook/callback`).
@@ -40,11 +40,12 @@ Tests stub Microsoft, so these can only be seen for real. On dev, with a Microso
 
 1. Settings, Integrations, "Connect Outlook": consent lists reading mail and nothing about sending. It reads "Connected"; the address bar holds no code.
 2. On a job, "Bring in candidates", link a folder with a few synthetic CVs, one in a subfolder and one non-CV attachment. The count matches; the CVs arrive held with source "Outlook"; the other file is under "Needs review"; the subfolder's CV is not there.
-3. Drag one more email with a synthetic CV into the folder: it arrives within a minute or so. Note whether Graph notified (web logs: `outlook notification queued`) or the 15-minute sweep found it.
-4. Turn the link off; a new email is not imported. Disconnect.
-5. Search the last hour's logs and traces for the file name, the sender and `eyJ`: nothing.
+3. Drag one more email with a synthetic CV into the folder: it arrives within a minute or so. A minute or so means Graph notified; up to 15 minutes means only the sweep found it (check the web app's `/api/webhooks/outlook` requests answer 202).
+4. Check two things no test can, as only Microsoft answers them: that a subscription is accepted with the folder id percent-encoded in its `resource` (no refusal in the logs, and mail arrives within a minute), also for a second job on the same folder (a 409 there means that job is read by the sweep alone); and what the job shows after the linked folder is moved to Deleted Items (its id stays, so expect it to be read on; if that is wrong for the owner, it needs a ticket).
+5. Turn the link off; a new email is not imported. Disconnect.
+6. Search the last hour's logs and traces for the file name, the sender and `eyJ`: nothing.
 
 ## Rotating and turning off
 
-- **Encryption key:** a new key cannot open the stored tokens, so each recruiter reconnects; the job says "New mail is not being imported. Reconnect Outlook." The notification secret is derived from it and follows at the next subscription renewal.
+- **Encryption key:** a new key cannot open the stored tokens, so each recruiter reconnects; the job says "New mail is not being imported. Reconnect Outlook." The notification secret is derived from it too: a renewal keeps the old one, so connecting again drops each of that recruiter's subscriptions and the next read makes a new one.
 - **Off:** apply without `OUTLOOK_ENABLED`. Applications already filed stay.

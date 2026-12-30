@@ -2,6 +2,7 @@
 import type { AuditContract } from '@credalent/audit';
 import type { CandidatesContract, PeopleInReach, ReachedPerson } from '@credalent/candidates';
 import type { Handler } from '@credalent/db/consumer';
+import { log } from '@credalent/observability';
 import { enqueue, type EventDefinition } from '@credalent/db/outbox';
 import type { Db, Tx } from '@credalent/db';
 import { asWholeWorkspace, withWorkspace } from '@credalent/db/with-workspace';
@@ -21,14 +22,15 @@ import { outlookConnectionUseCases, type OutlookConnectionPorts } from './applic
 import { createOutlookAuth, type OutlookAppSettings } from './infrastructure/outlookGraph.ts';
 import {
   outlookConnectionStore,
-  outlookJobsOf,
+  forgetOutlookSubscriptions,
+  outlookLinkedJobs,
   outlookLinkStore,
   removeOutlookLinksOf,
 } from './infrastructure/outlookRepository.ts';
 import { createOutlookMail } from './infrastructure/outlookMail.ts';
 import { outlookFolderUseCases, syncOutlookFolder, type OutlookSyncPorts } from './application/outlookImport.ts';
 import { UPLOAD_LIMITS } from '@credalent/files';
-import { createOutlookVault } from './infrastructure/outlookVault.ts';
+import { createOutlookVault, createOutlookWebhookSecret } from './infrastructure/outlookVault.ts';
 import { applyDecisions, type DecisionStagePorts } from './application/decisions.ts';
 import { practicalFactsUseCases, recordCandidateFacts } from './application/practicalFacts.ts';
 import { advanceSheetImport, sheetImportUseCases, type SheetWorkerPorts } from './application/sheetImports.ts';
@@ -345,17 +347,89 @@ export const createChannelFileHandler = (config: {
   },
 });
 
+const outlookWebhook = (origin: string, encryptionKey: string) => ({
+  url: (workspaceId: string, jobId: string) => new URL(`/api/webhooks/outlook/${workspaceId}/${jobId}`, origin).href,
+  clientState: createOutlookWebhookSecret(encryptionKey).of,
+});
+
 type OutlookSettings = (OutlookAppSettings & { encryptionKey: string }) | undefined;
 
-/** Queues the next read of a job's folder; each request is a message of its own. */
-const publishSync = (tx: Tx, workspaceId: string, jobId: string, at: Date, notBefore?: Date) =>
+/**
+ * Queues a read of a job's folder, no earlier than `notBefore`. Requests under one `key` become one message, so retries,
+ * notifications and sweeps do not pile up.
+ */
+const publishSync = (tx: Tx, workspaceId: string, jobId: string, at: Date, notBefore?: Date, key: string = uuidv7()) =>
   enqueue(tx, outbox, OutlookSyncRequestedV1, {
     workspaceId,
     payload: { jobId },
-    dedupeKey: `outlook-sync:${jobId}:${uuidv7()}`,
+    dedupeKey: `outlook-sync:${jobId}:${key}`,
     occurredAt: at,
     ...(notBefore && { notBefore }),
   });
+
+/** Retries due within the same five minutes are one. */
+const publishNextSync = (tx: Tx, workspaceId: string, jobId: string, at: Date, retry?: boolean) =>
+  retry
+    ? publishSync(tx, workspaceId, jobId, at, at, `retry:${Math.floor(at.getTime() / 300_000)}`)
+    : publishSync(tx, workspaceId, jobId, at);
+
+/** Notifications within half a minute are read together, once that half minute is over. */
+const NOTICE_WINDOW_MS = 30_000;
+
+/**
+ * Graph's change notifications for linked folders (AIV-P2-175, ADR-034 point 8). Public: the only proof is the
+ * `clientState` of the job in the address. A good one queues a read by id; nothing in the notification is trusted.
+ */
+export function createOutlookNotifications(config: { db: Db; encryptionKey: string; now?: () => Date }) {
+  const secret = createOutlookWebhookSecret(config.encryptionKey);
+  const now = config.now ?? (() => new Date());
+  return {
+    async notified(workspaceId: string, jobId: string, clientStates: string[]): Promise<'refused' | 'accepted'> {
+      // SAFETY: every entry must carry it. mutation check: accepted any -> outlook-import.test.ts "wrong secret" failed
+      if (clientStates.length === 0 || !clientStates.every((s) => secret.matches(workspaceId, jobId, s)))
+        return 'refused';
+      await withWorkspace(config.db, workspaceId, async (tx) => {
+        if (!(await outlookLinkStore(tx).find(workspaceId, jobId))) return;
+        const at = now();
+        const bucket = Math.floor(at.getTime() / NOTICE_WINDOW_MS);
+        const after = new Date((bucket + 1) * NOTICE_WINDOW_MS);
+        await publishSync(tx, workspaceId, jobId, at, after, `notice:${bucket}`);
+      });
+      return 'accepted';
+    },
+  };
+}
+
+/** How often every linked folder is read whether or not Microsoft said anything. */
+export const OUTLOOK_SWEEP_MS = 15 * 60_000;
+
+/**
+ * The fallback for missed notifications and lapsed subscriptions (AIV-P2-175): queues a read of every linked folder, each
+ * workspace in its own transaction.
+ */
+export function createOutlookSweep(config: { db: Db; workspaceIds: () => Promise<string[]>; now?: () => Date }) {
+  const now = config.now ?? (() => new Date());
+  return async () => {
+    const at = now();
+    const window = `sweep:${Math.floor(at.getTime() / OUTLOOK_SWEEP_MS)}`;
+    let links = 0;
+    let failed = 0;
+    for (const workspaceId of await config.workspaceIds())
+      try {
+        links += await withWorkspace(config.db, workspaceId, async (tx) => {
+          const jobIds = await outlookLinkedJobs(tx, workspaceId);
+          for (const jobId of jobIds) await publishSync(tx, workspaceId, jobId, at, undefined, window);
+          return jobIds.length;
+        });
+      } catch (error) {
+        // One workspace's failure is not the others': the next pass tries it again.
+        failed++;
+        const type = error instanceof Error ? error.name : 'unknown';
+        log.warn({ area: 'outlook', workspaceId, 'error.type': type }, 'sweep of a workspace failed');
+      }
+    return { links, failed };
+  };
+}
 
 function outlookConnections(config: {
   workspaces: Pick<WorkspacesContract, 'authorize'>;
@@ -376,24 +450,30 @@ function outlookConnections(config: {
       asWholeWorkspace(ctx.tx, async () => {
         const channels = channelStore(ctx.tx);
         const off: string[] = [];
-        for (const jobId of await removeOutlookLinksOf(ctx.tx, ctx.workspaceId, userId)) {
+        const removed = await removeOutlookLinksOf(ctx.tx, ctx.workspaceId, userId);
+        for (const { jobId } of removed) {
           const row = (await channels.switches(ctx.workspaceId, jobId)).find((c) => c.channel === 'outlook');
           if (!row?.enabled) continue;
           await channels.saveSwitch({ ...row, enabled: false });
           off.push(jobId);
         }
-        return async () => {
-          for (const jobId of off)
-            await audit.record(member(ctx), {
-              action: 'intake.channel_disabled',
-              subject: { type: 'job', id: jobId },
-              after: { jobId, channel: 'outlook' },
-            });
+        return {
+          subscriptionIds: removed.flatMap((r) => r.subscriptionId ?? []),
+          audited: async () => {
+            for (const jobId of off)
+              await audit.record(member(ctx), {
+                action: 'intake.channel_disabled',
+                subject: { type: 'job', id: jobId },
+                after: { jobId, channel: 'outlook' },
+              });
+          },
         };
       }),
+    unsubscribe: (token, id) => createOutlookMail().unsubscribe(token, id),
     resumeLinks: async (ctx) => {
-      for (const jobId of await outlookJobsOf(ctx.tx, ctx.workspaceId, ctx.userId))
-        await publishSync(ctx.tx, ctx.workspaceId, jobId, now());
+      const links = await forgetOutlookSubscriptions(ctx.tx, ctx.workspaceId, ctx.userId, now());
+      for (const { jobId } of links) await publishSync(ctx.tx, ctx.workspaceId, jobId, now());
+      return links.flatMap(({ subscriptionId }) => subscriptionId ?? []);
     },
     now,
   };
@@ -432,6 +512,7 @@ export function createOutlook(config: {
       access: connections.outlookAccess,
       mail: createOutlookMail(),
       setChannel: (ctx, input) => intake.setChannel(ctx, input),
+      unsubscribe: connections.unsubscribeOwn,
       publishSync,
       now,
     }),
@@ -451,6 +532,8 @@ export function createOutlookSyncHandler(config: {
   mayFile: OutlookSyncPorts['mayFile'];
   slots: OutlookSyncPorts['slots'];
   settings: OutlookSettings;
+  /** The app's public origin; only an https one can be told of new mail. */
+  origin?: string | undefined;
   now?: () => Date;
 }): Handler<{ jobId: string }> {
   const now = config.now ?? (() => new Date());
@@ -467,7 +550,11 @@ export function createOutlookSyncHandler(config: {
     intake: config.intake,
     access: outlookConnections({ ...config, now }).outlookAccess,
     mail: createOutlookMail(),
-    publishSync,
+    publishSync: publishNextSync,
+    ...(config.settings &&
+      config.origin?.startsWith('https://') && {
+        webhook: outlookWebhook(config.origin, config.settings.encryptionKey),
+      }),
     slots: config.slots,
     maxBytes: UPLOAD_LIMITS.cv.maxBytes,
     now,

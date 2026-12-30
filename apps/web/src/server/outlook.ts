@@ -1,8 +1,9 @@
 import 'server-only';
-import { createOutlook } from '@credalent/intake/composition';
+import { createOutlook, createOutlookNotifications } from '@credalent/intake/composition';
 import { env } from './env';
 import { getIntake } from './intake';
 import { getJobs } from './jobs';
+import { getDb } from './db';
 import { getAudit } from './operator';
 import { getWorkspaces } from './workspace';
 
@@ -34,3 +35,9 @@ export const getOutlook = () =>
     intake: { setChannel: (ctx, input) => getIntake().setChannel(ctx, input) },
     settings: outlookSettings(),
   }));
+
+/** Where Microsoft's change notifications are checked (AIV-P2-175); null while the feature is off. */
+export function getOutlookNotifications() {
+  const settings = outlookSettings();
+  return settings ? createOutlookNotifications({ db: getDb(), encryptionKey: settings.encryptionKey }) : null;
+}
