@@ -27,7 +27,8 @@ export default async function ScorecardPage({ params, searchParams }: PageProps<
   if (!scorecard) return null;
   if (scorecard === 'notFound') notFound();
   // AIV-P1-710: where it was opened from, checked against this interview; the links come from the server, not the URL.
-  const origin = parseOrigin((await searchParams).from);
+  const query = await searchParams;
+  const origin = parseOrigin(query.from);
   const trail = resolveOrigin(origin, scorecard);
   // Keyed by interview: another interview's page starts from its own draft.
   const summary = await loadSummary(interviewId);
@@ -50,6 +51,7 @@ export default async function ScorecardPage({ params, searchParams }: PageProps<
         liveAllowed={liveAllowed}
         trail={trail}
         {...(origin && !trail.fallback && { from: encodeOrigin(origin) })}
+        {...(query.tab === 'review' && { tab: query.tab })}
       />
       <SkillQuestionsClient questions={skillQuestions} />
     </>

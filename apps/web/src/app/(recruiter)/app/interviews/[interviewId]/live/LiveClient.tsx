@@ -35,6 +35,7 @@ export function LiveClient({
   // Null for members who may not ask: no assistant strip then.
   const canAsk = useAskAssistant() !== null;
   const [first] = data.competencies;
+  const scorecardHref = withOrigin(`/app/interviews/${data.interviewId}`, from);
   return (
     <LiveInterview
       view={{
@@ -49,7 +50,8 @@ export function LiveClient({
           return scorecard.onSaveAndGo(href);
         },
       }}
-      scorecardHref={withOrigin(`/app/interviews/${data.interviewId}`, from)}
+      scorecardHref={scorecardHref}
+      reviewHref={`${scorecardHref}${from ? '&' : '?'}tab=review`}
       {...(trail && { trail })}
       current={current}
       onCurrent={setCurrent}

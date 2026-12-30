@@ -60,6 +60,7 @@ const ctxAs = (role: Role, userId = AYESHA) => ({ workspaceId: 'w1', userId, rol
 const PREVIEW: ScorePreview = {
   previewId: 'p-1',
   backedScore: { from: 55, to: 71 },
+  upperBound: { from: 80, to: 80 },
   changes: [
     {
       competencyId: RETRIEVAL,

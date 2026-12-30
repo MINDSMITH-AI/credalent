@@ -102,7 +102,7 @@ export const codeQuestions = <Q extends { code?: readonly unknown[] }>(
 type CompetencyState = ScorePreview['changes'][number]['from'];
 
 /** The assessment's preview of the ratings (`previewScorecardRatings`), as far as the panel shows it. */
-export type EffectPreview = Pick<ScorePreview, 'backedScore' | 'previewId'> & {
+export type EffectPreview = Pick<ScorePreview, 'backedScore' | 'upperBound' | 'previewId'> & {
   changes: { competencyId: string; from: CompetencyState; to: CompetencyState }[];
 };
 
@@ -119,7 +119,14 @@ export type EffectLine = {
 /** The panel's states: nothing rated yet, the first preview on its way, not previewable now, or the preview. */
 export type EffectState =
   | { status: 'empty' | 'pending' | 'unavailable' | 'notHeld' }
-  | { status: 'ready'; lines: EffectLine[]; backedScore: EffectPreview['backedScore']; previewId: string };
+  | {
+      status: 'ready';
+      lines: EffectLine[];
+      backedScore: EffectPreview['backedScore'];
+      /** The new "up to N if claims hold". */
+      upTo: number;
+      previewId: string;
+    };
 
 // Strong 4, Medium 3, Supporting 2, Claim only 1, no evidence 0.
 const order = (strength: Strength | null) => (strength ? STRENGTHS.length - STRENGTHS.indexOf(strength) : 0);
@@ -297,4 +304,6 @@ export type Layout = {
   openTask: () => void;
   /** Shows a competency's note and moves the focus to it. */
   openNote: (competencyId: string) => void;
+  /** Shows the Meeting notes tab with its upload button in view and focused (AIV-P1-784). */
+  openUpload: () => void;
 };

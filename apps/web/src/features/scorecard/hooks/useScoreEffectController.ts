@@ -54,6 +54,7 @@ export function useScoreEffectController(data: ScorecardData, draft: ScorecardDr
     status: 'ready',
     lines: effectLines(rated, shown.effect, data.competencies),
     backedScore: shown.effect.backedScore,
+    upTo: shown.effect.upperBound.to,
     previewId: shown.effect.previewId,
   };
 }

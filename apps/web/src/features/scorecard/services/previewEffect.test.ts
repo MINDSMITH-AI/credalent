@@ -35,6 +35,7 @@ beforeEach(() => {
   fake.preview.mockResolvedValue({
     previewId: 'p-1',
     backedScore: { from: 55, to: 67 },
+    upperBound: { from: 70, to: 62 },
     changes: [{ competencyId: RETRIEVAL, ...states, replaces: null }],
   });
 });
@@ -44,6 +45,7 @@ describe('previewScorecardRatings', () => {
     await expect(previewScorecardRatings({ interviewId: INTERVIEW, ratings })).resolves.toEqual({
       previewId: 'p-1',
       backedScore: { from: 55, to: 67 },
+      upperBound: { from: 70, to: 62 },
       changes: [{ competencyId: RETRIEVAL, ...states }],
     });
     expect(fake.preview).toHaveBeenCalledWith(ctx, INTERVIEW, ratings);
