@@ -2424,6 +2424,51 @@
     }
   },
   "ops": {
+    "transactions": {
+      "title": "Transactions",
+      "loading": "Loading transactions…",
+      "filters": "Filter transactions",
+      "from": "From",
+      "to": "To",
+      "type": "Type",
+      "company": "Company",
+      "allTypes": "All",
+      "allCompanies": "All",
+      "apply": "Apply",
+      "clear": "Clear filters",
+      "types": {
+        "invoice": "Invoice",
+        "credit_note": "Credit note",
+        "payment": "Payment"
+      },
+      "tiles": {
+        "invoiced": "Invoiced, incl. VAT",
+        "credited": "Credited, incl. VAT",
+        "paid": "Paid, incl. VAT"
+      },
+      "observed": "Observed",
+      "notAvailable": "Not yet available",
+      "totalsNote": "Totals cover the chosen dates and company, whatever the type filter.",
+      "caption": "Invoices, credit notes and payments by date",
+      "columns": {
+        "date": "Date",
+        "company": "Company",
+        "type": "Type",
+        "number": "Number or reference",
+        "amount": "Amount incl. VAT",
+        "status": "Status"
+      },
+      "against": "{number}, for {invoice}",
+      "paymentOf": "{reference}, for {invoice}",
+      "issued": "Issued",
+      "empty": "There is nothing in this period.",
+      "emptyType": "Nothing of this type in this period.",
+      "emptyCompany": "Nothing for this company in this period.",
+      "paidDetail": "Worked out, see the note below",
+      "paymentNote": "A payment is the invoice total minus the credit notes issued on or before the paid date.",
+      "plusNote": "Candidate Plus payments are not listed here because they are not stored.",
+      "correctNote": "Nothing is changed here. Correct a mistake with a credit note on the invoice."
+    },
     "invoices": {
       "title": "Invoices",
       "loading": "Loading invoices…",
@@ -3486,6 +3531,7 @@
       "billing": "Billing",
       "plans": "Plans",
       "invoices": "Invoices",
+      "transactions": "Transactions",
       "support": "Support",
       "notifications": "Notifications",
       "business": "Business",

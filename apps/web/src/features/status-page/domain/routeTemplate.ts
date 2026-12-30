@@ -143,6 +143,7 @@ export const ROUTE_SEGMENTS: ReadonlySet<string> = new Set([
   'teams',
   'templates',
   'token',
+  'transactions',
   'upload',
   'value',
   'versions',

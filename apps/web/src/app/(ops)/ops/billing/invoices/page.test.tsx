@@ -8,6 +8,7 @@ import InvoicePage from './[workspaceId]/[id]/page.tsx';
 import { GET } from './[workspaceId]/[id]/pdf/route.ts';
 import NewInvoicePage from './new/page.tsx';
 import InvoicesPage from './page.tsx';
+import TransactionsPage from '../transactions/page.tsx';
 
 // AIV-P5-046 to AIV-P5-051, AIV-P5-053: every invoice page and the PDF are for operators. The pilot's 404 is the billing
 // layout's test. Synthetic ids.
@@ -45,10 +46,12 @@ beforeEach(() => {
 });
 
 describe('the invoice pages (server)', () => {
+  // SAFETY: mutation check (AIV-P2-246): removed it from the Transactions page -> its case failed
   // SAFETY: mutation check: `await platformOperator(...)` removed from each page and the PDF route in turn -> its case failed
   it.each([
     ['Billing', () => BillingPage()],
     ['Invoices', () => InvoicesPage(props)],
+    ['Transactions', () => TransactionsPage(props as never)],
     ['Create an invoice', () => NewInvoicePage(props as never)],
     ['One invoice', () => InvoicePage(props)],
     ['Finance settings', () => FinanceSettingsPage()],

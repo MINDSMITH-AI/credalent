@@ -138,6 +138,7 @@ const routes: Entry[] = [
   at('/ops/billing/plans', 'operator', '/ops/billing/plans'),
   at('/ops/billing/invoices', 'operator', '/ops/billing/invoices'),
   at('/ops/billing/invoices/new', 'operator', '/ops/billing/invoices/new'),
+  at('/ops/billing/transactions', 'operator', '/ops/billing/transactions'),
   at('/ops/billing/features', 'operator', '/ops/billing/features'),
   at('/ops/billing/features/[key]', 'operator', '/ops/billing/features/example-feature'),
   at('/ops/billing/countries', 'operator', '/ops/billing/countries'),

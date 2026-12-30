@@ -13,6 +13,7 @@ describe('activeOpsSection', () => {
     ['/ops/billing', 'billing'],
     ['/ops/billing/new', 'billing'],
     ['/ops/billing/invoices', 'invoices'],
+    ['/ops/billing/transactions', 'transactions'],
     ['/ops/billing/settings', 'invoices'],
     ['/ops/billing/details/3f0c1d5e-0000-4000-8000-000000000000', 'invoices'],
     ['/ops/billing/features', 'master-data'],

@@ -10,6 +10,7 @@ import {
   subscriptionLines,
   totalsOf,
   type StoredLine,
+  paidMinor,
 } from './invoice.ts';
 import type { FirstInvoice } from './workspaceSubscription.ts';
 
@@ -270,4 +271,19 @@ describe('billing details', () => {
     );
     expect(billingDetailsSchema.safeParse({ ...details, countryKey: 'SG' }).success).toBe(false);
   });
+});
+
+// AIV-P2-246: the paid amount is not stored, so it is worked out.
+const note = (issuedOn: string | null) => ({ issuedOn, totalMinor: 21_000 });
+describe('paidMinor', () => {
+  // SAFETY: mutation check: `<=` made `<` in paidMinor -> "one issued on the paid day" failed
+  it.each([
+    ['no credit note', [], 105_000],
+    ['one issued before the paid day', [note('2026-12-15')], 84_000],
+    ['one issued on the paid day', [note('2026-12-20')], 84_000],
+    ['one issued after it', [note('2026-12-22')], 105_000],
+    ['before and after', [note('2026-12-15'), note('2026-12-22')], 84_000],
+    ['one never issued', [note(null)], 105_000],
+    ['taken back in full', [{ issuedOn: '2026-12-15', totalMinor: 105_000 }], 0],
+  ])('%s', (_name, notes, expected) => expect(paidMinor(105_000, '2026-12-20', notes)).toBe(expected));
 });

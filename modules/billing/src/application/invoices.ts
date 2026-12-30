@@ -62,6 +62,8 @@ export type InvoiceRow = Totals & {
   pdfHeld: boolean;
   /** The bank's reference of a transfer marked paid; null until then. */
   paidReference: string | null;
+  /** On a credit note: the invoice it is against. */
+  credits: { id: string; number: string } | null;
 };
 /** Everything an invoice prints and its page shows. */
 export type InvoiceDocument = InvoiceRow & {
@@ -75,8 +77,6 @@ export type InvoiceDocument = InvoiceRow & {
   buyer: BillingDetails | null;
   /** Who an email about it goes to: the billing contact as it is today, who may have changed since it was issued. */
   sendTo: BillingDetails | null;
-  /** On a credit note: the invoice it is against. */
-  credits: { id: string; number: string } | null;
   /** The credit notes against it, oldest first. */
   notes: { id: string; number: string; totalMinor: number }[];
   /** Until when a send can be undone; null when it cannot. */
@@ -333,6 +333,7 @@ export function invoiceUseCases({ inWorkspace, render, queueEmail, cancelEmail, 
     dueOn: stored.dueOn,
     paidOn: stored.paidOn,
     paidReference: stored.paidReference,
+    credits: stored.credits,
     subtotalMinor: stored.subtotalMinor,
     vatMinor: stored.vatMinor,
     totalMinor: stored.totalMinor,
