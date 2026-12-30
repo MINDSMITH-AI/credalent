@@ -449,6 +449,7 @@ export function createOutlookSyncHandler(config: {
   intake: OutlookSyncPorts['intake'];
   context: OutlookSyncPorts['context'];
   mayFile: OutlookSyncPorts['mayFile'];
+  slots: OutlookSyncPorts['slots'];
   settings: OutlookSettings;
   now?: () => Date;
 }): Handler<{ jobId: string }> {
@@ -467,6 +468,7 @@ export function createOutlookSyncHandler(config: {
     access: outlookConnections({ ...config, now }).outlookAccess,
     mail: createOutlookMail(),
     publishSync,
+    slots: config.slots,
     maxBytes: UPLOAD_LIMITS.cv.maxBytes,
     now,
   };
@@ -474,8 +476,7 @@ export function createOutlookSyncHandler(config: {
     event: OutlookSyncRequestedV1,
     inbox,
     consumer: 'intake.outlook-sync',
-    // Filing an attachment writes it to Blob inside the job's locked transaction (`storeUpload`).
-    holdsWhileCalling: true,
+    // Not `holdsWhileCalling`: the run takes a slot itself, for each file it stores.
     run: (steps, { jobId }, envelope) => syncOutlookFolder(ports, steps, envelope.workspaceId, jobId),
   };
 }

@@ -490,7 +490,8 @@ const appDb = createDb(env.DATABASE_URL, {
   side: sideDb,
 });
 // The handlers that still call a model, GitHub, a page or Blob storage while they hold their transaction share one slot
-// fewer than the pool has connections, over every queue, so the last connection always comes free for the rest.
+// fewer than the pool has connections, over every queue, so the last connection always comes free for the rest. The
+// Outlook folder read takes one only for each file it stores.
 const slots = limiter(POOLS.worker.main - 1, stop.signal);
 const scanning = env.MALWARE_SCANNING === 'on' && env.AZURE_STORAGE_BLOB_URL;
 // Two connections: the readiness probe must not wait behind a relay pass held up by a Service Bus timeout.
@@ -983,6 +984,7 @@ for (const told of createInboxHandlers({
         mayFile: async (tx, workspaceId, userId, job) =>
           (await recruitsAsSystem(tx, workspaceId, userId)) &&
           (await canInterviewAsSystem(tx, workspaceId, userId, job)),
+        slots,
         settings:
           env.TEAMS_CLIENT_ID && env.TEAMS_CLIENT_SECRET && env.OUTLOOK_TOKEN_ENCRYPTION_KEY
             ? {

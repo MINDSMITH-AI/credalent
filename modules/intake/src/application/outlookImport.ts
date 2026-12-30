@@ -2,7 +2,7 @@
 // many emails in it have attachments, confirms, and the worker files each attachment as a channel arrival. Microsoft is
 // asked between short transactions. Only the linked folder is ever asked for, and never a body, subject or sender.
 import { createHash } from 'node:crypto';
-import type { Steps } from '@credalent/db/consumer';
+import type { limiter, Steps } from '@credalent/db/consumer';
 import type { Tx } from '@credalent/db';
 import {
   JOBS_IN_REACH,
@@ -220,6 +220,8 @@ export type OutlookSyncPorts = {
   access(inTx: InTx, workspaceId: string, userId: string): Promise<OutlookAccess>;
   mail: OutlookMail;
   publishSync(tx: Tx, workspaceId: string, jobId: string, at: Date, notBefore?: Date): Promise<void>;
+  /** The worker's slots, taken only while a file is stored: a slow mailbox must not hold one (AIV-P1-552). */
+  slots: ReturnType<typeof limiter>;
   maxBytes: number;
   now(): Date;
 };
@@ -274,27 +276,29 @@ export async function syncOutlookFolder(
   if (granted === 'failed') return stop('unreachable', later(300));
   const { token } = granted;
 
-  /** One arrival in a transaction of its own, only while the link is still this one. */
+  /** One arrival in a transaction of its own, only while the link is still this one. It writes to Blob inside it. */
   const file = (arrival: { externalId: string; fileName: string; data: Buffer }) =>
-    steps.read(async (tx) => {
-      const current = await readable(tx);
-      // SAFETY: mutation check: dropped this comparison -> outlook-import.test.ts "stopped while it is read" failed
-      if (!current || current.link.folderId !== link.folderId || current.link.userId !== link.userId)
-        throw new Superseded();
-      await intake
-        .receiveChannelArrival(current.ctx, {
-          jobId,
-          channel: 'outlook',
-          ...arrival,
-          data: new Uint8Array(arrival.data),
-        })
-        .catch((error: unknown) => {
-          // shortcut: an attachment whose content changed under the same id keeps its first version and is not listed
-          // under Needs review, which has no reason for it; add one if Microsoft is ever seen to do this.
-          // Skipped, or its page would be read for ever.
-          if (!(error instanceof IntakeError && error.code === 'idempotency_conflict')) throw error;
-        });
-    });
+    ports.slots(() =>
+      steps.read(async (tx) => {
+        const current = await readable(tx);
+        // SAFETY: mutation check: dropped this comparison -> outlook-import.test.ts "stopped while it is read" failed
+        if (!current || current.link.folderId !== link.folderId || current.link.userId !== link.userId)
+          throw new Superseded();
+        await intake
+          .receiveChannelArrival(current.ctx, {
+            jobId,
+            channel: 'outlook',
+            ...arrival,
+            data: new Uint8Array(arrival.data),
+          })
+          .catch((error: unknown) => {
+            // shortcut: an attachment whose content changed under the same id keeps its first version and is not listed
+            // under Needs review, which has no reason for it; add one if Microsoft is ever seen to do this.
+            // Skipped, or its page would be read for ever.
+            if (!(error instanceof IntakeError && error.code === 'idempotency_conflict')) throw error;
+          });
+      }),
+    );
 
   try {
     // SAFETY: only the linked folder's id reaches Microsoft. mutation check: read `inbox` instead ->
@@ -339,8 +343,10 @@ export async function syncOutlookFolder(
     // Stale with no cursor to forget would be asked again at once, for ever: it waits like any other failure.
     if (error.kind === 'stale' && link.cursor !== null) {
       // Microsoft no longer knows the cursor: start again, which files nothing twice.
+      // Delayed: a later page that is always stale would otherwise start again with no pause.
       return steps.write(async (tx) => {
-        if (await linksFor(tx).advance(link, { cursor: null })) await ports.publishSync(tx, workspaceId, jobId, now());
+        if (await linksFor(tx).advance(link, { cursor: null }))
+          await ports.publishSync(tx, workspaceId, jobId, now(), later(300));
       });
     }
     return stop('unreachable', later(error.retryAfterSeconds));
