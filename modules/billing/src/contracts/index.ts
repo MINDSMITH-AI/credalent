@@ -83,7 +83,6 @@ export {
   checkPlan,
   planProblems,
   CURRENCY,
-  displayStatus,
   PLAN_AUDIENCES,
   PLAN_ELIGIBILITY,
   PLAN_PERIODS,

@@ -35,7 +35,7 @@ export function billingOverview(
   subscriptions: readonly { workspaceId: string; subscription: SubscriptionOverview }[],
   invoices: readonly InvoiceListRow[],
 ): BillingOverviewView {
-  const { today } = book;
+  const { today, trialToday } = book;
   const late = invoices.filter((row) => stateOf(row) === 'overdue');
   const owing = new Set(late.map((row) => row.workspaceId));
   const of = new Map(book.companies.map((company) => [company.id, company]));
@@ -69,7 +69,7 @@ export function billingOverview(
     mrrMinor: mrrMinor > 0 ? mrrMinor : null,
     paying: paying > 0 ? paying : null,
     trials: real.companies.filter(
-      (company) => company.trialEndsOn !== null && company.trialEndsOn >= today && !company.sales,
+      (company) => company.trialEndsOn !== null && company.trialEndsOn >= trialToday && !company.sales,
     ).length,
     ending: rows.filter((row) => row.endsOn !== null).length,
     overdue: issued.length

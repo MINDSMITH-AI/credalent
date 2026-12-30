@@ -156,10 +156,6 @@ export type Plan = PlanFields & {
   updatedAt: string;
 };
 
-/** The status an operator reads: a private plan is "Private" whether or not it is yet on sale (artboard 2.4). */
-export const displayStatus = (plan: Pick<Plan, 'status' | 'visibility'>) =>
-  plan.visibility === 'private' ? 'private' : plan.status === 'draft' ? 'draft' : 'on_sale';
-
 // The platform audit log refuses an email address or a phone number in any value, and an edit records the description.
 // Must match `looksPersonal` in modules/audit/src/domain/entry.ts (not exported): a number inside a sentence passes both.
 const holdsContact = (text: string) => text.includes('@') || /^\+?\d{7,15}$/.test(text.replace(/[\s().-]/g, ''));

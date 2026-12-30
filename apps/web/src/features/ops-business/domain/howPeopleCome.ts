@@ -98,7 +98,7 @@ export function howPeopleComeView(book: Book) {
       ? priced.toSorted((a, b) => (b.perCustomerMinor as number) - (a.perCustomerMinor as number))[0]
       : undefined;
 
-  const trials = book.companies.filter((c) => c.active && c.trialEndsOn !== null && c.trialEndsOn >= today);
+  const trials = book.companies.filter((c) => c.active && c.trialEndsOn !== null && c.trialEndsOn >= book.trialToday);
   const daysToPay = pilot
     ? []
     : book.companies.flatMap((c) => {

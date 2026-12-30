@@ -298,6 +298,8 @@ export const idEnding = (id: string) => id.slice(-4);
 
 /** The create form's view model. */
 export type SubscriptionFormView = {
+  /** A refused preview or create focuses its first invalid field. */
+  formRef: { current: HTMLFormElement | null };
   values: SubscriptionFormValues;
   plans: Plan[];
   onChange: <K extends keyof SubscriptionFormValues>(field: K, value: SubscriptionFormValues[K]) => void;

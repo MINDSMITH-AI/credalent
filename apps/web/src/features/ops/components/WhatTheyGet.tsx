@@ -69,7 +69,8 @@ export function WhatTheyGet({ rows, values, onToggleAddOn, onOverride, name, pla
         {t('title')}
       </h3>
       {error('extras') && (
-        <div role="alert">
+        // A refusal of the whole block has no one control: the form focuses the message itself.
+        <div role="alert" data-invalid tabIndex={-1}>
           <FieldError id={`${base}-error`}>{error('extras')}</FieldError>
         </div>
       )}

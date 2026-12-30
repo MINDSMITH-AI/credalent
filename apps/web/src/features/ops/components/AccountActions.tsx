@@ -16,10 +16,12 @@ const dayOf = (iso: string) => new Date(`${iso}T00:00:00Z`);
  * Suspend stays in the page header (AIV-P2-037).
  */
 export function AccountActions({
+  workspaceId,
   subscription,
   trialEndsOn,
   children,
 }: {
+  workspaceId: string;
   subscription: SubscriptionOverview | null;
   trialEndsOn: string | null;
   children?: ReactNode;
@@ -43,8 +45,8 @@ export function AccountActions({
         ) : (
           <>
             <p className="text-body text-text-2">{t('noSubscription')}</p>
-            {/* The only way to the form: it asks for the workspace again, as it takes none from its address. */}
-            <Link href="/ops/billing/new" className={buttonClassName('secondary')}>
+            {/* The form opens with this workspace chosen: the link carries its opaque id only (AIV-P2-238). */}
+            <Link href={`/ops/billing/new?workspace=${workspaceId}`} className={buttonClassName('secondary')}>
               {t('subscribe')}
             </Link>
           </>

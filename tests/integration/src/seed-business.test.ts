@@ -66,6 +66,7 @@ async function exampleBook(): Promise<Book> {
   const records = createBusinessRecords(app, createAudit(app), () => NOW);
   return {
     today: TODAY,
+    trialToday: TODAY,
     pilot: false,
     money: true,
     companies,
