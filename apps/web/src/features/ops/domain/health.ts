@@ -41,8 +41,8 @@ export type ServiceState =
   | { kind: 'operational' }
   | { kind: 'down' }
   | { kind: 'unavailable' }
-  | { kind: 'degraded'; reason: 'cvs' | 'checks' | 'emailsFailing' | 'emailsBouncing' | 'emailsStuck' }
-  | { kind: 'degraded'; reason: 'senders'; count: number };
+  | { kind: 'degraded'; reason: 'cvs' | 'checks' | 'emailsFailing' | 'emailsBouncing' }
+  | { kind: 'degraded'; reason: 'senders' | 'emailsStuck'; count: number };
 
 /** The state of work from what finished in the window: nothing, or too little, is never "Operational". */
 // shortcut: "Down" is no success in 7 days, so old failures and nothing since still read Down, and a failure that later
@@ -87,7 +87,7 @@ const row = (d: Delivery) => ({ delivered: percent(d.delivered, d.total), bounce
 function emailState(all: Delivery, senders: number, stuck: number): ServiceState {
   const enough = all.total >= MIN_SAMPLE;
   if (enough && all.delivered === 0) return { kind: 'down' };
-  if (stuck > 0) return { kind: 'degraded', reason: 'emailsStuck' };
+  if (stuck > 0) return { kind: 'degraded', reason: 'emailsStuck', count: stuck };
   if (enough && all.failed / all.total > FAILED_LIMIT) return { kind: 'degraded', reason: 'emailsFailing' };
   if (senders > 0) return { kind: 'degraded', reason: 'senders', count: senders };
   if (!enough) return { kind: 'unavailable' };
@@ -107,6 +107,8 @@ export const waitingFor = (waiting: number, recent: number): Waiting => ({
 export type HealthView = {
   services: { id: ServiceId; state: ServiceState }[];
   emails: DeliveryRow[];
+  /** Emails due `EMAIL_STUCK_MINUTES` ago and not gone, by template, most first. */
+  stuck: { template: TemplateName; count: number }[];
   cvs: Waiting;
   cvsDeferred: number;
   checks: Waiting;
@@ -130,7 +132,10 @@ export function healthView({ appReady, credalentEmails, workspaces }: HealthRead
     failed: sumOf(running, (w) => w.checks.reads.failed),
   };
   const emails = [...credalentEmails, ...workspaces.flatMap((w) => w.emails)];
-  const stuck = sumOf([...credalentEmails, ...running.flatMap((w) => w.emails)], (e) => e.stuck);
+  const unsent = [...credalentEmails, ...running.flatMap((w) => w.emails)].filter((e) => e.stuck > 0);
+  const stuck = [...Map.groupBy(unsent, (e) => e.template)]
+    .map(([template, rows]) => ({ template: template as TemplateName, count: sumOf(rows, (e) => e.stuck) }))
+    .toSorted((a, b) => b.count - a.count || a.template.localeCompare(b.template));
 
   const templates = [...Map.groupBy(emails, (e) => e.template)]
     .map(([template, rows]) => ({ template: template as TemplateName, sums: delivery(rows) }))
@@ -152,11 +157,19 @@ export function healthView({ appReady, credalentEmails, workspaces }: HealthRead
       { id: 'recruiterApp', state: web },
       { id: 'cvReading', state: workState(cvs, 'cvs') },
       { id: 'evidenceChecks', state: worse(workState(checks, 'checks'), workState(reads, 'checks')) },
-      { id: 'email', state: emailState(delivery(emails), senders.length, stuck) },
+      {
+        id: 'email',
+        state: emailState(
+          delivery(emails),
+          senders.length,
+          sumOf(stuck, (s) => s.count),
+        ),
+      },
       // No count of attempted and failed payments is recorded yet, so there is no honest signal (AIV-P4-005).
       { id: 'payments', state: { kind: 'unavailable' } },
     ],
     emails: [...templates, ...senders],
+    stuck,
     cvs: waitingFor(cvs.waiting, cvs.recent),
     cvsDeferred: sumOf(running, (w) => w.cvs.deferred),
     checks: waitingFor(checks.waiting, checks.recent),

@@ -28,6 +28,7 @@ import {
   renderOnly,
   renderText,
   sendQueued,
+  END_UNSENT_AFTER_MS,
   stillDue,
   turnedOff,
   type MessageRow,
@@ -156,8 +157,11 @@ export type TeamInbox = {
 export const NOTIFICATIONS_QUEUE = 'notifications';
 
 const insert: QueuePorts['insert'] = async (tx, row) => void (await tx.insert(message).values(row));
-const mark: SendPorts['mark'] = async (tx, id, change) =>
-  void (await tx.update(message).set(change).where(eq(message.id, id)));
+const mark: SendPorts['mark'] = async (tx, id, change, from) =>
+  void (await tx
+    .update(message)
+    .set(change)
+    .where(and(eq(message.id, id), from && inArray(message.status, from))));
 const publishQueued: QueuePorts['publishQueued'] = (tx, row, notBefore) =>
   enqueue(tx, outbox, EmailQueuedV1, {
     workspaceId: row.workspaceId,
@@ -760,7 +764,7 @@ export function createEmailHandler(config: {
       // No row: there is nothing to send, or to hold.
       return !row || SENT_WHILE_PAUSED.has(row.template);
     },
-    run: (steps, { messageId }) =>
+    run: (steps, { messageId }, _envelope, delivery) =>
       sendQueued(
         {
           // Locked: an "Undo send" (cancelQueued) waits for a send in progress, then finds it sent.
@@ -770,6 +774,7 @@ export function createEmailHandler(config: {
           send,
           mark,
           // The recipient appears only as its HMAC (AGENTS.md 1.2).
+          // `row` is as it was found: one ended from `sending` was never refused.
           logSent: (row, status) =>
             log.info(
               {
@@ -781,7 +786,9 @@ export function createEmailHandler(config: {
                 ? 'email sent'
                 : status === 'cancelled'
                   ? 'email not sent: turned off, or its application or job no longer stands'
-                  : 'email refused by ACS',
+                  : row.status === 'sending'
+                    ? 'email ended while sending: not confirmed as sent'
+                    : 'email refused by ACS',
             ),
           publishNotDelivered: publishNotDelivered(now),
           // The candidate's own switch first (AIV-P2-193), then whether the application still stands.
@@ -794,7 +801,65 @@ export function createEmailHandler(config: {
         },
         steps,
         messageId,
+        delivery?.last,
       ),
+  };
+}
+
+/**
+ * The worker's sweep of emails that never left (AIV-P2-242): a `queued` or `sending` row due over 24 hours ago is marked
+ * `failed` and reported. It only ends rows, never sends or re-publishes: a person sends again. Left alone: a suspended
+ * workspace, one reactivated in the last 24 hours and one still holding messages, whose emails waited on purpose.
+ */
+export function createUnsentEmailSweep({
+  db,
+  statuses,
+  reactivatedSince,
+  holding,
+  now = () => new Date(),
+}: {
+  db: Db;
+  statuses(): Promise<{ id: string; status: string }[]>;
+  /** The workspaces an operator reactivated since then (the platform audit log). */
+  reactivatedSince(since: Date): Promise<string[]>;
+  /** Whether any of the workspace's messages is still held (`createHeldMessages`). */
+  holding(workspaceId: string): Promise<boolean>;
+  now?: () => Date;
+}) {
+  return async function sweep(): Promise<{ ended: number; failed: number }> {
+    const swept = { ended: 0, failed: 0 };
+    const before = new Date(now().getTime() - END_UNSENT_AFTER_MS);
+    const justBack = new Set(await reactivatedSince(before));
+    // SAFETY: mutation check: the suspended filter removed -> "leaves the emails that wait on purpose" failed
+    const open = (await statuses()).filter((w) => w.status !== 'suspended' && !justBack.has(w.id));
+    for (const workspaceId of [CREDALENT_TENANT, ...open.map((w) => w.id)])
+      try {
+        // SAFETY: mutation check: `holding` ignored -> "leaves the emails that wait on purpose" failed
+        if (workspaceId !== CREDALENT_TENANT && (await holding(workspaceId))) continue;
+        swept.ended += await withWorkspace(db, workspaceId, async (tx) => {
+          const rows = await tx
+            .update(message)
+            .set({ status: 'failed' })
+            .where(
+              and(
+                eq(message.workspaceId, workspaceId),
+                // Literal statuses, so the planner can use the partial index.
+                sql`${message.status} in ('queued', 'sending')`,
+                sql`coalesce(${message.sendAfter}, ${message.createdAt}) < ${before.toISOString()}`,
+              ),
+            )
+            .returning();
+          for (const row of rows) await publishNotDelivered(now)(tx, row, 'failed');
+          return rows.length;
+        });
+      } catch (error) {
+        swept.failed++;
+        log.error(
+          { area: 'notifications', 'workspace.id': workspaceId, 'error.type': (error as Error).name },
+          'unsent email sweep failed for a workspace',
+        );
+      }
+    return swept;
   };
 }
 

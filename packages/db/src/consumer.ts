@@ -354,7 +354,10 @@ export function createConsumer(opts: {
             log.warn({ 'error.type': error.reason, 'outbox.event_id': message.id }, 'message handler rejected');
             return { invalid: error.reason };
           }
-          log.warn({ err: error, ...dbFields(error), 'outbox.event_id': message.id }, 'message handler failed');
+          // Retried like a failure, but a duplicate of work still in flight is ordinary (AIV-P2-242).
+          if (error instanceof Error && error.name === 'InFlightElsewhere')
+            log.info({ 'outbox.event_id': message.id }, 'duplicate delivery waits for the one in flight');
+          else log.warn({ err: error, ...dbFields(error), 'outbox.event_id': message.id }, 'message handler failed');
           return isModelOutage(error) ? 'outage' : 'failed';
         } finally {
           span.end();
