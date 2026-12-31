@@ -138,6 +138,17 @@ describe('Scenario: One request adds one count', () => {
     expect(JSON.stringify(entries)).not.toMatch(/0000000000b1|data engineer|readiness/);
   });
 
+  // SAFETY: mutation check: took the day when the entry is written -> this test failed
+  it('files a request that ends after midnight UTC under the day it began, as the budget charges it', async () => {
+    const now = vi
+      .fn<() => number>()
+      .mockReturnValueOnce(Date.parse('2027-01-05T23:59:59Z'))
+      .mockReturnValue(Date.parse('2027-01-06T00:00:30Z'));
+    const { ai, entries } = setup([{}], { now });
+    await ai.generateStructured(draft);
+    expect(entries[0]?.day).toBe('2027-01-05');
+  });
+
   it('counts a cached count of zero as reported, and one not reported as not', async () => {
     const reported = setup([{ input: 800, cached: 0 }]);
     await reported.ai.generateStructured(draft);

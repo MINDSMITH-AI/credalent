@@ -244,9 +244,6 @@ const FACTS_NOT_RANKING: { names: RegExp; home?: { unit: string; barred: RegExp 
   },
 ];
 const FACTS_NOT_RANKING_UNITS = new Set(['modules/assessment', 'modules/assistant', 'modules/evidence', 'packages/ai']);
-// AIV-P1-126: AI feedback never feeds a score or rank. In the assessment module (which owns the ranking and every
-// assessment event) only its schema, its feedback files and the operators' quality read (AIV-P1-127) name the table; no other module can read
-// another's tables (tables-boundary).
 // AIV-P2-252 (AGENTS.md 1.5, 1.8): the AI ledger is the operator console's. Only the AI package's port, the workspaces
 // module that stores it and the apps' composition roots name it; nothing that assesses or ranks can read it.
 const AI_LEDGER =
@@ -254,7 +251,11 @@ const AI_LEDGER =
 const AI_LEDGER_FILE =
   /^(?:packages[/\\]ai[/\\]src[/\\](?:client|index)\.ts|modules[/\\]workspaces[/\\].*|apps[/\\]web[/\\]src[/\\]server[/\\](?:ai|operator)\.ts|apps[/\\]backend[/\\]worker[/\\]src[/\\](?:main|reassess)\.ts)$/;
 // A client built in an app that charges a workspace's budget; the catalogue eval's, on its own budget, is not one.
+// shortcut: sees a budget written inside the call only; a budget held in a variable first passes. Parse the call when one is.
 const AI_CLIENT_CALL = /\bcreateAiClient\(\{[\s\S]*?\}\)/g;
+// AIV-P1-126: AI feedback never feeds a score or rank. In the assessment module (which owns the ranking and every
+// assessment event) only its schema, its feedback files and the operators' quality read (AIV-P1-127) name the table; no other module can read
+// another's tables (tables-boundary).
 const AI_FEEDBACK = /\baiFeedback\b|assessment"?\."?ai_feedback\b/;
 const FEEDBACK_FILE = /[/\\]src[/\\](?:infrastructure[/\\](?:schema|feedback|quality)|application[/\\]feedback)\.ts$/;
 // AIV-P2-070: a calibration view is a person's judgement for tuning the rubric, never a signal. In the assessment module

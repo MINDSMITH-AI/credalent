@@ -32,7 +32,7 @@ export async function mappingRunFacts(
     .where(eq(mapping.workspaceId, workspaceId));
   // A later run copies a resolution with its first time: only the run the person resolved on has one after its start.
   const resolved = await tx
-    .select({ mappingId: comparison.mappingId, at: comparison.resolvedAt })
+    .select({ mappingId: comparison.mappingId, candidateId: comparison.candidateId, at: comparison.resolvedAt })
     .from(comparison)
     .innerJoin(mapping, and(eq(mapping.workspaceId, comparison.workspaceId), eq(mapping.id, comparison.mappingId)))
     .where(
@@ -42,20 +42,22 @@ export async function mappingRunFacts(
         gte(comparison.resolvedAt, mapping.createdAt),
       ),
     );
-  const at = new Map(levelChanges.map((change) => [change.itemId, change.at]));
-  const changed = at.size
+  // An item's level can change more than once, and an item recorded from its source belongs to no run.
+  const itemIds = [...new Set(levelChanges.map((change) => change.itemId))];
+  const items = itemIds.length
     ? await tx
-        .select({ id: item.id, mappingId: item.mappingId })
+        .select({ id: item.id, mappingId: item.mappingId, candidateId: item.candidateId })
         .from(item)
-        .where(and(eq(item.workspaceId, workspaceId), inArray(item.id, [...at.keys()]), isNotNull(item.mappingId)))
+        .where(and(eq(item.workspaceId, workspaceId), inArray(item.id, itemIds)))
     : [];
+  const itemOf = new Map(items.map((found) => [found.id, found]));
   return {
     runs,
     changes: [
-      ...resolved.flatMap((r) => (r.at ? [{ mappingId: r.mappingId, at: r.at }] : [])),
-      ...changed.flatMap((c) => {
-        const when = at.get(c.id);
-        return c.mappingId && when ? [{ mappingId: c.mappingId, at: when }] : [];
+      ...resolved.flatMap((r) => (r.at ? [{ mappingId: r.mappingId, candidateId: r.candidateId, at: r.at }] : [])),
+      ...levelChanges.flatMap((change) => {
+        const found = itemOf.get(change.itemId);
+        return found ? [{ mappingId: found.mappingId, candidateId: found.candidateId, at: change.at }] : [];
       }),
     ],
   };

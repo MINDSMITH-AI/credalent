@@ -75,6 +75,12 @@ export interface AuditContract {
    */
   listSubjectsOf(workspaceId: string, action: Action): Promise<{ subjectId: string; occurredAt: Date }[]>;
   /**
+   * Which stored result each `score.changed` entry of one cause recorded, with the cause's id (AIV-P2-252): for cause
+   * `evidence`, the mapping run that led to the result. Two opaque ids an entry; never a score, a level, an actor or a
+   * note. For the operator console's counts, in the workspace's own scope.
+   */
+  listScoreCauses(workspaceId: string, cause: string): Promise<{ resultId: string; causeId: string }[]>;
+  /**
    * Appends an operator's action to the platform audit log (ADR-012): no workspace id, its own transaction. Throws
    * `AuditError('unknown_action')`. The actor is the operator's identity user id from the session, never client input.
    * An action on a workspace is also recorded there with `record`, inside `withWorkspace(<that workspace>)`: pass that

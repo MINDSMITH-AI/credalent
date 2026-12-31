@@ -99,14 +99,19 @@ export { FEWEST_SHOWN } from '../domain/releaseMoves.ts';
 /**
  * The operator console's read of what a prompt or model release moved and how often a person corrected a prompt's
  * answers (AIV-P2-252, ADR-012 points 6 and 7), for `/ops` only, inside withWorkspace(<that workspace>) as the app role.
- * It takes the evidence module's mapping runs as opaque ids and times (`MappingRunFacts`) and returns counts only: a
- * release is the first run on a prompt version or model; fewer than `FEWEST_SHOWN` people read `too_few`. Callers
+ * It takes the evidence module's mapping runs as opaque ids and times (`MappingRunFacts`) and the audit log's link from
+ * a result to the run that caused it, and returns counts only: a release is the first run on a prompt version or model; fewer than `FEWEST_SHOWN` people read `too_few`. Callers
  * check the platformOperator policy first.
  */
 export interface ReleaseEffects {
   effectsFor(
     workspaceId: string,
-    facts: { runs: readonly RunFact[]; changes: readonly RunChange[] },
+    facts: {
+      runs: readonly RunFact[];
+      changes: readonly RunChange[];
+      /** The audit log's `score.changed` entries caused by a mapping run: which stored result each run caused. */
+      causes: readonly { resultId: string; mappingId: string }[];
+    },
   ): Promise<{ releases: ReleaseMoves[]; overrides: OverrideCounts[] }>;
 }
 

@@ -1029,8 +1029,14 @@ export type MappingRunFact = {
   createdAt: Date;
   sourceIds: string[] | null;
 };
-/** `changes`: when a person changed a run's answer (an item's level, a contradiction resolved on it). Ids and times only. */
-export type MappingRunFacts = { runs: MappingRunFact[]; changes: { mappingId: string; at: Date }[] };
+/**
+ * `changes`: when a person changed the evidence (an item's level, a contradiction resolved on a run), with the run that
+ * wrote it; `mappingId` is null for an item recorded from its source. Ids and times only.
+ */
+export type MappingRunFacts = {
+  runs: MappingRunFact[];
+  changes: { mappingId: string | null; candidateId: string; at: Date }[];
+};
 /**
  * The operator console's read of mapping runs (ADR-012 point 6), in the workspace's own scope as the app role. The
  * caller passes the audit log's `evidence.level_changed` entries as item ids and times; the runs they belong to come back.

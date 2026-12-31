@@ -241,6 +241,7 @@ describe('Scenario: Nothing personal is stored', () => {
 
 describe('Scenario: Workspaces are isolated in two layers', () => {
   // SAFETY: mutation check: ALTER TABLE workspaces.ai_call_day NO FORCE ROW LEVEL SECURITY, then DISABLE ROW LEVEL SECURITY -> this test failed
+  // (DISABLE is what it catches: aivera_app does not own the table. FORCE alone is proven by workspaces.test.ts, `forced: true`.)
   // SAFETY: mutation check: ALTER POLICY ai_call_day_tenant_isolation ... USING (true) WITH CHECK (true) -> this test failed
   it("a query without the repository filter returns the scope's rows only, none with no workspace set, and refuses a row for another", async () => {
     const ledger = createAiCallLedger(reader);

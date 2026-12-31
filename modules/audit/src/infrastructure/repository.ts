@@ -67,6 +67,22 @@ export function auditStore(tx: Tx): AuditStore {
         .from(entry)
         .where(and(eq(entry.workspaceId, workspaceId), eq(entry.action, action)));
     },
+    async listScoreCauses(workspaceId, cause) {
+      const rows = await tx
+        .select({
+          resultId: sql<string | null>`${entry.after} ->> 'resultId'`,
+          causeId: sql<string | null>`${entry.after} ->> 'causeId'`,
+        })
+        .from(entry)
+        .where(
+          and(
+            eq(entry.workspaceId, workspaceId),
+            eq(entry.action, 'score.changed'),
+            sql`${entry.after} ->> 'cause' = ${cause}`,
+          ),
+        );
+      return rows.flatMap((r) => (r.resultId && r.causeId ? [{ resultId: r.resultId, causeId: r.causeId }] : []));
+    },
     async listOperatorEntries(workspaceId) {
       const rows = await tx
         .select({ ...getTableColumns(entry), ...withNote })

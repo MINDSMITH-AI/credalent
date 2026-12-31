@@ -31,6 +31,8 @@ export type AuditStore = {
   listOperatorEntries(workspaceId: string): Promise<AuditEntry[]>;
   /** What one action was recorded about, and when: ids and times only. */
   listSubjectsOf(workspaceId: string, action: Action): Promise<{ subjectId: string; occurredAt: Date }[]>;
+  /** The stored result and the cause id of each `score.changed` entry with this cause. */
+  listScoreCauses(workspaceId: string, cause: string): Promise<{ resultId: string; causeId: string }[]>;
 };
 
 export type Ports = {
@@ -105,6 +107,10 @@ export function auditUseCases({
 
     listSubjectsOf(workspaceId: string, action: Action): Promise<{ subjectId: string; occurredAt: Date }[]> {
       return inWorkspace(workspaceId, (store) => store.listSubjectsOf(workspaceId, action));
+    },
+
+    listScoreCauses(workspaceId: string, cause: string): Promise<{ resultId: string; causeId: string }[]> {
+      return inWorkspace(workspaceId, (store) => store.listScoreCauses(workspaceId, cause));
     },
 
     async listPlatformEntries(query: PlatformEntryQuery = {}): Promise<PlatformEntryPage> {

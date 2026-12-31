@@ -21,11 +21,13 @@ export type ScoreFact = {
   policyVersion: number | null;
   backedScore: number;
   assessedAt: Date;
+  /** The mapping run whose answer caused the result, from its audit entry; null for any other cause. */
+  mappingId: string | null;
 };
 /** A score change a person applied after an interview. */
 export type InterviewFact = { candidateId: string; jobId: string; at: Date };
-/** A person's change to a run's answer: an item's level, a contradiction resolved. */
-export type RunChange = { mappingId: string; at: Date };
+/** A person's change to the evidence: an item's level, a contradiction resolved. `mappingId` null: an item no run wrote. */
+export type RunChange = { mappingId: string | null; candidateId: string; at: Date };
 
 /** A figure on fewer people than this is not shown: it would say too much about each of them. */
 export const FEWEST_SHOWN = 5;
@@ -45,9 +47,9 @@ export type ReleaseMoves = {
         down: number;
         /** Mapped on both, but with another source, scoring guide or scoring policy, or a person's change between. */
         notComparable: number;
-        /** Of the absolute moves; null when nobody moved. */
+        /** Of the absolute moves; null when fewer than `FEWEST_SHOWN` moved. */
         medianMove: number | null;
-        /** The largest absolute move as a 5-point band ("10 to 14"), never the move itself; null when nobody moved. */
+        /** The largest absolute move as a 5-point band ("10 to 14"), never the move itself; null when fewer than `FEWEST_SHOWN` moved. */
         largestMove: { from: number; to: number } | null;
       };
 };
@@ -83,11 +85,21 @@ const sameSet = (a: readonly string[], b: readonly string[]) => {
   return new Set(a).size === other.size && a.every((id) => other.has(id));
 };
 
+/** How long after a run starts its own assessment may store the result: the model calls, the outbox and the queue. */
+const SETTLE_MS = 24 * 60 * 60 * 1000;
+
 /**
  * Per change of prompt version or model: the people-and-jobs mapped on the one, then first on the other, and how far
- * their backed score moved. A pair is compared when both runs read the same sources on the same scoring guide, the
- * scores before and after used the same guide and scoring policy, and no person changed anything between the earlier
- * run and the new score; the rest are "not comparable", never a move. A move is 1 point or more.
+ * their backed score moved. The score after is the result the new run itself caused; none means the score stood, as an
+ * unchanged assessment stores no result. A pair is compared when both runs read the same sources on the same scoring
+ * guide, the scores before and after used the same guide and scoring policy, a score stood before, and no person
+ * changed anything between the earlier run and the new score; the rest are "not comparable", never a move. A move is
+ * 1 point or more. A version that was already running here before the other first ran is a rollback, not a release.
+ * shortcut: "the same sources" is the same source ids; a source read again under its id (a repository re-read) still
+ * compares. Compare item times per source when that shows in the counts.
+ * shortcut: a result the same run causes again within a day (a code reading published on it) reads as the release's;
+ * store the cause on assessment.result when that shows.
+ * shortcut: a run whose assessment failed reads as "stood", like one that changed nothing.
  */
 export function releaseMoves(
   runs: readonly RunFact[],
@@ -97,17 +109,21 @@ export function releaseMoves(
 ): ReleaseMoves[] {
   const pairOfRun = new Map(runs.map((run) => [run.id, pairOf(run)]));
   const scoresOf = grouped(scores, pairOf);
-  // When a person changed something for the pair: its evidence, or its score after an interview.
+  // When a person changed something: the answer of a run or a score after an interview, for that person and job; an
+  // item no run wrote, for the person on every job.
   const touched = grouped(
     [
-      ...changes.flatMap((c) => {
-        const pair = pairOfRun.get(c.mappingId);
-        return pair ? [{ pair, at: c.at }] : [];
-      }),
-      ...interviews.map((i) => ({ pair: pairOf(i), at: i.at })),
+      ...changes.map((c) => ({ key: (c.mappingId && pairOfRun.get(c.mappingId)) || c.candidateId, at: c.at })),
+      ...interviews.map((i) => ({ key: pairOf(i), at: i.at })),
     ],
-    (t) => t.pair,
+    (t) => t.key,
   );
+  // When each version first ran in this workspace, for anybody.
+  const firstRun = new Map<string, Date>();
+  for (const run of runs) {
+    const first = firstRun.get(keyOf(run));
+    if (!first || run.createdAt < first) firstRun.set(keyOf(run), run.createdAt);
+  }
   const releases = new Map<string, { from: Version; to: Version; firstRunAt: Date; moves: number[]; other: number }>();
 
   for (const [pair, unordered] of grouped(runs, pairOf)) {
@@ -120,15 +136,14 @@ export function releaseMoves(
       seen.add(keyOf(run));
       // Only the pair's first run on a version: a later return to it (a rollback, then forward again) is no release.
       if (!earlier || !first || keyOf(earlier) === keyOf(run)) return;
-      const next = ordered[i + 1];
+      const [began, earlierBegan] = [firstRun.get(keyOf(run)), firstRun.get(keyOf(earlier))];
+      if (!began || !earlierBegan || began < earlierBegan) return;
       const before = results.findLast((score) => score.assessedAt < run.createdAt);
-      // An unchanged assessment stores no result, so no result after the run means the score stood.
-      // shortcut: a run whose assessment is still queued or failed reads as "stood" too; link a result to its run
-      // (a mapping id on assessment.result) when that shows in the counts.
       const after = results.find(
-        (score) => score.assessedAt >= run.createdAt && (!next || score.assessedAt < next.createdAt),
+        (score) => score.mappingId === run.id && score.assessedAt.getTime() - run.createdAt.getTime() <= SETTLE_MS,
       );
       const until = after?.assessedAt ?? run.createdAt;
+      const [candidateId = ''] = pair.split(' ');
       const comparable =
         earlier.rubricVersionId === run.rubricVersionId &&
         earlier.sourceIds !== null &&
@@ -136,17 +151,20 @@ export function releaseMoves(
         sameSet(earlier.sourceIds, run.sourceIds) &&
         [before, after].every((score) => !score || score.rubricVersionId === run.rubricVersionId) &&
         (!before || !after || before.policyVersion === after.policyVersion) &&
-        !(touched.get(pair) ?? []).some((t) => t.at > earlier.createdAt && t.at <= until);
+        // A new score with none before it: nothing was cited before, or the earlier assessment failed. No one can tell.
+        (before !== undefined || after === undefined) &&
+        ![...(touched.get(pair) ?? []), ...(touched.get(candidateId) ?? [])].some(
+          (t) => t.at > earlier.createdAt && t.at <= until,
+        );
       const key = `${keyOf(earlier)} > ${keyOf(run)}`;
       const release = releases.get(key) ?? {
         from: { promptVersion: earlier.promptVersion, model: earlier.model },
         to: { promptVersion: run.promptVersion, model: run.model },
-        firstRunAt: run.createdAt,
+        firstRunAt: began,
         moves: [],
         other: 0,
       };
       releases.set(key, release);
-      if (run.createdAt < release.firstRunAt) release.firstRunAt = run.createdAt;
       if (comparable) release.moves.push(((after ?? before)?.backedScore ?? 0) - (before?.backedScore ?? 0));
       else release.other++;
     });
@@ -162,6 +180,8 @@ export function releaseMoves(
         .toSorted((a, b) => a - b);
       const middle = sizes.length / 2;
       const largest = Math.floor((sizes.at(-1) ?? 0) / 5) * 5;
+      // A median or a band of fewer moves would say how far one person moved.
+      const shown = sizes.length >= FEWEST_SHOWN;
       return {
         from,
         to,
@@ -172,10 +192,8 @@ export function releaseMoves(
           up: moves.filter((move) => move > 0).length,
           down: moves.filter((move) => move < 0).length,
           notComparable: other,
-          medianMove: sizes.length
-            ? ((sizes[Math.floor(middle)] ?? 0) + (sizes[Math.ceil(middle) - 1] ?? 0)) / 2
-            : null,
-          largestMove: sizes.length ? { from: largest, to: largest + 4 } : null,
+          medianMove: shown ? ((sizes[Math.floor(middle)] ?? 0) + (sizes[Math.ceil(middle) - 1] ?? 0)) / 2 : null,
+          largestMove: shown ? { from: largest, to: largest + 4 } : null,
         },
       };
     });
@@ -205,7 +223,7 @@ export function overrideCounts(
   };
   for (const run of runs) of(run.promptVersion).assessed.add(pairOf(run));
   for (const change of changes) {
-    const run = byId.get(change.mappingId);
+    const run = change.mappingId ? byId.get(change.mappingId) : undefined;
     if (run) of(run.promptVersion).overridden.add(pairOf(run));
   }
   for (const interview of interviews) {

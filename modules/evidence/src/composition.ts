@@ -2238,7 +2238,6 @@ export function createCodeReadingHandlers(config: {
   ];
 }
 
-/** For the operator console's System health (AIV-P5-023): each workspace in its own transaction, numbers only. */
 /** The operator console's mapping runs as ids and times (AIV-P2-252, ADR-012 point 6), per workspace scope. */
 export function createMappingRunReads(db: Db): MappingRunReads {
   return {
@@ -2247,6 +2246,7 @@ export function createMappingRunReads(db: Db): MappingRunReads {
   };
 }
 
+/** For the operator console's System health (AIV-P5-023): each workspace in its own transaction, numbers only. */
 export function createEvidenceBacklog(db: Db): EvidenceBacklog {
   return {
     countsFor: (workspaceId, window) => withWorkspace(db, workspaceId, (tx) => backlogCounts(tx, workspaceId, window)),

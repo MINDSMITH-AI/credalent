@@ -32,7 +32,13 @@ const score = (candidateId: string, backedScore: number, at: Date, over: Partial
   policyVersion: 3,
   backedScore,
   assessedAt: at,
+  mappingId: null,
   ...over,
+});
+const change = (mappingId: string | null, at: Date, candidateId = 'person-0'): RunChange => ({
+  mappingId,
+  candidateId,
+  at,
 });
 
 /** `count` people mapped on @8 (day 1, scored `from`) and on @9 (day 5, scored `to(i)`). */
@@ -40,7 +46,11 @@ function released(count: number, from: number, to: (i: number) => number) {
   const people = Array.from({ length: count }, (_, i) => `person-${i}`);
   return {
     runs: people.flatMap((p) => [run(p, V8, day(1)), run(p, V9, day(5))]),
-    scores: people.flatMap((p, i) => [score(p, from, day(1, 10)), score(p, to(i), day(5, 10))]),
+    // The score after is the result the @9 run itself caused.
+    scores: people.flatMap((p, i) => [
+      score(p, from, day(1, 10)),
+      score(p, to(i), day(5, 10), { mappingId: run(p, V9, day(5)).id }),
+    ]),
   };
 }
 const only = (moves: ReturnType<typeof releaseMoves>) => {
@@ -84,9 +94,9 @@ describe('Scenario: What moved after a release', () => {
   });
 
   it('takes the median of an even number of moves as the mean of the middle two', () => {
-    const { runs, scores } = released(6, 20, (i) => 20 + ([0, 0, 1, 2, 4, 9][i] ?? 0)); // moves 1, 2, 4, 9
+    const { runs, scores } = released(7, 20, (i) => 20 + ([0, 1, 2, 2, 4, 5, 9][i] ?? 0)); // moves 1, 2, 2, 4, 5, 9
     expect(only(releaseMoves(runs, [], scores, []))?.people).toMatchObject({
-      moved: 4,
+      moved: 6,
       medianMove: 3,
       largestMove: { from: 5, to: 9 },
     });
@@ -105,6 +115,75 @@ describe('Scenario: What moved after a release', () => {
       [V8, V9],
       [V9, mini],
     ]);
+  });
+});
+
+describe('Scenario: Only what the release itself moved is a move', () => {
+  // SAFETY: mutation check: took the first result at or after the run, whatever caused it -> the first two tests failed
+  // SAFETY: mutation check: dropped the time bound on the result a run caused -> the second test failed
+  it('a later score from another cause, with no new run, leaves the person not moved', async () => {
+    const { runs, scores } = released(6, 50, () => 50);
+    const stood = scores.filter((s) => s.assessedAt < day(5));
+    // Day 25: a reviewed work sample re-scores everyone to 80. No mapping run caused it.
+    const later = runs
+      .filter((r) => r.promptVersion === V9.promptVersion)
+      .map((r) => score(r.candidateId, 80, day(25)));
+    expect(only(releaseMoves(runs, [], [...stood, ...later], []))?.people).toMatchObject({ compared: 6, moved: 0 });
+  });
+
+  it('a later score the same run is named for (a code reading published on it) is no move either', () => {
+    const { runs, scores } = released(6, 50, () => 50);
+    const stood = scores.filter((s) => s.assessedAt < day(5));
+    const later = runs
+      .filter((r) => r.promptVersion === V9.promptVersion)
+      .map((r) => score(r.candidateId, 80, day(25), { mappingId: r.id }));
+    expect(only(releaseMoves(runs, [], [...stood, ...later], []))?.people).toMatchObject({ compared: 6, moved: 0 });
+  });
+
+  // SAFETY: mutation check: removed the `before !== undefined || after === undefined` term -> this test failed
+  it('a new score with none stored before it is not comparable: the earlier assessment may have failed', () => {
+    const { runs, scores } = released(6, 0, () => 60);
+    expect(
+      releaseMoves(
+        runs,
+        [],
+        scores.filter((s) => s.assessedAt >= day(5)),
+        [],
+      ),
+    ).toEqual([{ from: V8, to: V9, firstRunAt: day(5), people: 'too_few' }]);
+    // With nothing stored before or after, nothing was cited either time: compared, and not moved.
+    expect(only(releaseMoves(runs, [], [], []))?.people).toMatchObject({ compared: 6, moved: 0 });
+  });
+
+  // SAFETY: mutation check: removed the `began < earlierBegan` return -> this test failed
+  it('people mapped on the new version first and then on the old one (a rollback) are no release', () => {
+    const base = released(5, 50, () => 55);
+    const late = ['late-0', 'late-1', 'late-2', 'late-3', 'late-4'].flatMap((p) => [
+      run(p, V9, day(6)),
+      run(p, V8, day(7)),
+    ]);
+    expect(releaseMoves([...base.runs, ...late], [], base.scores, []).map((r) => [r.from, r.to])).toEqual([[V8, V9]]);
+  });
+
+  it('dates a release by the first run on the version for anybody, a newcomer included', () => {
+    const base = released(5, 50, () => 55);
+    expect(only(releaseMoves([...base.runs, run('newcomer', V9, day(4))], [], base.scores, []))?.firstRunAt).toEqual(
+      day(4),
+    );
+  });
+
+  // SAFETY: mutation check: showed the median and the band for any number of moves -> this test failed
+  it('gives no median and no band when fewer than 5 moved: they would say how far one person moved', () => {
+    const { runs, scores } = released(6, 50, (i) => (i === 0 ? 62 : 50));
+    expect(only(releaseMoves(runs, [], scores, []))?.people).toEqual({
+      compared: 6,
+      moved: 1,
+      up: 1,
+      down: 0,
+      notComparable: 0,
+      medianMove: null,
+      largestMove: null,
+    });
   });
 });
 
@@ -141,14 +220,18 @@ describe('Scenario: A new source is not a release effect', () => {
   });
 
   // SAFETY: mutation check: replaced the check of a person's change between the runs with `true` -> this test and the interview one failed
+  // SAFETY: mutation check: left changes to items no run wrote out of that check -> this test failed
   it("a person's change to the evidence between the runs leaves the pair out", () => {
     const earlier = base.runs.find((r) => r.candidateId === first && r.promptVersion === V8.promptVersion);
-    expect(counts(base.runs, [{ mappingId: earlier?.id ?? '', at: day(3) }])).toMatchObject({
+    expect(counts(base.runs, [change(earlier?.id ?? '', day(3))])).toMatchObject({
       compared: 5,
       notComparable: 1,
     });
+    // A level changed on an item no run wrote counts for the person, whatever the job.
+    expect(counts(base.runs, [change(null, day(3))])).toMatchObject({ compared: 5, notComparable: 1 });
+    expect(counts(base.runs, [change(null, day(3), 'someone-else')])).toMatchObject({ compared: 6 });
     // Before the earlier run, it is part of both scores.
-    expect(counts(base.runs, [{ mappingId: earlier?.id ?? '', at: day(1, 8) }])).toMatchObject({ compared: 6 });
+    expect(counts(base.runs, [change(earlier?.id ?? '', day(1, 8))])).toMatchObject({ compared: 6 });
   });
 
   it('a score a person changed after an interview between the runs, or as the new score, leaves the pair out', () => {
@@ -200,10 +283,8 @@ describe('Scenario: Overrides are tied to the prompt that wrote the answer', () 
   const nine = runs.find((r) => r.candidateId === 'person-0' && r.promptVersion === V9.promptVersion);
 
   it('counts a level change and a resolved contradiction for one person and job once, on the run version', () => {
-    const changes = [
-      { mappingId: nine?.id ?? '', at: day(6) },
-      { mappingId: nine?.id ?? '', at: day(7) },
-    ];
+    // And a level changed on an item no run wrote: no prompt version's answer was corrected.
+    const changes = [change(nine?.id ?? '', day(6)), change(nine?.id ?? '', day(7)), change(null, day(7), 'person-3')];
     expect(overrideCounts(runs, changes, [])).toEqual([
       { promptVersion: V8.promptVersion, people: { assessed: 5, overridden: 0, interviewChanged: 0 } },
       { promptVersion: V9.promptVersion, people: { assessed: 5, overridden: 1, interviewChanged: 0 } },

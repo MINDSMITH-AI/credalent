@@ -340,7 +340,9 @@ export function createAiClient(options: {
   /** One request's counts, and their one write to the ledger when the request ends, however it ends. */
   const request = (key: Pick<AiLedgerEntry, 'workspaceId' | 'task' | 'templateVersion' | 'deployment'>) => {
     const counts = { ...noCounts(), requests: 1 };
-    return { counts, write: () => writeLedger(options.ledger, { ...counts, ...key, day: today() }) };
+    // The day the request began, as the budget charges the day it was checked against.
+    const day = today();
+    return { counts, write: () => writeLedger(options.ledger, { ...counts, ...key, day }) };
   };
 
   /** Runs one task with budget, breaker, timeout and retries, and records one span for it. */

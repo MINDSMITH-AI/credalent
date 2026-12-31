@@ -541,6 +541,9 @@ const listOperatorEntries = vi.fn();
 const listSubjectsOf = vi.fn(
   async (_workspaceId: string, _action: string) => [] as { subjectId: string; occurredAt: Date }[],
 );
+const listScoreCauses = vi.fn(
+  async (_workspaceId: string, _cause: string) => [] as { resultId: string; causeId: string }[],
+);
 const listPlatformEntries = vi.fn();
 // AIV-P2-252: the two reads behind releaseReads; everything else of the modules is real.
 const release = vi.hoisted(() => ({
@@ -575,6 +578,7 @@ vi.mock('@credalent/audit/composition', () => ({
   createAudit: () => ({
     listOperatorEntries,
     listSubjectsOf: (workspaceId: string, action: string) => listSubjectsOf(workspaceId, action),
+    listScoreCauses: (workspaceId: string, cause: string) => listScoreCauses(workspaceId, cause),
     listPlatformEntries,
     listPlatformNews: (actions: string[], since: Date) => bellRead.entries(actions, since),
     ...recorded,
@@ -726,19 +730,22 @@ describe('releaseReads', () => {
     session.mockResolvedValue(ALEX);
     listSummaries.mockClear();
     listSubjectsOf.mockClear();
+    listScoreCauses.mockClear();
     release.factsFor.mockClear();
     release.effectsFor.mockClear();
     await expect(operatorModule.releaseReads()).rejects.toThrow('NEXT_HTTP_ERROR_FALLBACK;403');
     expect(listSummaries).not.toHaveBeenCalled();
     expect(listSubjectsOf).not.toHaveBeenCalled();
+    expect(listScoreCauses).not.toHaveBeenCalled();
     expect(release.factsFor).not.toHaveBeenCalled();
     expect(release.effectsFor).not.toHaveBeenCalled();
   });
 
-  it("hands the audit log's changed items to the evidence read, its runs to the assessment read, and returns the counts by workspace name", async () => {
+  it("hands the audit log's changed items to the evidence read, its runs and the run behind each result to the assessment read, and returns the counts by workspace name", async () => {
     session.mockResolvedValue(PIA);
     const at = new Date('2027-01-06T09:00:00Z');
-    const facts = { runs: [], changes: [{ mappingId: 'run-1', at }] };
+    const facts = { runs: [], changes: [{ mappingId: 'run-1', candidateId: 'person-1', at }] };
+    listScoreCauses.mockResolvedValueOnce([{ resultId: 'result-1', causeId: 'run-1' }]);
     const counts = {
       releases: [],
       overrides: [{ promptVersion: 'evidence.mapToCompetency@9', people: 'too_few' as const }],
@@ -750,7 +757,11 @@ describe('releaseReads', () => {
     expect(await operatorModule.releaseReads()).toEqual([{ id: summary.id, name: summary.name, ...counts }]);
     expect(listSubjectsOf).toHaveBeenLastCalledWith(summary.id, 'evidence.level_changed');
     expect(release.factsFor).toHaveBeenLastCalledWith(summary.id, [{ itemId: 'item-1', at }]);
-    expect(release.effectsFor).toHaveBeenLastCalledWith(summary.id, facts);
+    expect(listScoreCauses).toHaveBeenLastCalledWith(summary.id, 'evidence');
+    expect(release.effectsFor).toHaveBeenLastCalledWith(summary.id, {
+      ...facts,
+      causes: [{ resultId: 'result-1', mappingId: 'run-1' }],
+    });
   });
 });
 
