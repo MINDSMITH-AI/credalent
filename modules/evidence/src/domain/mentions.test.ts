@@ -132,6 +132,11 @@ describe("AIV-P2-251: a CV's own text, no model", () => {
     ['CI/CD', 'Set up CI+CD for payments'],
     ['A/B testing', 'A+B testing'],
     ['C++', 'Wrote C++Java bridges'],
+    // SAFETY: mutation check: only the form without the plus -> the next four failed ("not mentioned")
+    ['Security+', 'COMPTIA SECURITY+ CERTIFIED'],
+    ['CompTIA A+', 'COMPTIA A+ CERTIFIED TECHNICIAN'],
+    ['Security+', 'Certified in Security+ without a break'],
+    ['Security+', 'Network+Security+CySA'],
   ])('cannot tell %s, glued or broken, in %j', (wanted, text) => {
     expect(read(text, wanted)).toBe('cannot_tell');
   });

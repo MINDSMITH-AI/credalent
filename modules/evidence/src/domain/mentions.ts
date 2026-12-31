@@ -18,15 +18,16 @@ export type MustHaveMention = { competencyId: string; name: string; mention: Men
 const padded = (text: string) => ` ${normaliseAlias(text)} `;
 /**
  * Without spaces, line ends or punctuation, so a skill glued to the next word or broken by a line end is still found. It
- * also finds Java in JavaScript, and a one-letter skill almost anywhere: then code cannot tell, the safe answer.
+ * also finds Java in JavaScript, and a one-letter skill almost anywhere: then code cannot tell, the safe answer. Two forms,
+ * each compared with its own: "CI+CD" is CI/CD without its plus, and "Security+" is found with it.
  */
-const squeezed = (text: string) =>
-  text
+const squeezed = (text: string): [string, string] => {
+  const kept = text
     .normalize('NFKC')
     .toLowerCase()
-    .replace(/[^\p{L}\p{M}\p{N}+#]+/gu, '')
-    // "CI+CD" is CI/CD; the plus of C++ is part of its name.
-    .replace(/(?<=\p{L})\+(?=\p{L})/gu, '');
+    .replace(/[^\p{L}\p{M}\p{N}+#]+/gu, '');
+  return [kept, kept.replace(/(?<=\p{L})\+(?=\p{L})/gu, '')];
+};
 const isTerm = (term: string) => term.trim() !== '';
 /** The skills the competency's own wording asks for, and those with the skills linked to it. */
 const wordedTerms = ({ id, name, evidenceExpected }: MustHaveTerms) =>
@@ -59,6 +60,10 @@ export function matchMentions(
   const inLines = (term: string) =>
     // SAFETY: mutation check: one-letter skills matched in any line -> mentions.test.ts "one letter" failed
     term.trim().length > 1 ? lines.some((text) => text.includes(term)) : listed.has(term);
+  const inLoose = (term: string) => {
+    const [kept, stripped] = squeezed(term);
+    return unsure.some((text) => text[0].includes(kept) || text[1].includes(stripped));
+  };
   const linked = mustHaves.map((m) => new Set(m.skills.map(padded)));
   const shared = (term: string) => {
     const count = linked.filter((skills) => skills.has(term)).length;
@@ -71,9 +76,7 @@ export function matchMentions(
     const mention: Mention = named.some((term) => worded.has(term) || !shared(term))
       ? 'mentioned'
       : // SAFETY: mutation check: dropped `unsure` -> mentions.test.ts "a CV's own text" failed (read "not mentioned")
-        terms.length === 0 ||
-          named.length > 0 ||
-          terms.some((term) => unsure.some((text) => text.includes(squeezed(term))))
+        terms.length === 0 || named.length > 0 || terms.some(inLoose)
         ? 'cannot_tell'
         : 'not_mentioned';
     return { competencyId: m.id, name: m.name, mention };

@@ -498,7 +498,38 @@ const recordOf = async (personId: string) => ({
 });
 
 describe('Scenario: What arrival must still give', () => {
-  it('contact, name, notes and links are stored with no model call; the parse adds no second note', async () => {
+  it('the contact directly under the name on record is stored; under a name the CV gave it is not, read twice or not', async () => {
+    served = structuredClone(layout);
+    const header = (name: string, email: string) =>
+      layout.analyzeResult.content.replace('Maria Santos,', `${name}\n${email}\n+971 50 000 0002\nMaria Santos,`);
+    try {
+      served.analyzeResult.content = header('Lamia Haddad', 'lamia.cv@example.com');
+      const known = await arrive('Lamia Haddad', { fileIds: [await cv()] });
+      await drain();
+      expect(await recordOf(known.personId)).toMatchObject({
+        emails: expect.arrayContaining(['lamia.cv@example.com']),
+        phones: ['+971500000002'],
+      });
+
+      // SAFETY: mutation check: contact recorded for an applicant with no name on record, or on a second read -> failed
+      served.analyzeResult.content = header('Gulf Talent', 'info@gulftalent.example');
+      const email = `unnamed.${randomUUID()}@example.com`;
+      const { personId } = await arrive(UNNAMED_APPLICANT, {
+        person: { displayName: UNNAMED_APPLICANT, identifiers: [{ type: 'email', value: email }], synthetic: true },
+        fileIds: [await cv()],
+      });
+      await drain();
+      const unnamed = { display_name: 'Gulf Talent', emails: [email], phones: [] };
+      expect(await recordOf(personId)).toMatchObject(unnamed);
+      await as(w1, (ctx) => evidence.rereadCv(ctx, { candidateId: personId, jobId: job }));
+      await drain();
+      expect(await recordOf(personId)).toMatchObject(unnamed);
+    } finally {
+      served = layout;
+    }
+  });
+
+  it('name, notes and links are stored with no model call; the parse adds no second note', async () => {
     const parses = parseCalls;
     const { personId, applicationId } = await arrive(UNNAMED_APPLICANT, {
       person: {
@@ -512,8 +543,8 @@ describe('Scenario: What arrival must still give', () => {
     const arrival = await recordOf(personId);
     expect(arrival).toMatchObject({
       display_name: 'Maria Santos',
-      emails: expect.arrayContaining(['maria.santos@example.com']),
-      // Not under the name, so it waits for the model.
+      // No name on the record, so the CV's contact waits for the model.
+      emails: [expect.stringMatching(/^unnamed\./)],
       phones: [],
     });
     expect(arrival.notes).toBeGreaterThan(0);

@@ -843,15 +843,15 @@ export async function parseCv(
       await queueLinks(tx, READ_VERSION);
       // A CV read again keeps the notes its first read stored.
       if ((await store.notes(workspaceId, sourceId)).length === 0) await store.insertItems([], notes);
-      await recordContact(
-        tx,
-        workspaceId,
-        source.candidateId,
-        contactInCv(layout.content, (applicant.unnamed ? name : applicant.displayName) ?? '', [
-          ...instructions,
-          ...hidden,
-        ]),
-      );
+      // SAFETY: only against a name this CV did not give: an agency's header reads as one. By a second read the record's
+      // name may be this CV's.
+      if (!applicant.unnamed && !keptKey)
+        await recordContact(
+          tx,
+          workspaceId,
+          source.candidateId,
+          contactInCv(layout.content, applicant.displayName, [...instructions, ...hidden]),
+        );
       // The audit write is the last statement before commit (AGENTS.md 3.6).
       if (name && applicant.unnamed) await nameApplicant(tx, workspaceId, source.candidateId, name);
       return true;

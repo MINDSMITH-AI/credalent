@@ -16,12 +16,11 @@ describe('contactInCv', () => {
     expect(of(text)).toEqual(MARIA);
   });
 
-  it('reads an address that spells the name wherever it stands, and an unlike one only under the name', () => {
-    expect(of('Tester at Dune.\nmaria.santos@example.com').emails).toEqual(['maria.santos@example.com']);
-    expect(of('Tester at Dune.\nWrite to m.santos88@example.com').emails).toEqual([]);
-    expect(of('Sara Al Qahtani\nTester\nsara.alqahtani@example.com', 'Sara Al Qahtani').emails).toHaveLength(1);
+  it('takes whatever stands alone under the name, and nothing past the first other line', () => {
     expect(of('Maria Santos\nqa.maker@example.com\nTester').emails).toEqual(['qa.maker@example.com']);
-    expect(of('Maria Santos\nTester\nqa.maker@example.com').emails).toEqual([]);
+    expect(of('Maria Santos\nTester\nmaria.santos@example.com')).toEqual(NONE);
+    expect(of('Maria Santos\nDubai, UAE | maria.santos@example.com | +971 50 000 0001')).toEqual(NONE);
+    expect(of('Tester at Dune.\nmaria.santos@example.com')).toEqual(NONE);
   });
 
   // The first address on record is the one every email to the candidate goes to.
@@ -51,10 +50,23 @@ describe('contactInCv', () => {
     ['Maria Santos', `References\nArjun Menon\n${FILLER}\nMarco Santos m.santos@example.com`],
     ['Maria Santos', '\u0627\u0644\u0645\u0631\u062c\u0639: Marco Santos m.santos@example.com'],
     ['Maria Santos', 'Write to maria.santos@example.com'],
+    ['Omar Khalid Hassan', 'Emergency contact: Khalid Hassan khalid.hassan@example.com'],
+    ['Hassan Ali Hassan', 'Father: Ali Hassan, ali.hassan@example.com'],
+    ['Maria Santos Cruz', 'Spouse: Santos Cruz santos.cruz@example.com'],
+    ['Maria Santos Cruz', 'Manager Maria Cruz maria.cruz@example.com'],
   ])("someone else's never replaces the one under the name: %s, %j", (name, line) => {
     expect(of(`${name}\nqa.maker@example.com\nTester\n${line}`, name).emails).toEqual(['qa.maker@example.com']);
-    if (!line.includes('maria.santos@')) expect(of(`${name}\nTester\n${line}`, name).emails).toEqual([]);
+    expect(of(`${name}\nTester\n${line}`, name)).toEqual(NONE);
+    // A place on the contact line, so the opening holds no address.
+    expect(of(`${name}\nDubai, UAE | qa.maker@example.com | +971 50 000 0001\nTester\n${line}`, name)).toEqual(NONE);
   });
+
+  it.each(['REFERENCES\nArjun Menon', 'Emergency contact\nArjun Menon'])(
+    'takes none under the name when a column of someone else is read into it: %j',
+    (before) => {
+      expect(of(`${before}\nMaria Santos\narjun.menon@example.com\n+971 50 000 0009`)).toEqual(NONE);
+    },
+  );
 
   it('takes none when there are two to choose from, or in text aimed at the AI or hidden', () => {
     expect(of('Maria Santos\na.one@example.com b.two@example.com\n+971 50 000 0001 +971 50 000 0002')).toEqual(NONE);
