@@ -605,18 +605,36 @@ describe('Feature: A sheet row that matches two people, for a recruiter in a gro
     expect(await known(d1, 'Rana Khoury', { type: 'phone', value: phone })).toBe(khoury);
     const id = await sheet(11, 'Rana Malik', mail, phone);
     expect(await matchOf(LAYLA, id)).toEqual({
-      email: { id: malik, name: 'Rana Malik' },
-      phone: { id: khoury, name: 'Rana Khoury' },
+      email: { id: malik, name: 'Rana Malik', onJob: null },
+      phone: { id: khoury, name: 'Rana Khoury', onJob: null },
       joinInto: null,
     });
     const shown = { row: 2, emailPersonId: malik, phonePersonId: khoury };
     const before = await merges();
-    expect(await refusal(as(LAYLA, addSheet(id, [{ ...shown, choice: 'join' }])))).toBe('intake:sheet_rows_changed');
+    expect(await refusal(as(LAYLA, addSheet(id, [{ ...shown, choice: 'join', adds: true }])))).toBe(
+      'intake:sheet_rows_changed',
+    );
     expect(await merges()).toBe(before);
     expect(await refusal(as(LAYLA, addSheet(id, [{ ...shown, choice: 'apart', personId: khoury }])))).toBe('done');
     expect(
       await count(sql`select count(*) as n from intake.application where job_id = ${f1} and person_id = ${khoury}`),
     ).toBe(1);
+  });
+
+  // SAFETY: mutation check: dropped the `lookJobIds` half of `adminsToMerge` (candidates' people.ts) -> this test failed
+  // (joinInto was set, and the add then answered 403)
+  it('reaches one of the two only through a job she may look at. Joining is an admin’s; the other choices work', async () => {
+    const [mail, phone] = ['dana.aziz@example.com', '+971500030003'];
+    const dana = await known(f2, 'Dana Aziz', { type: 'email', value: mail });
+    const dina = await known(d1, 'Dina Aziz', { type: 'phone', value: phone });
+    await choose(d1, 'look');
+    const id = await sheet(13, 'Dana Aziz', mail, phone);
+    expect(await matchOf(LAYLA, id)).toMatchObject({ email: { id: dana }, phone: { id: dina }, joinInto: null });
+    const shown = { row: 2, emailPersonId: dana, phonePersonId: dina };
+    expect(await refusal(as(LAYLA, addSheet(id, [{ ...shown, choice: 'join', adds: true }])))).toBe(
+      'intake:sheet_rows_changed',
+    );
+    expect(await refusal(as(LAYLA, addSheet(id, [{ ...shown, choice: 'apart', personId: dana }])))).toBe('done');
   });
 
   // SAFETY: mutation check: dropped the reach filter from holdersOf (candidates' people.ts) -> still passed (row-level
@@ -641,7 +659,9 @@ describe('Feature: A sheet row that matches two people, for a recruiter in a gro
     expect(holders.map((h) => h.personId)).toEqual([salma]);
     // A choice that names him is refused as any choice for a row that does not ask: it says nothing of him.
     expect(
-      await refusal(as(LAYLA, addSheet(id, [{ row: 2, emailPersonId: salma, phonePersonId: hassan, choice: 'join' }]))),
+      await refusal(
+        as(LAYLA, addSheet(id, [{ row: 2, emailPersonId: salma, phonePersonId: hassan, choice: 'join', adds: true }])),
+      ),
     ).toBe('intake:sheet_rows_changed');
     const before = await merges();
     expect(await refusal(as(LAYLA, addSheet(id)))).toBe('done');

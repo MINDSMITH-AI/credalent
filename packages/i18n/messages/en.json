@@ -10863,7 +10863,7 @@
       "twoPeople": "Matches two people",
       "listSeparator": ", ",
       "choiceNeeded": "{count, plural, one {Row {rows} needs a choice above.} other {Rows {rows} need a choice above.}}",
-      "everyoneSkipped": "Every row is skipped, so there is nobody to add.",
+      "everyoneSkipped": "With these choices there is nobody to add.",
       "choices": {
         "title": "Rows that match two people",
         "legend": "Row {row}: its email is on {email}’s record and its phone number is on {phone}’s. What should happen?",
@@ -10872,7 +10872,11 @@
         "email": "Keep them apart: this row is {email}",
         "phone": "Keep them apart: this row is {phone}",
         "skip": "Skip this row",
-        "changed": "{count, plural, one {Row {rows} has changed since you chose. Nobody was added and nothing was joined. Look at it again.} other {Rows {rows} have changed since you chose. Nobody was added and nothing was joined. Look at them again.}}"
+        "joinReload": "Join them: one of the records has changed. Reload the page.",
+        "joinOnJob": "Join them: they are the same person, {state, select, removed {removed from} withdrawn {withdrawn from} other {already on}} this job. This row adds nobody.",
+        "apartOnJob": "Keep them apart: this row is {name}, {state, select, removed {removed from} withdrawn {withdrawn from} other {already on}} this job",
+        "changed": "{count, plural, one {Choose again for row {rows}: its records have changed, or another row says something else about the same two people. Nobody was added and nothing was joined.} other {Choose again for rows {rows}: their records have changed, or they say different things about the same two people. Nobody was added and nothing was joined.}}",
+        "settled": "{count, plural, one {Row {rows} no longer needs a choice, as its records have changed. Nobody was added and nothing was joined. Check the row, then add again.} other {Rows {rows} no longer need a choice, as their records have changed. Nobody was added and nothing was joined. Check the rows, then add again.}}"
       },
       "captionOnJob": "{count, plural, one {# person to add} other {# people to add}} · {onJob} already on this job{submitted, plural, =0 {} one { · # was already submitted to this client} other { · # were already submitted to this client}}",
       "row": "Row",

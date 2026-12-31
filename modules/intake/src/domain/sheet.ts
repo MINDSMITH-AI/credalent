@@ -153,19 +153,24 @@ export function repeatsIn(rows: readonly SheetRow[]): Map<number, number> {
   return repeats;
 }
 
+/** Someone with an application on the job: on it, or off it again. */
+export type OnJob = 'on_job' | 'removed' | 'withdrawn';
+
 /** One of the two people a row matches (AIV-P1-789). `name` is null while no CV has named them. */
-export type MatchedPerson = { id: string; name: string | null };
+export type MatchedPerson = { id: string; name: string | null; onJob: OnJob | null };
 
 /**
  * A row whose email is on one record and whose phone is on another: `joinInto` is the one created first, who would stay,
- * null when joining them is an admin's (one is also on a job a recruiter in a group does not see).
+ * null when joining them is an admin's. Someone with an application on the job is never added to it again: the row
+ * cannot be kept apart as theirs, and joining the two adds nobody.
  */
 export type RowMatch = { email: MatchedPerson; phone: MatchedPerson; joinInto: string | null };
 
 /** What the recruiter chose for such a row, with the two people as they saw them: checked again when they confirm. */
 type AsShown = { row: number; emailPersonId: string; phonePersonId: string };
 export type RowChoice =
-  | (AsShown & { choice: 'join' })
+  /** `adds`: neither was on the job, so the row adds the joined person. */
+  | (AsShown & { choice: 'join'; adds: boolean })
   | (AsShown & { choice: 'skip' })
   /** Two people, and the row is `personId`. */
   | (AsShown & { choice: 'apart'; personId: string });

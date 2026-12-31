@@ -7,6 +7,7 @@ import {
   isValidMapping,
   repeatsIn,
   MAX_SHEET_ROWS,
+  type OnJob,
   proposeMapping,
   readRows,
   type RowChoice,
@@ -55,8 +56,8 @@ export type SheetPorts = {
   jobOpen(ctx: WorkspaceContext, jobId: string): Promise<void>;
   /** Intake's own `receiveBatch`: one confirmation, audited last. */
   receiveBatch(ctx: WorkspaceContext, input: ReceiveBatchInput): Promise<{ batchId: string }>;
-  /** Every email, lower-cased, of the people with an application on the job, and whether they are still on it. */
-  emailsOnJob(ctx: WorkspaceContext, jobId: string): Promise<Map<string, OnJob>>;
+  /** The people with an application on the job and whether they are still on it, by person id and by lower-case email. */
+  onJob(ctx: WorkspaceContext, jobId: string): Promise<{ people: Map<string, OnJob>; emails: Map<string, OnJob> }>;
   /** The candidates contract's `holdersOf` (AIV-P1-789): who holds an email or a phone, as the caller may see them. */
   holdersOf(
     ctx: WorkspaceContext,
@@ -76,9 +77,6 @@ export type SheetPorts = {
   newId(): string;
   now(): Date;
 };
-
-/** Someone with an application on the job: on it, or off it again. */
-export type OnJob = 'on_job' | 'removed' | 'withdrawn';
 
 /** What the worker step reads and fetches, wired by the worker from the files module. */
 export type SheetWorkerPorts = {
@@ -103,6 +101,8 @@ export type SheetRowView =
       submitted: CvCheck['submitted'];
       /** The earlier row of the same person (one email or phone, AIV-P1-782): added with it, never as one more person. */
       repeatOf: number | null;
+      /** Whose email it has, or else whose phone, as the caller may see them; null for someone new. */
+      person: string | null;
       /** Its email and its phone are on two records: the recruiter says what happens (AIV-P1-789). */
       match: RowMatch | null;
     };
@@ -141,47 +141,47 @@ const identifiersOf = (r: UsableRow): Identifier[] => [
   ...(r.phone ? [{ type: 'phone' as const, value: r.phone }] : []),
 ];
 
-const named = ({ personId, displayName }: IdentifierHolder) => ({
+const matched = ({ personId, displayName }: IdentifierHolder, onJob: ReadonlyMap<string, OnJob>) => ({
   id: personId,
   name: displayName === UNNAMED_APPLICANT ? null : displayName,
+  onJob: onJob.get(personId) ?? null,
 });
 
 export function sheetImportUseCases(p: SheetPorts) {
   const adding = addingTo(p);
 
-  /** The rows that match two people the caller may see, by row number. */
+  /** Whom each row's email and phone are of, as the caller may see them, by row number: one person, or two (`match`). */
   async function matchesOf(
     ctx: WorkspaceContext,
     jobId: string,
     rows: readonly UsableRow[],
     lock = false,
-  ): Promise<Map<number, RowMatch>> {
-    // A row with no phone matches one person at most.
-    const both = rows.filter((r) => r.phone);
-    if (!both.length) return new Map();
+  ): Promise<Map<number, { person: string; match: RowMatch | null }>> {
+    if (!rows.length) return new Map();
     const job = await adding(ctx, jobId);
-    const held = await p.holdersOf(ctx, both.flatMap(identifiersOf), job, { lock });
+    const held = await p.holdersOf(ctx, rows.flatMap(identifiersOf), job, { lock });
+    // After the lock, which another arrival of the same person waits on.
+    const { people } = await p.onJob(ctx, jobId);
     const holder = new Map(held.map((h) => [`${h.type}:${h.value}`, h]));
     return new Map(
-      both.flatMap((r): [number, RowMatch][] => {
+      rows.flatMap((r): [number, { person: string; match: RowMatch | null }][] => {
         const [email, phone] = [holder.get(`email:${r.email}`), holder.get(`phone:${r.phone}`)];
-        if (!email || !phone || email.personId === phone.personId) return [];
+        const person = email ?? phone;
+        if (!person) return [];
+        if (!email || !phone || email.personId === phone.personId)
+          return [[r.row, { person: person.personId, match: null }]];
         // The record created first stays, as the duplicate prompt has it.
         const first =
           phone.createdAt < email.createdAt ||
           (+phone.createdAt === +email.createdAt && phone.personId < email.personId)
             ? phone
             : email;
-        return [
-          [
-            r.row,
-            {
-              email: named(email),
-              phone: named(phone),
-              joinInto: email.elsewhere || phone.elsewhere ? null : first.personId,
-            },
-          ],
-        ];
+        const match = {
+          email: matched(email, people),
+          phone: matched(phone, people),
+          joinInto: email.adminsToMerge || phone.adminsToMerge ? null : first.personId,
+        };
+        return [[r.row, { person: person.personId, match }]];
       }),
     );
   }
@@ -189,8 +189,8 @@ export function sheetImportUseCases(p: SheetPorts) {
   /**
    * Applies the recruiter's choices about the rows that match two people, and says which rows are filed, each under whom.
    * SAFETY: every choice is checked against who holds the row's email and phone now, under a lock, never against what the
-   * browser says: a row with no choice, or whose two people are others by now, refuses the whole add before anything is
-   * written.
+   * browser says: a row with no choice, or whose two people are others by now or have come onto the job, refuses the whole
+   * add before anything is written.
    * SAFETY: mutation check: took the ids as they came -> sheet-import.test.ts "changed after the check" failed
    */
   async function applyChoices(
@@ -199,37 +199,58 @@ export function sheetImportUseCases(p: SheetPorts) {
     rows: readonly UsableRow[],
     choices: readonly RowChoice[],
   ): Promise<{ row: UsableRow; among?: string }[]> {
-    const matches = await matchesOf(ctx, jobId, rows, true);
+    const found = await matchesOf(ctx, jobId, rows, true);
+    const matchOf = (row: UsableRow) => found.get(row.row)?.match;
     const chosen = new Map(choices.map((c) => [c.row, c]));
-    const stands = (row: number, c: RowChoice | undefined) => {
-      const now = matches.get(row);
+    const stands = (row: UsableRow) => {
+      const [now, c] = [matchOf(row), chosen.get(row.row)];
       // A row skipped adds nobody, whoever it matches by now; any other answer is for a row that still asks.
       if (c?.choice === 'skip') return true;
       if (!now || !c) return !now && !c;
       if (c.emailPersonId !== now.email.id || c.phonePersonId !== now.phone.id) return false;
-      return c.choice === 'join' ? now.joinInto !== null : [now.email.id, now.phone.id].includes(c.personId);
+      if (c.choice === 'join') return now.joinInto !== null && c.adds === !(now.email.onJob || now.phone.onJob);
+      return [now.email, now.phone].some((who) => who.id === c.personId && !who.onJob);
     };
-    const changed = rows.filter((r) => !stands(r.row, chosen.get(r.row))).map((r) => r.row);
+    const changed = rows.filter((r) => !stands(r)).map((r) => r.row);
     if (changed.length) throw new SheetRowsChanged(changed);
-    // Who each person joined here is part of now: two rows can ask to join the same people.
+
+    // Who each person joined here is part of: two rows can ask to join the same people. Worked out before any write.
     const into = new Map<string, string>();
     const now = (id: string): string => (into.has(id) ? now(into.get(id) as string) : id);
-    const filed: { row: UsableRow; among?: string }[] = [];
+    const joins: [survivor: string, other: string][] = [];
+    const onJob = new Set<string>();
     for (const row of rows) {
-      const [choice, match] = [chosen.get(row.row), matches.get(row.row)];
-      if (choice?.choice === 'skip') continue;
-      if (choice?.choice === 'join' && match?.joinInto) {
-        const survivor = now(match.joinInto);
-        const other = now(match.joinInto === match.email.id ? match.phone.id : match.email.id);
-        if (survivor !== other) {
-          await p.mergePeople(ctx, survivor, other, JOIN_REASON);
-          into.set(other, survivor);
-        }
-      }
-      filed.push({ row, ...(choice?.choice === 'apart' && { among: choice.personId }) });
+      const match = matchOf(row);
+      if (chosen.get(row.row)?.choice !== 'join' || !match?.joinInto) continue;
+      for (const who of [match.email, match.phone]) if (who.onJob) onJob.add(who.id);
+      const survivor = now(match.joinInto);
+      const other = now(match.joinInto === match.email.id ? match.phone.id : match.email.id);
+      if (survivor === other) continue;
+      into.set(other, survivor);
+      joins.push([survivor, other]);
     }
-    // After every join, so a person kept apart is named as whoever they are part of now.
-    return filed.map(({ row, among }) => ({ row, ...(among && { among: now(among) }) }));
+    // SAFETY: one row joins two people another row keeps apart: neither answer wins, both are asked again.
+    // SAFETY: mutation check: dropped this refusal -> sheet-import.test.ts "one row joins, another keeps apart" failed
+    const joined = (row: UsableRow) => {
+      const match = matchOf(row);
+      return match && now(match.email.id) === now(match.phone.id) ? now(match.email.id) : null;
+    };
+    const torn = new Set(rows.flatMap((r) => (chosen.get(r.row)?.choice === 'apart' ? (joined(r) ?? []) : [])));
+    if (torn.size)
+      throw new SheetRowsChanged(
+        rows.filter((r) => chosen.get(r.row)?.choice !== 'skip' && torn.has(joined(r) ?? '')).map((r) => r.row),
+      );
+    for (const [survivor, other] of joins) await p.mergePeople(ctx, survivor, other, JOIN_REASON);
+
+    // Someone who is on the job through a join here is not added again, whichever row names them.
+    const already = new Set([...onJob].map(now));
+    return rows.flatMap((row) => {
+      const c = chosen.get(row.row);
+      if (c?.choice === 'skip') return [];
+      const person = c?.choice === 'apart' ? c.personId : found.get(row.row)?.person;
+      if (person && already.has(now(person))) return [];
+      return [{ row, ...(c?.choice === 'apart' && { among: now(c.personId) }) }];
+    });
   }
 
   /**
@@ -272,7 +293,7 @@ export function sheetImportUseCases(p: SheetPorts) {
     async getSheetImport(ctx: WorkspaceContext, id: string): Promise<SheetImportView> {
       const sheet = await own(ctx, id);
       const headers = sheet.headers ?? [];
-      const onJob = sheet.rows ? await p.emailsOnJob(ctx, sheet.jobId) : new Map<string, OnJob>();
+      const onJob = sheet.rows ? (await p.onJob(ctx, sheet.jobId)).emails : new Map<string, OnJob>();
       const rows = (sheet.rows ?? []).filter((r): r is UsableRow => r.problem === null && !onJob.has(r.email));
       const checks = rows.length
         ? await p.checkEmails(
@@ -282,7 +303,7 @@ export function sheetImportUseCases(p: SheetPorts) {
           )
         : new Map();
       const repeats = repeatsIn(rows);
-      const matches = await matchesOf(ctx, sheet.jobId, rows);
+      const found = await matchesOf(ctx, sheet.jobId, rows);
       return {
         id: sheet.id,
         jobId: sheet.jobId,
@@ -303,7 +324,8 @@ export function sheetImportUseCases(p: SheetPorts) {
                 alsoIn: checks.get(r.email)?.alsoIn ?? [],
                 submitted: checks.get(r.email)?.submitted ?? null,
                 repeatOf: repeats.get(r.row) ?? null,
-                match: matches.get(r.row) ?? null,
+                person: found.get(r.row)?.person ?? null,
+                match: found.get(r.row)?.match ?? null,
               }
             : { row: r.row, problem: r.problem };
         }),
@@ -342,7 +364,7 @@ export function sheetImportUseCases(p: SheetPorts) {
     ) {
       const sheet = await own(ctx, input.sheetImportId);
       // SAFETY: someone already on the job is never added again, however the page was read (AIV-P1-172).
-      const onJob = await p.emailsOnJob(ctx, sheet.jobId);
+      const { emails: onJob } = await p.onJob(ctx, sheet.jobId);
       const people = (sheet.rows ?? []).filter((r): r is UsableRow => r.problem === null && !onJob.has(r.email));
       if (sheet.status !== 'ready' || people.length === 0) throw new IntakeError('sheet_not_ready');
       // Moved first, so a second confirm (another tab) adds nobody twice; a refused batch rolls this back too. The rows

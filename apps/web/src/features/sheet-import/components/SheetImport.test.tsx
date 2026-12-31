@@ -5,6 +5,7 @@ import { cleanup, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import axe from 'axe-core';
 import { useState } from 'react';
+import type { OnJob } from '@credalent/intake';
 import { afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { pairOf, type Answers, type SheetImportView } from '../domain/sheetImport.ts';
 import { SheetImport, type SheetImportStepProps } from './SheetImport.tsx';
@@ -35,6 +36,7 @@ const view: SheetImportView = {
       alsoIn: ['Staff Backend Engineer'],
       submitted: { client: 'Dune Logistics', at: new Date('2026-11-03T08:00:00.000Z') },
       repeatOf: null,
+      person: null,
       match: null,
     },
     {
@@ -46,6 +48,7 @@ const view: SheetImportView = {
       alsoIn: [],
       submitted: null,
       repeatOf: null,
+      person: null,
       match: null,
     },
   ],
@@ -132,6 +135,7 @@ describe('Scenario Outline: Rows that cannot be used are explained by row number
                 alsoIn: [],
                 submitted: null,
                 repeatOf: null,
+                person: null,
                 match: null,
               },
             ],
@@ -172,8 +176,8 @@ describe('Scenario: The import says who left the job', () => {
 });
 
 // AIV-P1-789. Row 3 has Rana Malik's email and Rana Khoury's phone.
-const MALIK = { id: '0190d4a2-0000-7000-8000-0000000000a1', name: 'Rana Malik' };
-const KHOURY = { id: '0190d4a2-0000-7000-8000-0000000000a2', name: 'Rana Khoury' };
+const MALIK = { id: '0190d4a2-0000-7000-8000-0000000000a1', name: 'Rana Malik', onJob: null };
+const KHOURY = { id: '0190d4a2-0000-7000-8000-0000000000a2', name: 'Rana Khoury', onJob: null };
 const side = (name: string) => ({
   name,
   emails: [],
@@ -184,12 +188,20 @@ const side = (name: string) => ({
   score: null,
 });
 
-const matched = (joinInto: string | null): SheetImportView => {
+const matched = (joinInto: string | null, onJob: OnJob | null = null): SheetImportView => {
   const [first, second] = view.rows;
   if (first?.problem !== null || second?.problem !== null) throw new Error('two usable rows');
   return {
     ...view,
-    rows: [first, { ...second, name: 'Rana Malik', match: { email: MALIK, phone: KHOURY, joinInto } }],
+    rows: [
+      first,
+      {
+        ...second,
+        name: 'Rana Malik',
+        person: MALIK.id,
+        match: { email: MALIK, phone: { ...KHOURY, onJob }, joinInto },
+      },
+    ],
     joins: joinInto ? { 3: { reasons: [], survivor: side('Rana Malik'), merged: side('Rana Khoury') } } : {},
   };
 };
@@ -267,10 +279,47 @@ describe('Scenario: The check marks the row and asks (AIV-P1-789)', () => {
   it('a row that changed since the choice says so and asks again', () => {
     render(<Check of={matched(MALIK.id)} changedRows={[3]} />);
     expect(screen.getByRole('alert').textContent).toBe(
-      'Row 3 has changed since you chose. Nobody was added and nothing was joined. Look at it again.',
+      'Choose again for row 3: its records have changed, or another row says something else about the same two people. Nobody was added and nothing was joined.',
     );
     expect(addButton(/^Add 2 people/).disabled).toBe(true);
   });
+
+  it('a changed row that asks nothing now says so, with no question left to answer', () => {
+    render(<Check of={view} changedRows={[3]} />);
+    expect(screen.getByRole('alert').textContent).toBe(
+      'Row 3 no longer needs a choice, as its records have changed. Nobody was added and nothing was joined. Check the row, then add again.',
+    );
+    expect(screen.queryByRole('radio')).toBeNull();
+    expect(addButton(/^Add 2 people/).disabled).toBe(false);
+  });
+
+  it('a join whose preview could not be read cannot be chosen', () => {
+    render(<Check of={{ ...matched(MALIK.id), joins: {} }} />);
+    expect(screen.getByRole<HTMLInputElement>('radio', { name: /^Join them: one of the records/ }).disabled).toBe(true);
+  });
+
+  it.each([
+    ['on_job', 'already on'],
+    ['removed', 'removed from'],
+    ['withdrawn', 'withdrawn from'],
+  ] as const)(
+    'the phone’s holder %s: said beside the name, not theirs to file, and a join adds nobody',
+    async (state, words) => {
+      const user = userEvent.setup();
+      render(<Check of={matched(MALIK.id, state)} />);
+      expect(
+        screen.getByRole<HTMLInputElement>('radio', {
+          name: `Keep them apart: this row is Rana Khoury, ${words} this job`,
+        }).disabled,
+      ).toBe(true);
+      await user.click(
+        screen.getByRole('radio', {
+          name: `Join them: they are the same person, ${words} this job. This row adds nobody.`,
+        }),
+      );
+      expect(addButton(/^Add 1 person/).disabled).toBe(false);
+    },
+  );
 });
 
 describe('Scenario: Too large or the wrong type', () => {

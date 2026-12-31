@@ -94,6 +94,7 @@ export type {
 export type { StoredPracticalFacts } from '../application/practicalFacts.ts';
 export type {
   MatchedPerson,
+  OnJob,
   RowChoice,
   RowMatch,
   SheetField,

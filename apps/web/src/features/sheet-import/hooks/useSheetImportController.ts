@@ -127,6 +127,7 @@ export function useSheetImportController(
     /** The preview's confirm: rejects on a refusal, so the preview says nothing changed. */
     async onAdd() {
       if (!view) return;
+      setChangedRows([]);
       const outcome = addedOf(view, answers);
       const choices = toChoices(view, answers);
       const result = await services.addSheetImport({

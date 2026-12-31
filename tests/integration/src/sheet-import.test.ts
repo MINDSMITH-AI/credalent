@@ -313,7 +313,9 @@ describe('Scenario: Map the columns and import', () => {
     expect(mapping.mapping).toEqual({ name: 0, email: 1, cvLink: 2, phone: null });
     // The CSV test above added the same 12 people to its own Senior AI Engineer job, so each now reads "Also in" it.
     expect(check.rows).toEqual(
-      csvCheck.rows.map((r) => (r.problem === null ? { ...r, alsoIn: ['Senior AI Engineer'] } : r)),
+      csvCheck.rows.map((r) =>
+        r.problem === null ? { ...r, alsoIn: ['Senior AI Engineer'], person: expect.any(String) } : r,
+      ),
     );
   });
 });
@@ -356,7 +358,7 @@ describe('Scenario Outline: Rows that cannot be used are explained by row number
 });
 
 describe('Scenario: People already on the job are flagged, not added twice (AIV-P1-172)', () => {
-  // SAFETY: mutation check: removed the emailsOnJob filter from addSheetImport and getSheetImport -> this test failed
+  // SAFETY: mutation check: removed the `onJob` email filter from addSheetImport and getSheetImport -> this test failed
   // (12 people to add, and a second application for the CV-only applicant)
   it('a row whose email, in any case, is on the record of someone on the job reads "Already on this job" and adds nobody', async () => {
     jobId = await newJob();
@@ -578,6 +580,14 @@ const stored = async ({ malik, khoury }: { malik: string; khoury: string }) => (
   ],
 });
 
+const spreadsheetSources = async () =>
+  Number(
+    (
+      await admin.execute(sql`select count(*) as n from intake.application_source s
+        join intake.application a on a.id = s.application_id where a.job_id = ${jobId} and s.source = 'spreadsheet'`)
+    )[0]?.['n'],
+  );
+
 describe('Feature: A person confirms before an import joins two records (AIV-P1-789)', () => {
   let n = 0;
   /**
@@ -632,8 +642,8 @@ describe('Feature: A person confirms before an import joins two records (AIV-P1-
     expect(matchesOf(pair.check)).toEqual([
       null,
       {
-        email: { id: pair.malik, name: 'Rana Malik' },
-        phone: { id: pair.khoury, name: 'Rana Khoury' },
+        email: { id: pair.malik, name: 'Rana Malik', onJob: null },
+        phone: { id: pair.khoury, name: 'Rana Khoury', onJob: null },
         joinInto: pair.malik,
       },
       null,
@@ -651,7 +661,7 @@ describe('Feature: A person confirms before an import joins two records (AIV-P1-
 
   it('Scenario Outline: Join them. 4 people are added, the two records are one, in the recruiter’s name, and it can be undone', async () => {
     const pair = await twoPeople();
-    await addPeople(pair.id, [{ ...pair.shown, choice: 'join' }]);
+    await addPeople(pair.id, [{ ...pair.shown, choice: 'join', adds: true }]);
     const added = await onJob();
     expect(added).toHaveLength(4);
     expect(added).toContain(pair.malik);
@@ -705,7 +715,7 @@ describe('Feature: A person confirms before an import joins two records (AIV-P1-
     );
     await as(ALEX, (ctx) => candidates.mergePeople(ctx, third.personId, pair.khoury, 'Same Rana Khoury'));
     for (const choice of [
-      { ...pair.shown, choice: 'join' },
+      { ...pair.shown, choice: 'join', adds: true },
       { ...pair.shown, choice: 'apart', personId: pair.khoury },
       // Someone the row does not match.
       { ...pair.shown, phonePersonId: third.personId, choice: 'apart', personId: pair.khoury },
@@ -715,8 +725,8 @@ describe('Feature: A person confirms before an import joins two records (AIV-P1-
     expect((await as(ALEX, (ctx) => candidates.getPerson(ctx, pair.malik)))?.mergedIntoId).toBeNull();
     const again = await view(pair.id);
     expect(again.status).toBe('ready');
-    expect(matchesOf(again)[1]?.phone).toEqual({ id: third.personId, name: 'Rana K. Khoury' });
-    await addPeople(pair.id, [{ ...pair.shown, phonePersonId: third.personId, choice: 'join' }]);
+    expect(matchesOf(again)[1]?.phone).toEqual({ id: third.personId, name: 'Rana K. Khoury', onJob: null });
+    await addPeople(pair.id, [{ ...pair.shown, phonePersonId: third.personId, choice: 'join', adds: true }]);
     expect(await onJob()).toHaveLength(4);
   });
 
@@ -729,6 +739,94 @@ describe('Feature: A person confirms before an import joins two records (AIV-P1-
     expect(matchesOf(await view(pair.id))).toEqual([null, null, null, null]);
     await addPeople(pair.id);
     expect(await onJob()).toHaveLength(4);
+  });
+
+  // The phone's holder has an application on this job already, as someone who applied by phone.
+  const applyKhoury = (pair: Pair, stage: 'new' | 'removed' | 'withdrawn') =>
+    as(ALEX, (ctx) =>
+      intake.receiveApplication(ctx, {
+        jobId,
+        person: {
+          displayName: 'Rana Khoury',
+          identifiers: [{ type: 'phone', value: pair.phone }],
+          synthetic: true,
+        },
+        source: 'recruiter',
+      }),
+    ).then(({ applicationId }) =>
+      admin.execute(
+        stage === 'removed'
+          ? sql`update intake.application set stage = 'removed', removed_from_stage = 'new', removed_by = ${ALEX},
+              removed_at = ${NOW.toISOString()}, removal_reason = 'wrong_cv' where id = ${applicationId}`
+          : sql`update intake.application set stage = ${stage} where id = ${applicationId}`,
+      ),
+    );
+  // SAFETY: mutation check: dropped `!who.onJob` from `stands` -> this test failed (the row was filed onto their old
+  // application)
+  it.each([
+    ['new', 'on_job'],
+    ['removed', 'removed'],
+    ['withdrawn', 'withdrawn'],
+  ] as const)(
+    'the phone’s holder is on the job (%s): the row says so, is never filed as theirs, and joining adds nobody',
+    async (stage, state) => {
+      const pair = await twoPeople();
+      const joining = { ...pair.shown, choice: 'join' } as const;
+      await applyKhoury(pair, stage);
+      expect(matchesOf(await view(pair.id))[1]?.phone).toMatchObject({ id: pair.khoury, onJob: state });
+      for (const choice of [
+        { ...pair.shown, choice: 'apart', personId: pair.khoury },
+        // Chosen while neither was on the job yet: the recruiter was told the row adds somebody.
+        { ...joining, adds: true },
+      ] as const)
+        await expect(addPeople(pair.id, [choice])).rejects.toMatchObject({ rows: [3] });
+      expect(await onJob()).toEqual([pair.khoury]);
+
+      await addPeople(pair.id, [{ ...joining, adds: false }]);
+      expect((await stored(pair)).merges).toHaveLength(1);
+      // The three others, and the application that was there, now the joined person's at its own stage.
+      expect(await spreadsheetSources()).toBe(3);
+      const theirs = await admin.execute(
+        sql`select stage from intake.application where job_id = ${jobId} and person_id = ${pair.malik}`,
+      );
+      expect([...theirs]).toEqual([{ stage }]);
+    },
+  );
+
+  it('the phone’s holder is on the job, and the row is the other person: that person is added', async () => {
+    const pair = await twoPeople();
+    await applyKhoury(pair, 'new');
+    await addPeople(pair.id, [{ ...pair.shown, choice: 'apart', personId: pair.malik }]);
+    expect(await onJob()).toHaveLength(5);
+    expect(await spreadsheetSources()).toBe(4);
+  });
+
+  it('one row joins, another keeps apart: neither answer wins, and both are asked again', async () => {
+    const { malik, khoury, email, phone } = await twoPeople();
+    const { id } = await importToCheck(
+      csvOf([
+        ['Full name', 'E-mail', 'Phone'],
+        ['Rana Malik', email, phone],
+        ['Rana M.', email, phone],
+        ['Omar Haddad', `omar.haddad+again${n}@example.com`, ''],
+      ]),
+    );
+    const shown = (row: number) => ({ row, emailPersonId: malik, phonePersonId: khoury });
+    await expect(
+      addPeople(id, [
+        { ...shown(2), choice: 'join', adds: true },
+        { ...shown(3), choice: 'apart', personId: khoury },
+      ]),
+    ).rejects.toMatchObject({ code: 'sheet_rows_changed', rows: [2, 3] });
+    expect(await onJob()).toEqual([]);
+    expect((await stored({ malik, khoury })).merges).toEqual([]);
+    // The same answer twice is one join.
+    await addPeople(id, [
+      { ...shown(2), choice: 'join', adds: true },
+      { ...shown(3), choice: 'join', adds: true },
+    ]);
+    expect(await onJob()).toHaveLength(2);
+    expect((await stored({ malik, khoury })).merges).toHaveLength(1);
   });
 
   it('two new rows of one file with a third between them stay two people, offered as a possible duplicate', async () => {
@@ -764,7 +862,9 @@ describe('Feature: A person confirms before an import joins two records (AIV-P1-
         values (${w1}, ${id}, ${role}, 'active')`),
       );
       await as(ALEX, (ctx) => workspaces.grantJobAccess(ctx, { userId: id, jobId }));
-      await expect(addPeople(pair.id, [{ ...pair.shown, choice: 'join' }], id)).rejects.toThrow(ForbiddenError);
+      await expect(addPeople(pair.id, [{ ...pair.shown, choice: 'join', adds: true }], id)).rejects.toThrow(
+        ForbiddenError,
+      );
       expect(await onJob()).toEqual([]);
       expect(await stored(pair)).toEqual(untouched(pair));
     },

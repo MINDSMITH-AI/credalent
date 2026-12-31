@@ -2,7 +2,7 @@
 import { getTranslations } from '@credalent/i18n';
 import { act, renderHook } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
-import { addedKey, asking, peopleOf, type SheetImportView } from '../domain/sheetImport.ts';
+import { addedKey, asking, peopleOf, toChoices, type SheetImportView } from '../domain/sheetImport.ts';
 import { useSheetImportController } from './useSheetImportController.ts';
 
 // AIV-P1-172 group 2: the mapping proposed once the header row arrives, and what the success line says. Server actions
@@ -108,11 +108,12 @@ describe('Scenario Outline: The success line says what happens to the CVs', () =
       alsoIn: [],
       submitted: null,
       repeatOf: null,
+      person: null,
       match: null,
     }));
     // The first person again, now with a CV: one person, whose CV is read (AIV-P1-782).
     const again = { row: 15, problem: null, name: 'Person 0', email: 'person.0@example.com', cv: 'attached' as const };
-    const repeat = { ...again, alsoIn: [], submitted: null, repeatOf: 2, match: null };
+    const repeat = { ...again, alsoIn: [], submitted: null, repeatOf: 2, person: null, match: null };
     const ready = view({ status: 'ready', rows: [...people, repeat, { row: 14, problem: 'on_job' }] });
     const addSheetImport = vi.fn(async () => ({ ok: true }));
     const { result } = renderHook(() => useSheetImportController(JOB, ready, { addSheetImport } as never));
@@ -135,6 +136,7 @@ describe('Scenario: The answers for rows that match two people (AIV-P1-789)', ()
     alsoIn: [],
     submitted: null,
     repeatOf: null,
+    person: null,
     match: null,
   };
   const ready = (phone: string) =>
@@ -145,9 +147,10 @@ describe('Scenario: The answers for rows that match two people (AIV-P1-789)', ()
         {
           ...usable,
           row: 3,
+          person: MALIK,
           match: {
-            email: { id: MALIK, name: 'Rana Malik' },
-            phone: { id: phone, name: 'Rana Khoury' },
+            email: { id: MALIK, name: 'Rana Malik', onJob: null },
+            phone: { id: phone, name: 'Rana Khoury', onJob: null },
             joinInto: MALIK,
           },
         },
@@ -163,7 +166,7 @@ describe('Scenario: The answers for rows that match two people (AIV-P1-789)', ()
   const shown = { row: 3, emailPersonId: MALIK, phonePersonId: KHOURY };
 
   it.each([
-    ['join', { ...shown, choice: 'join' }, 2],
+    ['join', { ...shown, choice: 'join', adds: true }, 2],
     ['email', { ...shown, choice: 'apart', personId: MALIK }, 2],
     ['phone', { ...shown, choice: 'apart', personId: KHOURY }, 2],
     ['skip', { ...shown, choice: 'skip' }, 1],
@@ -198,10 +201,39 @@ describe('Scenario: The answers for rows that match two people (AIV-P1-789)', ()
 
   it('two rows with one email are two people once one is said to be the phone’s holder', () => {
     const v = ready(KHOURY);
-    const again = { ...usable, row: 4, repeatOf: 3 };
+    const again = { ...usable, row: 4, repeatOf: 3, person: MALIK };
     const answered = { 3: { answer: 'phone' as const, of: `${MALIK}:${KHOURY}` } };
     const rows = [...v.rows, again];
     expect(peopleOf({ ...v, rows }).map((r) => r.row)).toHaveLength(2);
     expect(peopleOf({ ...v, rows }, answered).map((r) => r.row)).toHaveLength(3);
+  });
+
+  // Rows of the two records, then one that joins them.
+  const joining = (onJob: 'on_job' | null) => {
+    const match = {
+      email: { id: MALIK, name: 'Rana Malik', onJob: null },
+      phone: { id: KHOURY, name: 'Rana Khoury', onJob },
+      joinInto: MALIK,
+    };
+    return view({
+      status: 'ready',
+      rows: [
+        { ...usable, row: 2, person: MALIK },
+        { ...usable, row: 3, person: KHOURY, email: 'rana.khoury@example.com' },
+        { ...usable, row: 4, person: MALIK, repeatOf: 2, match },
+        { ...usable, row: 5, email: 'omar.haddad@example.com' },
+      ],
+    });
+  };
+  const join = { 4: { answer: 'join' as const, of: `${MALIK}:${KHOURY}` } };
+
+  it('two rows whose people another row joins are one person', () => {
+    expect(peopleOf(joining(null)).map((r) => r.row)).toHaveLength(3);
+    expect(peopleOf(joining(null), join).map((r) => r.row)).toHaveLength(2);
+  });
+
+  it('a join with someone already on the job adds nobody, whichever row names them', () => {
+    expect(peopleOf(joining('on_job'), join).map((r) => r.row)).toEqual([5]);
+    expect(toChoices(joining('on_job'), join)).toMatchObject([{ choice: 'join', adds: false }]);
   });
 });

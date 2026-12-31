@@ -30,15 +30,11 @@ import {
 import { createOutlookMail } from './infrastructure/outlookMail.ts';
 import { outlookFolderUseCases, syncOutlookFolder, type OutlookSyncPorts } from './application/outlookImport.ts';
 import { UPLOAD_LIMITS } from '@credalent/files';
+import type { OnJob } from './domain/sheet.ts';
 import { createOutlookVault, createOutlookWebhookSecret } from './infrastructure/outlookVault.ts';
 import { applyDecisions, type DecisionStagePorts } from './application/decisions.ts';
 import { practicalFactsUseCases, recordCandidateFacts } from './application/practicalFacts.ts';
-import {
-  advanceSheetImport,
-  sheetImportUseCases,
-  type OnJob,
-  type SheetWorkerPorts,
-} from './application/sheetImports.ts';
+import { advanceSheetImport, sheetImportUseCases, type SheetWorkerPorts } from './application/sheetImports.ts';
 import {
   invitationPageUseCases,
   invitationUseCases,
@@ -237,19 +233,22 @@ export function createIntake(
     jobOpen,
     receiveBatch: applications.receiveBatch,
     // Every address on the record, typed or read from a CV: an applicant from a CV upload has no email identifier.
-    emailsOnJob: async (ctx, jobId) => {
-      const onJob = await intakeStore(ctx.tx).listForJobs(ctx.workspaceId, [jobId]);
-      const stages = new Map(onJob.map((a) => [a.personId, a.stage]));
-      const people = await displayNames(ctx.tx, ctx.workspaceId, [...stages.keys()]);
-      const found = new Map<string, OnJob>();
-      for (const person of people) {
-        const stage = stages.get(person.id);
-        const state = stage === 'removed' || stage === 'withdrawn' ? stage : 'on_job';
+    onJob: async (ctx, jobId) => {
+      const listed = await intakeStore(ctx.tx).listForJobs(ctx.workspaceId, [jobId]);
+      const people = new Map(
+        listed.map(({ personId, stage }): [string, OnJob] => [
+          personId,
+          stage === 'removed' || stage === 'withdrawn' ? stage : 'on_job',
+        ]),
+      );
+      const emails = new Map<string, OnJob>();
+      for (const person of await displayNames(ctx.tx, ctx.workspaceId, [...people.keys()])) {
+        const state = people.get(person.id) ?? 'on_job';
         // Two records with one address: someone still on the job is what the row says.
         for (const email of person.emails)
-          if (found.get(email.toLowerCase()) !== 'on_job') found.set(email.toLowerCase(), state);
+          if (emails.get(email.toLowerCase()) !== 'on_job') emails.set(email.toLowerCase(), state);
       }
-      return found;
+      return { people, emails };
     },
     holdersOf: (ctx, identifiers, job, options) => candidates.holdersOf(ctx, identifiers, job, options),
     mergePeople: (ctx, survivorId, mergedId, reason) => candidates.mergePeople(ctx, survivorId, mergedId, reason),

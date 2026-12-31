@@ -48,7 +48,7 @@ export const addSheetImportSchema = z.strictObject({
   choices: z
     .array(
       z.discriminatedUnion('choice', [
-        z.strictObject({ ...asShown, choice: z.literal('join') }),
+        z.strictObject({ ...asShown, choice: z.literal('join'), adds: z.boolean() }),
         z.strictObject({ ...asShown, choice: z.literal('skip') }),
         z.strictObject({ ...asShown, choice: z.literal('apart'), personId: id }),
       ]),
@@ -85,6 +85,9 @@ export type Answers = Readonly<Record<number, { answer: Answer; of: string }>>;
 type Match = NonNullable<UsableRow['match']>;
 export const pairOf = ({ email, phone }: Match) => `${email.id}:${phone.id}`;
 
+/** Whether one of the two has an application on the job, so that joining them adds nobody. */
+export const onJobIn = ({ email, phone }: Match) => email.onJob ?? phone.onJob;
+
 /** The rows that ask, each with the answer that stands. */
 export const asking = (view: SheetImportView, answers: Answers) =>
   usableRows(view).flatMap((r) => {
@@ -98,19 +101,35 @@ export const asking = (view: SheetImportView, answers: Answers) =>
 export const toChoices = (view: SheetImportView, answers: Answers): RowChoice[] =>
   asking(view, answers).flatMap(({ row, match, answer }): RowChoice[] => {
     const shown = { row, emailPersonId: match.email.id, phonePersonId: match.phone.id };
-    if (answer === 'join' || answer === 'skip') return [{ ...shown, choice: answer }];
+    if (answer === 'skip') return [{ ...shown, choice: answer }];
+    if (answer === 'join') return [{ ...shown, choice: answer, adds: onJobIn(match) === null }];
     return answer ? [{ ...shown, choice: 'apart', personId: match[answer].id }] : [];
   });
 
-/** The rows that are filed, every usable one but those the recruiter skips, each with whom it is: the first row of the
- * person, or the phone's holder when the recruiter said so, whatever other row has its email. */
-// shortcut: two rows whose people are joined by a third still count as two; count by record once a real sheet has that.
+/**
+ * The rows that are filed, each with whom it is once the answers are applied, as intake files them: not a row that is
+ * skipped, nor one whose person a join finds on the job already.
+ */
 const filedRows = (view: SheetImportView, answers: Answers) => {
-  const asked = new Map(asking(view, answers).map((r) => [r.row, r]));
-  return usableRows(view).flatMap((r) => {
-    const ask = asked.get(r.row);
-    if (ask?.answer === 'skip') return [];
-    return [{ ...r, person: ask?.answer === 'phone' ? ask.match.phone.id : (r.repeatOf ?? r.row) }];
+  const rows = usableRows(view);
+  const asks = asking(view, answers);
+  const answerOf = new Map(asks.map((r) => [r.row, r.answer]));
+  const into = new Map<string | number, string>();
+  const now = (who: string | number): string | number => {
+    const joined = into.get(who);
+    return joined === undefined ? who : now(joined);
+  };
+  const joins = asks.filter((r) => r.answer === 'join');
+  for (const { match } of joins)
+    if (now(match.email.id) !== now(match.phone.id)) into.set(now(match.phone.id), match.email.id);
+  const already = new Set(joins.flatMap(({ match }) => (onJobIn(match) ? [now(match.email.id)] : [])));
+  const holderOf = new Map(rows.map((r) => [r.row, r.person]));
+  return rows.flatMap((r) => {
+    const answer = answerOf.get(r.row);
+    if (answer === 'skip') return [];
+    const first = r.repeatOf ?? r.row;
+    const person = now((answer === 'phone' ? r.match?.phone.id : r.person) ?? holderOf.get(first) ?? first);
+    return already.has(person) ? [] : [{ ...r, person }];
   });
 };
 
