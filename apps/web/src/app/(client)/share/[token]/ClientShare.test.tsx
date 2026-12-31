@@ -441,6 +441,7 @@ const after = (withSimple = true) => {
       {
         ...priya,
         interviewed: true,
+        countsInterviews: true,
         verified: 0,
         findings: [
           // What a finding never carries reaches nothing drawn, whatever the stored view holds.
@@ -471,6 +472,24 @@ describe('Scenario: The client sees the interviewer’s finding', () => {
     expect(screen.getByText(/counting work we could inspect and what interviewers saw/)).toBeTruthy();
     expect(document.body.textContent).not.toContain('Raw note');
     expect(document.body.textContent).not.toContain('Backed by their work');
+  });
+
+  it('a source with nothing to quote is its label alone, and a score from before the interview says inspected work', async () => {
+    const value = after();
+    const [priya] = value.members;
+    if (priya?.summary.status !== 'ready') throw new Error('No summary');
+    priya.summary.summary.round1 = {
+      text: 'She defended the design.',
+      citations: [{ itemId: id(21), label: 'Interviewer’s scorecard, 26 Nov', quote: '', claim: false }],
+    };
+    priya.countsInterviews = false;
+    show(value);
+    await review('Priya Nair');
+    const finding = within(details('Priya Nair')).getByText('She defended the design.').closest('div');
+    expect(finding?.querySelector('mark')).toBeNull();
+    expect(within(details('Priya Nair')).getByText(/Interviewer’s scorecard, 26 Nov/)).toBeTruthy();
+    expect(within(details('Priya Nair')).getByText('Backed by their work')).toBeTruthy();
+    expect(screen.getByText(/counting only work we could inspect/)).toBeTruthy();
   });
 
   it('offers "Move forward" to who was interviewed, with no interview to join, and "Interview" to who was not', async () => {

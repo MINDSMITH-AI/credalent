@@ -54,6 +54,8 @@ export type ClientMember = ShortlistMember & {
   recommended: boolean;
   /** Already interviewed on this job (AIV-P1-785): the answers offered fit that stage. */
   interviewed?: boolean;
+  /** The shown score counts an interview (AIV-P1-785). */
+  countsInterviews?: boolean;
   /** What the interviews found, per competency; absent on the draft preview and on links shared before it. */
   findings?: InterviewFinding[];
   /** "Up to N if claims hold", from the pack's snapshot; absent on the recruiter's draft preview (the backed score only). */
@@ -129,7 +131,10 @@ export function clientPageOf(view: ClientView): ClientPage {
     // shortcut: a link shared before AIV-P1-471 keeps its stored strengths, so a scorecard-only level still reads
     // "inspected" and the explanation "counting only work we could inspect" until it expires (14 days by default);
     // revoke and resend such a link if a client must read it corrected sooner.
-    interviewed: members.some((m) => m.interview) || view.members.some((m) => m.findings?.length),
+    // The snapshot's own basis (AIV-P1-785); a link shared before it was stored has only Simple mode's mark.
+    interviewed: view.members.some((m) => m.countsInterviews !== undefined)
+      ? view.members.some((m) => m.countsInterviews)
+      : members.some((m) => m.interview),
     answerBy: simple?.answerBy ?? null,
     recruiter: simple?.recruiter || null,
     note: view.note,
@@ -142,6 +147,7 @@ export function clientPageOf(view: ClientView): ClientPage {
             match: full.backedScore,
             upTo: full.upperBound,
             interviewed: full.interviewed ?? false,
+            countsInterviews: full.countsInterviews ?? false,
             // By named fields, as everything here: a rating and its round, never a note (AGENTS.md 1.9).
             findings: (full.findings ?? []).map(({ competency, rating, round, roundName }) => ({
               competency,

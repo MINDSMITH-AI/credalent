@@ -101,6 +101,8 @@ export type PackPage = {
     early: { round: number; roundName: string | null }[];
     /** What the interviews found per competency (AIV-P1-785): ratings only, never a note. */
     findings: InterviewFinding[];
+    /** Whether the snapshot's score counts an interview: one submitted by the time they joined the pack (AIV-P1-785). */
+    countsInterviews: boolean;
     /** The current score beside the snapshot when they differ (`scoreNow`, AIV-P1-287); null when they agree. */
     now: ScoreNow | null;
   }[];
@@ -148,6 +150,8 @@ export type PackPreview = Pick<PackPage, 'name' | 'job' | 'preparedAt' | 'note' 
   > & {
     /** The interview findings (AIV-P1-785); absent on links shared before them. */
     findings?: InterviewFinding[];
+    /** As on the pack page; absent as `findings`. */
+    countsInterviews?: boolean;
     /** They already had an interview on the job, so the client is not asked for a first one; absent as `findings`. */
     interviewed?: boolean;
     /** The share of the snapshot's score a second source confirmed, as the ranking counts it; null: not yet available. */
@@ -332,6 +336,41 @@ export function withClaims(summary: MemberSummary, inspected: ReadonlySet<string
     recommendation: label(summary.recommendation),
   };
 }
+
+/**
+ * The summary as a client reads it (AIV-P1-785, AGENTS.md 1.9): every source by its label, with the words quoted only from
+ * an item in `quotable` (`readItemIdsButNotes`). Any other citation keeps its label and an empty quote.
+ */
+export function bySource(summary: MemberSummary, quotable: ReadonlySet<string>): MemberSummary {
+  const label = <T extends { citations: Citation[] }>(s: T): T => ({
+    ...s,
+    citations: s.citations.map((c) => (c.itemId !== null && quotable.has(c.itemId) ? c : { ...c, quote: '' })),
+  });
+  return {
+    strengths: summary.strengths.map(label),
+    risks: summary.risks.map(label),
+    round1: summary.round1 && label(summary.round1),
+    recommendation: label(summary.recommendation),
+  };
+}
+
+const cardBySource = (card: CardSummary, quotable: ReadonlySet<string>): CardSummary =>
+  card.status === 'ready' ? { ...card, summary: bySource(card.summary, quotable) } : card;
+
+/** The members as anyone but the job's recruiters reads them: each card by `bySource`. */
+export const membersBySource = <M extends { summary: CardSummary }>(
+  members: readonly M[],
+  quotable: ReadonlySet<string>,
+) => members.map((m) => ({ ...m, summary: cardBySource(m.summary, quotable) }));
+
+/** The evidence items a stored client view cites, for `readItemIdsButNotes`. */
+export const viewItemIds = (stored: Record<string, unknown>): string[] => [
+  ...new Set(
+    (stored as unknown as ClientView).members.flatMap((m) =>
+      m.summary.status === 'ready' ? citedItemIds(m.summary.summary) : [],
+    ),
+  ),
+];
 
 /** The pack page's states: loading.tsx and error.tsx render the first two. */
 export type DecisionPackView =
@@ -623,8 +662,11 @@ export const clientViewOf = (
 export const shareLogoPath = (token: string, view: Pick<ClientView, 'logoFileId'>) =>
   view.logoFileId ? `${sharePath(token)}/logo` : null;
 
-/** The stored view as the page reads it: our own write at share time, so only its dates need reviving from JSON. */
-export function clientViewFrom(stored: Record<string, unknown>): ClientView {
+/**
+ * The stored view as the page reads it: our own write at share time, so its dates are revived from JSON and its
+ * summaries read `bySource` again, for a view stored before they were.
+ */
+export function clientViewFrom(stored: Record<string, unknown>, quotable: ReadonlySet<string>): ClientView {
   const view = stored as unknown as ClientView;
   return {
     ...view,
@@ -632,7 +674,7 @@ export function clientViewFrom(stored: Record<string, unknown>): ClientView {
     counts: { ...view.counts, asOf: new Date(view.counts.asOf) },
     // Links shared before AIV-P1-218 stored no decisions.
     decided: view.decided ? { ...view.decided, at: new Date(view.decided.at) } : null,
-    members: view.members.map((m) => ({ ...m, decision: m.decision ?? null })),
+    members: membersBySource(view.members, quotable).map((m) => ({ ...m, decision: m.decision ?? null })),
   };
 }
 

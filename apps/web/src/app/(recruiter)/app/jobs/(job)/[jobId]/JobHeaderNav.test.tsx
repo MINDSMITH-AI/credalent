@@ -164,7 +164,9 @@ describe('Scenario: Closing a job names who still waits (AIV-P1-785, F149)', () 
     show({ closed: false });
     await userEvent.click(screen.getByRole('button', { name: 'Close job' }));
     expect(
-      await screen.findByText(/6 people on this job have no decision and have not been told\. Closing messages nobody/),
+      await screen.findByText(
+        /6 people on this job have no final answer recorded and have not been told one\. Closing messages nobody/,
+      ),
     ).toBeTruthy();
     expect(screen.getByRole('link', { name: 'Message these 6 people first' }).getAttribute('href')).toBe(
       `/app/jobs/${JOB}/message?selected=${ids(6).join(',')}`,
@@ -182,7 +184,7 @@ describe('Scenario: Closing a job names who still waits (AIV-P1-785, F149)', () 
     loadUndecided.mockResolvedValueOnce({ applicationIds: [] });
     show({ closed: false });
     await userEvent.click(screen.getByRole('button', { name: 'Close job' }));
-    expect(await screen.findByText('Everyone on this job has a decision.')).toBeTruthy();
+    expect(await screen.findByText('Everyone on this job has a final answer recorded.')).toBeTruthy();
     expect(screen.queryByRole('link', { name: /Message/ })).toBeNull();
     cleanup();
     loadUndecided.mockResolvedValueOnce(null);
@@ -195,9 +197,9 @@ describe('Scenario: Closing a job names who still waits (AIV-P1-785, F149)', () 
 describe('Reopening says whether the job goes public again (AIV-P1-785, F151)', () => {
   const links = { direct: null } as unknown as ApplicationLinksView;
   it.each([
-    [{}, 'It goes back on the public Jobs page at once, and anyone can apply.'],
-    [{ client: 'Falcon Pay' }, /anyone can apply, unless its text names the client\./],
-    [{ hidden: true }, 'It stays off the public Jobs page, because you hid it.'],
+    [{}, 'It goes back on the public Jobs page, where anyone can apply while applications are open.'],
+    [{ client: 'Falcon Pay' }, /while applications are open, unless its text names the client\./],
+    [{ hidden: true }, 'It stays off the public Jobs page, because it is hidden from candidates.'],
     [{ rubric: { approved: false, latest: null } }, /until its scoring guide is approved/],
   ])('%o', async (more, line) => {
     show(more, links);

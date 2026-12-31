@@ -1427,7 +1427,7 @@ describe('Scenario: Preview, then add (AIV-P2-010)', () => {
         }),
       ).toBeTruthy();
     expect(within(preview()).getByRole<HTMLInputElement>('radio', { name: 'New pack' }).checked).toBe(true);
-    // AIV-P1-290: a new pack’s name starts as "{job title} shortlist", editable; cleared, Confirm waits for one.
+    // AIV-P1-290: a new pack’s name starts as "{job title} decision pack", editable; cleared, Confirm waits for one.
     const name = within(preview()).getByRole<HTMLInputElement>('textbox', { name: 'Pack name' });
     expect(name.value).toBe('Senior AI Engineer decision pack');
     await userEvent.clear(name);

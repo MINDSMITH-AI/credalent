@@ -4,7 +4,11 @@ import { createAudit } from '@credalent/audit/composition';
 import { readPersonAsSystem, workspaceNamesAsSystem } from '@credalent/candidates/composition';
 import { withWorkspace } from '@credalent/db/with-workspace';
 import type { EvidenceContract } from '@credalent/evidence';
-import { createEvidence, readInspectedItemIdsAsSystem } from '@credalent/evidence/composition';
+import {
+  createEvidence,
+  readInspectedItemIdsAsSystem,
+  readItemIdsButNotesAsSystem,
+} from '@credalent/evidence/composition';
 import { createStepsCleanFileReader } from '@credalent/files/composition';
 import { createCandidateJobResolver, createPeopleInReach } from '@credalent/intake/composition';
 import type { WorkspaceContext } from '@credalent/workspaces';
@@ -53,3 +57,7 @@ export const getEvidence = (): EvidenceContract =>
  */
 export const readInspectedItemIds = (ctx: WorkspaceContext, itemIds: readonly string[]) =>
   readInspectedItemIdsAsSystem(ctx.tx, ctx.workspaceId, itemIds);
+
+/** Which of these items are held and not an interviewer's note (AIV-P1-785); unauthorised, as `readInspectedItemIds`. */
+export const readItemIdsButNotes = (ctx: Pick<WorkspaceContext, 'tx' | 'workspaceId'>, itemIds: readonly string[]) =>
+  readItemIdsButNotesAsSystem(ctx.tx, ctx.workspaceId, itemIds);

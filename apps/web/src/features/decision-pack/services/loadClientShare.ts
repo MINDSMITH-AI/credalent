@@ -10,6 +10,7 @@ import { z } from 'zod';
 import { getIdentity } from '@/server/auth';
 import { getDb } from '@/server/db';
 import { getClientShares, getDecisions } from '@/server/decisions';
+import { readItemIdsButNotes } from '@/server/evidence';
 import { getJobs } from '@/server/jobs';
 import { messageStatuses, outboundOn } from '@/server/notifications';
 import { getAudit } from '@/server/operator';
@@ -18,7 +19,7 @@ import { windowLimiter } from '@/server/rateLimit';
 import { getWorkspaces, inActiveWorkspace } from '@/server/workspace';
 import { clientBrand, type ClientBrand } from '../domain/client.ts';
 import type { SentResult } from '../domain/resultsReport.ts';
-import { clientViewFrom, type ClientLinks, type ClientView, type ShareDates } from '../domain/pack.ts';
+import { clientViewFrom, viewItemIds, type ClientLinks, type ClientView, type ShareDates } from '../domain/pack.ts';
 import { addressOf } from '@/server/client';
 
 const isId = (id: string) => z.uuid().safeParse(id).success;
@@ -132,13 +133,14 @@ export const loadClientShare = publicEntry(
     if (!live) return { status: 'unknown' };
     // AIV-P1-551: the colour is read live, as the logo route reads its file: under row-level security in the link's own
     // workspace only. A colour is not candidate data.
-    const { brandColor, timeZone } = await withWorkspace(getDb(), live.workspaceId, async (tx) => ({
+    const { brandColor, timeZone, quotable } = await withWorkspace(getDb(), live.workspaceId, async (tx) => ({
       ...(await getWorkspaces().getBranding({ tx, workspaceId: live.workspaceId })),
       timeZone: await timeZoneAsSystem(tx, live.workspaceId),
+      quotable: await readItemIdsButNotes({ tx, workspaceId: live.workspaceId }, viewItemIds(opened.view)),
     }));
     return {
       status: 'open',
-      view: clientViewFrom(opened.view),
+      view: clientViewFrom(opened.view, quotable),
       share: { sharedAt: opened.sharedAt, expiresAt: opened.expiresAt },
       sent: { respondedAt: opened.respondedAt, responses: opened.responses },
       decided: opened.decided,

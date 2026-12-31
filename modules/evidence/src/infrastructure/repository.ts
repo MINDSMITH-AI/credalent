@@ -2,7 +2,7 @@ import { anyOf } from '@credalent/db/any-of';
 import { inWholeWorkspace } from '@credalent/db/tenant-policy';
 import { removeModuleVectors } from '@credalent/ai/search';
 import type { Tx } from '@credalent/db/client';
-import { and, asc, desc, eq, getTableColumns, inArray, isNotNull, isNull, or, sql } from 'drizzle-orm';
+import { and, asc, desc, eq, getTableColumns, inArray, isNotNull, isNull, ne, or, sql } from 'drizzle-orm';
 import type { EvidenceStore } from '../application/evidence.ts';
 import { CODE_READING_SPAN } from '../domain/codeReading.ts';
 import { openContradictions, shownAs } from '../domain/corroboration.ts';
@@ -388,6 +388,24 @@ export const readInspectedItemIdsAsSystem = async (
     .innerJoin(source, and(eq(source.workspaceId, item.workspaceId), eq(source.id, item.sourceId)))
     .where(and(eq(item.workspaceId, workspaceId), inArray(item.id, [...itemIds])));
   return new Set(rows.filter((row) => !isCandidatesWord(row)).map((row) => row.id));
+};
+
+/**
+ * Which of `itemIds` are held and are a piece of work, a document or the candidate's words: every item but an
+ * interviewer's note (AIV-P1-785). An item no longer held is not among them. Unauthorised, as `readInspectedItemIdsAsSystem`.
+ */
+export const readItemIdsButNotesAsSystem = async (
+  tx: Tx,
+  workspaceId: string,
+  itemIds: readonly string[],
+): Promise<Set<string>> => {
+  if (itemIds.length === 0) return new Set();
+  const rows = await tx
+    .select({ id: item.id })
+    .from(item)
+    .innerJoin(source, and(eq(source.workspaceId, item.workspaceId), eq(source.id, item.sourceId)))
+    .where(and(eq(item.workspaceId, workspaceId), inArray(item.id, [...itemIds]), ne(source.kind, 'interview_note')));
+  return new Set(rows.map((row) => row.id));
 };
 
 /**

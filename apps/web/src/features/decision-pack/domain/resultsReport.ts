@@ -12,8 +12,6 @@ type T = Awaited<ReturnType<typeof getTranslations>>;
 type Report = PackResultsData;
 type Section = Report['people'][number]['sections'][number];
 type Member = PackPage['members'][number];
-/** The pack as its results are built, on the server only. */
-export type ResultsPack = PackPage;
 /** Rubric levels run 0 to 5, as the shared NeedVsProvenBar draws them. */
 const LEVELS = 5;
 
@@ -39,7 +37,7 @@ const section = (title: string, items: Section['items'], empty: string): Section
  * recommendation is left out too: the decision is made.
  */
 export function resultsReport(
-  pack: Pick<ResultsPack, 'job' | 'nextRound' | 'members'> & { decided: NonNullable<PackPage['decided']> },
+  pack: Pick<PackPage, 'job' | 'nextRound' | 'members'> & { decided: NonNullable<PackPage['decided']> },
   t: T,
 ): Report {
   const roundName = (round: number, name: string | null) => name ?? t('interviews.roundNumber', { n: round });
@@ -166,7 +164,9 @@ export function resultsReport(
       sections: [interviews(m), ...evidence(m)],
     })),
     closing: [
-      t('emails.packResults.basis', { interviews: pack.members.some((m) => m.findings.length) ? 'yes' : 'no' }),
+      t('emails.packResults.basis', {
+        interviews: pack.members.some((m) => m.countsInterviews || (m.now && m.findings.length)) ? 'yes' : 'no',
+      }),
       t('emails.packResults.closing'),
     ],
   });

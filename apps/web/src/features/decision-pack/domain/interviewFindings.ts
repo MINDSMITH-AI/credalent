@@ -41,37 +41,42 @@ export function interviewFindings(
 }
 
 /**
- * The competencies of a result whose proven level an interviewer's rating sets, by name, with the latest such round:
- * their source is that interview, never inspected work (AGENTS.md 1.6). The rule is the ranking's `provenByInterview`: a
- * rating counts at the level the job needs, so a level above it comes from work.
+ * The competencies of a result whose proven level rests on interviews alone, by name, with the latest such round: their
+ * source is that interview, never inspected work (AGENTS.md 1.6). One that any inspected work backs too is not among
+ * them. `work`: the ids that are evidence items and no interviewer's note (`readItemIdsButNotes`).
  */
 export function shownInInterview(
-  competencies: readonly Pick<CompetencyResult, 'competencyId' | 'levelNeeded' | 'proven'>[],
+  competencies: readonly Pick<CompetencyResult, 'competencyId' | 'proven'>[],
   names: ReadonlyMap<string, string>,
   roundOf: ReadonlyMap<string, Round>,
+  work: ReadonlySet<string>,
 ): Map<string, Round> {
   const shown = new Map<string, Round>();
-  for (const c of competencies) {
-    const name = names.get(c.competencyId);
-    const rounds = c.proven.itemIds.flatMap((id) => roundOf.get(id) ?? []).toSorted((a, b) => b.round - a.round);
-    if (name && rounds[0] && c.proven.level <= c.levelNeeded) shown.set(name, rounds[0]);
+  for (const { competencyId, proven } of competencies) {
+    const name = names.get(competencyId);
+    const [latest] = proven.itemIds.flatMap((id) => roundOf.get(id) ?? []).toSorted((a, b) => b.round - a.round);
+    if (name && latest && !proven.itemIds.some((id) => work.has(id))) shown.set(name, latest);
   }
   return shown;
 }
 
 /**
- * The summary with each statement about such a competency citing its interview (`labels`: "Round 2 interview" by
- * competency name) where the stored text cites only the assessment. The assessment stays cited beside it unless the words
- * it quotes are about that competency.
+ * The summary with a citation of the assessment naming the interview instead (`labels`: "Round 2 interview" by
+ * competency name) where the line it quotes is about such a competency: a line of the facts starts "<name>, "
+ * (decisions' `sourcesOf`). `names` are all the job's competencies, so a name that begins another's is not mistaken for it.
  */
-export function withInterviews(summary: MemberSummary, labels: ReadonlyMap<string, string>): MemberSummary {
+export function withInterviews(
+  summary: MemberSummary,
+  labels: ReadonlyMap<string, string>,
+  names: Iterable<string>,
+): MemberSummary {
+  const longestFirst = [...names].toSorted((a, b) => b.length - a.length);
   const cite = <S extends MemberSummary['strengths'][number]>(s: S): S => ({
     ...s,
-    citations: s.citations.flatMap((c) => {
-      if (!isAssessment(c)) return [c];
-      const quoted = [...labels].filter(([name]) => c.quote.includes(name));
-      const about = quoted.length > 0 ? quoted : [...labels].filter(([name]) => s.text.includes(name));
-      return [...(quoted.length > 0 ? [] : [c]), ...about.map(([, label]) => ({ ...c, label }))];
+    citations: s.citations.map((c) => {
+      const about = isAssessment(c) ? longestFirst.find((name) => c.quote.startsWith(`${name}, `)) : undefined;
+      const label = about && labels.get(about);
+      return label ? { ...c, label } : c;
     }),
   });
   return {

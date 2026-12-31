@@ -81,6 +81,7 @@ const member = (
   early: [] as PackPage['members'][number]['early'],
   mayHire: false,
   findings: [] as PackPage['members'][number]['findings'],
+  countsInterviews: false,
   now: null as PackPage['members'][number]['now'],
 });
 const page = (members: PackPage['members'], client: string | null = null): PackPage => ({
@@ -793,7 +794,16 @@ describe('Record a hire directly, and say where a link went', () => {
     expect(screen.getByText(/^Hire\. .*No email is prepared, so tell them yourself\.$/)).toBeTruthy();
   });
 
-  it('a hired person leaves no decision email to send', () => {
+  it('the basis is the snapshot’s: an interview after they joined is not in the score it describes', () => {
+    const findings = [{ competency: 'Cost control', rating: 'clearly_shown' as const, round: 1, roundName: null }];
+    draw(page([{ ...omar, findings }]));
+    expect(screen.getByText(/^Scores are counted from inspected work, as they were/)).toBeTruthy();
+    cleanup();
+    draw(page([{ ...omar, findings, countsInterviews: true }]));
+    expect(screen.getByText(/^Scores are counted from inspected work and what interviewers saw, as they/)).toBeTruthy();
+  });
+
+  it('a hired person leaves no decision email to send, and no next round to schedule', () => {
     const pack = {
       ...page([{ ...huda, mayHire: false, decision: 'hire' as const }]),
       mayDecide: true,
@@ -803,6 +813,7 @@ describe('Record a hire directly, and say where a link went', () => {
     };
     draw(pack, { record: record() });
     expect(screen.queryByText(/decision email/)).toBeNull();
+    expect(screen.queryByRole('link', { name: 'Schedule Round 3 interviews' })).toBeNull();
     expect(screen.getByText(/^Huda Al Mansoori: hired\./)).toBeTruthy();
   });
 

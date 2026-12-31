@@ -12,7 +12,7 @@ const VIEW = {
   preparedAt: '2026-12-05T07:20:00.000Z',
   counts: { asOf: '2026-12-05T07:20:00.000Z' },
   decided: null,
-  members: [],
+  members: [] as object[],
 };
 const linkedWorkspaceHas = vi.fn(async (..._args: unknown[]) => true);
 let peeked: { workspaceId: string } | null;
@@ -56,6 +56,10 @@ vi.mock('@credalent/workspaces/composition', () => ({
 }));
 vi.mock('@/server/db', () => ({ getDb: () => ({}) }));
 vi.mock('@/server/auth', () => ({ getIdentity: vi.fn() }));
+const itemsButNotes = vi.fn(async (_ctx: { workspaceId: string }, _ids: string[]) => new Set<string>());
+vi.mock('@/server/evidence', () => ({
+  readItemIdsButNotes: (ctx: { workspaceId: string }, ids: string[]) => itemsButNotes(ctx, ids),
+}));
 vi.mock('@/server/jobs', () => ({ getJobs: vi.fn() }));
 vi.mock('@/server/notifications', () => ({ messageStatuses: vi.fn(), outboundOn: vi.fn() }));
 vi.mock('@/server/operator', () => ({ getAudit: vi.fn() }));
@@ -109,5 +113,39 @@ describe('loadClientShare: packs.client off (AIV-P5-043)', () => {
     expect(getBranding).not.toHaveBeenCalled();
     // Never opened: the recruiter's page must not say the client saw it.
     expect(openShare).not.toHaveBeenCalled();
+  });
+});
+
+const cite = (itemId: string, label: string, quote: string) => ({ itemId, label, quote, claim: false });
+
+// AIV-P1-785: a view stored before its summaries were kept by source is read so when the link opens.
+describe('loadClientShare: a stored view’s summary shows sources by label', () => {
+  // SAFETY: mutation check: returned the stored members as they are from clientViewFrom -> this test failed
+  it('keeps every label and quotes only the items that may be quoted, checked in the link’s own workspace', async () => {
+    const summary = {
+      strengths: [{ text: 'Built it.', citations: [cite('work', 'payments-qa', 'authored 212 commits')] }],
+      risks: [],
+      round1: {
+        text: 'She defended it.',
+        citations: [cite('note', "Interviewer's scorecard, 26 Nov", 'Synthetic note')],
+      },
+      recommendation: { action: 'advance', focus: null, citations: [] },
+    };
+    openShare.mockResolvedValueOnce({
+      status: 'open',
+      view: { ...VIEW, members: [{ candidateId: 'p1', summary: { status: 'ready', summary } }] },
+      sharedAt: new Date(),
+      expiresAt: new Date(),
+      respondedAt: null,
+      responses: [],
+      decided: false,
+    });
+    itemsButNotes.mockResolvedValueOnce(new Set(['work']));
+    peeked = { workspaceId: W2 };
+    const json = JSON.stringify(await load());
+    expect(itemsButNotes).toHaveBeenLastCalledWith(expect.objectContaining({ workspaceId: W2 }), ['work', 'note']);
+    expect(json).not.toContain('Synthetic note');
+    expect(json).toContain("Interviewer's scorecard, 26 Nov");
+    expect(json).toContain('authored 212 commits');
   });
 });

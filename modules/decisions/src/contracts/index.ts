@@ -186,7 +186,9 @@ export interface DecisionsContract {
    * recruiters on the job (`decision.record`, AIV-P1-217): `ForbiddenError` (HTTP 403) for anyone else, storing nothing. It changes
    * no stage itself (intake's consumer of the event does, AIV-P2-012) and contacts no candidate. `hire` (AIV-P1-785)
    * stores an advance and the hire at once, with `HireCompleted.v1`, audited `hire.recorded` last in place of
-   * `decision.recorded`. Throws `PackError` `pack_not_found`, `pack_decided`, `pack_not_ready`, `hire_recorded`,
+   * `decision.recorded`. The module does not check that Round 2 was held: the caller offers and accepts `hire` only once
+   * a Round 2 or later scorecard is submitted (apps/web `assertMayHire`), and `recordHire` after an advance has no such
+   * rule. Throws `PackError` `pack_not_found`, `pack_decided`, `pack_not_ready`, `hire_recorded`,
    * `decisions_incomplete` (a member missing, named twice, or a candidate not in the pack). Returns when they were
    * recorded, for the page's confirmation.
    */
@@ -194,8 +196,8 @@ export interface DecisionsContract {
   /**
    * Gives a candidate held on a decided pack their final decision, `advance`, `hire` or `do_not_advance`, with a required
    * reason: the only recorded decision that ever changes, once. Writes `DecisionChanged.v1` and audits
-   * `decision.recorded` with the previous decision last (`hire` as in `recordDecisions`). It moves no stage and contacts nobody. Admins and recruiters
-   * on the job (`decision.record`). Throws `PackError` `pack_not_found`, `pack_not_ready` (not decided), `not_held`;
+   * `decision.recorded` with the previous decision last (`hire`, its audit entry and its Round 2 rule as in `recordDecisions`). It moves no stage and contacts nobody. Admins and recruiters
+   * on the job (`decision.record`). Throws `PackError` `pack_not_found`, `pack_not_ready` (not decided), `not_held`, `hire_recorded`;
    * a zod error for a malformed input.
    */
   decideHold(ctx: WorkspaceContext, input: DecideHoldInput): Promise<{ decidedAt: Date }>;
