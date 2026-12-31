@@ -144,8 +144,16 @@ export function RowMenu({
     // Beside the button, never under it: what came of a re-assess or re-read must not make the row taller (AIV-P1-787).
     <div className="flex items-center justify-end gap-2 [&_output]:line-clamp-2 [&_output]:max-w-40 [&_output]:text-start [&_output]:whitespace-normal">
       {reread && rereadView && <Reread state={reread} name={name} view={rereadView} />}
-      {problem && <output className="text-meta text-text-2">{t(`reassessProblem.${problem}`)}</output>}
-      {target && retry?.queuedFor(target) && <output className="text-meta text-text-2">{t('reassessQueued')}</output>}
+      {problem && (
+        <output title={t(`reassessProblem.${problem}`)} className="text-meta text-text-2">
+          {t(`reassessProblem.${problem}`)}
+        </output>
+      )}
+      {target && retry?.queuedFor(target) && (
+        <output title={t('reassessQueued')} className="text-meta text-text-2">
+          {t('reassessQueued')}
+        </output>
+      )}
       <Menu
         trigger={
           <IconButton

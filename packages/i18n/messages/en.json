@@ -11270,6 +11270,7 @@
     },
     "holds": {
       "title": "Decide the holds",
+      "none": "No one is on hold now.",
       "open": "Decide",
       "openLabel": "Decide the hold for {name}",
       "preview": {

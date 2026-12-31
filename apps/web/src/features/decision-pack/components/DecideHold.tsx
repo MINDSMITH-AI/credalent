@@ -2,7 +2,7 @@
 
 import { useTranslations } from '@credalent/i18n/react';
 import { Button, Card, Label, PreviewConfirmCard, SegmentedControl, Textarea } from '@credalent/ui';
-import { useId, useRef } from 'react';
+import { useId, useRef, useState } from 'react';
 import { NOTE_MAX, type FinalDecision, type HoldView, type PackPage } from '../domain/pack.ts';
 import { roundLabels } from './RecordDecisions.tsx';
 
@@ -27,7 +27,9 @@ export function HoldSection({
   const heading = useRef<HTMLHeadingElement>(null);
   const tShare = useTranslations('decisionPack.share');
   const held = pack.members.filter((m) => m.decision === 'hold');
-  if (!held.length || !pack.mayDecide) return null;
+  // Kept once the last hold is decided, so the focus has somewhere to go after the dialog (AIV-P1-787).
+  const [hadHolds] = useState(held.length > 0);
+  if (!hadHolds || !pack.mayDecide) return null;
   return (
     <section aria-labelledby="hold-title">
       <Card>
@@ -35,6 +37,7 @@ export function HoldSection({
           <h3 ref={heading} id="hold-title" tabIndex={-1} className="font-display text-card text-text">
             {t('title')}
           </h3>
+          {!held.length && <p className="text-body text-text-2">{t('none')}</p>}
           <ul className="flex flex-col divide-y divide-border">
             {held.map((m) => {
               const name = names.get(m.candidateId) ?? '';

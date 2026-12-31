@@ -51,3 +51,13 @@ it('a compact name is one height with tags, a second line or nothing', () => {
   show({ ...sara, apart: { email: 'sara@example.com' } });
   expect(screen.getByText('sara@example.com')).toBeTruthy();
 });
+
+it('a long name and the address that tells namesakes apart are cut with their whole text kept, the address first', () => {
+  show({ ...sara, apart: { email: 'sara@example.com' }, request: 'answered' });
+  const link = screen.getByRole('link', { name: 'Sara Al Qahtani' });
+  expect(link.getAttribute('title')).toBe('Sara Al Qahtani');
+  expect(link.firstElementChild?.className).toContain('truncate');
+  const apart = screen.getByTitle('sara@example.com');
+  expect(apart.className).toContain('truncate');
+  expect(apart.previousElementSibling).toBeNull();
+});

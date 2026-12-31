@@ -404,7 +404,7 @@ export function DataTable<Row>({
                         className={cx(
                           cellEdge,
                           'text-start',
-                          column.actions && 'w-px',
+                          column.actions && 'sticky end-0 w-px bg-surface-subtle',
                           (column.width || column.nowrap) && 'whitespace-nowrap',
                           // 40 px of header with its border; 44 px with a sort button or the select-all box, which keep their target.
                           !sortable && 'pt-2.5 pb-2.25',

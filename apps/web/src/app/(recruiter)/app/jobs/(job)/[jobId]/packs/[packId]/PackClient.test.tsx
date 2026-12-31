@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { intlConfig } from '@credalent/i18n';
 import { IntlProvider } from '@credalent/i18n/react';
-import { cleanup, render, screen, within } from '@testing-library/react';
+import { cleanup, render, screen, within, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { PackPage } from '@/features/decision-pack/domain/pack.ts';
@@ -385,6 +385,23 @@ describe('Scenario: A Hold becomes a final decision (AIV-P1-515)', () => {
     expect(fake.hold).toHaveBeenCalledWith({ packId: PACK, candidateId: HUDA, decision: 'advance', reason: WHY });
     // AIV-P1-734: the action's revalidatePath brings the new page; no second read.
     expect(fake.refresh).not.toHaveBeenCalled();
+  });
+
+  it('keeps the section and gives it the focus once the last hold is decided (AIV-P1-787)', async () => {
+    fake.hold.mockResolvedValue({ ok: true });
+    const { rerender } = show(heldPack());
+    await userEvent.click(screen.getByRole('button', { name: 'Decide the hold for Huda Al Mansoori' }));
+    const preview = screen.getByRole('dialog', { name: 'Preview: change Huda Al Mansoori from Hold' });
+    await userEvent.click(within(preview).getByRole('radio', { name: 'Advance to Round 2' }));
+    await userEvent.type(within(preview).getByRole('textbox', { name: 'Reason for Huda Al Mansoori' }), WHY);
+    await userEvent.click(within(preview).getByRole('button', { name: 'Record decision' }));
+    rerender(
+      <IntlProvider {...intl}>
+        <PackClient pack={heldPack({ members: pack().members.map((m) => ({ ...m, decision: 'advance' })) })} />
+      </IntlProvider>,
+    );
+    expect(screen.getByText('No one is on hold now.')).toBeTruthy();
+    await waitFor(() => expect(document.activeElement?.id).toBe('hold-title'));
   });
 
   it('a reader who may not decide gets no control', () => {

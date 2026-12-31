@@ -44,11 +44,12 @@ export function NameCell({
   const t = useTranslations('ranking');
   // An unread CV's file name is not a person's name (AIV-P1-172): it is the secondary line, on the page only.
   const name = rowName(row, t('unnamed'), t('nameNotRead'));
-  const link = (children: ReactNode, className: string) =>
+  const link = (children: ReactNode, className: string, title?: string) =>
     jobId ? (
       // profileHref builds the path from opaque ids, which typed routes cannot check.
       <Link
         href={profileHref(row.personId, jobId) as Route}
+        title={title}
         className={`font-bold whitespace-nowrap text-text underline-offset-2 hover:underline ${className}`}
       >
         {children}
@@ -76,14 +77,20 @@ export function NameCell({
       <span className="flex h-14 max-w-72 items-center gap-3">
         <CandidateAvatar row={row} />
         <span className="flex min-w-0 flex-col items-start">
-          {link(name, `inline-flex items-center ${second ? 'min-h-6' : 'min-h-11'}`)}
+          {/* A long name or address is cut with its whole text in `title`, never run into the next column. */}
+          {link(
+            <span className="truncate">{name}</span>,
+            `flex max-w-full items-center ${second ? 'min-h-6' : 'min-h-11'}`,
+            name,
+          )}
           {second && (
             <span className="flex max-w-full items-center gap-2 overflow-hidden text-meta whitespace-nowrap text-text-2 *:shrink-0">
+              {/* First, so it is what stays in view beside the tags. */}
+              {row.apart && <ApartLine apart={row.apart} compact />}
               {archived}
               {request}
               {!!flagged?.mergedCount && <Chip>{t('duplicates.chip', { count: flagged.mergedCount })}</Chip>}
               {!!flagged?.possible.length && <Chip tone="warn">{t('duplicates.flag')}</Chip>}
-              {row.apart && <ApartLine apart={row.apart} />}
               {row.fileName && <span>{row.fileName}</span>}
               {row.removal && (
                 <span title={row.removal.note || undefined}>
@@ -120,12 +127,16 @@ export function NameCell({
 }
 
 /** Under a name someone else on the list has too: their address, or when they were added (AIV-P1-782). */
-export function ApartLine({ apart }: { apart: Apart }) {
+export function ApartLine({ apart, compact }: { apart: Apart; compact?: boolean }) {
   const t = useTranslations('ranking');
   const zone = zoneLabel(useTimeZone());
+  const text = 'email' in apart ? apart.email : t('addedAt', { at: apart.addedAt, zone });
   return (
-    <span className="block text-meta font-normal text-text-2">
-      {'email' in apart ? apart.email : t('addedAt', { at: apart.addedAt, zone })}
+    <span
+      title={compact ? text : undefined}
+      className={`block text-meta font-normal text-text-2 ${compact ? 'max-w-full truncate' : ''}`}
+    >
+      {text}
     </span>
   );
 }

@@ -250,6 +250,9 @@ describe('row actions', () => {
     expect(screen.getByRole('cell', { name: 'Open' }).className.split(' ')).toEqual(
       expect.arrayContaining(['sticky', 'end-0', 'bg-surface']),
     );
+    expect(screen.getByRole('columnheader', { name: 'Actions' }).className.split(' ')).toEqual(
+      expect.arrayContaining(['sticky', 'end-0', 'bg-surface-subtle']),
+    );
   });
 });
 

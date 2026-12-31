@@ -233,8 +233,7 @@ test('J4 "record the hire and see Observed": the recruiter records Sara hired; w
     await open.click();
     await expect(preview).toBeVisible({ timeout: 500 });
   }).toPass();
-  await page.keyboard.press('ControlOrMeta+A');
-  await page.keyboard.type('Offer accepted after Round 2.');
+  await preview.getByRole('textbox').fill('Offer accepted after Round 2.');
   await preview.getByRole('button', { name: 'Record hire' }).click();
   await expect(page.getByText(/^Sara Al Qahtani: hired\. Recorded by /)).toBeVisible();
   expect(await stored(sql`select count(*)::int as n from audit.entry where action = 'hire.recorded'`)).toBe(1);

@@ -29,4 +29,15 @@ describe('Scenario: The audit records what I confirmed', () => {
       reason: 'Offer accepted after Round 2.',
     });
   });
+
+  it('keeps the typed reason when the same person is opened again, and resets it for another (AIV-P1-787)', () => {
+    const { result } = renderHook(() => useRecordHireController({ packId: PACK }, 'Default', { recordHire }));
+    act(() => result.current.onOpen(SARA));
+    act(() => result.current.onReasonChange('Typed'));
+    act(() => result.current.onCancel());
+    act(() => result.current.onOpen(SARA));
+    expect(result.current.reason).toBe('Typed');
+    act(() => result.current.onOpen('other'));
+    expect(result.current.reason).toBe('Default');
+  });
 });
