@@ -10456,8 +10456,8 @@
       "sent": "Evidence request sent to {named, select, yes {{name}} other {the applicant}} again. Nothing else changed."
     },
     "triage": "Triage new applications",
-    "triageContext": "{count, plural, one {# new application} other {# new applications}} across your jobs.",
-    "reviewApplications": "Review {count, plural, one {# new application} other {# new applications}}",
+    "triageContext": "{count, plural, one {# person} other {# people}} with a new application across your jobs.",
+    "reviewApplications": "Review {count, plural, one {# new applicant} other {# new applicants}}",
     "notAssessed": "Not yet assessed",
     "notAssessedContext": "{count, plural, one {# person} other {# people}} in the Inbox not assessed yet.",
     "rubricApproval": "Scoring guide approval",
@@ -15839,7 +15839,7 @@
         "action": "Add CVs"
       },
       "cv_received": {
-        "title": "{count, plural, one {A new CV came in} other {# new CVs came in}}",
+        "title": "{count, plural, one {A new CV file came in} other {# new CV files came in}}",
         "line": "{job}.",
         "action": "Open inbox"
       },

@@ -144,7 +144,7 @@ describe('Scenario: The things that need her, one card each', () => {
   it('with everyone in the Inbox assessed, the triage card asks to review the new applications', () => {
     show([{ kind: 'triage', key: 't', job: '', count: 212, pending: 0, since, age: 0 }]);
     expect(screen.getAllByRole('listitem').map((r) => r.textContent?.replace(WAITING, ''))).toEqual([
-      'Triage new applications212 new applications across your jobs.Review 212 new applications',
+      'Triage new applications212 people with a new application across your jobs.Review 212 new applicants',
     ]);
   });
 
