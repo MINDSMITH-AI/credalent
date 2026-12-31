@@ -71,10 +71,10 @@ describe('placesOf', () => {
   ]);
   it("takes the latest submission to this job's client only, and lists the other jobs", () => {
     const apps = [
-      { jobId: 'staff', submittedToClientAt: nov(3) },
-      { jobId: 'other', submittedToClientAt: nov(8) },
-      { jobId: 'here', submittedToClientAt: nov(1) },
-      { jobId: 'hidden', submittedToClientAt: nov(9) },
+      { jobId: 'staff', stage: 'new' as const, submittedToClientAt: nov(3) },
+      { jobId: 'other', stage: 'new' as const, submittedToClientAt: nov(8) },
+      { jobId: 'here', stage: 'new' as const, submittedToClientAt: nov(1) },
+      { jobId: 'hidden', stage: 'new' as const, submittedToClientAt: nov(9) },
     ];
     expect(placesOf({ jobId: 'here', clientId: 'falcon' }, apps, jobs)).toEqual({
       onJob: true,
@@ -83,9 +83,17 @@ describe('placesOf', () => {
     });
   });
   it("a team's own job has no client, so nothing reads as submitted to it", () => {
-    const apps = [{ jobId: 'staff', submittedToClientAt: nov(3) }];
+    const apps = [{ jobId: 'staff', stage: 'new' as const, submittedToClientAt: nov(3) }];
     const own = new Map([...jobs, ['mine', { title: 'Mine', clientId: null }]]);
     expect(placesOf({ jobId: 'mine', clientId: null }, apps, own).submittedAt).toBeNull();
+  });
+
+  // SAFETY: mutation check: `onJob` true for any application here -> this test failed
+  it('someone removed or withdrawn is off this job, and it says which (AIV-P1-782)', () => {
+    for (const stage of ['removed', 'withdrawn'] as const)
+      expect(
+        placesOf({ jobId: 'here', clientId: null }, [{ jobId: 'here', stage, submittedToClientAt: null }], jobs),
+      ).toEqual({ onJob: false, offJob: stage, alsoIn: [], submittedAt: null });
   });
 });
 

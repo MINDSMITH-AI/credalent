@@ -1,3 +1,4 @@
+import type { WholeText } from '@credalent/documents';
 import type { FilesContract } from '@credalent/files';
 import type { CvCheck as Known, IntakeContract, Source } from '@credalent/intake';
 import type { WorkspaceContext } from '@credalent/workspaces';
@@ -9,7 +10,7 @@ import {
   type CheckCvsInput,
   type CheckCvsResult,
 } from './addApplicants.ts';
-import { emailsIn, namesPerson } from './knownByEmail.ts';
+import { emailsIn, isOwner, textOf } from './knownByEmail.ts';
 
 // Over injected ports, with no I/O of its own, so it sits in domain/ for other features to reuse (the MCP tool
 // add_cvs_from_chat, AIV-P1-232). Never a 'use server' file: it trusts its ports.
@@ -18,26 +19,26 @@ export type LinkPorts = {
   files: Pick<FilesContract, 'findCleanUpload'>;
   intake: Pick<IntakeContract, 'receiveBatch' | 'checkBatch' | 'checkCvEmails'>;
   /**
-   * A clean CV's whole text, null when it cannot be read (AIV-P1-782). Left out by a caller that shows nobody whose CV
-   * it is before adding (the MCP tool add_cvs_from_chat): its CVs are known by their file only.
+   * The clean CVs' whole text by file id, null for one that cannot be read (AIV-P1-782), read before the transaction
+   * this runs in: a slow file never holds a connection. Left out by a caller that shows nobody whose CV it is before
+   * adding (the MCP tool add_cvs_from_chat): its CVs are known by their file only.
    */
-  readText?: (ctx: WorkspaceContext, fileId: string) => Promise<string | null>;
+  texts?: ReadonlyMap<string, WholeText | null>;
 };
 
 type CleanCv = { fileId: string; sha256: string };
 
-/** Per CV, its addresses (null: unreadable) and the one person on record it is, by the whole rule of knownByEmail.ts. */
+/** Per CV, its addresses (null: unreadable) and the one person on record it is, by knownByEmail.ts among `cvs`. */
 async function knownByEmail(
-  { intake, readText }: LinkPorts,
+  { intake, texts }: LinkPorts,
   ctx: WorkspaceContext,
   jobId: string,
   cvs: readonly CleanCv[],
 ): Promise<Map<string, { emails: string[] | null; person: Known | null }>> {
-  const read = [];
-  for (const cv of cvs) {
-    const text = (await readText?.(ctx, cv.fileId)) ?? null;
-    read.push({ ...cv, text, emails: text === null ? [] : emailsIn(text) });
-  }
+  const read = cvs.map((cv) => {
+    const text = texts?.get(cv.fileId) ?? null;
+    return { ...cv, text, emails: text ? emailsIn(textOf(text)) : [] };
+  });
   const sole = soleEmails(read);
   const people = sole.size
     ? await intake.checkCvEmails(ctx, { jobId, emails: [...new Set(sole.values())] })
@@ -45,9 +46,10 @@ async function knownByEmail(
   return new Map(
     read.map((cv) => {
       const { text, emails } = cv;
+      const email = sole.get(cv) ?? '';
       // Two records that both fit are for a person to merge first: neither is picked.
-      const [person, another] = (people.get(sole.get(cv) ?? '') ?? []).filter(
-        (p: Known) => p.displayName !== null && namesPerson(text ?? '', p.displayName),
+      const [person, another] = (people.get(email) ?? []).filter(
+        (p: Known) => text !== null && p.displayName !== null && isOwner(text, email, p.displayName),
       );
       return [cv.fileId, { emails: text === null ? null : emails, person: (!another && person) || null }];
     }),
@@ -112,10 +114,12 @@ export async function checkCleanCvs(
  * re-read first, and one that is not a clean CV links nothing. Intake throws `IntakeError('job_not_found')` for a job
  * outside the workspace, and `batch_already_added` when this save's key was confirmed already (AIV-P1-102).
  *
- * `matched` are the CVs the check showed as someone already on record by their address (AIV-P1-782). Each is read and
- * the rule applied again here; one that no longer fits the person shown is filed as someone new.
+ * `matched` are the CVs the check showed as someone already on record by their address (AIV-P1-782). Each is read again
+ * and must still be that person's: the one address, on no other matched CV, on their record, and their name. That no
+ * other CV of the upload holds the address rests on the check, which read them all; a request that hides one gains
+ * nothing, as the same member could add this CV alone. One that no longer fits is filed as someone new.
  */
-// shortcut: each matched CV is read again inside the save, one at a time (about half a second): a save of 200 new CVs of
+// shortcut: each matched CV is read again before the save, one at a time (about half a second): a save of 200 new CVs of
 // people already known takes minutes; move the re-read to the worker if a pilot does that.
 export async function linkCleanCvs(
   ports: LinkPorts,
@@ -136,7 +140,7 @@ export async function linkCleanCvs(
   // Storage or the reader failed just now: refused, to be tried again, so nobody is doubled after being shown as known.
   if ([...again.values()].some((found) => found.emails === null)) return { ok: false, error: 'failed' };
   // SAFETY: the browser's word that a CV is someone's is never enough.
-  // SAFETY: mutation check: used `shown.get(fileId)` as it came -> linkCleanCvs.test.ts "the whole rule again" failed
+  // SAFETY: mutation check: used `shown.get(fileId)` as it came -> linkCleanCvs.test.ts "asks again whose it is" failed
   const personOf = (fileId: string) => {
     const personId = again.get(fileId)?.person?.personId;
     return personId && personId === shown.get(fileId) ? { personId } : {};

@@ -159,7 +159,7 @@ export function sheetImportUseCases(p: SheetPorts) {
       const onJob = sheet.rows ? await p.emailsOnJob(ctx, sheet.jobId) : new Set<string>();
       const usable = (sheet.rows ?? []).flatMap((r) => (r.problem === null && !onJob.has(r.email) ? [r.email] : []));
       const checks = usable.length ? await p.checkEmails(ctx, sheet.jobId, usable) : new Map();
-      const repeats = repeatsIn(sheet.rows ?? []);
+      const repeats = repeatsIn((sheet.rows ?? []).filter((r) => r.problem === null && !onJob.has(r.email)));
       return {
         id: sheet.id,
         jobId: sheet.jobId,

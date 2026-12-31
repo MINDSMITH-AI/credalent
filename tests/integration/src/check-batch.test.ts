@@ -252,6 +252,19 @@ describe('Scenario: Someone already on the job is recognised (AIV-P1-782)', () =
     // The second file is his from now on.
     const [again] = await as(ALEX, w1, (ctx) => intake.checkBatch(ctx, { jobId: senior, cvHashes: [hash(801)] }));
     expect(again).toMatchObject({ personId: first?.personId, onJob: true });
+
+    // Off the job, he is said to be off it; the CV joins his application, and nothing brings him back by itself.
+    await withWorkspace(app, w1, (tx) =>
+      tx.execute(sql`update intake.application set stage = 'withdrawn' where id = ${first?.applicationId ?? ''}`),
+    );
+    const [left] = await as(ALEX, w1, (ctx) => intake.checkBatch(ctx, { jobId: senior, cvHashes: [hash(801)] }));
+    expect(left).toMatchObject({ personId: first?.personId, onJob: false, offJob: 'withdrawn' });
+    expect(await add(hash(802), first?.personId ?? '')).toMatchObject({ created: false });
+    expect(
+      await count(
+        sql`select count(*) as n from intake.application where id = ${first?.applicationId ?? ''} and stage = 'withdrawn'`,
+      ),
+    ).toBe(1);
   });
 
   it('a hiring owner cannot ask whose address it is', async () => {

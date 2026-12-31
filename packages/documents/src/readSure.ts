@@ -2,7 +2,7 @@
 // paid reader, so every rule here errs towards "not sure": a wrong read would put wrong words in someone's evidence.
 import { Worker } from 'node:worker_threads';
 import { ANY_COLUMN, hasColumns } from './columns.ts';
-import { readDocument, type DocumentExtraction, type TextBox } from './readDocument.ts';
+import { MAX_TEXT_CHARACTERS, readDocument, type DocumentExtraction, type TextBox } from './readDocument.ts';
 import { inThread, THREAD_MAX_HEAP_MB, THREAD_TIMEOUT_MS } from './thread.ts';
 
 /** A CV holds more; less is a scan with a stray line of text. */
@@ -60,14 +60,19 @@ const reader = (bytes: Uint8Array, sure: boolean) =>
     resourceLimits: { maxOldGenerationSizeMb: THREAD_MAX_HEAP_MB },
   });
 
+/** A file's words: its body, its text boxes, and its headers and footers. */
+export type WholeText = { body: string; boxes: string; margin: string };
+
 /**
  * Every word of an untrusted file (AIV-P1-782), however its layout reads: for finding something in it, never for
  * evidence. Null when it cannot be read whole: not a PDF or Word file, too long, or past the thread's limits.
  */
-export async function readWholeText(bytes: Uint8Array, timeoutMs = THREAD_TIMEOUT_MS): Promise<string | null> {
+export async function readWholeText(bytes: Uint8Array, timeoutMs = THREAD_TIMEOUT_MS): Promise<WholeText | null> {
   try {
     const doc = await inThread<DocumentExtraction>(reader(bytes, false), timeoutMs);
-    return doc.truncated ? null : [doc.text, doc.textBoxText, doc.marginText].join('\n');
+    const whole = { body: doc.text, boxes: doc.textBoxText, margin: doc.marginText };
+    // `truncated` is about the body: the other two are cut at the same length without a word.
+    return doc.truncated || Object.values(whole).some((part) => part.length >= MAX_TEXT_CHARACTERS) ? null : whole;
   } catch {
     return null;
   }

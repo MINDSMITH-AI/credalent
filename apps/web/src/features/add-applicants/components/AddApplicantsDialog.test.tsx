@@ -258,6 +258,15 @@ describe('Scenario: The check summarises the batch', () => {
     expect(screen.getByRole('button', { name: 'Add CVs' })).toBeTruthy();
   });
 
+  it('says someone was removed from this job and how to bring them back, never that they are on it (AIV-P1-782)', () => {
+    const arjun = check('arjun', { known: true, byEmail: true, name: 'Arjun Menon', offJob: 'removed' });
+    show({ rows: [{ key: 'm', name: 'cv-sample-m.pdf', upload: done, check: arjun }] });
+    const row = screen.getByRole('listitem').textContent;
+    expect(row).toContain('Removed from this job');
+    expect(row).toContain('choose Stage: Removed, then Restore to job');
+    expect(row).not.toContain('Already on this job');
+  });
+
   it('says it is still checking until every ready CV has its check', () => {
     show({ rows: rows.slice(3, 4), checking: true });
     expect(screen.getByText('Checking for duplicates and earlier submissions…')).toBeTruthy();
