@@ -11,6 +11,7 @@ import {
   isSkillMention,
   looksLike,
   mergeNotes,
+  newClaims,
   nameFromCv,
   namesFromCv,
   ownNamesFromCv,
@@ -85,9 +86,7 @@ describe('a job title the PDF broke inside a word', () => {
     const excerpt = (quote: string, end: number) =>
       cvClaims(
         extraction({
-          workHistory: [
-            { role: 'Senior Machine Learning Engineer', dates: null, citations: [{ quote, start: 0, end }] },
-          ],
+          workHistory: [{ dates: null, citations: [{ quote, start: 0, end }] }],
         }),
         layout,
         [],
@@ -106,7 +105,6 @@ const titleClaims = (content: string, quote: string, instructions: { start: numb
     extraction({
       workHistory: [
         {
-          role: 'Senior Engineer',
           dates: { text: '2019 - 2023', citations: [] },
           citations: [{ quote, start: 0, end: content.length }],
         },
@@ -306,7 +304,6 @@ describe('claims from the extraction', () => {
         ],
         workHistory: [
           {
-            role: 'Senior AI Engineer',
             dates: { text: '2020 - 2023', citations: cite('Jun 2020 - Aug 2023') },
             citations: cite('Senior AI Engineer, Gulf Payments'),
           },
@@ -387,7 +384,6 @@ describe('claims from the extraction', () => {
     const quote = cv.content;
     const workHistory = [
       {
-        role: 'Test Automation Lead',
         dates: { text: 'Mar 2022 – Present', citations: [{ quote, start: 0, end: quote.length }] },
         citations: [{ quote, start: 0, end: quote.length }],
       },
@@ -422,7 +418,6 @@ describe('claims from the extraction', () => {
     };
     const workHistory = [
       {
-        role: 'QA Engineer, Coral Bay Software',
         dates: { text: 'Jan 2018 – Feb 2022', citations: at('Jan 2018 – Feb 2022') },
         citations: at('QA Engineer'),
       },
@@ -446,7 +441,7 @@ describe('claims from the extraction', () => {
     const cv = layoutOf([['Kristine Dela Cruz', 'QA Engineer', 'Coral Bay Software, Manila', 'Jan 2018 – Feb 2022']]);
     const start = cv.content.indexOf('QA Engineer');
     const role = [{ quote: 'QA Engineer', start, end: start + 11 }];
-    const workHistory = [{ role: 'QA Engineer', dates: { text: '2016 – 2017', citations: role }, citations: role }];
+    const workHistory = [{ dates: { text: '2016 – 2017', citations: role }, citations: role }];
     const { claims } = cvClaims(extraction({ contact: { emails: [], phones: [] }, workHistory }), cv, []);
     expect(claims.map((c) => [c.excerpt, c.dateExcerpt, c.dateExcerptSpan])).toEqual([['QA Engineer', null, null]]);
   });
@@ -458,12 +453,42 @@ describe('claims from the extraction', () => {
     const { claims } = cvClaims(
       extraction({
         contact: { emails: [], phones: [] },
-        workHistory: [{ role: 'QA Engineer', dates, citations: role }],
+        workHistory: [{ dates, citations: role }],
       }),
       cv,
       [{ start: 12, end: cv.content.length }],
     );
     expect(claims.map((c) => [c.excerpt, c.dateExcerpt])).toEqual([['QA Engineer', null]]);
+  });
+
+  // SAFETY: mutation check: dropped the acrossColumns check from cvClaims -> this test failed (the joined line stored)
+  it('AIV-P1-793: a statement whose lines stand in two columns is left out; one that wraps in its column is kept', () => {
+    const cv = layoutOf([['Wrote Postman collections', 'EDUCATION', 'Moved the suite', 'to Playwright']]);
+    const heading = cv.pages[0]?.lines[1];
+    if (!heading) throw new Error('no second line');
+    heading.polygon = [8, 1, 10, 1, 10, 1.1, 8, 1.1]; // beside the first line, not under it
+    const lines = (from: string, to: string) => {
+      const [start, end] = [cv.content.indexOf(from), cv.content.indexOf(to) + to.length];
+      return { text: '', citations: [{ quote: cv.content.slice(start, end), start, end }] };
+    };
+    const statements = [lines('Wrote Postman collections', 'EDUCATION'), lines('Moved the suite', 'to Playwright')];
+    const { claims } = cvClaims(extraction({ statements }), cv, []);
+    expect(claims.map((c) => c.excerpt)).toEqual(['Moved the suite\nto Playwright']);
+  });
+
+  it('AIV-P1-793: a re-read adds no whole line beside the part of it an earlier read stored', () => {
+    const stored = ['cut cost per request by 40%', 'Python', 'Senior AI Engineer, Gulf Payments, Dubai'];
+    const found = [
+      'Merchant assistant: cut cost per request by 40% after a move',
+      'Senior AI Engineer, Gulf Payments',
+      'Built the pricing service in Python',
+      'Go',
+    ];
+    const added = newClaims(
+      found.map((excerpt) => ({ excerpt })),
+      stored,
+    );
+    expect(added.map((c) => c.excerpt)).toEqual(['Built the pricing service in Python', 'Go']);
   });
 
   // SAFETY: mutation check: removed the instructions filter from cvClaims -> this test failed (the order was a claim)
@@ -536,7 +561,6 @@ describe('claims from the extraction', () => {
           contact: { emails: [], phones: [] },
           workHistory: [
             {
-              role,
               dates: { text: '06.2020 - 08.2023', citations: [{ quote: '06.2020 - 08.2023', start: 32, end: 49 }] },
               citations: [{ quote: role, start: 0, end: role.length }],
             },

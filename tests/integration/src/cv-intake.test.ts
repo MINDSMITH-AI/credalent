@@ -45,6 +45,7 @@ import { http, HttpResponse } from 'msw';
 import { setupServer } from 'msw/node';
 import { failUnmocked } from './unmocked.ts';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
+import { citingLines, cvAnswer } from './cvAnswer.ts';
 
 // AIV-P1-079 acceptance scenarios against real PostgreSQL (as aivera_app): every CV that arrives on an application is
 // parsed once, from receiveApplication through ApplicationReceived.v1, the scan's FileClean.v1 or FileRejected.v1 and
@@ -64,12 +65,7 @@ const ALEX = '0190d4a2-0000-7000-8000-00000000a1e1';
 const NOW = new Date('2026-11-20T09:00:00.000Z');
 const DI = 'https://docintel.credalent.example';
 const MARIA_STATEMENT = 'Built a document question-answering assistant for an insurance claims team';
-const COMPLETION = JSON.stringify({
-  contact: { emails: [], phones: [] },
-  workHistory: [],
-  skills: [],
-  statements: [{ text: MARIA_STATEMENT, citations: [{ sourceId: 'S1', quote: MARIA_STATEMENT }] }],
-});
+const COMPLETION = cvAnswer({ statements: [MARIA_STATEMENT] });
 
 // Every upload's bytes carry a marker; the analyze call answers the layout recorded for it.
 const layouts = new Map<string, object | 'unavailable'>();
@@ -278,7 +274,10 @@ beforeAll(async () => {
     ...createFileReadHandlers({
       personHeld: async () => false,
       documentIntelligence: { endpoint: DI, token: async () => 'synthetic-entra-token', wait: async () => undefined },
-      ai: createAiClient({ provider: fakeProvider({ completion: COMPLETION }), budget: createAiTokenBudget(app) }),
+      ai: createAiClient({
+        provider: citingLines(fakeProvider({ completion: COMPLETION })),
+        budget: createAiTokenBudget(app),
+      }),
       readCleanFile: createCleanFileReader(blobs),
       fetchCleanFile: createStepsCleanFileReader(blobs),
       recordContact: createContactRecorder(),

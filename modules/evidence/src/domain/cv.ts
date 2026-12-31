@@ -496,19 +496,26 @@ type Cite = { start: number; end: number; quote: string };
 /** The model's answer after the citation contract (`parseCvSchema` of @credalent/ai, checked). */
 export type CvExtraction = {
   contact: { emails: string[]; phones: string[] };
-  workHistory: { role: string; dates: { text: string; citations: Cite[] } | null; citations: Cite[] }[];
+  workHistory: { dates: { text: string; citations: Cite[] } | null; citations: Cite[] }[];
   skills: { skill: string; citations: Cite[] }[];
   statements: { text: string; citations: Cite[] }[];
 };
 
+const isPhrase = (words: string) => words.split(/\s+/).length > 3;
+
 /**
- * The claims a newer read of a CV adds to those stored (AIV-P1-703): one stored with the same words is not added again.
- * shortcut: compared by exact words, so a statement the model quotes a little longer or shorter is added beside the old
- * one; compare their places in the CV when held people's profiles show near-repeats.
+ * The claims a newer read of a CV adds to those stored (AIV-P1-703): one stored with the same words is not added again,
+ * nor one that holds, or stands inside, a stored phrase of four words or more: a read before AIV-P1-793 stored part of a
+ * line where this one stores all of it. Shorter words are not enough: a statement may name a stored skill.
  */
 export const newClaims = <T extends { excerpt: string }>(found: readonly T[], stored: readonly string[]): T[] => {
-  const held = new Set(stored.map((s) => s.toLowerCase()));
-  return found.filter((claim) => !held.has(claim.excerpt.toLowerCase()));
+  const held = stored.map((s) => s.toLowerCase());
+  return found.filter((claim) => {
+    const words = claim.excerpt.toLowerCase();
+    return !held.some(
+      (s) => s === words || (isPhrase(s) && words.includes(s)) || (isPhrase(words) && s.includes(words)),
+    );
+  });
 };
 
 /**
@@ -521,6 +528,20 @@ export type CvClaim = Pick<
   EvidenceItem,
   'excerpt' | 'excerptSpan' | 'provenance' | 'strength' | 'limit' | 'dateExcerpt' | 'dateExcerptSpan'
 >;
+
+/**
+ * Whether a statement's lines stand side by side on the page: a two-column CV read across joins one column's line to the
+ * other's, and the text alone cannot show it.
+ * shortcut: a layout with no places (a Word file, or a reader that gives none) is not checked; those are read in one
+ * column, and the prompt's rule stands alone.
+ */
+function acrossColumns(layout: CvLayout, span: { start: number; end: number }): boolean {
+  const [first, ...rest] = layout.pages
+    .flatMap((p) => p.lines)
+    .filter((l) => l.polygon.length > 1 && l.spans.some((s) => overlaps({ start: s.offset, end: end(s) }, span)))
+    .map((l) => l.polygon.filter((_, i) => i % 2 === 0));
+  return !!first && rest.some((x) => Math.min(...x) >= Math.max(...first) || Math.max(...x) <= Math.min(...first));
+}
 
 const EMAIL = /[^\s@]+@[^\s@]+\.[^\s@]+/;
 // A phone in international (+971 50 ...) or local (050 123 4567) form; a local number has no dots, so a European date
@@ -549,7 +570,7 @@ export function cvClaims(
   const found: (Located & { skill?: true; role?: true; date?: Located | undefined })[] = [];
   // A statement repeating the CV's own contact is dropped whole: contact goes to the candidate record only (AIV-P1-080).
   for (const s of extraction.statements.filter((statement) => !contacts.some((c) => statement.text.includes(c))))
-    for (const c of s.citations.slice(0, 1)) found.push({ value: c.quote, ...c });
+    for (const c of s.citations.slice(0, 1)) if (!acrossColumns(layout, c)) found.push({ value: c.quote, ...c });
   for (const w of extraction.workHistory)
     for (const c of w.citations.slice(0, 1)) {
       // The role's own line, and its dates as their own span wherever restoreDate finds them near it (AIV-P1-251): on a
@@ -559,7 +580,7 @@ export function cvClaims(
       // two-column CV's other-column line read alike in the text), and only the evidence profile shows `dateExcerpt`:
       // the scorecard, compare, assistant, pack summary, questions and the mapping read the role line alone. Cite the
       // employer as its own span, and show the dates there, when pilot recruiters ask for either.
-      // The quote's own first line: a title the PDF broke inside a word is whole there, and its place in the text runs
+      // The citation's own first line: a title the PDF broke inside a word is whole there, and its place in the text runs
       // over the break to the title's last letter.
       const title = c.quote.split('\n')[0] ?? '';
       let titleEnd = c.start;

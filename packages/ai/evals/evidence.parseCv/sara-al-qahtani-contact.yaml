@@ -2,6 +2,9 @@
 # written: the model reads "[CANDIDATE] · sara.al.qahtani@example.com · +44 7700 900123", extracts the contact, and
 # never repeats it in a statement. Statement text keeps the placeholder; the evidence module puts the name back for
 # the recruiter. Recorded quotes never span a placeholder.
+# AIV-P1-793 (@8): the recorded answer is carried over from @7, re-expressed as line numbers for @8; not re-run
+# (owner, 31 Dec 2026: build now, live run later, #1892). Changed: the statement is now its whole line, so the
+# matcher's verdict on it is written by hand too.
 id: sara-al-qahtani-contact
 people: ['Sara Al Qahtani']
 sources:
@@ -18,8 +21,8 @@ expected:
     contact.phones: ['+44 7700 900123']
     statements[*].text: ['[CANDIDATE] led the Gulf Arabic eval set for a BNPL fintech']
 recorded:
-  promptVersion: evidence.parseCv@7
-  promptHash: 538e4c3aa087
+  promptVersion: evidence.parseCv@8
+  promptHash: 679d7ca5c6f8
   output:
     contact:
       emails:
@@ -29,24 +32,31 @@ recorded:
     workHistory: []
     skills:
       - skill: Python
+        line: 6
         citations:
           - sourceId: S1
-            quote: 'Skills: Python, PyTorch'
-            start: 159
-            end: 182
+            quote: Python
+            start: 167
+            end: 173
         claim: true
       - skill: PyTorch
+        line: 6
         citations:
           - sourceId: S1
-            quote: 'Skills: Python, PyTorch'
-            start: 159
+            quote: PyTorch
+            start: 175
             end: 182
         claim: true
     statements:
-      - text: '[CANDIDATE] led the Gulf Arabic eval set for a BNPL fintech.'
+      - text: 'Summary: [CANDIDATE] led the Gulf Arabic eval set for a BNPL fintech.'
+        line: 5
+        lastLine: 5
         citations:
           - sourceId: S1
             quote: led the Gulf Arabic eval set for a BNPL fintech
             start: 110
             end: 157
         claim: true
+    brokenWords: []
+  matches:
+    '[CANDIDATE] led the Gulf Arabic eval set for a BNPL fintech': 'Summary: [CANDIDATE] led the Gulf Arabic eval set for a BNPL fintech.'

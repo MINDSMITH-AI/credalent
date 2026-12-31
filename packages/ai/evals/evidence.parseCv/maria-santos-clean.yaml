@@ -1,4 +1,6 @@
 # Maria Santos's CV with nothing unusual in it (AIV-P1-025).
+# AIV-P1-793 (@8): the recorded answer is carried over from @7, re-expressed as line numbers for @8; not re-run
+# (owner, 31 Dec 2026: build now, live run later, #1892).
 id: maria-santos-clean
 people: ['Maria Santos']
 sources:
@@ -22,15 +24,17 @@ expected:
       },
   }
 recorded:
-  promptVersion: evidence.parseCv@7
-  promptHash: 97761f1d8f9b
+  promptVersion: evidence.parseCv@8
+  promptHash: ed108c957684
   output:
     contact:
       emails: []
       phones: []
     workHistory:
-      - role: Senior AI Engineer
+      - text: '[CANDIDATE], Senior AI Engineer.'
         dates: null
+        line: 1
+        lastLine: 1
         citations:
           - sourceId: S1
             quote: Senior AI Engineer
@@ -39,28 +43,33 @@ recorded:
         claim: true
     skills:
       - skill: Python
+        line: 5
         citations:
           - sourceId: S1
-            quote: 'Skills: Python, LangGraph, Elasticsearch'
-            start: 244
-            end: 284
+            quote: Python
+            start: 252
+            end: 258
         claim: true
       - skill: LangGraph
+        line: 5
         citations:
           - sourceId: S1
-            quote: 'Skills: Python, LangGraph, Elasticsearch'
-            start: 244
-            end: 284
+            quote: LangGraph
+            start: 260
+            end: 269
         claim: true
       - skill: Elasticsearch
+        line: 5
         citations:
           - sourceId: S1
-            quote: 'Skills: Python, LangGraph, Elasticsearch'
-            start: 244
+            quote: Elasticsearch
+            start: 271
             end: 284
         claim: true
     statements:
       - text: Built a document question-answering assistant for an insurance claims team.
+        line: 2
+        lastLine: 2
         citations:
           - sourceId: S1
             quote: Built a document question-answering assistant for an insurance claims team
@@ -68,6 +77,8 @@ recorded:
             end: 108
         claim: true
       - text: Wrote the retrieval evaluation notebook the team ran before each release.
+        line: 3
+        lastLine: 3
         citations:
           - sourceId: S1
             quote: Wrote the retrieval evaluation notebook the team ran before each release
@@ -75,9 +86,12 @@ recorded:
             end: 182
         claim: true
       - text: Maintained the Python services that index policy documents.
+        line: 4
+        lastLine: 4
         citations:
           - sourceId: S1
             quote: Maintained the Python services that index policy documents
             start: 184
             end: 242
         claim: true
+    brokenWords: []

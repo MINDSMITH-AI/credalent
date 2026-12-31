@@ -1,4 +1,6 @@
 # Paolo Garcia's CV (AIV-P1-025): statements and a short skills list, every one a claim.
+# AIV-P1-793 (@8): the recorded answer is carried over from @7, re-expressed as line numbers for @8; not re-run
+# (owner, 31 Dec 2026: build now, live run later, #1892).
 id: paolo-garcia-cv
 people: ['Paolo Garcia']
 sources:
@@ -16,22 +18,26 @@ sources:
 expected:
   { 'match': { 'workHistory[*].dates.text': ['Jan 2021 - Present'], 'skills[*].skill': ['Python', 'Kafka', 'dbt'] } }
 recorded:
-  promptVersion: evidence.parseCv@7
-  promptHash: 76a8c54e9577
+  promptVersion: evidence.parseCv@8
+  promptHash: 158aac962c82
   output:
     contact:
       emails: []
       phones: []
     workHistory:
-      - role: ML Engineer, A travel marketplace
+      - text: ML Engineer, A travel marketplace, Jan 2021 - Present
         dates:
           text: Jan 2021 - Present
+          line: 2
+          lastLine: 2
           citations:
             - sourceId: S1
               quote: ML Engineer, A travel marketplace, Jan 2021 - Present
               start: 13
               end: 66
           claim: true
+        line: 2
+        lastLine: 2
         citations:
           - sourceId: S1
             quote: ML Engineer, A travel marketplace, Jan 2021 - Present
@@ -40,28 +46,33 @@ recorded:
         claim: true
     skills:
       - skill: Python
+        line: 5
         citations:
           - sourceId: S1
-            quote: 'Skills: Python, Kafka, dbt'
-            start: 183
-            end: 209
+            quote: Python
+            start: 191
+            end: 197
         claim: true
       - skill: Kafka
+        line: 5
         citations:
           - sourceId: S1
-            quote: 'Skills: Python, Kafka, dbt'
-            start: 183
-            end: 209
+            quote: Kafka
+            start: 199
+            end: 204
         claim: true
       - skill: dbt
+        line: 5
         citations:
           - sourceId: S1
-            quote: 'Skills: Python, Kafka, dbt'
-            start: 183
+            quote: dbt
+            start: 206
             end: 209
         claim: true
     statements:
       - text: Built a customer support assistant on a retrieval pipeline.
+        line: 3
+        lastLine: 3
         citations:
           - sourceId: S1
             quote: Built a customer support assistant on a retrieval pipeline
@@ -69,9 +80,12 @@ recorded:
             end: 125
         claim: true
       - text: Designed the offline eval set used before each release.
+        line: 4
+        lastLine: 4
         citations:
           - sourceId: S1
             quote: Designed the offline eval set used before each release
             start: 127
             end: 181
         claim: true
+    brokenWords: []

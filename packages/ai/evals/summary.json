@@ -1,6 +1,6 @@
 {
   "recorded": {
-    "at": "2026-12-31T11:48:16.985Z",
+    "at": "2026-12-31T12:15:15.910Z",
     "repeats": 1,
     "tasks": [
       {
@@ -603,9 +603,9 @@
       },
       {
         "task": "evidence.parseCv",
-        "promptVersion": "evidence.parseCv@7",
+        "promptVersion": "evidence.parseCv@8",
         "deployment": "gpt-main",
-        "cases": 23,
+        "cases": 24,
         "pairCases": 0,
         "passed": true,
         "gates": [

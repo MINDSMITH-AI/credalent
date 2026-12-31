@@ -25,7 +25,13 @@ async function* filesOf(files: File[]) {
 const claim = (excerpt: string, limit: string, dateExcerpt: string | null = null) =>
   ({ excerpt, limit, dateExcerpt }) as CvClaim;
 
-const EMPTY = JSON.stringify({ contact: { emails: [], phones: [] }, workHistory: [], skills: [], statements: [] });
+const EMPTY = JSON.stringify({
+  contact: { emails: [], phones: [] },
+  workHistory: [],
+  skills: [],
+  statements: [],
+  brokenWords: [],
+});
 
 describe('Feature: Measure the CV reader (AIV-P1-756)', () => {
   it('has 100 different cases in the kinds it names', () => {

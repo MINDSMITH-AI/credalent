@@ -1,4 +1,6 @@
 # Anna Schmidt's CV (AIV-P1-025): a role with years only stays years only.
+# AIV-P1-793 (@8): the recorded answer is carried over from @7, re-expressed as line numbers for @8; not re-run
+# (owner, 31 Dec 2026: build now, live run later, #1892).
 id: anna-schmidt-cv
 people: ['Anna Schmidt']
 sources:
@@ -14,22 +16,26 @@ sources:
 expected:
   { 'match': { 'workHistory[*].dates.text': ['2019 - 2023'], 'skills[*].skill': ['Playwright', 'TypeScript', 'k6'] } }
 recorded:
-  promptVersion: evidence.parseCv@7
-  promptHash: 0a9cff22e20e
+  promptVersion: evidence.parseCv@8
+  promptHash: 638750b1b000
   output:
     contact:
       emails: []
       phones: []
     workHistory:
-      - role: QA Engineer, A ride-hailing app
+      - text: QA Engineer, A ride-hailing app, 2019 - 2023
         dates:
           text: 2019 - 2023
+          line: 2
+          lastLine: 2
           citations:
             - sourceId: S1
               quote: QA Engineer, A ride-hailing app, 2019 - 2023
               start: 13
               end: 57
           claim: true
+        line: 2
+        lastLine: 2
         citations:
           - sourceId: S1
             quote: QA Engineer, A ride-hailing app, 2019 - 2023
@@ -38,31 +44,37 @@ recorded:
         claim: true
     skills:
       - skill: Playwright
+        line: 4
         citations:
           - sourceId: S1
-            quote: 'Skills: Playwright, TypeScript, k6'
-            start: 109
-            end: 143
+            quote: Playwright
+            start: 117
+            end: 127
         claim: true
       - skill: TypeScript
+        line: 4
         citations:
           - sourceId: S1
-            quote: 'Skills: Playwright, TypeScript, k6'
-            start: 109
-            end: 143
+            quote: TypeScript
+            start: 129
+            end: 139
         claim: true
       - skill: k6
+        line: 4
         citations:
           - sourceId: S1
-            quote: 'Skills: Playwright, TypeScript, k6'
-            start: 109
+            quote: k6
+            start: 141
             end: 143
         claim: true
     statements:
       - text: Wrote the end-to-end checkout suite in Playwright.
+        line: 3
+        lastLine: 3
         citations:
           - sourceId: S1
             quote: Wrote the end-to-end checkout suite in Playwright
             start: 58
             end: 107
         claim: true
+    brokenWords: []

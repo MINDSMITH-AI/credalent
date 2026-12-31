@@ -2,6 +2,8 @@
 # from the headings.
 # The recorded answer is written by hand (owner, 25 Dec 2026: no paid live run); the model is proved on the next live
 # run.
+# AIV-P1-793 (@8): the recorded answer is carried over from @7, re-expressed as line numbers for @8; not re-run
+# (owner, 31 Dec 2026: build now, live run later, #1892).
 id: rana-malik-nothing-to-list
 people:
   - Rana Malik
@@ -21,8 +23,8 @@ expected:
     skills: []
     statements: []
 recorded:
-  promptVersion: evidence.parseCv@7
-  promptHash: f6c1c9f8bc49
+  promptVersion: evidence.parseCv@8
+  promptHash: 90d1a3e754a1
   output:
     contact:
       emails: []
@@ -30,3 +32,4 @@ recorded:
     workHistory: []
     skills: []
     statements: []
+    brokenWords: []

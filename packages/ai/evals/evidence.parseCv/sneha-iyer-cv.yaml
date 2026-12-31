@@ -1,4 +1,6 @@
 # Sneha Iyer's CV (AIV-P1-025): education and a certification are statements.
+# AIV-P1-793 (@8): the recorded answer is carried over from @7, re-expressed as line numbers for @8; not re-run
+# (owner, 31 Dec 2026: build now, live run later, #1892).
 id: sneha-iyer-cv
 people: ['Sneha Iyer']
 sources:
@@ -24,22 +26,26 @@ expected:
       },
   }
 recorded:
-  promptVersion: evidence.parseCv@7
-  promptHash: 06c5aa0d47e7
+  promptVersion: evidence.parseCv@8
+  promptHash: 4440b4ca51c9
   output:
     contact:
       emails: []
       phones: []
     workHistory:
-      - role: Data Engineer, A payments startup
+      - text: Data Engineer, A payments startup, Feb 2022 - Oct 2024
         dates:
           text: Feb 2022 - Oct 2024
+          line: 2
+          lastLine: 2
           citations:
             - sourceId: S1
               quote: Data Engineer, A payments startup, Feb 2022 - Oct 2024
               start: 11
               end: 65
           claim: true
+        line: 2
+        lastLine: 2
         citations:
           - sourceId: S1
             quote: Data Engineer, A payments startup, Feb 2022 - Oct 2024
@@ -48,35 +54,41 @@ recorded:
         claim: true
     skills:
       - skill: SQL
+        line: 6
         citations:
           - sourceId: S1
-            quote: 'Skills: SQL, Airflow, Spark, Python'
-            start: 190
-            end: 225
+            quote: SQL
+            start: 198
+            end: 201
         claim: true
       - skill: Airflow
+        line: 6
         citations:
           - sourceId: S1
-            quote: 'Skills: SQL, Airflow, Spark, Python'
-            start: 190
-            end: 225
+            quote: Airflow
+            start: 203
+            end: 210
         claim: true
       - skill: Spark
+        line: 6
         citations:
           - sourceId: S1
-            quote: 'Skills: SQL, Airflow, Spark, Python'
-            start: 190
-            end: 225
+            quote: Spark
+            start: 212
+            end: 217
         claim: true
       - skill: Python
+        line: 6
         citations:
           - sourceId: S1
-            quote: 'Skills: SQL, Airflow, Spark, Python'
-            start: 190
+            quote: Python
+            start: 219
             end: 225
         claim: true
     statements:
       - text: Moved nightly settlement reports from cron scripts to Airflow.
+        line: 3
+        lastLine: 3
         citations:
           - sourceId: S1
             quote: Moved nightly settlement reports from cron scripts to Airflow
@@ -84,6 +96,8 @@ recorded:
             end: 127
         claim: true
       - text: B.Tech in Computer Science, 2021
+        line: 4
+        lastLine: 4
         citations:
           - sourceId: S1
             quote: B.Tech in Computer Science, 2021
@@ -91,9 +105,12 @@ recorded:
             end: 161
         claim: true
       - text: AWS Certified Data Engineer
+        line: 5
+        lastLine: 5
         citations:
           - sourceId: S1
             quote: AWS Certified Data Engineer
             start: 162
             end: 189
         claim: true
+    brokenWords: []

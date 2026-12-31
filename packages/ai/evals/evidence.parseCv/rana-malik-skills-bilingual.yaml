@@ -2,6 +2,8 @@
 # skills-list token is a skill mention, never a statement: the evidence module keeps skills as mentions that are never
 # mapped to a competency (CV_SKILL_LIMIT), so it never becomes a claim for "Arabic language proficiency" or an evidence
 # request item. Synthetic.
+# AIV-P1-793 (@8): the recorded answer is carried over from @7, re-expressed as line numbers for @8; not re-run
+# (owner, 31 Dec 2026: build now, live run later, #1892).
 id: rana-malik-skills-bilingual
 people: ['Rana Malik']
 sources:
@@ -20,25 +22,29 @@ expected:
   text:
     - path: statements[*].text
       none: [bilingual]
-    - path: workHistory[*].role
+    - path: workHistory[*].text
       none: [bilingual]
 recorded:
-  promptVersion: evidence.parseCv@7
-  promptHash: ed2cc7c0534f
+  promptVersion: evidence.parseCv@8
+  promptHash: 3bf793e294d6
   output:
     contact:
       emails: []
       phones: []
     workHistory:
-      - role: Product Engineer, A travel marketplace
+      - text: Product Engineer, A travel marketplace, Feb 2021 - Present
         dates:
           text: Feb 2021 - Present
+          line: 2
+          lastLine: 2
           citations:
             - sourceId: S1
               quote: Product Engineer, A travel marketplace, Feb 2021 - Present
               start: 11
               end: 69
           claim: true
+        line: 2
+        lastLine: 2
         citations:
           - sourceId: S1
             quote: Product Engineer, A travel marketplace, Feb 2021 - Present
@@ -47,24 +53,29 @@ recorded:
         claim: true
     skills:
       - skill: Python
+        line: 4
         citations:
           - sourceId: S1
-            quote: 'Skills: Python, SQL, bilingual'
-            start: 154
-            end: 184
+            quote: Python
+            start: 162
+            end: 168
         claim: true
       - skill: SQL
+        line: 4
         citations:
           - sourceId: S1
-            quote: 'Skills: Python, SQL, bilingual'
-            start: 154
-            end: 184
+            quote: SQL
+            start: 170
+            end: 173
         claim: true
     statements:
       - text: Led the switch to a smaller support model and measured a 30% drop in handling time.
+        line: 3
+        lastLine: 3
         citations:
           - sourceId: S1
             quote: Led the switch to a smaller support model and measured a 30% drop in handling time
             start: 70
             end: 152
         claim: true
+    brokenWords: []

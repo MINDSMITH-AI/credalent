@@ -26,6 +26,8 @@ Credalent uses language models to draft rubrics, read evidence, score competenci
 
 **AIV-P2-251** (built on the owner's word, 31 Dec 2026) amends this: a held arrival costs no model call (embeddings ended for everyone in AIV-P1-794). Code reads the CV and checks its must-have mentions; the model parses it, and records the contact it gives, once a person picks the application. A file the free reader is not sure of (a scan, two columns, Arabic) is still read by Document Intelligence on arrival, a paid read and not a model call: decided as a recruiter on the owner's word to build this (31 Dec 2026); the owner may overrule it.
 
+**AIV-P1-793 (31 Dec 2026).** `evidence.parseCv@8` cites a CV by line number: the client shows the CV, after redaction, with its lines numbered, and code cuts the words from the stored text (`onLines`, `onLine` and `linesSpan` in `packages/ai/src/citations.ts`). It is the citation contract of points 3 to 5 with the quote written by code: a line that is not there, a range out of order or over 8 lines, two list items in one range, and a skill whose word is not on its line are refused and counted, never corrected; a name or a trait on a cited line is cut out or refuses the item, as for a quote. The recorded answers of the task were carried over by hand from `@7` in the new form, on the owner's ruling of 31 Dec 2026 (build now, paid live run later, #1892); each case says so in its header. This is an exception to the rule of point 8 that a moved stamp needs a live answer, until that run.
+
 ## Consequences
 
 - Scores are reproducible from stored evidence plus a prompt id and model version, which are saved with each assessment.
