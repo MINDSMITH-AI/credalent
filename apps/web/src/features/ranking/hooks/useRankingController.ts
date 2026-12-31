@@ -120,6 +120,8 @@ export function useRankingController({
     assessed: assessed.length,
     /** The heading's and the footer's "N assessed". */
     counted: countedAssessed(rows),
+    /** Listed in the table and not in that count (`isCounted`). */
+    uncounted: assessed.length - countedAssessed(rows),
     /** Not assessed yet: named under the table with "Assess fully", never dropped (AGENTS.md 1.5). */
     notAssessed: rows.filter((row) => !row.score && !row.noEvidence),
     assessing,

@@ -3,6 +3,7 @@ import { ageInDays, oldestFirst, type MetricValue } from '@credalent/insights';
 import { chosenOrDecided, type Stage } from '@credalent/intake';
 import type { RubricApproval, RubricToApprove } from '@credalent/jobs';
 import type { MyWorkspace } from '@credalent/workspaces';
+import { offJob } from '@/features/ranking/domain/ranking.ts';
 import type { ScoreFigures } from '@/features/ranking/domain/score.ts';
 import { packHref } from '@/features/ranking/domain/pack.ts';
 import { SUGGESTIONS, suggestion, type Suggestion } from '@/features/ranking/domain/simple.ts';
@@ -366,8 +367,10 @@ export function jobCard(
   // person withdraws; upgrade by reading the hired ids for several jobs in one statement.
   hired = 0,
 ): { card: JobCard; toInvite: string[]; readySince: Date | null } {
-  // Someone removed from the job (AIV-P1-465) is off it: neither counted nor offered.
-  const byPerson = new Map(applications.filter((a) => a.stage !== 'removed').map((a) => [a.personId, a]));
+  // Someone removed from the job (AIV-P1-465) or withdrawn is off it: neither counted nor offered. The pipeline alone still
+  // says how many withdrew.
+  const standing = new Map(applications.filter((a) => a.stage !== 'removed').map((a) => [a.personId, a]));
+  const byPerson = new Map([...standing].filter(([, a]) => !offJob(a.stage)));
   const rows = ranking?.status === 'ranked' ? ranking.rows.filter((r) => byPerson.has(r.candidateId)) : [];
   const counts = Object.fromEntries(
     SUGGESTIONS.map((s) => [s, rows.filter((r) => suggestion(r) === s).length]),
@@ -380,7 +383,7 @@ export function jobCard(
   });
   const toInvite = invite.map((i) => i.id);
   const stages = Object.fromEntries(PIPELINE_STAGES.map((s) => [s, 0])) as Record<PipelineStage, number>;
-  for (const a of byPerson.values()) if (a.stage !== 'removed') stages[STAGE_ROW[a.stage]]++;
+  for (const a of standing.values()) if (a.stage !== 'removed') stages[STAGE_ROW[a.stage]]++;
   stages.hired = Math.min(hired, stages.round2);
   stages.round2 -= stages.hired;
   const ready = packs.filter((p) => p.status === 'ready');
@@ -389,7 +392,7 @@ export function jobCard(
       jobId: job.id,
       title: job.title,
       client: job.client,
-      cvs: applications.length,
+      cvs: byPerson.size,
       assessed: rows.length,
       best: bestOf(rows),
       counts,

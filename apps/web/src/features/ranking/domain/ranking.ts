@@ -82,6 +82,11 @@ export type CandidateRow = {
   score: CandidateScore | null;
   /** Assessed, but no evidence item cited (AIV-P1-325): "No evidence to score yet", listed after the scored. */
   noEvidence?: true;
+  /**
+   * With `noEvidence`: not counted as assessed (`gaveNothing`), listed only because someone chose or packed them. Every
+   * count reads it through `isCounted` (AIV-P1-782).
+   */
+  uncounted?: true;
   duplicates?: RowDuplicates;
   /** Archived (AIV-P2-140): the row keeps its rank and score with the "Archived" badge; never left out of a ranking. */
   archived?: true;
@@ -231,8 +236,12 @@ export const stageLineIsStage = ({ stage, interview }: Pick<CandidateRow, 'stage
  * The stage in words. Intake keeps `assessing` until a person moves someone on, so with a result in it reads "Assessed"
  * (AIV-P1-782).
  */
-export const shownStage = ({ stage, score, noEvidence }: { stage: Stage; score?: unknown; noEvidence?: true }) =>
-  stage === 'assessing' && (score || noEvidence) ? 'assessed' : stage;
+export const shownStage = (row: Parameters<typeof isCounted>[0] & { stage: Stage }) =>
+  row.stage === 'assessing' && isCounted(row) ? 'assessed' : row.stage;
+
+/** The one rule for "assessed" on a row, as `assessedResults` has it for a result: every count of rows uses it. */
+export const isCounted = (row: { score?: unknown; noEvidence?: true; uncounted?: true }) =>
+  !!row.score || (!!row.noEvidence && !row.uncounted);
 
 /** What tells a person from another of the same name (AIV-P1-782): their address, else when they were added. */
 export type Apart = { email: string } | { addedAt: Date };
@@ -430,7 +439,9 @@ export function filterRows(rows: CandidateRow[], { query, stage, missing, sugges
       // A row with no evidence to score lacks every competency and needs evidence (AIV-P1-325).
       (!missing || row.noEvidence || (row.score !== null && lacks(row.score, missing))) &&
       (!bucket ||
-        (row.noEvidence ? bucket === 'moreEvidence' : row.score !== null && suggestion(row.score) === bucket)),
+        (row.noEvidence
+          ? bucket === 'moreEvidence' && isCounted(row)
+          : row.score !== null && suggestion(row.score) === bucket)),
   );
 }
 

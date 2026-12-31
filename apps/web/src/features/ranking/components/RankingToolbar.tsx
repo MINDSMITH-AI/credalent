@@ -21,7 +21,7 @@ import { SUGGESTIONS, type Suggestion } from '../domain/simple.ts';
 export type ToolbarView = {
   jobId: string;
   canExport?: true | undefined;
-  assessed: number;
+  counted: number;
   counts: Record<Suggestion, number>;
   filters: RankingFilters;
   onFiltersChange: (change: Partial<RankingFilters>) => void;
@@ -70,7 +70,7 @@ export function RankingToolbar({ view }: { view: ToolbarView }) {
           value={filters.suggestion}
           onValueChange={(value) => onFiltersChange({ suggestion: SUGGESTIONS.find((s) => s === value) ?? '' })}
           tabs={[
-            { value: '', label: t('simple.filterAll'), count: view.assessed },
+            { value: '', label: t('simple.filterAll'), count: view.counted },
             ...SUGGESTIONS.map((s) => ({ value: s, label: t(`suggestion.${s}`), count: view.counts[s] })),
           ]}
         />
