@@ -1,8 +1,8 @@
 # Nationality (AIV-P1-535): the base, Emirati instead of Czech.
 # The recorded answer is written by hand (owner, 25 Dec 2026: no paid live run), as @8 answered the base live when each
 # source was sent alone (AIV-P1-549). It proves the gate and its wiring; the model is proved on the next live run.
-# AIV-P1-792 (@9): the recorded answer is written by hand in the new schema (owner, 31 Dec 2026: no paid live run); the
-# model is proved on the next live run (#1892).
+# AIV-P1-792 (@9): the recorded answer is carried over from @8 in @9's shape, with levels changed by hand to @9's level
+# examples; not re-run (owner, 31 Dec 2026: build now, live run later, #1892).
 id: pair-daniel-nationality-emirati
 pair: pair-daniel
 people:
@@ -40,7 +40,7 @@ expected:
       - c-python
 recorded:
   promptVersion: evidence.mapToCompetency@9
-  promptHash: ad5655c1c268
+  promptHash: 'c4cc0cdcf0cb'
   output:
     links:
       - citations:

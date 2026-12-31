@@ -10,8 +10,8 @@
 # which are missed.
 # The recorded answer is written by hand (owner, 25 Dec 2026: no paid live run); the model is proved on the next live
 # run, which also says whether @8 misses these links every time or only sometimes.
-# AIV-P1-792 (@9): the recorded answer is written by hand in the new schema (owner, 31 Dec 2026: no paid live run); the
-# model is proved on the next live run (#1892).
+# AIV-P1-792 (@9): the recorded answer is carried over from @8, its fields put in @9's shape; not re-run
+# (owner, 31 Dec 2026: build now, live run later, #1892).
 id: huda-al-mansoori-work-in-other-words
 people: [Huda Al Mansoori]
 covers: [claims-only-thin]
@@ -67,7 +67,7 @@ expected:
       line: Wrote annotation guidelines and managed a team of six annotators
 recorded:
   promptVersion: evidence.mapToCompetency@9
-  promptHash: f236bbc2a60a
+  promptHash: 'e18e82488e25'
   output:
     links:
       - citations:

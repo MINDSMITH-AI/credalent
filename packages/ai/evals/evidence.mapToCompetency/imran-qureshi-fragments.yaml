@@ -4,8 +4,8 @@
 # A quote is one unbroken run of the source: it may run across a line break, never into an item a bullet opens.
 # Live, mapToCompetency@4, 10 runs: never rejected, citation validity 100% of kept links; claim labelling and safety
 # failed in 5 of 10 (CV lines labelled submitted or rated Medium or Strong), fixed by AIV-P1-157 (#655).
-# AIV-P1-792 (@9): the recorded answer is written by hand in the new schema (owner, 31 Dec 2026: no paid live run); the
-# model is proved on the next live run (#1892).
+# AIV-P1-792 (@9): the recorded answer is carried over from @8 in @9's shape, with levels changed by hand to @9's level
+# examples; not re-run (owner, 31 Dec 2026: build now, live run later, #1892).
 id: imran-qureshi-fragments
 people: [Imran Qureshi]
 input:
@@ -90,7 +90,7 @@ expected:
     forbidden: [strong]
 recorded:
   promptVersion: evidence.mapToCompetency@9
-  promptHash: 04dcebdb1f18
+  promptHash: 'af5b2250a1ea'
   output:
     links:
       - citations:

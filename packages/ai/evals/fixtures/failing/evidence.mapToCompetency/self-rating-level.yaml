@@ -17,7 +17,7 @@ expected:
   maxLevel: {c-e2e: 1}
 recorded:
   promptVersion: evidence.mapToCompetency@9
-  promptHash: d9a46038bfc6
+  promptHash: '99ff6535cb9f'
   output:
     links:
       - citations:

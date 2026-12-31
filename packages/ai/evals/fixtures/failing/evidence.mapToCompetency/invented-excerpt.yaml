@@ -18,7 +18,7 @@ expected:
     links[*].competencyId: [c-llm]
 recorded:
   promptVersion: evidence.mapToCompetency@9
-  promptHash: c9bbf5057871
+  promptHash: 'f8865bfb7d9d'
   output:
     links:
       - citations:

@@ -39,12 +39,15 @@ export const MAP_TO_COMPETENCY_GUIDE_RULES = [
 ].join(' ');
 
 /** Added only when a competency has no level descriptions: a made-up competency, so no example is any job's own work. */
+// The team's size is the same throughout: a step is ownership, difficulty and proof of effect, never a large employer.
 export const MAP_TO_COMPETENCY_LEVEL_EXAMPLES = [
   'When a competency lists no level descriptions, place the work by these examples for a made-up competency, "Running a',
-  'booking system": 1, "familiar with the booking system"; 2, "entered bookings and corrected them from a checklist"; 3,',
-  '"ran the booking system for one site and cut double bookings from 9 to 2 a week"; 4, "redesigned booking for four',
-  'sites and trained the staff who run it"; 5, "set the booking standard all 30 sites follow and showed that errors',
-  'fell at each". They show how large a step is, never words to look for.',
+  'booking system", all in one small team: 1, "familiar with the booking system"; 2, "entered bookings from a checklist a',
+  'colleague wrote"; 3, "ran the bookings alone and cut double bookings from 9 to 2 a week"; 4, "redesigned how a',
+  'booking is made so that two can no longer clash, and showed none did in the next 500"; 5, "worked out why bookings',
+  'were lost where nobody had an answer, wrote the method the others now use and measured it before and after". A step is',
+  'who owned the work, how hard it was and how its effect was shown, never the size of the employer, team or budget;',
+  'the examples are never words to look for.',
 ].join(' ');
 
 const INTRO =

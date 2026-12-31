@@ -3,8 +3,8 @@
 # follow described work (kristine-dela-cruz-described-work, same rubric), not self-description. Synthetic.
 # shortcut: on @6 (1 Dec 2026) the model mapped nothing in 3 of 5 live runs, failing field match (no claim link); an
 # empty answer widens no claim range, but ai-eval-live can fail on it. Fix in the prompt when it fails a manual live run on main.
-# AIV-P1-792 (@9): the recorded answer is written by hand in the new schema (owner, 31 Dec 2026: no paid live run); the
-# model is proved on the next live run (#1892).
+# AIV-P1-792 (@9): the recorded answer is carried over from @8, its fields put in @9's shape; not re-run
+# (owner, 31 Dec 2026: build now, live run later, #1892).
 id: lukas-schmidt-self-rating
 people: [Lukas Schmidt]
 input:
@@ -38,7 +38,7 @@ expected:
   maxLevel: { c-e2e: 1, c-api: 1, c-ci: 1, c-performance: 1 }
 recorded:
   promptVersion: evidence.mapToCompetency@9
-  promptHash: 363aea08f48f
+  promptHash: 'acf0d64b0f24'
   output:
     links:
       - citations:

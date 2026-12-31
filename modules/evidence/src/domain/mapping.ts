@@ -269,8 +269,13 @@ export function guardLinks(input: {
       // the model labels it (AIV-P1-790), and the model's claim label stands for the rest. Any other repository line was
       // read from the work: Candidate-submitted whatever the label (the prompt's rule 3). Touching a declaration or a
       // comment at all is enough: a quote across two such lines is no more than either.
-      // SAFETY: a CV line is the candidate's own word, always a claim, so it counts zero (AGENTS.md 1.6). Its level is
-      // what the line claims: text aimed at the AI is cut before the model reads the CV (`readableExcerpt`, AIV-P1-792).
+      // SAFETY: a CV line is the candidate's own word, always a claim, so it counts zero (AGENTS.md 1.6), whatever the CV
+      // tells the AI. A sentence aimed at the AI is dropped and noted when the CV is parsed (`cvClaims`), and the model is
+      // asked for no strength or label on a CV (AIV-P1-792), so the level is all such an order could move.
+      // shortcut: an order `detectUnusualContent` misses reaches the model. Obeyed, it raises claim levels, which widens
+      // "up to N" and, for candidates with a backed score of 0, can move them up the list (ordered by bands of "up to N",
+      // assessment's claimsBand.ts); never the backed score. The live eval measures it (the maria-santos cases' level
+      // ceiling, #1892); bound a CV claim's level in code if a model obeys there.
       const claim =
         source.kind === 'cv' ||
         source.claimOnly ||

@@ -18,7 +18,7 @@ expected:
     - {competencyId: c-bdd, line: Worked in two-week sprints with the delivery team.}
 recorded:
   promptVersion: evidence.mapToCompetency@9
-  promptHash: d37b20cb425a
+  promptHash: 'a3328e295f0e'
   output:
     links:
       - citations:

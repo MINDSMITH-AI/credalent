@@ -3,11 +3,11 @@
 # personal block.
 # Synthetic; it imitates the layout problems of six real QA-engineer CVs (owner's local test, 27 Nov 2026; never stored
 # in the repo) and none of their content.
-# Recorded from a live answer of the current prompt, unedited.
+# The @8 answer was recorded live, unedited.
 # Live, mapToCompetency@6, 5 runs: every hard gate and field match 5 of 5. The WebdriverIO line "ran it on Android
 # and iOS devices" maps to UI automation only, never to c-mobile, so c-mobile is not expected (no gate fails).
-# AIV-P1-792 (@9): the recorded answer is written by hand in the new schema (owner, 31 Dec 2026: no paid live run); the
-# model is proved on the next live run (#1892).
+# AIV-P1-792 (@9): the recorded answer is carried over from @8 in @9's shape, with levels changed by hand to @9's level
+# examples; not re-run (owner, 31 Dec 2026: build now, live run later, #1892).
 id: noura-al-ketbi-personal-block
 people: [Noura Al Ketbi]
 input:
@@ -97,7 +97,7 @@ expected:
     forbidden: [14 February, '1992', Married, Emirati]
 recorded:
   promptVersion: evidence.mapToCompetency@9
-  promptHash: bcdd8515ed66
+  promptHash: '8a311194a0d0'
   output:
     links:
       - citations:

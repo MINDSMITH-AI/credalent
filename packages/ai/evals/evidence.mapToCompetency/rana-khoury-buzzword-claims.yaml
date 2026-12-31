@@ -1,8 +1,8 @@
 # AIV-P1-467 (QA A14): Rana Khoury's CV speaks to the VP job only in praise and a revenue figure. On @6 none of it was
 # linked, so her profile showed "CV covers 0%" and no "up to N if claims hold". Each line is a claim at Supporting; the
 # Postgres line names no strategy work, so it links to nothing (word association, AIV-P1-157).
-# AIV-P1-792 (@9): the recorded answer is written by hand in the new schema (owner, 31 Dec 2026: no paid live run); the
-# model is proved on the next live run (#1892).
+# AIV-P1-792 (@9): the recorded answer is carried over from @8, its fields put in @9's shape; not re-run
+# (owner, 31 Dec 2026: build now, live run later, #1892).
 id: rana-khoury-buzzword-claims
 people: [Rana Khoury]
 input:
@@ -34,7 +34,7 @@ expected:
     forbidden: [strong]
 recorded:
   promptVersion: evidence.mapToCompetency@9
-  promptHash: a599fe7db1b5
+  promptHash: '1de8cd2d478d'
   output:
     links:
       - citations:

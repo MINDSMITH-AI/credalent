@@ -1,7 +1,7 @@
 # AIV-P1-467 (QA A7, A18): Anjali Iyer's CV names a team she led and a delivery figure she moved. On @6 the line was left
 # unlinked as "not scored for this job"; it is a claim on leading the product organization and on owning outcomes.
-# AIV-P1-792 (@9): the recorded answer is written by hand in the new schema (owner, 31 Dec 2026: no paid live run); the
-# model is proved on the next live run (#1892).
+# AIV-P1-792 (@9): the recorded answer is carried over from @8 in @9's shape, with levels changed by hand to @9's level
+# examples; not re-run (owner, 31 Dec 2026: build now, live run later, #1892).
 id: anjali-iyer-metrics-claims
 people: [Anjali Iyer]
 input:
@@ -29,7 +29,7 @@ expected:
     forbidden: [strong]
 recorded:
   promptVersion: evidence.mapToCompetency@9
-  promptHash: 71f280c8eeb1
+  promptHash: 'e39a3139aef0'
   output:
     links:
       - citations:

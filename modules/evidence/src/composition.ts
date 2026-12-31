@@ -1512,11 +1512,11 @@ export function createEvidenceMappingHandlers(config: {
             onDropped: (count) => (uncited += count),
           }),
         );
-      // Quotes come back as the stored text; a limit or a check the model wrote may carry the placeholder.
       const links = answers.flatMap((a) =>
-        // A CV's answer carries neither (AIV-P1-792): its lines are claims at Supporting, whatever a model would say.
+        // A CV's answer carries neither (AIV-P1-792): its schema drops any key it did not ask for, so these always stand.
         a.links.map((l) => ({ strength: 'supporting' as const, label: 'claim' as const, ...l })),
       );
+      // Quotes come back as the stored text; a limit or a check the model wrote may carry the placeholder.
       return {
         ...named({ links, changes: answers.flatMap((a) => a.changes) }),
         uncited,

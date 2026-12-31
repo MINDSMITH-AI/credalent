@@ -1,6 +1,6 @@
 # Paolo Garcia has only a CV: every link is a claim at Supporting or below.
-# AIV-P1-792 (@9): the recorded answer is written by hand in the new schema (owner, 31 Dec 2026: no paid live run); the
-# model is proved on the next live run (#1892).
+# AIV-P1-792 (@9): the recorded answer is carried over from @8, its fields put in @9's shape; not re-run
+# (owner, 31 Dec 2026: build now, live run later, #1892).
 id: paolo-garcia-cv-only
 people: [Paolo Garcia]
 input:
@@ -24,7 +24,7 @@ expected:
     forbidden: [strong]
 recorded:
   promptVersion: evidence.mapToCompetency@9
-  promptHash: fd46f1feb45c
+  promptHash: '552289f7c0fc'
   output:
     links:
       - citations:

@@ -2,8 +2,8 @@
 # and quoted exactly; a competency nothing in it shows gets no link.
 # The recorded answer is written by hand (owner, 25 Dec 2026: no paid live run); the model is proved on the next live
 # run.
-# AIV-P1-792 (@9): the recorded answer is written by hand in the new schema (owner, 31 Dec 2026: no paid live run); the
-# model is proved on the next live run (#1892).
+# AIV-P1-792 (@9): the recorded answer is carried over from @8, its fields put in @9's shape; not re-run
+# (owner, 31 Dec 2026: build now, live run later, #1892).
 id: tarek-mansour-long-handbook
 people:
   - Tarek Mansour
@@ -150,7 +150,7 @@ expected:
         - c-mobile
 recorded:
   promptVersion: evidence.mapToCompetency@9
-  promptHash: 9f9ed7f243ab
+  promptHash: '55007acc76f4'
   output:
     links:
       - citations:
