@@ -29,6 +29,7 @@ import { numberOf, salaryOf } from '@/features/candidate-apply/domain/practicalD
 import type { OverviewCompetency } from './overview.ts';
 import type { JoinDraft } from './client.ts';
 import type { InterviewFinding } from './interviewFindings.ts';
+import { storedCard } from './storedCard.ts';
 import type { SentResult } from './resultsReport.ts';
 import type { SimpleView } from './send.ts';
 
@@ -146,8 +147,10 @@ export type PackPreview = Pick<PackPage, 'name' | 'job' | 'preparedAt' | 'note' 
   counts: { cvsRead: number; assessed: number; asOf: Date };
   members: (Pick<
     PackPage['members'][number],
-    'candidateId' | 'name' | 'backedScore' | 'upperBound' | 'summary' | 'facts' | 'decision'
+    'candidateId' | 'name' | 'backedScore' | 'upperBound' | 'facts' | 'decision'
   > & {
+    /** Absent only on a stored link whose card could not be read (`storedCard`). */
+    summary?: CardSummary;
     /** The interview findings (AIV-P1-785); absent on links shared before them. */
     findings?: InterviewFinding[];
     /** As on the pack page; absent as `findings`. */
@@ -366,9 +369,10 @@ export const membersBySource = <M extends { summary: CardSummary }>(
 /** The evidence items a stored client view cites, for `readItemIdsButNotes`. */
 export const viewItemIds = (stored: Record<string, unknown>): string[] => [
   ...new Set(
-    (stored as unknown as ClientView).members.flatMap((m) =>
-      m.summary.status === 'ready' ? citedItemIds(m.summary.summary) : [],
-    ),
+    (stored as unknown as ClientView).members.flatMap((m) => {
+      const card = storedCard(m.summary);
+      return card?.status === 'ready' ? citedItemIds(card.summary) : [];
+    }),
   ),
 ];
 
@@ -664,17 +668,27 @@ export const shareLogoPath = (token: string, view: Pick<ClientView, 'logoFileId'
 
 /**
  * The stored view as the page reads it: our own write at share time, so its dates are revived from JSON and its
- * summaries read `bySource` again, for a view stored before they were.
+ * summaries read `bySource` again, for a view stored before they were. A part an older link stored in another shape, or
+ * not at all, is left out, so the link still opens.
  */
 export function clientViewFrom(stored: Record<string, unknown>, quotable: ReadonlySet<string>): ClientView {
   const view = stored as unknown as ClientView;
   return {
     ...view,
     preparedAt: new Date(view.preparedAt),
-    counts: { ...view.counts, asOf: new Date(view.counts.asOf) },
+    counts: { ...view.counts, asOf: new Date(view.counts?.asOf ?? view.preparedAt) },
     // Links shared before AIV-P1-218 stored no decisions.
     decided: view.decided ? { ...view.decided, at: new Date(view.decided.at) } : null,
-    members: membersBySource(view.members, quotable).map((m) => ({ ...m, decision: m.decision ?? null })),
+    members: view.members.map(({ summary, ...m }) => {
+      const card = storedCard(summary);
+      return {
+        ...m,
+        // SAFETY: only what `storedCard` could read, and quoted only from an item checked now (AGENTS.md 1.9).
+        ...(card && { summary: cardBySource(card, quotable) }),
+        questions: m.questions ?? { status: 'not_suggested' },
+        decision: m.decision ?? null,
+      };
+    }),
   };
 }
 

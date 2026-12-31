@@ -155,7 +155,12 @@ export function clientPageOf(view: ClientView): ClientPage {
               round,
               roundName,
             })),
-            detail: { summary: full.summary, facts: full.facts, decision: full.decision, questions: full.questions },
+            detail: {
+              ...(full.summary && { summary: full.summary }),
+              facts: full.facts,
+              decision: full.decision,
+              questions: full.questions,
+            },
           }
         : m;
     }),
