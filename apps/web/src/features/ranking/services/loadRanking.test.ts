@@ -2,6 +2,7 @@ import { CandidateError } from '@credalent/candidates';
 import { IntakeError } from '@credalent/intake';
 import { ForbiddenError } from '@credalent/workspaces';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { inProgress } from '../domain/ranking.ts';
 import { loadRanking } from './loadRanking.ts';
 
 // AIV-P1-034: the ranked table's read, with the workspace context, intake, assessment and the scoring guide read faked.
@@ -29,6 +30,9 @@ const fake = vi.hoisted(() => ({
 }));
 // The month's evidence checks: not used up unless a test says so (server/features.test.ts has the rule).
 const quota = vi.hoisted(() => ({ reached: vi.fn(async (..._args: unknown[]) => false) }));
+// How long an arrival may wait for its read: no fixture here has, unless a test says so.
+const waits = vi.hoisted(() => ({ minutes: 10_000_000 }));
+vi.mock('@/server/env', () => ({ env: () => ({ CV_PARSE_STUCK_MINUTES: waits.minutes }) }));
 vi.mock('@/server/features', () => ({ evidenceQuotaReached: quota.reached }));
 vi.mock('@/server/auth', () => ({ getIdentity: () => ({ getUser: fake.user }) }));
 vi.mock('@/server/workspace', () => ({
@@ -744,6 +748,17 @@ describe('loadRanking: AIV-P1-782', () => {
     const row = (await load()).get('p2');
     expect(row).toMatchObject({ addCv: true, cv: { state: 'noCv' } });
     expect(row).not.toHaveProperty('assess');
+  });
+
+  // SAFETY: mutation check: left `arrivalStuck` out of cvsOf -> this test failed ("received": the page kept refreshing)
+  it('a CV that arrived long ago and was never read says so, and is not being assessed', async () => {
+    setUp();
+    fake.list.mockResolvedValue([sara, { ...second, held: undefined, cvReceived: true }]);
+    waits.minutes = 10;
+    const row = (await load()).get('p2');
+    waits.minutes = 10_000_000;
+    expect(row?.cv?.state).toBe('stuck');
+    expect(row && inProgress([row])).toBe(0);
   });
 
   it('a result citing nothing, with no CV, is not an assessment', async () => {

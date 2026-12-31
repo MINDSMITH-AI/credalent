@@ -30,6 +30,7 @@ import {
 import { createOutlookMail } from './infrastructure/outlookMail.ts';
 import { outlookFolderUseCases, syncOutlookFolder, type OutlookSyncPorts } from './application/outlookImport.ts';
 import { UPLOAD_LIMITS } from '@credalent/files';
+import type { OnJob } from './domain/sheet.ts';
 import { createOutlookVault, createOutlookWebhookSecret } from './infrastructure/outlookVault.ts';
 import { applyDecisions, type DecisionStagePorts } from './application/decisions.ts';
 import { practicalFactsUseCases, recordCandidateFacts } from './application/practicalFacts.ts';
@@ -110,7 +111,10 @@ export type ChannelFilePorts = Pick<ChannelPorts, 'fileState' | 'storeFile' | 'd
  */
 export function createIntake(
   workspaces: Pick<WorkspacesContract, 'authorize' | 'getWorkspace' | 'listClients' | 'getSettings' | 'jobsInReach'>,
-  candidates: Pick<CandidatesContract, 'findOrCreatePerson' | 'findPerson' | 'findPeopleByEmail' | 'getPerson'>,
+  candidates: Pick<
+    CandidatesContract,
+    'findOrCreatePerson' | 'findPerson' | 'findPeopleByEmail' | 'getPerson' | 'holdersOf' | 'mergePeople'
+  >,
   jobs: Pick<JobsContract, 'getJob' | 'jobsFor'>,
   /** The candidates composition's `displayNamesInWorkspace` (AIV-P1-086). */
   displayNames: Ports['displayNames'],
@@ -229,11 +233,25 @@ export function createIntake(
     jobOpen,
     receiveBatch: applications.receiveBatch,
     // Every address on the record, typed or read from a CV: an applicant from a CV upload has no email identifier.
-    emailsOnJob: async (ctx, jobId) => {
-      const personIds = (await intakeStore(ctx.tx).listForJobs(ctx.workspaceId, [jobId])).map((r) => r.personId);
-      const people = await displayNames(ctx.tx, ctx.workspaceId, [...new Set(personIds)]);
-      return new Set(people.flatMap((person) => person.emails.map((email) => email.toLowerCase())));
+    onJob: async (ctx, jobId) => {
+      const listed = await intakeStore(ctx.tx).listForJobs(ctx.workspaceId, [jobId]);
+      const people = new Map(
+        listed.map(({ personId, stage }): [string, OnJob] => [
+          personId,
+          stage === 'removed' || stage === 'withdrawn' ? stage : 'on_job',
+        ]),
+      );
+      const emails = new Map<string, OnJob>();
+      for (const person of await displayNames(ctx.tx, ctx.workspaceId, [...people.keys()])) {
+        const state = people.get(person.id) ?? 'on_job';
+        // Two records with one address: someone still on the job is what the row says.
+        for (const email of person.emails)
+          if (emails.get(email.toLowerCase()) !== 'on_job') emails.set(email.toLowerCase(), state);
+      }
+      return { people, emails };
     },
+    holdersOf: (ctx, identifiers, job, options) => candidates.holdersOf(ctx, identifiers, job, options),
+    mergePeople: (ctx, survivorId, mergedId, reason) => candidates.mergePeople(ctx, survivorId, mergedId, reason),
     checkEmails,
     isSyntheticWorkspace,
     newId: () => uuidv7(),

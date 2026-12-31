@@ -1,6 +1,6 @@
 'use server';
 
-import { IntakeError } from '@credalent/intake';
+import { IntakeError, SheetRowsChanged } from '@credalent/intake';
 import type { WorkspaceContext } from '@credalent/workspaces';
 import { log } from '@credalent/observability';
 import { ZodError, type z } from 'zod';
@@ -34,6 +34,7 @@ async function refusing<T>(work: () => Promise<SheetActionResult<T>>): Promise<S
   try {
     return await work();
   } catch (error) {
+    if (error instanceof SheetRowsChanged) return { ok: false, error: 'rowsChanged', rows: error.rows };
     if (error instanceof IntakeError) {
       const refused = REFUSALS[error.code];
       // The code only, never a sheet value (AGENTS.md 1.2).

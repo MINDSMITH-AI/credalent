@@ -20,16 +20,20 @@ import {
 import type { Route } from 'next';
 import Link from 'next/link';
 import type { ReactNode } from 'react';
+import { RowChoices } from './RowChoices.tsx';
 import { RIGHT_TO_PROCESS_KEY } from '@/features/add-applicants/domain/addApplicants.ts';
 import type { DirectUpload } from '@/features/files';
 import { jobPageHref } from '@/features/job-header/domain/jobHeader.ts';
 import {
   addedKey,
+  asking,
   FIELDS,
   onJobOf,
   peopleOf,
   usableRows,
   type Added,
+  type Answer,
+  type Answers,
   type SheetActionError,
   type SheetField,
   type SheetImportView,
@@ -49,6 +53,8 @@ import {
 // - no "Work found" and "Consent" columns: no CV is read before the add, and nobody is held back one by one
 //   (AIV-P1-104), as in "Add applicants";
 // - a row whose person is already on this job (AIV-P1-172) is one of those rows, "Already on this job", not a table row;
+// - a row whose email is on one record and whose phone is on another (AIV-P1-789) asks what to do under the table
+//   (RowChoices.tsx), with nothing preselected;
 // - the confirmation above the add button is AIV-P1-104's, as in "Add applicants".
 
 /** The page's state and handlers, from useSheetImportController. */
@@ -68,6 +74,10 @@ export type SheetImportStepProps = {
   onAdd: () => Promise<void>;
   /** How many people the add just added, and how many of their CVs are read next; null until then (and on a reload). */
   added: Added | null;
+  /** The rows that match two people (AIV-P1-789): each one's answer, and those that changed since it was given. */
+  answers: Answers;
+  onAnswer: (row: number, answer: Answer) => void;
+  changedRows: readonly number[];
   onStartOver: () => void;
   pending: boolean;
   error: SheetActionError | null;
@@ -220,6 +230,11 @@ function FlagsCell({ person }: { person: Person }) {
   const ts = useTranslations('sheetImport.check');
   return (
     <span className="flex flex-wrap items-center gap-1">
+      {person.match && (
+        <Chip tone="warn" icon={<PeopleIcon />}>
+          {ts('twoPeople')}
+        </Chip>
+      )}
       {person.repeatOf !== null && (
         <Chip tone="info" icon={<PeopleIcon />}>
           {ts('repeat', { row: person.repeatOf })}
@@ -244,7 +259,11 @@ function Check(p: Exclude<Props, { readOnly: true }> & { view: SheetImportView }
   const t = useTranslations('sheetImport.check');
   const tSheet = useTranslations('sheetImport');
   const tc = useTranslations();
-  const people = peopleOf(p.view);
+  const people = peopleOf(p.view, p.answers);
+  const asks = asking(p.view, p.answers);
+  const unanswered = asks.filter((r) => r.answer === null).map((r) => r.row);
+  // Skipping every row leaves nobody to add, but the choices are still theirs to change.
+  const usable = usableRows(p.view);
   const onJob = onJobOf(p.view);
   const submitted = people.filter((r) => r.submitted).length;
   const notes = p.view.rows.flatMap((r): { row: number; message: ReactNode }[] =>
@@ -279,7 +298,7 @@ function Check(p: Exclude<Props, { readOnly: true }> & { view: SheetImportView }
           ascendingLabel: tCards('ascending'),
           descendingLabel: tCards('descending'),
         }}
-        rows={usableRows(p.view)}
+        rows={usable}
         getRowId={(r) => String(r.row)}
         emptyMessage={t('nobody')}
       />
@@ -297,12 +316,15 @@ function Check(p: Exclude<Props, { readOnly: true }> & { view: SheetImportView }
           </ul>
         </section>
       )}
-      {people.length > 0 ? (
+      {(asks.length > 0 || p.changedRows.length > 0) && (
+        <RowChoices asks={asks} joins={p.view.joins ?? {}} changed={p.changedRows} onAnswer={p.onAnswer} />
+      )}
+      {usable.length > 0 ? (
         <PreviewBanner
           title={t('previewTitle', { count: people.length, title: p.jobTitle })}
           confirmLabel={t('submit', { count: people.length })}
           pendingLabel={t('adding')}
-          confirmDisabled={!p.confirmed}
+          confirmDisabled={!p.confirmed || unanswered.length > 0 || people.length === 0}
           cancelLabel={tSheet('another')}
           errorMessage={t('error')}
           onConfirm={p.onAdd}
@@ -313,6 +335,13 @@ function Check(p: Exclude<Props, { readOnly: true }> & { view: SheetImportView }
             onChange={(event) => p.onConfirmedChange(event.target.checked)}
             label={tc(RIGHT_TO_PROCESS_KEY, { title: p.jobTitle })}
           />
+          {(unanswered.length > 0 || people.length === 0) && (
+            <p className="text-meta text-text-2">
+              {people.length === 0
+                ? t('everyoneSkipped')
+                : t('choiceNeeded', { count: unanswered.length, rows: unanswered.join(t('listSeparator')) })}
+            </p>
+          )}
         </PreviewBanner>
       ) : (
         <div>
