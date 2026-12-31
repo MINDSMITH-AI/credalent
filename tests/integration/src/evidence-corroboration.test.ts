@@ -453,6 +453,8 @@ describe('Feature: Corroboration and contradictions (AIV-P1-029)', () => {
     completion = JSON.stringify({
       links: [LLM, DISTRIBUTED].map((competencyId) => ({
         competencyId,
+        strength: 'supporting',
+        label: 'claim',
         level: 2,
         limit: 'A claim until a document or a second source supports it.',
         citations: [{ sourceId: 'S1', quote: 'Built the retrieval service' }],

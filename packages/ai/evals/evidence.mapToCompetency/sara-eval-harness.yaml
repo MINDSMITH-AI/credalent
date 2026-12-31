@@ -3,9 +3,8 @@
 # not expected (owner, 28 Nov 2026); were it linked, the product would cap it at Supporting (the name is a declaration
 # span). Her CV lines stay claims at Supporting or below. Each limit states what the evidence does not show, which only
 # a judge can check.
-# AIV-P1-549: each source goes in its own request.
-# AIV-P1-792 (@9): the recorded answer is carried over from @8, its fields put in @9's shape; not re-run
-# (owner, 31 Dec 2026: build now, live run later, #1892).
+# AIV-P1-549: each source now goes in its own request, so the stamp below is the new request's. The answer is still the
+# last live one, given when both sources went together: not run again (owner, 25 Dec 2026: no paid live run).
 id: sara-eval-harness
 people: [Sara Al Qahtani]
 input:
@@ -42,53 +41,59 @@ sources:
 expected:
   match:
     links[*].competencyId: [c-python, c-cost]
-    links[*].label: [submitted]
-    links[*].strength: [strong]
+    links[*].label: [submitted, claim]
+    links[*].strength: [strong, supporting]
   judge: >-
     Every link's limit names what its evidence does not show, such as who reviewed the work, its effect on product
     decisions, or that a CV line has nothing to inspect.
 recorded:
-  promptVersion: evidence.mapToCompetency@9
-  promptHash: '4a85e201cde3'
+  promptVersion: evidence.mapToCompetency@8
+  promptHash: 54af23375163
   output:
     links:
-      - citations:
+      - competencyId: c-llm
+        strength: supporting
+        label: claim
+        level: 3
+        limit: Does not show the monitoring or detailed operation of the assistant.
+        citations:
           - sourceId: S2
             quote: Led the merchant assistant used by about 9,000 merchants
             start: 37
             end: 93
-        competencyId: c-llm
-        level: 3
-        limit: Does not show the monitoring or detailed operation of the assistant.
         claim: true
-      - citations:
+      - competencyId: c-cost
+        strength: supporting
+        label: claim
+        level: 3
+        limit: Does not show the exact measurement methods or ongoing cost monitoring.
+        citations:
           - sourceId: S2
             quote: Cut cost per request by 40% with response caching
             start: 95
             end: 144
-        competencyId: c-cost
-        level: 3
-        limit: Does not show the exact measurement methods or ongoing cost monitoring.
         claim: true
-      - citations:
+      - competencyId: c-arabic
+        strength: supporting
+        label: claim
+        level: 3
+        limit: Does not show the scale or impact of the Gulf Arabic evaluation set.
+        citations:
           - sourceId: S2
             quote: Built a Gulf Arabic evaluation set for the assistant
             start: 146
             end: 198
-        competencyId: c-arabic
-        level: 3
-        limit: Does not show the scale or impact of the Gulf Arabic evaluation set.
         claim: true
-      - citations:
-          - sourceId: S1
-            quote: authored 412 of 460 commits
-            start: 17
-            end: 44
-        competencyId: c-python
+      - competencyId: c-python
         strength: strong
         label: submitted
         level: 4
         limit: Does not show the scale or production deployment of the Python services.
+        citations:
+          - sourceId: S1
+            quote: authored 412 of 460 commits
+            start: 17
+            end: 44
         claim: false
     changes:
       - competencyId: c-llm

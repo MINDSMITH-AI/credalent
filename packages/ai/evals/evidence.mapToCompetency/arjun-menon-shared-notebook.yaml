@@ -3,8 +3,6 @@
 # repository's name alone: @5 recorded it Medium, @6 Supporting, and @7 (AIV-P1-467: a word that only appears in a line
 # is not the competency's area) links nothing, as the prompt's "its name alone is never evidence" asks, so it is no longer
 # expected; the evidence module caps a quote of the name at Supporting whatever the model says (declarationSpans).
-# AIV-P1-792 (@9): the recorded answer is carried over from @8, its fields put in @9's shape; not re-run
-# (owner, 31 Dec 2026: build now, live run later, #1892).
 id: arjun-menon-shared-notebook
 people: [Arjun Menon]
 input:
@@ -29,20 +27,20 @@ expected:
     links[*].competencyId: [c-python]
     links[*].strength: [medium]
 recorded:
-  promptVersion: evidence.mapToCompetency@9
-  promptHash: '24f3844a714e'
+  promptVersion: evidence.mapToCompetency@8
+  promptHash: 71ff72318688
   output:
     links:
-      - citations:
-          - sourceId: S1
-            quote: 'Python in notebooks/eval_runner.py (path, code): Python source file'
-            start: 95
-            end: 162
-        competencyId: c-python
+      - competencyId: c-python
         strength: medium
         label: submitted
         level: 3
         limit: This evidence does not show the scale, impact, or maintenance of the Python services.
+        citations:
+          - sourceId: S1
+            quote: 'Python in notebooks/eval_runner.py (path, code): Python source file'
+            start: 95
+            end: 162
         claim: false
     changes:
       - competencyId: c-retrieval

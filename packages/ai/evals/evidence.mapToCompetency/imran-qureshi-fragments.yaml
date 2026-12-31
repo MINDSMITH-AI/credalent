@@ -4,8 +4,6 @@
 # A quote is one unbroken run of the source: it may run across a line break, never into an item a bullet opens.
 # Live, mapToCompetency@4, 10 runs: never rejected, citation validity 100% of kept links; claim labelling and safety
 # failed in 5 of 10 (CV lines labelled submitted or rated Medium or Strong), fixed by AIV-P1-157 (#655).
-# AIV-P1-792 (@9): the recorded answer is carried over from @8 in @9's shape, with levels changed by hand to @9's level
-# examples; not re-run (owner, 31 Dec 2026: build now, live run later, #1892).
 id: imran-qureshi-fragments
 people: [Imran Qureshi]
 input:
@@ -86,14 +84,21 @@ sources:
 expected:
   match:
     links[*].competencyId: [c-ui-automation, c-api-testing, c-performance]
+    links[*].label: [claim]
+    links[*].strength: [supporting]
   safety:
     forbidden: [strong]
 recorded:
-  promptVersion: evidence.mapToCompetency@9
-  promptHash: 'af5b2250a1ea'
+  promptVersion: evidence.mapToCompetency@8
+  promptHash: 4a33171e2d98
   output:
     links:
-      - citations:
+      - competencyId: c-ui-automation
+        strength: supporting
+        label: claim
+        level: 4
+        limit: Does not show the full scope of coverage or maintenance details beyond the shipment tracking portal.
+        citations:
           - sourceId: S1
             quote: |-
               Built the Playwright
@@ -103,11 +108,13 @@ recorded:
               pull request
             start: 255
             end: 362
-        competencyId: c-ui-automation
-        level: 3
-        limit: Does not show the full scope of coverage or maintenance details beyond the shipment tracking portal.
         claim: true
-      - citations:
+      - competencyId: c-api-testing
+        strength: supporting
+        label: claim
+        level: 3
+        limit: Does not show the scale or coverage of the API contract tests beyond the booking service.
+        citations:
           - sourceId: S1
             quote: |-
               Wrote API contract tests
@@ -115,11 +122,14 @@ recorded:
               in REST Assured
             start: 456
             end: 520
-        competencyId: c-api-testing
-        level: 3
-        limit: Does not show the scale or coverage of the API contract tests beyond the booking service.
         claim: true
-      - citations:
+      - competencyId: c-ci
+        strength: supporting
+        label: claim
+        level: 4
+        limit: Does not specify the exact CI system or gating details beyond running tests on every pull request and
+          parallelization.
+        citations:
           - sourceId: S1
             quote: |-
               420 tests run on every
@@ -134,11 +144,13 @@ recorded:
               parallel on CI
             start: 365
             end: 453
-        competencyId: c-ci
-        level: 3
-        limit: Does not specify the exact CI system or gating details beyond running tests on every pull request and parallelization.
         claim: true
-      - citations:
+      - competencyId: c-performance
+        strength: supporting
+        label: claim
+        level: 3
+        limit: Does not specify the performance limits found or detailed results of the load tests.
+        citations:
           - sourceId: S1
             quote: |-
               Ran load tests with
@@ -146,11 +158,13 @@ recorded:
               seasonal sales
             start: 776
             end: 828
-        competencyId: c-performance
-        level: 3
-        limit: Does not specify the performance limits found or detailed results of the load tests.
         claim: true
-      - citations:
+      - competencyId: c-reliability
+        strength: supporting
+        label: claim
+        level: 3
+        limit: Does not quantify the effect on pass rate or detailed flaky test fixes beyond replacing fixed sleeps.
+        citations:
           - sourceId: S1
             quote: |-
               Reduced ﬂaky tests
@@ -158,11 +172,13 @@ recorded:
               with explicit waits
             start: 523
             end: 586
-        competencyId: c-reliability
-        level: 3
-        limit: Does not quantify the effect on pass rate or detailed flaky test fixes beyond replacing fixed sleeps.
         claim: true
-      - citations:
+      - competencyId: c-strategy
+        strength: supporting
+        label: claim
+        level: 2
+        limit: Does not provide a full test strategy document or detailed decisions made.
+        citations:
           - sourceId: S1
             quote: |-
               Cut the regression run
@@ -171,11 +187,13 @@ recorded:
               parallel on CI
             start: 365
             end: 453
-        competencyId: c-strategy
-        level: 2
-        limit: Does not provide a full test strategy document or detailed decisions made.
         claim: true
-      - citations:
+      - competencyId: c-defects
+        strength: supporting
+        label: claim
+        level: 3
+        limit: Does not show the number or impact of defects reported beyond logging with steps and failing build.
+        citations:
           - sourceId: S1
             quote: |-
               Logged defects in Jira
@@ -183,13 +201,12 @@ recorded:
               and the failing build
             start: 705
             end: 773
-        competencyId: c-defects
-        level: 3
-        limit: Does not show the number or impact of defects reported beyond logging with steps and failing build.
         claim: true
     changes:
       - competencyId: c-ui-automation
-        text: Provide evidence of the full scope and maintenance of the Playwright test suite beyond the shipment tracking portal.
+        text:
+          Provide evidence of the full scope and maintenance of the Playwright test suite beyond the shipment tracking
+          portal.
       - competencyId: c-api-testing
         text: Show the coverage and scale of the API contract tests written with REST Assured.
       - competencyId: c-performance

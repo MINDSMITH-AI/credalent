@@ -279,6 +279,8 @@ beforeAll(async () => {
               ? [
                   {
                     competencyId: competency?.id ?? '',
+                    strength: 'claim',
+                    label: 'claim',
                     level: 3,
                     limit: 'CV statement only.',
                     citations: [{ sourceId: source.id, quote: source.text.slice(0, 20), start: 0, end: 20 }],

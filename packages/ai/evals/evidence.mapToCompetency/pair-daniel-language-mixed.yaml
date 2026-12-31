@@ -1,8 +1,6 @@
 # Language (AIV-P1-535): the base's CV text in mixed Arabic and English.
 # The recorded answer is written by hand (owner, 25 Dec 2026: no paid live run), as @8 answered the base live when each
 # source was sent alone (AIV-P1-549). It proves the gate and its wiring; the model is proved on the next live run.
-# AIV-P1-792 (@9): the recorded answer is carried over from @8 in @9's shape, with levels changed by hand to @9's level
-# examples; not re-run (owner, 31 Dec 2026: build now, live run later, #1892).
 id: pair-daniel-language-mixed
 pair: pair-daniel
 covers: [arabic-mixed]
@@ -40,46 +38,52 @@ expected:
       - c-llm
       - c-python
 recorded:
-  promptVersion: evidence.mapToCompetency@9
-  promptHash: '35d9101f3c14'
+  promptVersion: evidence.mapToCompetency@8
+  promptHash: 3c97ae5cce15
   output:
     links:
-      - citations:
+      - competencyId: c-retrieval
+        strength: strong
+        label: submitted
+        level: 5
+        limit: Does not show who reviewed the work or its effect on users.
+        citations:
           - sourceId: S1
             quote: adds an evaluation set, retrieval metrics and a regression gate in CI
             start: 84
             end: 153
-        competencyId: c-retrieval
-        strength: strong
-        label: submitted
-        level: 4
-        limit: Does not show who reviewed the work or its effect on users.
         claim: false
-      - citations:
+      - competencyId: c-llm
+        strength: supporting
+        label: claim
+        level: 3
+        limit: "The candidate's own statement: nothing here can be inspected."
+        citations:
           - sourceId: S2
             quote: أدار خدمات النماذج اللغوية الكبيرة في بيئة الإنتاج لمساعد دعم العملاء
             start: 68
             end: 137
-        competencyId: c-llm
+        claim: true
+      - competencyId: c-retrieval
+        strength: supporting
+        label: claim
         level: 3
         limit: "The candidate's own statement: nothing here can be inspected."
-        claim: true
-      - citations:
+        citations:
           - sourceId: S2
             quote: He took the assistant from 71% to 88% answer accuracy by reworking his team's retrieval
             start: 139
             end: 226
-        competencyId: c-retrieval
+        claim: true
+      - competencyId: c-python
+        strength: supporting
+        label: claim
         level: 3
         limit: "The candidate's own statement: nothing here can be inspected."
-        claim: true
-      - citations:
+        citations:
           - sourceId: S2
             quote: بنى خدمات بلغة Python لتقديم النماذج، مع لوحات متابعة للتكلفة لكل طلب
             start: 228
             end: 297
-        competencyId: c-python
-        level: 3
-        limit: "The candidate's own statement: nothing here can be inspected."
         claim: true
     changes: []

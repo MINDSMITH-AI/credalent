@@ -1512,13 +1512,9 @@ export function createEvidenceMappingHandlers(config: {
             onDropped: (count) => (uncited += count),
           }),
         );
-      const links = answers.flatMap((a) =>
-        // A CV's answer carries neither (AIV-P1-792): its schema drops any key it did not ask for, so these always stand.
-        a.links.map((l) => ({ strength: 'supporting' as const, label: 'claim' as const, ...l })),
-      );
       // Quotes come back as the stored text; a limit or a check the model wrote may carry the placeholder.
       return {
-        ...named({ links, changes: answers.flatMap((a) => a.changes) }),
+        ...named({ links: answers.flatMap((a) => a.links), changes: answers.flatMap((a) => a.changes) }),
         uncited,
       };
     },
@@ -1578,7 +1574,7 @@ export function createEvidenceMappingHandlers(config: {
         occurredAt: run.createdAt,
       });
     },
-    logMapped: ({ discarded, compared, ...counts }) =>
+    logMapped: ({ discarded, compared, capped, ...counts }) =>
       log.info(
         {
           'credalent.evidence.mapping_id': counts.mappingId,
@@ -1593,6 +1589,7 @@ export function createEvidenceMappingHandlers(config: {
           'credalent.evidence.compared.flagged': compared.flagged,
           'credalent.evidence.compared.rejected': compared.rejected,
           ...Object.fromEntries(Object.entries(discarded).map(([k, v]) => [`credalent.evidence.discarded.${k}`, v])),
+          'credalent.evidence.capped.claim_above_supporting': capped,
         },
         'evidence mapped',
       ),

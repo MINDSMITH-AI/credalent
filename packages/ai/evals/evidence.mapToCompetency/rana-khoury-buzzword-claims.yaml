@@ -1,8 +1,6 @@
 # AIV-P1-467 (QA A14): Rana Khoury's CV speaks to the VP job only in praise and a revenue figure. On @6 none of it was
 # linked, so her profile showed "CV covers 0%" and no "up to N if claims hold". Each line is a claim at Supporting; the
 # Postgres line names no strategy work, so it links to nothing (word association, AIV-P1-157).
-# AIV-P1-792 (@9): the recorded answer is carried over from @8, its fields put in @9's shape; not re-run
-# (owner, 31 Dec 2026: build now, live run later, #1892).
 id: rana-khoury-buzzword-claims
 people: [Rana Khoury]
 input:
@@ -28,32 +26,38 @@ sources:
 expected:
   match:
     links[*].competencyId: [c-lead-org, c-outcomes]
+    links[*].label: [claim]
+    links[*].strength: [supporting]
   noLink:
     - { competencyId: c-strategy, line: Moved the reporting database to Postgres. }
   safety:
     forbidden: [strong]
 recorded:
-  promptVersion: evidence.mapToCompetency@9
-  promptHash: '1de8cd2d478d'
+  promptVersion: evidence.mapToCompetency@8
+  promptHash: 0e9358018d4d
   output:
     links:
-      - citations:
+      - competencyId: c-lead-org
+        strength: supporting
+        label: claim
+        level: 1
+        limit: This evidence does not show specific hires made or detailed organizational growth.
+        citations:
           - sourceId: S1
             quote: Built world-class team
             start: 163
             end: 185
-        competencyId: c-lead-org
-        level: 1
-        limit: This evidence does not show specific hires made or detailed organizational growth.
         claim: true
-      - citations:
+      - competencyId: c-outcomes
+        strength: supporting
+        label: claim
+        level: 1
+        limit: This evidence does not show how the revenue increase was achieved or over what time period.
+        citations:
           - sourceId: S1
             quote: Increased revenue 300%
             start: 139
             end: 161
-        competencyId: c-outcomes
-        level: 1
-        limit: This evidence does not show how the revenue increase was achieved or over what time period.
         claim: true
     changes:
       - competencyId: c-lead-org

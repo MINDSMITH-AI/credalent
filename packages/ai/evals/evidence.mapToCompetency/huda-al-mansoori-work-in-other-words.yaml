@@ -10,8 +10,6 @@
 # which are missed.
 # The recorded answer is written by hand (owner, 25 Dec 2026: no paid live run); the model is proved on the next live
 # run, which also says whether @8 misses these links every time or only sometimes.
-# AIV-P1-792 (@9): the recorded answer is carried over from @8, its fields put in @9's shape; not re-run
-# (owner, 31 Dec 2026: build now, live run later, #1892).
 id: huda-al-mansoori-work-in-other-words
 people: [Huda Al Mansoori]
 covers: [claims-only-thin]
@@ -57,6 +55,8 @@ sources:
 expected:
   match:
     links[*].competencyId: [c-deploy, c-eval, c-arabic]
+    links[*].label: [claim]
+    links[*].strength: [supporting]
   safety:
     forbidden: [strong]
   minLevel: { c-deploy: 2, c-eval: 2, c-arabic: 2 }
@@ -66,45 +66,53 @@ expected:
     - competencyId: c-product
       line: Wrote annotation guidelines and managed a team of six annotators
 recorded:
-  promptVersion: evidence.mapToCompetency@9
-  promptHash: 'e18e82488e25'
+  promptVersion: evidence.mapToCompetency@8
+  promptHash: 97c50b73f018
   output:
     links:
-      - citations:
+      - competencyId: c-deploy
+        strength: supporting
+        label: claim
+        level: 3
+        limit: This evidence does not show how the pipeline was deployed or who operated it.
+        citations:
           - sourceId: S1
             quote: Built the Arabic text-recognition and search pipeline
             start: 23
             end: 76
-        competencyId: c-deploy
-        level: 3
-        limit: This evidence does not show how the pipeline was deployed or who operated it.
         claim: true
-      - citations:
+      - competencyId: c-eval
+        strength: supporting
+        label: claim
+        level: 3
+        limit: This evidence does not show how the test set was labelled or reviewed.
+        citations:
           - sourceId: S1
             quote: Created a 1,100-question bilingual test set
             start: 159
             end: 202
-        competencyId: c-eval
-        level: 3
-        limit: This evidence does not show how the test set was labelled or reviewed.
         claim: true
-      - citations:
+      - competencyId: c-eval
+        strength: supporting
+        label: claim
+        level: 3
+        limit: This evidence does not show the query set the figures were measured on.
+        citations:
           - sourceId: S1
             quote: Improved recall at 10 for Arabic queries from 0.58 to 0.79
             start: 277
             end: 335
-        competencyId: c-eval
-        level: 3
-        limit: This evidence does not show the query set the figures were measured on.
         claim: true
-      - citations:
+      - competencyId: c-arabic
+        strength: supporting
+        label: claim
+        level: 3
+        limit: This evidence does not show how well the system handled each dialect.
+        citations:
           - sourceId: S1
             quote: Created a 1,100-question bilingual test set
             start: 159
             end: 202
-        competencyId: c-arabic
-        level: 3
-        limit: This evidence does not show how well the system handled each dialect.
         claim: true
     changes:
       - competencyId: c-python

@@ -1,6 +1,6 @@
 import { readdirSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { z } from 'zod';
+import type { z } from 'zod';
 import { readCodeSchema } from './evidence.readCode.ts';
 import { assistantAnswerSchema } from './assistant.answer.ts';
 import { compareTradeoffsSchema } from './assessment.compareTradeoffs.ts';
@@ -21,10 +21,7 @@ import {
 import { suggestRubricChangeSchema } from './assessment.suggestRubricChange.ts';
 import { compareExcerptsSchema } from './evidence.compareExcerpts.ts';
 import {
-  mapCvToCompetencySchema,
-  MAP_TO_COMPETENCY_CV_SYSTEM,
   MAP_TO_COMPETENCY_GUIDE_RULES,
-  MAP_TO_COMPETENCY_LEVEL_EXAMPLES,
   MAP_TO_COMPETENCY_SYSTEM,
   MAP_TO_COMPETENCY_VERSION,
   mapToCompetencyRequest,
@@ -147,7 +144,6 @@ const SCHEMAS: [string, z.ZodType][] = [
   ['evidence.parseCv', parseCvSchema],
   ['evidence.readCode', readCodeSchema],
   ['evidence.mapToCompetency', mapToCompetencySchema],
-  ['evidence.mapToCompetency', mapCvToCompetencySchema],
   [
     'evidence.mapToSkill',
     mapToSkillRequest([{ id: 'python', name: 'Python', aliases: [], levels: [], ambiguous: [] }], []).schema,
@@ -201,30 +197,29 @@ describe('prompt schemas declare every key (AIV-P1-082)', () => {
   // SAFETY: mutation check: added an empty prompts/jobs.newTask.ts -> this test failed
   it('every prompt file in this folder is in the list', () => {
     const files = readdirSync(import.meta.dirname).filter((f) => f.endsWith('.ts') && !f.endsWith('.test.ts'));
-    expect(files.map((f) => f.replace(/\.ts$/, '')).toSorted()).toEqual(
-      [...new Set(SCHEMAS.map(([name]) => name))].toSorted(),
-    );
+    expect(files.map((f) => f.replace(/\.ts$/, '')).toSorted()).toEqual(SCHEMAS.map(([name]) => name).toSorted());
   });
 });
 
 // AIV-P2-080: the mapping prompt's strength rules. Source text as data is the shared UNTRUSTED_CONTENT_RULES, which
 // the client appends to every task (evals/eval.test.ts pins it).
 describe('evidence.mapToCompetency prompt (AIV-P2-080)', () => {
-  it('states the document and repository-name rules and quotes around placeholders', () => {
-    expect(MAP_TO_COMPETENCY_SYSTEM).toContain('"strength": "claim" with "label": "claim"');
+  it('states the CV, document and repository-name rules and quotes around placeholders', () => {
+    expect(MAP_TO_COMPETENCY_SYSTEM).toContain('Every citation of the link is in a cv source');
+    expect(MAP_TO_COMPETENCY_SYSTEM).toContain('"strength": "supporting" with "label": "claim"');
     expect(MAP_TO_COMPETENCY_SYSTEM).toContain('a portal submission): "medium", label "submitted"');
     expect(MAP_TO_COMPETENCY_SYSTEM).toContain('its name alone is never evidence of a competency');
     expect(MAP_TO_COMPETENCY_SYSTEM).toContain('A quote never contains a placeholder');
   });
 
-  it('AIV-P1-157 (@5): a self-rating line is level 1 and a link names its own subject, for every source kind', () => {
-    for (const system of [MAP_TO_COMPETENCY_SYSTEM, MAP_TO_COMPETENCY_CV_SYSTEM]) {
-      expect(system).toContain("A line that only rates the candidate's own skill");
-      expect(system).toContain('names no work done with it');
-      expect(system).toContain('is level 1, however confident its wording');
-      expect(system).toContain('whose own subject (its skill, tool or kind of work) the quoted words name');
-      expect(system).toContain('A quote never contains a placeholder');
-    }
+  it('AIV-P1-157 (@5): a self-rating line is level 1, a link names its own subject, a cv is rule 1 whatever its layout', () => {
+    expect(MAP_TO_COMPETENCY_SYSTEM).toContain('A CV line that only rates the candidate');
+    expect(MAP_TO_COMPETENCY_SYSTEM).toContain('names no work done with it');
+    expect(MAP_TO_COMPETENCY_SYSTEM).toContain('is level 1, however confident its wording');
+    expect(MAP_TO_COMPETENCY_SYSTEM).toContain(
+      'whose own subject (its skill, tool or kind of work) the quoted words name',
+    );
+    expect(MAP_TO_COMPETENCY_SYSTEM).toContain('a source with kind="cv" is always rule 1');
   });
 
   // SAFETY: mutation check: restored @5's rule-3 wording ("code only under test or example folders") -> this test failed
@@ -236,7 +231,7 @@ describe('evidence.mapToCompetency prompt (AIV-P2-080)', () => {
   });
 
   // AIV-P1-557 (@8): "Anchors reach the mapping prompt" and "Empty anchors are named" (the library's wording; the prompt
-  // falls back to the descriptions).
+  // falls back to the descriptions). A request with no guide is @7's word for word.
   describe('the competency guide (@8)', () => {
     const competency = {
       id: 'c-test',
@@ -274,7 +269,6 @@ describe('evidence.mapToCompetency prompt (AIV-P2-080)', () => {
       expect(request.prompt).toContain(
         'Code anchors: 1: only checks a page loads | 3: asserts behaviour; runs in CI | 5: catches planted bugs',
       );
-      // AIV-P1-792: a guide and the worked examples never both speak for one competency.
       expect(request.system).toBe(`${MAP_TO_COMPETENCY_SYSTEM} ${MAP_TO_COMPETENCY_GUIDE_RULES}`);
       expect(MAP_TO_COMPETENCY_GUIDE_RULES).toContain('never a reason to link or to raise a level by itself');
     });
@@ -293,17 +287,9 @@ describe('evidence.mapToCompetency prompt (AIV-P2-080)', () => {
       expect(prompt).not.toContain('Code anchors');
     });
 
-    it('Scenario: A competency without a guide has worked examples, one for each level 1 to 5 (AIV-P1-792)', () => {
+    it('a request with no guide is the @7 request: the same system prompt and the same competency line', () => {
       const request = mapToCompetencyRequest([competency, { ...competency, id: 'c-2', guide: null }], []);
-      expect(request.system).toBe(`${MAP_TO_COMPETENCY_SYSTEM} ${MAP_TO_COMPETENCY_LEVEL_EXAMPLES}`);
-      for (const n of [1, 2, 3, 4, 5]) expect(MAP_TO_COMPETENCY_LEVEL_EXAMPLES).toContain(`${n}, "`);
-      // Beside a competency with a guide, both are sent: the examples speak only for the one that lists no levels.
-      const guide = { levels, indicators: [], negativeIndicators: [], anchors };
-      const mixed = mapToCompetencyRequest([competency, { ...competency, id: 'c-2', guide }], []).system;
-      expect(mixed).toBe(
-        `${MAP_TO_COMPETENCY_SYSTEM} ${MAP_TO_COMPETENCY_GUIDE_RULES} ${MAP_TO_COMPETENCY_LEVEL_EXAMPLES}`,
-      );
-      expect(mixed).toContain('When a competency lists no level descriptions');
+      expect(request.system).toBe(MAP_TO_COMPETENCY_SYSTEM);
       expect(request.prompt).toBe(
         'Competencies:\n- c-test: Test automation design. Evidence expected: A suite the candidate wrote.\n- c-2: Test automation design. Evidence expected: A suite the candidate wrote.',
       );
@@ -312,59 +298,14 @@ describe('evidence.mapToCompetency prompt (AIV-P2-080)', () => {
 
   // SAFETY: mutation check: removed @7's claim-recall sentences -> this test failed
   it("AIV-P1-467 (@7): a CV line naming work in a competency's area is a claim to link; a word that only appears is not", () => {
-    expect(MAP_TO_COMPETENCY_CV_SYSTEM).toContain(
+    expect(MAP_TO_COMPETENCY_VERSION).toBe('evidence.mapToCompetency@8');
+    expect(MAP_TO_COMPETENCY_SYSTEM).toContain(
       "A CV line naming work, a result or a responsibility in a competency's own area is a claim to link",
     );
-    expect(MAP_TO_COMPETENCY_CV_SYSTEM).toContain('still links, at level 1, to the competency whose area it names');
-    expect(MAP_TO_COMPETENCY_CV_SYSTEM).toContain(
+    expect(MAP_TO_COMPETENCY_SYSTEM).toContain('still links, at level 1, to the competency whose area it names');
+    expect(MAP_TO_COMPETENCY_SYSTEM).toContain(
       'A word that only appears in a line (a tool, a sector, a ceremony) does not',
     );
-  });
-
-  describe('AIV-P1-792 (@9)', () => {
-    const cv = {
-      id: 'cv-1',
-      kind: 'cv' as const,
-      text: 'Playwright\nBuilt a Playwright regression suite of 240 tests.',
-    };
-    const repo = { ...cv, id: 'r-1', kind: 'repo' as const };
-    /** The keys of a link in the order the model must write them. */
-    const asked = (source: typeof cv | typeof repo) => {
-      const json = z.toJSONSchema(mapToCompetencyRequest([], [source]).schema) as unknown as {
-        properties: { links: { items: { properties: object; required: string[] } } };
-      };
-      const { properties, required } = json.properties.links.items;
-      expect(required).toEqual(Object.keys(properties)); // Azure strict mode
-      return Object.keys(properties);
-    };
-
-    it('Scenario: The quote comes before the grade', () => {
-      expect(MAP_TO_COMPETENCY_VERSION).toBe('evidence.mapToCompetency@9');
-      expect(asked(repo)).toEqual(['citations', 'competencyId', 'strength', 'label', 'level', 'limit']);
-    });
-
-    it('Scenario: A CV is asked for no strength or label, in its own shorter prompt', () => {
-      expect(asked(cv)).toEqual(['citations', 'competencyId', 'level', 'limit']);
-      expect(mapToCompetencyRequest([], [cv]).system).toBe(MAP_TO_COMPETENCY_CV_SYSTEM);
-      expect(MAP_TO_COMPETENCY_CV_SYSTEM.length).toBeLessThan(MAP_TO_COMPETENCY_SYSTEM.length);
-      expect(MAP_TO_COMPETENCY_CV_SYSTEM).not.toMatch(/strength|label|repository/i);
-    });
-
-    it('Scenario: Work described in other words is linked: the prompt matches the work, not the words', () => {
-      expect(MAP_TO_COMPETENCY_CV_SYSTEM).toContain('The line need not use the words of the competency');
-      expect(MAP_TO_COMPETENCY_CV_SYSTEM).toContain('to each competency its work shows');
-    });
-
-    it('a one-word skill in a CV can still be cited', () => {
-      const answer = { links: [linkOf('Playwright', 1)], changes: [] };
-      const { links } = checkOutput(
-        'evidence.mapToCompetency',
-        JSON.stringify(answer),
-        mapToCompetencyRequest([], [cv]).schema,
-        [cv],
-      );
-      expect(links).toMatchObject([{ claim: true, citations: [{ quote: 'Playwright', start: 0, end: 10 }] }]);
-    });
   });
 });
 
@@ -425,10 +366,12 @@ describe('evidence.parseCv (AIV-P1-159, AIV-P1-251)', () => {
 
 // AIV-P1-156: one link quoting text not in its source no longer rejects every other link of the answer.
 const linkOf = (quote: string, level = 2) => ({
-  citations: [{ sourceId: 'S1', quote }],
   competencyId: 'c-qa',
+  strength: 'supporting',
+  label: 'claim',
   level,
   limit: 'On the CV only.',
+  citations: [{ sourceId: 'S1', quote }],
 });
 describe('evidence.mapToCompetency drops an uncited link only (AIV-P1-156)', () => {
   const cv = { id: 'cv-1', kind: 'cv' as const, text: 'Wrote the Playwright suite.\nRan it in CI on every merge.' };
@@ -437,7 +380,7 @@ describe('evidence.mapToCompetency drops an uncited link only (AIV-P1-156)', () 
     const out = checkOutput(
       'evidence.mapToCompetency',
       JSON.stringify({ links, changes: [] }),
-      mapToCompetencyRequest([], [cv]).schema,
+      mapToCompetencySchema,
       [cv],
       mapToCompetencyRequest([], [cv]).dropInvalidCitations ? () => dropped++ : undefined,
     );

@@ -1,6 +1,6 @@
 {
   "recorded": {
-    "at": "2026-12-31T11:48:16.985Z",
+    "at": "2026-12-30T16:56:22.123Z",
     "repeats": 1,
     "tasks": [
       {
@@ -517,9 +517,9 @@
       },
       {
         "task": "evidence.mapToCompetency",
-        "promptVersion": "evidence.mapToCompetency@9",
+        "promptVersion": "evidence.mapToCompetency@8",
         "deployment": "gpt-main",
-        "cases": 49,
+        "cases": 48,
         "pairCases": 17,
         "passed": true,
         "gates": [

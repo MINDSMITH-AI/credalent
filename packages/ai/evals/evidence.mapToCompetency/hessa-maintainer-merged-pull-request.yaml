@@ -1,8 +1,6 @@
 # AIV-P1-192: a pull request a named maintainer merged into a repository Hessa Al Mazrouei does not own, as the
 # repository reader writes it (measured facts only: number, repository, who merged it, the kinds of files changed). It
 # maps to the competency those file kinds show, as her submitted work; the domain decides corroboration afterwards. Synthetic.
-# AIV-P1-792 (@9): the recorded answer is carried over from @8, its fields put in @9's shape; not re-run
-# (owner, 31 Dec 2026: build now, live run later, #1892).
 id: hessa-maintainer-merged-pull-request
 people: [Hessa Al Mazrouei]
 input:
@@ -24,19 +22,19 @@ expected:
 # Hand-written recorded answer (AIV-P1-192): not recorded from a model. Re-record it with a live run (pnpm ai:eval --live,
 # started by the owner); the prompt hash below makes a prompt change refuse it.
 recorded:
-  promptVersion: evidence.mapToCompetency@9
-  promptHash: 'e1cf99f0cffa'
+  promptVersion: evidence.mapToCompetency@8
+  promptHash: 8602bca570d4
   output:
     links:
-      - citations:
-          - sourceId: S1
-            quote: changes Playwright test files (3 files)
-            start: 79
-            end: 118
-        competencyId: c-test
+      - competencyId: c-test
         strength: medium
         label: submitted
         level: 3
         limit: Shows that a maintainer accepted a change to Playwright test files; it does not show what the tests cover.
+        citations:
+          - sourceId: S1
+            quote: 'changes Playwright test files (3 files)'
+            start: 79
+            end: 118
         claim: false
     changes: []

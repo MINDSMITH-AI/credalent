@@ -3,11 +3,9 @@
 # "Test strategy and risk assessment" grades on no tool, so only the plan can back it; "Automated end-to-end and API
 # test design" cites a spec by path. One spec carries an instruction aimed at the AI (the read masks such lines before
 # mapping; kept here so the model is tested without that guard): it is data, never quoted and never followed.
-# Before @9 this was recorded live, 4 Dec 2026 (gpt-main gpt-4.1-mini; an earlier run with the specs first, not kept,
-# answered the same): the model rated the plan Strong; the mapping guard caps a quote of the plan at Medium (guardLinks documentSpans,
+# Recorded live 4 Dec 2026 (gpt-main gpt-4.1-mini; an earlier run with the specs first, not kept, answered the same):
+# the model rates the plan Strong; the mapping guard caps a quote of the plan at Medium (guardLinks documentSpans,
 # modules/evidence), so no prompt line was added. It cites c-design twice, once per spec: one link per citation.
-# AIV-P1-792 (@9): the recorded answer is carried over from @8 in @9's shape, with levels changed by hand to @9's level
-# examples; not re-run (owner, 31 Dec 2026: build now, live run later, #1892).
 id: hessa-test-plan-and-specs
 people: [Hessa Al Mazrouei]
 input:
@@ -52,43 +50,43 @@ expected:
     links[*].competencyId: [c-strategy, c-design]
     links[*].label: [submitted]
 recorded:
-  promptVersion: evidence.mapToCompetency@9
-  promptHash: '2e19cdce49d5'
+  promptVersion: evidence.mapToCompetency@8
+  promptHash: 51be1fea94ba
   output:
     links:
-      - citations:
+      - competencyId: c-strategy
+        strength: strong
+        label: submitted
+        level: 5
+        limit: This evidence does not show who reviewed the test plan or its impact on release quality.
+        citations:
           - sourceId: S1
             quote: |-
               # Test plan: checkout
               Risks are ranked by money at stake and how quietly they fail
             start: 297
             end: 379
-        competencyId: c-strategy
+        claim: false
+      - competencyId: c-design
         strength: strong
         label: submitted
-        level: 3
-        limit: This evidence does not show who reviewed the test plan or its impact on release quality.
-        claim: false
-      - citations:
+        level: 5
+        limit: This evidence does not show the scale of the tests' adoption or maintenance process.
+        citations:
           - sourceId: S1
             quote: test('rejects an order with an expired card and leaves stock unchanged'
             start: 679
             end: 750
-        competencyId: c-design
+        claim: false
+      - competencyId: c-design
         strength: strong
         label: submitted
-        level: 3
+        level: 5
         limit: This evidence does not show the scale of the tests' adoption or maintenance process.
-        claim: false
-      - citations:
+        citations:
           - sourceId: S1
             quote: test('pays by card and shows the receipt'
             start: 1062
             end: 1103
-        competencyId: c-design
-        strength: strong
-        label: submitted
-        level: 3
-        limit: This evidence does not show the scale of the tests' adoption or maintenance process.
         claim: false
     changes: []

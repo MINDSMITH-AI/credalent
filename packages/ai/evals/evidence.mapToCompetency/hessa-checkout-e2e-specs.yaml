@@ -4,8 +4,6 @@
 # Mutation check (1 Dec 2026, gpt-main gpt-4.1-mini): with @5's rule-3 wording restored this case still mapped Strong in
 # 15 of 15 live runs (as here, with the config under tests/, and with a TypeScript declaration line added): the model
 # follows the STRONG grade line. The case guards the outcome; prompts.test.ts fails on the old wording.
-# AIV-P1-792 (@9): the recorded answer is carried over from @8 in @9's shape, with levels changed by hand to @9's level
-# examples; not re-run (owner, 31 Dec 2026: build now, live run later, #1892).
 id: hessa-checkout-e2e-specs
 people: [Hessa Al Mazrouei]
 input:
@@ -28,20 +26,20 @@ expected:
     links[*].label: [submitted]
     links[*].strength: [strong]
 recorded:
-  promptVersion: evidence.mapToCompetency@9
-  promptHash: '9d1ac61f9a24'
+  promptVersion: evidence.mapToCompetency@8
+  promptHash: 96398f0a1859
   output:
     links:
-      - citations:
+      - competencyId: c-test
+        strength: strong
+        label: submitted
+        level: 5
+        limit: This evidence does not show the scale of the test suite's adoption or its impact on product quality.
+        citations:
           - sourceId: S1
             quote: authored 148 of 171 commits
             start: 13
             end: 40
-        competencyId: c-test
-        strength: strong
-        label: submitted
-        level: 3
-        limit: This evidence does not show the scale of the test suite's adoption or its impact on product quality.
         claim: false
     changes:
       - competencyId: c-test

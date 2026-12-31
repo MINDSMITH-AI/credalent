@@ -15,7 +15,7 @@ const PROMPT_VERSIONS = [
   'evidence.draftInvitation@1',
   'evidence.draftRequest@4',
   'evidence.firstPass@2',
-  'evidence.mapToCompetency@9',
+  'evidence.mapToCompetency@8',
   'evidence.mapToSkill@1',
   'evidence.parseCv@7',
   'evidence.readCode@1',
