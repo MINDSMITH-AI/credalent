@@ -102,6 +102,20 @@ const row = (n: number, email: string, phone: string | null = null): SheetRow =>
 });
 
 describe('repeatsIn (AIV-P1-782)', () => {
+  it('a row with the email of one and the phone of another makes all three one person', () => {
+    const rows = [
+      row(2, 'omar.haddad@example.com'),
+      row(3, 'omar.work@example.com', '+971500000001'),
+      row(4, 'omar.haddad@example.com', '+971500000001'),
+      row(5, 'omar.work@example.com'),
+    ];
+    expect([...repeatsIn(rows)].toSorted()).toEqual([
+      [3, 2],
+      [4, 2],
+      [5, 2],
+    ]);
+  });
+
   it('names the first row of a person listed again by the same email or phone', () => {
     const rows = [
       row(2, 'omar.haddad@example.com', '+971500000001'),

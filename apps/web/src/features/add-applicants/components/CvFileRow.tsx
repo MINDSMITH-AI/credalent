@@ -52,7 +52,13 @@ export function CvFileRow({
         ? t('emptyFile')
         : tf(upload.message)
       : check
-        ? repeat || (check.known && !check.byEmail && !check.onJob && check.alsoIn.length === 0 && !check.submitted)
+        ? repeat ||
+          (check.known &&
+            !check.byEmail &&
+            !check.onJob &&
+            !check.offJob &&
+            check.alsoIn.length === 0 &&
+            !check.submitted)
           ? [check.name, t('check.duplicate')].filter(Boolean).join(' · ')
           : check.name
             ? t('check.onRecord', { name: check.name })
@@ -98,6 +104,11 @@ export function CvFileRow({
       )}
       {check?.onJob && (
         <Note title={t('check.onJob')}>{t(check.byEmail ? 'check.onJobByEmail' : 'check.onJobDetail')}</Note>
+      )}
+      {check?.offJob && (
+        <Note warn title={t(`check.offJob.${check.offJob}`)}>
+          {t(`check.offJobDetail.${check.offJob}`)}
+        </Note>
       )}
       {check && !repeat && check.alsoIn.length > 0 && (
         <Note title={t('check.existing')}>

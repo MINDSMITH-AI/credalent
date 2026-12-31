@@ -205,8 +205,8 @@ describe('the free read of a CV, kept only when sure (AIV-P1-753)', () => {
 describe('every word of an untrusted file (AIV-P1-782)', () => {
   it('reads what the sure reader refuses: columns, headers and hidden text, and a Word file', async () => {
     const twoColumns = pdf([{ lines: [...lines, [400, 700, 'arjun.menon@example.com']] }]);
-    expect(await readWholeText(twoColumns)).toContain('arjun.menon@example.com');
-    expect(await readWholeText(docx(wordCv, paragraph('arjun.menon@example.com')))).toContain(
+    expect((await readWholeText(twoColumns))?.body).toContain('arjun.menon@example.com');
+    expect((await readWholeText(docx(wordCv, paragraph('arjun.menon@example.com'))))?.margin).toContain(
       'arjun.menon@example.com',
     );
   });
@@ -214,6 +214,8 @@ describe('every word of an untrusted file (AIV-P1-782)', () => {
   it('is null for a file it cannot read whole, never a throw', async () => {
     expect(await readWholeText(new Uint8Array([1, 2, 3]))).toBeNull();
     expect(await readWholeText(docx(paragraph('word '.repeat(30_000))))).toBeNull();
+    // A header cut at the same length: an address past the cut would go unseen.
+    expect(await readWholeText(docx(wordCv, paragraph('word '.repeat(30_000))))).toBeNull();
     // SAFETY: mutation check: did not pass `timeoutMs` to inThread -> this test failed (the text was read)
     expect(await readWholeText(docx(wordCv), 0)).toBeNull();
   });

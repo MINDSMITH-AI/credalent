@@ -132,6 +132,7 @@ export function intakeStore(tx: Tx): IntakeStore {
         .select({
           personId: application.personId,
           jobId: application.jobId,
+          stage: application.stage,
           submittedToClientAt: application.submittedToClientAt,
         })
         .from(application)

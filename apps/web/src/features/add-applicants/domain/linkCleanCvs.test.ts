@@ -126,6 +126,7 @@ describe('checkCleanCvs', () => {
   });
 });
 
+const whole = (body: string | null | undefined) => (typeof body !== 'string' ? null : { body, boxes: '', margin: '' });
 // AIV-P1-782: Arjun Menon is on the job; what makes a CV his, and what does not.
 describe('Scenario: Someone already on the job is recognised', () => {
   const ADDRESS = 'arjun.menon@example.com';
@@ -136,7 +137,7 @@ describe('Scenario: Someone already on the job is recognised', () => {
   const reading = (texts: (string | null)[], people = [arjun]) => {
     const p = ports(Object.fromEntries(ids.map((id, i) => [id, { purpose: 'cv', sha256: hash(i) }])));
     p.intake.checkCvEmails.mockResolvedValue(new Map([[ADDRESS, people]]));
-    return { ...p, readText: async (_: WorkspaceContext, id: string) => texts[ids.indexOf(id) - 1] ?? null };
+    return { ...p, texts: new Map(ids.slice(1).map((id, i) => [id, whole(texts[i])])) };
   };
   const files = ids.slice(1);
   const checksOf = async (p: ReturnType<typeof reading>) => {
@@ -151,11 +152,23 @@ describe('Scenario: Someone already on the job is recognised', () => {
   });
 
   // SAFETY: mutation check: dropped `more.length === 0` -> "two addresses" failed; `size === 1` -> "another CV" failed;
-  // the namesPerson filter -> "without his name" failed; `!another` -> "two records" failed
+  // the isOwner filter -> "without his name" failed; `!another` -> "two records" failed;
+  // `!besideReferee` in isOwner -> "beside a referee" failed; `opensWith` in isOwner -> "named further down" failed
   it.each([
     ['two addresses: one may be a referee', [`${his}\nReferee: priya.nair@example.com`, ''], [arjun]],
     ['another CV of the upload holds it: an agency', [his, `Sneha Iyer ${ADDRESS}`], [arjun]],
     ['without his name: a referee sent his own CV', [`Priya Nair ${ADDRESS}`, ''], [arjun]],
+    ['only a referee is on record', [`Priya Nair\nReferee: Arjun Menon, ${ADDRESS}`, ''], [arjun]],
+    [
+      'his address beside a referee, under his name',
+      [`Arjun Menon Prize 2025\nPriya Nair\nReferences: ${ADDRESS}`, ''],
+      [arjun],
+    ],
+    [
+      'he is named further down',
+      [`Priya Nair\n${'Built payment systems. '.repeat(10)}With Arjun Menon, ${ADDRESS}`, ''],
+      [arjun],
+    ],
     ['two records fit: a person merges them first', [his, ''], [arjun, { ...arjun, personId: 'p2' }]],
     ['his record has no name yet', [his, ''], [{ ...arjun, displayName: null }]],
     ['the CV cannot be read', [null, ''], [arjun]],
@@ -181,7 +194,7 @@ describe('Scenario: Someone already on the job is recognised', () => {
     p.intake.receiveBatch.mock.calls[0]?.[1].arrivals.map((a) => a.person.personId);
   const F2 = files[0] ?? '';
 
-  it('the save files it under him only when it was shown, and applies the whole rule again', async () => {
+  it('the save files it under him only when it was shown, and asks again whose it is', async () => {
     const shown = reading([his, '']);
     await save(shown, [{ fileId: F2, personId: ARJUN }]);
     expect(filedAs(shown)).toEqual([ARJUN, undefined]);
