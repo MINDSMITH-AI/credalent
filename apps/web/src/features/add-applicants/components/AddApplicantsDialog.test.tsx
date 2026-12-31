@@ -44,7 +44,7 @@ const props: ComponentProps<typeof AddApplicantsDialog> = {
   readyCount: 1,
   unsavedCount: 6,
   failedCount: 2,
-  check: { files: 0, people: 0, merged: 0, submitted: 0, repeats: new Set() },
+  check: { files: 0, people: 0, adds: 0, merged: 0, submitted: 0, repeats: new Set() },
   checking: false,
   checkError: null,
   onRemove: () => {},
@@ -123,12 +123,12 @@ describe('Add CVs list (AIV-P1-111)', () => {
     expect(document.activeElement).toBe(screen.getByRole('dialog'));
   });
 
-  it('the add button counts the ready CVs, disabled until they can be saved', () => {
+  it('the add button counts the people the ready CVs add, disabled until they can be saved', () => {
     show({ canSubmit: false, readyCount: 0 });
     expect(screen.getByRole('button', { name: 'Add CVs' })).toHaveProperty('disabled', true);
     cleanup();
-    show({ readyCount: 47 });
-    expect(screen.getByRole('button', { name: 'Add 47 CVs' })).toHaveProperty('disabled', false);
+    show({ readyCount: 47, check: { ...props.check, adds: 46 } });
+    expect(screen.getByRole('button', { name: 'Add 46 people' })).toHaveProperty('disabled', false);
   });
 
   // AIV-P1-267: an upload that did not finish (network, storage) says so and offers "Try again"; a refused file does not.
@@ -159,23 +159,33 @@ describe('Add CVs list (AIV-P1-111)', () => {
   });
 });
 
-// AIV-P1-104, AIV-P1-165: nothing is chosen or ticked for the recruiter, and the hint under the box says what is missing.
+// AIV-P1-104, AIV-P1-165: nothing is chosen or ticked for the recruiter, and the hint beside the button says what is missing.
 /** The disabled add button's hint. */
 const hint = () => {
-  const add = screen.getByRole('button', { name: 'Add 1 CV' });
+  const add = screen.getByRole('button', { name: 'Add 7 people' });
   expect(add).toHaveProperty('disabled', true);
   return document.getElementById(add.getAttribute('aria-describedby') ?? '')?.textContent;
 };
 
 describe('Scenario: The add button waits for the confirmation', () => {
+  // AIV-P1-782 (F81, F82): 8 files, one of them a duplicate, are 7 people; the reason stands in the button's own footer.
+  const eight = {
+    readyCount: 8,
+    check: { files: 8, people: 7, adds: 7, merged: 1, submitted: 0, repeats: new Set('8') },
+  };
+  it('stands in the footer with the button, not up at the box', () => {
+    show({ ...eight, confirmed: false, canSubmit: false });
+    const footer = screen.getByRole('button', { name: 'Add 7 people' }).closest('[data-dialog-footer]');
+    expect(footer?.textContent).toContain('8 CVs ready to addTick the box above to add these CVs.');
+  });
   const confirmation = 'I am responsible for having the right to process these CVs for Senior AI Engineer.';
   it('an unticked box: the source first, then the tick', async () => {
     const onConfirmedChange = vi.fn();
-    show({ source: '', confirmed: false, canSubmit: false, onConfirmedChange });
+    show({ ...eight, source: '', confirmed: false, canSubmit: false, onConfirmedChange });
     expect(hint()).toBe('Choose where they came from to add them.');
     cleanup();
-    show({ confirmed: false, canSubmit: false, onConfirmedChange });
-    expect(hint()).toBe('Confirm the line above to add these CVs.');
+    show({ ...eight, confirmed: false, canSubmit: false, onConfirmedChange });
+    expect(hint()).toBe('Tick the box above to add these CVs.');
     const box = screen.getByRole('checkbox', { name: confirmation });
     expect(box).toHaveProperty('checked', false);
     box.focus();
@@ -189,6 +199,9 @@ describe('Scenario: The check summarises the batch', () => {
   const check = (key: string, extra: Partial<CvCheck> = {}): CvCheck => ({
     fileId: ID,
     key,
+    sha256: key,
+    emails: [],
+    byEmail: false,
     known: false,
     name: null,
     onJob: false,
@@ -221,7 +234,7 @@ describe('Scenario: The check summarises the batch', () => {
   it('heads the list with the counts and marks each file with its duplicates and submissions', () => {
     show({
       rows: checked,
-      check: { files: 48, people: 46, merged: 2, submitted: 1, repeats: new Set(['s2']) },
+      check: { files: 48, people: 46, adds: 46, merged: 2, submitted: 1, repeats: new Set(['s2']) },
     });
     expect(screen.getByRole('heading', { name: 'Review files' })).toBeTruthy();
     expect(
@@ -234,6 +247,15 @@ describe('Scenario: The check summarises the batch', () => {
       'PDFcv-sample-s2.pdfSneha Iyer · Duplicate mergedUploaded',
       'PDFcv-sample-n.pdfNew candidateUploaded',
     ]);
+  });
+
+  it('names someone known by the email in the CV, and says adding it adds no second person (AIV-P1-782)', () => {
+    const arjun = check('arjun', { known: true, byEmail: true, name: 'Arjun Menon', onJob: true });
+    show({ rows: [{ key: 'm', name: 'cv-sample-m.pdf', upload: done, check: arjun }] });
+    expect(screen.getByRole('listitem').textContent).toBe(
+      'PDFcv-sample-m.pdfArjun Menon · Candidate on recordUploadedAlready on this jobThe email and name in this CV match. It is added to their application: no second person.',
+    );
+    expect(screen.getByRole('button', { name: 'Add CVs' })).toBeTruthy();
   });
 
   it('says it is still checking until every ready CV has its check', () => {

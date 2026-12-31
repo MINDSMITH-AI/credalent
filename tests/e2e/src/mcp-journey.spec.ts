@@ -197,7 +197,7 @@ async function uploadCvs(page: Page, cvs: ReturnType<typeof cvsFor>) {
       name: 'I am responsible for having the right to process these CVs for Platform Engineer.',
     })
     .check();
-  await dialog.getByRole('button', { name: 'Add 5 CVs' }).click();
+  await dialog.getByRole('button', { name: 'Add 5 people' }).click();
   await expect(dialog.getByText(/^5 people added to Platform Engineer\./)).toBeVisible();
 }
 

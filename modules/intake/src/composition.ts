@@ -110,7 +110,7 @@ export type ChannelFilePorts = Pick<ChannelPorts, 'fileState' | 'storeFile' | 'd
  */
 export function createIntake(
   workspaces: Pick<WorkspacesContract, 'authorize' | 'getWorkspace' | 'listClients' | 'getSettings' | 'jobsInReach'>,
-  candidates: Pick<CandidatesContract, 'findOrCreatePerson' | 'findPerson' | 'getPerson'>,
+  candidates: Pick<CandidatesContract, 'findOrCreatePerson' | 'findPerson' | 'findPeopleByEmail' | 'getPerson'>,
   jobs: Pick<JobsContract, 'getJob' | 'jobsFor'>,
   /** The candidates composition's `displayNamesInWorkspace` (AIV-P1-086). */
   displayNames: Ports['displayNames'],
@@ -199,6 +199,7 @@ export function createIntake(
     ...(removal && { removal }),
     ...(existing && { existing }),
     findOrCreatePerson: (ctx, input, job) => candidates.findOrCreatePerson(ctx, input, job),
+    findPeopleByEmail: (ctx, emails, job) => candidates.findPeopleByEmail(ctx, emails, job),
     findPerson: (ctx, identifier, job) => candidates.findPerson(ctx, identifier, job),
     jobsInReach: (ctx) => workspaces.jobsInReach(ctx),
     jobSummary: async (ctx, jobId) => {

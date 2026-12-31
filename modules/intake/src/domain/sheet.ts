@@ -134,3 +134,20 @@ export function readRows(
   });
   return { rows, links };
 }
+
+/**
+ * The rows that are a person of an earlier row, by one email or phone (AIV-P1-782), each with that person's first row:
+ * what adding them files as one person.
+ */
+export function repeatsIn(rows: readonly SheetRow[]): Map<number, number> {
+  const first = new Map<string, number>();
+  const repeats = new Map<number, number>();
+  for (const r of rows) {
+    if (r.problem !== null) continue;
+    const keys = r.phone ? [r.email, r.phone] : [r.email];
+    const earlier = keys.flatMap((k) => first.get(k) ?? [])[0];
+    if (earlier !== undefined) repeats.set(r.row, earlier);
+    for (const k of keys) if (!first.has(k)) first.set(k, earlier ?? r.row);
+  }
+  return repeats;
+}

@@ -317,14 +317,16 @@ describe('Scenario: One primary action and next / previous (AIV-P1-165 §11, AIV
   // AIV-P2-165: an answer waiting to be reviewed is no reason to lead with "Request evidence" again.
   // SAFETY: mutation check: dropped `requestState !== 'answered'` from nothingBacked -> this test failed (Request evidence was primary)
   it.each([
-    [null, true],
-    ['answered', false],
-  ] as const)('nothing backed, request %s: "Request evidence" primary %s', (requestState, primary) => {
+    [null, 'new', true],
+    ['answered', 'new', false],
+    // AIV-P1-782: off the job, asking them for more is not the first thing to do.
+    [null, 'removed', false],
+  ] as const)('nothing backed, request %s, stage %s: "Request evidence" primary %s', (requestState, stage, primary) => {
     const row = {
       id: 'a-1',
       personId: 'p-1',
       name: 'Maria Santos',
-      stage: 'new',
+      stage,
       score: null,
       noEvidence: true,
     } as const;
@@ -734,19 +736,19 @@ describe('CandidateProfile states', () => {
     expect(screen.queryByRole('button', { name: /Try again/ })).toBeNull();
   });
 
-  it('says how many CV lines could not be cited, never which, and nothing when none (AIV-P1-156)', () => {
+  it('says how many CV lines could not be used, never which, and nothing when none (AIV-P1-156)', () => {
     show(ready(scored, null, { uncitedLinkCount: 1 }));
     expect(
       screen.getByText(
-        'One line from this CV could not be cited, so it was not mapped. The CV is unchanged. Read it in full for them.',
+        'One line from this CV was read but could not be used. The CV is unchanged. Read it in full for them.',
       ),
     ).toBeTruthy();
     cleanup();
     show(ready(scored, null, { uncitedLinkCount: 3 }));
-    expect(screen.getByText(/^3 lines from this CV could not be cited, so they were not mapped\./)).toBeTruthy();
+    expect(screen.getByText(/^3 lines from this CV were read but could not be used\./)).toBeTruthy();
     cleanup();
     show(ready(scored));
-    expect(screen.queryByText(/could not be cited/)).toBeNull();
+    expect(screen.queryByText(/could not be used/)).toBeNull();
   });
 
   it('links "Candidates" in the breadcrumb only when the server says this member may open it (AIV-P1-048)', () => {

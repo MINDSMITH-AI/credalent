@@ -477,9 +477,14 @@ describe('Inbox bulk actions', () => {
       done: 1,
       total: 2,
       skipped: [{ name: 'Paolo Garcia', reason: 'withdrawn' as const }],
+      jobs: [{ id: 'job-1', title: 'Platform Engineer' }],
     };
     show(<Inbox view={ready()} bulk={bulk({ done: outcome })} />);
-    expect(screen.getByText('1 of 2 done. Paolo Garcia withdrew the application.')).toBeTruthy();
+    // AIV-P1-782: and where the person who moved now is.
+    expect(screen.getByRole('link', { name: 'See them in Platform Engineer' }).getAttribute('href')).toBe(
+      '/app/jobs/job-1/candidates',
+    );
+    expect(screen.getByText(/^1 of 2 done\. Paolo Garcia withdrew the application\./)).toBeTruthy();
   });
 });
 

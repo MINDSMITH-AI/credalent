@@ -30,6 +30,7 @@ import {
 //   with their emails, phones, files (each opens through the 5-minute file link, never a URL in the address bar) and
 //   jobs, a basis line ("Same email, same phone, same name"), and "Different" on what does not match. None of it is
 //   drawn on an artboard;
+// - AIV-P1-782: each side states its score on this job, and a line says the one who stays is assessed again;
 // - AIV-P1-776: several possible duplicates sit under one "3 possible duplicates" disclosure, which no artboard draws.
 
 /** The row's duplicate flags and actions; renders nothing for a row without duplicates or a viewer who cannot merge. */
@@ -130,6 +131,9 @@ export function DuplicateActions({
                   <Side heading={t('stays', { name: p.survivor.name })} side={p.survivor} different={different} />
                   <Side heading={t('mergedIn', { name: p.merged.name })} side={p.merged} different={different} />
                 </div>
+                {(p.survivor.score || p.merged.score) && (
+                  <p className="mt-4 font-bold">{t('assessedAgain', { name: p.survivor.name })}</p>
+                )}
                 <p className="mt-4 font-bold">{t('nothingDeleted', { name: p.survivor.name })}</p>
                 {reasonField}
               </PreviewConfirmCard>
@@ -189,6 +193,8 @@ function Side({
           {values(side.phones)}
           {mark(different.phones)}
         </dd>
+        <dt className="text-text-2">{t('fields.score')}</dt>
+        <dd>{side.score ? t('score', side.score) : t('noScore')}</dd>
         <dt className="text-text-2">{t('fields.files')}</dt>
         <dd>
           {side.files.length === 0 ? (

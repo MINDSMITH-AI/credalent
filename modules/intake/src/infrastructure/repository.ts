@@ -58,6 +58,9 @@ export async function holdApplication(tx: Tx, workspaceId: string, applicationId
     .where(and(eq(application.workspaceId, workspaceId), eq(application.id, applicationId)));
 }
 
+/** Still on the job (AIV-P1-782): someone removed or withdrawn is in no count of it. */
+const stillOnJob = notInArray(application.stage, ['removed', 'withdrawn']);
+
 /**
  * The intake store over a workspace-scoped transaction. The `workspace_id` filter here is the first layer; row-level
  * security on the transaction's `app.workspace_id` is the second (ADR-005).
@@ -274,7 +277,7 @@ export function intakeStore(tx: Tx): IntakeStore {
             eq(application.workspaceId, workspaceId),
             eq(application.id, applicationId),
             eq(application.held, true),
-            notInArray(application.stage, ['removed', 'withdrawn']),
+            stillOnJob,
           ),
         )
         .returning({ id: application.id });
@@ -403,7 +406,7 @@ export function intakeStore(tx: Tx): IntakeStore {
       await tx.delete(outlookLink).where(eq(outlookLink.workspaceId, workspaceId));
     },
     async listNewForJobs(workspaceId, jobIds) {
-      // The inner join drops an application a duplicate merge emptied (AIV-P1-018), as countForJobs does.
+      // The inner join drops an application a duplicate merge emptied (AIV-P1-018), as peopleOnJobs does.
       const rows = await tx
         .select({
           jobId: application.jobId,
@@ -439,21 +442,15 @@ export function intakeStore(tx: Tx): IntakeStore {
       }
       return [...byApplication.values()];
     },
-    async countForJobs(workspaceId, jobIds) {
-      // The inner join drops only an application a duplicate merge emptied (AIV-P1-018), which no longer counts.
+    async peopleOnJobs(workspaceId, jobIds) {
       const rows = await tx
-        .select({ jobId: application.jobId, total: sql<number>`count(distinct ${application.id})`.mapWith(Number) })
+        .select({ jobId: application.jobId, personId: application.personId })
         .from(application)
-        .innerJoin(
-          applicationSource,
-          and(
-            eq(applicationSource.workspaceId, application.workspaceId),
-            eq(applicationSource.applicationId, application.id),
-          ),
-        )
-        .where(and(eq(application.workspaceId, workspaceId), anyOf(application.jobId, jobIds)))
-        .groupBy(application.jobId);
-      return new Map(rows.map((row) => [row.jobId, row.total]));
+        // An application a duplicate merge emptied (AIV-P1-018) no longer counts.
+        .where(and(eq(application.workspaceId, workspaceId), anyOf(application.jobId, jobIds), stillOnJob, hasSource));
+      const byJob = new Map<string, Set<string>>();
+      for (const { jobId, personId } of rows) byJob.set(jobId, (byJob.get(jobId) ?? new Set()).add(personId));
+      return byJob;
     },
     async countBySource(workspaceId, jobId) {
       const rows = await tx
@@ -472,6 +469,7 @@ export function intakeStore(tx: Tx): IntakeStore {
         // A member's added work link is stored as a `recruiter` source: not an arrival, so not counted.
         .where(
           and(
+            stillOnJob,
             eq(application.workspaceId, workspaceId),
             eq(application.jobId, jobId),
             ne(applicationSource.source, 'recruiter'),

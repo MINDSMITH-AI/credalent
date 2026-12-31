@@ -13,7 +13,16 @@ import { labelName, type CandidateRow } from '../domain/ranking.ts';
  * The open preview and what the last confirm did. `askOwn` (AIV-P2-163): when the preview opened for an evidence
  * request, the recruiter may instead ask only her own questions and practical facts, which score nothing.
  */
-export function AssessPreview({ view, askOwn }: { view: AssessFullyView; askOwn?: () => void }) {
+export function AssessPreview({
+  view,
+  askOwn,
+  themHref,
+}: {
+  view: AssessFullyView;
+  askOwn?: () => void;
+  /** Where the people just moved are on the page (AIV-P1-782); left out on a profile, which is the person. */
+  themHref?: string;
+}) {
   const t = useTranslations('ranking.assess');
   const tRank = useTranslations('ranking');
   const tConfirm = useTranslations('mcp.confirm');
@@ -25,7 +34,21 @@ export function AssessPreview({ view, askOwn }: { view: AssessFullyView; askOwn?
   }, [refused]);
   return (
     <>
-      <SuccessBanner>{done !== null && t('done', { count: done })}</SuccessBanner>
+      <SuccessBanner>
+        {done !== null && (
+          <>
+            {t('done', { count: done })}
+            {themHref && (
+              <>
+                {' '}
+                <a href={themHref} className="underline underline-offset-3">
+                  {t('seeThem')}
+                </a>
+              </>
+            )}
+          </>
+        )}
+      </SuccessBanner>
       {refused && (
         <p ref={alert} tabIndex={-1} role="alert" className="text-body text-text">
           {t('refused')}

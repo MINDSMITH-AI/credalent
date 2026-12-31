@@ -1,7 +1,6 @@
-import { MAX_BATCH_ARRIVALS } from '@credalent/intake';
 import { useEffect, useRef, useState, type Dispatch, type RefObject, type SetStateAction } from 'react';
 import { saveFailure, type SaveFailure } from '@/features/shell/domain/saveFailure.ts';
-import type { CheckCvsResult, CvRow } from '../domain/addApplicants.ts';
+import { CHECK_AT_ONCE, settleMatches, type CheckCvsResult, type CvRow } from '../domain/addApplicants.ts';
 import type { checkCvs } from '../services/addApplicants.ts';
 
 /**
@@ -30,10 +29,10 @@ export function useCvChecks(
     const mine = session.current;
     checking.current = true;
     services
-      // One call takes a save's worth; the next round takes the rest, and the list merges duplicates across them.
+      // The next round takes the rest, and the list compares them across rounds.
       .checkCvs({
         jobId,
-        fileIds: uncheckedKey.slice(uncheckedKey.indexOf(':') + 1).split(',', MAX_BATCH_ARRIVALS),
+        fileIds: uncheckedKey.slice(uncheckedKey.indexOf(':') + 1).split(',', CHECK_AT_ONCE),
       })
       .then((outcome) => {
         if (session.current !== mine) return;
@@ -42,10 +41,12 @@ export function useCvChecks(
         if (!outcome.ok) return setCheckError(outcome.error);
         const byFile = new Map(outcome.checks.map((c) => [c.fileId, c]));
         setRows((list) =>
-          list.map((r) => {
-            const check = r.upload.phase === 'done' ? byFile.get(r.upload.fileId) : undefined;
-            return check ? { ...r, check } : r;
-          }),
+          settleMatches(
+            list.map((r) => {
+              const check = r.upload.phase === 'done' ? byFile.get(r.upload.fileId) : undefined;
+              return check ? { ...r, check } : r;
+            }),
+          ),
         );
       })
       .catch((error: unknown) => {

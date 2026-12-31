@@ -1,6 +1,19 @@
 import { anyOf, uuidArray } from '@credalent/db/any-of';
 import { DbQueryError, type Tx } from '@credalent/db/client';
-import { and, asc, desc, eq, getTableColumns, inArray, isNotNull, isNull, ne, or, sql } from 'drizzle-orm';
+import {
+  and,
+  arrayOverlaps,
+  asc,
+  desc,
+  eq,
+  getTableColumns,
+  inArray,
+  isNotNull,
+  isNull,
+  ne,
+  or,
+  sql,
+} from 'drizzle-orm';
 import type { MergeStore } from '../application/merge.ts';
 import type { NoteStore } from '../application/notes.ts';
 import type { CandidateStore } from '../application/people.ts';
@@ -83,6 +96,23 @@ export function candidateStore(tx: Tx): CandidateStore & MergeStore {
       return [...found.values()].toSorted(
         (a, b) => +a.person.createdAt - +b.person.createdAt || a.person.id.localeCompare(b.person.id),
       );
+    },
+    // shortcut: no index on `emails`: the check before adding scans the workspace's people once per call; add a GIN index
+    // past ~5,000 people, as for detectDuplicates.
+    async peopleWithEmail(workspaceId, emails) {
+      const rows = await tx
+        .select(personColumns)
+        .from(person)
+        .where(and(eq(person.workspaceId, workspaceId), arrayOverlaps(person.emails, emails)));
+      const found: { email: string; person: Person }[] = [];
+      for (const row of rows) {
+        let current: Person | null = row;
+        for (let hops = 0; current?.mergedIntoId && hops < 20; hops++)
+          current = await store.getPerson(workspaceId, current.mergedIntoId);
+        if (!current || current.mergedIntoId) continue;
+        for (const email of row.emails) if (emails.includes(email)) found.push({ email, person: current });
+      }
+      return found;
     },
     async insertPerson(values, identifiers) {
       try {

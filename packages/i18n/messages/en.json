@@ -1058,6 +1058,7 @@
         "failed": "That did not work. Try again in a moment.",
         "quota_reached": "This month’s evidence checks are used up. This waits until more are available."
       },
+      "uncited": "{count, plural, one {One line from this CV was read but could not be used.} other {# lines from this CV were read but could not be used.}} Read the CV for them.",
       "nothingFound": "We read this CV but found nothing that speaks to this job’s competencies.",
       "reassess": "Re-assess",
       "reassessFor": "Re-assess {name}",
@@ -2307,6 +2308,7 @@
       "done": {
         "assessing": "{count, plural, one {# person} other {# people}} moved to full assessment.",
         "in_pool": "{count, plural, one {# person} other {# people}} saved for later.",
+        "seeThem": "See them in {title}",
         "some": "{done} of {total} done.",
         "withdrawn": "{name} withdrew the application.",
         "moved": "{name} had already left the Inbox."
@@ -10616,13 +10618,14 @@
     "remove": "Remove {name}",
     "retry": "Try again {name}",
     "over": "{count, plural, one {# more CV was not added: {max, number} at a time. Add it after these.} other {# more CVs were not added: {max, number} at a time. Add them after these.}}",
-    "submit": "{count, plural, =0 {Add CVs} one {Add # CV} other {Add # CVs}}",
+    "submit": "{count, plural, =0 {Add CVs} one {Add # person} other {Add # people}}",
     "sourceHint": "Choose where they came from to add them.",
-    "confirmHint": "Confirm the line above to add these CVs.",
+    "checkingHint": "The button works once the check above is done.",
+    "confirmHint": "Tick the box above to add these CVs.",
     "confirmationRequired": "Confirm you are responsible for the right to process these CVs.",
     "done": "Done",
     "goToRanking": "Go to ranking",
-    "added": "{count, plural, =0 {No new applications: each CV was already filed for this job.} one {# person added to {title}. Credalent reads the CV now. Nobody is assessed until you choose Assess fully.} other {# people added to {title}. Credalent reads each CV now. Nobody is assessed until you choose Assess fully.}}",
+    "added": "{count, plural, =0 {No new applications: each person was already on this job.} one {# person added to {title}. Credalent reads the CV now. Nobody is assessed until you choose Assess fully.} other {# people added to {title}. Credalent reads each CV now. Nobody is assessed until you choose Assess fully.}}",
     "jobNotFound": "This job does not exist or you do not have access.",
     "alreadyAdded": "These CVs were already added to this job.",
     "check": {
@@ -10634,6 +10637,7 @@
       "duplicate": "Duplicate merged",
       "onJob": "Already on this job",
       "onJobDetail": "This CV adds a source to the existing application, not a second one.",
+      "onJobByEmail": "The email and name in this CV match. It is added to their application: no second person.",
       "existing": "Existing candidate in this workspace",
       "alsoIn": "Also in {title}.",
       "crossJob": "This is a cross-job match, not a duplicate within this upload.",
@@ -10664,7 +10668,7 @@
       "done": "Uploaded",
       "error": "Not added",
       "created": "Added",
-      "sourceAdded": "Same CV, source added"
+      "sourceAdded": "Added to their application"
     },
     "chooseFolder": "Choose a folder",
     "opening": "Opening…",
@@ -10772,6 +10776,7 @@
     "spreadsheet": "Spreadsheet",
     "added": "{count, plural, one {# person added to {title}.} other {# people added to {title}.}} Credalent reads each CV next.",
     "addedSome": "{count, plural, one {# person added to {title}.} other {# people added to {title}.}} Credalent reads {read, plural, one {# CV} other {# CVs}} next. {missing, plural, one {# has} other {# have}} no CV yet.",
+    "addedNoCv": "{count, plural, one {# person added to {title}. Add their CV to assess them.} other {# people added to {title}. Add their CVs to assess them.}}",
     "addedNone": "{count, plural, one {# person added to {title}.} other {# people added to {title}.}} None of their CV links could be read. Add their CVs.",
     "toCandidates": "See the candidates",
     "mapping": {
@@ -10792,6 +10797,7 @@
       "title": "Check before adding",
       "caption": "{count, plural, one {# person to add} other {# people to add}}{submitted, plural, =0 {} one { · # was already submitted to this client} other { · # were already submitted to this client}}",
       "flags": "Duplicates and submissions",
+      "repeat": "Same person as row {row}",
       "captionOnJob": "{count, plural, one {# person to add} other {# people to add}} · {onJob} already on this job{submitted, plural, =0 {} one { · # was already submitted to this client} other { · # were already submitted to this client}}",
       "row": "Row",
       "name": "Name",
@@ -11389,6 +11395,7 @@
         "name": "Name",
         "emails": "Email",
         "phones": "Phone",
+        "score": "Score on this job",
         "files": "CV and files"
       },
       "different": "Different",
@@ -11403,6 +11410,9 @@
       "evidence": "{count, plural, =0 {No evidence sources} one {# evidence source} other {# evidence sources}}",
       "stage": "Stage: {stage}",
       "stageKept": "Stage: {stage}. Both applied to this job: the applications combine at the stage of the one that stays, {kept}.",
+      "score": "{backed} of 100 backed by evidence · up to {upTo} if claims hold",
+      "noScore": "Not assessed for this job",
+      "assessedAgain": "{name} is assessed again on the combined evidence, so the score can change.",
       "nothingDeleted": "Nothing is deleted. The applications, sources and evidence combine on {name}, and an admin can undo the merge.",
       "reason": "Reason, recorded in the audit log",
       "confirm": "Merge",
@@ -11544,6 +11554,7 @@
       "new": "New",
       "first_pass_done": "Must-haves checked",
       "assessing": "Assessing",
+      "assessed": "Assessed",
       "interview": "Chosen for interview",
       "in_process": "In process",
       "in_pool": "Saved for later",
@@ -11721,6 +11732,10 @@
     },
     "archived": "Archived",
     "emptyNotAssessed": "No one is assessed for this job yet.",
+    "addCv": "Add CV",
+    "addCvFor": "Add CV: {name}",
+    "addedAt": "Added {at, date, fullDate}, {at, time, clock} {zone}",
+    "tiedOnBacked": "When two scores backed by evidence are equal, the higher “up to” score comes first.",
     "notAssessed": {
       "count": "{count, number} not assessed yet",
       "label": "Not assessed yet",
@@ -11771,6 +11786,7 @@
       "failed": "The assessment could not start.",
       "queued": "Assessment started. The row updates when it is done.",
       "done": "{count, plural, one {# person} other {# people}} moved to full assessment.",
+      "seeThem": "See them",
       "refused": "Someone left this job since the preview. Nothing was changed.",
       "pending": "Starting…",
       "cancel": "Cancel"
@@ -12035,7 +12051,7 @@
     },
     "noteHidden": "{citation} · Some text is not visible on the page ({count, plural, one {# place} other {# places}})",
     "loading": "Loading the candidate profile…",
-    "uncited": "{count, plural, =1 {One line from this CV could not be cited, so it was not mapped.} other {# lines from this CV could not be cited, so they were not mapped.}} The CV is unchanged. Read it in full for them.",
+    "uncited": "{count, plural, =1 {One line from this CV was read but could not be used.} other {# lines from this CV were read but could not be used.}} The CV is unchanged. Read it in full for them.",
     "history": {
       "assessed": "Evidence assessed",
       "interview": "Interview",

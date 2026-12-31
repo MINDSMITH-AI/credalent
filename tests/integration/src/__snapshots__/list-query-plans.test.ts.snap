@@ -624,7 +624,7 @@ exports[`AIV-P1-574: the pages read in batches > Scenario: Every page shows the 
     "you": {},
   },
   "jobs": {
-    "all": "ae41d223e44562ec",
+    "all": "8fdd1e5d5788024b",
     "header": {
       "add": null,
       "addLocked": null,
@@ -661,15 +661,15 @@ exports[`AIV-P1-574: the pages read in batches > Scenario: Every page shows the 
         "workMode": null,
       },
       {
-        "assessed": 79,
-        "backed": 79,
+        "assessed": 78,
+        "backed": 78,
         "best": {
           "backed": 72,
           "upTo": 80,
         },
         "client": null,
         "id": "6421f2db-e88a-421a-8275-df3b51d1947d",
-        "imported": 99,
+        "imported": 98,
         "interviews": {
           "scorecardsDue": 0,
           "scorecardsToFill": 0,
@@ -688,15 +688,15 @@ exports[`AIV-P1-574: the pages read in batches > Scenario: Every page shows the 
         "workMode": null,
       },
       {
-        "assessed": 79,
-        "backed": 79,
+        "assessed": 78,
+        "backed": 78,
         "best": {
           "backed": 64,
           "upTo": 80,
         },
         "client": null,
         "id": "622d0bd5-4e40-418b-878c-5334ffc09347",
-        "imported": 99,
+        "imported": 98,
         "interviews": {
           "scorecardsDue": 0,
           "scorecardsToFill": 0,
@@ -875,7 +875,7 @@ exports[`AIV-P1-574: the pages read in batches > Scenario: Every page shows the 
     "you": {},
   },
   "jobs": {
-    "all": "3ae286f2a2e120bd",
+    "all": "f4882c25216e7e70",
     "header": {
       "add": null,
       "addLocked": null,
@@ -908,11 +908,11 @@ exports[`AIV-P1-574: the pages read in batches > Scenario: Every page shows the 
         "workMode": null,
       },
       {
-        "assessed": 79,
-        "backed": 79,
+        "assessed": 78,
+        "backed": 78,
         "client": null,
         "id": "6421f2db-e88a-421a-8275-df3b51d1947d",
-        "imported": 99,
+        "imported": 98,
         "interviews": {
           "scorecardsDue": 0,
           "scorecardsToFill": 0,
@@ -931,11 +931,11 @@ exports[`AIV-P1-574: the pages read in batches > Scenario: Every page shows the 
         "workMode": null,
       },
       {
-        "assessed": 79,
-        "backed": 79,
+        "assessed": 78,
+        "backed": 78,
         "client": null,
         "id": "622d0bd5-4e40-418b-878c-5334ffc09347",
-        "imported": 99,
+        "imported": 98,
         "interviews": {
           "scorecardsDue": 0,
           "scorecardsToFill": 0,
@@ -1328,7 +1328,7 @@ exports[`AIV-P1-574: the pages read in batches > Scenario: Every page shows the 
     },
   },
   "jobs": {
-    "all": "178baa9bc9b8195b",
+    "all": "5ca6543ad672aa6b",
     "header": {
       "add": "Add a job",
       "addLocked": null,
@@ -1434,15 +1434,15 @@ exports[`AIV-P1-574: the pages read in batches > Scenario: Every page shows the 
         "workMode": null,
       },
       {
-        "assessed": 79,
-        "backed": 79,
+        "assessed": 78,
+        "backed": 78,
         "best": {
           "backed": 72,
           "upTo": 80,
         },
         "client": "Client 2",
         "id": "6421f2db-e88a-421a-8275-df3b51d1947d",
-        "imported": 99,
+        "imported": 98,
         "interviews": {
           "scorecardsDue": 0,
           "scorecardsToFill": 0,

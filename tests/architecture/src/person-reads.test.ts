@@ -34,6 +34,10 @@ export const PERSON_READS: Record<string, Scope> = {
     test: 'group-candidates.test.ts',
     title: 'Scenario: On no visible job. She does not find them by list, search or exact email',
   },
+  'candidates.findPeopleByEmail': {
+    test: 'group-people.test.ts',
+    title: 'Scenario: a CV known by its address. Only someone she reaches; anyone else reads as nobody',
+  },
   'candidates.getPerson': {
     test: 'group-candidates.test.ts',
     title: 'Scenario: One candidate, one record. The other job is not named, counted or listed on it',

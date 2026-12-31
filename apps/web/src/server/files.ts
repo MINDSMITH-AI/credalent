@@ -1,9 +1,13 @@
 import 'server-only';
 import { createAudit } from '@credalent/audit/composition';
+import { limiter } from '@credalent/db/consumer';
+import { readWholeText } from '@credalent/documents';
 import type { FilesContract } from '@credalent/files';
 import { createBlobStore, createCleanFileReader, createCvLinkFetcher, createFiles } from '@credalent/files/composition';
 import { createFilesInReach } from '@credalent/evidence/composition';
 import { createPeopleInReach, readFilesOnJobsAsSystem } from '@credalent/intake/composition';
+import { log } from '@credalent/observability';
+import type { WorkspaceContext } from '@credalent/workspaces';
 import { getDb } from './db';
 import { env } from './env';
 import { getWorkspaces } from './workspace';
@@ -54,6 +58,26 @@ export function getCleanFileReader() {
   if (!blobs) return null;
   logoReader ??= createCleanFileReader(blobs);
   return logoReader;
+}
+
+// One CV at a time in a process: each may take the thread's 256 MB, and the replica has 1 GB for everyone.
+const oneAtATime = limiter(1);
+/** An honest CV reads well inside this; a hostile one holds the line no longer. */
+const CV_TEXT_MS = 5_000;
+
+/**
+ * A clean CV's whole text, in a thread with time and memory limits (AIV-P1-782: is this someone already on record). Null
+ * when it cannot be read. The caller has checked that the member may use the file. Never logged.
+ */
+export async function readCvText(ctx: WorkspaceContext, fileId: string): Promise<string | null> {
+  try {
+    const file = await getCleanFileReader()?.(ctx.tx, ctx.workspaceId, fileId);
+    if (!file || typeof file === 'string' || file.purpose !== 'cv') return null;
+    return await oneAtATime(() => readWholeText(new Uint8Array(file.data), CV_TEXT_MS));
+  } catch (error) {
+    log.warn({ area: 'files', fileId, 'error.type': error instanceof Error ? error.name : 'unknown' }, 'cv not read');
+    return null;
+  }
 }
 
 let cvLinkFetcher: ReturnType<typeof createCvLinkFetcher> | undefined;
