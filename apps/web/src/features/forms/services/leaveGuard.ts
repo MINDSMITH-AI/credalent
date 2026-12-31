@@ -43,12 +43,16 @@ const hold = () => window.history.pushState({ ...window.history.state, [HELD]: t
  * second history entry (`arm`), so Back first lands on the same page, where `onBack` asks. `leave` then goes where Back
  * was going. A held entry of a form that is clean again is stepped over, so Back never seems to do nothing; it is not
  * removed on save, as that would race with the page the save opens.
+ * shortcut: a jump over several entries at once (a long press on Back) leaves without asking, as how far to jump back is
+ * not known; use the Navigation API once every supported browser has it.
  */
 export function guardBack(isDirty: () => boolean, onBack: () => void) {
+  const page = window.location.pathname;
   // Also after coming back to a held entry from another page.
   let armed = held();
   const popped = () => {
-    if (!armed || held()) return;
+    // No state: a link within the page ("Skip to content") adds an entry of its own, and nobody leaves.
+    if (!armed || !window.history.state || held() || window.location.pathname !== page) return;
     if (isDirty()) {
       hold();
       onBack();
@@ -60,7 +64,8 @@ export function guardBack(isDirty: () => boolean, onBack: () => void) {
   window.addEventListener('popstate', popped);
   return {
     arm: () => {
-      if (!held()) hold();
+      // Armed is enough: a refresh of the page's data drops the mark from the entry, not the entry.
+      if (!armed && !held()) hold();
       armed = true;
     },
     leave: () => {
