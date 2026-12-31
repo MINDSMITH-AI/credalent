@@ -61,7 +61,7 @@ function row(id: UsageRow['id'], held: Entitlement | undefined, used: number | u
 
 export function planUsageView(
   { name, subscribed, features, used }: PlanInForce & { used: Partial<Record<FeatureKey, number | undefined>> },
-  { workspaceId, restartsAt, notSetUp = [] }: { workspaceId: string; restartsAt: Date; notSetUp?: FeatureKey[] },
+  { workspaceId, restartsAt, notSetUp = [] }: { workspaceId: string; restartsAt: Date; notSetUp?: readonly string[] },
 ): PlanUsageView {
   const held = new Map(features.map(({ key, entitlement }) => [key, entitlement]));
   return {

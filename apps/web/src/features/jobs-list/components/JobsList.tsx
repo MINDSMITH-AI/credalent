@@ -9,9 +9,8 @@
 // - Copy follows the plain-words pass (AIV-P1-165 §15: "scoring guide"), not the artboard's "rubric".
 // - "Add a job" is in the page's bottom bar, not in the header (DESIGN.md "List pages", AIV-P1-765).
 import { useTranslations } from '@credalent/i18n/react';
-import { buttonClassName, Card, Empty, FilterTabs, Pager, Tile, Toolbar } from '@credalent/ui';
+import { Card, Empty, FilterTabs, Pager, Tile, Toolbar } from '@credalent/ui';
 import { Briefcase, TriangleAlert } from 'lucide-react';
-import Link from 'next/link';
 import type { ReactNode } from 'react';
 import { JOB_FILTERS, JOBS_PAGE, parseFilter, type JobFilter, type JobRow } from '../domain/jobsList.ts';
 import { JobCard } from './JobCard.tsx';
@@ -39,7 +38,6 @@ export function JobsList({
   header,
 }: {
   view: JobsListView;
-  /** Admins and recruiters add jobs and CVs: the empty list of open jobs then offers "Add a job" (AIV-P1-786). */
   canImport?: boolean;
   /** The page's heading; the loading and error states draw their own. */
   header?: ReactNode;
@@ -101,14 +99,6 @@ export function JobsList({
               </Tile>
             }
             title={t(`emptyTitle.${view.filter}`)}
-            action={
-              view.filter === 'active' &&
-              canImport && (
-                <Link href="/app/jobs/new" className={buttonClassName('secondary')}>
-                  {t('addEmpty')}
-                </Link>
-              )
-            }
           >
             {t(`empty.${view.filter}`)}
           </Empty>

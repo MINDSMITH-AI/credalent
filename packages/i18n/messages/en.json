@@ -2429,8 +2429,7 @@
       "active": "No open jobs",
       "drafts": "No drafts",
       "closed": "No closed jobs"
-    },
-    "addEmpty": "Add a job"
+    }
   },
   "ops": {
     "transactions": {
@@ -10586,7 +10585,7 @@
       "title": "Your first steps",
       "job": {
         "title": "Add a job",
-        "body": "Describe the role. Credalent drafts its scoring guide."
+        "body": "Describe the job. Credalent drafts its scoring guide."
       },
       "guide": {
         "title": "Approve its scoring guide",
