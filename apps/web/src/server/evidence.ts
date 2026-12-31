@@ -1,6 +1,6 @@
 import 'server-only';
 import { createAudit } from '@credalent/audit/composition';
-import { readPersonAsSystem, workspaceNamesAsSystem } from '@credalent/candidates/composition';
+import { readPersonAsSystem, namedPeopleAsSystem } from '@credalent/candidates/composition';
 import { withWorkspace } from '@credalent/db/with-workspace';
 import type { EvidenceContract } from '@credalent/evidence';
 import {
@@ -28,8 +28,8 @@ export const getEvidence = (): EvidenceContract =>
     createCandidateJobResolver(getJobs()),
     // Drafting an evidence request's message (AIV-P1-038) and an invitation (AIV-P2-157), lazy: an app with no AI shows the template.
     { ai: aiOrUnavailable('evidence.draftRequest'), readPerson: readPersonAsSystem },
-    // Left out of what the top-bar evidence search looks for (AIV-P1-162).
-    workspaceNamesAsSystem,
+    // The top-bar evidence search leaves their names out, and leaves out anyone not named yet (AIV-P1-162, AIV-P1-794).
+    namedPeopleAsSystem,
     // Competency asks name a competency of the job's approved rubric, in its own words (AIV-P1-455, AIV-P1-466).
     getApprovedRubricReads().approvedRubric,
     // A recruiter in a group reaches a candidate's evidence only through the jobs they see (ADR-029 point 11).
