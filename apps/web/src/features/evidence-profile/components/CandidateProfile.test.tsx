@@ -72,6 +72,8 @@ const ready = (
       | 'cvLinksNotRead'
       | 'resultId'
       | 'cvFacts'
+      | 'assessed'
+      | 'stage'
     >
   > = {},
 ): CandidateProfileView => ({
@@ -591,6 +593,16 @@ describe('Scenario: Interview questions one click away (AIV-P1-165 §11)', () =>
     expect(document.activeElement).toBe(screen.getByRole('heading', { name: 'Ask in the interview' }));
     await userEvent.click(index.getByRole('link', { name: 'Full detail' }));
     expect(document.activeElement).toBe(screen.getByRole('heading', { name: 'Full detail' }));
+  });
+
+  // AIV-P1-782: the word follows the counts' rule, not whether a result is stored.
+  it.each([
+    ['Assessing', { status: 'not_scored' } as const, {}],
+    ['Assessed', { status: 'not_scored' } as const, { assessed: true as const }],
+    ['Assessed', scored, { assessed: true as const }],
+  ])('the stage reads "%s"', (word, fit, more) => {
+    show(ready(fit, null, { stage: 'assessing', ...more }));
+    expect(screen.getByText(new RegExp(` · ${word}$`))).toBeTruthy();
   });
 
   it('a candidate with no result on the approved rubric has no "Interview questions" link', () => {

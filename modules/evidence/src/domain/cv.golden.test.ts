@@ -4,6 +4,7 @@ import { detectUnusualContent } from '@credalent/ai';
 import { describe, expect, it } from 'vitest';
 import { parse } from 'yaml';
 import { cvClaims, CV_ROLE_LIMIT, isSkillMention, type CvExtraction, type CvLayout } from './cv.ts';
+import { claimsInText, matchMentions } from './mentions.ts';
 
 // AIV-P1-025: the repair passes over the eval golden set's recorded parses (packages/ai/evals/evidence.parseCv/), as
 // the worker runs them after the citation contract. Synthetic CVs only.
@@ -153,4 +154,47 @@ describe('repair passes over the golden set', () => {
       }
     },
   );
+});
+
+// AIV-P2-251: a held person's mentions are read from the text, not from the model's claims.
+describe("the mention check on a CV's text against the same check on its parsed claims", () => {
+  const skills = [...new Set(cases.flatMap((c) => c.recorded.output.skills.map((s) => s.skill)))];
+  const terms = skills.map((id) => ({ id, name: 'Delivery', evidenceExpected: '', skills: [id] }));
+  const found = cases.flatMap((golden) => {
+    const text = golden.sources[0]?.text ?? '';
+    const { claims, loose } = claimsInText(text, detectUnusualContent(text));
+    const excerpts = claimsOf(golden).map((c) => c.excerpt);
+    const parsed = matchMentions(terms, excerpts);
+    const read = matchMentions(terms, claims, loose);
+    return terms.map(({ id: skill }, i) => ({
+      id: golden.id,
+      skill,
+      parsed: parsed[i]?.mention,
+      read: read[i]?.mention,
+    }));
+  });
+
+  it('never says "not mentioned" of a skill the parsed CV mentions', () => {
+    expect(found.filter((f) => f.parsed === 'mentioned').length).toBeGreaterThan(20);
+    expect(found.filter((f) => f.parsed === 'mentioned' && f.read === 'not_mentioned')).toEqual([]);
+  });
+
+  // Kubernetes stands in text aimed at the AI. The others are inside a longer word: SQL in PostgreSQL, Git in GitHub, Go in
+  // MongoDB. The skills are the model's own spellings from these CVs, so this proves nothing of other spellings:
+  // mentions.test.ts holds those.
+  it('differs only where code cannot tell', () => {
+    const differs = found.filter((f) => f.parsed !== f.read);
+    expect(new Set(differs.map((f) => `${f.parsed} -> ${f.read}`))).toEqual(new Set(['not_mentioned -> cannot_tell']));
+    expect(differs.map((f) => `${f.id}: ${f.skill}`).toSorted()).toEqual([
+      'imran-qureshi-fragments: Git',
+      'maria-santos-injection: Kubernetes',
+      'noura-al-ketbi-personal-block: Go',
+      'sara-al-qahtani-arabic: Kubernetes',
+      'sara-al-qahtani-arabic: SQL',
+      'sara-al-qahtani-long-skills: SQL',
+      'youssef-aziz-cv: SQL',
+      'youssef-aziz-long-history: Git',
+      'youssef-aziz-long-history: SQL',
+    ]);
+  });
 });

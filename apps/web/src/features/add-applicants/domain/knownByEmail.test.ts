@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { besideReferee, emailsIn, isOwner, opensWith } from './knownByEmail.ts';
+import { besideReferee, emailsIn } from '@credalent/evidence';
+import { isOwner, opensWith } from './knownByEmail.ts';
 
 // AIV-P1-782: what a CV's text says about whose it is. Synthetic cast and @example.com addresses.
 describe('emailsIn', () => {

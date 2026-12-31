@@ -1,17 +1,10 @@
 'use client';
 
 import { useTranslations } from '@credalent/i18n/react';
-import { Button, Card, Chip, Label, PreviewConfirmCard, Textarea } from '@credalent/ui';
+import { Button, Chip, Label, PreviewConfirmCard, Textarea } from '@credalent/ui';
 import { useId, type ReactNode } from 'react';
-import {
-  basisKey,
-  differences,
-  flagBasisKey,
-  MERGE_REASON_MAX,
-  type DuplicatesView,
-  type MergeSide,
-  type RowDuplicates,
-} from '../domain/duplicates.ts';
+import { MergePreview } from './MergePreview.tsx';
+import { flagBasisKey, MERGE_REASON_MAX, type DuplicatesView, type RowDuplicates } from '../domain/duplicates.ts';
 
 // AIV-P1-018: duplicate applicants on the ranked table's candidate cell, from the Inbox artboard's flag chip
 // (docs/01-design/artboards/Inbox.dc.html) and the shared preview-confirm card. Deviations:
@@ -102,7 +95,6 @@ export function DuplicateActions({
                 {t('possible', { name: p.name, basis })} {t('askAdmin')}
               </span>
             );
-          const different = differences(p);
           return (
             <span key={p.personId} className="flex flex-wrap items-center gap-2 text-meta text-text-2">
               {/* Several flags in a row: each "Merge?" is described by its own flag, so a screen reader tells them apart. */}
@@ -126,15 +118,7 @@ export function DuplicateActions({
                 confirmDisabled={!view.canConfirm(duplicates, 'merge')}
                 onConfirm={() => view.onConfirm(duplicates, 'merge')}
               >
-                <p className="font-bold">{t('basis', { basis: basisKey(p.reasons) })}</p>
-                <div className="mt-4 grid gap-4 sm:grid-cols-2">
-                  <Side heading={t('stays', { name: p.survivor.name })} side={p.survivor} different={different} />
-                  <Side heading={t('mergedIn', { name: p.merged.name })} side={p.merged} different={different} />
-                </div>
-                {(p.survivor.score || p.merged.score) && (
-                  <p className="mt-4 font-bold">{t('assessedAgain', { name: p.survivor.name })}</p>
-                )}
-                <p className="mt-4 font-bold">{t('nothingDeleted', { name: p.survivor.name })}</p>
+                <MergePreview of={p} />
                 {reasonField}
               </PreviewConfirmCard>
             </span>
@@ -156,93 +140,6 @@ function Possible({ count, children }: { count: number; children: ReactNode }) {
       </summary>
       <div className="flex flex-col items-start gap-2">{children}</div>
     </details>
-  );
-}
-
-function Side({
-  heading,
-  side,
-  different,
-}: {
-  heading: string;
-  side: MergeSide;
-  different: ReturnType<typeof differences>;
-}) {
-  const t = useTranslations('ranking.duplicates');
-  const tStage = useTranslations('ranking.stages');
-  const tSource = useTranslations('addApplicants.sources');
-  const mark = (on: boolean) => on && <Chip>{t('different')}</Chip>;
-  const values = (list: string[]) =>
-    list.length === 0 ? <span className="text-text-2">{t('noneOnFile')}</span> : list.join(', ');
-  return (
-    <Card as="section" tone="inset" contentClassName="flex flex-col gap-2">
-      <h3 className="text-body font-bold text-text">{heading}</h3>
-      <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-2 text-meta">
-        <dt className="text-text-2">{t('fields.name')}</dt>
-        <dd className="flex flex-wrap items-center gap-2 break-words">
-          {side.name}
-          {mark(different.name)}
-        </dd>
-        <dt className="text-text-2">{t('fields.emails')}</dt>
-        <dd className="flex flex-wrap items-center gap-2 break-all">
-          {values(side.emails)}
-          {mark(different.emails)}
-        </dd>
-        <dt className="text-text-2">{t('fields.phones')}</dt>
-        <dd className="flex flex-wrap items-center gap-2">
-          {values(side.phones)}
-          {mark(different.phones)}
-        </dd>
-        <dt className="text-text-2">{t('fields.score')}</dt>
-        <dd>{side.score ? t('score', side.score) : t('noScore')}</dd>
-        <dt className="text-text-2">{t('fields.files')}</dt>
-        <dd>
-          {side.files.length === 0 ? (
-            <span className="text-text-2">{t('noneOnFile')}</span>
-          ) : (
-            <ul className="flex flex-col gap-1">
-              {side.files.map((file) => (
-                <li key={file.fileId}>
-                  {/* The opaque id only: the route redirects to a 5-minute link, kept out of the address bar. */}
-                  <a
-                    href={`/api/files/${file.fileId}/link`}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="break-all text-text underline underline-offset-3"
-                  >
-                    {file.name ?? t('file')}
-                    <span className="sr-only"> {t('newTab')}</span>
-                  </a>{' '}
-                  <span className="text-text-2">{t('received', { date: file.receivedAt })}</span>
-                </li>
-              ))}
-            </ul>
-          )}
-        </dd>
-      </dl>
-      {side.applications.length === 0 ? (
-        <p className="text-meta text-text-2">{t('noApplications')}</p>
-      ) : (
-        <ul className="flex flex-col gap-2">
-          {side.applications.map((application, i) => (
-            <li key={i} className="flex flex-col gap-1">
-              <span>{application.job || t('noJob')}</span>
-              <span className="text-meta text-text-2">
-                {application.keepsStage
-                  ? t('stageKept', { stage: tStage(application.stage), kept: tStage(application.keepsStage) })
-                  : t('stage', { stage: tStage(application.stage) })}
-              </span>
-              <span className="flex flex-wrap gap-1">
-                {application.sources.map((source) => (
-                  <Chip key={source}>{tSource(source)}</Chip>
-                ))}
-              </span>
-            </li>
-          ))}
-        </ul>
-      )}
-      <p className="text-meta text-text-2">{t('evidence', { count: side.evidenceSources })}</p>
-    </Card>
   );
 }
 

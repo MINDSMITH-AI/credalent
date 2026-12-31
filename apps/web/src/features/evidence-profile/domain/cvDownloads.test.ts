@@ -26,14 +26,21 @@ describe('cvDownloads (AIV-P1-707)', () => {
 
   it('maps each parse status to the card words, one entry per stored CV', () => {
     const list = cvDownloads(
-      [cv('a', 'parsed'), cv('b', 'pending'), cv('c', 'waiting'), cv('d', 'failed'), cv(null, 'refused')],
+      [
+        cv('a', 'parsed'),
+        cv('b', 'pending'),
+        cv('c', 'waiting'),
+        cv('d', 'failed'),
+        cv(null, 'refused'),
+        cv('e', 'read'),
+      ],
       new Map(),
       new Map([['a', 'QA Automation Engineer']]),
       none,
     );
-    expect(list.map((c) => c.read)).toEqual(['read', 'reading', 'notRead', 'unreadable', 'unreadable']);
+    expect(list.map((c) => c.read)).toEqual(['read', 'reading', 'notRead', 'unreadable', 'unreadable', 'read']);
     expect(list[4]?.file).toBe('unavailable');
-    expect(list.map((c) => c.jobTitle)).toEqual(['QA Automation Engineer', null, null, null, null]);
+    expect(list.map((c) => c.jobTitle)).toEqual(['QA Automation Engineer', null, null, null, null, null]);
   });
 
   it('a read that is stuck is not read yet, never "could not be read" (AIV-P1-705)', () => {

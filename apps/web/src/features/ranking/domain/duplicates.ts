@@ -63,7 +63,7 @@ export const flagBasisKey = (reasons: readonly LikelyReason[]) =>
  * What the preview marks "Different" (AIV-P1-475): the names when they do not match, and the emails or phones when both
  * records hold some and share none. A record holding none says so instead.
  */
-export function differences({ reasons, survivor, merged }: PossibleDuplicate) {
+export function differences({ reasons, survivor, merged }: Pick<PossibleDuplicate, 'reasons' | 'survivor' | 'merged'>) {
   const differ = (shared: LikelyReason, a: string[], b: string[]) =>
     !reasons.includes(shared) && a.length > 0 && b.length > 0;
   return {
