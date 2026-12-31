@@ -440,8 +440,7 @@ describe('Feature: Evidence mapped to competencies with cited excerpts (AIV-P1-0
         ]);
       });
 
-      // SAFETY: mutation check: the `overlaps(source.fileSpans, ...)` clause removed from `claim` -> the claim row failed;
-      // made settleProvenance lift a claim (`l.provenance !== 'submitted'` guard removed) -> the claim row failed
+      // SAFETY: mutation check: the `overlaps(source.fileSpans, ...)` clause removed from `claim` -> the claim row failed
       // (the candidate's comment in a spec was stored Candidate-submitted at Strong and counted)
       it.each([
         ['claim', '// I designed the payment platform', 'claim', 'supporting'],
@@ -649,7 +648,8 @@ describe("Feature: Candidate-written sources cannot be proven on the model's wor
   // Today's rule, pinned (found on dev, 30 Dec 2026): for an uploaded answer the model's label alone decides whether a
   // nominated referee's confirmation counts. A sentence it labels a claim (the prompt's rule 2, first person) stays a
   // claim counting zero, though AIV-P2-117 corroborates a confirmed write-up. Changing it is the owner's decision.
-  // SAFETY: mutation check: dropped `l.provenance === 'submitted'` from corroboratedItems' eligible -> the claim row failed
+  // SAFETY: mutation check: dropped `l.provenance === 'submitted'` from corroboratedItems' eligible -> the claim row failed;
+  // made settleProvenance lift a claim (its `l.provenance !== 'submitted'` guard removed) -> the claim row failed
   it.each([
     ['submitted', 'medium', 'corroborated'],
     ['claim', 'claim', 'claim'],

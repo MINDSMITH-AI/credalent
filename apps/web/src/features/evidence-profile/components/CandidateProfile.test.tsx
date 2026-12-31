@@ -1103,6 +1103,17 @@ describe('CandidateProfile: competency by competency', () => {
     expect(marks()).toEqual([]);
   });
 
+  it("AIV-P2-116: a row resting on a reference call reads as the referee's account", () => {
+    showOpen(
+      ready(scored, null, {
+        competencies: [{ ...retrieval, lead: { strength: 'supporting', provenance: 'referee' } }],
+      }),
+    );
+    const card = cardOf(retrieval.name);
+    expect(card.getByText('A referee’s account')).toBeTruthy();
+    expect(card.queryByText('Sent by the candidate')).toBeNull();
+  });
+
   it('a row resting on inspected work states its cited limits on one line', () => {
     showOpen(
       ready(scored, null, {

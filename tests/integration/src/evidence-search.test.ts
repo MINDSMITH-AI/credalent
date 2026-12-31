@@ -237,6 +237,7 @@ describe('Scenario: Every word must match', () => {
       label: 'llm-eval-harness',
       excerpt: 'Built the evaluation harness for retrieval: 412 of 460 commits.',
       provenance: 'corroborated',
+      sourceKind: 'repository',
     });
     expect(await searchAs(AYESHA, meridian, 'harness kubernetes')).toEqual([]);
   });

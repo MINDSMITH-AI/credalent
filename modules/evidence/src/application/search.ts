@@ -1,6 +1,6 @@
 import type { Tx } from '@credalent/db';
 import { ForbiddenError, type WorkspaceContext } from '@credalent/workspaces';
-import type { Provenance } from '../domain/evidence.ts';
+import type { Provenance, SourceKind } from '../domain/evidence.ts';
 import type { EvidenceItemView, Ports } from './evidence.ts';
 import { candidateAccess } from './reach.ts';
 
@@ -34,6 +34,8 @@ export type EvidenceSearchHit = {
   label: string;
   excerpt: string;
   provenance: Provenance;
+  /** Who gave the item: a referee's or an interviewer's word is not worded as the candidate's (AIV-P2-116). */
+  sourceKind: SourceKind;
 };
 
 export type SearchPorts = Pick<Ports, 'storeFor' | 'authorize' | 'candidateJob' | 'peopleInReach'> & {
@@ -134,6 +136,7 @@ export function searchUseCases({ storeFor, authorize, candidateJob, peopleInReac
           label: item.source.label,
           excerpt: item.excerpt,
           provenance: item.provenance,
+          sourceKind: item.source.kind,
         });
       }
       return hits;

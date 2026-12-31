@@ -17,7 +17,7 @@ const itemOf = (id: string, candidateId: string, linked = false) =>
     sourceId: `s-${id}`,
     excerpt: `${id} excerpt`,
     provenance: 'corroborated',
-    source: { label: 'llm-eval-harness' },
+    source: { label: 'llm-eval-harness', kind: 'repository' },
     competencies: linked ? [{ jobId: SAE, competencyId: 'c1', level: 4 }] : [],
   }) as unknown as EvidenceItemView;
 
@@ -74,6 +74,7 @@ describe('Scenario Outline: Evidence results only from jobs the member can see',
         label: 'llm-eval-harness',
         excerpt: 'i-sara excerpt',
         provenance: 'corroborated',
+        sourceKind: 'repository',
       },
     ]);
     expect(asked).toEqual([['w1', ['p-sara', 'p-hessa'], 'evaluation harness']]);

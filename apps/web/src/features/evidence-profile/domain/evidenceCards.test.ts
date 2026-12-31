@@ -157,6 +157,7 @@ describe('evidenceCards', () => {
     ]);
   });
 
+  // SAFETY: mutation check: removed the reference_call case of shownProvenance -> this test failed (`submitted`)
   it('a reference call reads as a referee\'s account, never "Sent by the candidate"', () => {
     const call = item('call', 'Reference call, 4 Dec', 'supporting', 'submitted', {
       kind: 'reference_call',
@@ -167,6 +168,14 @@ describe('evidenceCards', () => {
       ['cost', 'claim'],
       ['call', 'referee'],
     ]);
+    // One stored as corroborated by an older run, on a competency its result does not say is verified.
+    const old = evidenceCards(
+      [result('retrieval', 20, ['call'], [])],
+      names,
+      [{ ...call, provenance: 'corroborated' }],
+      true,
+    );
+    expect(old[0]?.lead?.provenance).toBe('referee');
   });
 
   // Karim Nasser (synthetic), "VP of Product": a CV claim and his Round 1 scorecard's "Clearly shown".
