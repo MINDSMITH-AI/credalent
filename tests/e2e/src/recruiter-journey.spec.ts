@@ -400,7 +400,7 @@ test('The recruiter journey: a job from its description to recorded decisions, w
     }).toPass();
   }
   await page.getByRole('button', { name: t('decisionPack.record.submit'), exact: true }).click();
-  const recording = page.getByRole('region', { name: t('decisionPack.record.preview.title', { count: 2 }) });
+  const recording = page.getByRole('dialog', { name: t('decisionPack.record.preview.title', { count: 2 }) });
   // AIV-P1-272: a starting reason, copied on request into each candidate's own reason.
   await recording
     .getByRole('textbox', { name: t('decisionPack.record.preview.starting') })
