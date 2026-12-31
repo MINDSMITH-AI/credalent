@@ -921,6 +921,42 @@ describe('Scenario: Closing tells me and closes requests and client links', () =
     await as(ZAID, w1, (ctx) => evidence.closeRequest(ctx, requestId));
   });
 
+  // AIV-P1-786: her answer commits while the close is moving the request: the close reads it again and leaves it.
+  it('leaves an answer that arrives during a close unread, and the close still succeeds', async () => {
+    const requestId = await as(ZAID, w1, async (ctx) => {
+      const rubric = await withWorkspace(app, w1, (tx) => createApprovedRubricReads().approvedRubric(tx, w1, jobId));
+      const competencyId = rubric?.competencies[0]?.id ?? '';
+      const draft = await evidence.createDraftRequest(ctx, { candidateId: sara, jobId, competencyId });
+      await evidence.sendRequests(ctx, [
+        { requestId: draft.id, message: 'Please share.', reason: 'Synthetic', followUp: false, channel: 'link' },
+      ]);
+      return draft.id;
+    });
+    let locked!: () => void;
+    let release!: () => void;
+    const holding = new Promise<void>((resolve) => (locked = resolve));
+    const gate = new Promise<void>((resolve) => (release = resolve));
+    // The answer holds the row, not yet committed: the close reads "sent" and waits on its update.
+    const answering = admin.transaction(async (tx) => {
+      await tx.execute(sql`update evidence.request set status = 'answered' where id = ${requestId}`);
+      locked();
+      await gate;
+    });
+    await holding;
+    const closing = as(ZAID, w1, (ctx) =>
+      jobs.closeJob(ctx, jobId, 'Synthetic: closed as she answers.', () =>
+        evidence.closeUnansweredRequests(ctx, jobId),
+      ),
+    );
+    await new Promise((resolve) => setTimeout(resolve, 300));
+    release();
+    await Promise.all([answering, closing]);
+
+    expect((await as(ZAID, w1, (ctx) => evidence.getRequest(ctx, requestId)))?.status).toBe('answered');
+    await as(ZAID, w1, (ctx) => jobs.reopenJob(ctx, jobId, 'Synthetic: open again.'));
+    await as(ZAID, w1, (ctx) => evidence.closeRequest(ctx, requestId));
+  });
+
   // AIV-P1-517: one lock order. The close locks the job's row first; a share holds it FOR SHARE, so the close waits for
   // the share to commit and then revokes its link.
   // SAFETY: mutation check: dropped `holdOpen` from sharePack -> this test failed (the link committed after the close stayed live)
