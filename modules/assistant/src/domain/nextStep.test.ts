@@ -22,6 +22,7 @@ describe("a job's next step, from what is open on it (AIV-P1-786, F157)", () => 
       'interviews',
     ],
     ['an interview booked', { interviews: ['scheduled'] }, 'hold the interview of 1 person', 'interviews'],
+    ['one under way', { interviews: ['to_schedule', 'in_progress'] }, 'finish the interview of 1 person', 'interviews'],
     ['no decision', { stages: ['interview', 'assessing'] }, 'record a decision for 2 people', 'pack'],
     [
       'everyone decided',
