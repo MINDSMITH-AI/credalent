@@ -163,9 +163,9 @@ export function cvView(
           : 'couldNotAssess'
         : !cv
           ? // SAFETY: an applicant with no file never reads as "being read", and a CV that arrived never reads as missing.
-            // shortcut: an arrival the worker never took says "CV not read yet" with no "Try again", as there is no
-            // source to retry (the ranking and the profile keep "received"); queue the arrival's CV again from intake
-            // when pilot data shows arrivals with files and no CV source.
+            // shortcut: an arrival the worker never took says "CV not read yet" with no "Try again" on every page,
+            // as there is no source to retry; queue the arrival's CV again from intake when pilot data shows arrivals
+            // with files and no CV source.
             cvReceived
             ? arrivalStuck
               ? 'stuck'
