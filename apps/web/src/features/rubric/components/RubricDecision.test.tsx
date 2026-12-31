@@ -183,7 +183,12 @@ describe('Scenario: Approve (AIV-P1-014)', () => {
     expect(card.textContent).toContain('A shipped assistant');
     cleanup();
     show({ decision: decision({ approving: true }), forClient: true });
-    expect(screen.getByText(/Evidence that names the client is not shown to them/)).toBeTruthy();
+    const client = screen.getByRole('dialog', { name: 'Preview: approve scoring guide version 2' });
+    expect(client.textContent).toContain(
+      'This is a client’s job, so candidates read a general sentence under each competency, not the evidence written in this guide.',
+    );
+    expect(client.textContent).not.toContain('as written here');
+    expect(client.textContent).not.toContain('A shipped assistant');
   });
 
   // AIV-P1-165 "No empty success box".

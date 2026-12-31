@@ -99,7 +99,7 @@ export type Competency = {
   evidenceExpected: string;
   /**
    * What candidates read ("A search system you built"); absent or null shows a fallback. Set from `evidenceExpected`
-   * only when an approver confirmed the preview that shows it to them (AIV-P1-781).
+   * only when an approver confirmed the preview that shows it to them, never for a client's job (AIV-P1-781).
    */
   candidateEvidence?: string | null;
   weightPercent: number;
@@ -541,7 +541,10 @@ export type PublicListing = {
   description: string | null;
   contract: Contract | null;
   workPattern: WorkPattern | null;
-  /** `candidateEvidence` only: `evidenceExpected` that no approver confirmed for candidates never leaves (AIV-P1-374). */
+  /**
+   * `candidateEvidence` only: `evidenceExpected` that no approver confirmed for candidates never leaves (AIV-P1-374).
+   * Null for every competency of a client's job, which shows the general sentence (owner, 31 Dec 2026, AIV-P1-781).
+   */
   competencies: { name: string; candidateEvidence: string | null; levelNeeded: number }[];
 } & ApplicationDays;
 
@@ -564,7 +567,8 @@ export const toPublicListing = (job: Job, competencies: readonly Competency[]): 
   applicationsCloseOn: job.applicationsCloseOn,
   competencies: competencies.map(({ name, candidateEvidence, levelNeeded }) => ({
     name,
-    candidateEvidence: candidateEvidence?.trim() || null,
+    // SAFETY: an agency's evidence often names the client or its systems, so a client's job shows none (AGENTS.md 1.9).
+    candidateEvidence: job.clientId ? null : candidateEvidence?.trim() || null,
     levelNeeded,
   })),
 });
