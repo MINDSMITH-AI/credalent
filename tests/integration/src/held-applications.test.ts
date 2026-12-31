@@ -59,7 +59,6 @@ import { http, HttpResponse } from 'msw';
 import { setupServer } from 'msw/node';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { failUnmocked } from './unmocked.ts';
-import { citingLines, cvAnswer } from './cvAnswer.ts';
 
 // AIV-P2-160 against real PostgreSQL (as aivera_app): an arrival's CV is read and nothing else until a person picks
 // them, with no model call (AIV-P2-251). Document Intelligence is msw, the model a fake that counts its calls. Synthetic cast only.
@@ -140,7 +139,14 @@ let parseCalls = 0;
 let modelContact: { emails: string[]; phones: string[] } = { emails: [], phones: [] };
 let parseBudgetSpent = false;
 const parser = () =>
-  citingLines(fakeProvider({ completion: cvAnswer({ contact: modelContact, statements: [STATEMENT] }) }));
+  fakeProvider({
+    completion: JSON.stringify({
+      contact: modelContact,
+      workHistory: [],
+      skills: [],
+      statements: [{ text: STATEMENT, citations: [{ sourceId: 'S1', quote: STATEMENT }] }],
+    }),
+  });
 const interviews: string[] = [];
 const stored = new Map<string, { data: Buffer; contentType: string }>();
 const blobs: BlobStore = {

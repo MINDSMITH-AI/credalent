@@ -6,6 +6,8 @@ import { fakeProvider } from './providers.ts';
 
 // AIV-P1-252: the counts-only hook of `cv:counts`. Synthetic CV text only.
 
+const cite = (quote: string) => [{ sourceId: 'S1', quote }];
+
 describe('parseCvAnswerCounts', () => {
   it('counts each list, roles with dates among the roles, and nothing that is not a list', () => {
     const answer = {
@@ -27,17 +29,15 @@ describe('parseCvAnswerCounts', () => {
       contact: { emails: [], phones: [] },
       workHistory: [
         {
-          opens: 'QA Engineer',
-          line: 3,
-          lastLine: 3,
-          dates: { text: 'Jan 2018 – Feb 2022', line: 4, lastLine: 4 },
+          role: 'QA Engineer',
+          dates: { text: 'Jan 2018 – Feb 2022', citations: cite('Jan 2018 – Feb 2022') },
+          citations: cite('QA Engineer'),
         },
       ],
       skills: [
-        { skill: 'Playwright', line: 2 },
-        { skill: 'Selenium', line: 2 }, // not on that line: dropped by the check
+        { skill: 'Playwright', citations: cite('Playwright') },
+        { skill: 'Selenium', citations: cite('Selenium') }, // not in the CV: dropped by the check
       ],
-      brokenWords: [],
       statements: [],
     });
     const seen: (ParseCvCounts | null)[] = [];

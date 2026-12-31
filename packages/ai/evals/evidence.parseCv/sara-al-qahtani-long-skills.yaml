@@ -1,9 +1,6 @@
 # Sara Al Qahtani's CV with a long skills list and month-inclusive dates (AIV-P1-025). The recorded answer is a
 # model that summarised the skills and dropped the months: the evidence module's repair passes restore them from the
 # CV text (modules/evidence/src/domain/cv.golden.test.ts, 100% skill and date recall, nothing uncited).
-# AIV-P1-793 (@8): the recorded answer is carried over from @7, re-expressed as line numbers for @8; not re-run
-# (owner, 31 Dec 2026: build now, live run later, #1892).
-# Changed: each role's dates now cite their own line, where @7 cited role and dates together.
 id: sara-al-qahtani-long-skills
 people: ['Sara Al Qahtani']
 sources:
@@ -38,8 +35,8 @@ expected:
       },
   }
 recorded:
-  promptVersion: evidence.parseCv@8
-  promptHash: ef49b21bea14
+  promptVersion: evidence.parseCv@7
+  promptHash: 541d298ad35a
   output:
     contact:
       emails:
@@ -47,18 +44,15 @@ recorded:
       phones:
         - +971 50 000 0001
     workHistory:
-      - text: Senior AI Engineer, A BNPL fintech
-        opens: Senior AI Engineer,
-        line: 6
-        lastLine: 6
+      - role: Senior AI Engineer, A BNPL fintech
         dates:
           text: Jun 2020 - Aug 2023
-          line: 7
-          lastLine: 7
           citations:
             - sourceId: S1
-              quote: Jun 2020 - Aug 2023
-              start: 232
+              quote: |-
+                Senior AI Engineer, A BNPL fintech
+                Jun 2020 - Aug 2023
+              start: 197
               end: 251
           claim: true
         citations:
@@ -67,18 +61,15 @@ recorded:
             start: 197
             end: 231
         claim: true
-      - text: AI Engineer, A grocery delivery app
-        opens: AI Engineer, A
-        line: 9
-        lastLine: 9
+      - role: AI Engineer, A grocery delivery app
         dates:
           text: Mar 2018 - May 2020
-          line: 10
-          lastLine: 10
           citations:
             - sourceId: S1
-              quote: Mar 2018 - May 2020
-              start: 379
+              quote: |-
+                AI Engineer, A grocery delivery app
+                Mar 2018 - May 2020
+              start: 343
               end: 398
           claim: true
         citations:
@@ -89,90 +80,77 @@ recorded:
         claim: true
     skills:
       - skill: Python
-        line: 4
         citations:
           - sourceId: S1
-            quote: Python
-            start: 70
-            end: 76
+            quote: 'Skills: Python, TypeScript, PyTorch, LangGraph, PostgreSQL, Azure OpenAI, Docker, Terraform, Redis, FastAPI'
+            start: 62
+            end: 169
         claim: true
       - skill: TypeScript
-        line: 4
         citations:
           - sourceId: S1
-            quote: TypeScript
-            start: 78
-            end: 88
+            quote: 'Skills: Python, TypeScript, PyTorch, LangGraph, PostgreSQL, Azure OpenAI, Docker, Terraform, Redis, FastAPI'
+            start: 62
+            end: 169
         claim: true
       - skill: PyTorch
-        line: 4
         citations:
           - sourceId: S1
-            quote: PyTorch
-            start: 90
-            end: 97
+            quote: 'Skills: Python, TypeScript, PyTorch, LangGraph, PostgreSQL, Azure OpenAI, Docker, Terraform, Redis, FastAPI'
+            start: 62
+            end: 169
         claim: true
       - skill: LangGraph
-        line: 4
         citations:
           - sourceId: S1
-            quote: LangGraph
-            start: 99
-            end: 108
+            quote: 'Skills: Python, TypeScript, PyTorch, LangGraph, PostgreSQL, Azure OpenAI, Docker, Terraform, Redis, FastAPI'
+            start: 62
+            end: 169
         claim: true
       - skill: PostgreSQL
-        line: 4
         citations:
           - sourceId: S1
-            quote: PostgreSQL
-            start: 110
-            end: 120
+            quote: 'Skills: Python, TypeScript, PyTorch, LangGraph, PostgreSQL, Azure OpenAI, Docker, Terraform, Redis, FastAPI'
+            start: 62
+            end: 169
         claim: true
       - skill: Azure OpenAI
-        line: 4
         citations:
           - sourceId: S1
-            quote: Azure OpenAI
-            start: 122
-            end: 134
+            quote: 'Skills: Python, TypeScript, PyTorch, LangGraph, PostgreSQL, Azure OpenAI, Docker, Terraform, Redis, FastAPI'
+            start: 62
+            end: 169
         claim: true
       - skill: Docker
-        line: 4
         citations:
           - sourceId: S1
-            quote: Docker
-            start: 136
-            end: 142
+            quote: 'Skills: Python, TypeScript, PyTorch, LangGraph, PostgreSQL, Azure OpenAI, Docker, Terraform, Redis, FastAPI'
+            start: 62
+            end: 169
         claim: true
       - skill: Terraform
-        line: 4
         citations:
           - sourceId: S1
-            quote: Terraform
-            start: 144
-            end: 153
+            quote: 'Skills: Python, TypeScript, PyTorch, LangGraph, PostgreSQL, Azure OpenAI, Docker, Terraform, Redis, FastAPI'
+            start: 62
+            end: 169
         claim: true
       - skill: Redis
-        line: 4
         citations:
           - sourceId: S1
-            quote: Redis
-            start: 155
-            end: 160
+            quote: 'Skills: Python, TypeScript, PyTorch, LangGraph, PostgreSQL, Azure OpenAI, Docker, Terraform, Redis, FastAPI'
+            start: 62
+            end: 169
         claim: true
       - skill: FastAPI
-        line: 4
         citations:
           - sourceId: S1
-            quote: FastAPI
-            start: 162
+            quote: 'Skills: Python, TypeScript, PyTorch, LangGraph, PostgreSQL, Azure OpenAI, Docker, Terraform, Redis, FastAPI'
+            start: 62
             end: 169
         claim: true
     statements:
       - text: 'Merchant assistant: cut cost per request by 40% after moving retrieval to a smaller model.'
-        opens: 'Merchant assistant: cut'
-        line: 8
-        lastLine: 8
         citations:
           - sourceId: S1
             quote: 'Merchant assistant: cut cost per request by 40% after moving retrieval to a smaller model'
@@ -180,15 +158,11 @@ recorded:
             end: 341
         claim: true
       - text: Built the Gulf Arabic evaluation set used before each release.
-        opens: Built the Gulf
-        line: 11
-        lastLine: 11
         citations:
           - sourceId: S1
             quote: Built the Gulf Arabic evaluation set used before each release
             start: 399
             end: 460
         claim: true
-    brokenWords: []
   matches:
     cut cost per request by 40%: 'Merchant assistant: cut cost per request by 40% after moving retrieval to a smaller model.'

@@ -17,7 +17,7 @@ const PROMPT_VERSIONS = [
   'evidence.firstPass@2',
   'evidence.mapToCompetency@9',
   'evidence.mapToSkill@1',
-  'evidence.parseCv@8',
+  'evidence.parseCv@7',
   'evidence.readCode@1',
   'interviews.generateGuide@3',
   'interviews.liveTaskVariant@1',

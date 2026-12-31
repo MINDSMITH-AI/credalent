@@ -1,7 +1,6 @@
 import { readdirSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { z } from 'zod';
-import { redactSources } from '../identifiers.ts';
 import { readCodeSchema } from './evidence.readCode.ts';
 import { assistantAnswerSchema } from './assistant.answer.ts';
 import { compareTradeoffsSchema } from './assessment.compareTradeoffs.ts';
@@ -13,7 +12,7 @@ import {
   suggestQuestionsRequest,
   suggestQuestionsSchema,
 } from './assessment.suggestQuestions.ts';
-import { checkOutput, formatSources, InvalidCitation, SchemaMismatch, schemaRules } from '../citations.ts';
+import { checkOutput, InvalidCitation, SchemaMismatch, schemaRules } from '../citations.ts';
 import {
   DRAFT_CALIBRATION_VERSION,
   draftCalibrationRequest,
@@ -369,269 +368,58 @@ describe('evidence.mapToCompetency prompt (AIV-P2-080)', () => {
   });
 });
 
-/** One line cited with the words said to open it. */
-const citedAt = (opens: string, line: number) => ({ opens, line, lastLine: line });
-
-const readCv = (text: string, answer: object, names = ['Kristine Dela Cruz']) => {
-  const cv = [{ id: 'cv', kind: 'cv' as const, text }];
-  const redaction = redactSources(cv, { names, emails: [], phones: [] }, true);
-  // Each item opens as its line does, unless the test says otherwise.
-  const shown = formatSources(redaction.sources, false, true).split('\n').slice(1, -1);
-  const opening = (_: string, item: unknown): unknown =>
-    item && typeof item === 'object' && 'lastLine' in item && !('opens' in item)
-      ? {
-          ...item,
-          opens: (shown[Number((item as { line?: number }).line) - 1] ?? '').split(/\s+/).slice(1, 4).join(' '),
-        }
-      : item;
-  let dropped = 0;
-  const out = checkOutput(
-    'evidence.parseCv',
-    JSON.stringify(
-      {
+describe('evidence.parseCv (AIV-P1-159, AIV-P1-251)', () => {
+  const cv = [
+    {
+      id: 'cv',
+      kind: 'cv' as const,
+      text: 'QA Engineer\nPython, SQL\nJan 2018 – Feb 2022\nSKILLS\n• Playwright • Jira',
+    },
+  ];
+  const parse = (role: string, skill: string, dates = 'Jan 2018 – Feb 2022') =>
+    checkOutput(
+      'evidence.parseCv',
+      JSON.stringify({
         contact: { emails: [], phones: [] },
-        workHistory: [],
-        skills: [],
+        workHistory: [
+          {
+            role: 'QA Engineer',
+            dates: { text: 'Jan 2018 – Feb 2022', citations: [{ sourceId: 'S1', quote: dates }] },
+            citations: [{ sourceId: 'S1', quote: role }],
+          },
+        ],
+        skills: [{ skill: 'Playwright', citations: [{ sourceId: 'S1', quote: skill }] }],
         statements: [],
-        brokenWords: [],
-        ...answer,
-      },
-      opening,
-    ),
-    parseCvRequest(cv).schema,
-    cv,
-    () => dropped++,
-    redaction,
-  );
-  // Every offset cuts the words from the text as it is stored; only a broken word is closed.
-  const cuts = [...out.workHistory, ...out.skills, ...out.statements].flatMap((i) =>
-    i.citations.map((c) => ({ quote: c.quote, cut: text.slice(c.start, c.end), claim: i.claim })),
-  );
-  return { out, dropped, cuts, quotes: cuts.map((c) => c.quote) };
-};
-const at = (line: number, lastLine = line) => ({ line, lastLine });
+      }),
+      parseCvRequest(cv).schema,
+      cv,
+      () => undefined,
+    );
 
-describe('evidence.parseCv (AIV-P1-159, AIV-P1-251, AIV-P1-793)', () => {
-  it('(@8) cites by line number: a role by its own line, its dates apart, a skill by its line', () => {
-    expect(PARSE_CV_VERSION).toBe('evidence.parseCv@8');
-    expect(PARSE_CV_SYSTEM).toContain('Point at the CV by these numbers and never write a statement or a role out');
+  it('(@7) lists the current role, quotes it by its own line and its dates apart, and a skill by its own words', () => {
+    expect(PARSE_CV_VERSION).toBe('evidence.parseCv@7');
     expect(PARSE_CV_SYSTEM).toContain('the current one too (a start date and no end date, or "Present")');
-    expect(PARSE_CV_SYSTEM).toContain("never the employer's line below it");
-    expect(PARSE_CV_SYSTEM).toContain('The dates have their own line and lastLine');
-    expect(PARSE_CV_SYSTEM).toContain('opens: the first three words of that first line, copied as shown');
     expect(PARSE_CV_SYSTEM).toContain("they are still that role's dates");
-    expect(PARSE_CV_SYSTEM).toContain('a line of the other column');
+    expect(PARSE_CV_SYSTEM).toContain('quoted by that one line only (the quote holds no line break');
+    expect(PARSE_CV_SYSTEM).toContain("never the employer's line below it");
+    expect(PARSE_CV_SYSTEM).toContain('The dates have their own quote: the dates exactly as the CV writes them');
+    expect(PARSE_CV_SYSTEM).toContain('Never quote the role and its dates together.');
+    expect(PARSE_CV_SYSTEM).toContain("A skill's quote is the skill's own words as the CV writes them");
   });
 
-  it('Scenario: The excerpt is cut by code, exactly, and is a claim', () => {
-    const { cuts, dropped } = readCv('Kristine Dela Cruz\r\n\r\n  • Cut  hallucinations from 11% to 3%.\r\n', {
-      statements: [at(2)],
+  it("keeps a role quoted by its own line with its dates quoted apart; @5's quotes are dropped", () => {
+    expect(parse('QA Engineer', 'Playwright')).toMatchObject({
+      workHistory: [{ dates: { text: 'Jan 2018 – Feb 2022', citations: [{ start: 24, end: 43 }] } }],
+      skills: [{ skill: 'Playwright' }],
     });
-    const words = 'Cut  hallucinations from 11% to 3%';
-    expect([cuts, dropped]).toEqual([[{ quote: words, cut: words, claim: true }], 0]);
-  });
-
-  it('Scenario Outline: Layout rules hold', () => {
-    const columns = 'QA Engineer\nEnglish, Tagalog\nCoral Bay Software, Manila\nCERTIFICATIONS\nJan 2018 – Feb 2022';
-    const role = readCv(columns, { workHistory: [{ ...at(1), dates: { text: 'Jan 2018 – Feb 2022', ...at(5) } }] });
-    expect(role.quotes).toEqual(['QA Engineer']);
-    expect(role.out.workHistory[0]?.dates?.citations[0]?.quote).toBe('Jan 2018 – Feb 2022');
-
-    const twelve = 'Go, C, C++, C#, Java, JavaScript, Python, SQL, dbt, k6, REST Assured, Kafka'.split(', ');
-    const list = readCv(`SKILLS\nTools: ${twelve.toReversed().join(', ')}`, {
-      skills: twelve.map((skill) => ({ skill, line: 2 })),
+    // AIV-P1-251: a quote joining the role and its dates across the other column is still refused, as is a joined date.
+    expect(parse('QA Engineer\nJan 2018 – Feb 2022', 'Playwright')).toMatchObject({ workHistory: [] });
+    expect(parse('QA Engineer', 'Playwright', 'QA Engineer\nJan 2018 – Feb 2022')).toMatchObject({ workHistory: [] });
+    // The lines around a role on a two-column CV, read with one skipped, and a heading with its bulleted line.
+    expect(parse('QA Engineer\nJan 2018 – Feb 2022', 'SKILLS\n• Playwright • Jira')).toMatchObject({
+      workHistory: [],
+      skills: [],
     });
-    expect([list.quotes, list.cuts.map((c) => c.cut), list.dropped]).toEqual([twelve, twelve, 0]);
-    // Each its own place: "Java" is not the start of "JavaScript", nor "C" of "C++".
-    expect(new Set(list.out.skills.map((s) => s.citations[0]?.start)).size).toBe(12);
-
-    const two = 'Built the suite the\nteam runs every night';
-    expect(readCv(two, { statements: [at(1, 2)] }).quotes).toEqual([two]);
-  });
-
-  // SAFETY: mutation check: dropped the codeCitationProblem check from linesSpan -> "runs past the end" failed (clamped to
-  // the last line); the MAX_CITED_LINES bound -> "a whole section"; the ITEM_MARK check -> "two bulleted items" and
-  // "two dashed items"
-  it.each([
-    ['a line past the end', at(13)],
-    ['a range that runs past the end', at(12, 13)],
-    ['line 0', at(0)],
-    ['a reversed range', at(3, 2)],
-    ['a whole section', at(4, 12)],
-    ['two bulleted items', at(1, 2)],
-    ['two dashed items', at(3, 4)],
-  ])('Scenario Outline: A wrong citation is refused: %s', (_, cited) => {
-    const cv = ['• One item', '• Two items', '- Three items', '- Four items', ...'abcdefgh'].join('\n');
-    const { quotes, dropped } = readCv(cv, { statements: [cited, at(1)] });
-    expect([quotes, dropped]).toEqual([['One item'], 1]);
-  });
-
-  // SAFETY: mutation check: kept the model's word when findWords found none -> this test failed ("LangChain" listed)
-  it('Scenario Outline: A wrong citation is refused: a skill whose words are not on the cited line', () => {
-    const skills = ['LangGraph', 'LangChain', 'Java', 'Playwright'].map((skill) => ({ skill, line: 1 }));
-    const { quotes, dropped } = readCv('LangGraph, JavaScript\nPlaywright', { skills });
-    expect([quotes, dropped]).toEqual([['LangGraph'], 3]);
-  });
-
-  // SAFETY: mutation check: dropped the opensWith check from checkLines -> this test failed (the next line was stored);
-  // let one word pass on a longer line -> failed
-  it('refuses a real line that does not open with the words the model copied: an off-by-one number', () => {
-    const cv = 'Built the suite in Playwright\n• Led the QA guild\nQA Lead\nk6\n— ☆';
-    const { quotes, dropped } = readCv(cv, {
-      statements: [
-        citedAt('Built the suite', 1),
-        citedAt('Built the suite', 2),
-        citedAt('built the suite', 1), // case is not layout
-        citedAt('Built the su', 1), // half a word
-        citedAt('Built', 1), // one word of a line that has more
-        citedAt('', 1),
-        citedAt('•', 2),
-        citedAt('k6', 4), // a line of one word
-        citedAt('— ☆', 5), // no word at all
-      ],
-      workHistory: [
-        { ...citedAt('QA Lead', 3), dates: null },
-        { ...citedAt('QA Lead', 2), dates: null },
-      ],
-    });
-    expect([quotes, dropped]).toEqual([['QA Lead', 'Built the suite in Playwright', 'k6'], 8]);
-  });
-
-  // SAFETY: mutation check: dropped the rating lookahead from ITEM_MARK -> the four rating rows failed (one sign cut)
-  it.each([
-    ['★★★★☆ Python and SQL', '★★★★☆ Python and SQL'],
-    ['●●●○○ English fluent', '●●●○○ English fluent'],
-    ['● ● ● ○ ○ English fluent', '● ● ● ○ ○ English fluent'],
-    ['■■■□ English fluent', '■■■□ English fluent'],
-    ['✓ Led the guild', 'Led the guild'],
-    ['★ Led the guild', 'Led the guild'],
-  ])('cuts a list marker from the excerpt, never a sign of a rating: %s', (line, excerpt) => {
-    const opens = line.replace(/^[^\p{L}]+/u, ''); // the first words, not the signs before them
-    expect(readCv(line, { statements: [citedAt(opens, 1)] }).quotes).toEqual([excerpt]);
-  });
-
-  // SAFETY: mutation check: compared the words with their marks (no strip to letters and figures) -> the unlisted
-  // sign, the apostrophe, the hyphen and the right-to-left mark rows failed
-  it.each([
-    ['✓ Led the QA guild', 'Led the QA'],
-    ['➤ Led the QA guild', 'Led the QA'],
-    ['► Led the QA guild', 'Led the QA'],
-    ['★ Led the QA guild', 'Led the QA'],
-    ['· Led the QA guild', 'Led the QA'],
-    ['\uF0B7 Led the QA guild', 'Led the QA'],
-    ['❧ Led the QA guild', 'Led the QA'], // a sign no list here names
-    ['•Led the QA guild', 'Led the QA'],
-    ['Bachelor’s degree in Computer Science', "Bachelor's degree in"],
-    ['Re\u2011wrote the suite', 'Re-wrote the suite'],
-    ['\u200FLed the QA guild', 'Led the QA'],
-    ['Re\u0301sume\u0301 parser for Arabic', 'Résumé parser for'],
-  ])('reads %j as opening with %j', (line, opens) => {
-    expect(readCv(line, { statements: [citedAt(opens, 1)] }).dropped).toBe(0);
-  });
-
-  // SAFETY: mutation check: held the dates to their line's opening words -> the first two rows failed; dropped the
-  // holdsDates check -> the last row failed
-  it.each([
-    ['on the role line', 'Jan 2020 – Present', 1, ['QA Lead, Gulf Payments, Jan 2020 – Present']],
-    ['written in years only', '2020 – Present', 1, ['QA Lead, Gulf Payments, Jan 2020 – Present']],
-    ['in plain digits for Arabic ones', '2020 – 2023', 3, ['QA Lead, Gulf Payments, Jan 2020 – Present']],
-    ['on a line that does not hold them', 'Jan 2020 – Present', 2, []],
-  ])("a role's dates are held to their own text: %s", (_, text, line, quotes) => {
-    const cv = 'QA Lead, Gulf Payments, Jan 2020 – Present\nBuilt the suite in 2023\n٢٠٢٠ – ٢٠٢٣';
-    const dates = { text, ...at(line) };
-    expect(readCv(cv, { workHistory: [{ ...at(1), dates }] }).quotes).toEqual(quotes);
-  });
-
-  // SAFETY: mutation check: refused two marks only, whatever the first line -> the first two rows failed; dropped the
-  // DASHED_DATE exception -> "a date broken before its dash" failed; let words follow the date -> "opens with a year" failed
-  it.each([
-    ['a role and the item under it', 'Senior QA Engineer\n- Led team of 5', 1],
-    ['the tail of a sentence and the next item', 'by caching\n- Led team of 5', 1],
-    ['an item under a sign written tight', 'by caching\n•Led team of 5', 1],
-    ['an item that opens with a year', 'by caching\n- 2023 budget owner', 1],
-    ['an Arabic line that starts with a direction mark', 'Built it by\n\u200F• Led the guild', 1],
-    ['a date broken before its dash', 'Jun 2020\n- Aug 2023', 0],
-  ])('a list item is never joined to text above it: %s', (_, cv, refused) => {
-    expect(readCv(cv, { statements: [at(1, 2)] }).dropped).toBe(refused);
-  });
-
-  // SAFETY: mutation check: trimmed a leading dot always (identifiers.ts original) -> this test failed ("NET")
-  it('keeps the dot a skill or a statement starts with', () => {
-    const skills = ['.NET', '.NET Core', 'C#'].map((skill) => ({ skill, line: 1 }));
-    const { quotes, out } = readCv('Skills: .NET, .NET Core, C#\n.NET services moved to Azure.', {
-      skills,
-      statements: [at(2)],
-    });
-    expect(quotes).toEqual(['.NET', '.NET Core', 'C#', '.NET services moved to Azure']);
-    expect(out.skills.map((s) => s.skill)).toEqual(['.NET', '.NET Core', 'C#']);
-  });
-
-  // SAFETY: mutation check: emptied the ABBREVIATED rule -> this test failed ("Manager, Acme" could be cited alone)
-  it.each([
-    'Asst. Manager, Acme, 2020 - 2023',
-    'Sr. Software Engineer',
-    'B.Sc. Computer Science',
-    'Ph.D. Physics, M.Eng. Robotics',
-    'Compared AWS vs. Azure for Dr. J. Omar',
-  ])('does not number %j in two', (line) => {
-    expect(readCv(line, { statements: [at(1)] }).quotes).toEqual([line]);
-    expect(readCv(line, { statements: [at(2)] }).dropped).toBe(1);
-  });
-
-  // SAFETY: mutation check: split a contact line only when it holds an "@", and never at a comma or a dash -> the phone,
-  // comma and dash rows failed
-  it.each([
-    ['Kristine Dela Cruz | +971 50 000 0001 | Senior QA Lead', 3],
-    ['Kristine Dela Cruz, Senior QA Lead, kristine@example.com', 2],
-    ['Kristine Dela Cruz - Senior QA Lead - kristine@example.com', 2],
-    ['Kristine Dela Cruz · 050 123 4567 · Senior QA Lead', 3],
-  ])('numbers the title apart from the contact beside it: %s', (header, line) => {
-    expect(readCv(header, { workHistory: [{ ...at(line), dates: null }] }).quotes).toEqual(['Senior QA Lead']);
-  });
-
-  it('a schema error still rejects the whole answer', () => {
-    expect(() => readCv('QA Engineer', { statements: [{ line: 1.5, lastLine: 2 }] })).toThrow(SchemaMismatch);
-    expect(() => readCv('QA Engineer', { statements: [{ line: 1 }] })).toThrow(SchemaMismatch);
-  });
-
-  // SAFETY: mutation check: cut the lines from the source without redaction.original -> this test failed (the name and
-  // the removed trait came back in a claim)
-  it('Scenario: Redaction: a name on a cited line is cut out of the claim, a trait or a bare name refuses it', () => {
-    const cv =
-      'Kristine Dela Cruz\nWith Kristine, moved 300 tests to Playwright\nNationality: Filipino · Led the QA guild\nLed QA';
-    const { cuts, dropped } = readCv(cv, { statements: [at(1), at(2), at(3), at(4)] });
-    const kept = ['moved 300 tests to Playwright', 'Led QA'];
-    expect([cuts.map((c) => c.quote), cuts.map((c) => c.cut), dropped]).toEqual([kept, kept, 2]);
-    // A name longer than its placeholder, broken over a line, moves the numbers with it and never the offsets.
-    const broken = readCv('Kristine\nDela Cruz\nLed QA', { statements: [at(2)] });
-    expect(broken.cuts).toEqual([{ quote: 'Led QA', cut: 'Led QA', claim: true }]);
-  });
-
-  // SAFETY: mutation check: dropped the `joined` check from checkLines -> this test failed (the broken name was stored)
-  it('closes a word the PDF broke only when the answer names it, and refuses a broken name either way', () => {
-    const cv = 'Used by 9,000 m\nerchants\nWork led by Kristi\nne across the Gulf';
-    const answer = { statements: [at(1, 2), at(3, 4)] };
-    const unnamed = readCv(cv, answer);
-    expect([unnamed.quotes, unnamed.dropped]).toEqual([['Used by 9,000 m\nerchants'], 1]);
-    const named = readCv(cv, { ...answer, brokenWords: ['merchants', 'Kristine'] });
-    expect([named.quotes, named.dropped]).toEqual([['Used by 9,000 merchants'], 1]);
-    expect(named.out.statements[0]?.text).toBe('Used by 9,000 merchants');
-  });
-
-  it('numbers a paragraph by sentence and a header with an email by part, Arabic beside Latin too', () => {
-    const cv =
-      'Kristine Dela Cruz | kristine@example.com | QA Lead\nبنت مجموعة اختبارات Playwright. وقادت الفريق.\nBuilt the suite. Cut its run by 60%.';
-    const answer = { statements: [at(3), at(4), at(5), at(6), at(7)], skills: [{ skill: 'Playwright', line: 4 }] };
-    const { cuts } = readCv(cv, answer);
-    const words = [
-      'Playwright',
-      'QA Lead',
-      'بنت مجموعة اختبارات Playwright',
-      'وقادت الفريق',
-      'Built the suite',
-      'Cut its run by 60%',
-    ];
-    expect([cuts.map((c) => c.quote), cuts.map((c) => c.cut)]).toEqual([words, words]);
   });
 });
 
@@ -967,7 +755,7 @@ describe('evidence.draftRequest names no person (AIV-P1-038)', () => {
   const pass = (text: string, phrase: string) =>
     checkOutput(
       'evidence.draftRequest',
-      JSON.stringify({ asks: [ask(phrase, 'S1', text.split(/\s+/).slice(1, 4).join(' '))], examples }),
+      JSON.stringify({ asks: [ask(phrase, 'S1', text.split(' ').slice(1, 4).join(' '))], examples }),
       draftRequestRequest([{ id: 'item', kind: 'cv', text }]).schema,
       [{ id: 'item', kind: 'cv', text }],
     ).asks[0]?.phrase;

@@ -1,6 +1,4 @@
 # Mark Reyes's CV (AIV-P1-025): a skills list joined by "and" keeps every item.
-# AIV-P1-793 (@8): the recorded answer is carried over from @7, re-expressed as line numbers for @8; not re-run
-# (owner, 31 Dec 2026: build now, live run later, #1892).
 id: mark-reyes-cv
 people: ['Mark Reyes']
 sources:
@@ -15,21 +13,16 @@ sources:
       Skills: Kubernetes, Prometheus, Terraform and Grafana'
 expected: { 'match': { 'skills[*].skill': ['Kubernetes', 'Prometheus', 'Terraform', 'Grafana'] } }
 recorded:
-  promptVersion: evidence.parseCv@8
-  promptHash: db9452d28afd
+  promptVersion: evidence.parseCv@7
+  promptHash: 0190417eead6
   output:
     contact:
       emails: []
       phones: []
     workHistory:
-      - text: Site Reliability Engineer, A telecom operator, Jul 2019 - Present
-        opens: Site Reliability Engineer,
-        line: 2
-        lastLine: 2
+      - role: Site Reliability Engineer, A telecom operator
         dates:
           text: Jul 2019 - Present
-          line: 2
-          lastLine: 2
           citations:
             - sourceId: S1
               quote: Site Reliability Engineer, A telecom operator, Jul 2019 - Present
@@ -44,46 +37,38 @@ recorded:
         claim: true
     skills:
       - skill: Kubernetes
-        line: 4
         citations:
           - sourceId: S1
-            quote: Kubernetes
-            start: 147
-            end: 157
+            quote: 'Skills: Kubernetes, Prometheus, Terraform and Grafana'
+            start: 139
+            end: 192
         claim: true
       - skill: Prometheus
-        line: 4
         citations:
           - sourceId: S1
-            quote: Prometheus
-            start: 159
-            end: 169
+            quote: 'Skills: Kubernetes, Prometheus, Terraform and Grafana'
+            start: 139
+            end: 192
         claim: true
       - skill: Terraform
-        line: 4
         citations:
           - sourceId: S1
-            quote: Terraform
-            start: 171
-            end: 180
+            quote: 'Skills: Kubernetes, Prometheus, Terraform and Grafana'
+            start: 139
+            end: 192
         claim: true
       - skill: Grafana
-        line: 4
         citations:
           - sourceId: S1
-            quote: Grafana
-            start: 185
+            quote: 'Skills: Kubernetes, Prometheus, Terraform and Grafana'
+            start: 139
             end: 192
         claim: true
     statements:
       - text: Cut paging alerts by half by moving checks to SLO burn rates.
-        opens: Cut paging alerts
-        line: 3
-        lastLine: 3
         citations:
           - sourceId: S1
             quote: Cut paging alerts by half by moving checks to SLO burn rates
             start: 77
             end: 137
         claim: true
-    brokenWords: []

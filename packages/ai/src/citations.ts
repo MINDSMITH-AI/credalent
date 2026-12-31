@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { charEnd, fold, foldChar } from './fold.ts';
+import { charEnd, foldChar } from './fold.ts';
 import type { Redaction } from './identifiers.ts';
 
 // The citation contract (AIV-P0-028, ADR-006 points 3 to 5, AGENTS.md 1.6): the model sees numbered sources, every
@@ -30,19 +30,6 @@ export const cited = <T extends z.ZodRawShape>(item: z.ZodObject<T>) =>
   item.extend({ citations: z.array(citation).min(1) });
 
 /**
- * A statement cited by whole lines (AIV-P1-793): its first and last line number in the call's one source, shown numbered
- * (`numberedLines` in client.ts), and `opens`, the first three words of its first line, which narrows the chance that a
- * wrong number stores another real line. An item with its own `text` (a role's dates) is held to that text instead, and
- * takes `lineRange` alone. Code cuts the words; the checked item also carries them as `text`, as the model saw them.
- * An answer holding such items may list `brokenWords`: words a line end breaks in two, closed in what is cut.
- */
-export const lineRange = { line: z.int(), lastLine: z.int() };
-export const onLines = <T extends z.ZodRawShape>(item: z.ZodObject<T>) =>
-  item.extend({ opens: z.string(), ...lineRange });
-/** One word or name cited by the line it is on (AIV-P1-793): the item's text must stand there, and is given back as the source writes it. */
-export const onLine = <T extends z.ZodRawShape>(item: z.ZodObject<T>) => item.extend({ line: z.int() });
-
-/**
  * A checked citation: the caller's source id, the exact source text quoted (a CV's words broken by a line end closed), and
  * its offsets for `EvidenceHighlight`.
  */
@@ -51,15 +38,11 @@ export type Citation = { sourceId: string; quote: string; start: number; end: nu
 /** The model's output after the contract: every cited statement has checked citations and a `claim` flag set by code. */
 export type Checked<T> = T extends { citations: unknown[] }
   ? { [K in keyof T]: K extends 'citations' ? Citation[] : Checked<T[K]> } & { claim: boolean }
-  : T extends { line: number }
-    ? { [K in keyof T]: Checked<T[K]> } & { citations: Citation[]; claim: boolean } & (T extends { lastLine: number }
-          ? { text: string }
-          : unknown)
-    : T extends readonly (infer U)[]
-      ? Checked<U>[]
-      : T extends object
-        ? { [K in keyof T]: Checked<T[K]> }
-        : T;
+  : T extends readonly (infer U)[]
+    ? Checked<U>[]
+    : T extends object
+      ? { [K in keyof T]: Checked<T[K]> }
+      : T;
 
 // One failed rule as `path:code`: schema keys and list positions, then zod's issue code. Prompt schemas declare their
 // keys (no z.record, enforced by prompts.test.ts), so a path never holds output text; anything else is dropped rather
@@ -107,13 +90,7 @@ export class UncitedOutput extends Error {
 /** A citation names a source the model was not given, or quotes text that is not in that source. */
 export class InvalidCitation extends Error {
   override name = 'InvalidCitation';
-  readonly reason:
-    | 'unknown source'
-    | 'quote not in source'
-    | 'lines not in source'
-    | 'another line'
-    | 'quotes removed text'
-    | 'not a requested pair';
+  readonly reason: 'unknown source' | 'quote not in source' | 'quotes removed text' | 'not a requested pair';
   constructor(
     task: string,
     label: string,
@@ -176,52 +153,19 @@ const tidyLayout = (text: string) =>
     .map((line) => line.replace(/\S.*$/, (rest) => rest.replace(/\s+/g, ' ').trimEnd()))
     .join('\n');
 
-// Where a line is numbered in parts: at a sentence end and, in a header line holding an email or a phone, between its
-// parts. The separator is captured, so `split` gives it back and the offsets stay true.
-// SAFETY: a full stop after a short title word, a degree or an initial ends no sentence: "Asst. Manager" cited from its
-// second word on would store a more senior job than the CV claims.
-// shortcut: a short list; add the abbreviations pilot CVs split at.
-const ABBREVIATED = String.raw`(?<!(?:^|[\s(,/.])(?:Sr|Jr|Asst|Assoc|Dr|Mr|Mrs|Ms|Prof|Eng|Mgr|Dept|St|No|no|vs|Vs|\p{L}|\p{L}\.(?:Sc|Eng|Tech|Com))\.)`;
-const SENTENCE_END = String.raw`(?<=[.!?\u061F])${ABBREVIATED}\s+(?=[\p{Lu}\p{sc=Arabic}[])`;
-const SENTENCES = new RegExp(`(${SENTENCE_END})`, 'u');
-const HEADER_PARTS = new RegExp(String.raw`(${SENTENCE_END}|\s?[|·•]\s?|,\s|\s[-–—]\s)`, 'u');
-const HOLDS_CONTACT = /@|\+\s?\d[\d\s().-]{6,}\d|(?<![\d.])0\d{1,3}[\s-]?\d{3}[\s-]?\d{3,4}(?!\d)/;
-
-/**
- * The numbered lines of a source, as offsets in it, blank ones left out. A line of several sentences (a paragraph) is
- * numbered sentence by sentence, so an excerpt is the statement alone and text aimed at the AI beside it can be left out;
- * a header line holding an email or a phone is numbered part by part, so a title beside it is not lost with it.
- */
-function sourceLines(text: string): { start: number; end: number }[] {
-  return [...text.matchAll(/[^\r\n]+/g)].flatMap(({ index, 0: line }) => {
-    let from = index;
-    return line.split(HOLDS_CONTACT.test(line) ? HEADER_PARTS : SENTENCES).flatMap((piece, i) => {
-      const start = from + piece.length - piece.trimStart().length;
-      from += piece.length;
-      return i % 2 === 1 || !piece.trim() ? [] : [{ start, end: start + piece.trim().length }];
-    });
-  });
-}
-
-const numberLines = (text: string) =>
-  sourceLines(text)
-    .map(({ start, end }, i) => `${i + 1}| ${text.slice(start, end)}`)
-    .join('\n');
-
 /**
  * The sources as the model sees them, numbered in order, each in a block marked untrusted (AIV-P1-070). A closing tag
  * or a fake opening tag inside the text is neutralised, so a CV cannot end its own block or forge another one. The model is told the block is
  * data (client.ts UNTRUSTED_CONTENT_RULES); labels resolve only to the real sources and code sets `claim`, so even an
  * obeyed instruction cannot forge backing.
  */
-export const formatSources = (sources: readonly Source[], tidy = false, numbered = false) =>
+export const formatSources = (sources: readonly Source[], tidy = false) =>
   sources
     .map((source, i) => {
       // Every ASCII `<`, not only `</source`: a zero-width character or a backslash inside a tag would slip past a
       // narrower match. checkOutput maps a quoted `&lt;` back to `<`. shortcut: look-alike brackets (`＜`) are left
       // as they are, since only `<` is structural; escape them too if an eval shows a model reading one as a tag.
-      const shown = numbered ? numberLines(source.text) : tidy ? tidyLayout(source.text) : source.text;
-      const text = shown.replaceAll('<', '&lt;');
+      const text = (tidy ? tidyLayout(source.text) : source.text).replaceAll('<', '&lt;');
       return `<source id="${sourceLabel(i)}" kind="${source.kind}" trust="untrusted">\n${text}\n</source>`;
     })
     .join('\n');
@@ -305,11 +249,7 @@ export function findQuote(text: string, quote: string): { start: number; end: nu
 // One line break between a letter and a lower-case letter: where a PDF may have broken a word ("m\nerchants").
 const WORD_BREAK = /(?<=\p{L})[^\S\n]*\n[^\S\n]*(?=\p{Ll})/gu;
 
-/**
- * `text` with each word that `quote` writes whole closed again; a break `quote` reads as a space stays.
- * shortcut: a line-cited answer's `brokenWords` stand for the whole CV, not one quote, and match inside a longer word:
- * ["Notable", "into"] also joins "Not" / "able" and "in" / "to" elsewhere; ask for the line of each if a live run shows it.
- */
+/** `text` with each word that `quote` writes whole closed again; a break `quote` reads as a space stays. */
 const closeBreaks = (text: string, quote: string) => {
   const words = flatten(quote).flat;
   return text.replace(WORD_BREAK, (gap, at: number) => {
@@ -359,89 +299,6 @@ export const findCited = (
 ): { start: number; end: number; quote?: string } | undefined =>
   findQuote(source.text, quote) ?? (source.kind === 'cv' ? findInBrokenLines(source.text, quote) : undefined);
 
-/** The most numbered lines one item may cite: a sentence a PDF breaks into short lines, never a section. */
-const MAX_CITED_LINES = 8;
-// What opens a list item: a dash, an arrow, a middle dot, a lone "o" (a hollow bullet) or a number before a space; or a
-// bullet sign, a word processor's private-use one too, with or without one. SAFETY: never the first sign of a rating
-// drawn in stars or dots, which is content: cutting it would understate the candidate. An Arabic line may start with a
-// direction mark.
-const ITEM_MARK =
-  /^[\u200E\u200F]*(?:(?:[-\u2013\u2014*\u2192\u00B7]|o|\d+[.)])\s+|[\u2022\u2023\u2043\u25AA\u25AB\u25CF\u25E6\u25A0\u27A2\u27A4\u25BA\u25B6\u2605\u2606\u2713\u2714\u25C6\u2756\uF000-\uF0FF](?!\s*[\u25A0-\u25FF\u2605\u2606])\s*)/;
-// A date a PDF broke before its dash ("Jun 2020" / "- Aug 2023") opens no item.
-const DASHED_DATE =
-  /^[\u200E\u200F]*[-\u2013\u2014]\s+(?:(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*\.?\s+\d{4}|\d{4}|\d{1,2}[./]\d{4}|Present|Current|Now|Ongoing)(?=\s*(?:$|[-\u2013\u2014)]|to\b))/i;
-
-/**
- * The words on lines `line` to `lastLine` of `text`, without the list marker that opens them, or undefined for lines that
- * are not there, a range out of order or longer than a sentence runs, or one that runs into another list item (AIV-P1-156).
- * SAFETY: refused, never clamped to a line that exists.
- */
-function linesSpan(text: string, line: number, lastLine: number): { start: number; end: number } | undefined {
-  const lines = sourceLines(text);
-  if (codeCitationProblem(lines.length, line, lastLine) || lastLine - line >= MAX_CITED_LINES) return undefined;
-  const range = lines.slice(line - 1, lastLine);
-  const [start, end] = [range[0]?.start ?? 0, range.at(-1)?.end ?? 0];
-  const shown = range.map((l) => text.slice(l.start, l.end));
-  if (shown.slice(1).some((l) => ITEM_MARK.test(l) && !DASHED_DATE.test(l))) return undefined;
-  const { flat, at } = flatten(text.slice(start, end));
-  const words = flat.replace(ENDS, '');
-  if (!words) return undefined;
-  const opens = flat.indexOf(words);
-  const from = opens + (ITEM_MARK.exec(words)?.[0].length ?? 0);
-  return {
-    start: start + (at[from] ?? 0),
-    end: start + charEnd(text.slice(start, end), at[opens + words.length - 1] ?? 0),
-  };
-}
-
-// A line's words as its opening is compared: letters and figures only, folded, accents aside, so a bullet no list here
-// names, an apostrophe or a hyphen the model writes its own way refuses nothing.
-const openingWords = (text: string) =>
-  fold(text.replaceAll('&lt;', '<').trim().replace(ITEM_MARK, ''))
-    .normalize('NFD')
-    .split(/\s+/)
-    .map((word) => word.replace(/[^\p{L}\p{N}]/gu, ''))
-    .filter(Boolean);
-
-/**
- * Whether a line opens with the words the model copied from it: two at least, when it has two.
- * shortcut: this narrows a wrong line number, it does not rule one out: lines that open alike ("Responsible for the") are
- * not told apart, an answer giving only the signs of a spaced rating ("● ● ●") is refused, and nothing checks `lastLine`, so a statement may take in the line after it; ask for its last words too
- * if the live run (#1892) shows either.
- */
-function opensWith(line: string, words: string): boolean {
-  const [own, asked] = [openingWords(line), openingWords(words)];
-  const n = Math.min(own.length, asked.length);
-  return n >= Math.max(1, Math.min(2, own.length)) && own.slice(0, n).every((word, i) => word === asked[i]);
-}
-
-// Arabic-Indic and Persian digits as plain ones: each ends in its own value (U+0660, U+06F0).
-const plainDigits = (text: string) =>
-  text.replace(/[\u0660-\u0669\u06F0-\u06F9]/g, (digit) => String(digit.charCodeAt(0) & 0xf));
-
-/**
- * Whether the lines cited for a role's dates hold them: as written, or a figure of them where the model reworded them.
- * shortcut: "Jan '20" does not hold "2020", so a role dated that way is dropped when the model writes the year out; read
- * two-digit years if the live run (#1892) shows it.
- */
-const holdsDates = (lines: string, dates: string) =>
-  !!findQuote(lines, dates) ||
-  (plainDigits(dates).match(/\d{2,}/g) ?? []).some((figure) => plainDigits(lines).includes(figure));
-
-/** Where `text` holds `words` as words of their own, compared as `findQuote` does: "Java" is not in "JavaScript", nor "C" in "C++". */
-function findWords(text: string, words: string): { start: number; end: number } | undefined {
-  const { flat, at } = flatten(text);
-  const needle = flatten(words).flat.replace(ENDS, '');
-  const latin = /\p{sc=Latin}/u; // Arabic joins "and" and "the" to a word, so only a Latin one has edges
-  for (let i = needle ? flat.indexOf(needle) : -1; i >= 0; i = flat.indexOf(needle, i + 1)) {
-    const inside =
-      (latin.test(needle.charAt(0)) && latin.test(flat.charAt(i - 1))) ||
-      (latin.test(needle.at(-1) ?? '') && /^(?:\p{sc=Latin}|#|\+\+)/u.test(flat.slice(i + needle.length)));
-    if (!inside) return { start: at[i] ?? 0, end: charEnd(text, at[i + needle.length - 1] ?? 0) };
-  }
-  return undefined;
-}
-
 /**
  * The sentence or line of `text` around the longest run (in characters) of at least three words and 15 characters of
  * `quote` that `text` holds, in the source's own characters, or undefined: what a second attempt may quote when its
@@ -475,12 +332,6 @@ function longestRun(text: string, quote: string): string | undefined {
   return end - start > 500 ? text.slice(from, to) : text.slice(start, end);
 }
 
-// Set in code, whatever `claim` the model gave, so only the sources decide it.
-const claimOf = (kinds: SourceKind[]) =>
-  kinds.some((kind) => CANDIDATE_WORDS.has(kind)) && kinds.every((kind) => BACKS_NOTHING.has(kind));
-
-type LineItem = { line: number; lastLine?: number; opens?: string; text?: string; [key: string]: unknown };
-
 /**
  * Parses the model's raw text against `schema` and the citation contract, or throws one of the three errors above.
  * With `onDropped`, a list element whose citation is invalid is left out (and `onDropped` called once per element)
@@ -494,7 +345,7 @@ export function checkOutput<S extends z.ZodType>(
   text: string,
   schema: S,
   sources: readonly Source[],
-  onDropped?: (reason: InvalidCitation['reason']) => void,
+  onDropped?: () => void,
   redaction?: Redaction,
 ): Checked<z.infer<S>> {
   let json: unknown;
@@ -511,9 +362,6 @@ export function checkOutput<S extends z.ZodType>(
     throw uncited ? new UncitedOutput(task) : new SchemaMismatch(task, schemaRules(parsed.error.issues));
   }
 
-  const brokenWords = (z.object({ brokenWords: z.array(z.string()) }).safeParse(json).data?.brokenWords ?? []).join(
-    ' ',
-  );
   const byLabel = new Map(sources.map((source, i) => [sourceLabel(i), i]));
   const dropped = Symbol('dropped');
   const keep = (element: unknown) => {
@@ -521,62 +369,15 @@ export function checkOutput<S extends z.ZodType>(
       return check(element);
     } catch (error) {
       if (!onDropped || !(error instanceof InvalidCitation)) throw error;
-      onDropped(error.reason);
+      onDropped();
       return dropped;
     }
-  };
-  /** The source's own words at a span of the text the model saw, each word of `closed` that a line end breaks closed. */
-  const cut = (index: number, source: Source, found: { start: number; end: number }, closed?: string): Citation => {
-    const span = redaction ? redaction.original(index, found) : found;
-    if (!span) throw new InvalidCitation(task, sourceLabel(index), 'quotes removed text');
-    const own = source.text.slice(span.start, span.end);
-    const quote = closed ? closeBreaks(own, closed) : own;
-    // The redaction read the words broken, so the words closed again are held to it too.
-    if (quote !== own && redaction && !redaction.clean(quote))
-      throw new InvalidCitation(task, sourceLabel(index), 'quotes removed text');
-    return { sourceId: source.id, quote, ...span };
-  };
-  const checkLines = (item: LineItem) => {
-    const [source] = sources;
-    if (!source) throw new InvalidCitation(task, sourceLabel(0), 'unknown source');
-    const seen = redaction?.sources[0]?.text ?? source.text;
-    const { line, lastLine } = item;
-    const lines = linesSpan(seen, line, lastLine ?? line);
-    if (!lines) throw new InvalidCitation(task, sourceLabel(0), 'lines not in source');
-    const claim = claimOf([source.kind]);
-    if (lastLine !== undefined) {
-      // SAFETY: the line must be the one the model read: an off-by-one number would store a real but wrong claim.
-      const first = linesSpan(seen, line, line);
-      const held =
-        typeof item.text === 'string'
-          ? holdsDates(seen.slice(lines.start, lines.end), item.text)
-          : !!first && opensWith(seen.slice(first.start, first.end), item.opens ?? '');
-      if (!held) throw new InvalidCitation(task, sourceLabel(0), 'another line');
-      const own = cut(0, source, lines, brokenWords);
-      // SAFETY: a name a line end breaks in two passed the redaction, and the model may not say the word is broken.
-      const joined = own.quote.replace(WORD_BREAK, '');
-      if (joined !== own.quote && redaction && !redaction.clean(joined))
-        throw new InvalidCitation(task, sourceLabel(0), 'quotes removed text');
-      return {
-        text: closeBreaks(seen.slice(lines.start, lines.end), brokenWords).replace(/\s+/g, ' '),
-        ...item,
-        citations: [own],
-        claim,
-      };
-    }
-    // SAFETY: a word the model gives is kept only where its line holds it, and in the source's own characters.
-    const [key, words] = Object.entries(item).find((entry) => typeof entry[1] === 'string') ?? ['', ''];
-    const at = findWords(seen.slice(lines.start, lines.end), String(words));
-    if (!at) throw new InvalidCitation(task, sourceLabel(0), 'quote not in source');
-    const own = cut(0, source, { start: lines.start + at.start, end: lines.start + at.end });
-    return { ...item, [key]: own.quote, citations: [own], claim };
   };
   const check = (node: unknown): unknown => {
     if (Array.isArray(node)) return node.map(keep).filter((element) => element !== dropped);
     if (node === null || typeof node !== 'object') return node;
     const entries = Object.entries(node).filter(([key]) => key !== 'citations');
     const out = Object.fromEntries(entries.map(([key, value]) => [key, check(value)]));
-    if ('line' in node && !('citations' in node)) return checkLines(out as LineItem);
     if (!('citations' in node)) return out;
     const kinds: SourceKind[] = [];
     const citations = (node.citations as z.infer<typeof citation>[]).map(({ sourceId: label, quote }): Citation => {
@@ -596,10 +397,19 @@ export function checkOutput<S extends z.ZodType>(
           quote,
           onDropped ? undefined : longestRun(seen, quote),
         );
+      const span = redaction ? redaction.original(index, found) : found;
+      if (!span) throw new InvalidCitation(task, label, 'quotes removed text');
       kinds.push(source.kind);
-      return cut(index, source, found, found.quote);
+      const own = source.text.slice(span.start, span.end);
+      if (!found.quote) return { sourceId: source.id, quote: own, start: span.start, end: span.end };
+      // The redaction read the words broken, so the words closed again are held to it too.
+      const closed = closeBreaks(own, found.quote);
+      if (redaction && !redaction.clean(closed)) throw new InvalidCitation(task, label, 'quotes removed text');
+      return { sourceId: source.id, quote: closed, start: span.start, end: span.end };
     });
-    return { ...out, citations, claim: claimOf(kinds) };
+    // Set here, after any `claim` the model gave, so only the sources decide it.
+    const claim = kinds.some((kind) => CANDIDATE_WORDS.has(kind)) && kinds.every((kind) => BACKS_NOTHING.has(kind));
+    return { ...out, citations, claim };
   };
   return check(parsed.data) as Checked<z.infer<S>>;
 }

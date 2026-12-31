@@ -144,7 +144,6 @@ describe('Scenario Outline: Personal data is redacted', () => {
       'credalent.ai.cost_usd_micros': 41,
       'credalent.ai.template_version': 'jobs.draftCompetencies@1+citations@2+untrusted@1',
       'credalent.ai.citation_failures': 1,
-      'credalent.ai.wrong_lines': 1,
       'gen_ai.usage.input_tokens': 90,
       'gen_ai.usage.output_tokens': 4,
       'gen_ai.usage.cache_read.input_tokens': 64,

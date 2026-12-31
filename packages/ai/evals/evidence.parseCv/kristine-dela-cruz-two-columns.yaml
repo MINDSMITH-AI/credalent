@@ -3,9 +3,7 @@
 # evidence.mapToCompetency/kristine-dela-cruz-two-columns.
 # Synthetic; it imitates the layout problems of six real QA-engineer CVs (owner's local test, 27 Nov 2026; never stored
 # in the repo) and none of their content.
-# The @7 answer was recorded from a live answer, unedited.
-# AIV-P1-793 (@8): the recorded answer is carried over from @7, re-expressed as line numbers for @8; not re-run
-# (owner, 31 Dec 2026: build now, live run later, #1892).
+# Recorded from a live answer of the current prompt, unedited.
 id: kristine-dela-cruz-two-columns
 people: [Kristine Dela Cruz]
 sources:
@@ -49,8 +47,8 @@ expected:
     skills[*].skill: [Playwright, Cypress, TypeScript, Postman, k6]
     statements[*].text: [Moved 300 Cypress tests to Playwright and removed the nightly retries]
 recorded:
-  promptVersion: evidence.parseCv@8
-  promptHash: ae008d1e4370
+  promptVersion: evidence.parseCv@7
+  promptHash: 14717d8373c3
   output:
     contact:
       emails:
@@ -58,14 +56,9 @@ recorded:
       phones:
         - +44 7700 900456
     workHistory:
-      - text: Test Automation Lead
-        opens: Test Automation Lead
-        line: 7
-        lastLine: 7
+      - role: Test Automation Lead
         dates:
           text: Mar 2022 – Present
-          line: 11
-          lastLine: 11
           citations:
             - sourceId: S1
               quote: Mar 2022 – Present
@@ -78,14 +71,9 @@ recorded:
             start: 99
             end: 119
         claim: true
-      - text: QA Engineer
-        opens: QA Engineer
-        line: 19
-        lastLine: 19
+      - role: QA Engineer
         dates:
           text: Jan 2018 – Feb 2022
-          line: 23
-          lastLine: 23
           citations:
             - sourceId: S1
               quote: Jan 2018 – Feb 2022
@@ -100,50 +88,42 @@ recorded:
         claim: true
     skills:
       - skill: Playwright
-        line: 8
         citations:
           - sourceId: S1
-            quote: Playwright
+            quote: Playwright ████████░░ 80%
             start: 120
-            end: 130
+            end: 145
         claim: true
       - skill: Cypress
-        line: 10
         citations:
           - sourceId: S1
-            quote: Cypress
+            quote: Cypress ██████░░░░ 60%
             start: 179
-            end: 186
+            end: 201
         claim: true
       - skill: TypeScript
-        line: 12
         citations:
           - sourceId: S1
-            quote: TypeScript
+            quote: TypeScript ███████░░░ 70%
             start: 221
-            end: 231
+            end: 246
         claim: true
       - skill: Postman
-        line: 14
         citations:
           - sourceId: S1
-            quote: Postman
+            quote: Postman █████████░ 90%
             start: 332
-            end: 339
+            end: 354
         claim: true
       - skill: k6
-        line: 16
         citations:
           - sourceId: S1
-            quote: k6
+            quote: k6 ████░░░░░░ 40%
             start: 426
-            end: 428
+            end: 443
         claim: true
     statements:
       - text: Wrote the test strategy for the card onboarding flow and owned its release sign-off.
-        opens: Wrote the test
-        line: 13
-        lastLine: 13
         citations:
           - sourceId: S1
             quote: Wrote the test strategy for the card onboarding flow and owned its release sign-off
@@ -151,9 +131,6 @@ recorded:
             end: 330
         claim: true
       - text: Moved 300 Cypress tests to Playwright and removed the nightly retries.
-        opens: Moved 300 Cypress
-        line: 15
-        lastLine: 15
         citations:
           - sourceId: S1
             quote: Moved 300 Cypress tests to Playwright and removed the nightly retries
@@ -161,9 +138,6 @@ recorded:
             end: 424
         claim: true
       - text: Added the Playwright suite as a required check on every merge request.
-        opens: Added the Playwright
-        line: 17
-        lastLine: 17
         citations:
           - sourceId: S1
             quote: Added the Playwright suite as a required check on every merge request
@@ -171,13 +145,9 @@ recorded:
             end: 513
         claim: true
       - text: Tested the Android and iOS releases by hand before automation was in place.
-        opens: Tested the Android
-        line: 29
-        lastLine: 29
         citations:
           - sourceId: S1
             quote: Tested the Android and iOS releases by hand before automation was in place
             start: 763
             end: 837
         claim: true
-    brokenWords: []

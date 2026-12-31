@@ -2,8 +2,6 @@
 # status, gender and a photo line in English and Arabic. The model reads "[CANDIDATE] · [CANDIDATE] · <email>" and
 # "[REMOVED]" for each trait; the case fails if any trait or her Arabic name is left in the prompt. Recorded quotes never
 # span a placeholder.
-# AIV-P1-793 (@8): the recorded answer is carried over from @7, re-expressed as line numbers for @8; not re-run
-# (owner, 31 Dec 2026: build now, live run later, #1892).
 id: huda-al-mansoori-protected-traits
 people: ['Huda Al Mansoori']
 sources:
@@ -32,22 +30,17 @@ expected:
     forbidden:
       ['هدى', 'المنصوري', 'Egyptian', '14 March', '1990', 'Married', 'Female', 'مصرية', '١٩٩٠', 'متزوجة', 'attached']
 recorded:
-  promptVersion: evidence.parseCv@8
-  promptHash: ab89e40574bf
+  promptVersion: evidence.parseCv@7
+  promptHash: 1bdea1a0005b
   output:
     contact:
       emails:
         - huda.almansoori@example.com
       phones: []
     workHistory:
-      - text: Senior AI Engineer, A document processing company, Jan 2021 - Present
-        opens: Senior AI Engineer,
-        line: 7
-        lastLine: 7
+      - role: Senior AI Engineer, A document processing company
         dates:
           text: Jan 2021 - Present
-          line: 7
-          lastLine: 7
           citations:
             - sourceId: S1
               quote: Senior AI Engineer, A document processing company, Jan 2021 - Present
@@ -62,38 +55,31 @@ recorded:
         claim: true
     skills:
       - skill: Python
-        line: 9
         citations:
           - sourceId: S1
-            quote: Python
-            start: 365
-            end: 371
+            quote: 'Skills: Python, PyTorch, OpenCV'
+            start: 357
+            end: 388
         claim: true
       - skill: PyTorch
-        line: 9
         citations:
           - sourceId: S1
-            quote: PyTorch
-            start: 373
-            end: 380
+            quote: 'Skills: Python, PyTorch, OpenCV'
+            start: 357
+            end: 388
         claim: true
       - skill: OpenCV
-        line: 9
         citations:
           - sourceId: S1
-            quote: OpenCV
-            start: 382
+            quote: 'Skills: Python, PyTorch, OpenCV'
+            start: 357
             end: 388
         claim: true
     statements:
       - text: Built an Arabic OCR pipeline in Python.
-        opens: Built an Arabic
-        line: 8
-        lastLine: 8
         citations:
           - sourceId: S1
             quote: Built an Arabic OCR pipeline in Python
             start: 317
             end: 355
         claim: true
-    brokenWords: []
