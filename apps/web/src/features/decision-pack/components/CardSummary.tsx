@@ -4,8 +4,7 @@ import type { CitedStatement, MemberSummary } from '@credalent/decisions';
 import { useTranslations } from '@credalent/i18n/react';
 import { EvidenceHighlight, NeedVsProvenBar, Note, ProvenanceTag } from '@credalent/ui';
 import { useId, type ReactNode } from 'react';
-import type { NeedRow } from '@/features/evidence-profile/domain/needs.ts';
-import { isAssessment, numberedSources, sourceKey } from '../domain/pack.ts';
+import { isAssessment, numberedSources, sourceKey, type SourcedRow } from '../domain/pack.ts';
 
 // AIV-P2-011: a pack member's card text, shared by the pack page and the hiring owner's preview. Every statement names
 // the evidence it rests on by number. Each section then shows one cited excerpt and its numbered sources (AIV-P1-165),
@@ -27,8 +26,9 @@ const mark = (sources: Citations, citations: Citations) =>
 function Sources({ citations, hrefFor }: { citations: Citations; hrefFor: HrefFor }) {
   const t = useTranslations();
   const sources = numberedSources(citations);
-  // Inspected work before the candidate's own words; the assessment's facts are the page's own figures, not an excerpt.
-  const shown = sources.find((s) => s.itemId !== null && !s.claim) ?? sources.find((s) => s.itemId !== null);
+  // A source with no words to quote is its label alone. Inspected work before the candidate's own words; the assessment's facts are the page's own figures, not an excerpt.
+  const quoted = sources.filter((s) => s.itemId !== null && s.quote);
+  const shown = quoted.find((s) => !s.claim) ?? quoted[0];
   return (
     <>
       {shown && (
@@ -177,7 +177,7 @@ export function SummaryText({
 /** The assessment's own competencies against the job's need, each on the shared NeedVsProvenBar. */
 // shortcut: a level here names no source (only the summary's statements cite evidence); cite each level's items when
 // the "Summary unavailable" state needs them (AIV-P1-116's note, kept for the cards with no usable summary).
-export function Needs({ title, rows, empty }: { title: string; rows: NeedRow[]; empty: string }) {
+export function Needs({ title, rows, empty }: { title: string; rows: SourcedRow[]; empty: string }) {
   const t = useTranslations();
   const titleId = useId();
   return (
@@ -204,6 +204,11 @@ export function Needs({ title, rows, empty }: { title: string; rows: NeedRow[]; 
                 partlyLabel={(short) => t('score.shortPartlyClaimed', { short })}
                 unavailableLabel={t('score.unavailable')}
               />
+              {row.interview && (
+                <span className="text-meta text-text-2">
+                  {t('decisionPack.summary.source', { label: row.interview })}
+                </span>
+              )}
             </li>
           ))}
         </ul>

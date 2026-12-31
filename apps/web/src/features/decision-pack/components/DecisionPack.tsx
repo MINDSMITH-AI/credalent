@@ -62,7 +62,7 @@ import { PackHeader } from './PackHeader.tsx';
 import { PackMember } from './PackMember.tsx';
 import { DecisionChoice, RecordSection } from './RecordDecisions.tsx';
 import { HireSection } from './RecordHire.tsx';
-import { ClientSaid, LinkedOnce, LinksAndAccess, ShareWithClient } from './ShareWithClient.tsx';
+import { ClientSaid, LinkedOnce, LinkSent, LinksAndAccess, ShareWithClient } from './ShareWithClient.tsx';
 
 // AIV-P2-010, AIV-P2-011: the decision pack, from the Pack artboard (docs/01-design/artboards/Pack.dc.html). Ported:
 // the pack's name, "prepared <date> · rubric vN", "What the job needs" and "Competencies and weights", one card per
@@ -254,6 +254,7 @@ function Pack({
           onSelect={onAsk}
         />
       )}
+      {share && <LinkSent view={share.view} />}
       {share && <LinkedOnce view={share.view} />}
       {pack.members.length === 0 ? (
         <Card flush>
@@ -303,7 +304,7 @@ function Pack({
       )}
       <p className="flex flex-wrap items-center gap-2 text-meta text-text-2">
         <ValueBasis basis="observed" label={t('ranking.observed')} />
-        {t('decisionPack.basis')}
+        {t('decisionPack.basis', { interviews: pack.members.some((m) => m.countsInterviews) ? 'yes' : 'no' })}
       </p>
       <p className="text-meta text-text-2">{t('decisionPack.others', { count: pack.others })}</p>
       {pack.members.length > 0 && ranking(t('decisionPack.back'), 'secondary')}

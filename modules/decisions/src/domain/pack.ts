@@ -10,6 +10,13 @@ export type PackStatus = (typeof STATUSES)[number];
 export const DECISIONS = ['advance', 'hold', 'do_not_advance'] as const;
 export type DecisionValue = (typeof DECISIONS)[number];
 
+/**
+ * What a recruiter may record for a candidate (AIV-P1-785): a decision, or `hire`, an advance with the hire recorded
+ * beside it, so no next round is decided first. Stored as `advance` and a `Hire`, never as a decision value of its own.
+ */
+export const OUTCOMES = ['advance', 'hire', 'hold', 'do_not_advance'] as const;
+export type Outcome = (typeof OUTCOMES)[number];
+
 export const NAME_MAX = 120;
 export const NOTE_MAX = 1000;
 
@@ -58,8 +65,8 @@ export type Decision = {
 };
 
 /**
- * A hire recorded (AIV-P2-032) for a member advanced on the pack: the hire completes. It contacts
- * nobody (AGENTS.md 1.5). shortcut: one opening per job, so recording a hire completes it; count openings when jobs
+ * A hire recorded (AIV-P2-032) for a member advanced on the pack, or with that decision (AIV-P1-785): the hire completes.
+ * It contacts nobody (AGENTS.md 1.5). shortcut: one opening per job, so recording a hire completes it; count openings when jobs
  * stores a position count.
  */
 export type Hire = {

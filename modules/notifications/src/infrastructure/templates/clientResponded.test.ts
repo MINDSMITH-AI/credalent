@@ -35,7 +35,7 @@ describe('client-responded template', () => {
         '',
         'THE CLIENT SENT THEIR DECISIONS ON THE SENIOR AI ENGINEER SHORTLIST',
         '',
-        'CPO, Payments chose who to interview, hold or pass on the Senior AI Engineer shortlist, with any feedback for you. Open the pack to see them next to each candidate and arrange the next round.',
+        'CPO, Payments answered on each person on the Senior AI Engineer shortlist, with any feedback for you. Open the pack to see the answers next to each candidate and arrange what comes next.',
         '',
         'Note: The client’s choice informs. No candidate’s stage changes until a decision is recorded in the pack.',
         '',

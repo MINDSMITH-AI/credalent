@@ -141,6 +141,8 @@ export type ShareSummary = Pick<
   state: ShareState;
   /** What the client chose through this link (AIV-P2-015), empty until they sent it. */
   responses: ClientResponse[];
+  /** Who already had an interview when this link was made (AIV-P1-785): the client was asked to move them forward. */
+  interviewed?: string[];
 };
 
 /** One of the member's own client links across the workspace, for My desk (AIV-P2-015). */
@@ -154,6 +156,19 @@ export type Alongside = (
   share: { id: string; clientEmail: string; sharedAt: Date; expiresAt: Date },
   token: string,
 ) => Promise<void>;
+
+/** The stored view's members marked interviewed; none on links shared before the mark. */
+const interviewedIn = (view: ClientView): string[] =>
+  z
+    .array(
+      z
+        .object({ candidateId: z.string(), interviewed: z.literal(true) })
+        .nullable()
+        .catch(null),
+    )
+    .catch([])
+    .parse(view['members'])
+    .flatMap((m) => m?.candidateId ?? []);
 
 export function shareUseCases(ports: SharePorts) {
   const { storeFor, shareStoreFor, authorize, now } = ports;
@@ -251,6 +266,7 @@ export function shareUseCases(ports: SharePorts) {
           respondedAt: s.respondedAt,
           state: shareState(s, at),
           responses: s.respondedAt ? await store.listResponses(ctx.workspaceId, s.id) : [],
+          interviewed: interviewedIn(s.view),
         });
       return summaries;
     },
@@ -371,6 +387,8 @@ export type ReminderPorts = {
   shareStoreFor(tx: Tx): ShareStore;
   /** Queues the link's sealed reminder to its client; false, queuing nothing, when its email never went (OUTBOUND off). */
   queueReminder(tx: Tx, workspaceId: string, shareId: string): Promise<boolean>;
+  /** Whether the shortlist still waits on its client: not once everyone in it has a recorded decision. */
+  waits(tx: Tx, workspaceId: string, shareId: string): Promise<boolean>;
   /** `pack.share_reminded` as the system (the pack, its job and the share), last. */
   auditReminded(tx: Tx, share: PackShare): Promise<void>;
   /** The workspace's time zone: the answer-by day ends at its midnight. */
@@ -389,6 +407,8 @@ export async function remindDue(p: ReminderPorts, tx: Tx, workspaceId: string): 
   const timeZone = await p.timeZone(tx, workspaceId);
   for (const share of await store.listRemindable(workspaceId, at)) {
     if (!reminderDue(share, at, timeZone)) continue;
+    // SAFETY: a client is never chased for people who already have a decision (AIV-P1-788).
+    if (!(await p.waits(tx, workspaceId, share.id))) continue;
     if (!(await p.queueReminder(tx, workspaceId, share.id))) continue;
     await store.markReminded(workspaceId, share.id, at);
     reminded.push(share);

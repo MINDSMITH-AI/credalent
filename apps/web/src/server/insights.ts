@@ -8,6 +8,7 @@ import { evidenceFound } from '@/features/job-header/domain/jobHeader.ts';
 import { assessedRankings } from './assessed';
 import { getAssessment } from './assessment';
 import { getDb } from './db';
+import { getIntake } from './intake';
 import { getApprovedRubricReads, getJobs } from './jobs';
 import { getWorkspaces } from './workspace';
 
@@ -38,7 +39,15 @@ export async function rolesEvidence(ctx: WorkspaceContext): Promise<RoleEvidence
   }
   // As the Jobs list: an empty result on an unreadable CV is not assessed (AIV-P1-776).
   const assessed = await assessedRankings(ctx, rankings);
-  return roles.map((role) => ({ ...role, found: evidenceFound(assessed.get(role.jobId) ?? []) }));
+  // Without anyone removed or withdrawn, as the job's own page counts (AIV-P1-782).
+  const people = await getIntake().peopleOnJobs(
+    ctx,
+    roles.map((role) => role.jobId),
+  );
+  return roles.map((role) => ({
+    ...role,
+    found: evidenceFound((assessed.get(role.jobId) ?? []).filter((r) => people.get(role.jobId)?.has(r.candidateId))),
+  }));
 }
 
 let insights: InsightsContract | undefined;

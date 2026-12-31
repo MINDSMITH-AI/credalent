@@ -1,6 +1,8 @@
 import { defaultLocale, defaultTimeZone, getTranslations } from '@credalent/i18n';
 import { jobPosting, jobTypeLabel, offeredToSearch, SLUG, type PublicJob } from '@credalent/jobs';
+import { buttonClassName, PageHeader } from '@credalent/ui';
 import type { Metadata } from 'next';
+import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { cache } from 'react';
 import { postedDaysAgo } from '@/features/public-jobs/domain/jobs-list.ts';
@@ -15,12 +17,12 @@ import { JobDetailView } from './JobDetailView.tsx';
 type Props = PageProps<'/jobs/[slug]'>;
 
 // One read per request, shared by the title and the page. An open job, or one whose close day has passed (AIV-P3-017:
-// it says when applications closed, with no Apply). A job taken down, one not open yet, or a slug no job had, renders
-// not-found.tsx ("This job is no longer open") with a 404.
+// it says when applications closed, with no Apply). A job taken down says it is closed and nothing else about it
+// (AIV-P1-785). One not open yet, or a slug no job had, renders not-found.tsx with a 404.
 const openJob = cache(async (slug: string) => {
   // Slugs are at most 60 characters of title plus 13 of tail (slugFor); a longer one is no job, so skip the read.
   const found = slug.length <= 100 && SLUG.test(slug) ? await getPublicJobs().findPublicJob(slug) : null;
-  return found?.job ? { job: found.job, closed: !found.open } : null;
+  return found && (found.job ? { job: found.job, closed: !found.open } : 'closed');
 });
 
 // shortcut: the system clock, not the injected Clock port (AGENTS.md 3.9); take it from the port when the web app has one.
@@ -32,6 +34,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const found = await openJob(slug);
   const t = await getTranslations(defaultLocale, defaultTimeZone);
   if (!found) return { title: t('candidate.job.notFoundTitle') };
+  if (found === 'closed') return { title: t('candidate.job.takenDownTitle'), robots: { index: false } };
   const { job, closed } = found;
   const description = t('candidate.job.metaDescription', { title: job.title });
   return {
@@ -46,6 +49,18 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   };
 }
 
+async function jobClosed() {
+  const t = await getTranslations(defaultLocale, defaultTimeZone);
+  return (
+    <div className="flex flex-col items-start gap-3">
+      <PageHeader title={t('candidate.job.takenDownTitle')} description={t('candidate.job.takenDownBody')} />
+      <Link href="/jobs" className={buttonClassName('secondary')}>
+        {t('candidate.job.allJobs')}
+      </Link>
+    </div>
+  );
+}
+
 // Public: one job's needs, levels and how candidates are judged (AIV-P3-005), read as aivera_public. One template for
 // every job type: the competencies and evidence wording come from the read model.
 export default async function JobPage({ params }: Props) {
@@ -53,6 +68,7 @@ export default async function JobPage({ params }: Props) {
   const slug = (await params).slug;
   const found = await openJob(slug);
   if (!found) notFound();
+  if (found === 'closed') return jobClosed();
   const { job, closed } = found;
   const [t, catalogue] = await Promise.all([
     getTranslations(defaultLocale, defaultTimeZone),

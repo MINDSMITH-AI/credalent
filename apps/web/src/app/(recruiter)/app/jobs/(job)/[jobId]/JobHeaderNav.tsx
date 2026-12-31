@@ -130,7 +130,17 @@ export function JobHeaderNav({
                 }
               />
             )}
-            <CloseJob view={close} reopen={view.closed} />
+            <CloseJob
+              view={close}
+              reopen={view.closed}
+              jobId={view.jobId}
+              // As the jobs module lists a reopened job again (AIV-P1-668): never one hidden, and one with a client only if
+              // its text does not name them.
+              publicAgain={
+                applyLinks &&
+                (!view.rubric.approved ? 'needsGuide' : view.hidden ? 'hidden' : view.client ? 'client' : 'listed')
+              }
+            />
           </>
         )
       }

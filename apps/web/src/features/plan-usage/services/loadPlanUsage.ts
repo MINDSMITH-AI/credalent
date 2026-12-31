@@ -1,8 +1,11 @@
 import 'server-only';
 import { zonedToUtc } from '@credalent/i18n/zone';
+import type { FeatureKey } from '@credalent/billing';
 import type { WorkspaceContext } from '@credalent/workspaces';
 import { clock } from '@/server/clock';
 import { planUsage } from '@/server/features';
+import { getOutlook } from '@/server/outlook';
+import { getTeams } from '@/server/teams';
 import { getWorkspaces, workspaceTimeZone } from '@/server/workspace';
 import { nextMonth, planUsageView, type PlanUsageView } from '../domain/planUsage.ts';
 
@@ -17,5 +20,11 @@ export async function loadPlanUsage(ctx: WorkspaceContext): Promise<PlanUsageVie
   const timeZone = await workspaceTimeZone(ctx);
   const restartsAt = zonedToUtc(nextMonth(clock(), timeZone), '00:00', timeZone);
   if (!restartsAt) throw new Error('no start of the next month');
-  return planUsageView(plan, { workspaceId: ctx.workspaceId, restartsAt });
+  // The plan includes them; Settings says they cannot be connected here, so neither does this page offer them.
+  const notSetUp: FeatureKey[] = [
+    ...(getOutlook().available ? [] : (['intake.outlook'] as const)),
+    // Calendar sync writes to a member's calendar through the Microsoft Teams connection.
+    ...(getTeams().available ? [] : (['interviews.calendar'] as const)),
+  ];
+  return planUsageView(plan, { workspaceId: ctx.workspaceId, restartsAt, notSetUp });
 }

@@ -2,7 +2,7 @@
 
 import { useTranslations } from '@credalent/i18n/react';
 import { useRouter } from 'next/navigation';
-import { useMemo, useState } from 'react';
+import { useMemo, useState, type ReactNode } from 'react';
 import { useQuestionsController } from '@/features/evidence-profile';
 import { withOrigin, type Trail } from '@/features/interviews/domain/origin.ts';
 import { PlanNextOutcomeLine, PlanNextRound } from '@/features/interviews/components/PlanNextRound.tsx';
@@ -38,6 +38,7 @@ export function ScorecardClient({
   trail,
   from,
   tab,
+  skills,
 }: {
   data: ScorecardData;
   summary?: SummaryPanel | null;
@@ -51,6 +52,8 @@ export function ScorecardClient({
   from?: string;
   /** The tab to open on: "End interview and review" opens Review and submit (AIV-P1-784). */
   tab?: Tab;
+  /** "Questions by skill", drawn in the guide (AIV-P1-564). */
+  skills?: ReactNode;
 }) {
   const t = useTranslations('scorecard');
   const [proposalsOpen, setProposalsOpen] = useState(summary?.summary?.status === 'proposed');
@@ -101,6 +104,7 @@ export function ScorecardClient({
         // The preview shown is what the submit applies (AIV-P2-006): the assessment refuses any other.
         onSubmit: () => void scorecard.onSubmit(effect.status === 'ready' ? effect.previewId : null),
       }}
+      skills={skills}
       quietSubmit={proposalsOpen || taskPreviewOpen}
       canAsk={canAsk}
       planNext={data.nextRound && <PlanNextRound offer={data.nextRound} view={planNext} variant="primary" />}

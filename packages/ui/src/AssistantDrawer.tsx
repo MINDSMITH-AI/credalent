@@ -114,7 +114,9 @@ export function AssistantDrawer({
               </Button>
             </DialogPrimitive.Close>
           </div>
-          <div className="flex-1 overflow-y-auto p-4">
+          {/* relative: holds the answers' screen-reader-only text, which else stretched the window itself past its foot
+              and let the browser scroll the question box away (AIV-P1-788). */}
+          <div className="relative flex-1 overflow-y-auto p-4">
             <DialogPrimitive.Description className="text-meta text-text-2">{context}</DialogPrimitive.Description>
             {suggestions && (
               <div className="mt-4 flex flex-col gap-2">

@@ -288,6 +288,7 @@ describe('A job’s card: best match, buckets and the people to invite (AIV-P1-2
     const { card, toInvite } = jobCard(job, applications, ranking, [pack('pk1', 0)], true);
     expect(card).toEqual({
       jobId: 'qa',
+      stages: { toAssess: 8, assessing: 0, interview: 1, round2: 0, hired: 0, notAdvanced: 0, saved: 0, withdrawn: 0 },
       title: 'QA Automation Engineer',
       client: 'Falcon Pay',
       cvs: 9,

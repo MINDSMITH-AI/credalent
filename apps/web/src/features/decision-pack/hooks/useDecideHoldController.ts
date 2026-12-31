@@ -15,14 +15,19 @@ export function useDecideHoldController(
   const [reason, setReason] = useState('');
   const [checked, setChecked] = useState(false);
   const [error, setError] = useState<HoldView['error']>(null);
+  const [last, setLast] = useState<string | null>(null);
   const reasonValid = decisionReasonSchema.safeParse(reason).success;
 
   return {
     choosing,
     onOpen(candidateId) {
       setChoosing(candidateId);
-      setChoice(null);
-      setReason('');
+      // A click outside closes the dialog, so the choice and reason for the same person are kept (AIV-P1-787).
+      if (candidateId !== last) {
+        setChoice(null);
+        setReason('');
+      }
+      setLast(candidateId);
       setChecked(false);
       setError(null);
     },
@@ -41,7 +46,7 @@ export function useDecideHoldController(
       }
       const result = await services.decideHold({ packId, candidateId: choosing, decision: choice, reason });
       if (!result.ok) {
-        setError(result.error === 'not_held' ? 'not_held' : 'failed');
+        setError(result.error === 'invalid' ? 'failed' : result.error);
         throw new Error(result.error);
       }
       setChoosing(null);

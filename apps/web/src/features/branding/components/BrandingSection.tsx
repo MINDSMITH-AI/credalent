@@ -13,7 +13,8 @@
 // - a recruiter, hiring owner or interviewer sees the values read-only with a line saying only an admin changes them,
 //   and no "Replace" or "Save branding" (the ticket);
 // - beside "Replace", a stored logo shows on a light and on a dark surface, and a logo that will be hard to see on a
-//   white page is warned about, not refused (AIV-P1-291). The artboard draws one tile.
+//   white page is warned about, not refused (AIV-P1-291). The artboard draws one tile;
+// - an in-house team, which sends no client pack, sees no agency colour and no client preview (AIV-P1-786).
 
 import { useTranslations } from '@credalent/i18n/react';
 import {
@@ -29,7 +30,7 @@ import {
   SegmentedControl,
   SuccessBanner,
 } from '@credalent/ui';
-import type { ReactNode } from 'react';
+import { useEffect, useRef, type ReactNode } from 'react';
 import { initials } from '@/features/shell/domain/shell.ts';
 import {
   ACCENTS,
@@ -54,9 +55,12 @@ export function BrandingSection({
   view,
   canEdit,
   lockedNote,
+  clientPacks = true,
 }: {
   view: BrandingSectionView;
   canEdit: boolean;
+  /** An agency sends packs to clients; an in-house team has none, so no colour for one is offered (AIV-P1-786). */
+  clientPacks?: boolean;
   /** Why nothing can be changed, in place of the admin-only line (the plan lock, AIV-P5-070). */
   lockedNote?: ReactNode;
 }) {
@@ -66,6 +70,11 @@ export function BrandingSection({
   const { upload } = view;
   const busy = upload.phase === 'uploading' || upload.phase === 'checking';
   const brand = !!view.brandColor;
+  const logo = useRef<HTMLDivElement>(null);
+  // A refused logo is where to look, however far down "Save branding" is (AIV-P1-786).
+  useEffect(() => {
+    if (view.logoError) logo.current?.querySelector<HTMLElement>('button, input')?.focus();
+  }, [view.logoError]);
   const tile = (
     <BrandTile
       label={t('logo.alt', { name: view.name })}
@@ -82,7 +91,11 @@ export function BrandingSection({
         className="flex flex-col"
         onSubmit={(event) => {
           event.preventDefault();
-          if (canEdit && !busy) void view.onSave();
+          if (!canEdit || busy) return;
+          const refused = !view.name.trim() ? 'branding-name' : view.brandColorInvalid ? 'branding-hex' : null;
+          void view.onSave();
+          // Focus scrolls the field and its error into view (AIV-P1-786).
+          if (refused) document.getElementById(refused)?.focus();
         }}
       >
         {lockedNote ??
@@ -115,7 +128,7 @@ export function BrandingSection({
           </div>
         </div>
 
-        <div className={row}>
+        <div ref={logo} className={row}>
           <div className={titleCol}>
             <span className="font-bold text-text">{t('logo.label')}</span>
             {!canEdit && <p className={note}>{t('logo.help')}</p>}
@@ -195,70 +208,72 @@ export function BrandingSection({
           />
         </div>
 
-        <div className={row}>
-          <div className={titleCol}>
-            <Label htmlFor="branding-hex">{t('brand.label')}</Label>
-            <span className="text-meta text-text-2">{t('brand.note')}</span>
-          </div>
-          <div className="flex flex-col gap-2">
-            <div className="flex flex-wrap items-center gap-2">
-              {BRAND_PRESETS.map((colour, index) => (
-                <BrandScope key={colour} color={colour} onColor={brandForeground(colour)} className="flex">
-                  <button
-                    type="button"
-                    disabled={!canEdit}
-                    aria-label={t('brand.preset', { n: index + 1 })}
-                    aria-pressed={view.brandColor === colour}
-                    onClick={() => view.onBrandColor(colour)}
-                    className="grid size-11 cursor-pointer place-items-center rounded-control border border-border-strong bg-agency text-on-agency aria-pressed:border-4 aria-pressed:border-text"
-                  >
-                    {/* Selected: a thick ink border and a check, never the focus ring's outline. */}
-                    {view.brandColor === colour && <CheckIcon />}
-                  </button>
-                </BrandScope>
-              ))}
-              <input
-                type="color"
-                aria-label={t('brand.picker')}
-                disabled={!canEdit}
-                value={view.brandColor ?? BRAND_PRESETS[0]}
-                onChange={(event) => view.onBrandColor(event.target.value)}
-                className="size-11 cursor-pointer rounded-control border border-border-strong bg-transparent p-1"
-              />
-              <Input
-                id="branding-hex"
-                className="w-32"
-                placeholder={t('brand.hexHint')}
-                autoComplete="off"
-                maxLength={7}
-                value={view.brandColorText}
-                readOnly={!canEdit}
-                aria-invalid={view.brandColorInvalid || undefined}
-                aria-describedby="branding-hex-note"
-                onChange={(event) => view.onBrandColor(event.target.value)}
-              />
-              {canEdit && (
-                <Button type="button" variant="secondary" onClick={view.onReset}>
-                  {t('brand.reset')}
-                </Button>
-              )}
+        {(clientPacks || view.brandColorText !== '') && (
+          <div className={row}>
+            <div className={titleCol}>
+              <Label htmlFor="branding-hex">{t('brand.label')}</Label>
+              <span className="text-meta text-text-2">{t('brand.note')}</span>
             </div>
-            <p
-              id="branding-hex-note"
-              role={view.brandColorInvalid ? 'alert' : undefined}
-              className={view.brandColorInvalid ? 'text-meta font-bold text-err-text' : note}
-            >
-              {view.brandColorInvalid
-                ? t('brand.invalid')
-                : view.brandColor && view.onBrand
-                  ? t('brand.text', {
-                      tone: t(view.onBrand === BRAND_INK ? 'brand.dark' : 'brand.light'),
-                      ratio: view.contrast.toFixed(1),
-                    })
-                  : t('brand.none')}
-            </p>
+            <div className="flex flex-col gap-2">
+              <div className="flex flex-wrap items-center gap-2">
+                {BRAND_PRESETS.map((colour, index) => (
+                  <BrandScope key={colour} color={colour} onColor={brandForeground(colour)} className="flex">
+                    <button
+                      type="button"
+                      disabled={!canEdit}
+                      aria-label={t('brand.preset', { n: index + 1 })}
+                      aria-pressed={view.brandColor === colour}
+                      onClick={() => view.onBrandColor(colour)}
+                      className="grid size-11 cursor-pointer place-items-center rounded-control border border-border-strong bg-agency text-on-agency aria-pressed:border-4 aria-pressed:border-text"
+                    >
+                      {/* Selected: a thick ink border and a check, never the focus ring's outline. */}
+                      {view.brandColor === colour && <CheckIcon />}
+                    </button>
+                  </BrandScope>
+                ))}
+                <input
+                  type="color"
+                  aria-label={t('brand.picker')}
+                  disabled={!canEdit}
+                  value={view.brandColor ?? BRAND_PRESETS[0]}
+                  onChange={(event) => view.onBrandColor(event.target.value)}
+                  className="size-11 cursor-pointer rounded-control border border-border-strong bg-transparent p-1"
+                />
+                <Input
+                  id="branding-hex"
+                  className="w-32"
+                  placeholder={t('brand.hexHint')}
+                  autoComplete="off"
+                  maxLength={7}
+                  value={view.brandColorText}
+                  readOnly={!canEdit}
+                  aria-invalid={view.brandColorInvalid || undefined}
+                  aria-describedby="branding-hex-note"
+                  onChange={(event) => view.onBrandColor(event.target.value)}
+                />
+                {canEdit && (
+                  <Button type="button" variant="secondary" onClick={view.onReset}>
+                    {t('brand.reset')}
+                  </Button>
+                )}
+              </div>
+              <p
+                id="branding-hex-note"
+                role={view.brandColorInvalid ? 'alert' : undefined}
+                className={view.brandColorInvalid ? 'text-meta font-bold text-err-text' : note}
+              >
+                {view.brandColorInvalid
+                  ? t('brand.invalid')
+                  : view.brandColor && view.onBrand
+                    ? t('brand.text', {
+                        tone: t(view.onBrand === BRAND_INK ? 'brand.dark' : 'brand.light'),
+                        ratio: view.contrast.toFixed(1),
+                      })
+                    : t('brand.none')}
+              </p>
+            </div>
           </div>
-        </div>
+        )}
 
         <div className="flex flex-col gap-3 border-t border-border pt-4">
           <span className="text-meta font-bold text-text-2">{t('preview.label')}</span>
@@ -278,19 +293,23 @@ export function BrandingSection({
               </span>
             </div>
           </Card>
-          <span className="text-meta font-bold text-text-2">{t('preview.client')}</span>
-          <Card flush className="max-w-140 overflow-hidden">
-            <div
-              className={`flex items-center gap-3 px-5 py-5 ${brand ? 'bg-agency text-on-agency' : `text-on-accent ${SWATCH[view.accent]}`}`}
-            >
-              <span aria-hidden="true">{tile}</span>
-              <span className="text-card font-bold">{view.name}</span>
-            </div>
-            <div className="flex flex-col gap-1 p-5">
-              <span className="text-section font-bold text-text">{t('preview.job')}</span>
-              <span className="text-meta text-text-2">{t('preview.poweredBy')}</span>
-            </div>
-          </Card>
+          {clientPacks && (
+            <>
+              <span className="text-meta font-bold text-text-2">{t('preview.client')}</span>
+              <Card flush className="max-w-140 overflow-hidden">
+                <div
+                  className={`flex items-center gap-3 px-5 py-5 ${brand ? 'bg-agency text-on-agency' : `text-on-accent ${SWATCH[view.accent]}`}`}
+                >
+                  <span aria-hidden="true">{tile}</span>
+                  <span className="text-card font-bold">{view.name}</span>
+                </div>
+                <div className="flex flex-col gap-1 p-5">
+                  <span className="text-section font-bold text-text">{t('preview.job')}</span>
+                  <span className="text-meta text-text-2">{t('preview.poweredBy')}</span>
+                </div>
+              </Card>
+            </>
+          )}
         </div>
 
         {canEdit && (

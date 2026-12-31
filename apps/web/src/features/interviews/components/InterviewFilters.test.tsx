@@ -52,6 +52,18 @@ describe('InterviewFilters', () => {
     expect(v.onFilter).not.toHaveBeenCalled();
   });
 
+  // AIV-P1-787, F159: on a phone (under md) the fields fold behind the button, so the calendar is not pushed down.
+  it('folds the fields behind a "Filters" button on a phone', () => {
+    show(<InterviewFilters view={view()} options={options} />);
+    const toggle = screen.getByRole('button', { name: 'Filters' });
+    const fields = () => document.getElementById(toggle.getAttribute('aria-controls') ?? '');
+    expect(toggle.getAttribute('aria-expanded')).toBe('false');
+    expect(fields()?.className).toContain('max-md:hidden');
+    fireEvent.click(toggle);
+    expect(toggle.getAttribute('aria-expanded')).toBe('true');
+    expect(fields()?.className).not.toContain('max-md:hidden');
+  });
+
   it('says nothing matches and offers Clear filters', () => {
     const onClear = vi.fn();
     show(<NoMatch onClear={onClear} />);

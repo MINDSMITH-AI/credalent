@@ -7,7 +7,6 @@ import {
   parseBrandColor,
   brandForeground,
   contrastRatio,
-  DEFAULT_ACCENT,
   type Branding,
   type BrandingSectionView,
   type BrandingStatus,
@@ -72,7 +71,6 @@ export function useBrandingController(
       edited();
     },
     onReset() {
-      setAccent(DEFAULT_ACCENT);
       setBrandColorText('');
       edited();
     },

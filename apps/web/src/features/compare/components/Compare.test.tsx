@@ -270,7 +270,8 @@ describe('Scenario: Two to ten candidates', () => {
   it('keeps a candidate who is not scored yet in view, saying so, with no level and no ★', () => {
     show(ready([priya, { id: 'a9', personId: 'p9', name: null, stage: 'new', score: null }]));
     expect(screen.getAllByRole('columnheader')[2]?.textContent).toBe(
-      'Not yet scoredNot yet availableUnnamed applicant',
+      // AIV-P1-787, F106: the name comes first.
+      'Unnamed applicantNot yet scoredNot yet available',
     );
     expect(cells('Risk-based testing')[1]?.textContent).toBe('Not yet available');
     const card = within(screen.getByRole('region', { name: 'What the figures say' })).getAllByRole('article')[1];

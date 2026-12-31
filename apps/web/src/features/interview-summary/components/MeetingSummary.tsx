@@ -267,15 +267,16 @@ function Proposal({ view, proposal }: { view: MeetingSummaryView; proposal: Summ
       <span className="font-bold">
         {t('interviewSummary.rating', { name, rating: t(`scorecard.ratings.${finding}`) })}
       </span>
-      <q className="text-body text-text">
+      {/* The marks are in the text: the source line is a block, which a <q> would close after (AIV-P1-787). */}
+      <p className="text-body text-text">
         <Time atMs={proposal.atMs} />
         <EvidenceHighlight
-          text={excerpt}
-          citations={[{ start: 0, end: excerpt.length, sourceId: competencyId }]}
+          text={`“${excerpt}”`}
+          citations={[{ start: 1, end: excerpt.length + 1, sourceId: competencyId }]}
           markLabel={t('candidateProfile.markLabel')}
           source={t('interviewSummary.excerptSource')}
         />
-      </q>
+      </p>
       {(lowers || rated) && (
         <span id={noteId} className="text-meta text-text">
           {[lowers && t('interviewSummary.lowers'), rated && t('interviewSummary.alreadyRated')]

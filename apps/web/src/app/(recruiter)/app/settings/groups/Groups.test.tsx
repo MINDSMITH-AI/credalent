@@ -102,6 +102,15 @@ describe('the cards', () => {
   });
 });
 
+describe('Scenario: A group is made with no job (F68)', () => {
+  it('says there are no jobs yet, not that every job is in a group', async () => {
+    show({ agency: false, free: [], groups: [], noTargets: true });
+    await userEvent.click(screen.getAllByRole('button', { name: 'New group' })[0] as HTMLElement);
+    expect(screen.getByText('There are no jobs yet.')).toBeTruthy();
+    expect(screen.queryByText('Every open job is in a group already.')).toBeNull();
+  });
+});
+
 describe('Scenario: An admin makes a group', () => {
   it('by keyboard: the name, the leader and a client, then a preview naming who will see what, then Confirm', async () => {
     const { container } = show();

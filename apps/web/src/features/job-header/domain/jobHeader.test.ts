@@ -136,7 +136,12 @@ describe('Job header steps (AIV-P1-011, AIV-P1-100, AIV-P1-255)', () => {
 
 const facts = (more: Partial<JobFacts>): JobFacts => ({ ...none, approved: true, ...more });
 const round1 = (done: boolean) => ({ n: 1, name: 'Round 1', submitted: 1, done });
-const interview = (round: number, status: string) => ({ round, roundName: `Round ${round}`, status });
+const interview = (round: number, status: string) => ({
+  applicationId: 'huda',
+  round,
+  roundName: `Round ${round}`,
+  status,
+});
 
 // AIV-P1-279: "The stepper follows the job"; AIV-P1-479: locked before approval, Done only when done, one "Now".
 const states = (more: Partial<JobFacts>) => jobSteps(facts(more));
@@ -265,6 +270,17 @@ describe('latestRound', () => {
     ["Round 1's only scorecard submitted", [r1], { n: 1, name: 'Round 1', submitted: 1, done: true }],
     ['one of two Round 1 scorecards in', [r1, r1open], { n: 1, name: 'Round 1', submitted: 1, done: false }],
     ['Round 2 planned after Round 1', [r1, r2], { n: 2, name: 'Round 2', submitted: 0, done: false }],
+    // AIV-P1-785 (F138): Huda finished Round 2 while Omar still waits for Round 1.
+    [
+      'someone still waits for Round 1',
+      [r1, interview(2, 'completed'), { ...r1open, applicationId: 'omar' }],
+      { n: 2, name: 'Round 2', submitted: 1, done: false },
+    ],
+    [
+      'only an earlier scorecard of someone already further is out',
+      [r1open, interview(2, 'completed')],
+      { n: 2, name: 'Round 2', submitted: 1, done: true },
+    ],
   ] as const)('%s', (_, interviews, round) => {
     expect(latestRound(interviews)).toEqual(round);
   });

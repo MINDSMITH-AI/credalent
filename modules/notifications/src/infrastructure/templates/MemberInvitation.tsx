@@ -30,8 +30,11 @@ export function memberInvitation(data: MemberInvitationData, { t, layout, sender
     title: t('emails.memberInvitation.subject', { workspace }),
     preheader: t('emails.memberInvitation.preheader', { expiresAt: data.expiresAt }),
   };
-  const heading = t('emails.memberInvitation.heading', { inviter: sender.name, workspace });
+  // A sender with no name of their own goes by the workspace's: never "X invited you to X" (AIV-P1-786).
+  const own = sender.name.trim().toLowerCase() === workspace.trim().toLowerCase() ? 'yes' : 'no';
+  const heading = t('emails.memberInvitation.heading', { inviter: sender.name, workspace, own });
   const intro = {
+    own,
     inviter: sender.name,
     workspace,
     role: t(`members.roles.${data.role}`),

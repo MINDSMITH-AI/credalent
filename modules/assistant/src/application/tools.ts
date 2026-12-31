@@ -62,6 +62,9 @@ export type DeskJobRead = { id: string; title: string; stage: string; rubric: st
 /** One job's competency scores of its assessed applicants: how many something proven backs, as My desk counts them. */
 export type CoverageRead = { backed: number; total: number; assessed: number };
 
+/** What a person can do next on a job, and the page where they do it (AIV-P1-786). */
+export type StepRead = { text: string; href: string };
+
 /** The reads the tools need, each through a module contract with the member's context (the composition wires them). */
 export type Reads = {
   /** The job if the member may see it (`jobs.getJob`), else null. */
@@ -94,6 +97,8 @@ export type Reads = {
   pack(ctx: WorkspaceContext, packId: string): Promise<PackRead | null>;
   deskJobs(ctx: WorkspaceContext): Promise<DeskJobRead[]>;
   coverage(ctx: WorkspaceContext, jobIds: readonly string[]): Promise<Map<string, CoverageRead>>;
+  /** Each open job's next step (`nextStep`), by job id. */
+  nextSteps(ctx: WorkspaceContext, jobs: readonly Pick<DeskJobRead, 'id' | 'rubric'>[]): Promise<Map<string, StepRead>>;
   /** New applications per open job: the Inbox's people. */
   inbox(ctx: WorkspaceContext): Promise<{ jobId: string; title: string; personIds: string[] }[]>;
 };
@@ -176,6 +181,20 @@ export async function gather(reads: Reads, ctx: WorkspaceContext, context: PageC
     out.people.push(keyed);
     out.persons.push(person);
     return keyed.key;
+  };
+
+  // F157: "what should I do first" is answered with a step that is open now. A job they only look at has none for them.
+  const addNextSteps = async (jobs: readonly Pick<DeskJobRead, 'id' | 'title' | 'stage' | 'rubric'>[]) => {
+    const open = jobs.filter((j) => j.stage !== 'closed' && !ctx.reach?.lookJobIds.includes(j.id));
+    const steps = await reads.nextSteps(ctx, open);
+    for (const j of open) {
+      const step = steps.get(j.id);
+      if (step)
+        add(
+          { id: `step:${j.id}`, kind: 'document', text: `Next step to close ${j.title}: ${step.text}.` },
+          { label: `${j.title} · next step`, href: step.href },
+        );
+    }
   };
 
   // Every id the page sent is checked before anything is read or sent to the model (Scenario: Context outside my workspace).
@@ -292,6 +311,7 @@ export async function gather(reads: Reads, ctx: WorkspaceContext, context: PageC
         { label: `${person.name} · not assessed yet`, href: candidateHref(personId, theJob.id) },
       );
     }
+    await addNextSteps([{ ...theJob, rubric: rubric ? 'approved' : 'not started' }]);
   } else if (context.page === 'interviews') {
     // getInterviews: the member's ongoing interviews.
     everyone = await reads.people(ctx);
@@ -334,6 +354,7 @@ export async function gather(reads: Reads, ctx: WorkspaceContext, context: PageC
         { label: j.title, href: `/app/jobs/${j.id}` },
       );
     }
+    await addNextSteps(jobs);
     const all = [...coverage.values()].reduce(
       (sum, c) => ({
         backed: sum.backed + c.backed,

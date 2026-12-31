@@ -15,7 +15,7 @@ import Image from 'next/image';
 import { useId, type ReactNode } from 'react';
 import { initials } from '@/features/shell/domain/shell.ts';
 import { PAGE_CHOICES, type ClientBrand, type ClientPage as Page } from '../domain/client.ts';
-import type { ClientChoicesView, ShareDates } from '../domain/pack.ts';
+import { shownChoice, type ClientChoicesView, type ShareDates } from '../domain/pack.ts';
 import { BrandMotif } from './BrandMotif.tsx';
 import { ClientReportTable } from './ClientReportTable.tsx';
 
@@ -245,7 +245,7 @@ function Footer({ page, choices, alertId }: { page: Page; choices: ClientChoices
                 const reason = choices.feedback[m.candidateId]?.trim();
                 const line = {
                   name: m.name ?? tr('ranking.unnamed'),
-                  choice: choice ? ts(`choices.${choice}`) : '',
+                  choice: choice ? ts(`choices.${shownChoice(choice, m.interviewed ?? false)}`) : '',
                 };
                 return (
                   <li key={m.candidateId}>

@@ -11,7 +11,11 @@ import { createDb, uuidv7, withWorkspace, type Db } from '@credalent/db';
 import type { DecisionsContract } from '@credalent/decisions';
 import { createDecisions } from '@credalent/decisions/composition';
 import type { EvidenceContract } from '@credalent/evidence';
-import { createEvidence, readInspectedItemIdsAsSystem } from '@credalent/evidence/composition';
+import {
+  createEvidence,
+  readInspectedItemIdsAsSystem,
+  readItemIdsButNotesAsSystem,
+} from '@credalent/evidence/composition';
 import { createIntake } from '@credalent/intake/composition';
 import { createApprovedRubricReads, createJobs } from '@credalent/jobs/composition';
 import type { NotificationsContract, PackResultsData } from '@credalent/notifications';
@@ -474,5 +478,11 @@ describe("What is only the candidate's word", () => {
     expect(ids.map((itemId) => inspected.has(itemId))).toEqual([false, false, true, true]);
     expect(inspected.size).toBe(2);
     expect((await withWorkspace(app, w2, (tx) => readInspectedItemIdsAsSystem(tx, w1, ids))).size).toBe(0);
+    // AIV-P1-785: every held item but the interviewer's; one no longer held is not among them.
+    // SAFETY: mutation check: dropped the source kind condition from readItemIdsButNotesAsSystem -> this test failed
+    const quotable = await withWorkspace(app, w1, (tx) => readItemIdsButNotesAsSystem(tx, w1, [...ids, uuidv7()]));
+    expect(ids.map((itemId) => quotable.has(itemId))).toEqual([true, true, true, false]);
+    expect(quotable.size).toBe(3);
+    expect((await withWorkspace(app, w2, (tx) => readItemIdsButNotesAsSystem(tx, w1, ids))).size).toBe(0);
   });
 });

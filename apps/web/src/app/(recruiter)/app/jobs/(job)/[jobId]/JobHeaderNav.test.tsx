@@ -6,13 +6,16 @@ import userEvent from '@testing-library/user-event';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { JobHeaderView } from '@/features/job-header/domain/jobHeader.ts';
 import { SCORECARD_LOST } from '@/features/job-header/domain/scorecardLost.ts';
+import type { ApplicationLinksView } from '@/features/application-links';
 import { JobHeaderNav } from './JobHeaderNav.tsx';
 
 // AIV-P1-725: the job header of a closed job, and the close day "Reopen job" asks for. Synthetic cast and ids only.
 const JOB = '0190d4a2-0000-7000-8000-000000000725';
 const closeJob = vi.hoisted(() => vi.fn());
+const loadUndecided = vi.hoisted(() => vi.fn());
 const query = vi.hoisted(() => ({ value: '' }));
 vi.mock('@/features/job-header/services/closeJob.ts', () => ({ closeJob }));
+vi.mock('@/features/job-header/services/undecided.ts', () => ({ loadUndecided }));
 vi.mock('@/features/job-header/services/changeHiringOwner.ts', () => ({ changeHiringOwner: vi.fn() }));
 vi.mock('@/features/job-header/services/editDetails.ts', () => ({ editJobDetails: vi.fn() }));
 vi.mock('@/features/job-header/services/hideFromCandidates.ts', () => ({ hideFromCandidates: vi.fn() }));
@@ -34,6 +37,7 @@ beforeAll(async () => {
 });
 beforeEach(() => {
   closeJob.mockReset();
+  loadUndecided.mockResolvedValue({ applicationIds: [] });
   query.value = '';
 });
 afterEach(cleanup);
@@ -63,10 +67,17 @@ const view = (more: Partial<JobHeaderView>): JobHeaderView => ({
   stages: [],
   ...more,
 });
-const show = (more: Partial<JobHeaderView> = {}) =>
+const show = (more: Partial<JobHeaderView> = {}, applyLinks: ApplicationLinksView | null = null) =>
   render(
     <IntlProvider {...intl}>
-      <JobHeaderNav view={view(more)} canImport applyLinks={null} hired={false} invitedOwner={null} switcherJobs={[]} />
+      <JobHeaderNav
+        view={view(more)}
+        canImport
+        applyLinks={applyLinks}
+        hired={false}
+        invitedOwner={null}
+        switcherJobs={[]}
+      />
     </IntlProvider>,
   );
 const day = () => screen.getByLabelText<HTMLInputElement>('Applications close');
@@ -141,5 +152,64 @@ describe('Scenario: Reopening asks for the applications close day', () => {
     show({ closed: false });
     await userEvent.click(screen.getByRole('button', { name: 'Close job' }));
     expect(screen.queryByLabelText('Applications close')).toBeNull();
+  });
+});
+
+const ids = (n: number) =>
+  Array.from({ length: n }, (_, i) => `0190d4a2-0000-7000-9000-${String(i).padStart(12, '0')}`);
+
+describe('Scenario: Closing a job names who still waits (AIV-P1-785, F149)', () => {
+  it('says 6 people have not been told and links to messaging them; it messages nobody by itself', async () => {
+    loadUndecided.mockResolvedValue({ applicationIds: ids(6) });
+    show({ closed: false });
+    await userEvent.click(screen.getByRole('button', { name: 'Close job' }));
+    expect(
+      await screen.findByText(
+        /6 people on this job have no final answer recorded and have not been told one\. Closing messages nobody/,
+      ),
+    ).toBeTruthy();
+    expect(screen.getByRole('link', { name: 'Message these 6 people first' }).getAttribute('href')).toBe(
+      `/app/jobs/${JOB}/message?selected=${ids(6).join(',')}`,
+    );
+    expect(closeJob).not.toHaveBeenCalled();
+  });
+
+  it('offers the first 50 of more, says when everyone has a decision, and when it could not check', async () => {
+    loadUndecided.mockResolvedValueOnce({ applicationIds: ids(60) });
+    show({ closed: false });
+    await userEvent.click(screen.getByRole('button', { name: 'Close job' }));
+    const link = await screen.findByRole('link', { name: 'Message the first 50 people first' });
+    expect(link.getAttribute('href')?.split(',')).toHaveLength(50);
+    cleanup();
+    loadUndecided.mockResolvedValueOnce({ applicationIds: [] });
+    show({ closed: false });
+    await userEvent.click(screen.getByRole('button', { name: 'Close job' }));
+    expect(await screen.findByText('Everyone on this job has a final answer recorded.')).toBeTruthy();
+    expect(screen.queryByRole('link', { name: /Message/ })).toBeNull();
+    cleanup();
+    loadUndecided.mockResolvedValueOnce(null);
+    show({ closed: false });
+    await userEvent.click(screen.getByRole('button', { name: 'Close job' }));
+    expect(await screen.findByText(/We could not check who still waits/)).toBeTruthy();
+  });
+});
+
+describe('Reopening says whether the job goes public again (AIV-P1-785, F151)', () => {
+  const links = { direct: null } as unknown as ApplicationLinksView;
+  it.each([
+    [{}, 'It goes back on the public Jobs page, where anyone can apply while applications are open.'],
+    [{ client: 'Falcon Pay' }, /while applications are open, unless its text names the client\./],
+    [{ hidden: true }, 'It stays off the public Jobs page, because it is hidden from candidates.'],
+    [{ rubric: { approved: false, latest: null } }, /until its scoring guide is approved/],
+  ])('%o', async (more, line) => {
+    show(more, links);
+    await userEvent.click(screen.getByRole('button', { name: 'Reopen job' }));
+    expect(screen.getByText(line)).toBeTruthy();
+  });
+
+  it('says nothing of it while the candidate site is closed', async () => {
+    show();
+    await userEvent.click(screen.getByRole('button', { name: 'Reopen job' }));
+    expect(screen.queryByText(/public Jobs page/)).toBeNull();
   });
 });

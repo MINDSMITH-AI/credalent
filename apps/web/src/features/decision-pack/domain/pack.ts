@@ -2,12 +2,12 @@ import type { FeatureLock } from '../../shell/domain/featureLock.ts';
 import type { HistoryStep } from '@credalent/assessment';
 import type { Recommendation } from '@credalent/interviews';
 import {
-  DECISIONS,
   memberFactsSchema,
   NOTE_MAX,
+  OUTCOMES,
   packNoteSchema,
   type CitedStatement,
-  type DecisionValue,
+  type Outcome,
   type MemberFacts,
   type MemberSummary,
   CLIENT_CHOICES,
@@ -28,10 +28,12 @@ import type { QuestionsView } from '@/features/evidence-profile/domain/questions
 import { numberOf, salaryOf } from '@/features/candidate-apply/domain/practicalDetails.ts';
 import type { OverviewCompetency } from './overview.ts';
 import type { JoinDraft } from './client.ts';
+import type { InterviewFinding } from './interviewFindings.ts';
+import { storedCard } from './storedCard.ts';
 import type { SentResult } from './resultsReport.ts';
 import type { SimpleView } from './send.ts';
 
-export { DECISIONS, NOTE_MAX, type DecisionValue };
+export { NOTE_MAX, OUTCOMES, type Outcome };
 
 /**
  * A member's card text (AIV-P2-011), written by the worker when they joined: `preparing` until it is, `ready` with the
@@ -42,7 +44,10 @@ export { DECISIONS, NOTE_MAX, type DecisionValue };
 export type CardSummary =
   | { status: 'preparing' }
   | { status: 'ready'; summary: MemberSummary }
-  | { status: 'unavailable'; strengths: NeedRow[]; risks: NeedRow[] };
+  | { status: 'unavailable'; strengths: SourcedRow[]; risks: SourcedRow[] };
+
+/** A level with the interview it rests on ("Round 2 interview", AIV-P1-785), absent when it rests on work or on nothing. */
+export type SourcedRow = NeedRow & { interview?: string };
 
 /** A decision pack page as the server hands it to the browser (AIV-P2-010): plain data, scores as snapshotted. */
 export type PackPage = {
@@ -71,8 +76,10 @@ export type PackPage = {
     /** Who added the member and when; null on members added before this was stored, or once that account is gone. */
     added: { by: string; at: Date } | null;
     summary: CardSummary;
-    /** The recorded decision (AIV-P2-012), or null while none is recorded. */
-    decision: DecisionValue | null;
+    /** The recorded decision (AIV-P2-012), `hire` once they are hired; null while none is recorded. */
+    decision: Outcome | null;
+    /** "Hire" is offered (`mayHire`, AIV-P1-785). */
+    mayHire: boolean;
     /** What the recruiter knows about the member and Credalent has not checked (AIV-P1-174), or null when none. */
     facts: MemberFacts | null;
     /**
@@ -93,6 +100,10 @@ export type PackPage = {
      * count in the current score at once; only its recommendation waits until that time has passed.
      */
     early: { round: number; roundName: string | null }[];
+    /** What the interviews found per competency (AIV-P1-785): ratings only, never a note. */
+    findings: InterviewFinding[];
+    /** Whether the snapshot's score counts an interview (`countsInterview`), as of when they joined the pack (AIV-P1-785). */
+    countsInterviews: boolean;
     /** The current score beside the snapshot when they differ (`scoreNow`, AIV-P1-287); null when they agree. */
     now: ScoreNow | null;
   }[];
@@ -136,8 +147,18 @@ export type PackPreview = Pick<PackPage, 'name' | 'job' | 'preparedAt' | 'note' 
   counts: { cvsRead: number; assessed: number; asOf: Date };
   members: (Pick<
     PackPage['members'][number],
-    'candidateId' | 'name' | 'backedScore' | 'upperBound' | 'summary' | 'facts' | 'decision'
+    'candidateId' | 'name' | 'backedScore' | 'upperBound' | 'facts' | 'decision'
   > & {
+    /** Absent only on a stored link whose card could not be read (`storedCard`). */
+    summary?: CardSummary;
+    /** The interview findings (AIV-P1-785); absent on links shared before them. */
+    findings?: InterviewFinding[];
+    /** As on the pack page; absent as `findings`. */
+    countsInterviews?: boolean;
+    /** They already had an interview on the job, so the client is not asked for a first one; absent as `findings`. */
+    interviewed?: boolean;
+    /** The share of the snapshot's score a second source confirmed, as the ranking counts it; null: not yet available. */
+    verified?: number | null;
     /** The levels of the assessment the member joined with; null once a newer one replaced it ("Not yet available"). */
     levels: NeedRow[] | null;
     /** "Questions worth asking" (AIV-P1-176): the stored suggestions for the member's latest snapshot. */
@@ -185,7 +206,7 @@ export function packQuestions(view: QuestionsView | null): PackQuestions {
 export type ShareDates = { sharedAt: Date; expiresAt: Date };
 
 /** "Backed by evidence" and "Still to test in the interview": a competency proven at the level the job needs, or not. */
-export const byNeed = (rows: readonly NeedRow[]) => ({
+export const byNeed = <T extends NeedRow>(rows: readonly T[]) => ({
   strengths: rows.filter((r) => r.proven >= r.needed),
   risks: rows.filter((r) => r.proven < r.needed),
 });
@@ -260,6 +281,12 @@ export const packNextRound = (
     held.filter((i) => !decidedAt || (i.scheduledAt ?? i.createdAt) <= decidedAt).map((i) => i.round),
   );
 
+/**
+ * Whether "Hire" is offered for a person (AIV-P1-785, owner's word): from a submitted Round 2 scorecard on, with no
+ * Round 3 decision first. After Round 1 alone, "Record hire" still follows an advance.
+ */
+export const mayHire = (roundsHeld: readonly number[]) => roundsHeld.some((round) => round >= 2);
+
 /** What separates a member from the one listed above them, in one line: the gap in backed score, or none. */
 export type Standing =
   { key: 'first' } | { key: 'level'; name: string } | { key: 'below'; name: string; points: number };
@@ -313,6 +340,42 @@ export function withClaims(summary: MemberSummary, inspected: ReadonlySet<string
   };
 }
 
+/**
+ * The summary as a client reads it (AIV-P1-785, AGENTS.md 1.9): every source by its label, with the words quoted only from
+ * an item in `quotable` (`readItemIdsButNotes`). Any other citation keeps its label and an empty quote.
+ */
+export function bySource(summary: MemberSummary, quotable: ReadonlySet<string>): MemberSummary {
+  const label = <T extends { citations: Citation[] }>(s: T): T => ({
+    ...s,
+    citations: s.citations.map((c) => (c.itemId !== null && quotable.has(c.itemId) ? c : { ...c, quote: '' })),
+  });
+  return {
+    strengths: summary.strengths.map(label),
+    risks: summary.risks.map(label),
+    round1: summary.round1 && label(summary.round1),
+    recommendation: label(summary.recommendation),
+  };
+}
+
+const cardBySource = (card: CardSummary, quotable: ReadonlySet<string>): CardSummary =>
+  card.status === 'ready' ? { ...card, summary: bySource(card.summary, quotable) } : card;
+
+/** The members as anyone but the job's recruiters reads them: each card by `bySource`. */
+export const membersBySource = <M extends { summary: CardSummary }>(
+  members: readonly M[],
+  quotable: ReadonlySet<string>,
+) => members.map((m) => ({ ...m, summary: cardBySource(m.summary, quotable) }));
+
+/** The evidence items a stored client view cites, for `readItemIdsButNotes`. */
+export const viewItemIds = (stored: Record<string, unknown>): string[] => [
+  ...new Set(
+    (stored as unknown as ClientView).members.flatMap((m) => {
+      const card = storedCard(m.summary);
+      return card?.status === 'ready' ? citedItemIds(card.summary) : [];
+    }),
+  ),
+];
+
 /** The pack page's states: loading.tsx and error.tsx render the first two. */
 export type DecisionPackView =
   { status: 'loading' } | { status: 'error'; onRetry: () => void } | { status: 'ready'; pack: PackPage };
@@ -331,7 +394,7 @@ export const decisionReasonSchema = z.string().trim().min(1).max(NOTE_MAX);
 export const recordDecisionsSchema = z.strictObject({
   packId: z.uuid(),
   decisions: z
-    .array(z.strictObject({ candidateId: z.uuid(), decision: z.enum(DECISIONS), reason: decisionReasonSchema }))
+    .array(z.strictObject({ candidateId: z.uuid(), decision: z.enum(OUTCOMES), reason: decisionReasonSchema }))
     .min(1)
     .max(50),
 });
@@ -351,17 +414,17 @@ export const unreasoned = (
 ) => members.map((m) => m.candidateId).filter((id) => !decisionReasonSchema.safeParse(reasons[id] ?? '').success);
 
 export type RecordDecisionsResult =
-  { ok: true; decidedAt: Date } | { ok: false; error: 'invalid' | 'decided' | 'failed' };
+  { ok: true; decidedAt: Date } | { ok: false; error: 'invalid' | 'decided' | 'hired' | 'failed' };
 
 /** The final decision on a held candidate (AIV-P1-515), with its required reason. */
 export const decideHoldSchema = z.strictObject({
   packId: z.uuid(),
   candidateId: z.uuid(),
-  decision: z.enum(DECISIONS).exclude(['hold']),
+  decision: z.enum(OUTCOMES).exclude(['hold']),
   reason: decisionReasonSchema,
 });
 
-export type DecideHoldResult = { ok: true } | { ok: false; error: 'invalid' | 'not_held' | 'failed' };
+export type DecideHoldResult = { ok: true } | { ok: false; error: 'invalid' | 'not_held' | 'hired' | 'failed' };
 
 export type FinalDecision = z.infer<typeof decideHoldSchema>['decision'];
 
@@ -378,7 +441,7 @@ export type HoldView = {
   onReasonChange: (reason: string) => void;
   /** After a confirm with no choice or no reason. */
   missing: { choice: boolean; reason: boolean };
-  error: 'not_held' | 'failed' | null;
+  error: 'not_held' | 'hired' | 'failed' | null;
   /** Rejects when nothing changed; false, and nothing sent, when the choice or the reason is missing. */
   onConfirm: () => Promise<boolean>;
 };
@@ -410,29 +473,37 @@ export type HireView = {
 /** The members with no decision chosen, in pack order: "Choose a decision for Huda Al Mansoori". */
 export const undecided = (
   members: readonly Pick<PackPage['members'][number], 'candidateId'>[],
-  choices: Readonly<Record<string, DecisionValue>>,
+  choices: Readonly<Record<string, Outcome>>,
 ) => members.filter((m) => !choices[m.candidateId]).map((m) => m.candidateId);
 
 /** The decision an owner's answer starts from (AIV-P1-282): a Question starts none. */
-const FROM_OWNER: Partial<Record<ClientChoice, DecisionValue>> = {
+const FROM_OWNER: Partial<Record<ClientChoice, Outcome>> = {
   interview: 'advance',
   hold: 'hold',
   pass: 'do_not_advance',
 };
 
-export type ShareSummaryLike = Pick<ShareSummary, 'respondedAt' | 'responses'>;
+export type ShareSummaryLike = Pick<ShareSummary, 'respondedAt' | 'responses' | 'interviewed'>;
+
+/**
+ * An answer as the client saw it (AIV-P1-785): for someone already interviewed, the choice stored as `interview` reads
+ * "Move forward", so nobody is asked for an interview that was held.
+ */
+export type ShownChoice = ClientChoice | 'forward';
+export const shownChoice = <C extends ClientChoice>(choice: C, interviewed: boolean): C | 'forward' =>
+  choice === 'interview' && interviewed ? 'forward' : choice;
 
 /**
  * Each candidate's answer on the newest link the client answered (links come newest first), and the decision it starts
  * "Record decisions" from (AIV-P1-282). A starting point only: the recruiter changes it, gives each reason and confirms.
  */
 export function ownerAnswers(links: readonly ShareSummaryLike[]) {
-  const said: Record<string, ClientChoice> = {};
-  const choices: Record<string, DecisionValue> = {};
+  const said: Record<string, ShownChoice> = {};
+  const choices: Record<string, Outcome> = {};
   for (const link of links.filter((l) => l.respondedAt))
     for (const r of link.responses) {
       if (said[r.candidateId]) continue;
-      said[r.candidateId] = r.choice;
+      said[r.candidateId] = shownChoice(r.choice, link.interviewed?.includes(r.candidateId) ?? false);
       const decision = FROM_OWNER[r.choice];
       if (decision) choices[r.candidateId] = decision;
     }
@@ -445,10 +516,10 @@ export type RecordView = {
    * The decision chosen per candidate id: at first the hiring owner's answer where there is one (AIV-P1-282), otherwise
    * none (the recommendation decides nothing).
    */
-  choices: Readonly<Record<string, DecisionValue>>;
+  choices: Readonly<Record<string, Outcome>>;
   /** The hiring owner's answer per candidate id, marked "Hiring owner chose" beside the decision (AIV-P1-282). */
-  ownerChose: Readonly<Record<string, ClientChoice>>;
-  onChoose: (candidateId: string, decision: DecisionValue) => void;
+  ownerChose: Readonly<Record<string, ShownChoice>>;
+  onChoose: (candidateId: string, decision: Outcome) => void;
   /** Members with no decision, once "Record decisions" was chosen. */
   missing: readonly string[];
   onRecord: () => void;
@@ -465,7 +536,7 @@ export type RecordView = {
   unreasoned: readonly string[];
   /** The member whose reason takes the focus after such a confirm: the first one missing. */
   focusReason: string | null;
-  error: 'decided' | 'failed' | null;
+  error: 'decided' | 'hired' | 'failed' | null;
   /** When this person recorded the decisions on this page; from then on the choices are read-only. */
   recordedAt: Date | null;
   /** Rejects when nothing was recorded; false, and nothing sent, when a reason is missing. */
@@ -595,16 +666,29 @@ export const clientViewOf = (
 export const shareLogoPath = (token: string, view: Pick<ClientView, 'logoFileId'>) =>
   view.logoFileId ? `${sharePath(token)}/logo` : null;
 
-/** The stored view as the page reads it: our own write at share time, so only its dates need reviving from JSON. */
-export function clientViewFrom(stored: Record<string, unknown>): ClientView {
+/**
+ * The stored view as the page reads it: our own write at share time, so its dates are revived from JSON and its
+ * summaries read `bySource` again, for a view stored before they were. A part an older link stored in another shape, or
+ * not at all, is left out, so the link still opens.
+ */
+export function clientViewFrom(stored: Record<string, unknown>, quotable: ReadonlySet<string>): ClientView {
   const view = stored as unknown as ClientView;
   return {
     ...view,
     preparedAt: new Date(view.preparedAt),
-    counts: { ...view.counts, asOf: new Date(view.counts.asOf) },
+    counts: { ...view.counts, asOf: new Date(view.counts?.asOf ?? view.preparedAt) },
     // Links shared before AIV-P1-218 stored no decisions.
     decided: view.decided ? { ...view.decided, at: new Date(view.decided.at) } : null,
-    members: view.members.map((m) => ({ ...m, decision: m.decision ?? null })),
+    members: view.members.map(({ summary, ...m }) => {
+      const card = storedCard(summary);
+      return {
+        ...m,
+        // SAFETY: only what `storedCard` could read, and quoted only from an item checked now (AGENTS.md 1.9).
+        ...(card && { summary: cardBySource(card, quotable) }),
+        questions: m.questions ?? { status: 'not_suggested' },
+        decision: m.decision ?? null,
+      };
+    }),
   };
 }
 
@@ -642,6 +726,10 @@ export type ShareResult =
   | { status: 'sent'; links: { client: string; url: string }[] }
   | { status: 'linked'; links: { client: string; url: string }[] }
   | { status: 'error'; error: 'invalid' | 'rawData' | 'failed' };
+
+/** How many of the rows hold an address an email can go to (AIV-P1-785): with none, nobody "gets this email". */
+export const addressed = (rows: readonly { email: string }[]) =>
+  rows.filter((r) => recipientSchema.shape.email.safeParse(r.email.trim()).success).length;
 
 /** The pack's client links and what "Share with client" needs; null for a reader who may not share. */
 export type ClientLinks = {
@@ -681,6 +769,8 @@ export type ShareView = {
   onReasonChange: (reason: string) => void;
   /** Resolves false with a field error; rejects when nothing was sent. */
   onConfirm: () => Promise<boolean>;
+  /** The addresses the last share was emailed to (AIV-P1-785), on this page only; null before one. */
+  sentTo: string[] | null;
   /** The links to copy once, one per person, when sending is off here. */
   linked: { url: string; client: string }[] | null;
   onDismissLinked: () => void;

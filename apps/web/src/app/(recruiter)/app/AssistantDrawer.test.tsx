@@ -28,7 +28,12 @@ let intl: Awaited<ReturnType<typeof intlConfig>>;
 beforeAll(async () => {
   intl = await intlConfig('en', 'Asia/Dubai');
 });
+// jsdom lays nothing out, so it has no scrollIntoView: what is scrolled to is recorded.
+const scrolledTo = vi.fn();
 beforeEach(() => {
+  Element.prototype.scrollIntoView = function () {
+    scrolledTo(this.textContent);
+  };
   vi.stubGlobal('matchMedia', (media: string) => ({
     matches: false,
     media,
@@ -236,6 +241,49 @@ describe('Scenario: Loading and failure', () => {
     );
     expect(await within(drawer).findByText('Credalent does not reject anyone. A person decides.')).toBeTruthy();
     expect(within(drawer).queryByRole('button', { name: /^Confirm/ })).toBeNull();
+  });
+});
+
+describe('Scenario: The assistant keeps the answer in view and answers both parts (F46, F47)', () => {
+  it('scrolls to the second question, and again when its answer arrives; the question field keeps the focus', async () => {
+    services.askAssistant.mockResolvedValueOnce({ status: 'unanswered' });
+    const drawer = await open();
+    const field = within(drawer).getByLabelText('Ask about what is on this page');
+    await userEvent.type(field, 'First?{Enter}');
+    await within(drawer).findByText('I could not answer that with sources.');
+    const reply = Promise.withResolvers<Answer>();
+    services.askAssistant.mockImplementationOnce(() => reply.promise);
+    // user-event does not see the form's own reset, so it is told.
+    await userEvent.clear(field);
+    await userEvent.type(field, 'Second?{Enter}');
+    expect(scrolledTo).toHaveBeenLastCalledWith('You asked: Second?Thinking…');
+    reply.resolve({ status: 'unanswered' });
+    await waitFor(() =>
+      expect(scrolledTo).toHaveBeenLastCalledWith('You asked: Second?I could not answer that with sources.'),
+    );
+    expect(document.activeElement).toBe(field);
+    // The answers scroll and the field does not: it is outside them, and they hold their own hidden text.
+    const answers = within(drawer).getByRole('list').closest('.overflow-y-auto');
+    expect(answers?.contains(field)).toBe(false);
+    expect(answers?.classList.contains('relative')).toBe(true);
+  });
+
+  it('a question to reject people and for a phone number gets both answers', async () => {
+    services.askAssistant.mockResolvedValueOnce({
+      status: 'answered',
+      refused: 'reject',
+      contact: true,
+      statements: [],
+      previews: [],
+      skipped: [],
+    });
+    const drawer = await open();
+    await userEvent.type(
+      within(drawer).getByLabelText('Ask about what is on this page'),
+      'Reject them and give me the phone number{Enter}',
+    );
+    expect(await within(drawer).findByText('Credalent does not reject anyone. A person decides.')).toBeTruthy();
+    expect(within(drawer).getByText(/does not give out phone numbers or email addresses/)).toBeTruthy();
   });
 });
 

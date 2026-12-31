@@ -5,6 +5,7 @@ import { CandidateSignInForm } from '@/features/candidate-sign-in/components/Can
 import { candidateSafeNext } from '@/features/candidate-sign-in/domain/candidateSignIn.ts';
 import { startCandidateSignIn } from '@/features/candidate-sign-in/services/startCandidateSignIn.ts';
 import { signInError } from '@/features/sign-in/domain/signIn.ts';
+import { applyingTo } from '@/server/apply';
 import { failedSignInNext } from '@/server/candidateAuth';
 import { candidateSite } from '@/server/flags';
 
@@ -19,11 +20,13 @@ export default async function CandidateSignInPage({ searchParams }: PageProps<'/
   candidateSite();
   const { next, error } = await searchParams;
   const t = await getTranslations(defaultLocale, defaultTimeZone);
+  const to = next === undefined && error ? await failedSignInNext() : candidateSafeNext(next);
+  const job = await applyingTo(to);
   const errorKey = signInError(error);
   return (
     <CandidateSignInForm
       action={startCandidateSignIn}
-      next={next === undefined && error ? await failedSignInNext() : candidateSafeNext(next)}
+      next={to}
       error={errorKey && t(`signIn.errors.${errorKey}`)}
       labels={{
         wordmark: t('shell.wordmark'),
@@ -37,7 +40,7 @@ export default async function CandidateSignInPage({ searchParams }: PageProps<'/
         ],
         title: t('candidate.signIn.heading'),
         jobs: t('candidate.signIn.jobs'),
-        lead: t('candidate.signIn.lead'),
+        lead: job ? t('candidate.signIn.applying', { title: job }) : t('candidate.signIn.lead'),
         signIn: t('signIn.continue'),
         passwordNote: t('signIn.passwordNote'),
         or: t('signIn.or'),

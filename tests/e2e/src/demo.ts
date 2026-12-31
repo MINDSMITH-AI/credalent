@@ -72,19 +72,21 @@ export function scoreText({ backed, upTo }: { backed: number; upTo: number }) {
 }
 
 /**
- * Demo's Senior AI Engineer ranking, as the profile counts it (AIV-P1-488): `listed` is everyone
- * the ranking lists (applications not removed), `notAssessed` those with no stored result. Read from the database, never typed:
- * other specs apply and assess people in "Demo".
+ * Demo's Senior AI Engineer ranking, as every screen counts it (AIV-P1-488, AIV-P1-782): `listed` is everyone still on
+ * the job, `notAssessed` those with no result, or one that cites nothing and no CV read (Priya, Omar and Tarek). Read
+ * from the database, never typed: other specs apply and assess people in "Demo".
  */
 async function seededRanking() {
   const [counts] = await inDemo(async (tx) => {
     await tx.execute(sql`select set_config('app.job_scope', 'all', true)`);
     return tx.execute<{ listed: number; assessed: number }>(sql`
       select count(*)::int as listed,
-        count(*) filter (where exists (select 1 from assessment.result r where r.job_id = a.job_id and r.candidate_id = a.person_id))::int as assessed
+        count(*) filter (where exists (select 1 from assessment.result r where r.job_id = a.job_id and r.candidate_id = a.person_id
+          and (jsonb_path_exists(r.competencies, '$[*] ? (@.proven.itemIds.size() > 0 || @.claimItemIds.size() > 0)')
+            or exists (select 1 from evidence.cv_parse c where c.candidate_id = a.person_id and c.status = 'parsed'))))::int as assessed
       from intake.application a join jobs.job j on j.id = a.job_id join candidates.person p on p.id = a.person_id
       -- A merged duplicate's application stays in the table but is not listed (AIV-P1-018).
-      where j.title = 'Senior AI Engineer' and a.stage <> 'removed' and p.merged_into_id is null`);
+      where j.title = 'Senior AI Engineer' and a.stage not in ('removed', 'withdrawn') and p.merged_into_id is null`);
   });
   const listed = counts?.listed ?? 0;
   return { listed, notAssessed: listed - (counts?.assessed ?? 0) };

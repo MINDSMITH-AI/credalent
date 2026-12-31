@@ -6,6 +6,7 @@
 // N of M") on the same skill rows, then a card per candidate with one strength and one gap in words, then "How they
 // differ" (the page's `children`, Tradeoffs.tsx, with its own deviations).
 // Deviations, each for an owner decision, a rule or a later ticket:
+// - each column names the candidate above the Ring, not under it: names come before scores (AIV-P1-787, F106);
 // - the title stays "Compare candidates", not "Compare the top 3": the candidates are whoever was ticked, and the page's
 //   title names the page, never how many or who (the browser tab reads "Compare · {job}");
 // - the subtitle says "scoring guide", not "rubric": one name per thing (DESIGN.md, AIV-P1-337);
@@ -369,7 +370,7 @@ function Ask({ onAsk }: { onAsk: (question: string) => void }) {
   );
 }
 
-/** A column's header: the Ring (backed score, claims dotted), the name linking to the profile, and its one mark. */
+/** A column's header: the name linking to the profile, the Ring (backed score, claims dotted), and its one mark. */
 function Head({
   row,
   name,
@@ -389,6 +390,13 @@ function Head({
   const figures = scoreOf(score);
   return (
     <div className="flex flex-col items-center gap-3">
+      {/* profileHref builds the path from opaque ids, which typed routes cannot check. */}
+      <Link
+        href={profileHref(row.personId, jobId) as Route}
+        className="text-card font-bold text-text underline-offset-2 hover:underline"
+      >
+        {name}
+      </Link>
       <div className="flex flex-wrap items-start justify-center gap-4">
         <div className="flex flex-col items-center gap-1">
           {hasSkills && <span className="text-meta text-text-2">{t('skillAssessment.competencyScore')}</span>}
@@ -416,13 +424,6 @@ function Head({
           </div>
         )}
       </div>
-      {/* profileHref builds the path from opaque ids, which typed routes cannot check. */}
-      <Link
-        href={profileHref(row.personId, jobId) as Route}
-        className="text-card font-bold text-text underline-offset-2 hover:underline"
-      >
-        {name}
-      </Link>
       {score && (
         <span className="flex flex-wrap justify-center gap-2">
           {topPick ? (

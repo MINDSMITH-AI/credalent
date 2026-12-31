@@ -123,6 +123,10 @@ describe('Scenario: Nothing is sent before I confirm', () => {
   // SAFETY: mutation check: "Preview" called sendTimeOffer -> this test failed
   it('opens with the suggested times, checks them for the preview, and sends only on "Send times"', async () => {
     show();
+    // AIV-P1-787, F102: a main action shows its icon and its words.
+    const open = screen.getByRole('button', { name: 'Let Huda pick a time instead' });
+    expect(open.textContent).toBe('Let Huda pick a time instead');
+    expect(open.querySelector('svg')).not.toBeNull();
     await press('Let Huda pick a time instead');
     expect(screen.getAllByLabelText<HTMLInputElement>('Date').map((f) => f.value)).toEqual([
       '2099-12-08',

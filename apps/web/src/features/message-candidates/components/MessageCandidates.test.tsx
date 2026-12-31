@@ -121,6 +121,13 @@ describe('Send all', () => {
     expect(await screen.findByText(/^When: Tomorrow at 09:00, /)).toBeTruthy();
   });
 
+  it('offers no Send all for one person (AIV-P1-787)', () => {
+    const v = view();
+    v.all.count = 1;
+    draw(v);
+    expect(screen.queryByRole('button', { name: 'Send all 1' })).toBeNull();
+  });
+
   it('offers no Send all where email is off or nobody is left to email', () => {
     draw(view(undefined, false));
     expect(screen.queryByRole('button', { name: 'Send all 2' })).toBeNull();

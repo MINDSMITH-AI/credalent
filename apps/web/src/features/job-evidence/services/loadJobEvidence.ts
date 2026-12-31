@@ -10,7 +10,8 @@ import { getEvidence } from '@/server/evidence';
 import { getIntake } from '@/server/intake';
 import { getApprovedRubricReads, getJobs } from '@/server/jobs';
 import { inActiveWorkspace } from '@/server/workspace';
-import { cvView, notReadCv, readTally } from '@/features/evidence-profile/domain/cvStatus.ts';
+import { liveRows, offJob } from '@/features/ranking/domain/ranking.ts';
+import { cvView, gaveNothing, notReadCv, readTally } from '@/features/evidence-profile/domain/cvStatus.ts';
 import { columnOrder, requestLine, type JobEvidenceData, type WaitingCv } from '../domain/jobEvidence.ts';
 
 /**
@@ -30,8 +31,8 @@ export async function loadJobEvidence(jobId: string): Promise<JobEvidenceData | 
     const matrix = await getAssessment().evidenceByCompetency(ctx, jobId);
     const rubricApproved = matrix.status !== 'awaiting_rubric';
     const applicants = await getIntake().listApplicationsForJob(ctx, jobId);
-    // The job's CVs as read (AIV-P1-468): someone removed is not one of them; read means an assessment result exists.
-    const onJob = applicants.filter((a) => a.stage !== 'removed');
+    // The job's CVs as read (AIV-P1-468): someone removed or withdrawn is not one of them; read means an assessment result exists.
+    const onJob = liveRows(applicants);
     const statuses = new Map(
       (await getEvidence().listCvStatuses(ctx, jobId, [...new Set(onJob.map((a) => a.personId))])).map(
         (s) => [s.candidateId, s] as const,
@@ -80,7 +81,7 @@ export async function loadJobEvidence(jobId: string): Promise<JobEvidenceData | 
         : [];
     const names = new Map(applicants.map((a) => [a.personId, a.displayName] as const));
     // Someone removed from the job (AIV-P1-465) is off its matrix, as off its ranking.
-    const removed = new Set(applicants.filter((a) => a.stage === 'removed').map((a) => a.personId));
+    const removed = new Set(applicants.filter((a) => offJob(a.stage)).map((a) => a.personId));
     // Requests are for those evidence lets read them (`evidence_request.view`); anyone else's page leaves the column out.
     const open = await getEvidence()
       .listOpenRequests(ctx, jobId)
@@ -110,7 +111,9 @@ export async function loadJobEvidence(jobId: string): Promise<JobEvidenceData | 
     const read = readTally(
       people.map((p) => {
         const figure = figures.get(p.personId);
-        return { read: !!figure, cv: figure && !figure.notYetScored ? null : p.cv?.state };
+        // The one rule for "assessed" (`assessedResults`).
+        const counted = figure && (!figure.notYetScored || !p.status || !gaveNothing(p.status));
+        return { read: !!counted, cv: figure && !figure.notYetScored ? null : p.cv?.state };
       }),
     );
     return {

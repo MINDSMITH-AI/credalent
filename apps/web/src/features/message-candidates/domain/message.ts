@@ -24,6 +24,10 @@ export const DECISION_OF: Record<Exclude<Kind, 'own'>, DecisionValue> = {
   not_advanced: 'do_not_advance',
 };
 
+/** Whether the person is hired on the pack: no decision email exists for a hire (AIV-P1-785), the recruiter writes it. */
+export const isHired = (pack: { hires: readonly { candidateId: string }[] }, candidateId: string) =>
+  pack.hires.some((h) => h.candidateId === candidateId);
+
 /** The personal fields each kind offers: no evidence or score field anywhere (AIV-P2-074). */
 export const FIELDS = {
   advance: ['firstName', 'job', 'round'],

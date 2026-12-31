@@ -8,6 +8,8 @@ export type WorkspacePack = Pick<DecisionPack, 'id' | 'jobId' | 'name' | 'status
   members: number;
   /** Its client links by state at `now` (`shareState`: revoked wins over expired). */
   links: { active: number; expired: number; revoked: number };
+  /** How many of its members are recorded as hired (one opening per job); absent with none. A count, never an id. */
+  hired?: number;
 };
 
 type WorkspacePacksPorts = Pick<Ports, 'jobsFor' | 'now'> & {

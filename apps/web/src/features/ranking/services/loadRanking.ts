@@ -22,9 +22,9 @@ import { citation } from '@/features/evidence-profile/domain/evidenceCards.ts';
 import { rereadState, type RereadState } from '@/features/evidence-profile/domain/reread.ts';
 import {
   cvView,
+  gaveNothing,
   waitingAtQuota,
   IN_PROGRESS,
-  UNREAD,
   type CvView,
 } from '@/features/evidence-profile/domain/cvStatus.ts';
 import type { MergeSide, RowDuplicates } from '../domain/duplicates.ts';
@@ -143,7 +143,7 @@ export async function cvsOf(
   ctx: WorkspaceContext,
   job: { jobId: string; rubricApproved: boolean; open: boolean },
   applicants: { personId: string; displayName: string | null; cvReceived: boolean; held?: true }[],
-): Promise<Map<string, { cv: CvView; fileName?: string; reread: RereadState | null }>> {
+): Promise<Map<string, { cv: CvView; fileName?: string; reread: RereadState | null; nothing: boolean }>> {
   const personIds = [...new Set(applicants.map((a) => a.personId))];
   const statuses = await getEvidence().listCvStatuses(ctx, job.jobId, personIds);
   const mayRetry = mayAct(ctx);
@@ -171,6 +171,7 @@ export async function cvsOf(
             mayRetry && job.open,
           ),
           ...(fileName && { fileName }),
+          nothing: gaveNothing(status),
           reread: rereadState(
             { candidateId: status.candidateId, jobId: job.jobId },
             status.cv,
@@ -322,9 +323,9 @@ export async function loadRanking(jobId: string): Promise<RankingData | 'notFoun
       rows: toCandidateRows(applicants, ranked, (id) => names.get(id), duplicates, quotes).map((row) => {
         // A row with no evidence is assessed: its CV state says why only when the CV gave nothing (AIV-P1-468), never
         // that it is still being read or assessed.
-        const { reread, ...read } = cvs.get(row.personId) ?? { reread: null, cv: undefined };
+        const { reread, nothing, ...read } = cvs.get(row.personId) ?? { reread: null, nothing: false, cv: undefined };
         const found = row.score || !read.cv ? undefined : read;
-        const shown = row.noEvidence && found && IN_PROGRESS.includes(found.cv.state) ? undefined : found;
+        const shown = row.noEvidence && !nothing && found && IN_PROGRESS.includes(found.cv.state) ? undefined : found;
         // A CV with nothing to read, or one the AI declined, offers "Ask for another CV" (AIV-P1-468, AIV-P1-776).
         const cv =
           (shown?.cv.state === 'unreadable' || shown?.cv.state === 'refused') && mayReassess && open
@@ -352,16 +353,15 @@ export async function loadRanking(jobId: string): Promise<RankingData | 'notFoun
         const mentioned = row.held && mentions.get(row.personId);
         const request = requests?.get(row.personId);
         const removal = row.removal && { removal: { ...row.removal, by: removers.get(row.removal.by ?? '') ?? null } };
-        // A result citing nothing on a CV that gave nothing to read is not an assessment (AIV-P1-776): without the mark
-        // the row, and every count made from the rows, reads "not assessed yet".
-        // Someone already chosen or decided keeps their row in the ranked table, with its stage and actions.
-        const chosen = inPack.has(row.personId) || CHOSEN.includes(row.stage);
+        // A result citing nothing with no CV, or on one that gave nothing to read, is not an assessment (`gaveNothing`):
+        // without the mark the row, and every count made from the rows, reads "not assessed yet".
+        // Someone already chosen, interviewed or decided keeps their row in the ranked table, with its stage and actions.
+        const chosen = inPack.has(row.personId) || CHOSEN.includes(row.stage) || interviews.has(row.id);
         const { noEvidence, ...rest } = row;
         return withInterview(
           {
             ...rest,
-            ...(noEvidence &&
-              (chosen || !(cv && (cv.cv.state === 'noCv' || UNREAD.includes(cv.cv.state)))) && { noEvidence }),
+            ...(noEvidence && (chosen || !nothing) && { noEvidence, ...(nothing && { uncounted: true as const }) }),
             ...(inPack.has(row.personId) && { inPack: true as const }),
             ...(request && { request }),
             ...cv,

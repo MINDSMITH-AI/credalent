@@ -38,10 +38,10 @@ test('Scenario: Add a private skill, and it shows in the library marked as priva
   await page.getByRole('button', { name: 'Save', exact: true }).click();
 
   await expect(page).toHaveURL(/\/app\/settings\/library$/);
-  const row = page.getByRole('listitem').filter({ hasText: SKILL });
+  const row = page.getByRole('row').filter({ hasText: SKILL });
   await expect(row.getByText('Private to this workspace')).toBeVisible();
   // A platform skill offers Override and Extend only.
-  const platform = page.getByRole('listitem').filter({ hasText: 'Platform' }).first();
+  const platform = page.getByRole('row').filter({ hasText: 'Platform' }).first();
   await expect(platform.getByRole('link', { name: /^Override / })).toBeVisible();
   await expect(platform.getByRole('button', { name: /^Remove / })).toHaveCount(0);
 });
@@ -59,7 +59,7 @@ test('Scenario: Role template starts a job: the draft is filled in and nothing i
   });
   await page.getByRole('button', { name: 'Save', exact: true }).click();
   await expect(page).toHaveURL(/\/app\/settings\/library$/);
-  await expect(page.getByRole('listitem').filter({ hasText: TEMPLATE })).toContainText('1 competency, 1 skill');
+  await expect(page.getByRole('row').filter({ hasText: TEMPLATE })).toContainText('1 competency, 1 skill');
 
   await page.goto('/app/jobs/new');
   await choose(page.getByLabel('Start from a job template'), { label: TEMPLATE });

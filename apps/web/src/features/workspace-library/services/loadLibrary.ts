@@ -3,15 +3,16 @@ import type { DefinitionKind, DefinitionView, Library, RoleTemplate } from '@cre
 import { getWorkspaces, inActiveWorkspace } from '@/server/workspace';
 import { getLibrary } from '@/server/jobs';
 import { isAdmin } from '@credalent/workspaces';
+import { libraryPages, type LibraryPages, type LibraryQuery } from '../domain/libraryPages.ts';
 
 // The library pages' reads (AIV-P1-559). Each runs in the member's workspace transaction and the jobs module authorises
 // it: `library.read` for the overview (admins and recruiters), and `library.manage` before a form opens, since only an
 // admin changes the library. The pages sit behind `requireScreen('settings')`, so a hiring owner or interviewer gets the not-found page before any read; called directly, the read refuses them (403).
 
-/** The overview: the library read and whether this member may change it. Null with no active workspace. */
-export async function loadLibrary(): Promise<{ library: Library; canManage: boolean } | null> {
+/** The overview: the asked page of each list and whether this member may change it. Null with no active workspace. */
+export async function loadLibrary(query: LibraryQuery): Promise<{ library: LibraryPages; canManage: boolean } | null> {
   const result = await inActiveWorkspace(async (ctx) => ({
-    library: await getLibrary().getLibrary(ctx),
+    library: libraryPages(await getLibrary().getLibrary(ctx), query),
     canManage: isAdmin(ctx.role),
   }));
   return result?.value ?? null;

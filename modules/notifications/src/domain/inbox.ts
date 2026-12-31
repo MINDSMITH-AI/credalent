@@ -59,7 +59,7 @@ export type Recipient =
 export type Happened = { jobId: string } & (
   | { event: 'proof_sent'; candidateId: string; askedBy: string }
   | { event: 'guide_sent' }
-  | { event: 'guide_approved' }
+  | { event: 'guide_approved'; approvedBy?: string | null; hasCvs?: boolean }
   | { event: 'cv_arrived'; candidateId: string }
   | { event: 'scorecard_due'; candidateId: string; interviewId: string; interviewer: string; scheduledAt: Date }
   | { event: 'interview_booked'; candidateId: string; interviewId: string; interviewer: string }
@@ -68,6 +68,8 @@ export type Happened = { jobId: string } & (
 
 export type Notice = {
   subject: NotificationSubject;
+  /** Overrides the subject's usual kind. */
+  kind?: NotificationKind;
   groupKey: string;
   to: Recipient;
   jobId: string;
@@ -80,7 +82,7 @@ export function noticeFor(h: Happened): Notice {
   const notice = (
     subject: NotificationSubject,
     to: Recipient,
-    more: Partial<Pick<Notice, 'groupKey' | 'candidateId' | 'refId'>> = {},
+    more: Partial<Pick<Notice, 'kind' | 'groupKey' | 'candidateId' | 'refId'>> = {},
   ): Notice => ({
     subject,
     to,
@@ -97,7 +99,13 @@ export function noticeFor(h: Happened): Notice {
     case 'guide_sent':
       return notice('guide_to_approve', { type: 'hiring_owner' });
     case 'guide_approved':
-      return notice('guide_approved', { type: 'recruiters' });
+      // The job is its one record, so the first CV closes it; with CVs already in there is nothing to do but know
+      // (AIV-P1-786).
+      return notice(
+        'guide_approved',
+        { type: 'recruiters' },
+        { refId: h.jobId, ...(h.hasCvs && { kind: 'good_to_know' as const }) },
+      );
     case 'cv_arrived':
       return notice('cv_received', { type: 'recruiters' }, { candidateId: h.candidateId });
     case 'scorecard_due':
@@ -154,10 +162,16 @@ export function leftOf(
   return key === null ? null : (waiting[row.subject as keyof StillWaiting]?.get(key) ?? 0);
 }
 
-type Place = { subject: NotificationSubject; jobId: string | null; candidateId: string | null; refId: string | null };
+type Place = {
+  subject: NotificationSubject;
+  kind?: NotificationKind;
+  jobId: string | null;
+  candidateId: string | null;
+  refId: string | null;
+};
 
 /** The exact place in the app a notification opens (AIV-P2-180; the email's one button, AIV-P2-183). Opaque ids only. */
-export function pathOf({ subject, jobId, candidateId, refId }: Place): string {
+export function pathOf({ subject, kind, jobId, candidateId, refId }: Place): string {
   const job = jobId ? `/app/jobs/${jobId}` : '/app/jobs';
   const person = candidateId && jobId ? `/app/candidates/${candidateId}?job=${jobId}` : null;
   const interview = refId ? `/app/interviews/${refId}` : '/app/interviews';
@@ -167,7 +181,8 @@ export function pathOf({ subject, jobId, candidateId, refId }: Place): string {
     case 'guide_to_approve':
       return `${job}/rubric`;
     case 'guide_approved':
-      return `${job}/import`;
+      // As news (CVs already in) it asks for none.
+      return kind === 'good_to_know' ? `${job}/candidates` : `${job}/import`;
     case 'cv_received':
       return '/app/inbox';
     case 'scorecard_due':

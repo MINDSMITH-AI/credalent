@@ -728,6 +728,23 @@ export async function jobAsSystem(tx: Tx, workspaceId: string, jobId: string) {
   }
 }
 
+/** Who approved a scoring guide version, as the system reads it (the bell, AIV-P1-788); null when nobody did. */
+export async function rubricApproverAsSystem(tx: Tx, workspaceId: string, versionId: string) {
+  // The job scope lifted for this read only, as `jobAsSystem` does.
+  const [before] = await tx.execute<{ scope: string | null }>(
+    sql`select current_setting('app.job_scope', true) as scope, set_config('app.job_scope', 'all', true)`,
+  );
+  try {
+    const [found] = await tx
+      .select({ approvedBy: rubricVersion.approvedBy })
+      .from(rubricVersion)
+      .where(and(eq(rubricVersion.workspaceId, workspaceId), eq(rubricVersion.id, versionId)));
+    return found?.approvedBy ?? null;
+  } finally {
+    await tx.execute(sql`select set_config('app.job_scope', ${before?.scope ?? ''}, true)`);
+  }
+}
+
 /**
  * The job's title for the candidate upload portal (AIV-P1-041), as the system in the workspace's scoped transaction,
  * with the job scope lifted for this read only, as `approvedRubric` does; null when the workspace has no such job.

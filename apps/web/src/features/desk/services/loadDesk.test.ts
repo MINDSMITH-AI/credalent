@@ -34,6 +34,8 @@ const fake = vi.hoisted(() => ({
   offers: vi.fn(async (): Promise<unknown[]> => []),
   rows: vi.fn(async (_ctx: unknown, _mine: unknown[], _now: Date): Promise<unknown[]> => []),
   openSynthetic: false,
+  answered: [] as unknown[],
+  people: new Map<string, { displayName: string }>(),
   hires: vi.fn(async (): Promise<unknown> => ({})),
   // Each user's own active memberships, as the named read keyed on the user returns them (oldest first).
   memberships: {} as Record<string, { id: string; name: string; synthetic: boolean; status: string }[]>,
@@ -65,12 +67,15 @@ vi.mock('@/server/jobs', () => ({
 }));
 vi.mock('@/server/assessment', () => ({ getAssessment: () => ({ listRankings: fake.rankings }) }));
 vi.mock('@/server/decisions', () => ({
-  getDecisions: () => ({ listWorkspacePacks: fake.packs, listMyClientLinks: async () => [] }),
+  getDecisions: () => ({
+    listWorkspacePacks: fake.packs,
+    listMyClientLinks: async () => [],
+  }),
 }));
 vi.mock('@/server/evidence', () => ({
   getEvidence: () => ({
     listOpenRequestsForJobs: (_c: unknown, ids: string[]) => forJobs(fake.requests, ids),
-    listAnsweredRequests: async () => [],
+    listAnsweredRequests: async () => fake.answered,
     listUndeliveredRequests: fake.undelivered,
     listCvStatusesForJobs: (_c: unknown, of: Map<string, string[]>) => {
       fake.asked(of);
@@ -88,7 +93,7 @@ vi.mock('@/server/interviews', () => ({
 vi.mock('@/features/interviews', () => ({ toInterviewRows: fake.rows }));
 vi.mock('@/server/files', () => ({ getFiles: () => null }));
 vi.mock('@/server/people', () => ({
-  getCandidates: () => ({ getPeople: async () => new Map(), contactEmailsOf: async () => new Map() }),
+  getCandidates: () => ({ getPeople: async () => fake.people, contactEmailsOf: async () => new Map() }),
 }));
 vi.mock('@/server/auth', () => ({
   getIdentity: () => ({ getUsers: async () => new Map() }),
@@ -146,6 +151,8 @@ const kinds = (items: { kind: string }[] | undefined) => (items ?? []).map((i) =
 afterEach(() => {
   vi.clearAllMocks();
   fake.openSynthetic = false;
+  fake.answered = [];
+  fake.people = new Map();
   fake.memberships = {};
 });
 
@@ -192,6 +199,112 @@ describe('loadDesk first pass and round cards', () => {
       { id: 'pk1', jobId: 'qa', status: 'decided', preparedAt: at, links: { active: 1, expired: 0, revoked: 0 } },
     ]);
     expect(kinds((await loadDesk())?.you)).not.toContain('roundDone');
+  });
+});
+
+// AIV-P1-786 (F152, F153): the three things that waited while the desk said "Nothing needs you today".
+describe('Scenario: Waiting work is on the desk', () => {
+  it('lists the person with no interview time and the people with no decision, and counts them by stage', async () => {
+    setUp('recruiter');
+    fake.rankings.mockResolvedValue({ qa: { status: 'ranked', rubricVersionId: 'v1', rows: [] } });
+    fake.requests.mockResolvedValue([]);
+    const person = (id: string, stage: string) => ({ applicationId: `a-${id}`, personId: id, stage, receivedAt: at });
+    fake.applications.mockResolvedValue([
+      person('omar', 'interview'),
+      person('sara', 'round2_shortlist'),
+      ...['p1', 'p2', 'p3', 'p4', 'p5', 'p6'].map((id) => person(id, 'assessing')),
+    ]);
+    fake.packs.mockResolvedValue([
+      {
+        id: 'pk1',
+        jobId: 'qa',
+        status: 'decided',
+        preparedAt: at,
+        links: { active: 1, expired: 0, revoked: 0 },
+        hired: 1,
+      },
+    ]);
+    fake.interviews.mockImplementation(async (...args: unknown[]) =>
+      args[1] === 'ongoing'
+        ? [
+            {
+              id: 'i9',
+              jobId: 'qa',
+              candidateId: 'omar',
+              status: 'to_schedule',
+              interviewerUserId: OTHER,
+              createdAt: at,
+            },
+          ]
+        : [],
+    );
+    const desk = await loadDesk();
+    expect(desk?.you.find((i) => i.kind === 'toSchedule')).toMatchObject({ jobId: 'qa', count: 1 });
+    expect(desk?.you.find((i) => i.kind === 'undecided')).toMatchObject({ jobId: 'qa', count: 6 });
+    expect(desk?.jobs?.[0]?.stages).toMatchObject({ assessing: 6, interview: 1, hired: 1, round2: 0 });
+  });
+
+  // A draft is on no card, and neither is a colleague's answered request (only the asker's desk lists it).
+  it.each([
+    ['an unsent draft', 'draft', false, 1],
+    ['an answer to a colleague’s request', 'answered', false, 1],
+    ['an answer to her own request', 'answered', true, 0],
+    ['a request still out', 'sent', false, 0],
+  ])('a person with %s is on a card', async (_case, status, mine, undecided) => {
+    setUp('recruiter');
+    fake.rankings.mockResolvedValue({ qa: { status: 'ranked', rubricVersionId: 'v1', rows: [] } });
+    fake.applications.mockResolvedValue([
+      { applicationId: 'a-omar', personId: 'omar', stage: 'assessing', receivedAt: at },
+    ]);
+    fake.requests.mockResolvedValue([{ id: 'r1', candidateId: 'omar', status, sentAt: at }]);
+    fake.answered = mine ? [{ requestId: 'r1', candidateId: 'omar', jobId: 'qa' }] : [];
+    fake.people = new Map([['omar', { displayName: 'Omar Al Suwaidi' }]]);
+    const desk = await loadDesk();
+    expect(desk?.you.filter((i) => i.kind === 'undecided')).toHaveLength(undecided);
+  });
+
+  it('a job she only looks at gives her no card to act on', async () => {
+    setUp('recruiter');
+    Object.assign(ctx, { reach: { lookJobIds: ['qa'] } });
+    fake.requests.mockResolvedValue([]);
+    fake.interviews.mockImplementation(async (...args: unknown[]) =>
+      args[1] === 'ongoing'
+        ? [
+            {
+              id: 'i9',
+              jobId: 'qa',
+              candidateId: 'omar',
+              status: 'to_schedule',
+              interviewerUserId: OTHER,
+              createdAt: at,
+            },
+          ]
+        : [],
+    );
+    const shown = kinds((await loadDesk())?.you);
+    Object.assign(ctx, { reach: undefined });
+    expect(shown).not.toContain('toSchedule');
+    expect(shown).not.toContain('undecided');
+  });
+
+  it('a time already offered waits on the candidate, not on the recruiter', async () => {
+    setUp('recruiter');
+    fake.interviews.mockImplementation(async (...args: unknown[]) =>
+      args[1] === 'ongoing'
+        ? [
+            {
+              id: 'i9',
+              jobId: 'qa',
+              candidateId: 'omar',
+              status: 'to_schedule',
+              interviewerUserId: OTHER,
+              createdAt: at,
+            },
+          ]
+        : [],
+    );
+    fake.offers.mockResolvedValue([{ interviewId: 'i9', state: 'waiting', offeredBy: ME, offeredAt: at }]);
+    expect(kinds((await loadDesk())?.you)).not.toContain('toSchedule');
   });
 });
 
@@ -255,6 +368,16 @@ describe('loadDesk per role', () => {
         client: 'Falcon Pay',
         cvs: 3,
         assessed: 2,
+        stages: {
+          toAssess: 1,
+          assessing: 2,
+          interview: 0,
+          round2: 0,
+          hired: 0,
+          notAdvanced: 0,
+          saved: 0,
+          withdrawn: 0,
+        },
         best: { backed: 82 },
         counts: { interview: 1, verifyFirst: 1, maybe: 0, moreEvidence: 0 },
         coverage: { backed: 0, claim: 0, unknown: 0 },

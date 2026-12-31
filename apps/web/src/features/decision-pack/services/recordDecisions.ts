@@ -8,6 +8,7 @@ import { forbidden, notFound, unstable_rethrow } from 'next/navigation';
 import { getDecisions } from '@/server/decisions';
 import { inActiveWorkspace } from '@/server/workspace';
 import { recordDecisionsSchema, type RecordDecisionsResult } from '../domain/pack.ts';
+import { assertMayHire } from './mayHire.ts';
 
 /**
  * Records the recruiter's confirmed decisions on a pack (AIV-P2-012) through the decisions contract, in one
@@ -23,18 +24,24 @@ export async function recordDecisions(input: unknown): Promise<RecordDecisionsRe
   const { packId, decisions } = parsed.data;
   let result;
   try {
-    result = await inActiveWorkspace((ctx) =>
-      getDecisions().recordDecisions(ctx, {
+    result = await inActiveWorkspace(async (ctx) => {
+      await assertMayHire(
+        ctx,
+        packId,
+        decisions.filter((d) => d.decision === 'hire').map((d) => d.candidateId),
+      );
+      return getDecisions().recordDecisions(ctx, {
         packId,
         // SAFETY: each candidate's own reason is that candidate's audit note, never one reason for all (AGENTS.md 1.5).
         decisions: decisions.map(({ reason, ...d }) => ({ ...d, note: reason })),
-      }),
-    );
+      });
+    });
   } catch (error) {
     unstable_rethrow(error);
     if (error instanceof ForbiddenError) forbidden();
     if (error instanceof PackError) {
       if (error.code === 'pack_not_found') notFound();
+      if (error.code === 'hire_recorded') return { ok: false, error: 'hired' };
       return { ok: false, error: error.code === 'pack_decided' ? 'decided' : 'invalid' };
     }
     log.error(

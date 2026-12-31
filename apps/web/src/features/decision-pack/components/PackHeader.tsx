@@ -56,7 +56,7 @@ export function PackHeader({
         <div className="flex min-w-0 flex-col gap-1">
           <h2 id="pack-title" className="font-display text-section text-text">
             {/* A pack already named for its job says it once. */}
-            {pack.name.endsWith(pack.job) ? pack.name : t('title', { name: pack.name, job: pack.job })}
+            {pack.name.includes(pack.job) ? pack.name : t('title', { name: pack.name, job: pack.job })}
           </h2>
           <p className="text-meta text-text-2">
             {pack.rubricVersion === null
