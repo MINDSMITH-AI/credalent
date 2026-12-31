@@ -129,8 +129,8 @@ describe("Scenario: The result opens the card the job's profile shows", () => {
   });
 });
 
-describe('Scenario: A hiring owner finds only what the profile puts on a card', () => {
-  it('an item that is on no card of the job is dropped before the cut to five, one on a card is kept', async () => {
+describe('Scenario: A hiring owner finds only what is linked to the job', () => {
+  it('an item not linked to the job is dropped before the cut to five, a linked one is kept', async () => {
     const before = saraProfile;
     const raw = Array.from({ length: 6 }, (_, n) => itemOf(`i-raw-${n}`, 'p-sara'));
     const card = itemOf('i-card', 'p-sara', true);
@@ -140,6 +140,33 @@ describe('Scenario: A hiring owner finds only what the profile puts on a card', 
     try {
       expect(await search({}, 'hiring_owner')).toMatchObject([{ itemId: 'i-card', anchorItemId: 'i-card' }]);
       expect(asked).toMatchObject([['w1', { linkedTo: [SAE, QA] }]]);
+    } finally {
+      items.splice(-7);
+      saraProfile = before;
+    }
+  });
+
+  // SAFETY: mutation check: the `lines.has` test removed from searchEvidence -> this test failed (one line filled all five)
+  // SAFETY: mutation check: provenance left out of `line` -> this test failed (the claim hidden behind the backed copy)
+  it('a line stored for each of six competencies is one result for each provenance, and leaves room for the next line', async () => {
+    const before = saraProfile;
+    const copies = Array.from({ length: 6 }, (_, n) => ({
+      ...itemOf(`i-copy-${n}`, 'p-sara', true),
+      sourceId: 's-cv',
+      excerpt: 'Led the migration.',
+      // Settled per competency: a claim for the last three.
+      provenance: n < 3 ? ('corroborated' as const) : ('claim' as const),
+    }));
+    const other = { ...itemOf('i-other-line', 'p-sara', true), sourceId: 's-cv' };
+    items.push(...copies, other);
+    matching = [...copies, other].map((i) => i.id);
+    saraProfile = [...copies, other];
+    try {
+      expect((await search({}, 'hiring_owner')).map((h) => [h.itemId, h.provenance])).toEqual([
+        ['i-copy-0', 'corroborated'],
+        ['i-copy-3', 'claim'],
+        ['i-other-line', 'corroborated'],
+      ]);
     } finally {
       items.splice(-7);
       saraProfile = before;

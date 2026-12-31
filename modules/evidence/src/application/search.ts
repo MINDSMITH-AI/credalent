@@ -79,8 +79,8 @@ export function searchUseCases({ storeFor, authorize, candidateJob, peopleInReac
         (a) => a.candidateId,
       );
       if (jobsOf.size === 0) return [];
-      // SAFETY: a hiring owner or interviewer searches only what the job's evidence profile puts on a card: a whole page may
-      // open with an email or phone, and another job's note, answer or reference is not theirs to find.
+      // SAFETY: a hiring owner or interviewer searches only the evidence linked to the job, from its newest mapping run: a
+      // whole page may open with an email or phone, and another job's note, answer or reference is not theirs to find.
       const scoped = JOB_SCOPED_ROLES.includes(ctx.role);
       const store = storeFor(ctx.tx);
       const found = await store.search(ctx.workspaceId, {
@@ -103,24 +103,29 @@ export function searchUseCases({ storeFor, authorize, candidateJob, peopleInReac
         profiles.set(key, profile);
         return profile;
       };
-      /** The first of the candidate's jobs the member may see the item on. */
-      const jobFor = async (id: string, candidateId: string) => {
+      /** The first of the candidate's jobs the member may see the item on, and for a scoped member the line it quotes. */
+      const placeOf = async (id: string, candidateId: string) => {
         for (const { jobId } of jobsOf.get(candidateId) ?? []) {
           const key = `${candidateId} ${jobId}`;
           const visible = viewable.get(key) ?? (await mayView(ctx, candidateId, jobId));
           viewable.set(key, visible);
           if (!visible) continue;
-          if (!scoped || (await profileOf(candidateId, jobId)).some((i) => i.id === id && i.competencies.length > 0))
-            return jobId;
+          if (!scoped) return { jobId, line: id };
+          const linked = (await profileOf(candidateId, jobId)).find((i) => i.id === id && i.competencies.length > 0);
+          if (linked) return { jobId, line: `${linked.sourceId} ${linked.provenance} ${linked.excerpt}` };
         }
         return undefined;
       };
       const shown: { id: string; jobId: string }[] = [];
+      const lines = new Set<string>();
       for (const { id, candidateId, sourceId } of found) {
         if (hidden.has(sourceId)) continue;
-        const jobId = await jobFor(id, candidateId);
-        if (!jobId) continue;
-        shown.push({ id, jobId });
+        const place = await placeOf(id, candidateId);
+        // A mapping run stores a line once for each competency it backs: shown once, or it would fill the five results, but
+        // again where its status differs, so a claim or a contradiction is never hidden behind a backed copy.
+        if (!place || lines.has(place.line)) continue;
+        lines.add(place.line);
+        shown.push({ id, jobId: place.jobId });
         if (shown.length === MAX_EVIDENCE_RESULTS) break;
       }
       if (shown.length === 0) return [];
