@@ -338,9 +338,9 @@ export function createEvidence(
   candidateJob: Ports['candidateJob'] = async () => null,
   /** Drafting an evidence request's message (AIV-P1-038) and an invitation (AIV-P2-157); without it every draft is the template. */
   drafting?: { ai: Pick<AiClient, 'generateStructured'>; readPerson: ReadPerson },
-  /** The people the evidence search never looks for (AIV-P1-162); fails closed: without them it cannot tell a name from a word. */
-  workspaceNames: SearchPorts['names'] = async () => {
-    throw new Error('searchEvidence needs the names of the workspace’s people');
+  /** The workspace's named people (AIV-P1-162), whose names the evidence search leaves out; fails closed without them. */
+  namedPeople: SearchPorts['namedPeople'] = async () => {
+    throw new Error('searchEvidence needs the workspace’s named people');
   },
   /** The jobs module's approved rubric read, for competency asks (AIV-P1-455); without it none is drafted. */
   approvedRubric?: ApprovedRubricPort,
@@ -381,7 +381,7 @@ export function createEvidence(
       ...ports,
       // SAFETY: every name in the workspace, also of a person a recruiter in a group does not see (ADR-029 point 11):
       // read as the workspace. The names only leave words out of the query; none goes back to the member.
-      names: (tx, workspaceId) => asWholeWorkspace(tx, () => workspaceNames(tx, workspaceId)),
+      namedPeople: (tx, workspaceId) => asWholeWorkspace(tx, () => namedPeople(tx, workspaceId)),
     }),
     ...repositoryReadUseCases({
       ...ports,

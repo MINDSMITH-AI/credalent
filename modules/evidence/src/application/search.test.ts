@@ -1,14 +1,17 @@
-import { ForbiddenError, type WorkspaceContext } from '@credalent/workspaces';
+import { ForbiddenError, type Role, type WorkspaceContext } from '@credalent/workspaces';
 import { beforeEach, describe, expect, it } from 'vitest';
 import type { EvidenceItemView, EvidenceStore } from './evidence.ts';
-import { contentWords, MAX_EVIDENCE_RESULTS, searchUseCases } from './search.ts';
+import { MAX_EVIDENCE_RESULTS, searchUseCases } from './search.ts';
 
-// AIV-P1-162, AIV-P1-794: the evidence search's job-visibility filter, the card a hit opens and the words it looks for,
-// with the store and authorisation faked; which text holds the words is PostgreSQL's (tests/integration evidence-search). Synthetic cast only (docs/00-product/personas.md).
-const ctx = { userId: 'u-hassan', workspaceId: 'w1', role: 'hiring_owner', tx: {} } as unknown as WorkspaceContext;
+// AIV-P1-162, AIV-P1-794: the evidence search's job-visibility filter and the card a hit opens, with the store and
+// authorisation faked; which text holds the words, and which words are names, is PostgreSQL's (tests/integration
+// evidence-search). Synthetic cast only (docs/00-product/personas.md).
 const SAE = 'j-sae';
 const QA = 'j-qa';
-const NAMES = ['Sara Al Qahtani', 'Hessa Al Mazrouei', 'Rana Malik'];
+const PEOPLE = [
+  { id: 'p-sara', displayName: 'Sara Al Qahtani' },
+  { id: 'p-hessa', displayName: 'Hessa Al Mazrouei' },
+];
 
 const itemOf = (id: string, candidateId: string, linked = false) =>
   ({
@@ -36,8 +39,12 @@ const store = {
     candidateId === 'p-sara' ? saraProfile : items.filter((i) => itemIds?.includes(i.id)),
 } as unknown as EvidenceStore;
 
-/** Hassan, a hiring owner granted only the Senior AI Engineer: the job resolver names each candidate's own job. */
-function search(input: Partial<Parameters<ReturnType<typeof searchUseCases>['searchEvidence']>[1]> = {}) {
+/** A member who may view the Senior AI Engineer only: the job resolver names each candidate's own job. */
+function search(
+  input: Partial<Parameters<ReturnType<typeof searchUseCases>['searchEvidence']>[1]> = {},
+  role: Role = 'recruiter',
+) {
+  const ctx = { userId: 'u1', workspaceId: 'w1', role, tx: {} } as unknown as WorkspaceContext;
   const applied: Record<string, string> = { 'p-sara': SAE, 'p-hessa': QA };
   return searchUseCases({
     storeFor: () => store,
@@ -45,7 +52,7 @@ function search(input: Partial<Parameters<ReturnType<typeof searchUseCases>['sea
     authorize: async (_ctx, _action, resource) => {
       if (resource?.jobId !== SAE) throw new ForbiddenError();
     },
-    names: async () => NAMES,
+    namedPeople: async () => PEOPLE,
   }).searchEvidence(ctx, {
     query: 'evaluation harness',
     applications: [
@@ -76,7 +83,17 @@ describe('Scenario Outline: Evidence results only from jobs the member can see',
         provenance: 'corroborated',
       },
     ]);
-    expect(asked).toEqual([['w1', ['p-sara', 'p-hessa'], 'evaluation harness']]);
+    expect(asked).toEqual([
+      [
+        'w1',
+        {
+          candidateIds: ['p-sara', 'p-hessa'],
+          query: 'evaluation harness',
+          names: ['Sara Al Qahtani', 'Hessa Al Mazrouei'],
+          linkedTo: null,
+        },
+      ],
+    ]);
   });
 
   it('asks nothing and finds nothing for a member whose jobs list no applicant', async () => {
@@ -112,21 +129,32 @@ describe("Scenario: The result opens the card the job's profile shows", () => {
   });
 });
 
-describe('Scenario: Names are not searched', () => {
-  it.each([
-    ['Sara evaluation harness', 'evaluation harness'],
-    ['harness by HESSA al mazrouei', 'harness by'],
-    ['Sará', ''],
-    ['llm-eval-harness, C++ & 40%', 'llm eval harness c 40'],
-    ['Résumé تَقْيِيم', 'resume تقييم'],
-    ['zzqxv<script>', 'zzqxv script'],
-    ['   ', ''],
-  ])('%j looks for %j', (query, words) => {
-    expect(contentWords(query, NAMES)).toBe(words);
+describe('Scenario: A hiring owner finds only what the profile puts on a card', () => {
+  it('an item that is on no card of the job is dropped before the cut to five, one on a card is kept', async () => {
+    const before = saraProfile;
+    const raw = Array.from({ length: 6 }, (_, n) => itemOf(`i-raw-${n}`, 'p-sara'));
+    const card = itemOf('i-card', 'p-sara', true);
+    items.push(...raw, card);
+    matching = [...raw, card].map((i) => i.id);
+    saraProfile = [...raw, card];
+    try {
+      expect(await search({}, 'hiring_owner')).toMatchObject([{ itemId: 'i-card', anchorItemId: 'i-card' }]);
+      expect(asked).toMatchObject([['w1', { linkedTo: [SAE, QA] }]]);
+    } finally {
+      items.splice(-7);
+      saraProfile = before;
+    }
   });
 
-  it('a name alone asks the store nothing', async () => {
-    expect(await search({ query: 'Rana Malik' })).toEqual([]);
+  it('looks at each of the candidate’s jobs: one refused job does not hide what another shows', async () => {
+    const applications = [QA, SAE].map((jobId) => ({ candidateId: 'p-sara', jobId }));
+    expect(await search({ applications })).toMatchObject([{ itemId: 'i-sara', jobId: SAE }]);
+  });
+});
+
+describe('Scenario: An applicant not named yet is not searched', () => {
+  it('asks nothing for a candidate who is not among the named people', async () => {
+    expect(await search({ applications: [{ candidateId: 'p-rana', jobId: SAE }] })).toEqual([]);
     expect(asked).toEqual([]);
   });
 });
