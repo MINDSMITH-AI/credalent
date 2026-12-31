@@ -328,7 +328,8 @@ export function getCandidateEvidenceResult(
           return {
             provenance: t(`evidence.provenance.${provenance}`),
             strength: t(`evidence.strength.${strength}`),
-            provenanceKind: provenance,
+            // A referee's account wears the interviewer's look (someone's word); its own words are in `provenance`.
+            provenanceKind: provenance === 'referee' ? ('interviewer' as const) : provenance,
             strengthKind: strength,
             counts,
             text:

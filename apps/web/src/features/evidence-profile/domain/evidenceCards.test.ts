@@ -157,6 +157,27 @@ describe('evidenceCards', () => {
     ]);
   });
 
+  // SAFETY: mutation check: removed the reference_call case of shownProvenance -> this test failed (`submitted`)
+  it('a reference call reads as a referee\'s account, never "Sent by the candidate"', () => {
+    const call = item('call', 'Reference call, 4 Dec', 'supporting', 'submitted', {
+      kind: 'reference_call',
+      label: 'Reference call, 4 Dec',
+    });
+    const [card] = evidenceCards([result('retrieval', 20, [], ['cost', 'call'])], names, [cost, call], true);
+    expect(card?.items.map((i) => [i.id, i.own?.provenance ?? card.lead?.provenance])).toEqual([
+      ['cost', 'claim'],
+      ['call', 'referee'],
+    ]);
+    // One stored as corroborated, by an older run or the seed: still one person's word, even where the result is verified.
+    const old = evidenceCards(
+      [{ ...result('retrieval', 20, ['call'], []), verifiedLevel: 2 }],
+      names,
+      [{ ...call, provenance: 'corroborated' }],
+      true,
+    );
+    expect(old[0]?.lead?.provenance).toBe('referee');
+  });
+
   // Karim Nasser (synthetic), "VP of Product": a CV claim and his Round 1 scorecard's "Clearly shown".
   // SAFETY: mutation check: limits kept the claim's limit (filter on strength only) -> this test failed ("A claim until…" beside it)
   it("AIV-P1-472: a scorecard source states its own limit, never the claim limit, and reads as the interviewer's", () => {

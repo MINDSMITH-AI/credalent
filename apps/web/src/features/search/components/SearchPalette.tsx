@@ -187,7 +187,11 @@ export function SearchPalette({ view }: { view: SearchView }) {
                             </>
                           )}
                         </span>
-                        <ProvenanceTag provenance={item.provenance} label={provenance} />
+                        {/* A referee's word wears the interviewer's look, as on the profile. */}
+                        <ProvenanceTag
+                          provenance={item.provenance === 'referee' ? 'interviewer' : item.provenance}
+                          label={provenance}
+                        />
                       </Link>
                     </li>
                   );

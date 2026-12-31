@@ -27,6 +27,7 @@ const hit = (anchorItemId: string | null) => ({
   label: 'llm-eval-harness',
   excerpt: 'authored 412 of 460 commits',
   provenance: 'corroborated',
+  sourceKind: 'repository',
 });
 const logged = (write: { mock: { calls: unknown[][] } }) => write.mock.calls.map(([line]) => String(line)).join('');
 
@@ -83,6 +84,22 @@ describe('searchEvidence', () => {
     expect(logged(write)).toContain('evidence searched');
     expect(logged(write)).not.toContain('Sara');
     expect(logged(write)).not.toContain('harness');
+  });
+
+  // SAFETY: mutation check: passed hit.provenance through unchanged -> this test failed (both read `submitted`)
+  it("AIV-P2-116: a referee's and an interviewer's word never read as sent by the candidate", async () => {
+    fake.evidence.mockResolvedValue([
+      { ...hit(null), sourceKind: 'reference_call', provenance: 'submitted' },
+      { ...hit(null), sourceKind: 'reference_call', provenance: 'corroborated' },
+      { ...hit(null), sourceKind: 'interview_note', provenance: 'submitted' },
+      { ...hit(null), sourceKind: 'document', provenance: 'submitted' },
+    ]);
+    expect((await searchEvidence({ query: 'reference call' }))?.map((r) => r.provenance)).toEqual([
+      'referee',
+      'referee',
+      'interviewer',
+      'submitted',
+    ]);
   });
 
   it('opens the profile alone when the item is not on a card yet', async () => {

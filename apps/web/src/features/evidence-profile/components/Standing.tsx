@@ -31,7 +31,11 @@ export function Standing({ strength, provenance, under }: Lead & { under?: Lead 
   return (
     <>
       <StrengthMeter strength={strength} label={t(`evidence.strength.${strength}`)} />
-      <ProvenanceTag provenance={provenance} label={t(`evidence.provenance.${provenance}`)} />
+      {/* A referee's word wears the interviewer's look: someone's word, neither the candidate's nor checked work. */}
+      <ProvenanceTag
+        provenance={provenance === 'referee' ? 'interviewer' : provenance}
+        label={t(`evidence.provenance.${provenance}`)}
+      />
     </>
   );
 }

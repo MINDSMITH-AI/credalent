@@ -3,6 +3,7 @@
 import type { WorkspaceContext } from '@credalent/workspaces';
 import { log } from '@credalent/observability';
 import { unstable_rethrow } from 'next/navigation';
+import { shownProvenance } from '@/features/evidence-profile/domain/evidenceCards.ts';
 import { evidenceAnchor, profileHref } from '@/features/evidence-profile/domain/profile.ts';
 import { getEvidence } from '@/server/evidence';
 import { getIntake } from '@/server/intake';
@@ -81,7 +82,7 @@ export async function searchEvidence(input: unknown): Promise<EvidenceResult[] |
       name: nameOf.get(hit.candidateId) ?? null,
       label: hit.label,
       excerpt: preview(hit.excerpt),
-      provenance: hit.provenance,
+      provenance: shownProvenance(hit.sourceKind, hit.provenance),
       href: `${profileHref(hit.candidateId, hit.jobId)}${hit.anchorItemId ? `#${evidenceAnchor(hit.anchorItemId)}` : ''}`,
     }));
   } catch (error) {

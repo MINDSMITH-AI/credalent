@@ -529,6 +529,19 @@ describe('get_candidate_evidence', () => {
     expect(out.competencies.find((c) => c.name === 'Evaluation design')).not.toHaveProperty('contradiction');
   });
 
+  it("AIV-P2-116: a reference call is the referee's account, in the interviewer's look", async () => {
+    const items = (await h.evidence.listEvidenceForCandidate()) as EvidenceItemView[];
+    h.evidence.listEvidenceForCandidate.mockResolvedValue(
+      items.map((i) => (i.id === 'item-repo' ? { ...i, source: { ...i.source, kind: 'reference_call' } } : i)),
+    );
+    const result = await getCandidateEvidence.call(caller, { candidateId: SARA, jobId: SENIOR_AI });
+    const out = result.structuredContent as z.output<typeof getCandidateEvidenceOutput>;
+    expect(out.competencies[0]?.evidence[0]).toMatchObject({
+      provenance: 'A referee’s account',
+      provenanceKind: 'interviewer',
+    });
+  });
+
   // SAFETY: mutation check: ignored `inspected` (always the "N short" detail) -> this test failed
   it('a competency with nothing inspected reads "Not inspected yet", never "N short", and stays a gap', async () => {
     seedSara();

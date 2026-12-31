@@ -8,6 +8,7 @@ import {
   type EvidenceSource,
   type Provenance,
   type ReferenceView,
+  type SourceKind,
   type Strength,
 } from '@credalent/evidence';
 import type { ContradictionPair, ContradictionSide } from './contradictions.ts';
@@ -32,9 +33,10 @@ export type SourceChip = { key: string } & (
 
 /**
  * A provenance as shown: `interviewer` for an interviewer's summary or note counted as submitted (AIV-P1-115), "Shown in
- * interview" (owner decision of 12 Dec 2026, AIV-P1-472): one interviewer's word, never inspected, proven or verified.
+ * interview" (owner decision of 12 Dec 2026, AIV-P1-472): one interviewer's word, never inspected, proven or verified;
+ * `referee` for a reference call counted as submitted (AIV-P2-116), "A referee's account": one referee's word.
  */
-export type ShownProvenance = Provenance | 'interviewer';
+export type ShownProvenance = Provenance | 'interviewer' | 'referee';
 
 export type EvidenceCard = {
   competencyId: string;
@@ -129,16 +131,21 @@ export function sourceNotes(
 const stronger = (a: EvidenceItemView, b: EvidenceItemView) =>
   STRENGTHS.indexOf(a.strength) - STRENGTHS.indexOf(b.strength);
 
-// SAFETY: an interviewer's word is stored as submitted work but is neither the candidate's nor checked: it never reads
+/** The provenance to show for a stored one, by who gave it: the profile, the scorecard, the connector and the search. */
+// SAFETY: an interviewer's or a referee's word is stored as submitted work but is not the candidate's: it never reads
 // "Sent by the candidate" or "Confirmed by a second source" (AGENTS.md 1.6).
+export const shownProvenance = (kind: SourceKind, provenance: Provenance): ShownProvenance => {
+  if (provenance !== 'submitted' && provenance !== 'corroborated') return provenance;
+  return kind === 'interview_note' ? 'interviewer' : kind === 'reference_call' ? 'referee' : provenance;
+};
+
 // SAFETY: "Confirmed by a second source" is shown only when the competency's `verification` says verified, the field
 // the verified figure counts (AIV-P1-323); an item the proven level does not rest on shows as a claim, never confirmed.
 const shown = (i: EvidenceItemView, verified: boolean, backs: boolean): ShownProvenance => {
-  if (i.source.kind === 'interview_note' && (i.provenance === 'submitted' || i.provenance === 'corroborated'))
-    return 'interviewer';
-  if (i.provenance !== 'corroborated') return i.provenance;
+  const own = shownProvenance(i.source.kind, i.provenance);
+  if (own !== 'corroborated') return own;
   if (!backs) return 'claim';
-  return verified ? 'corroborated' : 'submitted';
+  return verified ? own : 'submitted';
 };
 
 function chips(items: readonly EvidenceItemView[], canOpenFiles: boolean): SourceChip[] {
