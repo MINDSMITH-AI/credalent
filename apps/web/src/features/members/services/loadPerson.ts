@@ -59,7 +59,10 @@ export async function loadPerson(ctx: WorkspaceContext, userId: string): Promise
     self,
     jobIds: grants.flatMap((g) => (g.jobId ? [g.jobId] : [])),
     clientIds: grants.flatMap((g) => (g.clientId ? [g.clientId] : [])),
-    jobs: jobs.map((j) => ({ value: j.id, label: j.title })),
+    // Not a closed job, but one they already have stays ticked, so saving the others does not take it away.
+    jobs: jobs
+      .filter((j) => j.stage !== 'closed' || grants.some((g) => g.jobId === j.id))
+      .map((j) => ({ value: j.id, label: j.title })),
     clients:
       workspace.type === 'agency'
         ? clients.filter((c) => !c.archivedAt).map((c) => ({ value: c.id, label: c.name }))

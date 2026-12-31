@@ -30,7 +30,11 @@ export async function loadJoin(ctx: WorkspaceContext): Promise<JoinFacts> {
       const when = { at: askedAt, day: dayWord(askedAt, now, zone) };
       return [{ id, name: user.displayName, email: user.email, label: personLabel(user), asked: when, before }];
     }),
-    jobs: asked ? (await getJobs().listJobs(ctx)).map((j) => ({ value: j.id, label: j.title })) : [],
+    jobs: asked
+      ? (await getJobs().listJobs(ctx))
+          .filter((j) => j.stage !== 'closed')
+          .map((j) => ({ value: j.id, label: j.title }))
+      : [],
     clients: agency
       ? (await workspaces.listClients(ctx)).filter((c) => !c.archivedAt).map((c) => ({ value: c.id, label: c.name }))
       : null,
