@@ -4888,7 +4888,8 @@
           "noReasons": "None"
         },
         "noVerdicts": "No AI output was rated in this period, so the verdict columns are left out.",
-        "noOverrides": "No mapping ran in this period, so the overridden column is left out."
+        "noOverrides": "No mapping ran in this period, so the overridden column is left out.",
+        "overridesUnavailable": "We could not load the overridden figures. Try again."
       },
       "releases": {
         "title": "After a release",

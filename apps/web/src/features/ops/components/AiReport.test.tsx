@@ -171,6 +171,17 @@ describe('AiQuality', () => {
     expect(screen.getByText('No mapping ran in this period, so the overridden column is left out.')).toBeTruthy();
   });
 
+  // SAFETY: mutation check: said "No mapping ran" whenever no row had an overridden figure -> this test failed
+  it('with a mapping row but no overridden figure (the release read failed), says the figures did not load, never that no mapping ran', () => {
+    draw(
+      <AiQuality
+        view={quality({ rows: [row(4, { task: 'evidence.mapToCompetency', key: 'evidence.mapToCompetency@9' })] })}
+      />,
+    );
+    expect(screen.getByText('We could not load the overridden figures. Try again.')).toBeTruthy();
+    expect(screen.queryByText(/No mapping ran in this period/)).toBeNull();
+  });
+
   it('shows ten rows a page, sorts on a number column, and opens one row at a time behind an arrow that names it', () => {
     draw(<AiQuality view={quality({ rows: Array.from({ length: 12 }, (_, i) => row(i + 1)) })} />);
     const table = screen.getByRole('table', { name: 'AI quality by task and prompt version' });

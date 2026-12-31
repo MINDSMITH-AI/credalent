@@ -16,6 +16,7 @@ import { ChevronDown, ChevronRight } from 'lucide-react';
 import { useState, type ReactNode } from 'react';
 import {
   AI_DAYS,
+  MAPPING_TASK,
   underACent,
   usd,
   type AiAddress,
@@ -399,6 +400,7 @@ export function AiQuality({ view }: { view: QualityView }) {
   // A column with nothing on any row is left out and said once above the table.
   const rated = view.rows.some((row) => row.verdicts !== null);
   const corrected = view.rows.some((row) => row.overridden !== null);
+  const mapped = view.rows.some((row) => row.task === MAPPING_TASK);
   const columns = qualityColumns(useTranslations('ops.ai.quality.table.columns'), {
     kind: 'observed',
     label: t('observed'),
@@ -418,7 +420,11 @@ export function AiQuality({ view }: { view: QualityView }) {
         {tile(tq('moved'), tq('movedDetail'), view.moved, false)}
       </div>
       {view.rows.length > 0 && !rated && <p className="text-body text-text-2">{tq('noVerdicts')}</p>}
-      {view.rows.length > 0 && !corrected && <p className="text-body text-text-2">{tq('noOverrides')}</p>}
+      {view.rows.length > 0 && !corrected && (
+        // With a mapping row but no figure, the release read failed: its own section says so, and this says why the
+        // column is missing. "No mapping ran" would be false.
+        <p className="text-body text-text-2">{tq(mapped ? 'overridesUnavailable' : 'noOverrides')}</p>
+      )}
       <ReportTable
         caption={tq('table.caption')}
         columns={columns}
