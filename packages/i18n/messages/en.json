@@ -1728,7 +1728,8 @@
       "includes": "It includes",
       "unlimited": "{feature}: no limit",
       "upTo": "{feature}: {limit, number}",
-      "monthly": "{feature}: {limit, number} a month"
+      "monthly": "{feature}: {limit, number} a month",
+      "notSetUp": "Not set up here yet"
     },
     "usage": {
       "title": "Usage",

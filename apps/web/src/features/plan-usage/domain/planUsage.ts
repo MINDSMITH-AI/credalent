@@ -14,7 +14,14 @@ export type UsageRow = {
   state: UsageState;
 };
 /** One line of "It includes": `limit` is null for a switch. */
-export type Included = { key: string; label: string; limit: number | 'unlimited' | null; monthly: boolean };
+export type Included = {
+  key: string;
+  label: string;
+  limit: number | 'unlimited' | null;
+  monthly: boolean;
+  /** In the plan, but the integration it needs is not set up on this environment (AIV-P1-786). */
+  notSetUp?: true;
+};
 
 export type PlanUsageView = {
   /** Null while no plan is marked as the default one: everything is included. */
@@ -54,7 +61,7 @@ function row(id: UsageRow['id'], held: Entitlement | undefined, used: number | u
 
 export function planUsageView(
   { name, subscribed, features, used }: PlanInForce & { used: Partial<Record<FeatureKey, number | undefined>> },
-  { workspaceId, restartsAt }: { workspaceId: string; restartsAt: Date },
+  { workspaceId, restartsAt, notSetUp = [] }: { workspaceId: string; restartsAt: Date; notSetUp?: FeatureKey[] },
 ): PlanUsageView {
   const held = new Map(features.map(({ key, entitlement }) => [key, entitlement]));
   return {
@@ -67,6 +74,7 @@ export function planUsageView(
         label,
         limit: NUMBERS.has(key) || 'value' in entitlement ? limitOf(entitlement) : null,
         monthly: entitlement.kind === 'quota',
+        ...(notSetUp.includes(key) && { notSetUp: true as const }),
       })),
     rows: ROWS.map(([id, key]) => row(id, held.get(key), used[key])),
     restartsAt: restartsAt.toISOString(),
