@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { charEnd, foldChar } from './fold.ts';
+import { charEnd, fold, foldChar } from './fold.ts';
 import type { Redaction } from './identifiers.ts';
 
 // The citation contract (AIV-P0-028, ADR-006 points 3 to 5, AGENTS.md 1.6): the model sees numbered sources, every
@@ -31,12 +31,14 @@ export const cited = <T extends z.ZodRawShape>(item: z.ZodObject<T>) =>
 
 /**
  * A statement cited by whole lines (AIV-P1-793): its first and last line number in the call's one source, shown numbered
- * (`numberedLines` in client.ts), and `opens`, the first three words of its first line, so a wrong number is caught and
- * never stores another real line. Code cuts the words; the checked item also carries them as `text`, as the model saw them.
+ * (`numberedLines` in client.ts), and `opens`, the first three words of its first line, which narrows the chance that a
+ * wrong number stores another real line. An item with its own `text` (a role's dates) is held to that text instead, and
+ * takes `lineRange` alone. Code cuts the words; the checked item also carries them as `text`, as the model saw them.
  * An answer holding such items may list `brokenWords`: words a line end breaks in two, closed in what is cut.
  */
+export const lineRange = { line: z.int(), lastLine: z.int() };
 export const onLines = <T extends z.ZodRawShape>(item: z.ZodObject<T>) =>
-  item.extend({ opens: z.string(), line: z.int(), lastLine: z.int() });
+  item.extend({ opens: z.string(), ...lineRange });
 /** One word or name cited by the line it is on (AIV-P1-793): the item's text must stand there, and is given back as the source writes it. */
 export const onLine = <T extends z.ZodRawShape>(item: z.ZodObject<T>) => item.extend({ line: z.int() });
 
@@ -359,11 +361,13 @@ export const findCited = (
 
 /** The most numbered lines one item may cite: a sentence a PDF breaks into short lines, never a section. */
 const MAX_CITED_LINES = 8;
-// What opens a list item besides a LIST_MARK: a dash, an arrow, a lone "o" (a hollow bullet), a number.
-const ITEM_MARK = /^(?:[-\u2013\u2014*\u2192]|o|\d+[.)])\s+/;
+// What opens a list item: a dash, an arrow, a middle dot, a lone "o" (a hollow bullet) or a number before a space; or a
+// bullet sign, a word processor's private-use one too, with or without one.
+const ITEM_MARK =
+  /^(?:(?:[-\u2013\u2014*\u2192\u00B7]|o|\d+[.)])\s+|[\u2022\u2023\u2043\u25AA\u25AB\u25CF\u25E6\u25A0\u27A2\u27A4\u25BA\u25B6\u2605\u2606\u2713\u2714\u25C6\u2756\uF000-\uF0FF]\s*)/;
 // A date a PDF broke before its dash ("Jun 2020" / "- Aug 2023") opens no item.
 const DASHED_DATE =
-  /^[-\u2013\u2014]\s+(?:(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*\.?\s+\d{4}|\d{4}|\d{1,2}[./]\d{4}|Present|Current|Now|Ongoing)\b/i;
+  /^[-\u2013\u2014]\s+(?:(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*\.?\s+\d{4}|\d{4}|\d{1,2}[./]\d{4}|Present|Current|Now|Ongoing)(?=\s*(?:$|[-\u2013\u2014)]|to\b))/i;
 
 /**
  * The words on lines `line` to `lastLine` of `text`, without the list marker that opens them, or undefined for lines that
@@ -379,7 +383,7 @@ function linesSpan(text: string, line: number, lastLine: number): { start: numbe
   if (shown.slice(1).some((l) => ITEM_MARK.test(l) && !DASHED_DATE.test(l))) return undefined;
   const { flat, at } = flatten(text.slice(start, end));
   const words = flat.replace(ENDS, '');
-  if (!words || words.includes(BOUNDARY)) return undefined;
+  if (!words) return undefined;
   const opens = flat.indexOf(words);
   const from = opens + (ITEM_MARK.exec(words)?.[0].length ?? 0);
   return {
@@ -388,18 +392,30 @@ function linesSpan(text: string, line: number, lastLine: number): { start: numbe
   };
 }
 
-/** `text` as its opening is compared: as a quote is, without the list marker before it. */
-const opening = (text: string) => flatten(text).flat.replace(ENDS, '').replace(ITEM_MARK, '');
+// A line's words as its opening is compared: letters and figures only, folded, accents aside, so a bullet no list here
+// names, an apostrophe or a hyphen the model writes its own way refuses nothing.
+const openingWords = (text: string) =>
+  fold(text.replaceAll('&lt;', '<').trim().replace(ITEM_MARK, ''))
+    .normalize('NFD')
+    .split(/\s+/)
+    .map((word) => word.replace(/[^\p{L}\p{N}]/gu, ''))
+    .filter(Boolean);
 
 /**
- * Whether a line opens with the words the model copied from it.
- * shortcut: fewer than three words pass, and lines that open alike are not told apart; ask for more words if the live run
- * shows a wrong line stored.
+ * Whether a line opens with the words the model copied from it: two at least, when it has two.
+ * shortcut: this narrows a wrong line number, it does not rule one out: lines that open alike ("Responsible for the") are
+ * not told apart, and nothing checks `lastLine`, so a statement may take in the line after it; ask for its last words too
+ * if the live run (#1892) shows either.
  */
 function opensWith(line: string, words: string): boolean {
-  const [own, asked] = [opening(line), opening(words.replaceAll('&lt;', '<'))];
-  return asked !== '' && own.startsWith(asked) && !/^[\p{L}\p{N}]/u.test(own.slice(asked.length));
+  const [own, asked] = [openingWords(line), openingWords(words)];
+  const n = Math.min(own.length, asked.length);
+  return n >= Math.max(1, Math.min(2, own.length)) && own.slice(0, n).every((word, i) => word === asked[i]);
 }
+
+/** Whether the lines cited for a role's dates hold them: as written, or a figure of them where the model reworded them. */
+const holdsDates = (lines: string, dates: string) =>
+  !!findQuote(lines, dates) || (dates.match(/\p{Nd}{2,}/gu) ?? []).some((figure) => lines.includes(figure));
 
 /** Where `text` holds `words` as words of their own, compared as `findQuote` does: "Java" is not in "JavaScript", nor "C" in "C++". */
 function findWords(text: string, words: string): { start: number; end: number } | undefined {
@@ -452,7 +468,7 @@ function longestRun(text: string, quote: string): string | undefined {
 const claimOf = (kinds: SourceKind[]) =>
   kinds.some((kind) => CANDIDATE_WORDS.has(kind)) && kinds.every((kind) => BACKS_NOTHING.has(kind));
 
-type LineItem = { line: number; lastLine?: number; opens?: string; [key: string]: unknown };
+type LineItem = { line: number; lastLine?: number; opens?: string; text?: string; [key: string]: unknown };
 
 /**
  * Parses the model's raw text against `schema` and the citation contract, or throws one of the three errors above.
@@ -520,8 +536,11 @@ export function checkOutput<S extends z.ZodType>(
     if (lastLine !== undefined) {
       // SAFETY: the line must be the one the model read: an off-by-one number would store a real but wrong claim.
       const first = linesSpan(seen, line, line);
-      if (!first || !opensWith(seen.slice(first.start, first.end), item.opens ?? ''))
-        throw new InvalidCitation(task, sourceLabel(0), 'another line');
+      const held =
+        typeof item.text === 'string'
+          ? holdsDates(seen.slice(lines.start, lines.end), item.text)
+          : !!first && opensWith(seen.slice(first.start, first.end), item.opens ?? '');
+      if (!held) throw new InvalidCitation(task, sourceLabel(0), 'another line');
       const own = cut(0, source, lines, brokenWords);
       // SAFETY: a name a line end breaks in two passed the redaction, and the model may not say the word is broken.
       const joined = own.quote.replace(WORD_BREAK, '');

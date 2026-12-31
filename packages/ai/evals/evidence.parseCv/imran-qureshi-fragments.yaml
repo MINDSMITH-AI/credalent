@@ -70,7 +70,7 @@ expected:
       ['Built the Playwright end-to-end suite for the shipment tracking portal, 420 tests run on every pull request']
 recorded:
   promptVersion: evidence.parseCv@8
-  promptHash: 8125254321ee
+  promptHash: d9a8934e5f77
   output:
     contact:
       emails:
@@ -84,7 +84,6 @@ recorded:
         lastLine: 11
         dates:
           text: 2021 – Present
-          opens: 2021 – Present
           line: 13
           lastLine: 13
           citations:
@@ -105,7 +104,6 @@ recorded:
         lastLine: 29
         dates:
           text: 2018 – 2021
-          opens: 2018 – 2021
           line: 31
           lastLine: 31
           citations:

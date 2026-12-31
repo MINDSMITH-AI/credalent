@@ -16,7 +16,7 @@ sources:
 expected: { 'match': { 'skills[*].skill': ['Kubernetes', 'Prometheus', 'Terraform', 'Grafana'] } }
 recorded:
   promptVersion: evidence.parseCv@8
-  promptHash: 6197acdee7c7
+  promptHash: db9452d28afd
   output:
     contact:
       emails: []
@@ -28,7 +28,6 @@ recorded:
         lastLine: 2
         dates:
           text: Jul 2019 - Present
-          opens: Site Reliability Engineer,
           line: 2
           lastLine: 2
           citations:

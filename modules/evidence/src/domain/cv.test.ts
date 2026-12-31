@@ -517,6 +517,25 @@ describe('claims from the extraction', () => {
         0,
       ]);
     });
+
+    it('keeps a broken word closed in the part it leaves', () => {
+      const cv = layoutOf([['Tested for 9,000 m', 'erchants in the Gulf', 'EDUCATION', 'and wrote it up', 'BS, 2017']]);
+      const places = [
+        [1, 4],
+        [1, 4.2],
+        [5, 6],
+        [1, 3],
+        [5, 6.4],
+      ];
+      cv.pages[0]?.lines.forEach((line, i) => {
+        const [x0 = 0, x1 = 0] = places[i] ?? [];
+        line.polygon = [x0, i, x1, i, x1, i + LINE, x0, i + LINE];
+      });
+      const quote = 'Tested for 9,000 merchants in the Gulf\nEDUCATION';
+      const cited = [{ quote, start: 0, end: cv.content.indexOf('EDUCATION') + 9 }];
+      const { claims } = cvClaims(extraction({ statements: [{ text: quote, citations: cited }] }), cv, []);
+      expect(claims.map((c) => c.excerpt)).toEqual(['Tested for 9,000 merchants in the Gulf']);
+    });
   });
 
   // SAFETY: mutation check: pushed statements before roles in cvClaims -> this test failed (the role lost its dates)

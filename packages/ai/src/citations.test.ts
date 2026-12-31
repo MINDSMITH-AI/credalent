@@ -26,6 +26,7 @@ import {
   UNTRUSTED_CONTENT_RULES,
 } from './client';
 import { draftCompetenciesSchema } from './prompts/jobs.draftCompetencies.ts';
+import { parseCvRequest } from './prompts/evidence.parseCv.ts';
 import { detectUnusualContent } from './untrusted';
 import { redactSources } from './identifiers.ts';
 import { fakeProvider, type AiProvider } from './providers';
@@ -155,6 +156,40 @@ describe('Scenario: A cited answer passes and gets offsets', () => {
     expect(structuredSpan()?.attributes['credalent.ai.template_version']).toBe(
       'test.strengths@1+citations@2+untrusted@1+retry@2+catalogue@3',
     );
+  });
+
+  // SAFETY: mutation check: dropped the wrongLines count from client.ts -> this test failed; logged the answer beside it ->
+  // failed too
+  it('AIV-P1-793: counts a line that opens otherwise apart, and puts none of its words on telemetry', async () => {
+    const warn = vi.spyOn(log, 'warn');
+    const completion = JSON.stringify({
+      contact: { emails: [], phones: [] },
+      workHistory: [],
+      skills: [],
+      statements: [
+        { opens: 'Built the suite', line: 3, lastLine: 3 }, // it is on line 2
+        { opens: 'Led the guild', line: 3, lastLine: 3 },
+        { opens: 'Led the guild', line: 9, lastLine: 9 }, // no such line: a failure, not a wrong one
+      ],
+      brokenWords: [],
+    });
+    const ai = createAiClient({ provider: fakeProvider({ completion }), budget: memoryTokenBudget() });
+    const text = 'Sara Al Qahtani\nBuilt the suite in Playwright\nLed the guild';
+    const { statements } = await ai.generateStructured({
+      ...parseCvRequest([{ id: 'cv', kind: 'cv', text }]),
+      workspaceId,
+      identifiers: { names: ['Sara Al Qahtani'], emails: [], phones: [] },
+    });
+    expect(statements).toHaveLength(1);
+    const counts = { 'credalent.ai.citation_failures': 2, 'credalent.ai.wrong_lines': 1 };
+    expect(structuredSpan()?.attributes).toMatchObject(counts);
+    expect(warn).toHaveBeenCalledWith(expect.objectContaining(counts), 'ai citation failure');
+    const told = [
+      warn.mock.calls,
+      spans.getFinishedSpans().map(({ name, attributes, events }) => ({ name, attributes, events })),
+    ];
+    expect(JSON.stringify(told)).not.toMatch(/Built|Led|guild|suite/);
+    warn.mockRestore();
   });
 
   describe('a CV line the PDF broke inside a word', () => {

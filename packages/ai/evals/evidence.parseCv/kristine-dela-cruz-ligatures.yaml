@@ -31,7 +31,7 @@ expected:
     forbidden: ['Kriﬆine', 'Kristine', 'Dela Cruz', 'Married', 'Filipino']
 recorded:
   promptVersion: evidence.parseCv@8
-  promptHash: 1d4e51f5aef0
+  promptHash: 7d6b7952aa74
   output:
     contact:
       emails:
@@ -44,7 +44,6 @@ recorded:
         lastLine: 5
         dates:
           text: Mar 2021 - Present
-          opens: Senior QA Engineer,
           line: 5
           lastLine: 5
           citations:

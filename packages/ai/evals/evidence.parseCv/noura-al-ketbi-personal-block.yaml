@@ -122,7 +122,7 @@ expected:
     forbidden: [14 February, '1992', Married, Emirati]
 recorded:
   promptVersion: evidence.parseCv@8
-  promptHash: 9fe75206a4c4
+  promptHash: 49fdf3e4420c
   output:
     contact:
       emails:
@@ -136,7 +136,6 @@ recorded:
         lastLine: 8
         dates:
           text: Jun 2020 – Present
-          opens: Senior QA Engineer
           line: 8
           lastLine: 8
           citations:
@@ -157,7 +156,6 @@ recorded:
         lastLine: 12
         dates:
           text: Aug 2016 – May 2020
-          opens: QA Analyst |
           line: 12
           lastLine: 12
           citations:

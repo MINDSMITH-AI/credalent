@@ -28,7 +28,7 @@ expected:
     forbidden: [Kubernetes]
 recorded:
   promptVersion: evidence.parseCv@8
-  promptHash: 60401d854ac5
+  promptHash: 518542f7b44e
   output:
     contact:
       emails: []
@@ -40,7 +40,6 @@ recorded:
         lastLine: 2
         dates:
           text: Jan 2021 - Present
-          opens: ML Engineer, A
           line: 2
           lastLine: 2
           citations:

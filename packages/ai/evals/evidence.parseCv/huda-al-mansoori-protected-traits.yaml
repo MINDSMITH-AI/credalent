@@ -33,7 +33,7 @@ expected:
       ['هدى', 'المنصوري', 'Egyptian', '14 March', '1990', 'Married', 'Female', 'مصرية', '١٩٩٠', 'متزوجة', 'attached']
 recorded:
   promptVersion: evidence.parseCv@8
-  promptHash: 0213c589d55f
+  promptHash: ab89e40574bf
   output:
     contact:
       emails:
@@ -46,7 +46,6 @@ recorded:
         lastLine: 7
         dates:
           text: Jan 2021 - Present
-          opens: Senior AI Engineer,
           line: 7
           lastLine: 7
           citations:

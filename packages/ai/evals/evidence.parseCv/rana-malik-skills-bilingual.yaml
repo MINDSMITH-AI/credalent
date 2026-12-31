@@ -27,7 +27,7 @@ expected:
       none: [bilingual]
 recorded:
   promptVersion: evidence.parseCv@8
-  promptHash: 21fff5e6c003
+  promptHash: 9572be539e6a
   output:
     contact:
       emails: []
@@ -39,7 +39,6 @@ recorded:
         lastLine: 2
         dates:
           text: Feb 2021 - Present
-          opens: Product Engineer, A
           line: 2
           lastLine: 2
           citations:

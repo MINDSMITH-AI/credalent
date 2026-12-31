@@ -540,7 +540,8 @@ const PAGE_POINTS = 595; // an A4 width, the scale `hasColumns` measures in
  * line between them, and the text alone cannot show it. A date on the statement's row stands apart from it on any CV and
  * stays; on a page with no columns everything does (the free reader reads no other page, AIV-P1-753).
  * shortcut: a layout with no places (a Word file) is not checked, and a date of the other column on the same row stays;
- * those rest on the prompt's rule.
+ * those rest on the prompt's rule. A left column of years reads as a column, so a place right-aligned beside a title is
+ * cut off there (counted); take the years out of the column check if pilot CVs show it.
  */
 function ownColumn(layout: CvLayout, cited: Cite): Cite {
   for (const page of layout.pages) {
@@ -575,8 +576,12 @@ function ownColumn(layout: CvLayout, cited: Cite): Cite {
     const words = boxes.filter((b) => /[\p{L}\p{N}]{2}/u.test(b.text)); // a bullet stands apart without being a column
     const height = Math.max(...boxes.map((b) => b.y1));
     if (!other || !hasColumns({ width: PAGE_POINTS, height, boxes: words }, ANY_COLUMN)) continue;
-    const quote = layout.content.slice(cited.start, other.start).trimEnd();
-    return { quote, start: cited.start, end: cited.start + quote.length };
+    const kept = layout.content.slice(cited.start, other.start).trimEnd();
+    // As far as those words go in the quote, whose broken words are closed.
+    let to = 0;
+    for (let left = kept.replace(/\s/g, '').length; left > 0 && to < cited.quote.length; to++)
+      if (!/\s/.test(cited.quote.charAt(to))) left--;
+    return { quote: cited.quote.slice(0, to), start: cited.start, end: cited.start + kept.length };
   }
   return cited;
 }

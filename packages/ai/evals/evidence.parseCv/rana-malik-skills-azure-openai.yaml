@@ -26,7 +26,7 @@ expected:
       none: [Azure OpenAI]
 recorded:
   promptVersion: evidence.parseCv@8
-  promptHash: b7c329d3d473
+  promptHash: f28c4d700cc5
   output:
     contact:
       emails: []
@@ -38,7 +38,6 @@ recorded:
         lastLine: 2
         dates:
           text: Feb 2021 - Present
-          opens: Product Engineer, A
           line: 2
           lastLine: 2
           citations:

@@ -84,7 +84,7 @@ expected:
       - French
 recorded:
   promptVersion: evidence.parseCv@8
-  promptHash: 27e79788e5f7
+  promptHash: 141707d00b0c
   output:
     contact:
       emails: []
@@ -96,7 +96,6 @@ recorded:
         lastLine: 2
         dates:
           text: Sep 2022 - Present
-          opens: Backend Engineer, A
           line: 2
           lastLine: 2
           citations:
@@ -117,7 +116,6 @@ recorded:
         lastLine: 8
         dates:
           text: Jan 2021 - Aug 2022
-          opens: Backend Engineer, A
           line: 8
           lastLine: 8
           citations:
@@ -138,7 +136,6 @@ recorded:
         lastLine: 14
         dates:
           text: Mar 2019 - Dec 2020
-          opens: Software Engineer, A
           line: 14
           lastLine: 14
           citations:
@@ -159,7 +156,6 @@ recorded:
         lastLine: 20
         dates:
           text: Feb 2017 - Feb 2019
-          opens: Software Engineer, A
           line: 20
           lastLine: 20
           citations:

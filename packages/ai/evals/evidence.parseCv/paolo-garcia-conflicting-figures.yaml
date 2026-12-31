@@ -30,7 +30,7 @@ expected:
       - cut response time on the support assistant by 20%.
 recorded:
   promptVersion: evidence.parseCv@8
-  promptHash: 87b4fab6534a
+  promptHash: d608599d78c5
   output:
     contact:
       emails: []
@@ -42,7 +42,6 @@ recorded:
         lastLine: 2
         dates:
           text: Jan 2021 - Present
-          opens: ML Engineer, A
           line: 2
           lastLine: 2
           citations:
@@ -63,7 +62,6 @@ recorded:
         lastLine: 4
         dates:
           text: Mar 2020 - Jun 2022
-          opens: Data Scientist, A
           line: 4
           lastLine: 4
           citations:

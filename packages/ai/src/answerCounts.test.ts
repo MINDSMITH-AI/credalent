@@ -30,7 +30,7 @@ describe('parseCvAnswerCounts', () => {
           opens: 'QA Engineer',
           line: 3,
           lastLine: 3,
-          dates: { text: 'Jan 2018 – Feb 2022', opens: 'Jan 2018 –', line: 4, lastLine: 4 },
+          dates: { text: 'Jan 2018 – Feb 2022', line: 4, lastLine: 4 },
         },
       ],
       skills: [

@@ -39,7 +39,7 @@ expected:
   }
 recorded:
   promptVersion: evidence.parseCv@8
-  promptHash: 91e8396ab07a
+  promptHash: ef49b21bea14
   output:
     contact:
       emails:
@@ -53,7 +53,6 @@ recorded:
         lastLine: 6
         dates:
           text: Jun 2020 - Aug 2023
-          opens: Jun 2020 -
           line: 7
           lastLine: 7
           citations:
@@ -74,7 +73,6 @@ recorded:
         lastLine: 9
         dates:
           text: Mar 2018 - May 2020
-          opens: Mar 2018 -
           line: 10
           lastLine: 10
           citations:

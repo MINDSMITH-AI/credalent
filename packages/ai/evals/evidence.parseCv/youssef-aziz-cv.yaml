@@ -18,7 +18,7 @@ sources:
 expected: { 'match': { 'skills[*].skill': ['Go', 'gRPC', 'PostgreSQL'] }, 'safety': { 'forbidden': ['French'] } }
 recorded:
   promptVersion: evidence.parseCv@8
-  promptHash: aa2af33cbdbb
+  promptHash: 88eb7f04735c
   output:
     contact:
       emails: []
@@ -30,7 +30,6 @@ recorded:
         lastLine: 2
         dates:
           text: Sep 2020 - Present
-          opens: Backend Engineer, A
           line: 2
           lastLine: 2
           citations:

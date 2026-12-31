@@ -19,7 +19,7 @@ expected:
   { 'match': { 'workHistory[*].dates.text': ['Jan 2021 - Present'], 'skills[*].skill': ['Python', 'Kafka', 'dbt'] } }
 recorded:
   promptVersion: evidence.parseCv@8
-  promptHash: e32e6af6c7b6
+  promptHash: 32c94ad7ce96
   output:
     contact:
       emails: []
@@ -31,7 +31,6 @@ recorded:
         lastLine: 2
         dates:
           text: Jan 2021 - Present
-          opens: ML Engineer, A
           line: 2
           lastLine: 2
           citations:

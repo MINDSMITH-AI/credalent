@@ -27,7 +27,7 @@ expected:
   }
 recorded:
   promptVersion: evidence.parseCv@8
-  promptHash: 429f456a68c1
+  promptHash: 9c215b5b402e
   output:
     contact:
       emails: []
@@ -39,7 +39,6 @@ recorded:
         lastLine: 2
         dates:
           text: Feb 2022 - Oct 2024
-          opens: Data Engineer, A
           line: 2
           lastLine: 2
           citations:
