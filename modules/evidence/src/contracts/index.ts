@@ -43,7 +43,7 @@ export { referenceSchema, REFERENCE_ANSWERS, REFERENCE_ORIGINS, REFERENCE_LEVELS
 export type { ReferenceClaim, StructuredReference, ReferenceView } from '../domain/reference.ts';
 import type { Comparison } from '../domain/corroboration.ts';
 import type { EvidenceMappingView } from '../application/mapping.ts';
-import type { EvidenceSearchInput, EvidenceSearchResult } from '../application/search.ts';
+import type { EvidenceSearchHit, EvidenceSearchInput } from '../application/search.ts';
 import type {
   EvidenceRequestView,
   OpenRequestOf,
@@ -101,7 +101,7 @@ export type {
 } from '../application/evidence.ts';
 export type { CvMentions, MustHaveTerms } from '../domain/mentions.ts';
 export type { Comparison, ComparisonOutcome } from '../domain/corroboration.ts';
-export type { EvidenceSearchHit, EvidenceSearchInput, EvidenceSearchResult } from '../application/search.ts';
+export type { EvidenceSearchHit, EvidenceSearchInput } from '../application/search.ts';
 export { DUPLICATE_RESOLUTIONS, NEAR_DUPLICATE_THRESHOLD } from '../domain/fingerprint.ts';
 export type { DuplicateFlag, DuplicateResolution } from '../domain/fingerprint.ts';
 export type {
@@ -512,15 +512,14 @@ export interface EvidenceContract {
     competencies: readonly MustHaveTerms[],
   ): Promise<Set<string>>;
   /**
-   * The top-bar search's Evidence group (AIV-P1-162): at most five items nearest in meaning to the
-   * query, from this workspace only, each with its own excerpt, source label, provenance and the item its job's profile
-   * shows for it (`anchorItemId`). A hit is kept only for a candidate of `applications`, once `candidate.view` on that
-   * application's job is authorised, so a job-scoped hiring owner or interviewer finds evidence only on jobs granted to
-   * them. The query is redacted (every named person in the workspace, every email and phone) before it is embedded.
-   * `unavailable` when the model or the workspace's AI budget cannot serve it. Reads only: it changes no score, rank or
-   * stage.
+   * The top-bar search's Evidence group (AIV-P1-162, AIV-P1-794): at most five recorded items, newest first, whose source
+   * label and excerpt hold every word of the query, from this workspace only, each with its own excerpt, source label,
+   * provenance and the item its job's profile shows for it (`anchorItemId`). A hit is kept only for a candidate of
+   * `applications`, once `candidate.view` on that application's job is authorised, so a job-scoped hiring owner or
+   * interviewer finds evidence only on jobs granted to them. Stop words and the names of the workspace's people are not
+   * searched. No model is called. Reads only: it changes no score, rank or stage.
    */
-  searchEvidence(ctx: WorkspaceContext, input: EvidenceSearchInput): Promise<EvidenceSearchResult>;
+  searchEvidence(ctx: WorkspaceContext, input: EvidenceSearchInput): Promise<EvidenceSearchHit[]>;
   /**
    * The quotes of one job's ranking (AIV-P1-518), in one read: for each of `refs` (the item each row's reason cites),
    * its excerpt and source. Left out: another workspace's item, one not linked to this job, one under an open
@@ -698,7 +697,7 @@ export interface EvidenceContract {
    * write-up or image and queues its read (`DocumentReadRequested.v1`). The worker reads it only once the files module
    * has settled the file clean (FileClean.v1; FileRejected.v1 marks it unreadable): one item per page, "Candidate-
    * submitted", at most Medium, cited "<label>, page N", with the limit "<label> supplied, authorship unverified."; its
-   * text is fingerprinted once and indexed for search. Admins and recruiters. Throws `EvidenceError('source_label')`.
+   * text is fingerprinted once. Admins and recruiters. Throws `EvidenceError('source_label')`.
    */
   requestDocumentRead(ctx: WorkspaceContext, input: RequestDocumentReadInput): Promise<{ sourceId: string }>;
   /**
@@ -714,7 +713,7 @@ export interface EvidenceContract {
    * SSRF guard (https only, no credentials, public addresses only and pinned, at most 3 redirects, 10 s, 2 MB of HTML,
    * robots.txt respected) and stores the page title and one item with the page text, "Candidate-submitted", at most
    * Medium, cited by the label, with the limit "<label> supplied, authorship unverified."; its text is fingerprinted
-   * once and indexed for search. A link that cannot be fetched is `not_reachable` and nothing is scored from it.
+   * once. A link that cannot be fetched is `not_reachable` and nothing is scored from it.
    * Admins and recruiters. Throws `EvidenceError('source_label')`.
    */
   requestLinkRead(ctx: WorkspaceContext, input: RequestLinkReadInput): Promise<{ sourceId: string }>;

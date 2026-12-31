@@ -1,10 +1,8 @@
 import { ANSWER_KINDS, WORK_SAMPLE_LABEL } from '../domain/credentials.ts';
-import { removeOwnersInTx } from '@credalent/ai/search';
 import type { Tx } from '@credalent/db/client';
 import { and, asc, desc, eq, exists, inArray, notInArray, isNotNull, isNull, ne, or, sql } from 'drizzle-orm';
 import type { PgColumn } from 'drizzle-orm/pg-core';
 import type { PortalSubmissionStore } from '../application/portalSubmissions.ts';
-import { SEARCH_OWNER } from '../application/search.ts';
 import { referenceLinks } from '../domain/reference.ts';
 import {
   credential,
@@ -203,9 +201,6 @@ export function portalSubmissionStore(tx: Tx): PortalSubmissionStore {
       await tx.delete(sourceNote).where(and(inWorkspace(sourceNote), inArray(sourceNote.sourceId, sourceIds)));
       await tx.delete(documentRead).where(and(inWorkspace(documentRead), inArray(documentRead.sourceId, sourceIds)));
       await tx.delete(linkRead).where(and(inWorkspace(linkRead), inArray(linkRead.sourceId, made)));
-      // Same transaction as the item delete: a failure rolls both back, so no embedding of deleted text stays. The items
-      // are locked above, so a vector write that holds one finishes first and a later one finds it gone (AIV-P1-575).
-      await removeOwnersInTx(tx, workspaceId, SEARCH_OWNER, items);
       await tx.delete(item).where(and(inWorkspace(item), inArray(item.sourceId, sourceIds)));
       if (items.length) for (const jobId of await relinkReferences(workspaceId, items)) jobIds.add(jobId);
       // Its portal_submission rows cascade.

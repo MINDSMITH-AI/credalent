@@ -15,7 +15,7 @@ describe.skipIf(!process.env['AI_LIVE_SMOKE'] || !resourceName)('live Azure Open
   });
   const workspaceId = '0190d4a2-0000-7000-8000-00000000f00d';
 
-  it('generates cited structured output with gpt-main and embeds with embedding-main', async () => {
+  it('generates cited structured output with gpt-main', async () => {
     const description = 'Senior AI Engineer. You will ship a retrieval assistant used by 9,000 merchants.';
     const { needs } = await ai.generateStructured({
       task: 'jobs.draftCompetencies',
@@ -28,7 +28,5 @@ describe.skipIf(!process.env['AI_LIVE_SMOKE'] || !resourceName)('live Azure Open
     });
     expect(needs.length).toBeGreaterThan(0);
     expect(needs[0]?.citations[0]?.sourceId).toBe('jd');
-    const { embedding } = await ai.embed({ task: 'search.embed', workspaceId, value: 'synthetic smoke test' });
-    expect(embedding).toHaveLength(3072);
   }, 60_000);
 });

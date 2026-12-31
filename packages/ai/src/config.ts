@@ -21,7 +21,6 @@ export const deployments = {
     cachedInputPerMillion: 25_000,
     outputPerMillion: 400_000,
   },
-  'embedding-main': { model: 'text-embedding-3-large', inputPerMillion: 130_000, outputPerMillion: 0 },
   // The eval judge only (infra/modules/ai.bicep): gpt-4.1 on non-prod (on gpt-4.1-mini it missed 4 of 16 judge cases).
   // shortcut: the pilot's runs gpt-4.1-mini under this name, so its model and cost estimate here read about 5x high there;
   // move the pilot to gpt-4.1 when UAE North offers it on regional Standard.
@@ -41,10 +40,9 @@ export type Usage = { inputTokens: number; outputTokens: number; cachedInputToke
 /** One call's list-price cost estimate in USD micros (an estimate, never billing); the telemetry and the eval results share it. */
 export const costMicros = (deployment: Deployment, { inputTokens, outputTokens, cachedInputTokens = 0 }: Usage) => {
   const price = deployments[deployment];
-  const cachedPrice = 'cachedInputPerMillion' in price ? price.cachedInputPerMillion : price.inputPerMillion;
   return Math.round(
     ((inputTokens - cachedInputTokens) * price.inputPerMillion +
-      cachedInputTokens * cachedPrice +
+      cachedInputTokens * price.cachedInputPerMillion +
       outputTokens * price.outputPerMillion) /
       1_000_000,
   );
@@ -177,11 +175,6 @@ export const liveTaskAssist = {
   temperature: 0.2,
 } as const satisfies TaskSettings & { task: string };
 
-export const embedTasks = {
-  // Indexing and searching search.chunk (AIV-P0-030): one task, so a query and its documents share a model.
-  'search.embed': { deployment: 'embedding-main', timeoutMs: 15_000 },
-} as const satisfies Record<string, TaskSettings>;
-
 export type GenerateTask = keyof typeof generateTasks;
 
 /** The deployment a task runs on; `light`: this process has the gpt-light deployment (`AI_LIGHT_DEPLOYMENT=on`, AIV-P1-791). */
@@ -196,7 +189,6 @@ type FixedTask = {
 export const modelOf = (task: FixedTask): string => deployments[generateTasks[task].deployment].model;
 /** The deployment a task runs on, which AI feedback records beside the prompt version (AIV-P1-126). */
 export const deploymentOf = (task: FixedTask): Deployment => generateTasks[task].deployment;
-export type EmbedTask = keyof typeof embedTasks;
 
 /** Attempts per call: the first plus two retries on 429, 5xx or a timeout. */
 export const maxAttempts = 3;

@@ -1,10 +1,11 @@
 import { inboxTable, outboxTable } from '@credalent/db/outbox';
 import { jobScopePolicy, parentScopePolicy, tenantPolicy } from '@credalent/db/tenant-policy';
-import { sql } from 'drizzle-orm';
+import { sql, type SQL } from 'drizzle-orm';
 import {
   bigint,
   boolean,
   check,
+  customType,
   date,
   doublePrecision,
   foreignKey,
@@ -21,6 +22,7 @@ import {
   unique,
   uniqueIndex,
   uuid,
+  type AnyPgColumn,
 } from 'drizzle-orm/pg-core';
 import type { CodeSelection } from '../domain/code-selection.ts';
 import { CV_PARSE_STATUSES, NOTE_REASONS, type KeptRead } from '../domain/cv.ts';
@@ -56,6 +58,18 @@ export const evidence = pgSchema('evidence');
 
 const tz = { withTimezone: true } as const;
 
+/**
+ * The words of `column` as the top-bar search reads them (AIV-P1-794), derived by PostgreSQL so they go with the row. In
+ * English, because evidence is written in it; a word in another script, or a name, is kept as it is. Accents and Arabic
+ * vowel marks are removed and every other sign is a space, as `contentWords` does to a query, or "src/eval.py" would be one
+ * word.
+ */
+// shortcut: words past the first 100,000 characters are not found (past 1 MB of them PostgreSQL refuses the row); split the
+// text over rows if recruiters miss the end of a very long page.
+const searchWords = (column: AnyPgColumn) =>
+  sql`to_tsvector('english', regexp_replace(regexp_replace(left(normalize(${column}, NFKD), 100000), '[\\u0300-\\u036F\\u064B-\\u065F\\u0670]', '', 'g'), '[^[:alnum:]]+', ' ', 'g'))`;
+const tsvector = customType<{ data: string }>({ dataType: () => 'tsvector' });
+
 // label, url, check_method and every item's text are candidate personal data (PERSONAL_DATA_FIELDS): never log a row.
 export const source = evidence
   .table(
@@ -77,6 +91,8 @@ export const source = evidence
       createdAt: timestamp('created_at', tz).notNull(),
       // The SimHash of the source's text (AIV-P1-071); null when it carried too little signal. Never the text itself.
       textFingerprint: text('text_fingerprint'),
+      // The label's words, for search only: no read selects them.
+      searchWords: tsvector('search_words').generatedAlwaysAs((): SQL => searchWords(source.label)),
     },
     (t) => [
       // Every row about a source names its candidate through this key, ON UPDATE CASCADE: a duplicate merge (AIV-P1-018)
@@ -212,6 +228,9 @@ export const item = evidence
       createdAt: timestamp('created_at', tz).notNull(),
       // The mapping run that cited this excerpt (AIV-P1-027); null for an item recorded from its source.
       mappingId: uuid('mapping_id'),
+      // The excerpt's words, for search only: no read selects them. No GIN index: `@@` is not leakproof, so under row-level
+      // security PostgreSQL never uses one for the app role; `item_candidate_idx` finds the member's candidates' items.
+      searchWords: tsvector('search_words').generatedAlwaysAs((): SQL => searchWords(item.excerpt)),
     },
     (t) => [
       foreignKey({

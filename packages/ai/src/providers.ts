@@ -1,16 +1,14 @@
-import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { createAzure } from '@ai-sdk/azure';
 import { DefaultAzureCredential, getBearerTokenProvider, type TokenCredential } from '@azure/identity';
-import { APICallError, type EmbeddingModel, type LanguageModel } from 'ai';
+import { APICallError, type LanguageModel } from 'ai';
 // The SDK's mock models carry the fake (a deliverable, selected by AI_PROVIDER); ai/test has no test-runner imports.
-import { MockEmbeddingModelV4, MockLanguageModelV4 } from 'ai/test';
+import { MockLanguageModelV4 } from 'ai/test';
 import { z } from 'zod';
 
 /** Where a deployment name becomes a model. The client is the only caller. */
 export type AiProvider = {
   languageModel(deployment: string): LanguageModel;
-  embeddingModel(deployment: string): EmbeddingModel;
 };
 
 /**
@@ -29,7 +27,7 @@ export function azureProvider(options: {
     tokenProvider: getBearerTokenProvider(credential, 'https://cognitiveservices.azure.com/.default'),
     ...(options.fetch && { fetch: options.fetch }),
   });
-  return { languageModel: (deployment) => azure.chat(deployment), embeddingModel: (d) => azure.embedding(d) };
+  return { languageModel: (deployment) => azure.chat(deployment) };
 }
 
 /**
@@ -51,21 +49,7 @@ const fakeFixtures = z.array(
 );
 type FakeFixture = z.infer<typeof fakeFixtures>[number];
 
-const FAKE_DIMENSIONS = 3072; // text-embedding-3-large
 const tokens = (text: string) => Math.ceil(text.length / 4);
-
-/**
- * A stand-in for meaning (AIV-P1-162): one dimension per word and per word's first four letters, hashed, so texts that
- * share words ("evaluation harness", "llm-eval-harness") land near each other in tests. The last dimension is always
- * set, so a text with no words still has a direction.
- */
-function fakeEmbedding(text: string): number[] {
-  const vector = Array.from({ length: FAKE_DIMENSIONS }, (_, i): number => (i === FAKE_DIMENSIONS - 1 ? 0.05 : 0));
-  for (const word of text.toLocaleLowerCase('en').match(/[\p{L}\p{N}]+/gu) ?? [])
-    for (const feature of new Set([word, word.slice(0, 4)]))
-      vector[createHash('sha256').update(feature).digest().readUInt32BE(0) % (FAKE_DIMENSIONS - 1)] = 1;
-  return vector;
-}
 
 const fakeError = (statusCode: number, responseBody?: string) =>
   new APICallError({
@@ -78,7 +62,7 @@ const fakeError = (statusCode: number, responseBody?: string) =>
 
 /**
  * Deterministic model for unit, integration and end-to-end tests: a fixed completion (or the first matching fixture's),
- * token counts from the input length, an embedding from its words. `failures` lists HTTP statuses the next
+ * token counts from the input length. `failures` lists HTTP statuses the next
  * attempts fail with, in order.
  */
 export function fakeProvider(
@@ -107,19 +91,6 @@ export function fakeProvider(
               inputTokens: { total: tokens(JSON.stringify(prompt)), noCache: undefined, cacheRead: 0, cacheWrite: 0 },
               outputTokens: { total: tokens(text), text: tokens(text), reasoning: 0 },
             },
-            warnings: [],
-          };
-        },
-      }),
-    embeddingModel: (deployment) =>
-      new MockEmbeddingModelV4({
-        provider: 'fake',
-        modelId: deployment,
-        doEmbed: async ({ values }) => {
-          failNext();
-          return {
-            embeddings: values.map(fakeEmbedding),
-            usage: { tokens: values.reduce((sum, value) => sum + tokens(value), 0) },
             warnings: [],
           };
         },

@@ -15,8 +15,8 @@ const typing = (target: EventTarget | null) =>
 
 /**
  * The top-bar search palette (AIV-P1-049): opened from the top bar, "/" or Cmd/Ctrl+K, searched as typing pauses; Enter opens the
- * first result and Tab reaches each result's link. A reply to an older query is dropped. Evidence by meaning
- * (AIV-P1-162) is its own request, so Jobs and Candidates show without waiting on the model.
+ * first result and Tab reaches each result's link. A reply to an older query is dropped. Evidence
+ * (AIV-P1-162) is its own request, so Jobs and Candidates show without waiting on it.
  */
 export function useSearchController(
   services: Pick<typeof actions, 'searchWorkspace' | 'searchEvidence'> = actions,
@@ -81,8 +81,8 @@ export function useSearchController(
           .catch(() => null)
           .then((found) => {
             if (request !== latest.current) return;
-            setEvidence(found?.evidence ?? []);
-            setEvidenceStatus(found && !found.unavailable ? 'done' : 'unavailable');
+            setEvidence(found ?? []);
+            setEvidenceStatus(found ? 'done' : 'unavailable');
           });
         const found = await services.searchWorkspace({ query: next }).catch(() => null);
         if (request !== latest.current) return;

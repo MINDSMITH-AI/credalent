@@ -1,9 +1,7 @@
-import { removeOwnersInTx } from '@credalent/ai/search';
 import type { Tx } from '@credalent/db';
 import type { ErasureParticipant } from '@credalent/db/consumer';
 import { and, eq, inArray, isNotNull, or, type SQL } from 'drizzle-orm';
 import type { PgColumn } from 'drizzle-orm/pg-core';
-import { SEARCH_OWNER } from '../application/search.ts';
 import {
   codeReading,
   comparison,
@@ -79,8 +77,7 @@ export async function personFileIds(tx: Tx, workspaceId: string, personId: strin
 
 /**
  * Evidence's erasure participant (AIV-P1-406): every source, item, mapping, read, request and flag about the person,
- * their items' search vectors (in the same transaction, AIV-P1-405), and any other candidate's row that quotes one of
- * their items. After `files`, whose list comes from these rows.
+ * and any other candidate's row that quotes one of their items. After `files`, whose list comes from these rows.
  */
 export const evidenceErasure: ErasureParticipant = {
   name: 'evidence',
@@ -164,20 +161,7 @@ export const evidenceErasure: ErasureParticipant = {
         or(eq(comparison.candidateId, personId), anyOf(comparison.itemId, items), anyOf(comparison.otherItemId, items)),
       ),
     );
-    // After the items, by the ids the delete returns: a vector write holding an item (key share) finishes first, and one
-    // that starts later finds it gone (AIV-P1-575); an item recorded after `items` was read is covered too.
-    const erased = await tx
-      .delete(item)
-      .where(and(inWs(item), eq(item.candidateId, personId)))
-      .returning({ id: item.id });
-    counts['item'] = erased.length;
-    await removeOwnersInTx(
-      tx,
-      workspaceId,
-      SEARCH_OWNER,
-      erased.map((r) => r.id),
-    );
-    counts['search_owner'] = erased.length;
+    await del('item', item, and(inWs(item), eq(item.candidateId, personId)));
     if (mappings.length)
       await del('evidence_gap', evidenceGap, and(inWs(evidenceGap), inArray(evidenceGap.mappingId, mappings)));
     await del('mapping', mapping, and(inWs(mapping), eq(mapping.candidateId, personId)));

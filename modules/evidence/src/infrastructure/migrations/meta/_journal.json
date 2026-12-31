@@ -540,6 +540,13 @@
       "when": 1798437240121,
       "tag": "0076_pale_dragon_man",
       "breakpoints": true
+    },
+    {
+      "idx": 77,
+      "version": "7",
+      "when": 1798706684312,
+      "tag": "0077_lucky_wolverine",
+      "breakpoints": true
     }
   ]
 }
