@@ -230,7 +230,7 @@ export async function readLink(
   const textFingerprint = fingerprintText(text, ports.sha1);
   await store.setFingerprint(workspaceId, sourceId, textFingerprint);
   await flagCrossApplicantCopies(ports, tx, { ...source, textFingerprint });
-  // Keyed by the item: a link read again after its first text was deleted is mapped and indexed again.
+  // Keyed by the item: a link read again after its first text was deleted is mapped again.
   await ports.publishRecorded(tx, source, [item.id], `source:${sourceId}:${item.id}`);
   return { status: 'read', notes: notes.length, bytes, failure: null };
 }

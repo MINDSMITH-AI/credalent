@@ -515,8 +515,8 @@ export interface EvidenceContract {
    * The top-bar search's Evidence group (AIV-P1-162, AIV-P1-794): at most five recorded items, newest first, whose source
    * label and excerpt hold every word of the query, from this workspace only, each with its own excerpt, source label,
    * provenance and the item its job's profile shows for it (`anchorItemId`). A hit is kept only for a candidate of
-   * `applications`, once `candidate.view` on that application's job is authorised, so a job-scoped hiring owner or
-   * interviewer finds evidence only on jobs granted to them. Stop words and the names of the workspace's people are not
+   * `applications` who is named, once `candidate.view` on that application's job is authorised. A hiring owner or
+   * interviewer finds only items on that job's evidence cards, never a raw page or another job's evidence. Stop words and the names of the workspace's people are not
    * searched. No model is called. Reads only: it changes no score, rank or stage.
    */
   searchEvidence(ctx: WorkspaceContext, input: EvidenceSearchInput): Promise<EvidenceSearchHit[]>;

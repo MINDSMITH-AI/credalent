@@ -1,7 +1,7 @@
 import { anyOf } from '@credalent/db/any-of';
 import { inWholeWorkspace } from '@credalent/db/tenant-policy';
 import type { Tx } from '@credalent/db/client';
-import { and, asc, desc, eq, getTableColumns, inArray, isNotNull, isNull, ne, or, sql } from 'drizzle-orm';
+import { and, asc, desc, eq, exists, getTableColumns, inArray, isNotNull, isNull, ne, or, sql } from 'drizzle-orm';
 import type { EvidenceStore } from '../application/evidence.ts';
 import { CODE_READING_SPAN } from '../domain/codeReading.ts';
 import { openContradictions, shownAs } from '../domain/corroboration.ts';
@@ -29,7 +29,11 @@ import {
   requestQuestionAnswer,
   source,
   sourceNote,
+  wordsOf,
 } from './schema.ts';
+
+/** The words of a typed query, or of names, as a stored text's are made. */
+const typedWords = (text: string) => wordsOf(sql`normalize(${text}::text, NFKD)`);
 
 // Search's own column (AIV-P1-794) stays in the database.
 const { searchWords: _itemWords, ...itemColumns } = getTableColumns(item);
@@ -41,7 +45,11 @@ const { searchWords: _sourceWords, ...sourceColumns } = getTableColumns(source);
  */
 export function evidenceStore(tx: Tx): EvidenceStore {
   return {
-    search(workspaceId, candidateIds, words) {
+    // shortcut: no limit, so a common word reads the ids of every item that holds it (three ids a row); the caller's access
+    // checks come after, and a limit here would lose hits. Page it if a workspace's searches show it.
+    search(workspaceId, { candidateIds, query, names, linkedTo }) {
+      // The names go as stems, as the query's words do, or "Saras" would find Sara. In a subquery, so it is worked out once.
+      const words = sql`(select plainto_tsquery('simple', array_to_string(tsvector_to_array(ts_delete(${typedWords(query)}, tsvector_to_array(${typedWords(names.join(' '))}))), ' ')))`;
       return tx
         .select({ id: item.id, candidateId: item.candidateId, sourceId: item.sourceId })
         .from(item)
@@ -50,10 +58,22 @@ export function evidenceStore(tx: Tx): EvidenceStore {
           and(
             eq(item.workspaceId, workspaceId),
             anyOf(item.candidateId, candidateIds),
-            // Recorded items only: a mapping run's items and a code reading quote them.
-            isNull(item.mappingId),
-            sql`${item.excerptSpan} is distinct from ${CODE_READING_SPAN}`,
-            sql`(${source.searchWords} || ${item.searchWords}) @@ plainto_tsquery('english', ${words})`,
+            linkedTo
+              ? exists(
+                  tx
+                    .select({ id: competencyLink.itemId })
+                    .from(competencyLink)
+                    .where(
+                      and(
+                        eq(competencyLink.workspaceId, item.workspaceId),
+                        eq(competencyLink.itemId, item.id),
+                        anyOf(competencyLink.jobId, linkedTo),
+                      ),
+                    ),
+                )
+              : // Recorded items only: a mapping run's items and a code reading quote them.
+                and(isNull(item.mappingId), sql`${item.excerptSpan} is distinct from ${CODE_READING_SPAN}`),
+            sql`(${source.searchWords} || ${item.searchWords}) @@ ${words}`,
           ),
         )
         .orderBy(desc(item.createdAt), desc(item.id));
