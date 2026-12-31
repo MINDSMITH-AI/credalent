@@ -144,8 +144,7 @@ import { inbox, outbox, portalToken } from './infrastructure/schema.ts';
 import { portalUseCases, type PortalPorts } from './application/portal.ts';
 import { ingestAnswered, portalSubmissionUseCases } from './application/portalSubmissions.ts';
 import { portalSubmissionStore } from './infrastructure/portalSubmissionStore.ts';
-import { indexEvidence, SEARCH_OWNER, searchUseCases, type EvidenceSearch } from './application/search.ts';
-import { createSearchIndex, ownerIdsInTx, removeOwnersInTx } from '@credalent/ai/search';
+import { searchUseCases, type SearchPorts } from './application/search.ts';
 
 export { evidenceErasure as personErasure, personFileIds } from './infrastructure/erasure.ts';
 
@@ -339,8 +338,10 @@ export function createEvidence(
   candidateJob: Ports['candidateJob'] = async () => null,
   /** Drafting an evidence request's message (AIV-P1-038) and an invitation (AIV-P2-157); without it every draft is the template. */
   drafting?: { ai: Pick<AiClient, 'generateStructured'>; readPerson: ReadPerson },
-  /** Evidence by meaning (AIV-P1-162): search over `search.chunk` and the names to redact; without it, unavailable. */
-  search?: EvidenceSearch,
+  /** The people the evidence search never looks for (AIV-P1-162); fails closed: without them it cannot tell a name from a word. */
+  workspaceNames: SearchPorts['names'] = async () => {
+    throw new Error('searchEvidence needs the names of the workspace’s people');
+  },
   /** The jobs module's approved rubric read, for competency asks (AIV-P1-455); without it none is drafted. */
   approvedRubric?: ApprovedRubricPort,
   /**
@@ -378,14 +379,9 @@ export function createEvidence(
     },
     ...searchUseCases({
       ...ports,
-      ...(search && {
-        search: {
-          ...search,
-          // SAFETY: every name in the workspace is redacted from a query, also of a person a recruiter in a group
-          // does not see (ADR-029 point 11): read as the workspace. The names only redact; none goes back to the member.
-          names: (tx, workspaceId) => asWholeWorkspace(tx, () => search.names(tx, workspaceId)),
-        },
-      }),
+      // SAFETY: every name in the workspace, also of a person a recruiter in a group does not see (ADR-029 point 11):
+      // read as the workspace. The names only leave words out of the query; none goes back to the member.
+      names: (tx, workspaceId) => asWholeWorkspace(tx, () => workspaceNames(tx, workspaceId)),
     }),
     ...repositoryReadUseCases({
       ...ports,
@@ -1221,31 +1217,6 @@ export function createRepositoryRereadJob(config: {
 }
 
 /**
- * The one-off clean-up of search vectors whose evidence item is gone (AIV-P1-575), run by the owner after the guarded
- * write is live everywhere: per workspace, in its own transaction under RLS. The vector owners are read before the
- * items, so an item recorded in between is never taken for an orphan. Idempotent; returns counts only.
- */
-export function createSearchOrphanCleanup(config: {
-  db: Db;
-  /** Every workspace's id, whatever its status. */
-  workspaceIds(): Promise<string[]>;
-}): () => Promise<{ workspaces: number; vectors: number }> {
-  return async () => {
-    const ids = await config.workspaceIds();
-    let vectors = 0;
-    for (const workspaceId of ids)
-      vectors += await withWorkspace(config.db, workspaceId, async (tx) => {
-        const owners = await ownerIdsInTx(tx, workspaceId, SEARCH_OWNER);
-        if (!owners.length) return 0;
-        const live = new Set(await evidenceStore(tx).existingItemIds(workspaceId, owners));
-        const orphans = owners.filter((id) => !live.has(id));
-        return removeOwnersInTx(tx, workspaceId, SEARCH_OWNER, orphans);
-      });
-    return { workspaces: ids.length, vectors };
-  };
-}
-
-/**
  * The worker job `evidence.github.profile-expand` on the evidence queue (AIV-P1-112): lists a CV's GitHub profile and
  * queues an ordinary repository read for its best few own repositories. An unavailable reader app marks it pending
  * for that reason and reschedules it in 15 minutes. A rate limit reschedules it for just after the
@@ -1800,60 +1771,6 @@ export function createEvidenceMappingHandlers(config: {
       match?: true | undefined;
     }>,
   ];
-}
-
-/**
- * The worker job `evidence.search.index` on `EvidenceRecorded.v1` (AIV-P1-162): indexes the recorded items for the
- * top-bar search, in a delivery of its own after the source's transaction committed. `@credalent/ai` redacts the
- * candidate's name, emails, phones and protected traits before anything is embedded. A model failure (AiUnavailable)
- * throws, so the consumer backs off and redelivers while search serves the vectors it has; a spent daily AI budget
- * ends the job unindexed (a new EvidenceRecorded.v1 for the source, or a backfill, indexes it). Logs ids and a
- * count only.
- */
-export function createEvidenceSearchHandler(config: {
-  db: Db;
-  ai: Pick<AiClient, 'embed'>;
-  readPerson: ReadPerson;
-  now?: () => Date;
-}): Handler<{
-  candidateId: string;
-  sourceId: string;
-  itemIds: string[];
-  classifierVersion?: number | undefined;
-  githubProven?: true | undefined;
-}> {
-  const index = createSearchIndex({ db: config.db, ai: config.ai, now: config.now ?? (() => new Date()) });
-  const ports = {
-    storeFor: evidenceStore,
-    // shortcut: an applicant with no name yet gets nothing indexed, since a name we do not know cannot be redacted; nothing
-    // indexes their earlier items once a CV names them. Re-index on naming (a backfill) if recruiters miss it.
-    identifiers: async (tx: Tx, workspaceId: string, candidateId: string) => {
-      const person = await config.readPerson(tx, workspaceId, candidateId);
-      if (!person || person.unnamed) return undefined;
-      const cvNames = await cvNamesAsSystem(tx, workspaceId, [{ id: candidateId, name: person.displayName }]);
-      return identifiersOfPerson(person, cvNames).identifiers;
-    },
-    indexDocument: index.indexDocument,
-    holdItem: (tx: Tx, workspaceId: string, itemId: string) => mappingStore(tx).holdItems(workspaceId, [itemId]),
-  };
-  return {
-    event: EvidenceRecordedV1,
-    inbox,
-    consumer: 'evidence.search.index',
-    async run(steps, { itemIds }, envelope) {
-      let indexed: number;
-      try {
-        indexed = await indexEvidence(ports, steps.read, envelope.workspaceId, itemIds);
-      } catch (error) {
-        if (!(error instanceof BudgetExceeded)) throw error;
-        return log.info({ 'outbox.event_id': envelope.id }, 'evidence not indexed for search: AI budget spent');
-      }
-      log.info(
-        { 'outbox.event_id': envelope.id, 'credalent.evidence.indexed': indexed },
-        'evidence indexed for search',
-      );
-    },
-  };
 }
 
 /**

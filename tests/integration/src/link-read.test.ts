@@ -3,8 +3,6 @@ import { randomUUID } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { join } from 'node:path';
-import { createAiClient, fakeProvider } from '@credalent/ai';
-import { createSearchIndex } from '@credalent/ai/search';
 import { createAudit } from '@credalent/audit/composition';
 import type { CandidatesContract } from '@credalent/candidates';
 import { createCandidates } from '@credalent/candidates/composition';
@@ -21,7 +19,7 @@ import {
 } from '@credalent/evidence/composition';
 import { log } from '@credalent/observability';
 import type { WorkspaceContext, WorkspacesContract } from '@credalent/workspaces';
-import { createAiTokenBudget, createWorkspaces } from '@credalent/workspaces/composition';
+import { createWorkspaces } from '@credalent/workspaces/composition';
 import { context, trace } from '@opentelemetry/api';
 import { AsyncLocalStorageContextManager } from '@opentelemetry/context-async-hooks';
 import { TracerProvider, InMemorySpanExporter, SimpleSpanProcessor } from '@opentelemetry/sdk-trace';
@@ -381,10 +379,9 @@ describe('Scenario: The note cites the link’s source label', () => {
     const own = await withWorkspace(app, w1, (tx) =>
       tx.execute(sql`select
         (select count(*) from evidence.link_read where source_id = ${sara.sourceId})::int as reads,
-        (select count(*) from evidence.source_note where source_id = ${sara.sourceId})::int as notes,
-        (select count(*) from search.chunk)::int as chunks`),
+        (select count(*) from evidence.source_note where source_id = ${sara.sourceId})::int as notes`),
     );
-    expect([...own]).toEqual([{ reads: 1, notes: 1, chunks: 0 }]);
+    expect([...own]).toEqual([{ reads: 1, notes: 1 }]);
     // No workspace filter: row-level security alone keeps w1's rows out.
     const other = await withWorkspace(app, w2, (tx) =>
       tx.execute(sql`select
@@ -423,24 +420,12 @@ describe('Scenario: Fetched link text is fingerprinted once', () => {
 });
 
 describe('The synthetic purge', () => {
-  // SAFETY: mutation check: removed removeModuleVectors from deleteSynthetic -> this test failed (chunks left behind)
-  it('removes the link reads and the evidence vectors with the rest of the evidence', async () => {
-    const count = () =>
-      withWorkspace(app, w1, (tx) =>
-        tx.execute(sql`select (select count(*) from search.chunk)::int as chunks,
-          (select count(*) from evidence.link_read)::int as reads`),
-      );
-    // A vector the search index job (AIV-P1-162) would write stands in.
-    const ai = createAiClient({ provider: fakeProvider(), budget: createAiTokenBudget(app) });
-    await createSearchIndex({ db: app, ai, now: () => NOW }).indexDocument(w1, 'evidence', randomUUID(), LABEL, {
-      names: [],
-      emails: [],
-      phones: [],
-    });
-    const [before] = [...(await count())];
-    expect(Number(before?.['chunks'])).toBeGreaterThan(0);
+  it('removes the link reads with the rest of the evidence', async () => {
+    const reads = async () =>
+      (await withWorkspace(app, w1, (tx) => tx.execute(sql`select 1 from evidence.link_read`))).length;
+    expect(await reads()).toBeGreaterThan(0);
     await as(w1, (ctx) => evidence.purgeSyntheticEvidence(ctx));
-    expect([...(await count())]).toEqual([{ chunks: 0, reads: 0 }]);
+    expect(await reads()).toBe(0);
   });
 });
 

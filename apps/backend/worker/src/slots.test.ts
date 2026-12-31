@@ -131,7 +131,6 @@ it('these open short transactions and call outside between them', () => {
     'evidence.file_clean.cvs',
     'evidence.mapping',
     'evidence.repository.read',
-    'evidence.search.index',
     'intake.outlook-sync',
     'interviews.teams.transcript',
     'notifications.send',

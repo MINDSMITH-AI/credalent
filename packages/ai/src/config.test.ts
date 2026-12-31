@@ -29,7 +29,6 @@ describe('Scenario Outline: Cached input tokens are priced per deployment (AIV-P
     ['gpt-main', 100_000],
     ['gpt-judge', 500_000],
     ['gpt-light', 25_000],
-    ['embedding-main', 130_000], // no cached price: the full one
   ] as const)('%s', (deployment, micros) => {
     expect(costMicros(deployment, { inputTokens: 1_000_000, cachedInputTokens: 1_000_000, outputTokens: 0 })).toBe(
       micros,

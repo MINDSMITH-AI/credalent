@@ -1073,9 +1073,6 @@ describe('Feature: AI eval harness with a golden set', () => {
             };
           },
         }),
-      embeddingModel: () => {
-        throw new Error('no embeddings in the eval');
-      },
     };
     const liveRun = (
       tasks: [string, GoldenCase[]][],
@@ -3452,9 +3449,6 @@ describe('Feature: the run-to-run spread of the claims-only bound (AIV-P1-160)',
             };
           },
         }),
-      embeddingModel: () => {
-        throw new Error('no embeddings in the eval');
-      },
     };
     const reports = await runEval(
       [['evidence.mapToCompetency', [kristine]]],
@@ -3514,9 +3508,6 @@ const threeRuns = async (golden_: GoldenCase, task: string, edits: Record<number
           };
         },
       }),
-    embeddingModel: () => {
-      throw new Error('no embeddings in the eval');
-    },
   };
   const [report] = await runEval(
     [[task, [golden_]]],
@@ -3586,9 +3577,6 @@ it('AIV-P1-534: a judge golden case wrong once in three runs fails', async () =>
           warnings: [],
         }),
       }),
-    embeddingModel: () => {
-      throw new Error('no embeddings in the eval');
-    },
   };
   const [report] = await runEval(
     [],

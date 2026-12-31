@@ -4,7 +4,9 @@ import { check, halfvec, index, integer, pgSchema, text, timestamp, unique, uuid
 
 export const search = pgSchema('search');
 
-// Hashes and offsets only: the chunk's text stays in the owning module (AIV-P0-030).
+// shortcut: empty and unused since AIV-P1-794 (evidence search asks PostgreSQL's full-text search); a rule drops every
+// insert. It stays so the release before still runs beside or after this one (deploy.yml rolls images back, never
+// migrations): drop the schema, and its line in packages/db/src/modules.ts, once no revision older than this can run.
 export const chunk = search
   .table(
     'chunk',
@@ -19,7 +21,7 @@ export const chunk = search
       startOffset: integer('start_offset').notNull(),
       endOffset: integer('end_offset').notNull(),
       textHash: text('text_hash').notNull(),
-      // text-embedding-3-large's 3,072 dimensions (embedding-main, config.ts). halfvec, because HNSW indexes `vector`
+      // text-embedding-3-large's 3,072 dimensions. halfvec, because HNSW indexes `vector`
       // up to 2,000 dimensions only and `halfvec` up to 4,000.
       embedding: halfvec({ dimensions: 3072 }).notNull(),
       createdAt: timestamp('created_at', { withTimezone: true }).notNull(),

@@ -46,7 +46,7 @@ describe('searchWorkspace', () => {
       ],
     });
     expect(fake.list).toHaveBeenCalledWith(ctx, 'j-ai');
-    // Names never wait on the model: this action does not search evidence.
+    // Names never wait on evidence: this action does not search evidence.
     expect(fake.evidence).not.toHaveBeenCalled();
     expect(logged(write)).toContain('workspace searched');
     expect(logged(write)).not.toContain('Sara');
@@ -64,20 +64,17 @@ describe('searchWorkspace', () => {
 describe('searchEvidence', () => {
   it("finds the member's applicants' evidence, links it to the card the profile shows, and logs a count only", async () => {
     const write = vi.spyOn(process.stdout, 'write').mockImplementation(() => true);
-    fake.evidence.mockResolvedValue({ status: 'found', hits: [hit('i-mapped')] });
-    expect(await searchEvidence({ query: 'Sara harness' })).toEqual({
-      evidence: [
-        {
-          itemId: 'i-harness',
-          name: 'Sara Al Qahtani',
-          label: 'llm-eval-harness',
-          excerpt: 'authored 412 of 460 commits',
-          provenance: 'corroborated',
-          href: '/app/candidates/p-sara?job=j-ai#evidence-i-mapped',
-        },
-      ],
-      unavailable: false,
-    });
+    fake.evidence.mockResolvedValue([hit('i-mapped')]);
+    expect(await searchEvidence({ query: 'Sara harness' })).toEqual([
+      {
+        itemId: 'i-harness',
+        name: 'Sara Al Qahtani',
+        label: 'llm-eval-harness',
+        excerpt: 'authored 412 of 460 commits',
+        provenance: 'corroborated',
+        href: '/app/candidates/p-sara?job=j-ai#evidence-i-mapped',
+      },
+    ]);
     // The member's applications bound what evidence may return; the contract authorises each.
     expect(fake.evidence).toHaveBeenCalledWith(ctx, {
       query: 'Sara harness',
@@ -89,12 +86,12 @@ describe('searchEvidence', () => {
   });
 
   it('opens the profile alone when the item is not on a card yet', async () => {
-    fake.evidence.mockResolvedValue({ status: 'found', hits: [hit(null)] });
-    expect((await searchEvidence({ query: 'harness' }))?.evidence[0]?.href).toBe('/app/candidates/p-sara?job=j-ai');
+    fake.evidence.mockResolvedValue([hit(null)]);
+    expect((await searchEvidence({ query: 'harness' }))?.[0]?.href).toBe('/app/candidates/p-sara?job=j-ai');
   });
 
-  it('Scenario Outline: the Evidence group is unavailable when evidence search cannot run', async () => {
-    fake.evidence.mockResolvedValue({ status: 'unavailable' });
-    expect(await searchEvidence({ query: 'Sara' })).toEqual({ evidence: [], unavailable: true });
+  it('is null when the search fails, so the Evidence group says it is unavailable', async () => {
+    fake.evidence.mockRejectedValue(new Error('db down'));
+    expect(await searchEvidence({ query: 'Sara' })).toBeNull();
   });
 });

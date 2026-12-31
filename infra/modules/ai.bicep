@@ -53,6 +53,7 @@ resource gptMain 'Microsoft.CognitiveServices/accounts/deployments@2024-10-01' =
   }
 }
 
+// No code calls it since AIV-P1-794: the owner removes it once no release that does can run (also after a rollback).
 resource embeddingMain 'Microsoft.CognitiveServices/accounts/deployments@2024-10-01' = {
   parent: account
   name: 'embedding-main'

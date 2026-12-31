@@ -1,5 +1,5 @@
 import { annotateSpan, log, withSpan, type ListedValue } from '@credalent/observability';
-import { APICallError, embed as sdkEmbed, generateText, Output, type LanguageModelUsage, type ModelMessage } from 'ai';
+import { APICallError, generateText, Output, type LanguageModelUsage, type ModelMessage } from 'ai';
 import { z } from 'zod';
 import {
   checkOutput,
@@ -13,13 +13,11 @@ import {
 import {
   circuitBreaker,
   costMicros,
-  embedTasks,
   generateTasks,
   liveTaskAssist,
   maxAttempts,
   routedDeployment,
   type Deployment,
-  type EmbedTask,
   type GenerateTask,
   type Usage,
 } from './config.ts';
@@ -264,7 +262,6 @@ export function createAiClient(options: {
 
   /** Runs one task with budget, breaker, timeout and retries, and records one span for it. */
   async function call<T>(
-    operation: 'chat' | 'embeddings',
     task: string,
     settings: { deployment: Deployment; timeoutMs: number },
     workspaceId: string,
@@ -278,10 +275,10 @@ export function createAiClient(options: {
     ) => Promise<{ value: T; usage: Usage; cap?: number; budgetBound?: boolean }>,
   ): Promise<T> {
     const { deployment } = settings;
-    return withSpan(`ai ${operation} ${task}`, async () => {
+    return withSpan(`ai chat ${task}`, async () => {
       // Allowlisted keys only (packages/observability redact.ts); never a prompt or completion.
       annotateSpan({
-        'credalent.ai.operation': operation,
+        'credalent.ai.operation': 'chat',
         'credalent.ai.task': task,
         'credalent.ai.deployment': deployment,
         'workspace.id': workspaceId,
@@ -458,51 +455,44 @@ export function createAiClient(options: {
         // block of its own, marked untrusted and with `<` escaped as formatSources does: it cannot close its block.
         let rejected = '';
         for (let attempts = 1; ; attempts++) {
-          const text = await call(
-            'chat',
-            task,
-            settings,
-            input.workspaceId,
-            input.jobId,
-            async (abortSignal, remaining) => {
-              if ('service' in settings && service) {
-                const tokenCap = Math.min(remaining, settings.service.tokenCap);
-                const answer = await service(
-                  task as ServiceTask,
-                  {
-                    promptVersion: input.promptVersion,
-                    system,
-                    prompt: full + rejected,
-                    tokenCap,
-                    maxOutputTokens: settings.maxOutputTokens,
-                    temperature: settings.temperature,
-                  },
-                  abortSignal,
-                );
-                // A response off the contract is an error: rejected, never charged on its own word.
-                const reply = serviceResponse.parse(answer);
-                // Every real call reads its prompt: a zero input count would leave the call uncharged.
-                if (reply.usage.inputTokens === 0) throw new Error('no usage reported');
-                return {
-                  value: reply.output,
-                  usage: reply.usage,
-                  cap: tokenCap,
-                  budgetBound: tokenCap < settings.service.tokenCap,
-                };
-              }
-              const result = await generateText({
-                ...sdk,
-                model: provider.languageModel(settings.deployment),
-                system,
-                prompt: full + rejected,
-                output,
-                maxOutputTokens: settings.maxOutputTokens,
-                temperature: settings.temperature,
+          const text = await call(task, settings, input.workspaceId, input.jobId, async (abortSignal, remaining) => {
+            if ('service' in settings && service) {
+              const tokenCap = Math.min(remaining, settings.service.tokenCap);
+              const answer = await service(
+                task as ServiceTask,
+                {
+                  promptVersion: input.promptVersion,
+                  system,
+                  prompt: full + rejected,
+                  tokenCap,
+                  maxOutputTokens: settings.maxOutputTokens,
+                  temperature: settings.temperature,
+                },
                 abortSignal,
-              });
-              return { value: result.text, usage: usageOf(result.usage) };
-            },
-          ).catch((error: unknown) => {
+              );
+              // A response off the contract is an error: rejected, never charged on its own word.
+              const reply = serviceResponse.parse(answer);
+              // Every real call reads its prompt: a zero input count would leave the call uncharged.
+              if (reply.usage.inputTokens === 0) throw new Error('no usage reported');
+              return {
+                value: reply.output,
+                usage: reply.usage,
+                cap: tokenCap,
+                budgetBound: tokenCap < settings.service.tokenCap,
+              };
+            }
+            const result = await generateText({
+              ...sdk,
+              model: provider.languageModel(settings.deployment),
+              system,
+              prompt: full + rejected,
+              output,
+              maxOutputTokens: settings.maxOutputTokens,
+              temperature: settings.temperature,
+              abortSignal,
+            });
+            return { value: result.text, usage: usageOf(result.usage) };
+          }).catch((error: unknown) => {
             outcome(failedCallOutcome(error));
             throw error;
           });
@@ -601,7 +591,7 @@ export function createAiClient(options: {
           'workspace.id': input.workspaceId,
         });
         let usage: Usage = { inputTokens: 0, outputTokens: 0 };
-        const text = await call('chat', task, settings, input.workspaceId, undefined, async (abortSignal) => {
+        const text = await call(task, settings, input.workspaceId, undefined, async (abortSignal) => {
           const result = await generateText({
             ...sdk,
             model: provider.languageModel(settings.deployment),
@@ -631,20 +621,6 @@ export function createAiClient(options: {
         }
         outcome('ok');
         return { reply: reply.data.reply, usage };
-      });
-    },
-
-    /** Embeds one text for a named task. Storage and search: AIV-P0-030. */
-    async embed(input: { task: EmbedTask; workspaceId: string; value: string }): Promise<{ embedding: number[] }> {
-      const settings = settingsOf(embedTasks, input.task);
-      return call('embeddings', input.task, settings, input.workspaceId, undefined, async (abortSignal) => {
-        const result = await sdkEmbed({
-          ...sdk,
-          model: provider.embeddingModel(settings.deployment),
-          value: input.value,
-          abortSignal,
-        });
-        return { value: { embedding: result.embedding }, usage: { inputTokens: result.usage.tokens, outputTokens: 0 } };
       });
     },
   };
