@@ -101,7 +101,7 @@ export type PackPage = {
     early: { round: number; roundName: string | null }[];
     /** What the interviews found per competency (AIV-P1-785): ratings only, never a note. */
     findings: InterviewFinding[];
-    /** Whether the snapshot's score counts an interview: one submitted by the time they joined the pack (AIV-P1-785). */
+    /** Whether the snapshot's score counts an interview (`countsInterview`), as of when they joined the pack (AIV-P1-785). */
     countsInterviews: boolean;
     /** The current score beside the snapshot when they differ (`scoreNow`, AIV-P1-287); null when they agree. */
     now: ScoreNow | null;

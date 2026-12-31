@@ -10,6 +10,20 @@ export type Round = { round: number; roundName: string | null };
 export type InterviewFinding = Round & { competency: string; rating: Rating };
 
 /**
+ * Whether a score as of `by` counts an interview: one submitted by then that moved the score or a competency's strength.
+ * A rating that changed nothing is no part of the score.
+ * shortcut: a Not shown that only lowered "up to", its claim staying a claim, is not seen here; compare the range before
+ * and after once a history step keeps both.
+ */
+export const countsInterview = (history: readonly HistoryStep[], by: Date) =>
+  history.some(
+    (step) =>
+      step.kind === 'interview' &&
+      step.at <= by &&
+      (step.from !== step.to || step.changes.some((change) => change.from !== change.to)),
+  );
+
+/**
  * The rating each interview gave each competency (its latest), by round. `history` is newest first, as the assessment
  * module returns it; `roundOf` holds the job's interviews with a submitted scorecard.
  */
@@ -64,6 +78,8 @@ export function shownInInterview(
  * The summary with a citation of the assessment naming the interview instead (`labels`: "Round 2 interview" by
  * competency name) where the line it quotes is about such a competency: a line of the facts starts "<name>, "
  * (decisions' `sourcesOf`). `names` are all the job's competencies, so a name that begins another's is not mistaken for it.
+ * shortcut: a quote from the middle of such a line names no competency, so it still reads "the assessment"; store the
+ * competency with the citation when the summaries are next reworked.
  */
 export function withInterviews(
   summary: MemberSummary,
