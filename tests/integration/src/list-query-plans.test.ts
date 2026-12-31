@@ -834,7 +834,7 @@ describe('AIV-P1-574: the pages read in batches', () => {
       expect(theirs).toEqual([]);
     }, 120_000);
 
-    // SAFETY: mutation check: listOpenRequests looked its one job up by the id as asked -> this test failed (4 still open)
+    // SAFETY: mutation check: closeUnansweredRequests looked its one job up by the id as asked -> this test failed (4 still open)
     it('closing a job named by an upper-case id still closes its open evidence requests', async () => {
       const [job] = await half.admin.execute<{ id: string }>(
         sql`select id from jobs.job where title = 'Synthetic role 9'`,

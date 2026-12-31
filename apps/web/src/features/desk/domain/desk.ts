@@ -361,7 +361,9 @@ export function jobCard(
   ranking: JobRanking | undefined,
   packs: readonly PackFacts[],
   acts: boolean,
-  /** Recorded hires on the job's packs; a hire is recorded on a Round 2 member, so it moves from that row. */
+  /** Recorded hires on the job's packs. */
+  // shortcut: a count taken out of Round 2, so one off while the worker has not yet moved the stage, or after a hired
+  // person withdraws; upgrade by reading the hired ids for several jobs in one statement.
   hired = 0,
 ): { card: JobCard; toInvite: string[]; readySince: Date | null } {
   // Someone removed from the job (AIV-P1-465) is off it: neither counted nor offered.
