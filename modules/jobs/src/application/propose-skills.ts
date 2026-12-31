@@ -67,26 +67,40 @@ const asWords = (name: string) =>
  */
 const quoteOf = (citations: readonly { quote: string }[]) => citations.find((c) => !isProxyLine(c.quote))?.quote ?? '';
 
+type Span = Pick<Citation, 'start' | 'end'>;
+const overlap = (a: Span, b: Span) => a.start < b.end && b.start < a.end;
+
 /**
  * SAFETY: a stated skill is required only of the competencies whose work needs it (AIV-P1-781, F71): the model put Python
  * under all eleven, "Explaining results to product managers" included. Of those it names, kept are the ones whose own
- * words name the skill, else whose cited text names it, else that cite the skill's own line. Null when the description
- * ties it to none of several: the recruiter picks. One competency alone is a placing the model chose, and stands.
+ * words name the skill, else whose cited text names it, else that cite the skill's own line. Text two of them share says
+ * nothing about which needs it ("Python for building models and for explaining results"), so only one with text of its own
+ * is `clear`; with none, or nothing tying it to any, the recruiter picks. One competency alone is a placing the model
+ * chose, and stands.
  */
 function needing(
   names: readonly string[],
-  citations: readonly Pick<Citation, 'start' | 'end'>[],
+  citations: readonly Span[],
   served: readonly DraftedNeed[],
-): readonly DraftedNeed[] | null {
-  if (served.length < 2 || served.some((c) => !c.citations)) return served;
-  const cites = (c: DraftedNeed) => c.citations ?? [];
-  return (
-    [
-      served.filter((c) => namesSkill(`${c.name}. ${c.evidenceExpected}`, names)),
-      served.filter((c) => cites(c).some((q) => namesSkill(q.quote, names))),
-      served.filter((c) => cites(c).some((q) => citations.some((s) => s.start < q.end && q.start < s.end))),
-    ].find((needs) => needs.length > 0) ?? null
-  );
+): { needs: readonly DraftedNeed[]; clear: boolean } {
+  if (served.length < 2 || served.some((c) => !c.citations)) return { needs: served, clear: true };
+  const own = served.filter((c) => namesSkill(`${c.name}. ${c.evidenceExpected}`, names));
+  if (own.length) return { needs: own, clear: true };
+  for (const ties of [
+    (q: Span & { quote: string }) => namesSkill(q.quote, names),
+    (q: Span) => citations.some((s) => overlap(s, q)),
+  ]) {
+    const tied = served.flatMap((c) => {
+      const spans = (c.citations ?? []).filter(ties);
+      return spans.length ? [{ c, spans }] : [];
+    });
+    if (!tied.length) continue;
+    const alone = tied.filter((t) =>
+      t.spans.some((q) => tied.every((o) => o === t || !o.spans.some((s) => overlap(s, q)))),
+    );
+    return { needs: (alone.length ? alone : tied).map((t) => t.c), clear: alone.length > 0 };
+  }
+  return { needs: served, clear: false };
 }
 
 export function skillProposing(ai: Pick<AiClient, 'generateStructured'>, review: Pick<SkillReview, 'proposeSkills'>) {
@@ -119,10 +133,10 @@ export function skillProposing(ai: Pick<AiClient, 'generateStructured'>, review:
       /** Where a stated skill goes: required of the competencies that need it, or offered under each when none is clear. */
       const placed = (names: readonly string[], numbers: readonly number[], citations: readonly Citation[]) => {
         const served = numbers.flatMap((n) => input.competencies[n - 1] ?? []);
-        const needs = needing(names, citations, served);
+        const { needs, clear } = needing(names, citations, served);
         return {
-          competencies: (needs ?? served).map((c) => c.name),
-          ...(needs ? { quote: quoteOf(citations) } : { suggested: true as const }),
+          competencies: needs.map((c) => c.name),
+          ...(clear ? { quote: quoteOf(citations) } : { suggested: true as const }),
         };
       };
       // By key too: the model sometimes answers a catalogue skill's id where a name belongs.

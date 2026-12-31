@@ -145,6 +145,7 @@ describe('Scenario: One need has one level', () => {
     name: 'Python',
     levelNeeded: 3,
     type: 'desirable' as const,
+    aliases: ['Py'],
     competencies: ['strong python programming skills'],
   };
 
@@ -166,6 +167,9 @@ describe('Scenario: One need has one level', () => {
   // SAFETY: mutation check: levelConflicts returning [] -> this test failed
   it('points out a skill that asks another level or importance than the competency naming it', () => {
     expect(levelConflicts([python], strong)).toEqual([python]);
+    expect(levelConflicts([python], { ...strong, name: 'Py services' })).toEqual([]);
+    const byAlias = { ...python, competencies: ['Py services'] };
+    expect(levelConflicts([byAlias], { ...strong, name: 'Py services' })).toEqual([byAlias]);
     expect(levelConflicts([{ ...python, levelNeeded: 4, type: 'mandatory' }], strong)).toEqual([]);
     expect(levelConflicts([{ ...python, competencies: ['Another'] }], strong)).toEqual([]);
     expect(levelConflicts([{ ...python, name: 'SQL' }], strong)).toEqual([]);

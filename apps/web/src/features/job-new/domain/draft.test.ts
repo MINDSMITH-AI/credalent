@@ -18,6 +18,7 @@ import {
   placeSkills,
   descriptionMarks,
   tagsFor,
+  unusedLines,
   toDetectedIndustry,
   toDraftCompetency,
   visibleRows,
@@ -592,6 +593,33 @@ const summaryTag = (rowId: string, name: string, over: Partial<SkillTag> = {}): 
   source: 'platform',
   name,
   ...over,
+});
+
+// AIV-P1-781 (F72): what is left of `text` with these words cited.
+const left = (text: string, ...cited: string[]) =>
+  unusedLines(
+    text,
+    cited.map((quote) => ({ start: text.indexOf(quote), end: text.indexOf(quote) + quote.length })),
+  ).map(({ line }) => line);
+describe('unusedLines lists what of the description nothing accounts for', () => {
+  // SAFETY: mutation check: the walk over a partly used line replaced by `return []` -> these tests failed
+  it.each([
+    ['Python, SQL and clear written English.', ['Python'], ['SQL, clear written English']],
+    ['- Python and clear written English', ['Python'], ['clear written English']],
+    ['You need Python (Kubernetes a plus).', ['Python'], ['Kubernetes a plus']],
+  ])('%s cited for %s', (text, cited, expected) => expect(left(text, ...cited)).toEqual(expected));
+
+  it.each([
+    ['Python, SQL and clear written English.', ['Python', 'SQL', 'clear written English']],
+    ['You will build models in Python, and more.', ['build models in Python']],
+    ['You will design and build models, as well.', ['build models']],
+    ['Strong experience with Python.', ['Python']],
+    ['Handle 10,000 requests a day', ['Handle 10,000 requests']],
+  ])('says nothing of the joining words left in %s', (text, cited) => expect(left(text, ...cited)).toEqual([]));
+
+  it('lists an uncited line whole, and never a heading', () => {
+    expect(left('Requirements:\n- Clear written English\n- Python', 'Python')).toEqual(['Clear written English']);
+  });
 });
 
 describe('AIV-P1-698: the summary strip and the "Missing skills" filter', () => {

@@ -1,7 +1,7 @@
 'use client';
 
 import { useTranslations } from '@credalent/i18n/react';
-import type { approvesAs, ProtectedLine } from '@credalent/jobs';
+import type { ApprovalListing, approvesAs, ProtectedLine } from '@credalent/jobs';
 import { JobSaved } from '@/features/job-new/components/JobSaved.tsx';
 import { useJobSavedNotice } from '@/features/job-new/hooks/useJobSavedNotice.ts';
 import { Agent } from '@credalent/ui';
@@ -9,7 +9,7 @@ import { useAskAssistant } from '@/features/assistant';
 import { Rubric } from '@/features/rubric/components/Rubric.tsx';
 import { CodeReadingSwitch } from '@/features/rubric/components/CodeReadingSwitch.tsx';
 import { RubricDecision, RubricDecisionActions } from '@/features/rubric/components/RubricDecision.tsx';
-import { approverView, decisionPanel, type ApprovalListing, type RubricView } from '@/features/rubric/domain/rubric.ts';
+import { approverView, decisionPanel, type RubricView } from '@/features/rubric/domain/rubric.ts';
 import { useCodeReadingController } from '@/features/rubric/hooks/useCodeReadingController.ts';
 import { useRubricDecisionController } from '@/features/rubric/hooks/useRubricDecisionController.ts';
 import { useRubricEditController } from '@/features/rubric/hooks/useRubricEditController.ts';

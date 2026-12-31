@@ -127,6 +127,8 @@ export async function snapshotSkills(
 /** A required skill as the rubric page shows it: what was pinned for an approved version, the library's for an open one. */
 export type RubricSkillView = SkillRequirement & {
   name: string;
+  /** The other names it is known by; empty where the version pinned none. */
+  aliases: readonly string[];
   category: SkillCategory;
   /** The description of the required level; '' when there is none. */
   levelText: string;
@@ -163,6 +165,7 @@ export async function viewSkills(
       return {
         ...withoutSnapshot(r),
         name: shown?.name ?? r.skillKey,
+        aliases: (pinned ? r.snapshot?.evaluation?.aliases : found?.aliases) ?? [],
         category: shown?.category ?? 'technical',
         levelText: shown?.levelText ?? '',
         pinned,

@@ -18,6 +18,9 @@ const PRODUCT_BEFORE = new RegExp(
   `\\b${PRODUCT}(?: (?:that|which))?(?: (?:to|must|will|can|should|also))* ${SERVES}\\b([^,;:]*(?:\\b(?:${LANGUAGE_NAMES})(?:, and |, | and | or ))*)$`,
   'i',
 );
+// "Our team and platform work in English." says how the people work too.
+const WITH_PEOPLE =
+  /\b(?:we|teams?|staff|colleagues|people|employees|engineers|managers|members|departments?|company|offices?) (?:and|or|&) (?:(?:our|the|its|their) )?$/i;
 const PRODUCT_AFTER =
   /^[ -](?:NLP|NLU|OCR|language models?|speech recognition|datasets?|corpus|corpora|tokeni[sz]ers?)\b/i;
 const PERSON =
@@ -29,8 +32,10 @@ function onlyTheProduct(language: string, description: string): boolean {
   const mentions = sentences(description).flatMap(({ line }) =>
     [...line.matchAll(new RegExp(`\\b${language}\\b`, 'gi'))].map((m) => {
       const after = line.slice(m.index + language.length);
-      const used = PRODUCT_BEFORE.exec(line.slice(0, m.index))?.[1];
-      return (used !== undefined && !PERSON.test(used) && !PERSON_AFTER.test(after)) || PRODUCT_AFTER.test(after);
+      const product = PRODUCT_BEFORE.exec(line.slice(0, m.index));
+      const alone = product && !WITH_PEOPLE.test(line.slice(0, product.index));
+      const used = alone && !PERSON.test(product[1] ?? '') && !PERSON_AFTER.test(after);
+      return used || PRODUCT_AFTER.test(after);
     }),
   );
   return mentions.length > 0 && mentions.every(Boolean);

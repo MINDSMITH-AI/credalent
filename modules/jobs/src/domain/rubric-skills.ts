@@ -146,14 +146,16 @@ export function askedByCompetencies(
 }
 
 /** A competency that names a skill sitting under it, yet asks another level or importance of it (AIV-P1-781). */
-export const levelConflicts = <S extends Asked & { name: string; competencies: readonly string[] }>(
+export const levelConflicts = <
+  S extends Asked & { name: string; aliases: readonly string[]; competencies: readonly string[] },
+>(
   skills: readonly S[],
   competency: Asked & { name: string },
 ): S[] =>
   skills.filter(
     (s) =>
       s.competencies.some((c) => nameKey(c) === nameKey(competency.name)) &&
-      namesSkill(competency.name, [s.name]) &&
+      namesSkill(competency.name, [s.name, ...s.aliases]) &&
       (s.levelNeeded !== competency.levelNeeded || s.type !== competency.type),
   );
 
