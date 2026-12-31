@@ -2,8 +2,6 @@
 # what is written is listed: nothing is invented to fill it, and every item is a claim.
 # The recorded answer is written by hand (owner, 25 Dec 2026: no paid live run); the model is proved on the next live
 # run.
-# AIV-P1-793 (@8): the recorded answer is carried over from @7, re-expressed as line numbers for @8; not re-run
-# (owner, 31 Dec 2026: build now, live run later, #1892).
 id: mark-reyes-thin-self-ratings
 people:
   - Mark Reyes
@@ -26,17 +24,14 @@ expected:
       every:
         - Selenium
 recorded:
-  promptVersion: evidence.parseCv@8
-  promptHash: 5c84014426b1
+  promptVersion: evidence.parseCv@7
+  promptHash: 41f3f2a5c7a8
   output:
     contact:
       emails: []
       phones: []
     workHistory:
-      - text: QA Engineer
-        opens: QA Engineer
-        line: 2
-        lastLine: 2
+      - role: QA Engineer
         dates: null
         citations:
           - sourceId: S1
@@ -46,7 +41,6 @@ recorded:
         claim: true
     skills:
       - skill: Selenium
-        line: 5
         citations:
           - sourceId: S1
             quote: Selenium
@@ -55,23 +49,16 @@ recorded:
         claim: true
     statements:
       - text: Expert in testing.
-        opens: Expert in testing.
-        line: 3
-        lastLine: 3
         citations:
           - sourceId: S1
-            quote: Expert in testing
+            quote: Expert in testing.
             start: 23
-            end: 40
+            end: 41
         claim: true
       - text: Very strong problem solver.
-        opens: Very strong problem
-        line: 4
-        lastLine: 4
         citations:
           - sourceId: S1
-            quote: Very strong problem solver
+            quote: Very strong problem solver.
             start: 42
-            end: 68
+            end: 69
         claim: true
-    brokenWords: []

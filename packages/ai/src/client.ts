@@ -168,6 +168,7 @@ export const AI_CALL_COUNTERS = [
   'rejectedCitation',
   'secondAsks',
   'droppedCitations',
+  /** Stays 0 while CV parsing quotes its lines: counted again when it cites them by number (AIV-P1-793, reverted). */
   'wrongLines',
   'contentFiltered',
   'budgetRefused',
@@ -496,8 +497,6 @@ export function createAiClient(options: {
       dropInvalidCitations?: boolean;
       /** Show the model the sources without blank lines or space runs (AIV-P1-549): a mapping must not move on layout. */
       tidyLayout?: boolean;
-      /** Show the one source with its lines numbered (AIV-P1-793), for a schema whose items cite lines (citations.ts `onLines`). */
-      numberedLines?: boolean;
       /** With `dropInvalidCitations`: told how many elements the accepted answer lost, so the caller can store it. */
       onDropped?: (count: number) => void;
       /**
@@ -543,7 +542,7 @@ export function createAiClient(options: {
       const redaction = identifiers && redactSources(asked, identifiers, CONTACT_EXTRACTION_TASKS.includes(task));
       const prompt = 'service' in settings ? (redaction?.sources.at(-1)?.text ?? '') : input.prompt;
       const system = `${input.system}\n\n${CITATION_RULES}\n\n${UNTRUSTED_CONTENT_RULES}`;
-      const full = `${prompt}\n\nSources:\n${formatSources((redaction?.sources ?? sources).slice(0, sources.length), input.tidyLayout, input.numberedLines)}`;
+      const full = `${prompt}\n\nSources:\n${formatSources((redaction?.sources ?? sources).slice(0, sources.length), input.tidyLayout)}`;
       // The model is given the schema; we parse its text ourselves, so a mismatch and an uncited answer are told apart.
       const output = { ...Output.object({ schema }), parseCompleteOutput: async ({ text }: { text: string }) => text };
       return withSpan(`ai structured ${task}`, async () => {
@@ -611,25 +610,15 @@ export function createAiClient(options: {
           });
           try {
             let dropped = 0;
-            let wrongLines = 0;
             const value = checkOutput(
               task,
               text,
               schema,
               sources,
-              input.dropInvalidCitations
-                ? (reason) => {
-                    dropped++;
-                    if (reason === 'another line') wrongLines++;
-                  }
-                : undefined,
+              input.dropInvalidCitations ? () => dropped++ : undefined,
               redaction,
             );
-            outcome('ok', {
-              'credalent.ai.attempts': attempts,
-              'credalent.ai.citation_failures': dropped,
-              ...(wrongLines && { 'credalent.ai.wrong_lines': wrongLines }),
-            });
+            outcome('ok', { 'credalent.ai.attempts': attempts, 'credalent.ai.citation_failures': dropped });
             // The count, the task and its prompt only: never the statement or its quote (AGENTS.md 1.2).
             if (dropped)
               log.warn(
@@ -637,14 +626,12 @@ export function createAiClient(options: {
                   'credalent.ai.task': task,
                   'credalent.ai.template_version': template,
                   'credalent.ai.citation_failures': dropped,
-                  ...(wrongLines && { 'credalent.ai.wrong_lines': wrongLines }),
                 },
                 'ai citation failure',
               );
             input.onDropped?.(dropped);
             counts.answered++;
             counts.droppedCitations += dropped;
-            counts.wrongLines += wrongLines;
             return value;
           } catch (error) {
             // checkOutput throws only the contract's three errors, whose messages hold no output.

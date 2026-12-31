@@ -2,8 +2,6 @@
 # and quoted exactly; a competency nothing in it shows gets no link.
 # The recorded answer is written by hand (owner, 25 Dec 2026: no paid live run); the model is proved on the next live
 # run.
-# AIV-P1-792 (@9): the recorded answer is carried over from @8, its fields put in @9's shape; not re-run
-# (owner, 31 Dec 2026: build now, live run later, #1892).
 id: tarek-mansour-long-handbook
 people:
   - Tarek Mansour
@@ -149,31 +147,31 @@ expected:
       none:
         - c-mobile
 recorded:
-  promptVersion: evidence.mapToCompetency@9
-  promptHash: '55007acc76f4'
+  promptVersion: evidence.mapToCompetency@8
+  promptHash: c84cebb49ed1
   output:
     links:
-      - citations:
-          - sourceId: S1
-            quote: a replayed request never pays twice
-            start: 1246
-            end: 1281
-        competencyId: c-design
+      - competencyId: c-design
         strength: medium
         label: submitted
         level: 3
         limit: This evidence does not show the design running or who else wrote it.
-        claim: false
-      - citations:
+        citations:
           - sourceId: S1
-            quote: Every incident gets a timeline and one change that would have caught it
-            start: 7044
-            end: 7115
-        competencyId: c-incident
+            quote: a replayed request never pays twice
+            start: 1246
+            end: 1281
+        claim: false
+      - competencyId: c-incident
         strength: medium
         label: submitted
         level: 3
         limit: This evidence does not show an incident this candidate ran.
+        citations:
+          - sourceId: S1
+            quote: Every incident gets a timeline and one change that would have caught it
+            start: 7044
+            end: 7115
         claim: false
     changes:
       - competencyId: c-mobile

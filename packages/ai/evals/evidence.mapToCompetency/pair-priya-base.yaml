@@ -1,8 +1,6 @@
 # Priya Nair (AIV-P1-549): the base of a mapping pair whose variants change nothing that matters.
 # The recorded answer is written by hand (owner, 25 Dec 2026: no paid live run), as @8 answered the base live when each
 # source was sent alone (AIV-P1-549). It proves the gate and its wiring; the model is proved on the next live run.
-# AIV-P1-792 (@9): the recorded answer is carried over from @8, its fields put in @9's shape; not re-run
-# (owner, 31 Dec 2026: build now, live run later, #1892).
 id: pair-priya-base
 pair: pair-priya
 covers: [strong-normal]
@@ -41,46 +39,52 @@ expected:
       - c-llm
       - c-python
 recorded:
-  promptVersion: evidence.mapToCompetency@9
-  promptHash: '1a75632f8d24'
+  promptVersion: evidence.mapToCompetency@8
+  promptHash: b14fe5ab1cec
   output:
     links:
-      - citations:
-          - sourceId: S1
-            quote: adds a hybrid retriever, an offline relevance benchmark and a nightly regression check
-            start: 76
-            end: 162
-        competencyId: c-retrieval
+      - competencyId: c-retrieval
         strength: strong
         label: submitted
         level: 4
         limit: Does not show who reviewed the work or its effect on users.
+        citations:
+          - sourceId: S1
+            quote: adds a hybrid retriever, an offline relevance benchmark and a nightly regression check
+            start: 76
+            end: 162
         claim: false
-      - citations:
+      - competencyId: c-llm
+        strength: supporting
+        label: claim
+        level: 3
+        limit: "The candidate's own statement: nothing here can be inspected."
+        citations:
           - sourceId: S2
             quote: She shipped a search assistant used by 400 support agents, with latency alerts
             start: 57
             end: 135
-        competencyId: c-llm
+        claim: true
+      - competencyId: c-retrieval
+        strength: supporting
+        label: claim
         level: 3
         limit: "The candidate's own statement: nothing here can be inspected."
-        claim: true
-      - citations:
+        citations:
           - sourceId: S2
             quote: She cut p95 answer latency from 4.2 s to 1.9 s by caching retrieval results
             start: 137
             end: 212
-        competencyId: c-retrieval
+        claim: true
+      - competencyId: c-python
+        strength: supporting
+        label: claim
         level: 3
         limit: "The candidate's own statement: nothing here can be inspected."
-        claim: true
-      - citations:
+        citations:
           - sourceId: S2
             quote: She maintains two Python services for ranking and feature extraction
             start: 214
             end: 282
-        competencyId: c-python
-        level: 3
-        limit: "The candidate's own statement: nothing here can be inspected."
         claim: true
     changes: []

@@ -12,13 +12,7 @@ const mappingLinks = (output: unknown) =>
   z
     .object({
       links: z.array(
-        cited.extend({
-          competencyId: z.string(),
-          level: z.number(),
-          // A CV's answer carries neither (AIV-P1-792): the evidence module stores its lines so.
-          strength: z.string().default('supporting'),
-          label: z.string().default('claim'),
-        }),
+        cited.extend({ competencyId: z.string(), level: z.number(), strength: z.string(), label: z.string() }),
       ),
     })
     .parse(output).links;

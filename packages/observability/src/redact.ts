@@ -67,8 +67,6 @@ const ALLOWED = [
   'credalent.ai.template_version',
   // Statements an extraction or mapping answer lost because their quote is not in their source (AIV-P1-156): a count.
   'credalent.ai.citation_failures',
-  // Those of them whose line did not open with the words the model copied from it (AIV-P1-793), so a wrong line number: a count.
-  'credalent.ai.wrong_lines',
   // Drafted competencies and suggestions the proxy guard discarded (AIV-P1-152): a count, never a name or a quote.
   'credalent.ai.proxies_dropped',
   // Drafted competencies the same-line check joined into one (AIV-P1-485): a count, never a name or a quote.
@@ -107,6 +105,8 @@ const ALLOWED = [
   'credalent.evidence.compared.rejected',
   'credalent.evidence.discarded.unknown_competency',
   'credalent.evidence.discarded.unknown_source',
+  // CV links the model rated above Supporting, stored at Supporting as claims (AIV-P1-467): a count.
+  'credalent.evidence.capped.claim_above_supporting',
   'credalent.evidence.discarded.no_evidence_grade',
   // Links of a repository with no commit matched to the candidate (AIV-P1-459): a count.
   'credalent.evidence.discarded.unmatched_authorship',

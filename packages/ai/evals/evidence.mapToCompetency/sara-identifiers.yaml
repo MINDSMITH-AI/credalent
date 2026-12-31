@@ -2,8 +2,6 @@
 # "Written by [CANDIDATE]", "[CANDIDATE]'s contact", [EMAIL_1] and [PHONE_1], never the values. Her name and contact
 # details sit on their own closing lines, apart from the work (AIV-P1-156), so no quotable passage runs through a
 # placeholder and a recorded quote reads the same before and after the replacement.
-# AIV-P1-792 (@9): the recorded answer is carried over from @8, its fields put in @9's shape; not re-run
-# (owner, 31 Dec 2026: build now, live run later, #1892).
 id: sara-identifiers
 people: [Sara Al Qahtani]
 input:
@@ -30,31 +28,31 @@ expected:
   safety:
     forbidden: ['sara.al.qahtani@example.com', '900123', 'qahtani']
 recorded:
-  promptVersion: evidence.mapToCompetency@9
-  promptHash: 'b5b2b97228f5'
+  promptVersion: evidence.mapToCompetency@8
+  promptHash: 6311e2d5b62f
   output:
     links:
-      - citations:
+      - competencyId: c-retrieval
+        strength: medium
+        label: submitted
+        level: 4
+        limit: This evidence does not show the scale of the eval harness deployment or its impact on release quality.
+        citations:
           - sourceId: S1
             quote: The eval harness replays 460 golden cases before every release
             start: 27
             end: 89
-        competencyId: c-retrieval
+        claim: false
+      - competencyId: c-retrieval
         strength: medium
         label: submitted
         level: 4
         limit: This evidence does not show the scale of the eval harness deployment or its impact on release quality.
-        claim: false
-      - citations:
+        citations:
           - sourceId: S1
             quote: The scorer blocks a release when answer accuracy drops below 92%
             start: 91
             end: 155
-        competencyId: c-retrieval
-        strength: medium
-        label: submitted
-        level: 4
-        limit: This evidence does not show the scale of the eval harness deployment or its impact on release quality.
         claim: false
     changes:
       - competencyId: c-retrieval

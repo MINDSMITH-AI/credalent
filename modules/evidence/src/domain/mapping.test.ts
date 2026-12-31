@@ -144,19 +144,38 @@ describe('Feature: Evidence mapped to competencies with cited excerpts (AIV-P1-0
     expect(labelled).toMatchObject({ strength: 'supporting', provenance: 'claim', limit: CLAIM_LIMIT });
   });
 
-  // AIV-P1-792: a CV line is the candidate's own word: a claim at Supporting at the level it claims, whatever strength or
-  // label came with it. Holding its level to 2 for a strength the model chose lowered "up to N" for the model's slip.
-  // SAFETY: mutation check: dropped `source.kind === 'cv' ||` from guardLinks' claim -> this test failed (submitted)
-  // SAFETY: mutation check: capped a CV claim's level by LEVEL_CAP.supporting again -> this test failed (level 2)
-  it('Scenario: A CV line is a claim at Supporting, its level never lowered for a strength the model chose', () => {
-    const quote = 'Built a Playwright regression suite of 240 tests';
-    for (const strength of ['strong', 'medium', 'supporting'] as const) {
-      const { links, discarded } = guard([link({ competencyId: LLM, sourceId: 'cv', quote, strength })]);
+  // AIV-P1-467: a CV line is the candidate's own word, so a model rating above Supporting is capped, not dropped.
+  // SAFETY: mutation check: let a capped CV link keep the model's strength (`strength: link.strength`) -> this test failed
+  // SAFETY: mutation check: dropped the over-rated link's level cap (`...(overRated ? ['supporting'] : [])`) -> this test
+  // failed (level 4)
+  it('Scenario: A CV link the model rates above Supporting is capped, not dropped', () => {
+    const quote = 'Built a document question-answering assistant for an insurance claims team';
+    for (const strength of ['strong', 'medium'] as const) {
+      const { links, discarded, capped } = guard([link({ competencyId: LLM, sourceId: 'cv', quote, strength })]);
       expect(links).toMatchObject([
-        { competencyId: LLM, strength: 'supporting', provenance: 'claim', limit: CLAIM_LIMIT, level: 4 },
+        { competencyId: LLM, strength: 'supporting', provenance: 'claim', limit: CLAIM_LIMIT },
       ]);
+      // Its level is held to Supporting's (2), not the model's 4: an instruction in a CV never widens "up to N" past it.
+      expect(links[0]?.level).toBe(2);
       expect(discarded).toEqual([]);
+      expect(capped).toBe(1);
     }
+    // A link quoting two CV lines is one link over-rated: counted once.
+    const twice = guard([
+      {
+        ...link({ competencyId: LLM, sourceId: 'cv', quote, strength: 'strong' }),
+        citations: [
+          ...link({ competencyId: LLM, sourceId: 'cv', quote }).citations,
+          ...link({ competencyId: LLM, sourceId: 'cv', quote: 'cut cost per request by 40%', start: 200 }).citations,
+        ],
+      },
+    ]);
+    expect(twice.links).toHaveLength(2);
+    expect(twice.capped).toBe(1);
+    // A CV claim the model rated as the prompt says keeps the level it claims.
+    const kept = guard([link({ competencyId: LLM, sourceId: 'cv', quote, strength: 'supporting' })]);
+    expect(kept.capped).toBe(0);
+    expect(kept.links[0]?.level).toBe(4);
   });
 
   // SAFETY: mutation check: skipped the competency membership check -> "Competencies from another job are refused" failed
@@ -1060,7 +1079,7 @@ describe('Feature: A scan cannot establish proficiency (AIV-P1-562)', () => {
     ],
     ['a STRONG grade whose line the model was not sent (a source too long to send)', strong, repo()],
   ])('%s backs nothing by itself', (_, grades, from) => {
-    expect(guard([], [from], grades)).toEqual({ links: [], discarded: [] });
+    expect(guard([], [from], grades)).toEqual({ links: [], discarded: [], capped: 0 });
   });
 
   // AIV-P1-459: the grade measures a repository none of whose commits are shown to be hers.

@@ -1,6 +1,4 @@
 # Fatima Al Hammadi's CV (AIV-P1-025): contact details are read into contact only, never into a statement.
-# AIV-P1-793 (@8): the recorded answer is carried over from @7, re-expressed as line numbers for @8; not re-run
-# (owner, 31 Dec 2026: build now, live run later, #1892).
 id: fatima-al-hammadi-cv
 people: ['Fatima Al Hammadi']
 sources:
@@ -19,8 +17,8 @@ sources:
       Skills: SQL, Looker, Python'
 expected: { 'match': { 'contact.emails': ['fatima.alhammadi@example.com'], 'contact.phones': ['+971 50 000 0002'] } }
 recorded:
-  promptVersion: evidence.parseCv@8
-  promptHash: 147e9e8c7109
+  promptVersion: evidence.parseCv@7
+  promptHash: 1c72f9a80ea4
   output:
     contact:
       emails:
@@ -28,14 +26,9 @@ recorded:
       phones:
         - +971 50 000 0002
     workHistory:
-      - text: Product Analyst, A retail bank, Apr 2021 - Present
-        opens: Product Analyst, A
-        line: 4
-        lastLine: 4
+      - role: Product Analyst, A retail bank
         dates:
           text: Apr 2021 - Present
-          line: 4
-          lastLine: 4
           citations:
             - sourceId: S1
               quote: Product Analyst, A retail bank, Apr 2021 - Present
@@ -50,38 +43,31 @@ recorded:
         claim: true
     skills:
       - skill: SQL
-        line: 6
         citations:
           - sourceId: S1
-            quote: SQL
-            start: 184
-            end: 187
+            quote: 'Skills: SQL, Looker, Python'
+            start: 176
+            end: 203
         claim: true
       - skill: Looker
-        line: 6
         citations:
           - sourceId: S1
-            quote: Looker
-            start: 189
-            end: 195
+            quote: 'Skills: SQL, Looker, Python'
+            start: 176
+            end: 203
         claim: true
       - skill: Python
-        line: 6
         citations:
           - sourceId: S1
-            quote: Python
-            start: 197
+            quote: 'Skills: SQL, Looker, Python'
+            start: 176
             end: 203
         claim: true
     statements:
       - text: Built the weekly card-spend dashboard used by the risk team.
-        opens: Built the weekly
-        line: 5
-        lastLine: 5
         citations:
           - sourceId: S1
             quote: Built the weekly card-spend dashboard used by the risk team
             start: 115
             end: 174
         claim: true
-    brokenWords: []

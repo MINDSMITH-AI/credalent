@@ -78,7 +78,7 @@ export const generateTasks = {
   // Up to 40 cited links and 3 checks for one candidate's sources (AIV-P1-027).
   'evidence.mapToSkill': { deployment: 'gpt-main', timeoutMs: 60_000, maxOutputTokens: 8000, temperature: 0 },
   'evidence.mapToCompetency': { deployment: 'gpt-main', timeoutMs: 60_000, maxOutputTokens: 6_000, temperature: 0 },
-  // A CV's statements, skills and roles, each by line number (AIV-P1-793; the cap stays until a live run): long, and as repeatable as the model allows (AIV-P1-025).
+  // A CV's statements, skills and roles, each with a quote: long, and as repeatable as the model allows (AIV-P1-025).
   'evidence.parseCv': { deployment: 'gpt-main', timeoutMs: 90_000, maxOutputTokens: 8_000, temperature: 0 },
   // The unsettled pairs of one candidate and job in one call, each flag two short quotes (AIV-P1-078).
   'evidence.compareExcerpts': { deployment: 'gpt-main', timeoutMs: 60_000, maxOutputTokens: 3_000, temperature: 0 },

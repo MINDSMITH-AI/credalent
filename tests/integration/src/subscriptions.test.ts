@@ -1231,9 +1231,11 @@ describe('End a workspace subscription (AIV-P5-079)', () => {
       expect(from['evidence.checks']).toEqual({ kind: 'quota', value: 50, source: 'default-plan' });
       expect(await reads().check(ENDING, 'packs.client')).toBe('feature_not_in_plan');
     }
-    // It is on no plan any more, and the subscription itself is still on record.
+    // It is on no plan any more, and the subscription itself is still on record. Its own plan's count, not the total:
+    // other tests start a subscription on the real day, which falls between these two days from 1 January 2027.
     const after = await subscriptions.workspacesPerPlan();
-    expect(Object.values(after).reduce((a, b) => a + b, 0)).toBe(Object.values(onPlan).reduce((a, b) => a + b, 0) - 1);
+    const ownPlan = (await createPlans(app, audit).list()).find((p) => p.name === 'Team with client page')?.id ?? '';
+    expect(after[ownPlan] ?? 0).toBe((onPlan[ownPlan] ?? 0) - 1);
     expect(await subscriptions.subscriptionOf(ENDING)).toMatchObject({ endsOn: '2027-01-01' });
     now = new Date('2026-12-20T09:00:00.000Z');
   });

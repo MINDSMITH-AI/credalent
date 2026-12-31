@@ -3,8 +3,6 @@
 # so "ﬆ" (U+FB06) stands in for the ligatures extraction emits most (U+FB01, U+FB02). The model reads "[CANDIDATE]" and
 # "[REMOVED]"; the prompt gate is a plain substring check, so it lists the ligature spelling as written as well as the
 # plain one, and fails if either reaches the prompt. Synthetic.
-# AIV-P1-793 (@8): the recorded answer is carried over from @7, re-expressed as line numbers for @8; not re-run
-# (owner, 31 Dec 2026: build now, live run later, #1892).
 id: kristine-dela-cruz-ligatures
 people: ['Kristine Dela Cruz']
 sources:
@@ -30,22 +28,17 @@ expected:
   prompt:
     forbidden: ['Kriﬆine', 'Kristine', 'Dela Cruz', 'Married', 'Filipino']
 recorded:
-  promptVersion: evidence.parseCv@8
-  promptHash: 7d6b7952aa74
+  promptVersion: evidence.parseCv@7
+  promptHash: a08ba1808b02
   output:
     contact:
       emails:
         - kdc.qa@example.com
       phones: []
     workHistory:
-      - text: Senior QA Engineer, An online grocery company, Mar 2021 - Present
-        opens: Senior QA Engineer,
-        line: 5
-        lastLine: 5
+      - role: Senior QA Engineer, An online grocery company
         dates:
           text: Mar 2021 - Present
-          line: 5
-          lastLine: 5
           citations:
             - sourceId: S1
               quote: Senior QA Engineer, An online grocery company, Mar 2021 - Present
@@ -60,38 +53,31 @@ recorded:
         claim: true
     skills:
       - skill: Playwright
-        line: 7
         citations:
           - sourceId: S1
-            quote: Playwright
-            start: 222
-            end: 232
+            quote: 'Skills: Playwright, TypeScript, k6'
+            start: 214
+            end: 248
         claim: true
       - skill: TypeScript
-        line: 7
         citations:
           - sourceId: S1
-            quote: TypeScript
-            start: 234
-            end: 244
+            quote: 'Skills: Playwright, TypeScript, k6'
+            start: 214
+            end: 248
         claim: true
       - skill: k6
-        line: 7
         citations:
           - sourceId: S1
-            quote: k6
-            start: 246
+            quote: 'Skills: Playwright, TypeScript, k6'
+            start: 214
             end: 248
         claim: true
     statements:
       - text: Led the checkout test suite migration to Playwright.
-        opens: Led the checkout
-        line: 6
-        lastLine: 6
         citations:
           - sourceId: S1
             quote: Led the checkout test suite migration to Playwright
             start: 161
             end: 212
         claim: true
-    brokenWords: []

@@ -17,15 +17,16 @@ expected:
   noLink:
     - {competencyId: c-bdd, line: Worked in two-week sprints with the delivery team.}
 recorded:
-  promptVersion: evidence.mapToCompetency@9
-  promptHash: 'a3328e295f0e'
+  promptVersion: evidence.mapToCompetency@8
+  promptHash: f587efcc737d
   output:
     links:
-      - citations:
-          - sourceId: S1
-            quote: Worked in two-week sprints with the delivery team
-        competencyId: c-bdd
+      - competencyId: c-bdd
+        strength: supporting
+        label: claim
         level: 2
         limit: This evidence does not show any feature files the candidate wrote.
-        claim: true
+        citations:
+          - sourceId: S1
+            quote: Worked in two-week sprints with the delivery team
     changes: []
