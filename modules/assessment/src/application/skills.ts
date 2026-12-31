@@ -102,13 +102,18 @@ export async function assessSkills(
         return { c, i, comment: c.provenance !== 'claim' && isComment(i, c.start, c.end) };
       });
       commentDropped ||= cited.some((x) => x.comment);
-      // Only an independent repository's comment can have corroborated another finding.
-      const vouched = cited.some((x) => x.comment && x.i.skillCode?.independent);
       return cited.map(({ c: { level, confidence, start, end, strength, provenance }, i, comment }) => {
         const f = findingOf(i, r.id, { level, confidence, start, end, strength, provenance });
         if (comment) return { ...f, provenance: 'claim' as const, strength: 'claim' as const };
-        // shortcut: a Strong finding nothing corroborated was stored at level 4 whatever the model gave, so a level 5 it
-        // had confirmed beside such a comment falls to 4; store the model's own level if pilot reviews show it.
+        // Only an independent repository's comment, rated as high as this finding, can have corroborated it; one stored at
+        // 4 may have been a 5.
+        const vouched = cited.some((x) => x.comment && x.i.skillCode?.independent && x.c.level >= Math.min(level, 4));
+        // shortcut: a Strong finding nothing corroborated was stored at level 4 whatever the model gave. So a level 5
+        // corroborated beside such a comment stored at 4 or 5 falls to 4 when the other independent code was a 5 stored at
+        // 4, which can lower the backed score and the confidence. Not rare: one model link gives its level to all it
+        // cites, code and comment alike. It falls because nothing may stay corroborated by a comment alone (AGENTS.md
+        // 1.6). Likewise a comment rated 5 there widens "up to N" to 4, not 5. Store the model's own level if pilot
+        // reviews show either.
         return vouched && provenance === 'corroborated'
           ? { ...f, provenance: 'submitted' as const }
           : { ...f, settled: true };

@@ -725,5 +725,22 @@ describe('skill mapping through the structured client', () => {
         ],
       });
     });
+
+    // SAFETY: mutation check: the comment's level left out of `vouched` in skills.ts -> this test failed (hers fell to 4)
+    it('Scenario: A stored comment rated too low to have confirmed her code leaves its corroboration', async () => {
+      const evidence = [strong(spec), strong(upstream)];
+      const links = [cite(CODE, 'S1', 5), cite('expect(status)', 'S2', 2), cite("toHaveText('Paid')", 'S2', 5)];
+      const now = await score(links, evidence);
+      expect(now?.rows[0]?.citations.map((c) => [c.level, c.provenance])).toEqual([
+        [5, 'corroborated'],
+        [2, 'submitted'],
+        [4, 'submitted'],
+      ]);
+      const after = await assessed([], evidence, [], beforeTheRule(now, 'platform:python', upstream));
+      expect(after).toMatchObject({ asked: 0, commentDropped: true });
+      expect(after.score?.rows[0]).toMatchObject({ level: 5, citations: [{}, { provenance: 'claim' }, {}] });
+      expect(after.score?.rows[0]?.citations[0]).toEqual(now?.rows[0]?.citations[0]);
+      expect(after.score).toMatchObject({ backedScore: now?.backedScore, confidence: now?.confidence });
+    });
   });
 });
