@@ -68,6 +68,8 @@ describe('besideReferee', () => {
     ['Arjun Menon\narjun.menon@example.com\nPlatform engineer', false],
     ['References\nArjun Menon, Dune Logistics\nArjun.Menon@example.com', true],
     ['arjun.menon@example.com (reporting to)', true],
+    ['Emergency contact: Arjun Menon, arjun.menon@example.com', true],
+    ['Next of kin\nArjun Menon\narjun.menon@example.com', true],
     [`arjun.menon@example.com ${'x '.repeat(200)} Referee: arjun.menon@example.com`, true],
     [`arjun.menon@example.com ${'x '.repeat(200)} References on request`, false],
   ])('%j: %s', (text, expected) => {

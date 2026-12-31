@@ -435,7 +435,7 @@ function split(value: string, base: number, separator: RegExp): Located[] {
 }
 
 /** The items of a list line of short items ("Skills: Python, TypeScript and Go"), or [] when the line is not one. */
-function listItems(line: string, base: number): Located[] {
+export function listItems(line: string, base: number): Located[] {
   const label = /^\s*(?:[-*+●▪◦‣]|\d+[.)])?\s*(?:[^:,]{1,80}:\s*)?/.exec(line)?.[0].length ?? 0;
   // Spoken languages are not skills, even beside one ("Languages: English, Arabic, Python").
   if (/^\s*(?:spoken\s+)?languages?\s*:/i.test(line)) return [];
