@@ -64,8 +64,6 @@ export const linkLevel = (level: number, strength: Strength) => Math.min(level, 
  * SAFETY: a reading's level is never above what its findings show (AIV-P1-790, AGENTS.md 1.6): a finding at the level-5
  * anchor supports 5, at the level-3 anchor up to 4, at the level-1 anchor up to 2 (2 and 4 sit between the anchors).
  */
-// shortcut: applied when a reading is stored, so one stored before keeps the model's level until its repository is
-// read again at a new commit; AIV-P1-796 recomputes them from their stored findings, with no model call.
 export const supportedLevel = (level: number, findings: readonly Pick<CodeFinding, 'anchorLevel'>[]) =>
   Math.min(level, Math.max(0, ...findings.map((f) => f.anchorLevel)) + 1, 5);
 
@@ -74,6 +72,9 @@ export const readingExcerpt = (competency: string, level: number, findings: read
   `Level ${level} of 5 on ${competency}, read from ${findings
     .map((f) => `${f.path} lines ${f.startLine}–${f.endLine}`)
     .join('; ')}`;
+
+/** The same text at another level, its other words as they were read. */
+export const excerptAtLevel = (excerpt: string, level: number) => excerpt.replace(/^Level \d/, `Level ${level}`);
 
 /** The README up to its second heading: what the repository is for, and no more. */
 export const readmeFirstSection = (text: string) => {

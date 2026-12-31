@@ -344,7 +344,8 @@ export const EvidenceMappingFailedV1 = {
  * queue, whose consumer scores the candidate again (AIV-P1-031). Opaque ids only; `classifierVersion` as on the
  * `EvidenceMappingRequested.v1` it came from, so the score change is audited as a re-read (AIV-P1-182);
  * `unmatchedAuthorship` when the run no longer counts links the newest run stored from a repository with no commit
- * matched to the candidate, so the score change is audited with that reason (AIV-P1-459). `applicationId` is the
+ * matched to the candidate, so the score change is audited with that reason (AIV-P1-459);
+ * `heldReadings` likewise when it held a stored code reading to its findings (AIV-P1-796). `applicationId` is the
  * candidate's application to this job (AIV-P5-045), absent for someone who has none (a match run's candidate).
  * `firstCheck`, with it: whether this is the first run stored for them since they applied; false for a re-run.
  */
@@ -361,6 +362,7 @@ export const EvidenceMappedV1 = {
     classifierVersion: z.int().positive().optional(),
     unmatchedAuthorship: z.literal(true).optional(),
     narrowedReferences: z.literal(true).optional(),
+    heldReadings: z.literal(true).optional(),
     /** For a match run (AIV-P2-021): the evidence signature as the mapping began, so later items make them due. */
     evidenceSignature: z.string().optional(),
   }),
@@ -376,6 +378,7 @@ export const EvidenceMappedV1 = {
   classifierVersion?: number | undefined;
   unmatchedAuthorship?: true | undefined;
   narrowedReferences?: true | undefined;
+  heldReadings?: true | undefined;
 }>;
 
 /**

@@ -9,7 +9,7 @@ import type { AuditContract } from '@credalent/audit';
 import { createAudit } from '@credalent/audit/composition';
 import type { CandidatesContract } from '@credalent/candidates';
 import { createCandidates, displayNamesInWorkspace, readPersonAsSystem } from '@credalent/candidates/composition';
-import { createDb, type Db, type Envelope, type Tx } from '@credalent/db';
+import { createDb, uuidv7, withWorkspace, type Db, type Envelope, type Tx } from '@credalent/db';
 import { createConsumer, limiter, type Delivery, type Handler } from '@credalent/db/consumer';
 import { newEnvelope } from '@credalent/db/outbox';
 import { createRelay } from '@credalent/db/relay';
@@ -31,10 +31,11 @@ import type { JobsContract } from '@credalent/jobs';
 import { createApprovedRubricReads, createJobs, readJobAsSystem } from '@credalent/jobs/composition';
 import type { WorkspaceContext, WorkspacesContract } from '@credalent/workspaces';
 import { createWorkspaces } from '@credalent/workspaces/composition';
+import { log } from '@credalent/observability';
 import { PostgreSqlContainer, type StartedPostgreSqlContainer } from '@testcontainers/postgresql';
 import type { MockLanguageModelV4 } from 'ai/test';
 import { sql, type SQL } from 'drizzle-orm';
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
 // AIV-P1-744 against real PostgreSQL (as aivera_app): after the mapping method changes, the worker's start-up sweep maps
 // everyone in play again. Real jobs, intake, evidence and assessment; the model is a fake that records what it is sent.
@@ -231,6 +232,11 @@ const byAnEarlierMethod = async (candidateId: string) => {
     (select coalesce(jsonb_agg(s || '{"fingerprint":"old"}'), '[]') from jsonb_array_elements(sources) s)
     where candidate_id = ${candidateId}`);
   // Scored from what that method stored.
+  await rescored(candidateId);
+};
+
+/** Scores the candidate from what is stored now, as their newest run's event does. */
+const rescored = async (candidateId: string) => {
   await deliver(
     newEnvelope(EvidenceMappedV1, {
       workspaceId: String(
@@ -632,5 +638,189 @@ describe('Feature: every candidate is graded by the current mapping method (AIV-
         : [],
     );
     expect(await runs(priya)).toHaveLength(1);
+  });
+});
+
+const LINES = 'read from tests/e2e/checkout.spec.ts lines 1–2';
+/** A reading as stored before AIV-P1-790, at the level the model gave whatever its findings show, and scored. */
+const storedReading = async (w: string, candidateId: string, jobId: string, level: number, anchorLevel: number) => {
+  const itemId = uuidv7();
+  const [source] = await rows(
+    sql`select id from evidence.source where candidate_id = ${candidateId} and kind = 'repository'`,
+  );
+  const finding = {
+    anchorLevel,
+    observation: 'Synthetic observation.',
+    path: 'tests/e2e/checkout.spec.ts',
+    startLine: 1,
+    endLine: 2,
+    excerpt: 'synthetic-code-marker',
+  };
+  await admin.execute(sql`insert into evidence.item
+    (id, workspace_id, source_id, candidate_id, excerpt, excerpt_span, provenance, strength, limit_statement, synthetic, created_at)
+    values (${itemId}, ${w}, ${source?.['id']}, ${candidateId}, ${`Level ${level} of 5 on Cost, ${LINES}`},
+      'AI reading of code', 'submitted', 'medium', 'One file read.', true, ${clock().toISOString()})`);
+  await admin.execute(sql`insert into evidence.competency_link (workspace_id, item_id, job_id, competency_id, level)
+    values (${w}, ${itemId}, ${jobId}, ${competencyOf[CV_LINE]}, ${Math.min(level, 4)})`);
+  await admin.execute(sql`insert into evidence.code_reading
+    (workspace_id, candidate_id, job_id, competency_id, source_id, status, commit_sha, level, findings, files_read,
+      files_eligible, item_id, updated_at)
+    values (${w}, ${candidateId}, ${jobId}, ${competencyOf[CV_LINE]}, ${source?.['id']}, 'read', 'c0de796', ${level},
+      ${JSON.stringify([finding])}::jsonb, 1, 1, ${itemId}, ${clock().toISOString()})`);
+  await rescored(candidateId);
+  return itemId;
+};
+/** The reading, its item and every link the reading's items hold, as stored. */
+const readingOf = async (candidateId: string) => {
+  const [reading] =
+    await rows(sql`select r.level, r.item_id, i.excerpt, i.strength, i.provenance, i.limit_statement as "limit"
+    from evidence.code_reading r join evidence.item i on i.id = r.item_id where r.candidate_id = ${candidateId}`);
+  const links = await rows(sql`select l.item_id, l.level from evidence.competency_link l join evidence.item i
+    on i.id = l.item_id where i.candidate_id = ${candidateId} and i.excerpt_span = 'AI reading of code'`);
+  return { ...reading, itemId: String(reading?.['item_id']), links };
+};
+const hessaWith = async (level: number, anchorLevel: number) => {
+  const w = await newWorkspace('Meridian Talent');
+  const job = await approvedJob(w);
+  const hessa = await applicant(w, job, 'Hessa Al Mazrouei', ['repository', 'cv']);
+  await assessed(w, hessa, job);
+  const itemId = await storedReading(w, hessa, job, level, anchorLevel);
+  await seal();
+  minutes += 60;
+  sent = [];
+  return { w, job, hessa, itemId };
+};
+/** The worker's start after the release, and what it asks for, delivered. */
+const start = async (w: string) => {
+  swept = [w];
+  const { requested } = await sweep();
+  minutes += DELAY_MS / 60_000;
+  await drain();
+  return requested;
+};
+
+describe('Feature: a code reading stored before the anchor rule counts by the same rule (AIV-P1-796)', () => {
+  // SAFETY: mutation check: the holdReadings call removed from mapEvidence -> both rows failed (the stored level stayed)
+  // SAFETY: mutation check: `heldReadings` left out of the published event -> both rows failed (the default reason)
+  it.each([
+    { was: 4, anchor: 1, level: 2 },
+    { was: 5, anchor: 3, level: 4 },
+  ])(
+    'Scenario Outline: a level $was reading on level $anchor findings counts $level, with no model call, audited once',
+    async ({ was, anchor, level }) => {
+      const { w, job, hessa, itemId } = await hessaWith(was, anchor);
+      const before = await as(w, (ctx) => assessment.getLatestAssessment(ctx, hessa, job));
+      const entries = (await scoreEntries(w, hessa)).length;
+      const stageOf = () => rows(sql`select stage from intake.application where person_id = ${hessa}`);
+      const stage = await stageOf();
+      const runsBefore = (await runs(hessa)).length;
+      const logged = [vi.spyOn(log, 'info'), vi.spyOn(log, 'warn'), vi.spyOn(log, 'error')];
+      try {
+        expect(await start(w)).toBe(1);
+        const lines = JSON.stringify(logged.flatMap((spy) => spy.mock.calls));
+        for (const leaked of ['Hessa', 'synthetic-code-marker', 'checkout.spec', 'Level ', 'score'])
+          expect(lines).not.toContain(leaked);
+      } finally {
+        for (const spy of logged) spy.mockRestore();
+      }
+      expect(sent).toEqual([]);
+      const held = await readingOf(hessa);
+      expect(held).toMatchObject({
+        level,
+        excerpt: `Level ${level} of 5 on Cost, ${LINES}`,
+        strength: 'medium',
+        provenance: 'submitted',
+        limit: 'One file read.',
+        links: [{ item_id: held.itemId, level }],
+      });
+
+      // Scenario: The change is audited and the evidence stays citable.
+      const added = (await scoreEntries(w, hessa)).slice(entries);
+      expect(added).toHaveLength(1);
+      expect(added[0]).toMatchObject({
+        actor: { type: 'system' },
+        occurredAt: clock(),
+        note: 'Code reading level held to what its cited findings show',
+      });
+      const after = await as(w, (ctx) => assessment.getLatestAssessment(ctx, hessa, job));
+      expect(JSON.stringify(after?.competencies)).toContain(held.itemId);
+      expect(JSON.stringify(after?.competencies)).not.toContain(itemId);
+      // Level 2 is under the level needed (3); level 4 is above it, so only what is cited moves.
+      if (level < 3) expect(after?.backedScore).toBeLessThan(before?.backedScore ?? 0);
+      else expect(after?.backedScore).toBe(before?.backedScore);
+      expect(JSON.stringify(before?.competencies)).toContain(itemId);
+      expect(await rows(sql`select excerpt from evidence.item where id = ${itemId}`)).toEqual([
+        { excerpt: `Level ${was} of 5 on Cost, ${LINES}` },
+      ]);
+      expect(await stageOf()).toEqual(stage);
+      const ranking = await as(w, (ctx) => assessment.listRanking(ctx, job));
+      expect(ranking.status === 'ranked' && ranking.rows.map((r) => r.candidateId)).toEqual([hessa]);
+
+      // Scenario: Applied once: a second start asks for nothing, and a further run changes and audits nothing.
+      expect(await start(w)).toBe(0);
+      await assessed(w, hessa, job);
+      expect(await readingOf(hessa)).toEqual(held);
+      expect(await scoreEntries(w, hessa)).toHaveLength(entries + 1);
+      expect(await runs(hessa)).toHaveLength(runsBefore);
+    },
+  );
+
+  // SAFETY: mutation check: the unchanged-level skip removed from holdReadings -> this test failed (its item was replaced)
+  it('Scenarios: a supported reading, a job with no reading and another workspace are left alone', async () => {
+    const { w, hessa } = await hessaWith(4, 5);
+    const otherJob = await approvedJob(w);
+    const omar = await applicant(w, otherJob, 'Omar Al Suwaidi', ['repository', 'cv']);
+    await assessed(w, omar, otherJob);
+    const gulf = await hessaWith(5, 1);
+    const state = async () => ({
+      hessa: [await readingOf(hessa), await scoreEntries(w, hessa)],
+      omar: [await runs(omar), await scoreEntries(w, omar)],
+      gulf: [await readingOf(gulf.hessa), await scoreEntries(gulf.w, gulf.hessa)],
+    });
+    const before = await state();
+    expect(await start(w)).toBe(2);
+    expect(sent).toEqual([]);
+    expect(await state()).toEqual(before);
+    // Row-level security alone, with no workspace filter: each workspace's connection reaches its own reading only.
+    for (const [workspaceId, candidateId] of [
+      [w, hessa],
+      [gulf.w, gulf.hessa],
+    ] as const)
+      expect(
+        await withWorkspace(app, workspaceId, async (tx) => [
+          ...(await tx.execute(sql`update evidence.code_reading set files_read = files_read returning candidate_id`)),
+        ]),
+      ).toEqual([{ candidate_id: candidateId }]);
+  });
+
+  // SAFETY: mutation check: holdReadings run in its own transaction before the write step -> the outbox row failed (the
+  // reading had changed with no re-score asked for)
+  it.each([
+    ['link', 'competency_link'],
+    ['re-score request', 'outbox'],
+  ])('Scenario: storing the new %s fails: nothing is half changed, and the retry completes it', async (_, table) => {
+    const { w, hessa } = await hessaWith(4, 1);
+    const before = await readingOf(hessa);
+    swept = [w];
+    await sweep();
+    minutes += DELAY_MS / 60_000;
+    const [request] = await relay();
+    if (!request) throw new Error('no re-map requested');
+    await admin.execute(sql`create function evidence.refuse_insert() returns trigger language plpgsql
+      as $$ begin raise exception 'synthetic failure'; end $$`);
+    await admin.execute(sql`create trigger refuse_insert before insert on evidence.${sql.identifier(table)}
+      for each row execute function evidence.refuse_insert()`);
+    try {
+      expect(await deliver(request)).toEqual(['abandon']);
+      expect(await readingOf(hessa)).toEqual(before);
+    } finally {
+      await admin.execute(sql`drop function evidence.refuse_insert() cascade`);
+    }
+    expect(await deliver(request, 2)).toEqual(['complete']);
+    expect(await readingOf(hessa)).toMatchObject({ level: 2, links: [{ level: 2 }] });
+    // Delivered twice: the second does nothing.
+    const held = await readingOf(hessa);
+    expect(await deliver(request, 3)).toEqual(['complete']);
+    expect(await readingOf(hessa)).toEqual(held);
   });
 });
