@@ -315,6 +315,10 @@ describe('Scenario: Hire after two rounds: no prepared email says she is through
       decisions.recordHire(ctx, { packId, candidateId: String(people['Huda']), reason: 'Offer accepted.' }),
     );
     await refuses(() => send(message({ applicationIds: [String(apps['Huda'])] })), 'recipients');
+    // AIV-P1-786: the pack list counts the hire for My desk's pipeline, with no candidate id.
+    const listed = await as(AYESHA, w1, (ctx) => decisions.listWorkspacePacks(ctx));
+    expect(listed.find((p) => p.id === packId)).toMatchObject({ hired: 1 });
+    expect(listed.filter((p) => p.hired)).toHaveLength(1);
     await admin.execute(sql`delete from decisions.hire`);
   });
 });

@@ -34,7 +34,6 @@ const fake = vi.hoisted(() => ({
   offers: vi.fn(async (): Promise<unknown[]> => []),
   rows: vi.fn(async (_ctx: unknown, _mine: unknown[], _now: Date): Promise<unknown[]> => []),
   openSynthetic: false,
-  hired: [] as string[],
   answered: [] as unknown[],
   people: new Map<string, { displayName: string }>(),
   hires: vi.fn(async (): Promise<unknown> => ({})),
@@ -71,7 +70,6 @@ vi.mock('@/server/decisions', () => ({
   getDecisions: () => ({
     listWorkspacePacks: fake.packs,
     listMyClientLinks: async () => [],
-    listHiredCandidateIds: async () => fake.hired,
   }),
 }));
 vi.mock('@/server/evidence', () => ({
@@ -153,7 +151,6 @@ const kinds = (items: { kind: string }[] | undefined) => (items ?? []).map((i) =
 afterEach(() => {
   vi.clearAllMocks();
   fake.openSynthetic = false;
-  fake.hired = [];
   fake.answered = [];
   fake.people = new Map();
   fake.memberships = {};
@@ -218,9 +215,15 @@ describe('Scenario: Waiting work is on the desk', () => {
       ...['p1', 'p2', 'p3', 'p4', 'p5', 'p6'].map((id) => person(id, 'assessing')),
     ]);
     fake.packs.mockResolvedValue([
-      { id: 'pk1', jobId: 'qa', status: 'decided', preparedAt: at, links: { active: 1, expired: 0, revoked: 0 } },
+      {
+        id: 'pk1',
+        jobId: 'qa',
+        status: 'decided',
+        preparedAt: at,
+        links: { active: 1, expired: 0, revoked: 0 },
+        hired: 1,
+      },
     ]);
-    fake.hired = ['sara'];
     fake.interviews.mockImplementation(async (...args: unknown[]) =>
       args[1] === 'ongoing'
         ? [

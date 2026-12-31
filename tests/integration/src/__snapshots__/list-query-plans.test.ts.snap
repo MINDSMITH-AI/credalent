@@ -405,7 +405,7 @@ exports[`AIV-P1-574: the pages read in batches > Scenario: Every page shows the 
 exports[`AIV-P1-574: the pages read in batches > Scenario: Every page shows the same figures and rows > My desk, Jobs and the sidebar of a hiring_owner 1`] = `
 {
   "desk": {
-    "all": "59c930acc938b3e1",
+    "all": "7fd3da5f4987909e",
     "answered": 0,
     "clientsReceived": 0,
     "hires": null,
@@ -434,6 +434,16 @@ exports[`AIV-P1-574: the pages read in batches > Scenario: Every page shows the 
           "kind": "decideRound2",
           "packId": "d93e0d2c-adb9-4a57-801c-c21a9e3152ac",
         },
+        "stages": {
+          "assessing": 39,
+          "hired": 0,
+          "interview": 15,
+          "notAdvanced": 5,
+          "round2": 0,
+          "saved": 0,
+          "toAssess": 40,
+          "withdrawn": 0,
+        },
         "title": "Synthetic role 6",
       },
       {
@@ -459,6 +469,16 @@ exports[`AIV-P1-574: the pages read in batches > Scenario: Every page shows the 
         "next": {
           "kind": "decideRound2",
           "packId": "fff33172-1ac2-4bdf-8926-87f7621c61a3",
+        },
+        "stages": {
+          "assessing": 38,
+          "hired": 0,
+          "interview": 15,
+          "notAdvanced": 5,
+          "round2": 0,
+          "saved": 0,
+          "toAssess": 40,
+          "withdrawn": 0,
         },
         "title": "Synthetic role 12",
       },
@@ -486,6 +506,16 @@ exports[`AIV-P1-574: the pages read in batches > Scenario: Every page shows the 
           "kind": "decideRound2",
           "packId": "97918388-fa41-42b4-8dc7-2c03d56b47d8",
         },
+        "stages": {
+          "assessing": 39,
+          "hired": 0,
+          "interview": 14,
+          "notAdvanced": 5,
+          "round2": 0,
+          "saved": 0,
+          "toAssess": 40,
+          "withdrawn": 1,
+        },
         "title": "Synthetic role 24",
       },
       {
@@ -511,6 +541,16 @@ exports[`AIV-P1-574: the pages read in batches > Scenario: Every page shows the 
         "next": {
           "kind": "decideRound2",
           "packId": "8747807f-0b25-4c98-8845-5b94cf238177",
+        },
+        "stages": {
+          "assessing": 39,
+          "hired": 0,
+          "interview": 15,
+          "notAdvanced": 5,
+          "round2": 0,
+          "saved": 0,
+          "toAssess": 40,
+          "withdrawn": 0,
         },
         "title": "Synthetic role 54",
       },
@@ -538,6 +578,16 @@ exports[`AIV-P1-574: the pages read in batches > Scenario: Every page shows the 
           "kind": "decideRound2",
           "packId": "fb6a3494-af7d-41f0-8639-34ce958bebbd",
         },
+        "stages": {
+          "assessing": 39,
+          "hired": 0,
+          "interview": 15,
+          "notAdvanced": 5,
+          "round2": 0,
+          "saved": 0,
+          "toAssess": 40,
+          "withdrawn": 0,
+        },
         "title": "Synthetic role 84",
       },
       {
@@ -563,6 +613,16 @@ exports[`AIV-P1-574: the pages read in batches > Scenario: Every page shows the 
         "next": {
           "kind": "decideRound2",
           "packId": "336745db-b223-46e7-85b0-b7c40a7b1496",
+        },
+        "stages": {
+          "assessing": 39,
+          "hired": 0,
+          "interview": 15,
+          "notAdvanced": 5,
+          "round2": 0,
+          "saved": 0,
+          "toAssess": 40,
+          "withdrawn": 0,
         },
         "title": "Synthetic role 114",
       },
@@ -590,6 +650,16 @@ exports[`AIV-P1-574: the pages read in batches > Scenario: Every page shows the 
           "kind": "decideRound2",
           "packId": "9846b8eb-fd35-4deb-84f2-b7488965d7ce",
         },
+        "stages": {
+          "assessing": 39,
+          "hired": 0,
+          "interview": 15,
+          "notAdvanced": 5,
+          "round2": 0,
+          "saved": 0,
+          "toAssess": 40,
+          "withdrawn": 0,
+        },
         "title": "Synthetic role 144",
       },
       {
@@ -615,6 +685,16 @@ exports[`AIV-P1-574: the pages read in batches > Scenario: Every page shows the 
         "next": {
           "kind": "decideRound2",
           "packId": "8367e5ae-9e94-4374-8a62-82191461d627",
+        },
+        "stages": {
+          "assessing": 39,
+          "hired": 0,
+          "interview": 15,
+          "notAdvanced": 5,
+          "round2": 0,
+          "saved": 0,
+          "toAssess": 40,
+          "withdrawn": 0,
         },
         "title": "Synthetic role 174",
       },
@@ -865,7 +945,7 @@ exports[`AIV-P1-574: the pages read in batches > Scenario: Every page shows the 
 exports[`AIV-P1-574: the pages read in batches > Scenario: Every page shows the same figures and rows > My desk, Jobs and the sidebar of a interviewer 1`] = `
 {
   "desk": {
-    "all": "03a3ce9336ff9c3c",
+    "all": "fac3b053f540a454",
     "answered": 0,
     "clientsReceived": 0,
     "hires": null,
@@ -1084,7 +1164,7 @@ exports[`AIV-P1-574: the pages read in batches > Scenario: Every page shows the 
 exports[`AIV-P1-574: the pages read in batches > Scenario: Every page shows the same figures and rows > My desk, Jobs and the sidebar of a recruiter 1`] = `
 {
   "desk": {
-    "all": "8896b6904058b88f",
+    "all": "23fd910a380ec4ff",
     "answered": 67,
     "clientsReceived": 60,
     "hires": {
@@ -1128,6 +1208,16 @@ exports[`AIV-P1-574: the pages read in batches > Scenario: Every page shows the 
         "next": {
           "kind": "addCvs",
         },
+        "stages": {
+          "assessing": 0,
+          "hired": 0,
+          "interview": 0,
+          "notAdvanced": 0,
+          "round2": 0,
+          "saved": 0,
+          "toAssess": 99,
+          "withdrawn": 0,
+        },
         "title": "Synthetic role 0",
       },
       {
@@ -1153,6 +1243,16 @@ exports[`AIV-P1-574: the pages read in batches > Scenario: Every page shows the 
         "next": {
           "kind": "decideRound2",
           "packId": "d93e0d2c-adb9-4a57-801c-c21a9e3152ac",
+        },
+        "stages": {
+          "assessing": 39,
+          "hired": 0,
+          "interview": 15,
+          "notAdvanced": 5,
+          "round2": 0,
+          "saved": 0,
+          "toAssess": 40,
+          "withdrawn": 0,
         },
         "title": "Synthetic role 6",
       },
@@ -1180,6 +1280,16 @@ exports[`AIV-P1-574: the pages read in batches > Scenario: Every page shows the 
           "count": 26,
           "kind": "askProof",
         },
+        "stages": {
+          "assessing": 39,
+          "hired": 0,
+          "interview": 15,
+          "notAdvanced": 5,
+          "round2": 0,
+          "saved": 0,
+          "toAssess": 46,
+          "withdrawn": 0,
+        },
         "title": "Synthetic role 9",
       },
       {
@@ -1205,6 +1315,16 @@ exports[`AIV-P1-574: the pages read in batches > Scenario: Every page shows the 
         "next": {
           "kind": "decideRound2",
           "packId": "fff33172-1ac2-4bdf-8926-87f7621c61a3",
+        },
+        "stages": {
+          "assessing": 38,
+          "hired": 0,
+          "interview": 15,
+          "notAdvanced": 5,
+          "round2": 0,
+          "saved": 0,
+          "toAssess": 40,
+          "withdrawn": 0,
         },
         "title": "Synthetic role 12",
       },
@@ -1232,6 +1352,16 @@ exports[`AIV-P1-574: the pages read in batches > Scenario: Every page shows the 
           "kind": "decideRound2",
           "packId": "221786b1-5ad2-445c-8496-4e478324b6dd",
         },
+        "stages": {
+          "assessing": 39,
+          "hired": 0,
+          "interview": 15,
+          "notAdvanced": 5,
+          "round2": 0,
+          "saved": 0,
+          "toAssess": 40,
+          "withdrawn": 0,
+        },
         "title": "Synthetic role 18",
       },
       {
@@ -1257,6 +1387,16 @@ exports[`AIV-P1-574: the pages read in batches > Scenario: Every page shows the 
         "next": {
           "count": 26,
           "kind": "askProof",
+        },
+        "stages": {
+          "assessing": 39,
+          "hired": 0,
+          "interview": 15,
+          "notAdvanced": 5,
+          "round2": 0,
+          "saved": 0,
+          "toAssess": 40,
+          "withdrawn": 0,
         },
         "title": "Synthetic role 21",
       },
@@ -1284,6 +1424,16 @@ exports[`AIV-P1-574: the pages read in batches > Scenario: Every page shows the 
           "kind": "decideRound2",
           "packId": "97918388-fa41-42b4-8dc7-2c03d56b47d8",
         },
+        "stages": {
+          "assessing": 39,
+          "hired": 0,
+          "interview": 14,
+          "notAdvanced": 5,
+          "round2": 0,
+          "saved": 0,
+          "toAssess": 40,
+          "withdrawn": 1,
+        },
         "title": "Synthetic role 24",
       },
       {
@@ -1306,11 +1456,21 @@ exports[`AIV-P1-574: the pages read in batches > Scenario: Every page shows the 
         "next": {
           "kind": "addCvs",
         },
+        "stages": {
+          "assessing": 0,
+          "hired": 0,
+          "interview": 0,
+          "notAdvanced": 0,
+          "round2": 0,
+          "saved": 0,
+          "toAssess": 99,
+          "withdrawn": 0,
+        },
         "title": "Synthetic role 30",
       },
     ],
     "offers": [
-      "undefined: 62",
+      "undefined: 106",
       "false: 329",
       "true: 1",
     ],
@@ -1323,7 +1483,9 @@ exports[`AIV-P1-574: the pages read in batches > Scenario: Every page shows the 
       "roundDone": 1,
       "rubric": 4,
       "timeOffer": 330,
+      "toSchedule": 1,
       "triage": 1,
+      "undecided": 43,
       "undelivered": 6,
     },
   },

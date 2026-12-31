@@ -1,7 +1,7 @@
 import type { Tx } from '@credalent/db/client';
 import { desc, eq, sql } from 'drizzle-orm';
 import type { WorkspacePack } from '../application/workspacePacks.ts';
-import { pack, packMember, packShare } from './schema.ts';
+import { hire, pack, packMember, packShare } from './schema.ts';
 
 /** The cross-job list (AIV-P1-219): each pack with its member count and its links by state, newest first. */
 export async function listWorkspacePacks(tx: Tx, workspaceId: string, now: Date): Promise<WorkspacePack[]> {
@@ -12,6 +12,12 @@ export async function listWorkspacePacks(tx: Tx, workspaceId: string, now: Date)
     .where(eq(packMember.workspaceId, workspaceId))
     .groupBy(packMember.packId)
     .as('members');
+  const hires = tx
+    .select({ packId: hire.packId, count: sql<number>`count(*)::int`.as('hired') })
+    .from(hire)
+    .where(eq(hire.workspaceId, workspaceId))
+    .groupBy(hire.packId)
+    .as('hires');
   // As shareState: revoked wins over expired, and a link expires at its `expires_at`.
   const links = tx
     .select({
@@ -41,11 +47,17 @@ export async function listWorkspacePacks(tx: Tx, workspaceId: string, now: Date)
       active: sql<number>`coalesce(${links.active}, 0)`,
       expired: sql<number>`coalesce(${links.expired}, 0)`,
       revoked: sql<number>`coalesce(${links.revoked}, 0)`,
+      hired: sql<number>`coalesce(${hires.count}, 0)`,
     })
     .from(pack)
     .leftJoin(members, eq(members.packId, pack.id))
     .leftJoin(links, eq(links.packId, pack.id))
+    .leftJoin(hires, eq(hires.packId, pack.id))
     .where(eq(pack.workspaceId, workspaceId))
     .orderBy(desc(pack.preparedAt), desc(pack.id));
-  return rows.map(({ active, expired, revoked, ...p }) => ({ ...p, links: { active, expired, revoked } }));
+  return rows.map(({ active, expired, revoked, hired, ...p }) => ({
+    ...p,
+    links: { active, expired, revoked },
+    ...(hired > 0 && { hired }),
+  }));
 }

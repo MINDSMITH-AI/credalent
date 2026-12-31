@@ -361,7 +361,8 @@ export function jobCard(
   ranking: JobRanking | undefined,
   packs: readonly PackFacts[],
   acts: boolean,
-  hired: ReadonlySet<string> = new Set(),
+  /** Recorded hires on the job's packs; a hire is recorded on a Round 2 member, so it moves from that row. */
+  hired = 0,
 ): { card: JobCard; toInvite: string[]; readySince: Date | null } {
   // Someone removed from the job (AIV-P1-465) is off it: neither counted nor offered.
   const byPerson = new Map(applications.filter((a) => a.stage !== 'removed').map((a) => [a.personId, a]));
@@ -377,8 +378,9 @@ export function jobCard(
   });
   const toInvite = invite.map((i) => i.id);
   const stages = Object.fromEntries(PIPELINE_STAGES.map((s) => [s, 0])) as Record<PipelineStage, number>;
-  for (const a of byPerson.values())
-    if (a.stage !== 'removed') stages[hired.has(a.personId) ? 'hired' : STAGE_ROW[a.stage]]++;
+  for (const a of byPerson.values()) if (a.stage !== 'removed') stages[STAGE_ROW[a.stage]]++;
+  stages.hired = Math.min(hired, stages.round2);
+  stages.round2 -= stages.hired;
   const ready = packs.filter((p) => p.status === 'ready');
   return {
     card: {

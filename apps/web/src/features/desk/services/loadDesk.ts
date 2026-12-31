@@ -218,10 +218,6 @@ async function jobItems(
     const inPacks = members?.get(job.id);
     const jobPacks = inPacks ? unsentPacks(onJob, new Map(inPacks.map((p) => [p.id, p.candidateIds]))) : onJob;
     const ranking = rankings[job.id];
-    // A hire is recorded on a decided pack only (AIV-P2-032), so only such a job is read.
-    const hired = onJob.some((p) => p.status === 'decided')
-      ? await getDecisions().listHiredCandidateIds(ctx, job.id)
-      : [];
     const { card, toInvite, readySince } = jobCard(
       { ...job, client },
       applied.get(job.id) ?? [],
@@ -230,7 +226,7 @@ async function jobItems(
         : ranking,
       jobPacks,
       sends,
-      new Set(hired),
+      onJob.reduce((sum, p) => sum + (p.hired ?? 0), 0),
     );
     jobs.push(card);
     if (!sends) continue;
