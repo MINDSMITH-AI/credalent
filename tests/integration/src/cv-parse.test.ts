@@ -18,15 +18,9 @@ import { createDb, withWorkspace, type Db, type Envelope } from '@credalent/db';
 import { MODEL_RETRY_MS, createConsumer, MAX_DELIVERIES, type Delivery, limiter } from '@credalent/db/consumer';
 import { newEnvelope } from '@credalent/db/outbox';
 import { createRelay } from '@credalent/db/relay';
-import {
-  CvParseRequestedV1,
-  EvidenceMappingRequestedV1,
-  EvidenceRecordedV1,
-  type EvidenceContract,
-} from '@credalent/evidence';
+import { CvParseRequestedV1, EvidenceMappingRequestedV1, type EvidenceContract } from '@credalent/evidence';
 import {
   createEvidenceMappingHandlers,
-  createEvidenceSearchHandler,
   createFileReadHandlers,
   createEvidence,
   EVIDENCE_QUEUE,
@@ -2271,8 +2265,8 @@ describe("Feature: Hide a candidate's name in both scripts (AIV-P1-758)", () => 
   const LED = 'قادت سارة القحطاني فريقا من خمسة أشخاص، risk models in Python';
   const COMPETENCY = '0190d4a2-0000-7000-8000-0000000c0e01';
 
-  /** Everything the mapping and the search index send to a model for the candidate. */
-  async function sentAfterParse(candidateId: string, itemIds: string[], sourceId: string) {
+  /** Everything the mapping sends to a model for the candidate. */
+  async function sentAfterParse(candidateId: string) {
     const sent: string[] = [];
     const deliver = async (handlers: Parameters<typeof createConsumer>[0]['handlers'], body: Envelope) => {
       const settled: string[] = [];
@@ -2323,33 +2317,11 @@ describe("Feature: Hide a candidate's name in both scripts (AIV-P1-758)", () => 
       }),
     );
     expect(mappingSettled).toEqual(['complete']);
-    const mapped = sent.length;
-    await deliver(
-      [
-        createEvidenceSearchHandler({
-          db: app,
-          ai: {
-            embed: async (input) => {
-              sent.push(JSON.stringify(input));
-              throw new Error('the request is all this test reads');
-            },
-          },
-          readPerson: readPersonAsSystem,
-          now: () => NOW,
-        }),
-      ],
-      newEnvelope(EvidenceRecordedV1, {
-        workspaceId: w1,
-        payload: { candidateId, sourceId, itemIds },
-        occurredAt: NOW,
-      }),
-    );
-    return { mapping: sent.slice(0, mapped).join(), search: sent.slice(mapped).join() };
+    return sent.join();
   }
 
   // SAFETY: mutation check: cvNamesAsSystem returning [] -> this test failed (the mapping prompt held the Arabic name)
-  // SAFETY: mutation check: the search handler's identifiers without cvNamesAsSystem -> this test failed the same way
-  it('Scenario: the mapping, the search index and every other AI call hide both names', async () => {
+  it('Scenario: the mapping and every other AI call hide both names', async () => {
     const candidateId = await person('Sara Al Qahtani', 'sara.bilingual@example.com');
     const lines = ['Sara Al Qahtani', ARABIC, 'Risk Models', 'الخبرة العملية', LED];
     const cv = await parse('unused', [lines], answer({ statements: [] }), { candidateId });
@@ -2377,13 +2349,11 @@ describe("Feature: Hide a candidate's name in both scripts (AIV-P1-758)", () => 
     const report = items.find((i) => i.excerpt === LED);
     if (!report) throw new Error('the report was not recorded');
 
-    const sent = await sentAfterParse(candidateId, [report.id], report.sourceId);
-    for (const request of [sent.mapping, sent.search]) {
-      expect(request).toContain('خمسة أشخاص');
-      // A header line that is no name stays readable in the evidence.
-      expect(request).toContain('risk models in Python');
-      expect(request).not.toMatch(/سارة|قحطاني|Sara|Qahtani/);
-    }
+    const request = await sentAfterParse(candidateId);
+    expect(request).toContain('خمسة أشخاص');
+    // A header line that is no name stays readable in the evidence.
+    expect(request).toContain('risk models in Python');
+    expect(request).not.toMatch(/سارة|قحطاني|Sara|Qahtani/);
     const others = await as(w1, (ctx) => identifiersOf(ctx.tx, w1, candidateId));
     expect(others?.names).toEqual(expect.arrayContaining(['Sara Al Qahtani', ARABIC]));
     // The other workspace's session reads none of it.

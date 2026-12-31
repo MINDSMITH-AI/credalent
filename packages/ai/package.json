@@ -4,7 +4,6 @@
   "type": "module",
   "exports": {
     ".": "./src/index.ts",
-    "./search": "./src/search.ts",
     "./evals": "./evals/catalogue.ts",
     "./eval-summary": "./evals/summary.ts"
   },

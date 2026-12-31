@@ -110,7 +110,7 @@ resource maxConnections 'Microsoft.DBforPostgreSQL/flexibleServers/configuration
   dependsOn: [extensions] // one parameter write at a time on a server
 }
 
-// pgvector for the search schema (AIV-P0-030); the bootstrap creates it as an Entra admin.
+// pgvector for the search schema (AIV-P0-030; its table is empty since AIV-P1-794); the bootstrap creates it as an Entra admin.
 resource extensions 'Microsoft.DBforPostgreSQL/flexibleServers/configurations@2024-08-01' = {
   parent: server
   name: 'azure.extensions'

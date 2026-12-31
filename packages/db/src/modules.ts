@@ -41,5 +41,5 @@ export const MODULES: MigratableModule[] = [
   'insights',
 ]
   .map(moduleAt)
-  // search.chunk (AIV-P0-030) is owned by the AI platform package, not a module.
+  // search.chunk (AIV-P0-030) is owned by the AI platform package, not a module; empty since AIV-P1-794.
   .concat({ name: 'search', dir: join(repoRoot, 'packages', 'ai') });

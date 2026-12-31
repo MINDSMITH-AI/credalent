@@ -1,23 +1,20 @@
 import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { PostgreSqlContainer, type StartedPostgreSqlContainer } from '@testcontainers/postgresql';
-import { createSearchIndex } from '@credalent/ai/search';
 import { createAudit } from '@credalent/audit/composition';
-import { createDb, migrateModules, MODULES, POOLS, uuidv7, withWorkspace, type Db } from '@credalent/db';
+import { createDb, migrateModules, MODULES, POOLS, withWorkspace, type Db } from '@credalent/db';
 import { createAiTokenBudget, createWorkspaces } from '@credalent/workspaces/composition';
 import { sql } from 'drizzle-orm';
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 
 // AIV-P1-552: the web's and the worker's pools on an app login with the CONNECTION LIMIT infra/scripts/bootstrap-db.sh
 // sets (23), entering aivera_app through the URL's `role` as on Azure. One set of pools a process is what the web app has:
-// its bundles share them (apps/web/src/server/db.ts and its test). With the worker's former pools (22 to 26, and 2 for the
-// search index) this login refused the index's connections with 53300 after the driver's 30 s of retries, in the driver
+// its bundles share them (apps/web/src/server/db.ts and its test). With the worker's former pools (22 to 26, and 2 for a
+// search index since removed) this login refused that index's connections with 53300 after the driver's 30 s of retries, in the driver
 // frame seen on test. Synthetic data only.
 
 const rolesSql = readFileSync(createRequire(import.meta.url).resolve('@credalent/db/sql/roles.sql'), 'utf8');
 const ALEX = '0190d4a2-0000-7000-8000-00000000a1e1';
-const NONE = { names: [], emails: [], phones: [] };
-const ai = { embed: async () => ({ embedding: Array.from({ length: 3072 }, () => 0.1) }) } as never;
 
 let container: StartedPostgreSqlContainer;
 let admin: Db;
@@ -124,19 +121,5 @@ describe('Scenario: A delivery never waits for another delivery', () => {
     );
     await Promise.all(deliveries);
     expect(await budget.spentToday(workspaceId, '2026-12-17')).toMatchObject({ spent: 180 });
-  });
-
-  it('the search index writes and replaces 3072-dimension vectors through the limited login, with more documents than connections', async () => {
-    const worker = appPools(POOLS.worker);
-    const index = createSearchIndex({ db: worker.main, ai, now: () => new Date('2026-12-17T09:00:00Z') });
-    const owners = Array.from({ length: 12 }, () => uuidv7());
-    const indexAll = (text: string) =>
-      Promise.all(owners.map((id) => index.indexDocument(workspaceId, 'evidence', id, text, NONE)));
-    await indexAll('Eval harness, 412 of 460 commits');
-    await indexAll('Eval harness, 420 of 468 commits');
-    const [chunks] = await withWorkspace(worker.main, workspaceId, (tx) =>
-      tx.execute<{ n: number }>(sql`select count(*)::int as n from search.chunk`),
-    );
-    expect(chunks?.n).toBe(owners.length);
   });
 });

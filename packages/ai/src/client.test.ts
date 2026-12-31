@@ -49,7 +49,6 @@ function counted(provider: AiProvider) {
     calls,
     provider: {
       languageModel: (deployment: string) => (calls.push(deployment), provider.languageModel(deployment)),
-      embeddingModel: (deployment: string) => (calls.push(deployment), provider.embeddingModel(deployment)),
     },
   };
 }
@@ -241,7 +240,10 @@ describe('Scenario: Unknown tasks are refused', () => {
       'generate',
       (ai: ReturnType<typeof setup>['ai']) => ai.generateStructured({ ...draft, task: 'jobs.unknown' as never }),
     ],
-    ['embed', (ai: ReturnType<typeof setup>['ai']) => ai.embed({ task: 'toString' as never, workspaceId, value: 'x' })],
+    [
+      'an inherited name',
+      (ai: ReturnType<typeof setup>['ai']) => ai.generateStructured({ ...draft, task: 'toString' as never }),
+    ],
   ])('%s throws UnknownAiTask before any network call', async (_name, run) => {
     const { ai, calls } = setup();
     await expect(run(ai)).rejects.toBeInstanceOf(UnknownAiTask);
@@ -539,7 +541,6 @@ describe('Scenario: Workspace budget', () => {
     expect(calls).toHaveLength(1);
 
     await expect(ai.generateStructured(draft)).rejects.toBeInstanceOf(BudgetExceeded);
-    await expect(ai.embed({ task: 'search.embed', workspaceId, value: 'x' })).rejects.toBeInstanceOf(BudgetExceeded);
     expect(calls).toHaveLength(1);
     expect(lastSpan()?.attributes).toMatchObject({ 'credalent.ai.outcome': 'budget_exceeded' });
 
@@ -616,16 +617,5 @@ describe('Scenario: An oversized source is not truncated silently (AIV-P2-062)',
     if (sent) await expect(result).resolves.toBeDefined();
     else await expect(result).rejects.toBeInstanceOf(SourceTooLong);
     expect(calls).toHaveLength(sent ? 1 : 0);
-  });
-});
-
-describe('embed', () => {
-  it('the fake returns the same 3072-dimension vector for the same text', async () => {
-    const { ai, calls } = setup();
-    const input = { task: 'search.embed', workspaceId, value: 'Built a streaming ingestion job.' } as const;
-    const [a, b] = [await ai.embed(input), await ai.embed(input)];
-    expect(a.embedding).toHaveLength(3072);
-    expect(a).toEqual(b);
-    expect(calls).toEqual(['embedding-main', 'embedding-main']);
   });
 });

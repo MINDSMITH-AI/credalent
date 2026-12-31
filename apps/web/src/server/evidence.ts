@@ -1,5 +1,4 @@
 import 'server-only';
-import { createSearchIndex } from '@credalent/ai/search';
 import { createAudit } from '@credalent/audit/composition';
 import { readPersonAsSystem, workspaceNamesAsSystem } from '@credalent/candidates/composition';
 import { withWorkspace } from '@credalent/db/with-workspace';
@@ -29,12 +28,8 @@ export const getEvidence = (): EvidenceContract =>
     createCandidateJobResolver(getJobs()),
     // Drafting an evidence request's message (AIV-P1-038) and an invitation (AIV-P2-157), lazy: an app with no AI shows the template.
     { ai: aiOrUnavailable('evidence.draftRequest'), readPerson: readPersonAsSystem },
-    // Evidence by meaning in the top-bar search (AIV-P1-162), lazy: with no AI its Evidence group says it is unavailable.
-    {
-      searchSimilar: createSearchIndex({ db: getDb(), ai: aiOrUnavailable('search.embed'), now: () => new Date() })
-        .searchSimilar,
-      names: workspaceNamesAsSystem,
-    },
+    // Left out of what the top-bar evidence search looks for (AIV-P1-162).
+    workspaceNamesAsSystem,
     // Competency asks name a competency of the job's approved rubric, in its own words (AIV-P1-455, AIV-P1-466).
     getApprovedRubricReads().approvedRubric,
     // A recruiter in a group reaches a candidate's evidence only through the jobs they see (ADR-029 point 11).

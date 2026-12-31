@@ -1,6 +1,5 @@
 import { anyOf } from '@credalent/db/any-of';
 import { inWholeWorkspace } from '@credalent/db/tenant-policy';
-import { removeModuleVectors } from '@credalent/ai/search';
 import type { Tx } from '@credalent/db/client';
 import { and, asc, desc, eq, getTableColumns, inArray, isNotNull, isNull, ne, or, sql } from 'drizzle-orm';
 import type { EvidenceStore } from '../application/evidence.ts';
@@ -32,19 +31,32 @@ import {
   sourceNote,
 } from './schema.ts';
 
+// Search's own column (AIV-P1-794) stays in the database.
+const { searchWords: _itemWords, ...itemColumns } = getTableColumns(item);
+const { searchWords: _sourceWords, ...sourceColumns } = getTableColumns(source);
+
 /**
  * The evidence store over a workspace-scoped transaction. The `workspace_id` filter here is the first layer;
  * row-level security on the transaction's `app.workspace_id` is the second (ADR-005).
  */
 export function evidenceStore(tx: Tx): EvidenceStore {
   return {
-    async existingItemIds(workspaceId, itemIds) {
-      if (itemIds.length === 0) return [];
-      const found = await tx
-        .select({ id: item.id })
+    search(workspaceId, candidateIds, words) {
+      return tx
+        .select({ id: item.id, candidateId: item.candidateId, sourceId: item.sourceId })
         .from(item)
-        .where(and(eq(item.workspaceId, workspaceId), anyOf(item.id, itemIds)));
-      return found.map((r) => r.id);
+        .innerJoin(source, and(eq(source.workspaceId, item.workspaceId), eq(source.id, item.sourceId)))
+        .where(
+          and(
+            eq(item.workspaceId, workspaceId),
+            anyOf(item.candidateId, candidateIds),
+            // Recorded items only: a mapping run's items and a code reading quote them.
+            isNull(item.mappingId),
+            sql`${item.excerptSpan} is distinct from ${CODE_READING_SPAN}`,
+            sql`(${source.searchWords} || ${item.searchWords}) @@ plainto_tsquery('english', ${words})`,
+          ),
+        )
+        .orderBy(desc(item.createdAt), desc(item.id));
     },
     async insertReference(workspaceId, sourceId, { calledOn: _day, ...reference }) {
       await tx.insert(referenceDetail).values({ workspaceId, sourceId, ...reference });
@@ -152,7 +164,7 @@ export function evidenceStore(tx: Tx): EvidenceStore {
       // SAFETY: mutation check: these rows read without inWholeWorkspace -> job-scope.test.ts "another job's reference" failed
       const rows = await inWholeWorkspace(tx, () =>
         tx
-          .select({ item, source, via: repositoryRead.via, linkVia: linkRead.via })
+          .select({ item: itemColumns, source: sourceColumns, via: repositoryRead.via, linkVia: linkRead.via })
           .from(item)
           .innerJoin(source, and(eq(source.workspaceId, item.workspaceId), eq(source.id, item.sourceId)))
           // At most one read per source (its primary key); a source with none was not read from a repository link.
@@ -361,8 +373,6 @@ export function evidenceStore(tx: Tx): EvidenceStore {
       await tx.delete(request).where(eq(request.workspaceId, workspaceId));
       await tx.delete(comparison).where(eq(comparison.workspaceId, workspaceId));
       await tx.delete(item).where(eq(item.workspaceId, workspaceId));
-      // After the items, so a vector write holding one finishes first (AIV-P1-575).
-      await removeModuleVectors(tx, workspaceId, 'evidence');
       await tx.delete(evidenceGap).where(eq(evidenceGap.workspaceId, workspaceId));
       await tx.delete(mapping).where(eq(mapping.workspaceId, workspaceId));
       await tx.delete(source).where(eq(source.workspaceId, workspaceId));

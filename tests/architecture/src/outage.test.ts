@@ -17,7 +17,6 @@ const ON_A_PAGE = [
   'modules/assessment/src/application/questions.ts',
   'modules/assessment/src/application/tradeoffs.ts',
   'modules/assistant/src/application/assistant.ts',
-  'modules/evidence/src/application/search.ts',
 ];
 const EXEMPT = new Set([
   ...ON_A_PAGE,

@@ -97,7 +97,7 @@ describe('results', () => {
   });
 });
 
-describe('Scenario: Find evidence by meaning (AIV-P1-162): the query words the highlighter marks', () => {
+describe('Scenario: Find evidence (AIV-P1-162): the query words the highlighter marks', () => {
   it('marks "harness" in "llm-eval-harness", whole words only and in any case', () => {
     expect(queryMarks('Sara Al Qahtani · llm-eval-harness', 'evaluation Harness')).toEqual([{ start: 27, end: 34 }]);
     expect(queryMarks('Harness, harnessed', 'harness')).toEqual([{ start: 0, end: 7 }]);

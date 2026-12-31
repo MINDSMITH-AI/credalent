@@ -79,9 +79,6 @@ const provider = (main: string, cases: GoldenCase[]): AiProvider => ({
         };
       },
     }),
-  embeddingModel: () => {
-    throw new Error('no embeddings in the eval');
-  },
 });
 
 async function record(dir: string, task: string, main: (c: GoldenCase) => string, caps = liveTaskTokenCap) {

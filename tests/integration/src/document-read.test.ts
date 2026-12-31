@@ -135,10 +135,6 @@ const unavailable: AiProvider = {
     modelCalls++;
     throw new Error('model unavailable');
   },
-  embeddingModel: () => {
-    modelCalls++;
-    throw new Error('model unavailable');
-  },
 };
 
 const urlFor = (role: string) =>

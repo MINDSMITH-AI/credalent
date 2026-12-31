@@ -132,7 +132,6 @@ const {
   createCodeReadingHandlers,
   createEvidenceMappingHandlers,
   createMappingRemapSweep,
-  createEvidenceSearchHandler,
   createFileReadHandlers,
   createEvidence,
   createEvidenceRecords,
@@ -820,17 +819,6 @@ if (mapping)
 else
   log.warn(
     'Evidence mapping off: it needs an AI model and the GitHub App or file reading; evidence is recorded but not mapped',
-  );
-// Evidence by meaning (AIV-P1-162): each recorded item is indexed for the top-bar search in its own job, on whichever
-// queue EvidenceRecorded.v1 goes to. With no model nothing is indexed and the search's Evidence group says so.
-if (model)
-  (mapping ? evidenceHandlers : (CONSUMERS[ASSESSMENT_QUEUE] ??= [])).push(
-    createEvidenceSearchHandler({
-      db: appDb,
-      ai: sharedAi(),
-      readPerson: readPersonAsSystem,
-      now,
-    }) as (typeof evidenceHandlers)[number],
   );
 // The reads kept while a person was held (AIV-P2-160), on whichever queue ApplicationReleased.v1 goes to.
 (mapping ? evidenceHandlers : (CONSUMERS[ASSESSMENT_QUEUE] ??= [])).push(

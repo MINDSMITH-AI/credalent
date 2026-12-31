@@ -702,21 +702,20 @@ describe("Feature: The candidate answers with the CV link's own address (AIV-P1-
   });
 });
 
-/** Everything stored from the page behind `sourceId`, with the vectors of any item in the workspace. */
+/** Everything stored from the page behind `sourceId`. */
 const leftOf = async (sourceId: string) =>
   (
-    await rows<{ items: number; links: number; chunks: number; title: string | null; fingerprint: string | null }>(
+    await rows<{ items: number; links: number; title: string | null; fingerprint: string | null }>(
       w1,
       sql`select
         (select count(*)::int from evidence.item where source_id = ${sourceId}) as items,
         (select count(*)::int from evidence.competency_link l join evidence.item i on i.id = l.item_id
           where i.source_id = ${sourceId}) as links,
-        (select count(*)::int from search.chunk) as chunks,
         r.title, s.text_fingerprint as fingerprint
         from evidence.link_read r join evidence.source s on s.id = r.source_id where r.source_id = ${sourceId}`,
     )
   )[0];
-const NOTHING = { items: 0, links: 0, chunks: 0, title: null, fingerprint: null };
+const NOTHING = { items: 0, links: 0, title: null, fingerprint: null };
 
 /** A CV link that could not be read, back up, whose address the candidate sends for the job. */
 const resent = async (name: string, page: string) => {
@@ -732,18 +731,11 @@ const waiting = async () =>
 
 describe('Feature: "Delete what I sent" removes a page read because of the answer (AIV-P1-500, #1527)', () => {
   // SAFETY: mutation check: queueLinkRead returned `queued: false` for a link read again, so no portal_submission row -> this test failed (the page text stayed)
-  // SAFETY: mutation check: removeOwnersInTx call removed from deleteSources -> this test failed (the vector stayed)
-  it('after the page was read again: its text, vectors and competency links go, and the recruiter can ask again', async () => {
+  it('after the page was read again: its text and competency links go, and the recruiter can ask again', async () => {
     const hala = await resent('Hala Saleh', 'hala');
     await pump();
-    await rows(
-      w1,
-      sql`insert into search.chunk (id, workspace_id, owner_module, owner_id, chunk_index, start_offset, end_offset, text_hash, embedding, created_at)
-        select gen_random_uuid(), workspace_id, 'evidence', id, 0, 0, 10, 'h', array_fill(0, array[3072])::halfvec, now()
-        from evidence.item where source_id = ${hala.sourceId}`,
-    );
     // The page's own item, and one mapped from it for each of her jobs.
-    expect(await leftOf(hala.sourceId)).toMatchObject({ items: 3, links: 2, chunks: 3, title: 'Back up' });
+    expect(await leftOf(hala.sourceId)).toMatchObject({ items: 3, links: 2, title: 'Back up' });
 
     expect(await portal.deleteSubmission(hala.token)).toBe('deleted');
     expect(await leftOf(hala.sourceId)).toEqual(NOTHING);

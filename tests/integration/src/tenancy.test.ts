@@ -504,12 +504,6 @@ async function seed(
     tx.execute(sql`insert into workspaces.held_message (queue, message_id, workspace_id, envelope, held_at)
       values ('assessment', gen_random_uuid(), ${workspaceId}, '{}', now())`),
   );
-  // An indexed chunk (search.chunk, AIV-P0-030), written as indexDocument does after embedding.
-  await withWorkspace(app, workspaceId, (tx) =>
-    tx.execute(sql`insert into search.chunk (id, workspace_id, owner_module, owner_id, chunk_index, start_offset,
-      end_offset, text_hash, embedding, created_at) values (gen_random_uuid(), ${workspaceId}, 'evidence',
-      gen_random_uuid(), 0, 0, 42, 'hash', array_fill(0.1, array[3072])::halfvec, now())`),
-  );
   return workspaces.withWorkspace({ userId: creator }, workspaceId, async (ctx) => {
     await workspaces.setWorkspaceType(ctx, 'agency');
     await workspaces.updateSettings(ctx, { clientShareLinkDays: 7 });
@@ -1379,6 +1373,8 @@ describe("Scenario: The app role cannot read or write another workspace's rows, 
     // W1's admin's request context, so the job-scope settings the jobs policies read are set as in production.
     const w1Modules = modulesOn(app);
     for (const { name } of tenantTables(await listTables(admin))) {
+      // Keeps no row, whoever writes (migration search/0004_drop_vectors, AIV-P1-794): nothing to leak.
+      if (name === 'search.chunk') continue;
       const [schema = '', table = ''] = name.split('.');
       const from = sql`${sql.identifier(schema)}.${sql.identifier(table)}`;
       const key = sql.identifier(keyOf(name));

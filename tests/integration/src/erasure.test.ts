@@ -132,8 +132,6 @@ async function rowsOf(person: string): Promise<Record<string, number>> {
   }
   const extra = await admin.execute<{ k: string; n: number }>(sql`
     select 'candidates.person' as k, count(*)::int as n from candidates.person where id = ${person}
-    union all select 'search.chunk', count(*)::int from search.chunk c join evidence.item i on i.id = c.owner_id
-      where i.candidate_id = ${person}
     union all select 'files.file', count(*)::int from files.file f where f.id = any(
       select unnest(s.file_ids) from intake.application_source s join intake.application a on a.id = s.application_id
       where a.person_id = ${person})`);
@@ -207,10 +205,6 @@ beforeAll(async () => {
     await admin.execute(sql`update intake.application_source set file_ids = array[${fileId}::uuid]
       where id = (select s.id from intake.application_source s join intake.application a on a.id = s.application_id
         where a.person_id = ${person} limit 1)`);
-    await admin.execute(sql`insert into search.chunk (id, workspace_id, owner_module, owner_id, chunk_index, start_offset,
-      end_offset, text_hash, embedding, created_at)
-      select gen_random_uuid(), ${ws}, 'evidence', i.id, 0, 0, 10, 'h', array_fill(0.1::real, array[3072])::halfvec(3072), ${NOW.toISOString()}::timestamptz
-      from evidence.item i where i.candidate_id = ${person} limit 1`);
     await admin.execute(sql`insert into notifications.message (id, workspace_id, template, recipient_hash, sealed, status,
       caused_by, created_at, candidate_id) values (gen_random_uuid(), ${ws}, 'recruiter-message', 'h', 'sealed', 'sent',
       gen_random_uuid(), ${NOW.toISOString()}::timestamptz, ${person})`);
@@ -285,7 +279,6 @@ describe('Feature: Erasure across modules (AIV-P1-406)', () => {
       'audit.note.person_id',
       'candidates.person_identifier.person_id',
       'candidates.person',
-      'search.chunk',
       'files.file',
     ])
       expect(caraBefore[table], table).toBeGreaterThan(0);

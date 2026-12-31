@@ -8,7 +8,7 @@ import { getEvidence } from '@/server/evidence';
 import { getIntake } from '@/server/intake';
 import { getJobs } from '@/server/jobs';
 import { inActiveWorkspace } from '@/server/workspace';
-import { preview, searchResults, searchSchema, type EvidenceFound, type SearchResults } from '../domain/search.ts';
+import { preview, searchResults, searchSchema, type EvidenceResult, type SearchResults } from '../domain/search.ts';
 
 // The top-bar search (AIV-P1-049, AIV-P1-162). Only the active workspace is read, through contracts that apply its
 // row-level security and the member's job scope (ADR-005), so another workspace's "Sara" is never returned. The query
@@ -57,16 +57,13 @@ export async function searchWorkspace(input: unknown): Promise<Omit<SearchResult
 }
 
 /**
- * The member's applicants' evidence by meaning (AIV-P1-162), which the evidence contract redacts, embeds and authorises
- * per job. Its own action, so Jobs and Candidates never wait on the model; `unavailable` when it cannot run (no model,
- * an outage, a spent AI budget). Each result links to the item its job's profile shows, or to the profile alone.
+ * The member's applicants' evidence that holds the query's words (AIV-P1-162, AIV-P1-794), which the evidence contract
+ * authorises per job. Its own action, so Jobs and Candidates never wait on it. Each result links to the item its job's
+ * profile shows, or to the profile alone.
  */
-// shortcut: the embedding call and the index's own `withWorkspace` (on the side pool) run inside this request's
-// transaction, so a burst of searches waits for connections and fails after the pool's 10 s acquire time (AIV-P1-421);
-// split it into steps as `explainRanking` does if pilot recruiters see it.
-export async function searchEvidence(input: unknown): Promise<EvidenceFound | null> {
+export async function searchEvidence(input: unknown): Promise<EvidenceResult[] | null> {
   const parsed = searchSchema.safeParse(input);
-  if (!parsed.success) return { evidence: [], unavailable: false };
+  if (!parsed.success) return [];
   try {
     const result = await inActiveWorkspace(async (ctx) => {
       const jobs = await visibleJobs(ctx);
@@ -78,22 +75,15 @@ export async function searchEvidence(input: unknown): Promise<EvidenceFound | nu
     });
     if (!result) return null;
     const { found, nameOf } = result.value;
-    if (found.status === 'unavailable') {
-      log.info({ area: 'search' }, 'evidence search unavailable');
-      return { evidence: [], unavailable: true };
-    }
-    log.info({ area: 'search', 'credalent.search.evidence': found.hits.length }, 'evidence searched');
-    return {
-      evidence: found.hits.map((hit) => ({
-        itemId: hit.itemId,
-        name: nameOf.get(hit.candidateId) ?? null,
-        label: hit.label,
-        excerpt: preview(hit.excerpt),
-        provenance: hit.provenance,
-        href: `${profileHref(hit.candidateId, hit.jobId)}${hit.anchorItemId ? `#${evidenceAnchor(hit.anchorItemId)}` : ''}`,
-      })),
-      unavailable: false,
-    };
+    log.info({ area: 'search', 'credalent.search.evidence': found.length }, 'evidence searched');
+    return found.map((hit) => ({
+      itemId: hit.itemId,
+      name: nameOf.get(hit.candidateId) ?? null,
+      label: hit.label,
+      excerpt: preview(hit.excerpt),
+      provenance: hit.provenance,
+      href: `${profileHref(hit.candidateId, hit.jobId)}${hit.anchorItemId ? `#${evidenceAnchor(hit.anchorItemId)}` : ''}`,
+    }));
   } catch (error) {
     return failed(error, 'evidence search');
   }
