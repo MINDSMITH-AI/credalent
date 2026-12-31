@@ -37,7 +37,7 @@ describe('Scenario: Add a required skill', () => {
       <>
         <CompetencySkills
           skills={[row({ weightPercent: 50 }), row({ skillKey: 'x_one', name: 'Elsewhere', competencies: ['Cost'] })]}
-          competency={{ name: 'retrieval  DESIGN' }}
+          competency={{ name: 'retrieval  DESIGN', levelNeeded: 4, type: 'mandatory' }}
         />
       </>,
     );
@@ -50,8 +50,30 @@ describe('Scenario: Add a required skill', () => {
   });
 
   it('marks a skill private to the workspace', () => {
-    ui(<CompetencySkills skills={[row({ source: 'workspace' })]} competency={{ name: 'Retrieval design' }} />);
+    ui(
+      <CompetencySkills
+        skills={[row({ source: 'workspace' })]}
+        competency={{ name: 'Retrieval design', levelNeeded: 4, type: 'mandatory' }}
+      />,
+    );
     expect(screen.getByText('Private to this workspace')).toBeTruthy();
+  });
+});
+
+// AIV-P1-781 (F75).
+describe('Scenario: One need has one level', () => {
+  it('points out a skill that asks less than the competency naming it, and nothing once they agree', () => {
+    const competency = { name: 'Strong Python programming skills', levelNeeded: 4, type: 'mandatory' as const };
+    const python = { name: 'Python', competencies: [competency.name] };
+    ui(<CompetencySkills skills={[row({ ...python, levelNeeded: 3, type: 'desirable' })]} competency={competency} />);
+    expect(
+      screen.getByText(
+        /“Strong Python programming skills” asks for Advanced \(4 of 5\) · Mandatory, and the skill Python for Proficient \(3 of 5\) · Desirable\./,
+      ),
+    ).toBeTruthy();
+    cleanup();
+    ui(<CompetencySkills skills={[row(python)]} competency={competency} />);
+    expect(screen.queryByText(/One need, two levels/)).toBeNull();
   });
 });
 

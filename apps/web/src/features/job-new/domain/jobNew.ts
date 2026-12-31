@@ -306,8 +306,8 @@ export type DetailsValues = Partial<
 
 /**
  * The extracted details as form values (AIV-P1-670, AIV-P1-687). The company is a client of an agency when its name is one
- * of the workspace's clients, else left out; a team's company is its own team name when no department is stated. Nothing
- * is guessed: a missing detail stays empty.
+ * of the workspace's clients, else left out: it is never the team (AIV-P1-781). Nothing is guessed: a missing detail stays
+ * empty.
  */
 export function detailsToValues(
   details: Pick<ExtractedDetails, 'title' | 'company' | 'location' | 'workMode' | 'team' | 'seniority' | 'facts'>,
@@ -315,7 +315,6 @@ export function detailsToValues(
 ): DetailsValues {
   const company = details.company?.value.trim().toLowerCase();
   const client = company ? clients?.find((c) => c.label.trim().toLowerCase() === company) : undefined;
-  const team = details.team?.value ?? (clients ? undefined : details.company?.value);
   // Some days in the office, not all five, is hybrid; anything else stays as stated.
   const days = details.facts?.officeDaysPerWeek;
   const workMode = details.workMode?.value ?? (days && days < 5 ? ('hybrid' as const) : undefined);
@@ -324,7 +323,7 @@ export function detailsToValues(
     ...(details.location && { location: details.location.value }),
     ...(workMode && { workMode }),
     ...(client && { clientId: client.value }),
-    ...(team && { team }),
+    ...(details.team && { team: details.team.value }),
     ...(details.seniority && {
       seniorityTrack: details.seniority.value.track,
       seniorityLevel: details.seniority.value.level,

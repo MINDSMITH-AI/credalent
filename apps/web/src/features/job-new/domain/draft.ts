@@ -674,6 +674,23 @@ export function descriptionMarks(
 }
 
 /**
+ * The description's lines that nothing accounts for (AIV-P1-781): no kept competency cites any of the line, and none of it
+ * was left out. A heading alone ("Requirements:") asks for nothing and is not one.
+ * shortcut: a line cited in part ("Python, SQL and clear English" cited for Python) counts as used; the page highlights
+ * the cited part only, so list the rest too if recruiters miss it.
+ */
+export function unusedLines(
+  description: string,
+  used: readonly { start: number; end: number }[],
+): { line: string; start: number }[] {
+  return [...sentences.segment(description)].flatMap(({ segment, index }) => {
+    const line = segment.replace(/^\s*(?:[-*•]|\d+[.)])\s+/, '').trim();
+    const taken = used.some((u) => u.start < index + segment.trimEnd().length && index < u.end);
+    return !line || line.endsWith(':') || taken ? [] : [{ line, start: index }];
+  });
+}
+
+/**
  * The summary strip and the "Missing skills" tab (AIV-P1-698), over the kept competencies in the order the page lists
  * them: counts, the skills under them (each name once; `forReview` those the catalogue lacks) and one weight block each.
  * A suggested skill that was not picked is not a skill of the competency.

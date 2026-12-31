@@ -712,6 +712,52 @@ describe('Every open job is listed automatically (AIV-P1-668)', () => {
     expect(entry?.after.listing).toBe('not_listed_names_client');
   });
 
+  /** Approves as the scoring guide's preview does (AIV-P1-781). */
+  const confirm = async (jobId: string, evidence: string[], options: { keepOffJobsPage?: boolean } = {}) => {
+    const competencies = rubricOf(evidence.map((_, i) => [`Need ${i + 1}`, 100 / evidence.length, 3])).map((c, i) => ({
+      ...c,
+      evidenceExpected: evidence[i] ?? '',
+    }));
+    const version = await as((ctx) => auto.saveRubric(ctx, jobId, { successStatement: 'Ships.', competencies }));
+    await as((ctx) =>
+      auto.approveRubric(ctx, version.id, 'Synthetic: approved for the test.', { ...options, evidenceShown: true }),
+    );
+  };
+
+  // SAFETY: mutation check: keepOffJobsPage ignored in approveRubric -> this test failed (the job was listed)
+  it('Scenario: Approving with "Keep this job off the Jobs page" never lists it, and it can be shown later (F77)', async () => {
+    const id = (await make('Kept Off QA Engineer')).id;
+    await confirm(id, ['A test suite you can open'], { keepOffJobsPage: true });
+    expect(await listed()).not.toContain('Kept Off QA Engineer');
+    expect(await events(id)).toEqual([]);
+    expect((await audited(id, 'job.hidden'))[0]?.after).toEqual({ hidden: true });
+    await as((ctx) => auto.showJob(ctx, id));
+    expect(await listed()).toContain('Kept Off QA Engineer');
+  });
+
+  // SAFETY: mutation check: the evidenceShown test removed from approveRubric -> this test failed (evidence nobody
+  // confirmed for candidates was listed)
+  it('Scenario: The public page says what evidence is asked, once an approver confirmed it (F79)', async () => {
+    const shown = (await make('Evidence QA Engineer')).id;
+    await confirm(shown, ['A test suite for a payments flow', 'A release checklist']);
+    expect((await find('Evidence QA Engineer'))?.competencies.map((c) => c.candidateEvidence)).toEqual([
+      'A test suite for a payments flow',
+      'A release checklist',
+    ]);
+    await approveWith(auto, (await make('Unconfirmed QA Engineer')).id);
+    expect((await find('Unconfirmed QA Engineer'))?.competencies.every((c) => c.candidateEvidence === null)).toBe(true);
+  });
+
+  // SAFETY: mutation check: dropped the client test from showEvidenceToCandidates -> this test failed
+  it('Scenario: Evidence that names the client keeps the fallback, and the job is still listed (F79)', async () => {
+    const id = (await make('Client Evidence QA Engineer', { clientId })).id;
+    await confirm(id, [`Tests for ${CLIENT.toUpperCase()} releases`, 'A release checklist']);
+    expect((await find('Client Evidence QA Engineer'))?.competencies.map((c) => c.candidateEvidence)).toEqual([
+      null,
+      'A release checklist',
+    ]);
+  });
+
   // SAFETY: mutation check: dropped the client-name check from writePublicJob -> this test failed
   it('Scenario: Editing a listed client job so its title names the client hides it', async () => {
     const id = (await make('Edited Client QA Engineer', { clientId })).id;

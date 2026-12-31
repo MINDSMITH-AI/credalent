@@ -43,6 +43,8 @@ const decision = (more: Partial<RubricDecisionView> = {}): RubricDecisionView =>
   onApprovingChange: vi.fn(),
   reason: '',
   onReason: vi.fn(),
+  keepOff: false,
+  onKeepOff: vi.fn(),
   onApprove: vi.fn(async () => {}),
   onStartReturn: vi.fn(),
   onCancelReturn: vi.fn(),
@@ -52,7 +54,7 @@ const decision = (more: Partial<RubricDecisionView> = {}): RubricDecisionView =>
   ...more,
 });
 type Shown = Parameters<typeof RubricDecision>[0] &
-  Pick<Parameters<typeof RubricDecisionActions>[0], 'flagged'> & { canSend: boolean };
+  Pick<Parameters<typeof RubricDecisionActions>[0], 'flagged' | 'canSend' | 'listing' | 'canKeepOff' | 'forClient'>;
 // The panel and its head buttons, as RubricEditable places them (AIV-P1-508).
 const show = (more: Partial<Shown> = {}) => {
   const props: Shown = {
@@ -63,6 +65,9 @@ const show = (more: Partial<Shown> = {}) => {
     canSend: false,
     withOwner: false,
     flagged: [],
+    listing: null,
+    canKeepOff: true,
+    forClient: false,
     ...more,
   };
   return render(
@@ -133,7 +138,7 @@ describe('Scenario: Approve (AIV-P1-014)', () => {
 
   it('with no flagged line the preview says nothing about the description', () => {
     show({ decision: decision({ approving: true }) });
-    expect(screen.queryByText(/as written/)).toBeNull();
+    expect(screen.queryByText(/reads? th(is|ese) lines? as written/)).toBeNull();
   });
 
   it('only Confirm approves; Cancel closes the preview and approves nothing', async () => {
@@ -144,6 +149,41 @@ describe('Scenario: Approve (AIV-P1-014)', () => {
     expect(d.onApprove).not.toHaveBeenCalled();
     await userEvent.click(screen.getByRole('button', { name: 'Confirm approval' }));
     expect(d.onApprove).toHaveBeenCalledOnce();
+  });
+
+  // AIV-P1-781 Scenario: Approval says the job goes public (F77).
+  it('says the job goes on the public Jobs page at once, and offers to keep it off', async () => {
+    const d = decision({ approving: true, reason: 'Ready' });
+    show({ decision: d, listing: 'goesPublic' });
+    const card = screen.getByRole('dialog', { name: 'Preview: approve scoring guide version 2' });
+    expect(card.textContent).toContain('The job also appears on the public Jobs page at once.');
+    await userEvent.click(within(card).getByRole('checkbox', { name: 'Keep this job off the Jobs page' }));
+    expect(d.onKeepOff).toHaveBeenCalledWith(true);
+    expect(d.onApprove).not.toHaveBeenCalled();
+    expect((await axe.run(card)).violations).toEqual([]);
+    cleanup();
+    show({ decision: decision({ approving: true, keepOff: true }), listing: 'goesPublic' });
+    expect(screen.queryByText(/appears on the public Jobs page/)).toBeNull();
+  });
+
+  it('tells a hiring owner, who may not hide a job, without the choice; and says nothing when it is not listed', () => {
+    show({ decision: decision({ approving: true }), listing: 'goesPublic', canKeepOff: false });
+    expect(screen.getByText(/appears on the public Jobs page at once/)).toBeTruthy();
+    expect(screen.queryByRole('checkbox')).toBeNull();
+    cleanup();
+    show({ decision: decision({ approving: true }) });
+    expect(screen.queryByText(/public Jobs page/)).toBeNull();
+  });
+
+  // F79: what candidates will read is on the card before Confirm.
+  it('shows each competency’s evidence and says candidates read it', () => {
+    show({ decision: decision({ approving: true }) });
+    const card = screen.getByRole('dialog', { name: 'Preview: approve scoring guide version 2' });
+    expect(card.textContent).toContain('read each competency with its evidence, as written here.');
+    expect(card.textContent).toContain('A shipped assistant');
+    cleanup();
+    show({ decision: decision({ approving: true }), forClient: true });
+    expect(screen.getByText(/Evidence that names the client is not shown to them/)).toBeTruthy();
   });
 
   // AIV-P1-165 "No empty success box".

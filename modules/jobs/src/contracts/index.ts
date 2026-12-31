@@ -19,6 +19,7 @@ import type { RubricSkillView, RubricVersionSkills, SkillUpgradePreview } from '
 import type { FoundSkill, ListedLibrarySkill, ProposeSkillsInput, SkillsFound } from '../application/propose-skills.ts';
 import type { CompetencyDraft, DraftInput } from '../application/draft-competencies.ts';
 import type {
+  ApproveOptions,
   ApprovedRubricNames,
   MustHaveNames,
   Connector,
@@ -321,7 +322,7 @@ export {
 } from '../domain/applications.ts';
 export type { ApplicationDays, ApplicationsState } from '../domain/applications.ts';
 export { indexableJobs, jobPosting, listingAsksToPay, offeredToSearch } from '../domain/seo.ts';
-export { listedLines, PROTECTED_TRAITS, type ProtectedLine } from '../domain/fair-wording.ts';
+export { listedLines, protectedLines, PROTECTED_TRAITS, type ProtectedLine } from '../domain/fair-wording.ts';
 export {
   APPEAL_OUTCOMES,
   appealDecisionSchema,
@@ -580,12 +581,14 @@ export interface JobsContract {
    * `options.alongside` runs in the same transaction before the audit write: the caller queues the decision email there.
    * `reason` is required: the approver's own words (AIV-P1-165), trimmed, then 1 to 500 characters, or `JobError('approve_reason')`
    * before any write, recorded as the audit entry's note (AIV-P2-132).
+   * `options.keepOffJobsPage` hides the job in the same transaction (`job.publish`); `options.evidenceShown` lets candidates
+   * read each competency's evidence, which the approver saw in the preview (AIV-P1-781).
    */
   approveRubric(
     ctx: WorkspaceContext,
     rubricVersionId: string,
     reason: string,
-    options?: { revision?: number | undefined; alongside?: () => Promise<void> },
+    options?: ApproveOptions,
   ): Promise<void>;
   /**
    * As `approveRubric`, but returns the version with a note of 1 to 1,000 characters (`JobError('return_note')`); the
@@ -922,7 +925,12 @@ export interface SkillProposing {
 export type { FoundSkill, ListedLibrarySkill, ProposeSkillsInput, SkillsFound };
 export type { MustHaveNames };
 export type { RubricSkillView, RubricVersionSkills, SkillUpgradePreview };
-export { REQUIREMENT_SOURCES, SKILL_REQUIREMENTS_MAX } from '../domain/rubric-skills.ts';
+export {
+  askedByCompetencies,
+  levelConflicts,
+  REQUIREMENT_SOURCES,
+  SKILL_REQUIREMENTS_MAX,
+} from '../domain/rubric-skills.ts';
 export type { RequirementSource, SkillChange, SkillRequirement } from '../domain/rubric-skills.ts';
 
 /**

@@ -3,6 +3,7 @@
 import { ForbiddenError } from '@credalent/workspaces';
 import type { ApplicationDays, ApplicationDaysInput } from './applications.ts';
 import { isOffered, isRegionalHint, nameKey, type CatalogueVersion } from './catalogue.ts';
+import { LANGUAGE_NAMES } from './languages.ts';
 import { jobFactsSchema, type JobFacts } from './job-facts.ts';
 import { senioritySchema, type Seniority } from './seniority.ts';
 
@@ -94,9 +95,12 @@ export type Job = {
 
 export type Competency = {
   name: string;
-  /** The recruiter's words, about the candidate in the third person: never shown on the candidate site (AIV-P1-374). */
+  /** The recruiter's words, about the candidate: the candidate site never reads this field (AIV-P1-374). */
   evidenceExpected: string;
-  /** The same expectation said to the candidate ("A search system you built"); absent or null shows a fallback. */
+  /**
+   * What candidates read ("A search system you built"); absent or null shows a fallback. Set from `evidenceExpected`
+   * only when an approver confirmed the preview that shows it to them (AIV-P1-781).
+   */
   candidateEvidence?: string | null;
   weightPercent: number;
   levelNeeded: number;
@@ -320,11 +324,13 @@ export function newSuggestions<T extends { name: string }>(
   return suggestions.filter((s) => !seen.has(nameKey(s.name)) && seen.add(nameKey(s.name)));
 }
 
-// shortcut: eleven languages by their English names, and a name that is only about speaking one; give suggestions a
+// shortcut: the languages in LANGUAGE_NAMES, and a name that is only about speaking one; give suggestions a
 // kind in the draft prompt (with an eval run) when one slips through.
 // A suggestion that is only about speaking a language: "Arabic and bilingual NLP" is a skill and stays.
-const LANGUAGE_ONLY =
-  /^(?:(?:fluent|professional|business|spoken|written) )?(english|arabic|french|hindi|urdu|german|spanish|mandarin|tagalog|malayalam|tamil)(?: (?:language|communication|proficiency|fluency|skills?|spoken|written|and|verbal))*$/i;
+const LANGUAGE_ONLY = new RegExp(
+  `^(?:(?:fluent|professional|business|spoken|written) )?(${LANGUAGE_NAMES})(?: (?:language|communication|proficiency|fluency|skills?|spoken|written|and|verbal))*$`,
+  'i',
+);
 
 /**
  * Drops a suggestion for a language the description already names (AIV-P1-688): "Missing from your description" must not
@@ -535,7 +541,7 @@ export type PublicListing = {
   description: string | null;
   contract: Contract | null;
   workPattern: WorkPattern | null;
-  /** Candidate-facing text only: the recruiter's `evidenceExpected` never reaches the candidate site (AIV-P1-374). */
+  /** `candidateEvidence` only: `evidenceExpected` that no approver confirmed for candidates never leaves (AIV-P1-374). */
   competencies: { name: string; candidateEvidence: string | null; levelNeeded: number }[];
 } & ApplicationDays;
 

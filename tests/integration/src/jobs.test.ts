@@ -353,6 +353,12 @@ describe('Scenario: Approving a version supersedes the previous one', () => {
       { version: 2, status: 'awaiting_approval' },
     ]);
 
+    // SAFETY: mutation check: the job.publish check removed from approveRubric -> this test failed (AIV-P1-781)
+    // Keeping the job off the Jobs page is a publishing choice, which a hiring owner has not got: nothing is approved.
+    await expect(
+      as(HEAD, demo, (ctx) => jobs.approveRubric(ctx, v2?.id ?? '', 'Synthetic.', { keepOffJobsPage: true })),
+    ).rejects.toThrow(ForbiddenError);
+
     await as(HEAD, demo, (ctx) => jobs.approveRubric(ctx, v2?.id ?? '', 'Synthetic: approved for the test.'));
 
     expect(await statuses(demo, sae)).toEqual([

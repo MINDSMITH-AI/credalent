@@ -1,4 +1,4 @@
-import { nameKey, type Competency, type SkillChange } from '@credalent/jobs';
+import { levelConflicts, nameKey, type Competency, type SkillChange } from '@credalent/jobs';
 import { useTranslations } from '@credalent/i18n/react';
 import {
   Button,
@@ -10,6 +10,7 @@ import {
   IconButton,
   Input,
   Label,
+  Note,
   PreviewConfirmCard,
   Select,
   Textarea,
@@ -38,7 +39,7 @@ export function CompetencySkills({
   competency,
 }: {
   skills: SkillsView['rows'];
-  competency: Pick<Competency, 'name'>;
+  competency: Pick<Competency, 'name' | 'levelNeeded' | 'type'>;
 }) {
   const t = useTranslations('rubric.skills');
   const tr = useTranslations('rubric');
@@ -61,8 +62,29 @@ export function CompetencySkills({
           </li>
         ))}
       </ul>
+      <LevelConflicts skills={mine} competency={competency} />
     </div>
   );
+}
+
+/** A competency and a skill that name one need but ask different things of it are pointed out (AIV-P1-781). */
+export function LevelConflicts({
+  skills,
+  competency,
+}: {
+  skills: SkillsView['rows'];
+  competency: Pick<Competency, 'name' | 'levelNeeded' | 'type'>;
+}) {
+  const t = useTranslations('rubric.skills');
+  const tr = useTranslations('rubric');
+  const tp = useTranslations('proficiency');
+  const asks = (a: Pick<Competency, 'levelNeeded' | 'type'>) =>
+    [tp('level', { level: a.levelNeeded }), tr(`type.${a.type}`)].join(tr('separator'));
+  return levelConflicts(skills, competency).map((s) => (
+    <Note key={s.skillKey} tone="warn" lead={t('conflict')}>
+      {t('conflictBody', { competency: competency.name, asks: asks(competency), skill: s.name, skillAsks: asks(s) })}
+    </Note>
+  ));
 }
 
 type SummaryProps = {

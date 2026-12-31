@@ -18,6 +18,8 @@ const input = z.object({
   note: z.string().max(RETURN_NOTE_MAX).optional(),
   // Present only for an approval: why, from the confirm step, for the audit log (AIV-P1-165).
   reason: z.string().trim().min(1).max(APPROVAL_REASON_MAX).optional(),
+  // The approval preview's "Keep this job off the Jobs page" (AIV-P1-781).
+  keepOffJobsPage: z.boolean().optional(),
 });
 
 /**
@@ -29,7 +31,7 @@ const input = z.object({
 export async function decideRubric(raw: z.input<typeof input>): Promise<DecisionResult> {
   const parsed = input.safeParse(raw);
   if (!parsed.success) return { error: 'failed' };
-  const { jobId, versionId, revision, note, reason } = parsed.data;
+  const { jobId, versionId, revision, note, reason, keepOffJobsPage } = parsed.data;
   // An approval is confirmed with its reason (AGENTS.md 3.6); the page never sends one without.
   if (note === undefined && !reason) return { error: 'failed' };
   let result;
@@ -38,7 +40,13 @@ export async function decideRubric(raw: z.input<typeof input>): Promise<Decision
       // The email is queued before the module's audit write, which stays last (AGENTS.md 3.6).
       const email = () => queueDecisionEmail(ctx, jobId, versionId);
       if (note === undefined)
-        await getJobs().approveRubric(ctx, versionId, reason ?? '', { revision, alongside: email });
+        await getJobs().approveRubric(ctx, versionId, reason ?? '', {
+          revision,
+          alongside: email,
+          keepOffJobsPage,
+          // The preview, whose Confirm is the only caller, says candidates read each competency's evidence.
+          evidenceShown: true,
+        });
       else await getJobs().returnRubric(ctx, versionId, note, revision, email);
     });
   } catch (error) {

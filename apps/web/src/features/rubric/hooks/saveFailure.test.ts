@@ -52,17 +52,22 @@ describe('Scenario: Approving is confirmed', () => {
     const { result } = renderHook(() => useRubricDecisionController(JOB, review));
     act(() => result.current.onApprovingChange(true));
     act(() => result.current.onReason('Matches the job description'));
+    act(() => result.current.onKeepOff(true));
     act(() => result.current.onApprovingChange(false));
     expect(decideRubric).not.toHaveBeenCalled();
     expect(result.current.status).toBe('idle');
 
     act(() => result.current.onApprovingChange(true));
+    // AIV-P1-781: the choice made in a cancelled preview is not kept; the one confirmed is sent.
+    expect(result.current.keepOff).toBe(false);
+    act(() => result.current.onKeepOff(true));
     await act(() => result.current.onApprove());
     expect(decideRubric).toHaveBeenCalledExactlyOnceWith({
       jobId: JOB,
       versionId: VERSION,
       revision: 1,
       reason: 'Matches the job description',
+      keepOffJobsPage: true,
     });
     expect([result.current.status, result.current.approving]).toEqual(['approved', false]);
   });
@@ -85,6 +90,7 @@ describe('Scenario: Approving is confirmed', () => {
       versionId: VERSION,
       revision: 1,
       reason: 'Approved after review with Huda Client',
+      keepOffJobsPage: false,
     });
   });
 

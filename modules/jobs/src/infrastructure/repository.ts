@@ -423,6 +423,22 @@ export function jobStore(tx: Tx): JobStore {
         .set({ codeReading: on })
         .where(and(jobWhere(workspaceId), eq(job.id, jobId)));
     },
+    async showEvidenceToCandidates(workspaceId, versionId, client) {
+      await tx
+        .update(competency)
+        .set({ candidateEvidence: sql`${competency.evidenceExpected}` })
+        .where(
+          and(
+            eq(competency.workspaceId, workspaceId),
+            eq(competency.rubricVersionId, versionId),
+            isNull(competency.candidateEvidence),
+            // SAFETY: evidence that names the client never reaches the candidate site (AGENTS.md 1.9, AIV-P1-781).
+            client?.trim()
+              ? sql`position(lower(${client.trim()}) in lower(${competency.evidenceExpected})) = 0`
+              : undefined,
+          ),
+        );
+    },
     async setHidden(workspaceId, jobId, hidden) {
       await tx
         .update(job)
