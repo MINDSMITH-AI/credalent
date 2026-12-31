@@ -7,7 +7,13 @@ import { codeReadingStore } from './infrastructure/codeReadingStore.ts';
 import { backlogCounts } from './infrastructure/backlog.ts';
 import { isIndependent } from './domain/corroboration.ts';
 import { ownNamesFromCv } from './domain/cv.ts';
-import { classifyAuthorship, parseRepositoryUrl, provenLogin, strengthCapOf } from './domain/repository.ts';
+import {
+  classifyAuthorship,
+  othersCommitted,
+  parseRepositoryUrl,
+  provenLogin,
+  strengthCapOf,
+} from './domain/repository.ts';
 import { createHash, randomBytes } from 'node:crypto';
 import {
   BudgetExceeded,
@@ -541,7 +547,15 @@ export const readEvidenceForJobAsSystem = async (tx: Tx, workspaceId: string, ca
     const independent =
       !!owner &&
       isIndependent(
-        { id: source.id, kind: 'repository', commitHistory: true, loginProven, via: read.via, owner, pullRequests: [] },
+        {
+          id: source.id,
+          kind: 'repository',
+          sharedHistory: othersCommitted(measured),
+          loginProven,
+          via: read.via,
+          owner,
+          pullRequests: [],
+        },
         logins,
       );
     for (const file of files) {

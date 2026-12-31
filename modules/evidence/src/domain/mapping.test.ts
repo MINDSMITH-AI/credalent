@@ -1,4 +1,4 @@
-import { AUTHORSHIP_LIMIT, NO_LOGIN_LIMIT } from './repository.ts';
+import { AUTHORSHIP_LIMIT, NO_LOGIN_LIMIT, SHORT_HISTORY_LIMIT } from './repository.ts';
 import { createHash } from 'node:crypto';
 import { findQuote } from '@credalent/ai';
 import { describe, expect, it } from 'vitest';
@@ -18,6 +18,8 @@ import {
   settleProvenance,
   servedBy,
   COALESCE_MARGIN_MS,
+  CONFIRMED_LEVEL_LIMIT,
+  commentLines,
   mappingMethod,
   sourceFingerprint,
   sourceText,
@@ -45,6 +47,8 @@ const repo = (over: Partial<MapSource> = {}): MapSource => ({
   hasLogin: true,
   claimOnly: false,
   answerLink: false,
+  shortHistory: false,
+  commentSpans: [],
   declarationSpans: [],
   documentSpans: [],
   noEvidenceSpans: [],
@@ -59,6 +63,8 @@ const cv: MapSource = {
   hasLogin: false,
   claimOnly: false,
   answerLink: false,
+  shortHistory: false,
+  commentSpans: [],
   declarationSpans: [],
   documentSpans: [],
   noEvidenceSpans: [],
@@ -534,6 +540,8 @@ const own = (kind: MapSource['kind'], id: string = kind): MapSource => ({
   hasLogin: false,
   claimOnly: false,
   answerLink: false,
+  shortHistory: false,
+  commentSpans: [],
   declarationSpans: [],
   documentSpans: [],
   noEvidenceSpans: [],
@@ -544,7 +552,7 @@ const own = (kind: MapSource['kind'], id: string = kind): MapSource => ({
 const origin = (id: string, kind: MapSource['kind']) => ({
   id,
   kind,
-  commitHistory: false,
+  sharedHistory: false,
   via: null,
   owner: null,
   pullRequests: [],
@@ -1168,6 +1176,8 @@ const repoSource = (id: string): MapSource => ({
   hasLogin: false,
   claimOnly: false,
   answerLink: false,
+  shortHistory: false,
+  commentSpans: [],
   declarationSpans: [],
   documentSpans: [],
   noEvidenceSpans: [],
@@ -1218,6 +1228,101 @@ it('a skill requiring implementation cannot be backed by author counts or a path
     ['claim', 2],
     ['submitted', 2],
   ]);
+});
+
+describe('AIV-P1-790: guards on what a repository and a confirmation can show', () => {
+  it('finds the comment lines of a code file, by line and by block', () => {
+    const text = [
+      '// Expert-level suite covering every payment path',
+      "import { test } from '@playwright/test';",
+      '/** Each test sets up',
+      ' * its own data. */',
+      "test('pays', async () => {",
+      '  # not a comment in this language, but prose all the same',
+      '  await pay(); // a comment after code is not found',
+      '  #count = 0;',
+      '});',
+      '"""A docstring on one line."""',
+      '-- a SQL comment',
+    ].join('\n');
+    expect(commentLines(text, 0).map((s) => text.slice(s.start, s.end).trim())).toEqual([
+      '// Expert-level suite covering every payment path',
+      '/** Each test sets up',
+      '* its own data. */',
+      '# not a comment in this language, but prose all the same',
+      '"""A docstring on one line."""',
+      '-- a SQL comment',
+    ]);
+  });
+
+  // SAFETY: mutation check: `overlaps(source.commentSpans, ...)` removed from `claim` in guardLinks -> this test failed
+  it('a quoted comment of a test file is a claim whatever the model labels it; its code is the work', () => {
+    const path = 'tests/checkout.spec.ts';
+    const comment = '// Expert-level suite covering every payment path';
+    const code = 'await expect(page.getByRole("status")).toHaveText("Paid")';
+    const read = sourceText(
+      'suite',
+      ['authored 52 of 60 commits'],
+      [],
+      [{ path, text: `${comment}\n${code}`, document: false }],
+    );
+    expect(read.commentSpans.map((s) => read.text.slice(s.start, s.end))).toEqual([comment]);
+    const { links } = guard(
+      [comment, code].map((line) =>
+        link({ quote: line, start: read.text.indexOf(line), level: 4, strength: 'medium' }),
+      ),
+      [repo({ ...read })],
+    );
+    expect(links.map((l) => [l.provenance, l.strength, l.limit === CLAIM_LIMIT])).toEqual([
+      ['claim', 'supporting', true],
+      ['submitted', 'medium', false],
+    ]);
+    // A test plan is prose throughout and is held by its own cap, not by this rule.
+    expect(
+      sourceText('suite', [], [], [{ path: 'docs/test-plan.md', text: '# Plan', document: true }]).commentSpans,
+    ).toEqual([]);
+  });
+
+  // SAFETY: mutation check: removed the `shortHistory` cap in guardLinks -> this test failed (Strong, the model's limit)
+  it('a repository pushed in one or two commits is Medium at most and says so, corroborated or not', () => {
+    const sources = [repo({ shortHistory: true })];
+    const { links } = guard([link({ quote: 'authored 1 of 1 commits', level: 5 })], sources);
+    expect(links).toMatchObject([{ strength: 'medium', ceiling: 'medium', level: 4, limit: SHORT_HISTORY_LIMIT }]);
+    expect(settleProvenance(links, sources, new Set(links))).toMatchObject([
+      { provenance: 'corroborated', strength: 'medium', level: 4, limit: SHORT_HISTORY_LIMIT },
+    ]);
+    expect(alone()).toMatchObject([{ strength: 'strong', level: 5 }]);
+  });
+
+  // SAFETY: mutation check: ignored the confirmed level in settleProvenance -> this test failed (the letter kept level 4)
+  it('the candidate’s own account is confirmed only as far as the independent source shows', () => {
+    const sources = [own('document', 'letter'), repo()];
+    const { links } = guard([expert('letter'), link({ competencyId: LLM, level: 2 })], sources);
+    const [letter, work] = links;
+    if (!letter || !work) throw new Error('two links expected');
+    const settled = settleProvenance(
+      links,
+      sources,
+      new Map([
+        [letter, 2],
+        [work, Infinity],
+      ]),
+    );
+    expect(settled.map((l) => [l.sourceId, l.provenance, l.level, l.limit === CONFIRMED_LEVEL_LIMIT])).toEqual([
+      ['letter', 'corroborated', 2, true],
+      ['repo', 'corroborated', 2, false],
+    ]);
+    // Inspected work is never lowered by what confirms it, nor an account confirmed at or above its own level.
+    const kept = settleProvenance(
+      links,
+      sources,
+      new Map([
+        [letter, 5],
+        [work, 1],
+      ]),
+    );
+    expect(kept.map((l) => l.level)).toEqual([4, 2]);
+  });
 });
 
 // AIV-P1-561: each new kind's ceiling and limit.

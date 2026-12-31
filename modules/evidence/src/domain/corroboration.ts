@@ -10,8 +10,8 @@ import type { RepositoryVia } from './repository.ts';
 export type OriginSource = {
   id: string;
   kind: SourceKind;
-  /** A read repository whose commit history was measured (AIV-P1-026). */
-  commitHistory: boolean;
+  /** A read repository whose measured commit history (AIV-P1-026) holds a commit that is not the candidate's. */
+  sharedHistory: boolean;
   /** The measured commits or merged PRs match a proven account. Missing on older reads. */
   loginProven?: boolean;
   /** How the repository read came about: `cv_profile` when the CV's GitHub profile led to it (AIV-P1-183). */
@@ -34,26 +34,35 @@ const mergedByAnotherMaintainer = (pr: OriginSource['pullRequests'][number], log
 
 /**
  * Whether the source is an origin the candidate does not control: a measured commit history in a
- * repository someone else owns, or an upstream repository every one of whose pull requests another maintainer merged
+ * repository someone else owns and someone else committed to, or an upstream repository every one of whose pull requests another maintainer merged
  * (one self-merge there means the candidate can merge their own work into it). CVs, documents, write-ups and portal
  * submissions are the candidate's own account, and so is a repository the CV's GitHub profile led to or one under a
  * login she supplied (AIV-P1-183); an interview note is not one of the ticket's independent origins (it records what
  * the candidate said), so it never corroborates either.
  */
 // shortcut: published benchmarks and employer system records have no source kind yet; add them here with the kind. An
-// organisation the candidate controls is not known (only her supplied logins and the CV's profile), so its
-// repositories count as others'; treat them as hers once the candidate confirms her logins and organisations (AIV-P1-187).
+// organisation the candidate controls is not known (only her supplied logins and the CV's profile): its repository
+// counts as another's once anyone else has a commit in it, and a commit's author is whatever its writer typed; treat
+// them as hers once the candidate confirms her logins and organisations (AIV-P1-187).
 export function isIndependent(source: OriginSource, logins: readonly string[]): boolean {
   if (source.kind !== 'repository' || !source.loginProven) return false;
   // SAFETY: her own GitHub account never confirms itself (AGENTS.md 1.6).
   if (source.via === 'cv_profile') return false;
   if (source.owner !== null && logins.includes(source.owner)) return false;
   if (source.pullRequests.length) return source.pullRequests.every((pr) => mergedByAnotherMaintainer(pr, logins));
-  return source.commitHistory;
+  // SAFETY: a repository under another name where every commit is hers shows no second person: her own organisation
+  // or second account never confirms her (AIV-P1-790, AGENTS.md 1.6).
+  return source.sharedHistory;
 }
 
 /** A link the rules read: the competency, the source it cites and the provenance the mapping guards gave it. */
-export type RuleLink = { competencyId: string; sourceId: string; provenance: Provenance; excerpt: string };
+export type RuleLink = {
+  competencyId: string;
+  sourceId: string;
+  provenance: Provenance;
+  excerpt: string;
+  level: number;
+};
 
 /** The origin of each source: its near-duplicate group (AIV-P1-071), or itself when it is in none. */
 const originOf = (groups: readonly (readonly string[])[]) => (sourceId: string) => {
@@ -67,8 +76,13 @@ type ReferenceTarget = {
   claims: readonly (Pick<ReferenceClaim, 'answer'> & { sourceId: string; competencies: string[]; excerpt: string })[];
 };
 
-/** A reference confirms just the identified item. A CV or any other claim always stays a claim. */
-// shortcut: independent repository histories and upstream merges still corroborate per competency; narrow them when claim matching supports code.
+/**
+ * Each corroborated link, with the highest level it is confirmed at (AIV-P1-790): no bound (Infinity) for an independent
+ * origin's own link and for the one item a reference confirms, else the highest level an independent origin shows on
+ * the competency. A CV or any other claim always stays a claim.
+ */
+// shortcut: independent repository histories and upstream merges still corroborate per competency, bounded by level
+// only; narrow them to the claim when claim matching supports code.
 export function corroboratedItems<L extends RuleLink>(input: {
   links: readonly L[];
   sources: readonly OriginSource[];
@@ -76,19 +90,20 @@ export function corroboratedItems<L extends RuleLink>(input: {
   logins: readonly string[];
   references?: readonly ReferenceTarget[];
   withheld?: ReadonlySet<string>;
-}): Set<L> {
+}): Map<L, number> {
   const origin = originOf(input.originGroups);
   const independent = new Set(input.sources.filter((s) => isIndependent(s, input.logins)).map((s) => s.id));
   const excluded = new Set(
     input.sources.filter((s) => s.kind === 'interview_note' || s.kind === 'reference_call').map((s) => s.id),
   );
-  const result = new Set<L>();
+  const result = new Map<L, number>();
   const eligible = input.links.filter(
     (l) => l.provenance === 'submitted' && !excluded.has(l.sourceId) && !input.withheld?.has(l.sourceId),
   );
   for (const own of Map.groupBy(eligible, (l) => l.competencyId).values()) {
-    if (new Set(own.map((l) => origin(l.sourceId))).size >= 2 && own.some((l) => independent.has(l.sourceId))) {
-      for (const l of own) result.add(l);
+    const shown = own.filter((l) => independent.has(l.sourceId)).map((l) => l.level);
+    if (new Set(own.map((l) => origin(l.sourceId))).size >= 2 && shown.length) {
+      for (const l of own) result.set(l, independent.has(l.sourceId) ? Infinity : Math.max(...shown));
     }
   }
   for (const ref of input.references ?? []) {
@@ -99,7 +114,7 @@ export function corroboratedItems<L extends RuleLink>(input: {
         (l) =>
           l.sourceId === claim.sourceId && l.excerpt === claim.excerpt && claim.competencies.includes(l.competencyId),
       );
-      if (matches.length === 1 && matches[0]) result.add(matches[0]);
+      if (matches.length === 1 && matches[0]) result.set(matches[0], Infinity);
     }
   }
   return result;
