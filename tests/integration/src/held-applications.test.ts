@@ -5,6 +5,8 @@ import { createRequire } from 'node:module';
 import { join } from 'node:path';
 import { BudgetExceeded, createAiClient, fakeProvider } from '@credalent/ai';
 import { createAssessment, createAssessmentHandlers } from '@credalent/assessment/composition';
+import type { MockLanguageModelV4 } from 'ai/test';
+import { UNNAMED_APPLICANT } from '@credalent/candidates';
 import { createAudit } from '@credalent/audit/composition';
 import {
   createCandidates,
@@ -23,6 +25,7 @@ import {
   createEvidence,
   createEvidenceMappingHandlers,
   createEvidenceRecords,
+  createMatchEvidence,
   createFileReadHandlers,
   createReleasedReadsHandler,
   EVIDENCE_QUEUE,
@@ -52,13 +55,14 @@ import type { WorkspaceContext, WorkspacesContract } from '@credalent/workspaces
 import { createAiTokenBudget, createWorkspaces } from '@credalent/workspaces/composition';
 import { PostgreSqlContainer, type StartedPostgreSqlContainer } from '@testcontainers/postgresql';
 import { sql, type SQL } from 'drizzle-orm';
+
 import { http, HttpResponse } from 'msw';
 import { setupServer } from 'msw/node';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { failUnmocked } from './unmocked.ts';
 
 // AIV-P2-160 against real PostgreSQL (as aivera_app): an arrival's CV is read and nothing else until a person picks
-// them. Document Intelligence is msw, the model a fake that counts its calls. Synthetic cast only.
+// them, with no model call (AIV-P2-251). Document Intelligence is msw, the model a fake that counts its calls. Synthetic cast only.
 
 const rolesSql = readFileSync(createRequire(import.meta.url).resolve('@credalent/db/sql/roles.sql'), 'utf8');
 const dbCli = join(import.meta.dirname, '..', '..', '..', 'packages', 'db', 'src', 'cli.ts');
@@ -71,7 +75,7 @@ const recorded = JSON.parse(
 // The recorded layout with a repository, a portfolio and a profile the CV links.
 const layout = structuredClone(recorded);
 layout.analyzeResult.content +=
-  '\nhttps://github.com/fatima-credalent-example/cv-work\nhttps://fatima.credalent.example/case\nhttps://github.com/fatima-credalent-example\n';
+  '\nNo experience with Cypress.\nmaria.santos@example.com | +971 50 000 0001\nhttps://github.com/fatima-credalent-example/cv-work\nhttps://fatima.credalent.example/case\nhttps://github.com/fatima-credalent-example\n';
 
 const AYESHA = '0190d4a2-0000-7000-8000-00000000a1e1';
 const NOW = new Date('2026-12-20T09:00:00.000Z');
@@ -91,16 +95,19 @@ const competencies = [
   },
 ];
 
+/** What the paid reader answers, what it was asked, and what happens once a parse has found its person held. */
+let served = layout;
+let analyzeCalls = 0;
+let whileReading: (() => Promise<unknown>) | undefined;
 const docintel = setupServer(
-  http.post(
-    `${DI}/documentintelligence/documentModels/prebuilt-layout:analyze`,
-    () =>
-      new HttpResponse(null, {
-        status: 202,
-        headers: { 'operation-location': `${DI}/documentintelligence/analyzeResults/1` },
-      }),
-  ),
-  http.get(`${DI}/documentintelligence/analyzeResults/1`, () => HttpResponse.json(layout)),
+  http.post(`${DI}/documentintelligence/documentModels/prebuilt-layout:analyze`, async () => {
+    analyzeCalls++;
+    return new HttpResponse(null, {
+      status: 202,
+      headers: { 'operation-location': `${DI}/documentintelligence/analyzeResults/1` },
+    });
+  }),
+  http.get(`${DI}/documentintelligence/analyzeResults/1`, () => HttpResponse.json(served)),
 );
 
 let container: StartedPostgreSqlContainer;
@@ -127,6 +134,9 @@ const mappingRequests = () =>
 /** Model calls the mapping made, and how many more the daily budget allows. */
 let mappingCalls = 0;
 let budgetLeft = Infinity;
+/** The model's CV parses, and whether today's budget has room for one. */
+let parseCalls = 0;
+let parseBudgetSpent = false;
 const interviews: string[] = [];
 const stored = new Map<string, { data: Buffer; contentType: string }>();
 const blobs: BlobStore = {
@@ -158,6 +168,38 @@ const reads = async (candidateId: string) => ({
 const NONE = { repository: 0, link: 0, profile: 0 };
 const kept = (candidateId: string) =>
   count(sql`select count(*) as n from evidence.kept_read where candidate_id = ${candidateId}`);
+const cvItems = (candidateId: string) =>
+  count(
+    sql`select count(*) as n from evidence.item i join evidence.source s on s.id = i.source_id
+          where s.candidate_id = ${candidateId} and s.kind = 'cv'`,
+  );
+const cvStatus = async (candidateId: string) =>
+  (await rows(sql`select status from evidence.cv_parse where candidate_id = ${candidateId}`)).map((r) => r['status']);
+const mustHave = (id: string, skill: string) => ({ id, name: `Delivery ${id}`, evidenceExpected: '', skills: [skill] });
+/** Her three must-haves, one for each answer the CV's text gives. */
+const mentionsOf = async (candidateId: string, workspaceId = w1) =>
+  (
+    await as(workspaceId, (ctx) =>
+      evidence.listCvMentionsForJobs(
+        { ...ctx, workspaceId: w1 },
+        new Map([
+          [
+            job,
+            {
+              candidateIds: [candidateId],
+              mustHaves: [
+                mustHave('c1', 'retrieval evaluation'),
+                mustHave('c2', 'Playwright'),
+                mustHave('c3', 'Cypress'),
+              ],
+            },
+          ],
+        ]),
+      ),
+    )
+  )
+    .get(job)
+    ?.get(candidateId);
 const results = (candidateId: string) =>
   count(sql`select count(*) as n from assessment.result where candidate_id = ${candidateId}`);
 const releaseAudits = (candidateId: string) =>
@@ -281,6 +323,15 @@ beforeAll(async () => {
     approvedRubric,
   );
   files = createFiles({ db: app, workspaces, audit, blobs, malwareScanning: false, now: () => NOW });
+  const parser = fakeProvider({
+    completion: JSON.stringify({
+      contact: { emails: [], phones: [] },
+      workHistory: [],
+      skills: [],
+      statements: [{ text: STATEMENT, citations: [{ sourceId: 'S1', quote: STATEMENT }] }],
+    }),
+  });
+  const tokenBudget = createAiTokenBudget(app);
   const scheduler = { schedule: async () => '1', cancel: async () => undefined };
   handlers = [
     createApplicationReceivedHandler({
@@ -294,20 +345,31 @@ beforeAll(async () => {
       personHeld: readPersonHeldAsSystem,
       documentIntelligence: { endpoint: DI, token: async () => 'synthetic-entra-token', wait: async () => undefined },
       ai: createAiClient({
-        provider: fakeProvider({
-          completion: JSON.stringify({
-            contact: { emails: [], phones: [] },
-            workHistory: [],
-            skills: [],
-            statements: [{ text: STATEMENT, citations: [{ sourceId: 'S1', quote: STATEMENT }] }],
-          }),
-        }),
-        budget: createAiTokenBudget(app),
+        provider: {
+          ...parser,
+          languageModel: (d) => {
+            const model = parser.languageModel(d) as MockLanguageModelV4;
+            const generate = model.doGenerate.bind(model);
+            return Object.assign(model, {
+              doGenerate: (options: Parameters<typeof generate>[0]) => {
+                parseCalls++;
+                return generate(options);
+              },
+            });
+          },
+        },
+        budget: {
+          spentToday: async (...args) => (parseBudgetSpent ? { spent: 1, limit: 1 } : tokenBudget.spentToday(...args)),
+          add: tokenBudget.add.bind(tokenBudget),
+        },
       }),
       readCleanFile: createCleanFileReader(blobs),
       fetchCleanFile: createStepsCleanFileReader(blobs),
       recordContact: createContactRecorder(),
-      readPerson: readPersonAsSystem,
+      readPerson: async (...args) => {
+        await whileReading?.();
+        return readPersonAsSystem(...args);
+      },
       namePerson: nameUnnamedPerson,
       audit,
       scheduler,
@@ -338,7 +400,8 @@ beforeAll(async () => {
       applications: createApplicationReads(),
       identifiersOf: async () => undefined as never,
       now: () => NOW,
-    }),
+      // As the worker routes them: evidence scores through its mapping while mapping is on.
+    }).filter((h) => h.event.type !== 'EvidenceRecorded.v1'),
   ];
   const create = async (name: string) =>
     (
@@ -394,6 +457,7 @@ describe('Scenario Outline: Arrival reads the CV only', () => {
   ])('%s: the CV is read; no repository, link or profile, no mapping and no result', async (route, name) => {
     const extra = { fileIds: [await cv()], links: [REPOSITORY, PORTFOLIO] };
     const calls = mappingCalls;
+    const parses = parseCalls;
     const arrival =
       route === 'careers page'
         ? await as(w1, (ctx) =>
@@ -409,12 +473,16 @@ describe('Scenario Outline: Arrival reads the CV only', () => {
     await drain();
     const { personId, applicationId } = arrival;
     expect(await held(applicationId)).toMatchObject({ held: true });
-    expect(
-      await count(
-        sql`select count(*) as n from evidence.item i join evidence.source s on s.id = i.source_id
-              where s.candidate_id = ${personId} and s.kind = 'cv'`,
-      ),
-    ).toBeGreaterThan(0);
+    expect(parseCalls).toBe(parses);
+    expect(await cvStatus(personId)).toEqual(['read']);
+    expect(await cvItems(personId)).toBe(0);
+    // Nothing recorded, so nothing for the search to embed.
+    expect(await requested('EvidenceRecorded.v1', personId)).toBe(0);
+    expect((await mentionsOf(personId))?.mustHaves.map((m) => m.mention)).toEqual([
+      'mentioned',
+      'not_mentioned',
+      'cannot_tell',
+    ]);
     expect(await reads(personId)).toEqual(NONE);
     // Two from the arrival, three from the CV.
     expect(await kept(personId)).toBe(5);
@@ -425,12 +493,175 @@ describe('Scenario Outline: Arrival reads the CV only', () => {
   });
 });
 
+const recordOf = async (personId: string) => ({
+  ...(await rows(sql`select display_name, emails, phones from candidates.person where id = ${personId}`))[0],
+  notes: (await rows(sql`select reason from evidence.source_note where candidate_id = ${personId}`)).length,
+});
+
+describe('Scenario: What arrival must still give', () => {
+  it('contact, name, notes and links are stored with no model call; the parse adds no second note', async () => {
+    const parses = parseCalls;
+    const { personId, applicationId } = await arrive(UNNAMED_APPLICANT, {
+      person: {
+        displayName: UNNAMED_APPLICANT,
+        identifiers: [{ type: 'email', value: `unnamed.${randomUUID()}@example.com` }],
+        synthetic: true,
+      },
+      fileIds: [await cv()],
+    });
+    await drain();
+    const arrival = await recordOf(personId);
+    expect(arrival).toMatchObject({
+      display_name: 'Maria Santos',
+      emails: expect.arrayContaining(['maria.santos@example.com']),
+      phones: ['+971500000001'],
+    });
+    expect(arrival.notes).toBeGreaterThan(0);
+    expect(await kept(personId)).toBe(3);
+    expect(parseCalls).toBe(parses);
+    await assessFully(applicationId);
+    await drain();
+    expect(parseCalls).toBe(parses + 1);
+    expect(await recordOf(personId)).toEqual(arrival);
+  });
+
+  // SAFETY: mutation check: dropped parseCv's end for a CV with no name -> this test failed (one model call)
+  it('a CV with no name keeps the applicant unnamed and listed, and never reaches the model, picked or not', async () => {
+    served = structuredClone(layout);
+    served.analyzeResult.content = served.analyzeResult.content.replace('Maria Santos, ', 'x');
+    const parses = parseCalls;
+    try {
+      const { personId, applicationId } = await arrive(UNNAMED_APPLICANT, {
+        person: {
+          displayName: UNNAMED_APPLICANT,
+          identifiers: [{ type: 'email', value: `unnamed.${randomUUID()}@example.com` }],
+          synthetic: true,
+        },
+        fileIds: [await cv()],
+      });
+      await drain();
+      expect(await cvStatus(personId)).toEqual(['read']);
+      expect(await recordOf(personId)).toMatchObject({ display_name: UNNAMED_APPLICANT });
+      expect(await mentionsOf(personId)).toMatchObject({ fromCv: true });
+      await assessFully(applicationId);
+      await drain();
+      expect(await cvStatus(personId)).toEqual(['unreadable']);
+      expect(parseCalls).toBe(parses);
+    } finally {
+      served = layout;
+    }
+  });
+
+  it('"Re-read CV and links" before they are picked: read again, still with no model call and no second note', async () => {
+    const { personId } = await arrive('Lara Aziz', { fileIds: [await cv()] });
+    await drain();
+    const before = await recordOf(personId);
+    const parses = parseCalls;
+    // The synthetic file has no link table to read, so its links can be asked for again.
+    expect(await as(w1, (ctx) => evidence.rereadCv(ctx, { candidateId: personId, jobId: job }))).not.toBeNull();
+    await drain();
+    expect(await cvStatus(personId)).toEqual(['read']);
+    expect(await recordOf(personId)).toEqual(before);
+    expect(parseCalls).toBe(parses);
+  });
+
+  // SAFETY: mutation check: disabled row level security on evidence.cv_parse -> this test failed (fromCv true)
+  it("another workspace's session reads no CV text, the repository's workspace filter satisfied", async () => {
+    const { personId } = await arrive('Hala Mansour', { fileIds: [await cv()] });
+    await drain();
+    expect(await mentionsOf(personId)).toMatchObject({ fromCv: true });
+    expect(await mentionsOf(personId, w2)).toMatchObject({ fromCv: false });
+  });
+});
+
+const isMapping = (e: Envelope) => e.type === 'EvidenceMappingRequested.v1';
+
+describe('Scenario: The model reads the CV of whoever is picked, however they are picked', () => {
+  it('the mapping waits for the parse, so nobody is scored without their CV', async () => {
+    const { personId, applicationId } = await arrive('Reem Nasser', { fileIds: [await cv()] });
+    await drain();
+    const [parses, calls, read] = [parseCalls, mappingCalls, analyzeCalls];
+    await assessFully(applicationId);
+    await consume(await relay());
+    const next = await relay();
+    expect(next.filter(isMapping)).toHaveLength(1);
+    await consume(next.filter(isMapping));
+    // What a mapping without the CV would have scored.
+    await consume(await relay());
+    expect([mappingCalls, await results(personId)]).toEqual([calls, 0]);
+    await consume(next.filter((e) => !isMapping(e)));
+    await drain();
+    expect(await cvStatus(personId)).toEqual(['parsed']);
+    // One parse, from the kept text: the file is not paid for again.
+    expect([parseCalls, mappingCalls, analyzeCalls]).toEqual([parses + 1, calls + 1, read]);
+    expect(await results(personId)).toBe(1);
+  });
+
+  // SAFETY: mutation check: dropped `picked` from `finish` -> this test failed (left `read`)
+  it('picked while the CV is being read: parsed in that delivery, once', async () => {
+    const fileId = await cv();
+    // Its scan result first: that event reads a waiting CV too, and would be a second copy of this read.
+    await drain();
+    const { personId, applicationId } = await arrive('Karim Fawzi', { fileIds: [fileId] });
+    const parses = parseCalls;
+    whileReading = async () => {
+      whileReading = undefined;
+      await assessFully(applicationId);
+      // The release is handled before the read ends, so nothing would ask for this CV again.
+      await consume(await relay());
+    };
+    // The arrival, then the read: parsed there, before the release's mapping could ask for it.
+    await consume(await relay());
+    await consume(await relay());
+    expect(await cvStatus(personId)).toEqual(['parsed']);
+    await drain();
+    expect(await cvStatus(personId)).toEqual(['parsed']);
+    expect(parseCalls).toBe(parses + 1);
+    expect(await cvItems(personId)).toBe(1);
+  });
+
+  it('a match run on another job parses them once while they stay held', async () => {
+    const { personId, applicationId } = await arrive('Dana Khalil', { fileIds: [await cv()] });
+    await drain();
+    const parses = parseCalls;
+    const match = createMatchEvidence(() => NOW);
+    await as(w1, (ctx) => match.release(ctx.tx, w1, personId));
+    await as(w1, (ctx) => match.release(ctx.tx, w1, personId));
+    await drain();
+    expect(await held(applicationId)).toMatchObject({ held: true });
+    expect(await cvStatus(personId)).toEqual(['parsed']);
+    expect(parseCalls).toBe(parses + 1);
+    expect(await kept(personId)).toBe(0);
+  });
+
+  it('with the budget used up at the parse they are not assessed, have no score, and "Try again" parses and scores', async () => {
+    const { personId, applicationId } = await arrive('Samir Odeh', { fileIds: [await cv()] });
+    await drain();
+    const parses = parseCalls;
+    parseBudgetSpent = true;
+    await assessFully(applicationId);
+    await consume(await relay());
+    // The CV's parse first, as the mapping otherwise waits a minute for it.
+    const next = (await relay()).toSorted((a, b) => a.type.localeCompare(b.type));
+    await consume(next);
+    parseBudgetSpent = false;
+    const [status] = await as(w1, (ctx) => evidence.listCvStatuses(ctx, job, [personId]));
+    expect(status).toMatchObject({ mappingFailed: 'budget', cv: { status: 'waiting' } });
+    expect([parseCalls, await results(personId)]).toEqual([parses, 0]);
+    await as(w1, (ctx) => evidence.retryMapping(ctx, personId, job));
+    await drain();
+    expect([parseCalls, await results(personId)]).toEqual([parses + 1, 1]);
+    expect(await cvStatus(personId)).toEqual(['parsed']);
+  });
+});
+
 describe('Scenario: Picking starts the work once', () => {
   it('the kept links are read, she is mapped and scored, audited once; a redelivery adds nothing', async () => {
     const { personId, applicationId } = await arrive('Sara Al Qahtani', { fileIds: [await cv()], links: [PORTFOLIO] });
     await drain();
     const parses = await requested('CvParseRequested.v1', personId);
     const calls = mappingCalls;
+    const modelParses = parseCalls;
     expect((await assessFully(applicationId)).moved).toEqual([applicationId]);
     const sent = await drain();
     const release = sent.filter((e) => e.type === ApplicationReleasedV1.type);
@@ -441,7 +672,9 @@ describe('Scenario: Picking starts the work once', () => {
     expect(await kept(personId)).toBe(0);
     expect(mappingCalls).toBe(calls + 1);
     expect(await results(personId)).toBe(1);
-    expect(await requested('CvParseRequested.v1', personId)).toBe(parses);
+    expect(await requested('CvParseRequested.v1', personId)).toBe(parses + 1);
+    expect(parseCalls).toBe(modelParses + 1);
+    expect(await cvItems(personId)).toBe(1);
     const audits = await releaseAudits(personId);
     expect(audits).toHaveLength(1);
     expect(audits[0]).toMatchObject({ actor_id: AYESHA });
@@ -453,6 +686,8 @@ describe('Scenario: Picking starts the work once', () => {
     await drain();
     expect(await reads(personId)).toEqual(read);
     expect(mappingCalls).toBe(calls + 1);
+    expect(parseCalls).toBe(modelParses + 1);
+    expect(await cvItems(personId)).toBe(1);
     expect(await releaseAudits(personId)).toHaveLength(1);
   });
 });
@@ -626,8 +861,11 @@ describe('Scenario: "Assess fully" from the ranking moves and releases in one co
     await drain();
     for (const { personId } of [fresh, saved]) {
       expect(await releaseAudits(personId)).toHaveLength(1);
-      expect(await requested('EvidenceMappingRequested.v1', personId)).toBe(1);
+      expect(await results(personId)).toBe(1);
     }
+    // One for the release; one more once the model has parsed the CV, which the first waited for.
+    expect(await requested('EvidenceMappingRequested.v1', fresh.personId)).toBe(1);
+    expect(await requested('EvidenceMappingRequested.v1', saved.personId)).toBe(2);
     expect(await reads(fresh.personId)).toEqual({ ...NONE, link: 1 });
 
     expect(await as(w1, (ctx) => intake.assessFully(ctx, targets))).toEqual({ released: 0 });

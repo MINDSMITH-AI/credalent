@@ -169,7 +169,8 @@ export function cvView(
             : 'noCv'
           : cv.status === 'pending'
             ? 'reading'
-            : cv.status === 'parsed'
+            : // Read while held (AIV-P2-251): the CV is read, whoever has still to be picked.
+              cv.status === 'parsed' || cv.status === 'read'
               ? job.rubricApproved
                 ? nothingFound
                   ? 'nothingFound'

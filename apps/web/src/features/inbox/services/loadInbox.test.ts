@@ -188,13 +188,14 @@ describe('loadInbox', () => {
   it('says what each unassessed CV mentions, reading and unreadable first, nothing with no CV', async () => {
     fake.workspace.mockImplementation(async (fn: (c: typeof ctx) => Promise<unknown>) => ({ value: await fn(ctx) }));
     fake.jobs.mockResolvedValue([{ id: 'j-qa', title: 'QA Automation Engineer', stage: 'collecting_evidence' }]);
-    const people = ['p-fatima', 'p-parsed', 'p-reading', 'p-bad', 'p-failed', 'p-seeded', 'p-none'];
+    const people = ['p-fatima', 'p-parsed', 'p-read', 'p-reading', 'p-bad', 'p-failed', 'p-seeded', 'p-none'];
     fake.list.mockResolvedValue(people.map(person));
     fake.firstPasses.mockResolvedValue(passed);
     fake.cvs.mockResolvedValueOnce(
       (
         [
           ['p-parsed', 'parsed'],
+          ['p-read', 'read'],
           ['p-reading', 'pending'],
           ['p-bad', 'unreadable'],
           ['p-failed', 'failed'],
@@ -213,12 +214,13 @@ describe('loadInbox', () => {
     const data = await loadInbox({ needsLook: true });
     expect(Object.fromEntries(data?.rows.map((r) => [r.personId, r.cv?.status]) ?? [])).toEqual({
       'p-parsed': 'mentions',
+      'p-read': 'mentions',
       'p-reading': 'reading',
       'p-bad': 'needs_look',
       'p-failed': 'needs_look',
       'p-seeded': 'mentions',
     });
-    expect(Object.keys(Object.fromEntries(data?.rows.map((r) => [r.personId, 1]) ?? []))).toHaveLength(7);
+    expect(Object.keys(Object.fromEntries(data?.rows.map((r) => [r.personId, 1]) ?? []))).toHaveLength(8);
     // Only a failed read offers "Try again"; an unreadable one would be refused.
     expect(data?.rows.find((r) => r.personId === 'p-failed')?.cv).toEqual({
       status: 'needs_look',

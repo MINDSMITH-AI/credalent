@@ -4,6 +4,7 @@ import { detectUnusualContent } from '@credalent/ai';
 import { describe, expect, it } from 'vitest';
 import { parse } from 'yaml';
 import { cvClaims, CV_ROLE_LIMIT, isSkillMention, type CvExtraction, type CvLayout } from './cv.ts';
+import { claimsInText, matchMentions } from './mentions.ts';
 
 // AIV-P1-025: the repair passes over the eval golden set's recorded parses (packages/ai/evals/evidence.parseCv/), as
 // the worker runs them after the citation contract. Synthetic CVs only.
@@ -153,4 +154,28 @@ describe('repair passes over the golden set', () => {
       }
     },
   );
+});
+
+// AIV-P2-251: a held person's mentions are read from the text, not from the model's claims.
+describe("the mention check on a CV's text against the same check on its parsed claims", () => {
+  const skills = [...new Set(cases.flatMap((c) => c.recorded.output.skills.map((s) => s.skill)))];
+  const terms = skills.map((id) => ({ id, name: 'Delivery', evidenceExpected: '', skills: [id] }));
+  const found = cases.flatMap((golden) => {
+    const text = golden.sources[0]?.text ?? '';
+    const { claims, loose } = claimsInText(text, detectUnusualContent(text));
+    const excerpts = claimsOf(golden).map((c) => c.excerpt);
+    const parsed = matchMentions(terms, excerpts);
+    const read = matchMentions(terms, claims, loose);
+    return terms.map(({ id: skill }, i) => ({
+      id: golden.id,
+      skill,
+      parsed: parsed[i]?.mention,
+      read: read[i]?.mention,
+    }));
+  });
+
+  it('never says "not mentioned" of a skill the parsed CV mentions', () => {
+    expect(found.filter((f) => f.parsed === 'mentioned').length).toBeGreaterThan(20);
+    expect(found.filter((f) => f.parsed === 'mentioned' && f.read === 'not_mentioned')).toEqual([]);
+  });
 });

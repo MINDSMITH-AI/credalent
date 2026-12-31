@@ -29,7 +29,7 @@ export async function backlogCounts(tx: Tx, workspaceId: string, w: BacklogWindo
     .select({
       waiting: sql<number>`count(*) filter (where ${and(eq(cvParse.status, 'pending'), gte(cvParse.requestedAt, stale))})::int`,
       deferred: sql<number>`count(*) filter (where ${eq(cvParse.status, 'waiting')})::int`,
-      read: sql<number>`count(*) filter (where ${and(eq(cvParse.status, 'parsed'), gte(cvParse.requestedAt, w.since))})::int`,
+      read: sql<number>`count(*) filter (where ${and(inArray(cvParse.status, ['read', 'parsed']), gte(cvParse.requestedAt, w.since))})::int`,
       failed: sql<number>`count(*) filter (where ${and(
         or(eq(cvParse.status, 'failed'), and(eq(cvParse.status, 'pending'), lt(cvParse.requestedAt, stale))),
         gte(cvParse.requestedAt, w.since),

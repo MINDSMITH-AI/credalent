@@ -6,6 +6,7 @@ import type { EvidenceStore } from '../application/evidence.ts';
 import { CODE_READING_SPAN } from '../domain/codeReading.ts';
 import { openContradictions, shownAs } from '../domain/corroboration.ts';
 import { EvidenceError, isCandidatesWord } from '../domain/evidence.ts';
+import { cvText } from './cvParseStore.ts';
 import {
   comparison,
   competencyLink,
@@ -96,6 +97,20 @@ export function evidenceStore(tx: Tx): EvidenceStore {
             // Named on the source too, so its (workspace, candidate) index serves the join.
             inArray(source.candidateId, [...candidateIds]),
             eq(source.kind, 'cv'),
+          ),
+        );
+    },
+    // shortcut: every unparsed CV's text on each Inbox and ranking load, as `cvClaims` above; page it with the Inbox.
+    async cvTexts(workspaceId, candidateIds) {
+      if (candidateIds.length === 0) return [];
+      return tx
+        .select({ candidateId: cvParse.candidateId, text: cvText })
+        .from(cvParse)
+        .where(
+          and(
+            eq(cvParse.workspaceId, workspaceId),
+            anyOf(cvParse.candidateId, candidateIds),
+            eq(cvParse.status, 'read'),
           ),
         );
     },

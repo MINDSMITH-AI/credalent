@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { cvView, inProgressCv, IN_PROGRESS, readTally, assessedResults } from './cvStatus.ts';
+import { cvView, inProgressCv, notReadCv, IN_PROGRESS, readTally, assessedResults } from './cvStatus.ts';
 
 // AIV-P1-167: a mapping the content filter refused has its own state and never a retry.
 const JOB = { jobId: 'job-1', rubricApproved: true };
@@ -88,6 +88,7 @@ describe('cvView: a CV that arrived (AIV-P1-317)', () => {
     ['pending', 'reading'],
     ['waiting', 'waiting'],
     ['parsed', 'assessing'],
+    ['read', 'assessing'],
     ['unreadable', 'unreadable'],
     ['failed', 'failed'],
   ] as const)('follows the CV source once it exists: %s reads %s, not received', (status, state) => {
@@ -172,7 +173,7 @@ describe('Feature: Stored CV claims reach the page, and an unread CV says so (AI
   });
 });
 
-const heldCv = (status: 'parsed' | 'pending', mappingFailed: 'budget' | null = null) =>
+const heldCv = (status: 'read' | 'parsed' | 'pending', mappingFailed: 'budget' | null = null) =>
   cvView(
     {
       candidateId: 'c',
@@ -188,9 +189,10 @@ const heldCv = (status: 'parsed' | 'pending', mappingFailed: 'budget' | null = n
 
 // AIV-P2-161. SAFETY: mutation check: dropped `held` from inProgressCv -> this test failed
 describe('a held person (only the CV read) is never "being assessed"', () => {
-  it('a read CV says not assessed yet, offers no retry and never polls', () => {
-    expect(heldCv('parsed')).toEqual({ state: 'notAssessed', retry: null, held: true });
-    expect(inProgressCv(heldCv('parsed'))).toBe(false);
+  it.each(['read', 'parsed'] as const)('a %s CV says not assessed yet, offers no retry and never polls', (status) => {
+    expect(heldCv(status)).toEqual({ state: 'notAssessed', retry: null, held: true });
+    expect(notReadCv(heldCv(status))).toBe(false);
+    expect(inProgressCv(heldCv(status))).toBe(false);
     expect(inProgressCv(heldCv('pending'))).toBe(false);
   });
 

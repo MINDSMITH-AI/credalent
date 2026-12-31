@@ -130,7 +130,7 @@ export async function loadInbox({ needsLook = false } = {}): Promise<InboxData |
           if (read === 'pending' || read === 'waiting') return [[id, { status: 'reading', ...titled(jobId, id) }]];
           const found = mentions?.get(jobId)?.get(id);
           // No CV at all reads as today's row, never as "Not mentioned".
-          if (found?.mustHaves.length && (found.fromCv || read === 'parsed'))
+          if (found?.mustHaves.length && (found.fromCv || read === 'parsed' || read === 'read'))
             return [[id, { status: 'mentions', mustHaves: found.mustHaves }]];
           const waiting = status && !status.cv ? arrived(id) : null;
           return waiting ? [[id, waiting]] : [];

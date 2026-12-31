@@ -994,7 +994,7 @@ export const evidenceGap = evidence
   )
   .enableRLS();
 
-// A CV parse (AIV-P1-025): pending until the worker has read the clean file; then waiting, parsed, unreadable, refused or failed.
+// A CV parse (AIV-P1-025): pending until the worker has read the clean file; then waiting, read, parsed, unreadable, refused or failed.
 export const cvParse = evidence
   .table(
     'cv_parse',
@@ -1009,12 +1009,14 @@ export const cvParse = evidence
       linksNotRead: integer('links_not_read').notNull().default(0),
       // A person asked for the parsed CV to be read again (AIV-P1-703): only its links are read, claims and score stay.
       reread: boolean('reread').notNull().default(false),
+      // A person picked the candidate (AIV-P2-251): the model parses the CV even while an application of theirs is held.
+      picked: boolean('picked').notNull().default(false),
       // The reader version that queued the CV's links, and how many of them were new (AIV-P1-703): null until a read ends,
       // and `links_queued` again from the moment a person asks for a re-read, so a re-read that failed leaves it null.
       linksVersion: text('links_version'),
       linksQueued: integer('links_queued'),
       // The finished read, for the same file uploaded again (AIV-P1-754): the reader version and the file's SHA-256, and
-      // the CV's text, layout and extraction. Personal data: never log it. `json`, as jsonb refuses a NUL in a CV's text.
+      // the CV's text, layout and extraction (none until the model parsed it). Personal data: never log it. `json`, as jsonb refuses a NUL in a CV's text.
       readKey: text('read_key'),
       read: json('read').$type<KeptRead>(),
     },
@@ -1033,7 +1035,7 @@ export const cvParse = evidence
       // Must list exactly CV_PARSE_STATUSES (domain/cv.ts); changing it needs a new migration.
       check(
         'cv_parse_status_check',
-        sql`${t.status} in ('pending', 'waiting', 'parsed', 'unreadable', 'refused', 'failed')`,
+        sql`${t.status} in ('pending', 'waiting', 'read', 'parsed', 'unreadable', 'refused', 'failed')`,
       ),
       tenantPolicy('cv_parse_tenant_isolation', t.workspaceId),
     ],
