@@ -1,6 +1,7 @@
 import 'server-only';
 import { getAssessment } from '@/server/assessment';
 import { getDecisions } from '@/server/decisions';
+import { getEvidence } from '@/server/evidence';
 import { getIntake } from '@/server/intake';
 import { getJobs } from '@/server/jobs';
 import { inActiveWorkspace } from '@/server/workspace';
@@ -29,13 +30,22 @@ export async function loadPeople(): Promise<PeopleData | null> {
     const jobIds = ranked.map((job) => job.id);
     const applied = await getIntake().listApplicationsForJobs(ctx, jobIds);
     const packs = await getDecisions().listPacksForJobs(ctx, jobIds);
+    // Who answered a request, so their next step is to review it, as on their profile (AIV-P1-783).
+    const requests = await getEvidence().listOpenRequestsForJobs(ctx, jobIds);
     const lists = ranked.map((job) => {
+      const requested = new Map((requests.get(job.id) ?? []).map((r) => [r.candidateId, r.state] as const));
       const inPack = new Set(
         (packs.get(job.id) ?? []).filter((pack) => pack.status === 'ready').flatMap((pack) => pack.candidateIds),
       );
       // Competency names are not shown here, so none are resolved.
       const rows = toCandidateRows(applied.get(job.id) ?? [], job.ranking, () => undefined)
-        .map((row) => withInterview(inPack.has(row.personId) ? { ...row, inPack: true as const } : row, interviews))
+        .map((row) => {
+          const request = requested.get(row.personId);
+          return withInterview(
+            { ...row, ...(inPack.has(row.personId) && { inPack: true as const }), ...(request && { request }) },
+            interviews,
+          );
+        })
         .filter(inLiveView);
       return { id: job.id, title: job.title, rows };
     });

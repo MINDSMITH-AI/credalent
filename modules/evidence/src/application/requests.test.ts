@@ -140,6 +140,19 @@ describe('draftRequestMessage', () => {
   });
 });
 
+// AIV-P1-783 (F90): "Try again" where the model did not draft the message.
+it('Try again asks the model over a message already saved, and saves nothing', async () => {
+  const setMessage = vi.fn();
+  const saved = { ...draft, message: 'Hello Sara, a new greeting over the template.' };
+  const drafted = { phrases: ['a', 'b'], examples: ['a document'] };
+  const cases = useCases({
+    draftAsks: asking(async () => drafted),
+    requestStoreFor: () => ({ get: async () => saved, setMessage }) as never,
+  });
+  expect((await cases.draftRequestMessage(inCtx, 'r1', true)).drafted).toEqual(drafted);
+  expect(setMessage).not.toHaveBeenCalled();
+});
+
 describe('The model is asked with no transaction open (AIV-P1-169)', () => {
   // SAFETY: mutation check: ran `ask(sources)` inside an inWorkspace step in draftRequestMessage -> this test failed
   it('the read step has ended before the model is asked', async () => {

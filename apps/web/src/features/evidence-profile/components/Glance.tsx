@@ -23,6 +23,8 @@
 // - AIV-P2-165: the same line follows the request's status chip: "Fatima answered your evidence request. Review the
 //   answers." (a link to them) once answered, and "The evidence request to Priya was not delivered. Check the address and
 //   send again." once its email bounced; never "Request evidence" while an answer waits.
+// - AIV-P1-783: an answer to review is the headline of a strong match too, by the ranking's `nextAction`, so Candidates
+//   and this page name one step; with something they said they cannot share, the line sends it to the interview.
 
 import type { RequestState } from '@credalent/evidence';
 import { useFormatter, useTranslations } from '@credalent/i18n/react';
@@ -48,6 +50,7 @@ import { compareHref } from '@/features/compare/domain/compare.ts';
 import { firstNameOf } from '@/features/evidence-requests/domain/request.ts';
 import { formatScore, scoreOf } from '@/features/ranking/domain/score.ts';
 import { rankOf, type CandidateRow, type Skill } from '@/features/ranking/domain/ranking.ts';
+import { nextAction } from '@/features/ranking/domain/nextAction.ts';
 import {
   countedAssessed,
   gap,
@@ -119,6 +122,7 @@ export function GlanceSummary({
   requestFailure = null,
   nextRound = null,
   mayAsk = true,
+  notShared = false,
 }: {
   /** The candidate's ranking row; null or unscored while the assessment is not ready. */
   row: CandidateRow | null;
@@ -138,6 +142,8 @@ export function GlanceSummary({
   nextRound?: NextRoundOffer | null | undefined;
   /** The viewer may request evidence: a hiring owner or an interviewer is never told to (AIV-P1-784). */
   mayAsk?: boolean;
+  /** They said they cannot share evidence for a competency still below the need (AIV-P1-783): not asked for again. */
+  notShared?: boolean;
 }) {
   const t = useTranslations();
   const tRank = useTranslations('ranking');
@@ -154,11 +160,13 @@ export function GlanceSummary({
         })
       : requestState === 'notDelivered'
         ? t('evidenceProfile.simple.notDelivered', { firstName, failure: requestFailure ?? 'failed' })
-        : requestedAt &&
-          t('evidenceProfile.simple.waiting', {
-            date: format.dateTime(new Date(requestedAt), { day: 'numeric', month: 'short' }),
-            firstName,
-          });
+        : requestedAt
+          ? t('evidenceProfile.simple.waiting', {
+              date: format.dateTime(new Date(requestedAt), { day: 'numeric', month: 'short' }),
+              firstName,
+            })
+          : notShared && t('evidenceProfile.simple.notShared', { firstName });
+  const review = row && requestState && nextAction({ ...row, request: requestState })?.kind === 'reviewAnswers';
   const score = row?.score ?? null;
   // A recorded decision is the headline: no suggestion to act on, and no "waiting" line (AIV-P1-689).
   const decided = hired
@@ -240,13 +248,15 @@ export function GlanceSummary({
                       after: t('interviews.roundNumber', { n: nextRound.after }),
                       round: nextRound.name ?? t('interviews.roundNumber', { n: nextRound.round }),
                     })
-                  : asks && row && goesOn(row)
-                    ? t('evidenceProfile.simple.goesOn', { name, round: roundName ?? '' })
-                    : asks && waiting
-                      ? waiting
-                      : asks && !mayAsk && interview?.status === 'completed'
-                        ? t('evidenceProfile.simple.held', { name, round: roundName ?? '' })
-                        : t(`evidenceProfile.simple.line.${line ?? 'moreEvidence'}`, { name })}
+                  : review
+                    ? waiting
+                    : asks && row && goesOn(row)
+                      ? t('evidenceProfile.simple.goesOn', { name, round: roundName ?? '' })
+                      : asks && waiting
+                        ? waiting
+                        : asks && !mayAsk && interview?.status === 'completed'
+                          ? t('evidenceProfile.simple.held', { name, round: roundName ?? '' })
+                          : t(`evidenceProfile.simple.line.${line ?? 'moreEvidence'}`, { name })}
             </p>
             {/* The ring already names the caption to assistive technology. */}
             <p aria-hidden="true" className="text-body text-on-panel-2">

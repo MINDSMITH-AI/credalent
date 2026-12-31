@@ -270,6 +270,7 @@ export function CandidateProfile({
     );
   const name = view.fileName ?? view.name ?? t('ranking.unnamed');
   const score = glance.row?.score ?? null;
+  const notShared = view.needs.some((need) => need.notShared && need.proven < need.needed);
   const hasLeft = Boolean(score || children || notes || facts);
   return (
     // An empty success banner is a live region waiting for its words: taken out of the flow, it adds no gap above the
@@ -409,6 +410,7 @@ export function CandidateProfile({
           requestFailure={actions?.requestFailure}
           nextRound={actions?.nextRound}
           mayAsk={!!actions?.requestEvidence}
+          notShared={notShared}
           actions={
             actions && (
               <GlanceActions
@@ -420,11 +422,13 @@ export function CandidateProfile({
                 focusRequestEvidence={actions.focusRequestEvidence}
                 removal={removal}
                 // A candidate with no evidence to score has nothing backed either: Request evidence leads (AIV-P1-325),
-                // unless a request already waits for them (AIV-P1-466) or their answer waits to be reviewed (AIV-P2-165).
+                // unless a request already waits for them (AIV-P1-466), their answer waits to be reviewed (AIV-P2-165) or
+                // they said they cannot share something (AIV-P1-783).
                 nothingBacked={
                   !view.hired &&
                   !actions.requestedAt &&
                   actions.requestState !== 'answered' &&
+                  !notShared &&
                   !(glance.row && goesOn(glance.row)) &&
                   (glance.row?.noEvidence === true || score?.backedScore === 0)
                 }

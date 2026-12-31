@@ -27,7 +27,6 @@ export function FactsBlock({ facts }: { facts: FactsBlockView }) {
             key={part}
             label={t(`parts.${part}`)}
             checked={facts.chosen.includes(part)}
-            disabled={facts.status === 'saving'}
             onChange={(event) => facts.onToggle(part, event.target.checked)}
           />
         ))}

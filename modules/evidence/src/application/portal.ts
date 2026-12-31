@@ -32,6 +32,8 @@ export type PortalView = {
   jobTitle: string;
   /** The candidate's name as recorded; null for an applicant still unnamed. */
   candidateName: string | null;
+  /** The recruiter's message as it was sent (AIV-P1-783): a copied link carries none. Null on a draft and once answered. */
+  message: string | null;
   /**
    * The request's asks in its order, one per claim sentence (AIV-P1-172), each with the names of the competencies it
    * rests on (a competency the rubric no longer has is left out). An answer is given against `competencyId`, the
@@ -251,6 +253,7 @@ export function portalUseCases(p: PortalPorts) {
     return {
       jobTitle,
       candidateName,
+      message: answered ? null : request.message,
       items,
       answers,
       questions,

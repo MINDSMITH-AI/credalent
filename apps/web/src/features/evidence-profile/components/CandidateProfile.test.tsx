@@ -335,6 +335,25 @@ describe('Scenario: One primary action and next / previous (AIV-P1-165 §11, AIV
     expect(screen.getByRole('button', { name: 'Request evidence' }).className.includes('bg-action')).toBe(primary);
   });
 
+  // AIV-P1-783 (F95): said they cannot share evidence for a competency still below the need.
+  it('nothing backed and something they cannot share: "Request evidence" stays, never as the lead', () => {
+    const row = {
+      id: 'a-1',
+      personId: 'p-1',
+      name: 'Sara Al Qahtani',
+      stage: 'new',
+      score: null,
+      noEvidence: true,
+    } as const;
+    const need = { competencyId: 'c1', name: 'Retrieval', proven: 0, claimed: 3, needed: 4, notShared: true } as const;
+    show(ready(scored, null, { needs: [need] }), false, undefined, {
+      glance: { row, rows: [row] },
+      actions: actions({ requestEvidence: vi.fn() }),
+    });
+    expect(screen.getByRole('button', { name: 'Request evidence' }).className).not.toContain('bg-action');
+    screen.getByText('Sara cannot share some of the evidence. Ask about it in the interview.');
+  });
+
   // SAFETY: mutation check: dropped `!view.hired` from nothingBacked -> this test failed (Request evidence was primary)
   it('a hired person with nothing backed reads "Hired", and "Request evidence" is not primary (AIV-P1-780)', () => {
     const row = {

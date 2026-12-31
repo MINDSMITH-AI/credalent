@@ -139,4 +139,48 @@ describe('the "Practical facts" block (AIV-P2-163)', () => {
     await act(async () => result.current.facts.onToggle('shifts', false));
     expect(result.current.facts).toMatchObject({ chosen: ['notice', 'shifts'], status: 'alreadySent' });
   });
+
+  // SAFETY: mutation check: returned from onToggle while a save runs -> this test failed (only salary was stored)
+  it('Scenario: Two quick ticks are both kept (AIV-P1-783): shown at once, and both stored', async () => {
+    let stored: string[] = [];
+    const landings: (() => void)[] = [];
+    const saveEvidenceRequestFacts = vi.fn(async ({ facts }: { facts: string[] }) => {
+      await new Promise<void>((land) => landings.push(land));
+      stored = facts;
+      return { ok: true as const, facts };
+    });
+    const { result } = renderHook(() =>
+      useRequestFormController(services({ saveEvidenceRequestFacts } as unknown as Partial<FormServices>)),
+    );
+    act(() => result.current.load({ requestId: REQUEST }));
+    // Both in one tick, before the page draws the first.
+    act(() => {
+      result.current.facts.onToggle('salary', true);
+      result.current.facts.onToggle('notice', true);
+    });
+    expect(result.current.facts).toMatchObject({ chosen: ['salary', 'notice'], status: 'saving' });
+    await act(async () => landings.shift()?.());
+    expect(result.current.facts.status).toBe('saving');
+    await act(async () => landings.shift()?.());
+    expect(stored).toEqual(['salary', 'notice']);
+    expect(result.current.facts).toMatchObject({ chosen: ['salary', 'notice'], status: 'saved' });
+    expect(saveEvidenceRequestFacts).toHaveBeenCalledTimes(2);
+  });
+
+  it('a save still running when another request opens touches neither its ticks nor its draft', async () => {
+    const landings: (() => void)[] = [];
+    const saveEvidenceRequestFacts = vi.fn(async ({ facts }: { facts: string[] }) => {
+      await new Promise<void>((land) => landings.push(land));
+      return { ok: true as const, facts };
+    });
+    const { result } = renderHook(() =>
+      useRequestFormController(services({ saveEvidenceRequestFacts } as unknown as Partial<FormServices>)),
+    );
+    act(() => result.current.load({ requestId: REQUEST }));
+    act(() => void result.current.facts.onToggle('salary', true));
+    act(() => result.current.load({ requestId: 'another', facts: ['shifts'] }));
+    await act(async () => landings.shift()?.());
+    expect(result.current.facts).toMatchObject({ chosen: ['shifts'], status: null });
+    expect(saveEvidenceRequestFacts).toHaveBeenCalledExactlyOnceWith({ requestId: REQUEST, facts: ['salary'] });
+  });
 });

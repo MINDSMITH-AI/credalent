@@ -9,6 +9,7 @@ const token = 'synthetic_portal_token_for_tests_only_00000';
 const page = {
   jobTitle: 'Senior AI Engineer',
   candidateName: 'Youssef Aziz',
+  message: null,
   items: [
     {
       competencyId: C1,
