@@ -45,6 +45,9 @@ const fake = vi.hoisted(() => ({
 const step = async (fn: (c: typeof ctx) => Promise<unknown>) => fn(ctx);
 // The month's evidence checks: not used up unless a test says so (server/features.test.ts has the rule).
 const quota = vi.hoisted(() => ({ reached: vi.fn() }));
+// How long an arrival may wait for its read: no fixture here has, unless a test says so.
+const waits = vi.hoisted(() => ({ minutes: 10_000_000 }));
+vi.mock('@/server/env', () => ({ env: () => ({ CV_PARSE_STUCK_MINUTES: waits.minutes }) }));
 vi.mock('@/server/features', () => ({ evidenceQuotaReached: quota.reached }));
 vi.mock('@/server/workspace', () => ({
   inActiveWorkspace: async (fn: (c: typeof ctx) => Promise<unknown>) => {
@@ -105,7 +108,13 @@ vi.mock('next/navigation', () => ({
   },
 }));
 
-const sara = { applicationId: 'a1', personId: SARA, displayName: 'Sara Al Qahtani', stage: 'new' };
+const sara = {
+  receivedAt: new Date('2026-11-14T08:00:00.000Z'),
+  applicationId: 'a1',
+  personId: SARA,
+  displayName: 'Sara Al Qahtani',
+  stage: 'new',
+};
 const row = { candidateId: SARA, rank: 1, backedScore: 68, upperBound: 84, meetsNeed: 4, competencyCount: 6 };
 const FILE = '0190d4a2-0000-7000-8000-0000000000f1';
 const competency = (proven: number, claimedLevel: number, competencyId = 'other', itemIds: string[] = []) => ({
@@ -500,6 +509,7 @@ describe('loadProfile', () => {
   it("Scenario: Sara's fit: the ranking row, the candidates ranked, her open claims and the explanation", async () => {
     assessed();
     expect(await ready(loadProfile(SARA, JOB))).toEqual({
+      assessed: true,
       jobId: JOB,
       jobTitle: 'Senior AI Engineer',
       client: null,
@@ -766,7 +776,9 @@ describe('loadProfile', () => {
   it('an applicant with no result on the approved rubric version is not yet scored', async () => {
     assessed();
     fake.ranking.mockResolvedValue({ status: 'ranked', rubricVersionId: VERSION, rows: [] });
-    expect(await loadProfile(SARA, JOB)).toMatchObject({ fit: { status: 'not_scored' }, explanation: null });
+    const profile = await loadProfile(SARA, JOB);
+    expect(profile).toMatchObject({ fit: { status: 'not_scored' }, explanation: null });
+    expect(profile).not.toHaveProperty('assessed');
     expect(fake.explain).not.toHaveBeenCalled();
   });
 

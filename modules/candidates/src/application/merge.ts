@@ -13,6 +13,7 @@ export type MergeRecord = {
   survivorId: string;
   mergedId: string;
   reason: string;
+  /** Joined by the workspace's earlier rule (AIV-P1-018); nothing has been since AIV-P1-789. */
   automatic: boolean;
   mergedBy: string | null;
   mergedAt: Date;
@@ -103,8 +104,8 @@ export type MergePorts = {
   evidence: PersonRecords & { count(tx: Tx, workspaceId: string, personId: string): Promise<number> };
   /** The workspace's undo window in days (the workspaces `getSettings`' `mergeUndoDays`). */
   undoDays(ctx: WorkspaceContext): Promise<number>;
-  /** Appends to the audit log in `ctx.tx`: as the system for an automatic merge, otherwise as the member. */
-  audit(ctx: WorkspaceContext, system: boolean, entry: AuditEntry): Promise<void>;
+  /** Appends to the audit log in `ctx.tx`, as the member. */
+  audit(ctx: WorkspaceContext, entry: AuditEntry): Promise<void>;
   newId(): string;
   now(): Date;
 };
@@ -124,7 +125,7 @@ export function mergeUseCases(ports: MergePorts) {
   /**
    * Folds `mergedId` into `survivorId` in `ctx.tx`: their applications and evidence move by the modules' own calls,
    * nothing is deleted, the merge records what moved, and the audit entry is written last. Refused unless both are
-   * different, unmerged people of the workspace; an automatic merge of a pair merged meanwhile is skipped (null).
+   * different, unmerged people of the workspace. Only a person's confirmation calls it (AGENTS.md 1.5, AIV-P1-789).
    */
   // candidate-accounts' workspace_link keeps naming the merged person: My applications follows the merge when it reads
   // (`survivingPersonAsSystem`, AIV-P3-012), and an undo closes
@@ -133,18 +134,13 @@ export function mergeUseCases(ports: MergePorts) {
     ctx: WorkspaceContext,
     survivorId: string,
     mergedId: string,
-    { reason, automatic }: { reason: string; automatic: boolean },
-  ): Promise<{ mergeId: string } | null> {
+    reason: string,
+  ): Promise<{ mergeId: string }> {
     const people = await storeFor(ctx.tx).lockPeople(ctx.workspaceId, [survivorId, mergedId]);
     const survivor = people.find((p) => p.id === survivorId);
     const merged = people.find((p) => p.id === mergedId);
     if (survivorId === mergedId || !survivor || !merged) throw new CandidateError('merge_people');
-    if (survivor.mergedIntoId || merged.mergedIntoId) {
-      // A manual merge of a pair an arrival has just merged, or an arrival that read the pair before a merge committed:
-      // an automatic merge skips it so the upload does not fail; a person's merge is refused.
-      if (automatic) return null;
-      throw new CandidateError('merge_people');
-    }
+    if (survivor.mergedIntoId || merged.mergedIntoId) throw new CandidateError('merge_people');
     const store = storeFor(ctx.tx);
     const id = newId();
     const apps = await applications.move(ctx.tx, ctx.workspaceId, mergedId, survivorId, id);
@@ -158,18 +154,24 @@ export function mergeUseCases(ports: MergePorts) {
       survivorId,
       mergedId,
       reason,
-      automatic,
-      mergedBy: automatic ? null : ctx.userId,
+      automatic: false,
+      mergedBy: ctx.userId,
       mergedAt,
       undoUntil: new Date(mergedAt.getTime() + (await ports.undoDays(ctx)) * DAY_MS),
       moved: { applications: apps.moved, evidence: ev.moved, notes },
     });
-    await audit(ctx, automatic, {
+    await audit(ctx, {
       action: 'candidate.merged',
       subject: { type: 'candidate', id: mergedId },
       note: reason,
       before: { mergedIntoId: null },
-      after: { mergedIntoId: survivorId, mergeId: id, automatic, applications: apps.count, evidenceSources: ev.count },
+      after: {
+        mergedIntoId: survivorId,
+        mergeId: id,
+        automatic: false,
+        applications: apps.count,
+        evidenceSources: ev.count,
+      },
     });
     return { mergeId: id };
   }
@@ -186,8 +188,6 @@ export function mergeUseCases(ports: MergePorts) {
   }
 
   return {
-    merge,
-
     // shortcut: "not the same person" is not built, so a likely duplicate a recruiter rejects keeps its prompt; store
     // the dismissal per pair when recruiters ask to clear it (AIV-P1-018 follow-up).
     // shortcut: reads every unmerged person of the workspace and compares in memory; store a name key with an index
@@ -244,9 +244,7 @@ export function mergeUseCases(ports: MergePorts) {
       reason: string,
     ): Promise<{ mergeId: string }> {
       await onPeople(ctx, 'candidate.merge', [survivorId, mergedId], true);
-      const done = await merge(ctx, survivorId, mergedId, { reason: validReason(reason), automatic: false });
-      if (!done) throw new CandidateError('merge_people'); // only an automatic merge is skipped
-      return done;
+      return merge(ctx, survivorId, mergedId, validReason(reason));
     },
 
     async unmergePeople(ctx: WorkspaceContext, mergeId: string, reason: string): Promise<void> {
@@ -269,7 +267,7 @@ export function mergeUseCases(ports: MergePorts) {
       if (notes) await store.restoreNotes(ctx.workspaceId, notes, mergedId);
       await store.setMergedInto(ctx.workspaceId, mergedId, null);
       await store.markUndone(ctx.workspaceId, mergeId, { at: now(), by: ctx.userId, reason: undoReason });
-      await audit(ctx, false, {
+      await audit(ctx, {
         action: 'candidate.unmerged',
         subject: { type: 'candidate', id: mergedId },
         note: undoReason,

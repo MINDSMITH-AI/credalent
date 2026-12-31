@@ -17,7 +17,7 @@ const person = (id: string, mergedIntoId: string | null): Person => ({
   createdAt: new Date('2026-11-20T09:00:00.000Z'),
 });
 
-/** Merge use cases whose lock finds `b` already merged into `a`, as when another arrival merged them first. */
+/** Merge use cases whose lock finds `b` already merged into `a`, as when another member merged them first. */
 function mergedMeanwhile() {
   const move = vi.fn();
   const useCases = mergeUseCases({
@@ -29,14 +29,7 @@ function mergedMeanwhile() {
   return { useCases, move };
 }
 
-describe('two arrivals bridging the same pair at once', () => {
-  // SAFETY: mutation check: threw merge_people for an automatic merge of a pair merged meanwhile -> this test failed
-  it('the second automatic merge finds the pair merged after its lock and skips it, so the upload goes through', async () => {
-    const { useCases, move } = mergedMeanwhile();
-    await expect(useCases.merge(ctx, 'a', 'b', { reason: 'same CV file', automatic: true })).resolves.toBeNull();
-    expect(move).not.toHaveBeenCalled();
-  });
-
+describe('a pair merged meanwhile', () => {
   it('a recruiter merging a pair already merged is refused', async () => {
     const { useCases, move } = mergedMeanwhile();
     await expect(useCases.mergePeople(ctx, 'a', 'b', 'Same person')).rejects.toThrow(CandidateError);

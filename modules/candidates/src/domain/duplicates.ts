@@ -20,32 +20,26 @@ const sameName = (a: string, b: string) => {
   return key !== '' && key === nameKey(b);
 };
 
-/** Why an arrival proves two records are one person: merged automatically, no one asked. */
-export type ExactReason = 'same_cv_file' | 'same_email' | 'same_phone' | 'same_name_and_github';
-
-/** The audit note of an automatic merge (the ticket's "merged automatically: same CV file"). */
-export const AUTO_MERGE_NOTES: Record<ExactReason, string> = {
-  same_cv_file: 'merged automatically: same CV file',
-  same_email: 'merged automatically: same email',
-  same_phone: 'merged automatically: same phone',
-  same_name_and_github: 'merged automatically: same name and GitHub login',
-};
+/** How surely an identifier says who an arrival is, the surest first. */
+const STRENGTH = ['cv_hash', 'email', 'phone', 'github_login'] as const satisfies readonly IdentifierType[];
 
 /**
- * An arrival that holds another person's identifiers of `types` is that person too, so the two records are exact
- * duplicates: a shared email, phone or CV file, or a shared GitHub login when the names match as well. Null when the
- * match is not enough on its own (a GitHub login with another name).
+ * The one person an arrival is filed under when its identifiers match several (AIV-P1-789): the holder of the surest one,
+ * a GitHub login only when the names match as well; else the first. Two records are never joined here: that is a person's
+ * to confirm. Only the other email or phone is kept as contact, so two people matched by two CV files, or by a GitHub
+ * login under another name, would not be offered as a possible duplicate; no caller sends either today.
  */
-export function exactReason(
-  types: readonly IdentifierType[],
+export function strongestMatch<M extends { person: Pick<Person, 'displayName'>; types: readonly IdentifierType[] }>(
+  matches: readonly M[],
   arrivalName: string,
-  otherName: string,
-): ExactReason | null {
-  if (types.includes('cv_hash')) return 'same_cv_file';
-  if (types.includes('email')) return 'same_email';
-  if (types.includes('phone')) return 'same_phone';
-  if (types.includes('github_login') && sameName(arrivalName, otherName)) return 'same_name_and_github';
-  return null;
+): M | undefined {
+  for (const type of STRENGTH) {
+    const found = matches.find(
+      (m) => m.types.includes(type) && (type !== 'github_login' || sameName(arrivalName, m.person.displayName)),
+    );
+    if (found) return found;
+  }
+  return matches[0];
 }
 
 const shares = (x: string[], y: string[]) => x.some((v) => y.includes(v));
