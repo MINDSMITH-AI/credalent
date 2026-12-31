@@ -409,10 +409,10 @@ export function requestUseCases(ports: RequestPorts) {
       const { requestId, message, followUp, channel, reason } = send;
       let found = await load(ctx, requestId);
       // A closed job sends nothing (AIV-P1-478): its drafts stay drafts.
-      // shortcut: the job is read, not held, so a send committing while the job closes makes the close's closeRequest
-      // refuse (request_status) and the close rolls back, to be tried again; hold the job (`holdOpen`) through the
-      // candidate job resolver if pilots close jobs while sending. A request email queued just before a close still
-      // leaves: its message carries no job for the worker's re-check.
+      // shortcut: the job is read, not held, so a send can commit while the job closes: the close then reads the request
+      // again and closes it (`closeOne`), but its queued email still leaves, as one queued just before a close does: the
+      // message carries no job for the worker's re-check. Hold the job (`holdOpen`) through the candidate job resolver if
+      // pilots close jobs while sending.
       const candidateOn = await candidateJob(ctx, found.candidateId, found.jobId);
       assertJobOpen(candidateOn);
       const hadListedProfile = found.listedProfile !== null;
@@ -1024,7 +1024,6 @@ export function requestUseCases(ports: RequestPorts) {
      */
     async closeUnansweredRequests(ctx: WorkspaceContext, jobId: string): Promise<void> {
       const [open = []] = (await openRequestsOf(ctx, [jobId])).values();
-      // SAFETY: mutation check: closed answered ones too -> closed-job-answer.test.ts failed
       for (const { id } of open) await closeOne(ctx, id, true);
     },
 
