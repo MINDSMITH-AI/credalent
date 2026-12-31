@@ -1,5 +1,5 @@
-import type { Provenance } from '@credalent/evidence';
 import { z } from 'zod';
+import type { ShownProvenance } from '@/features/evidence-profile/domain/evidenceCards.ts';
 
 // AIV-P1-049: the top-bar search over the workspace's jobs and candidates; AIV-P1-162: and evidence.
 
@@ -21,7 +21,7 @@ export type EvidenceResult = {
   name: string | null;
   label: string;
   excerpt: string;
-  provenance: Provenance;
+  provenance: ShownProvenance;
   href: string;
 };
 export type SearchResults = {

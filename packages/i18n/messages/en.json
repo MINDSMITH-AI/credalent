@@ -998,6 +998,7 @@
       "corroborated": "Confirmed by a second source",
       "submitted": "Sent by the candidate",
       "interviewer": "Shown in interview",
+      "referee": "A referee’s account",
       "claim": "Claim, not yet shown in work",
       "contradictory": "Sources disagree",
       "awaiting-defence": "To check in interview"
