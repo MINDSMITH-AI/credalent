@@ -1,12 +1,4 @@
-import {
-  claimGroups,
-  type AsksFor,
-  type FactAsk,
-  type FollowUpPolicy,
-  type OpenClaim,
-  type RequestQuestion,
-  type RequestState,
-} from '@credalent/evidence';
+import type { AsksFor, FactAsk, FollowUpPolicy, OpenClaim, RequestQuestion, RequestState } from '@credalent/evidence';
 import type { FactsBlockView } from './facts.ts';
 import type { QuestionEditorView, WordingView } from './questions.ts';
 import { auditReasonSchema } from '@credalent/audit';
@@ -47,8 +39,9 @@ export type CompetencyAsk = { name: string | null; expected: string };
  */
 export function requestItems(items: readonly OpenClaim[], rubric: readonly { id: string; name: string }[]) {
   return {
-    // Each claim sentence once, in the request's order, as the upload page asks it (AIV-P1-172, AIV-P1-783).
-    claims: claimGroups(items.filter((i) => i.itemId !== null)).map((g) => g.claim),
+    // Each claim sentence once, in the request's order, as the evidence module's `claimGroups` asks it (AIV-P1-172): a
+    // type-only import keeps the module out of the browser bundle.
+    claims: [...new Set(items.filter((i) => i.itemId !== null).map((i) => i.claim))],
     // A competency ask, then each skill an item asks about (AIV-P1-564), named by the skill; an item asking only for
     // skills has no line of its own.
     asks: items.flatMap((i) => [
