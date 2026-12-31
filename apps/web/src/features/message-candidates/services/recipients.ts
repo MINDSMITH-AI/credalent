@@ -15,6 +15,7 @@ import { getWorkspaces } from '@/server/workspace';
 import {
   DECISION_OF,
   fillFields,
+  isHired,
   subjectProblem,
   TEMPLATE,
   type Field,
@@ -97,7 +98,10 @@ export async function recipientsOf(ctx: WorkspaceContext, input: MessageInput) {
     const pack = input.packId ? await getDecisions().getPack(ctx, input.packId) : null;
     if (!pack || pack.jobId !== job.id) throw new MessageRefused('recipients');
     const decided = new Set(
-      pack.decisions.filter((d) => d.decision === DECISION_OF[input.kind as 'advance']).map((d) => d.candidateId),
+      pack.decisions
+        // SAFETY: someone hired is never told they are through to the next round (AIV-P1-785).
+        .filter((d) => d.decision === DECISION_OF[input.kind as 'advance'] && !isHired(pack, d.candidateId))
+        .map((d) => d.candidateId),
     );
     // SAFETY: a decision email goes only to a person whose recorded decision is that one; a Hold has none.
     // SAFETY: mutation check: commented this check out -> tests/integration message-candidates.test.ts "Only people with that recorded decision" (Priya, Sara) failed

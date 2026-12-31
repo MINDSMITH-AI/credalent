@@ -45,7 +45,11 @@ export function PackPreview({
         as="article"
         tone="page"
         flush
-        aria-label={tAll('decisionPack.title', { name: preview.name, job: preview.job })}
+        aria-label={
+          preview.name.includes(preview.job)
+            ? preview.name
+            : tAll('decisionPack.title', { name: preview.name, job: preview.job })
+        }
       >
         <ClientPage
           page={clientPageOf({ ...preview, accent: branding.accent })}

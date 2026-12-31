@@ -173,7 +173,7 @@ test("Feature: Moderation queue: Remove never deletes, and the owner's appeal pu
     await expect(card(page, warehouse)).toHaveCount(0);
     const visitor = await browser.newPage({ baseURL: baseURL ?? '' });
     await visitor.goto(warehouseHref);
-    await expect(visitor.getByText('This job is no longer open')).toBeVisible();
+    await expect(visitor.getByText('This job is closed')).toBeVisible();
 
     // AIV-P5-062 (#1372): the owner appeals from the email's link, and another operator puts the listing back.
     const decision = await decisionOn(made, made.jobs.warehouse.id);
@@ -206,7 +206,7 @@ test("Feature: Moderation queue: Remove never deletes, and the owner's appeal pu
     expect((await moderationEmails(made, made.jobs.warehouse.id)).length).toBe(2);
     await theoPage.close();
     await visitor.goto(warehouseHref);
-    await expect(visitor.getByText('This job is no longer open')).toHaveCount(0);
+    await expect(visitor.getByText('This job is closed')).toHaveCount(0);
     await visitor.close();
   } finally {
     await unpublishAll(made);

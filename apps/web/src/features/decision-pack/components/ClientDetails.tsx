@@ -28,7 +28,12 @@ export function ClientDetails({
   const tc = useTranslations('clientPack.simple');
   const detail = m.detail ?? null;
   const summary = detail?.summary;
-  const labels = { strengths: t('decisionPack.preview.strengths'), risks: t('decisionPack.preview.risks') };
+  // An interviewer's rating is no work anyone inspected, and nobody is told to ask in an interview already held.
+  const shown = m.findings?.some((f) => f.rating === 'clearly_shown' || f.rating === 'strongly_shown');
+  const labels = {
+    strengths: t(shown ? 'decisionPack.preview.strengthsInterview' : 'decisionPack.preview.strengths'),
+    risks: t(m.interviewed ? 'decisionPack.preview.risksInterviewed' : 'decisionPack.preview.risks'),
+  };
   const questions = detail && <Questions questions={detail.questions} />;
   return (
     <div className="flex flex-col gap-4">
@@ -37,6 +42,7 @@ export function ClientDetails({
         {' · '}
         {tc('atLevel', { met: m.atLevel.met, of: m.atLevel.of })}
       </p>
+      {m.findings && m.findings.length > 0 && <Findings findings={m.findings} />}
       <p className="text-meta font-bold text-text-2">{t('clientPack.report.evidence')}</p>
       {summary?.status === 'ready' ? (
         <SummaryText
@@ -82,6 +88,33 @@ export function ClientDetails({
       )}
       {detail && <Facts facts={detail.facts} />}
       {detail?.decision && <Decided decision={detail.decision} decided={decided} next={nextRound} />}
+    </div>
+  );
+}
+
+/** What each interview found, per competency, with the interview as its source (AIV-P1-785): never a note or a name. */
+function Findings({ findings }: { findings: NonNullable<ClientMember['findings']> }) {
+  const t = useTranslations('decisionPack');
+  const tRound = useTranslations('interviews');
+  const titleId = useId();
+  return (
+    <div className="flex flex-col gap-1">
+      <span id={titleId} className="text-meta font-bold text-text-2">
+        {t('findings.title')}
+      </span>
+      <ul aria-labelledby={titleId} className="flex flex-col gap-1 text-body text-text">
+        {findings.map((f) => {
+          const round = f.roundName ?? tRound('roundNumber', { n: f.round });
+          return (
+            <li key={`${f.round}:${f.competency}:${f.rating}`}>
+              {t('findings.line', { name: f.competency, rating: f.rating, round })}{' '}
+              <span className="text-meta text-text-2">
+                {t('summary.source', { label: t('summary.interviewSource', { round }) })}
+              </span>
+            </li>
+          );
+        })}
+      </ul>
     </div>
   );
 }

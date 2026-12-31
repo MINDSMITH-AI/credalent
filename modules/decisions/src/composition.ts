@@ -400,20 +400,23 @@ export const readDecisionsAsSystem = (tx: Tx, workspaceId: string, packId: strin
 
 /**
  * The latest decision recorded on a candidate for a job, across the job's packs, or null, as the system reads it: the
- * worker's send-time check of a scheduled decision email (AIV-P2-075). Not authorised itself.
+ * worker's send-time check of a scheduled decision email (AIV-P2-075). `hire` once they are hired, so no email still
+ * tells them they go to the next round (AIV-P1-785). Not authorised itself.
  */
-export const latestDecisionAsSystem = async (tx: Tx, workspaceId: string, candidateId: string, jobId: string) =>
-  (
-    await tx
-      .select({ decision: decision.decision })
-      .from(decision)
-      .innerJoin(packTable, and(eq(packTable.workspaceId, decision.workspaceId), eq(packTable.id, decision.packId)))
-      .where(
-        and(eq(decision.workspaceId, workspaceId), eq(decision.candidateId, candidateId), eq(packTable.jobId, jobId)),
-      )
-      .orderBy(desc(decision.decidedAt))
-      .limit(1)
-  )[0]?.decision ?? null;
+export const latestDecisionAsSystem = async (tx: Tx, workspaceId: string, candidateId: string, jobId: string) => {
+  const hired = await packStore(tx).listHired(workspaceId);
+  if (hired.some((h) => h.candidateId === candidateId && h.jobId === jobId)) return 'hire';
+  const [latest] = await tx
+    .select({ decision: decision.decision })
+    .from(decision)
+    .innerJoin(packTable, and(eq(packTable.workspaceId, decision.workspaceId), eq(packTable.id, decision.packId)))
+    .where(
+      and(eq(decision.workspaceId, workspaceId), eq(decision.candidateId, candidateId), eq(packTable.jobId, jobId)),
+    )
+    .orderBy(desc(decision.decidedAt))
+    .limit(1);
+  return latest?.decision ?? null;
+};
 
 /** When a person last recorded a decision on the candidate for the job (AIV-P2-193: the candidate's own news). */
 export const latestDecisionAtAsSystem = async (tx: Tx, workspaceId: string, candidateId: string, jobId: string) =>

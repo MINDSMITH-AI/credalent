@@ -16,7 +16,7 @@ import {
 } from '@credalent/ui';
 import { useId, useState } from 'react';
 import { emptyJoin, PAGE_CHOICES, strongestOf, type ClientPage as Page } from '../domain/client.ts';
-import type { ClientChoicesView } from '../domain/pack.ts';
+import { shownChoice, type ClientChoicesView } from '../domain/pack.ts';
 import { ClientDetails } from './ClientDetails.tsx';
 import { JoinFields } from './JoinFields.tsx';
 
@@ -61,7 +61,9 @@ function NameCell({
           </Chip>
         )}
         {answering && answer && (
-          <span className="text-meta text-text-2">{t('yourAnswer', { choice: ts(`choices.${answer}`) })}</span>
+          <span className="text-meta text-text-2">
+            {t('yourAnswer', { choice: ts(`choices.${shownChoice(answer, m.interviewed ?? false)}`) })}
+          </span>
         )}
       </span>
     </span>
@@ -250,7 +252,10 @@ function ClientReportDetails({
           <p className="text-meta font-bold text-text-2">{t('feedbackTo', { agency: page.workspace })}</p>
           <SegmentedControl
             legend={ts('legend', { name })}
-            options={PAGE_CHOICES.map((value) => ({ value, label: ts(`choices.${value}`) }))}
+            options={PAGE_CHOICES.map((value) => ({
+              value,
+              label: ts(`choices.${shownChoice(value, m.interviewed ?? false)}`),
+            }))}
             value={chosen ?? ''}
             disabled={readOnly}
             onValueChange={(value) => choices?.onChoose(m.candidateId, value as (typeof PAGE_CHOICES)[number])}
@@ -276,7 +281,7 @@ function ClientReportDetails({
               {ts('questionRequired')}
             </span>
           )}
-          {chosen === 'interview' && choices && (
+          {chosen === 'interview' && !m.interviewed && choices && (
             <JoinFields
               name={name}
               join={choices.joins[m.candidateId] ?? emptyJoin()}

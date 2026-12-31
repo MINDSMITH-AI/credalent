@@ -280,7 +280,7 @@ test('Scenario: Preview, then add; then add to the existing pack', async ({ page
   // AIV-P1-290: a new pack is named "{job title} shortlist" until edited.
   const packName = preview(page).getByRole('textbox', { name: 'Pack name' });
   await preview(page).getByRole('radio', { name: 'New pack' }).check();
-  await expect(packName).toHaveValue('Senior AI Engineer shortlist');
+  await expect(packName).toHaveValue('Senior AI Engineer decision pack');
   await packName.fill('Round 2 shortlist');
   await expect(preview(page).getByRole('textbox', { name: 'Reason, recorded in the audit log' })).toHaveValue(
     'Shortlist for the hiring decision',

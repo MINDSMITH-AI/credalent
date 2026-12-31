@@ -45,7 +45,11 @@ export function HoldSection({
                       confirmLabel={t('preview.confirm')}
                       pendingLabel={t('preview.pending')}
                       cancelLabel={t('preview.cancel')}
-                      errorMessage={t(hold.error === 'not_held' ? 'preview.notHeld' : 'preview.failed')}
+                      errorMessage={
+                        hold.error === 'hired'
+                          ? tRecord('preview.hired')
+                          : t(hold.error === 'not_held' ? 'preview.notHeld' : 'preview.failed')
+                      }
                       onConfirm={hold.onConfirm}
                       onCancel={hold.onCancel}
                     >
@@ -54,6 +58,7 @@ export function HoldSection({
                           legend={tRecord('legend', { name })}
                           options={[
                             { value: 'advance', label: advance },
+                            ...(m.mayHire ? [{ value: 'hire', label: tRecord('options.hire') }] : []),
                             { value: 'do_not_advance', label: tRecord('options.do_not_advance') },
                           ]}
                           value={hold.choice ?? ''}

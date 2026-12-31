@@ -393,6 +393,50 @@ describe('recordDecisions', () => {
 
 const decidedPack = (over: Partial<Ports> = {}) => setup(over, pack({ status: 'decided' }));
 
+// AIV-P1-785 (F136): the hire recorded with the decision, straight after Round 2.
+describe('a hire with no next round decided first', () => {
+  const WHY = 'Offer accepted after Round 2.';
+  const hire = { candidateId: SARA, decision: 'hire' as const, note: WHY };
+  const hold = { candidateId: ARJUN, decision: 'hold' as const, note: 'Wait for the reference.' };
+
+  it('stores the advance and the hire, both events, and audits hire.recorded last, once', async () => {
+    const { useCases, store, ports } = setup({ now: () => LATER }, pack(), [member(SARA, 0), member(ARJUN, 1)]);
+    await useCases.recordDecisions(ctxAs('recruiter'), { packId: PACK, decisions: [hire, hold] });
+    expect(store.insertDecisions.mock.calls[0]?.[0].map((d) => [d.candidateId, d.decision, d.note])).toEqual([
+      [SARA, 'advance', WHY],
+      [ARJUN, 'hold', hold.note],
+    ]);
+    const stored = expect.objectContaining({ candidateId: SARA, recordedBy: AYESHA, recordedAt: LATER, note: WHY });
+    expect(store.insertHire).toHaveBeenCalledExactlyOnceWith(stored);
+    expect(ports.publishHireCompleted).toHaveBeenCalledOnce();
+    expect(vi.mocked(ports.auditDecision).mock.calls.map(([, , d]) => d.candidateId)).toEqual([ARJUN]);
+    expect(ports.auditHire).toHaveBeenCalledExactlyOnceWith(ctxAs('recruiter'), stored);
+    const last = vi.mocked(ports.auditHire).mock.invocationCallOrder[0] ?? 0;
+    const others = [
+      store.insertDecisions,
+      store.insertHire,
+      store.setStatus,
+      ports.publishDecisionsRecorded,
+      ports.publishHireCompleted,
+      ports.auditDecision,
+    ].flatMap((f) => vi.mocked(f).mock.invocationCallOrder);
+    expect(Math.max(...others)).toBeLessThan(last);
+  });
+
+  it('a job that already has its hire, or a hire with no reason, is refused with nothing audited', async () => {
+    const { useCases, store, ports } = setup({}, pack(), [member(SARA, 0)]);
+    store.insertHire.mockResolvedValueOnce(false);
+    await expect(
+      useCases.recordDecisions(ctxAs('recruiter'), { packId: PACK, decisions: [hire] }),
+    ).rejects.toMatchObject({ code: 'hire_recorded' });
+    await expect(
+      useCases.recordDecisions(ctxAs('recruiter'), { packId: PACK, decisions: [{ ...hire, note: ' ' }] }),
+    ).rejects.toThrow();
+    expect(ports.auditHire).not.toHaveBeenCalled();
+    expect(ports.auditDecision).not.toHaveBeenCalled();
+  });
+});
+
 describe('decideHold (AIV-P1-515)', () => {
   const advance = {
     packId: PACK,

@@ -55,6 +55,8 @@ const member = (n: number, name: string, over: Partial<Member> = {}): Member => 
   },
   scorecards: [{ interviewId: id(40), round: 1, roundName: null, by: 'Rami Panel', recommendation: 'shortlist' }],
   early: [],
+  mayHire: false,
+  findings: [],
   now: null,
   ...over,
 });

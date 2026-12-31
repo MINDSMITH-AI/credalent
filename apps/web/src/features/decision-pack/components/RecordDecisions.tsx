@@ -7,7 +7,7 @@ import Link from 'next/link';
 import { useId } from 'react';
 import { jobPageHref } from '@/features/job-header/domain/jobHeader.ts';
 import { messageHref } from '@/features/message-candidates/domain/message.ts';
-import { DECISIONS, NOTE_MAX, type DecisionValue, type PackPage, type RecordView } from '../domain/pack.ts';
+import { NOTE_MAX, OUTCOMES, type Outcome, type PackPage, type RecordView } from '../domain/pack.ts';
 
 // AIV-P2-012: "Record the decision" on the Pack artboard (docs/01-design/artboards/Pack.dc.html), ported as its own
 // card (the shared Card) under the members. Deviations:
@@ -37,6 +37,8 @@ import { DECISIONS, NOTE_MAX, type DecisionValue, type PackPage, type RecordView
 // - "Advance to Round 2" and "Schedule Round 2 interviews" name the job's next round from its round plan (AIV-P1-287),
 //   or read "Advance to the next stage" and "Plan the next interviews" when there is none.
 
+// - "Hire" (AIV-P1-785, owner's word) is offered from a submitted Round 2 scorecard on, beside the three choices: it is on
+//   no artboard; it records the hire with the decision and prepares no email.
 // - "Hiring owner chose: …" under a choice pre-filled from the shortlist link (AIV-P1-282) is on no artboard.
 
 const focusOnMount = (element: HTMLElement | null) => element?.focus();
@@ -79,14 +81,13 @@ export function DecisionChoice({
     <div className="flex flex-col gap-2">
       <SegmentedControl
         legend={t('legend', { name })}
-        options={DECISIONS.map((decision) => ({
-          value: decision,
-          label: decision === 'advance' ? advance : t(`options.${decision}`),
-        }))}
+        options={OUTCOMES.filter((o) => o !== 'hire' || value === 'hire' || (member.mayHire && !member.decision)).map(
+          (outcome) => ({ value: outcome, label: outcome === 'advance' ? advance : t(`options.${outcome}`) }),
+        )}
         // '' checks no option: the group stays controlled before anything is chosen.
         value={value ?? ''}
         disabled={readOnly || !record}
-        onValueChange={(decision) => record?.onChoose(member.candidateId, decision as DecisionValue)}
+        onValueChange={(decision) => record?.onChoose(member.candidateId, decision as Outcome)}
         aria-invalid={missing}
         {...(missing && { 'aria-describedby': errorId })}
       />
@@ -199,7 +200,7 @@ export function RecordSection({
                   confirmLabel={t('preview.confirm', { count: pack.members.length })}
                   pendingLabel={t('preview.pending')}
                   cancelLabel={t('preview.cancel')}
-                  errorMessage={t(record.error === 'decided' ? 'preview.decided' : 'preview.failed')}
+                  errorMessage={t(`preview.${record.error ?? 'failed'}`)}
                   onConfirm={record.onConfirm}
                   onCancel={record.onCancel}
                 >
@@ -239,7 +240,9 @@ export function RecordSection({
                                     decision: t('options.do_not_advance'),
                                     stage: tStage('not_advanced'),
                                   })
-                                : t('preview.hold')}
+                                : decision === 'hire'
+                                  ? t('preview.hire')
+                                  : t('preview.hold')}
                           </span>
                           <div className="mt-1 flex flex-col gap-2">
                             <Label htmlFor={reasonId}>{t('preview.reason', { name })}</Label>

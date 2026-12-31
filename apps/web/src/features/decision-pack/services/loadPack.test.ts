@@ -148,6 +148,16 @@ const joined = (candidateId: string, backedScore: number, upperBound: number) =>
   addedAt: at,
 });
 
+const rated = (competencyId: string, rating: string) => ({
+  competencyId,
+  rating,
+  from: null,
+  to: null,
+  note: 'Raw note: froze on the index question.',
+});
+
+const facts = (quote: string) => [{ itemId: null, label: 'Assessment', quote, claim: false }];
+
 describe('loadPack', () => {
   // AIV-P1-287 "Current scores beside the snapshot", "Interview results on the card", "Round wording follows the plan".
   it("Sara's Round 1 scorecard raised her from 0 to 31: the card reads both, the cause, the scorecard, and Round 2 next", async () => {
@@ -274,6 +284,132 @@ describe('loadPack', () => {
     expect(JSON.stringify(await loadPackPreview(JOB, PACK))).not.toContain('"shortlist"');
   });
 
+  // AIV-P1-785: what the interviews found, the interview as a level's source, and the second-source share.
+  it('names each rating with its round for the client, the interview behind a level, and no note, name or recommendation', async () => {
+    const [R1, R2] = [id(36), id(37)];
+    const held = (interviewId: string, round: number) => ({
+      id: interviewId,
+      jobId: JOB,
+      candidateId: 'p1',
+      round,
+      roundName: null,
+      status: 'completed',
+      interviewerUserId: AYESHA,
+    });
+    fake.interviews.mockImplementation(async (_ctx: object, filter: string) =>
+      filter === 'completed' ? [held(R1, 1), held(R2, 2)] : [],
+    );
+    fake.recommendations.mockResolvedValue({ [R2]: 'not_recommended' });
+    fake.history.mockResolvedValue([
+      {
+        kind: 'interview',
+        interviewId: R2,
+        at,
+        actorId: AYESHA,
+        from: 31,
+        to: 31,
+        changes: [rated(LLM, 'not_shown'), rated(COST, 'clearly_shown')],
+      },
+      {
+        kind: 'interview',
+        interviewId: R1,
+        at,
+        actorId: AYESHA,
+        from: 0,
+        to: 31,
+        changes: [rated(LLM, 'clearly_shown')],
+      },
+    ]);
+    fake.getPack.mockResolvedValue({
+      ...stored(),
+      members: [{ ...joined('p1', 40, 60), assessmentId: id(12) }],
+      summaries: [
+        {
+          candidateId: 'p1',
+          summary: {
+            strengths: [
+              { text: 'Cost control is clear.', citations: facts('Cost and reliability, 40% of the weight') },
+              { text: 'The need is met.', citations: facts('Work meets the need on 40%') },
+            ],
+            risks: [],
+            round1: null,
+            recommendation: { action: 'hold', focus: null, citations: facts('Work meets the need on 40%') },
+          },
+        },
+      ],
+    });
+    fake.snapshot.mockResolvedValue({
+      competencies: [
+        { competencyId: LLM, weightPercent: 60, levelNeeded: 3, verifiedLevel: 0, proven: { level: 0, itemIds: [] } },
+        {
+          competencyId: COST,
+          weightPercent: 40,
+          levelNeeded: 2,
+          verifiedLevel: 0,
+          proven: { level: 2, itemIds: [R2] },
+        },
+      ],
+    });
+    const preview = await loadPackPreview(JOB, PACK);
+    if (!preview || preview === 'notFound') throw new Error('The preview did not load.');
+    const [sara] = preview.members;
+    expect(sara?.findings).toEqual([
+      { competency: 'LLM systems in production', rating: 'clearly_shown', round: 1, roundName: null },
+      { competency: 'Cost and reliability', rating: 'clearly_shown', round: 2, roundName: null },
+      { competency: 'LLM systems in production', rating: 'not_shown', round: 2, roundName: null },
+    ]);
+    expect(sara).toMatchObject({ interviewed: true, verified: 0 });
+    expect(
+      sara?.summary.status === 'ready' && sara.summary.summary.strengths.map((s) => s.citations.map((c) => c.label)),
+    ).toEqual([['Round 2 interview'], ['Assessment']]);
+    // SAFETY: mutation check: passed each step's changes (with their notes) on as findings -> this test failed
+    const json = JSON.stringify(preview);
+    for (const secret of ['Raw note', 'not_recommended', '@', AYESHA]) expect(json).not.toContain(secret);
+    // With no summary, the level's own row names the interview.
+    fake.getPack.mockResolvedValue({
+      ...stored(),
+      members: [{ ...joined('p1', 40, 60), assessmentId: id(12) }],
+      summaries: [{ candidateId: 'p1', summary: null }],
+    });
+    const page = await loadPack(JOB, PACK);
+    expect(page !== 'notFound' && page?.members[0]?.summary).toMatchObject({
+      status: 'unavailable',
+      strengths: [{ name: 'Cost and reliability', interview: 'Round 2 interview' }],
+      risks: [expect.not.objectContaining({ interview: expect.anything() })],
+    });
+  });
+
+  // AIV-P1-785 (F136): "Hire" from a submitted Round 2 scorecard on, and once recorded it is what the pack says.
+  it('offers Hire after Round 2, not after Round 1, and a hired person reads Hire, never the next round', async () => {
+    const after = async (round: number) => {
+      fake.interviews.mockImplementation(async (_ctx: object, filter: string) =>
+        filter === 'completed'
+          ? [
+              {
+                id: id(36),
+                jobId: JOB,
+                candidateId: 'p1',
+                round,
+                roundName: null,
+                interviewerUserId: AYESHA,
+                scheduledAt: at,
+              },
+            ]
+          : [],
+      );
+      const page = await loadPack(JOB, PACK);
+      if (!page || page === 'notFound') throw new Error('The pack did not load.');
+      return page.members[0];
+    };
+    expect([(await after(1))?.mayHire, (await after(2))?.mayHire]).toEqual([false, true]);
+    fake.getPack.mockResolvedValue({
+      ...stored(),
+      decisions: [{ candidateId: 'p1', decision: 'advance', decidedBy: AYESHA, decidedAt: at }],
+      hires: [{ candidateId: 'p1', recordedBy: AYESHA, recordedAt: at }],
+    });
+    expect(await after(2)).toMatchObject({ decision: 'hire', mayHire: false });
+  });
+
   // AIV-P1-774: scored before its time, the interview is listed as ongoing and its recommendation is not counted.
   it('says which rounds were scored before their time, once each, and counts none of them', async () => {
     const early = (interviewId: string) => ({
@@ -324,8 +460,10 @@ describe('loadPack', () => {
           summary: { status: 'preparing' },
           decision: null,
           facts: SARA_FACTS,
+          mayHire: false,
           early: [],
           scorecards: [],
+          findings: [],
           now: null,
         },
       ],
@@ -604,6 +742,9 @@ describe('card text (AIV-P2-011) and loadPackPreview (AIV-P1-116)', () => {
           ],
           questions: { status: 'not_suggested' },
           decision: null,
+          findings: [],
+          interviewed: false,
+          verified: null,
         },
         {
           candidateId: 'p2',
@@ -620,6 +761,9 @@ describe('card text (AIV-P2-011) and loadPackPreview (AIV-P1-116)', () => {
           levels: null,
           questions: { status: 'not_suggested' },
           decision: null,
+          findings: [],
+          interviewed: false,
+          verified: null,
         },
       ],
     });
@@ -633,8 +777,12 @@ describe('card text (AIV-P2-011) and loadPackPreview (AIV-P1-116)', () => {
       ['p1', JOB],
       ['p2', JOB],
     ]);
-    // Only the unavailable member's snapshot is read, by the id it joined with, for its levels.
-    expect(fake.snapshot.mock.calls.map(([, assessmentId]) => assessmentId)).toEqual([SNAP_ARJUN]);
+    // The unavailable member's snapshot for its levels, then each one's for the second-source share (AIV-P1-785).
+    expect(fake.snapshot.mock.calls.map(([, assessmentId]) => assessmentId)).toEqual([
+      SNAP_ARJUN,
+      SNAP_SARA,
+      SNAP_ARJUN,
+    ]);
   });
 
   it("a replaced member's levels are not shown, nor a member the reader may no longer see, nor any once the rubric moved on", async () => {

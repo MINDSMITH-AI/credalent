@@ -26,7 +26,7 @@ export function HireSection({
   const t = useTranslations('decisionPack.hire');
   const reasonId = useId();
   const errorId = useId();
-  const advanced = pack.members.filter((m) => m.decision === 'advance');
+  const advanced = pack.members.filter((m) => m.decision === 'advance' || m.decision === 'hire');
   const recorded = new Map(pack.hires.map((h) => [h.candidateId, h] as const));
   const owner = pack.mayDecide && hire;
   return (

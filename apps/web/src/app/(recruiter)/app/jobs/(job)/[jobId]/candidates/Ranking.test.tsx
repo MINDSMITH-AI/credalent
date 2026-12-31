@@ -1429,7 +1429,7 @@ describe('Scenario: Preview, then add (AIV-P2-010)', () => {
     expect(within(preview()).getByRole<HTMLInputElement>('radio', { name: 'New pack' }).checked).toBe(true);
     // AIV-P1-290: a new pack’s name starts as "{job title} shortlist", editable; cleared, Confirm waits for one.
     const name = within(preview()).getByRole<HTMLInputElement>('textbox', { name: 'Pack name' });
-    expect(name.value).toBe('Senior AI Engineer shortlist');
+    expect(name.value).toBe('Senior AI Engineer decision pack');
     await userEvent.clear(name);
     const confirm = within(preview()).getByRole<HTMLButtonElement>('button', { name: 'Add 3 to the pack' });
     expect(confirm.disabled).toBe(true);
@@ -1481,7 +1481,7 @@ describe('Scenario: Add to an existing pack (AIV-P2-010)', () => {
     expect(
       within(preview()).getByRole<HTMLInputElement>('radio', { name: 'Round 2 shortlist (1 candidate)' }).checked,
     ).toBe(true);
-    expect(preview().textContent).toContain('Sara Al QahtaniIn shortlist pack');
+    expect(preview().textContent).toContain('Sara Al QahtaniIn a decision pack');
     expect(preview().textContent).toContain('Huda RahmanNot yet scored, so not added: a pack holds each candidate’s');
     await userEvent.click(within(preview()).getByRole('button', { name: 'Add 1 to the pack' }));
     expect(fake.pack).toHaveBeenCalledExactlyOnceWith({

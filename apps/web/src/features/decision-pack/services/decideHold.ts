@@ -8,6 +8,7 @@ import { forbidden, notFound, unstable_rethrow } from 'next/navigation';
 import { getDecisions } from '@/server/decisions';
 import { inActiveWorkspace } from '@/server/workspace';
 import { decideHoldSchema, type DecideHoldResult } from '../domain/pack.ts';
+import { assertMayHire } from './mayHire.ts';
 
 /**
  * Gives a held candidate their final decision (AIV-P1-515) through the decisions contract: admins and recruiters only,
@@ -18,12 +19,17 @@ export async function decideHold(input: unknown): Promise<DecideHoldResult> {
   if (!parsed.success) return { ok: false, error: 'invalid' };
   let result;
   try {
-    result = await inActiveWorkspace((ctx) => getDecisions().decideHold(ctx, parsed.data));
+    result = await inActiveWorkspace(async (ctx) => {
+      const { packId, candidateId, decision } = parsed.data;
+      await assertMayHire(ctx, packId, decision === 'hire' ? [candidateId] : []);
+      return getDecisions().decideHold(ctx, parsed.data);
+    });
   } catch (error) {
     unstable_rethrow(error);
     if (error instanceof ForbiddenError) forbidden();
     if (error instanceof PackError) {
       if (error.code === 'pack_not_found') notFound();
+      if (error.code === 'hire_recorded') return { ok: false, error: 'hired' };
       return { ok: false, error: error.code === 'not_held' ? 'not_held' : 'invalid' };
     }
     log.error(
