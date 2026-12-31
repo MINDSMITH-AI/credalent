@@ -20,7 +20,7 @@ import { enqueue, newEnvelope } from '@credalent/db/outbox';
 import { uuidv7 } from '@credalent/db/uuidv7';
 import type { JobsContract } from '@credalent/jobs';
 import { log } from '@credalent/observability';
-import { and, desc, eq, gte, inArray, sql } from 'drizzle-orm';
+import { and, desc, eq, gte, inArray, isNull, sql } from 'drizzle-orm';
 import type { WorkspacesContract } from '@credalent/workspaces';
 import { packUseCases, type Ports } from './application/packs.ts';
 import { clientShareUseCases, remindDue, shareUseCases, type ReminderPorts } from './application/shares.ts';
@@ -267,6 +267,7 @@ export function createPackReminderSweep(config: {
 }): () => Promise<{ workspaces: number; reminded: number }> {
   const ports: ReminderPorts = {
     shareStoreFor: shareStore,
+    waits: shareWaitsAsSystem,
     queueReminder: async (tx, workspaceId, shareId) =>
       (await config.reminders.queueReminder(
         { tx, workspaceId },
@@ -414,6 +415,49 @@ export const latestDecisionAsSystem = async (tx: Tx, workspaceId: string, candid
       .orderBy(desc(decision.decidedAt))
       .limit(1)
   )[0]?.decision ?? null;
+
+/**
+ * Whether a shared shortlist still waits on its client, as the system reads it: the sweep when a reminder is due, and the
+ * worker again when the queued email goes (AIV-P1-788). Not once the client answered, the link was taken back, or
+ * everyone in the pack has a decision recorded on the job since it was shared, on this pack or another of the job's.
+ */
+export async function shareWaitsAsSystem(tx: Tx, workspaceId: string, shareId: string): Promise<boolean> {
+  const [share] = await tx
+    .select({
+      packId: packShare.packId,
+      sharedAt: packShare.sharedAt,
+      jobId: packTable.jobId,
+      status: packTable.status,
+    })
+    .from(packShare)
+    .innerJoin(packTable, and(eq(packTable.workspaceId, packShare.workspaceId), eq(packTable.id, packShare.packId)))
+    .where(
+      and(
+        eq(packShare.workspaceId, workspaceId),
+        eq(packShare.id, shareId),
+        isNull(packShare.respondedAt),
+        isNull(packShare.revokedAt),
+      ),
+    );
+  if (!share || share.status === 'decided') return false;
+  const members = await tx
+    .select({ candidateId: packMember.candidateId })
+    .from(packMember)
+    .where(and(eq(packMember.workspaceId, workspaceId), eq(packMember.packId, share.packId)));
+  const decided = await tx
+    .selectDistinct({ candidateId: decision.candidateId })
+    .from(decision)
+    .innerJoin(packTable, and(eq(packTable.workspaceId, decision.workspaceId), eq(packTable.id, decision.packId)))
+    .where(
+      and(
+        eq(decision.workspaceId, workspaceId),
+        eq(packTable.jobId, share.jobId),
+        gte(decision.decidedAt, share.sharedAt),
+      ),
+    );
+  const done = new Set(decided.map((d) => d.candidateId));
+  return members.some((m) => !done.has(m.candidateId));
+}
 
 /** When a person last recorded a decision on the candidate for the job (AIV-P2-193: the candidate's own news). */
 export const latestDecisionAtAsSystem = async (tx: Tx, workspaceId: string, candidateId: string, jobId: string) =>

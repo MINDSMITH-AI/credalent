@@ -3,6 +3,7 @@ import { Breadcrumb, PageLayout } from '@credalent/ui';
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
+import { parseLibraryQuery } from '@/features/workspace-library/domain/libraryPages.ts';
 import { loadLibrary } from '@/features/workspace-library/services/loadLibrary.ts';
 import { requireScreen } from '@/features/shell/services/request.ts';
 import { settingsLocked } from '@/server/workspace';
@@ -15,10 +16,10 @@ export const generateMetadata = async (): Promise<Metadata> => ({
 // The workspace library (AIV-P1-559): admins and recruiters read it (`library.read`), only an admin changes it
 // (`library.manage`); a hiring owner or interviewer gets the not-found page, as for every screen they may not open.
 // Deviation: no artboard draws it as a page (see LibraryOverview).
-export default async function LibraryPage() {
+export default async function LibraryPage({ searchParams }: PageProps<'/app/settings/library'>) {
   await requireScreen('settings');
   if (await settingsLocked()) return null;
-  const data = await loadLibrary();
+  const data = await loadLibrary(parseLibraryQuery(await searchParams));
   if (!data) notFound();
   const t = await getTranslations(defaultLocale, defaultTimeZone);
   return (

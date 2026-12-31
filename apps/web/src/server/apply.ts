@@ -1,7 +1,7 @@
 import 'server-only';
 import { createAudit } from '@credalent/audit/composition';
 import { createApplyUploads } from '@credalent/files/composition';
-import type { ApplyReads } from '@credalent/jobs';
+import { SLUG, type ApplyReads } from '@credalent/jobs';
 import { createApplyReads } from '@credalent/jobs/composition';
 import type { CandidateSite } from '@credalent/workspaces';
 import { createCandidateSite } from '@credalent/workspaces/composition';
@@ -15,6 +15,17 @@ import { blobStore } from './files';
 let reads: ApplyReads | undefined;
 /** The open job at a public slug, with the two competencies the form asks links for; read as aivera_public then as the workspace. */
 export const getApplyReads = (): ApplyReads => (reads ??= createApplyReads(getDb()));
+
+/**
+ * The job someone is on their way to apply to, for the sign-up and sign-in pages they pass (AIV-P1-788): the title of the
+ * open job whose apply form `next` is, else null. `next` is already sanitised by its page; the title is read here, so no
+ * address can make a page name another job.
+ */
+export async function applyingTo(next: string): Promise<string | null> {
+  const slug = /^\/jobs\/([^/?#]{1,100})\/apply(?:[?#]|$)/.exec(next)?.[1];
+  const found = slug && SLUG.test(slug) ? await getApplyReads().findApplyTarget(slug) : null;
+  return found && 'title' in found ? found.title : null;
+}
 
 let site: CandidateSite | undefined;
 /** The workspace's scoped transaction for an application: a fixed actor, never a member. */

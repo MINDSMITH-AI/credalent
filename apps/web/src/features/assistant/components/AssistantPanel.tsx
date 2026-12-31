@@ -22,7 +22,7 @@ import { useFormatter, useTranslations } from '@credalent/i18n/react';
 import { AssistantDrawer, Button, PreviewBanner, ProvenanceTag, SuccessBanner } from '@credalent/ui';
 import type { Route } from 'next';
 import Link from 'next/link';
-import type { ReactNode } from 'react';
+import { useEffect, useRef, type ReactNode } from 'react';
 import { contextValues, type AssistantView, type Turn } from '../domain/assistant.ts';
 import { Citation } from './Citation.tsx';
 
@@ -69,17 +69,30 @@ export function AssistantPanel({ view }: { view: AssistantView }) {
       }
     >
       <ol aria-live="polite" className="flex flex-col gap-6">
-        {view.turns.map((turn) => (
-          <li key={turn.id} className="flex flex-col gap-3">
-            <p className="rounded-control bg-surface-subtle p-3 text-body text-text">
-              <span className="sr-only">{`${t('you')} `}</span>
-              {turn.question}
-            </p>
-            <TurnAnswer turn={turn} view={view} />
-          </li>
+        {view.turns.map((turn, i) => (
+          <TurnItem key={turn.id} turn={turn} newest={i === view.turns.length - 1} view={view} />
         ))}
       </ol>
     </AssistantDrawer>
+  );
+}
+
+/** A question and its answer. The newest goes to the top of the answers when it is asked and when its answer arrives (AIV-P1-788). */
+function TurnItem({ turn, newest, view }: { turn: Turn; newest: boolean; view: AssistantView }) {
+  const t = useTranslations('assistant');
+  const item = useRef<HTMLLIElement>(null);
+  const { answer } = turn;
+  useEffect(() => {
+    if (newest && answer) item.current?.scrollIntoView({ block: 'start' });
+  }, [newest, answer]);
+  return (
+    <li ref={item} className="flex flex-col gap-3">
+      <p className="rounded-control bg-surface-subtle p-3 text-body text-text">
+        <span className="sr-only">{`${t('you')} `}</span>
+        {turn.question}
+      </p>
+      <TurnAnswer turn={turn} view={view} />
+    </li>
   );
 }
 
@@ -99,6 +112,7 @@ function TurnAnswer({ turn, view }: { turn: Turn; view: AssistantView }) {
     <div className="flex flex-col gap-3">
       {answer.refused && <p className="text-body font-normal text-text">{t(`refused.${answer.refused}`)}</p>}
       {answer.path && <PathNote path={answer.path} />}
+      {answer.contact && <p className="text-body text-text">{t('contact')}</p>}
       {answer.statements.map((s, i) => (
         <div key={i} className="text-body text-text">
           <p>

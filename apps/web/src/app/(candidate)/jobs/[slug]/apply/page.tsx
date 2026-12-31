@@ -6,7 +6,6 @@ import type { Metadata } from 'next';
 import { notFound, redirect } from 'next/navigation';
 import { cache } from 'react';
 import { signUpHref } from '@/features/candidate-account/domain/signup.ts';
-import { signInHref } from '@/features/candidate-sign-in/domain/candidateSignIn.ts';
 import { getApplyReads } from '@/server/apply';
 import { getCandidateAccounts, identityEmail } from '@/server/candidateAccounts';
 import { getCandidateSessionUserId } from '@/server/candidateAuth';
@@ -35,8 +34,8 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   };
 }
 
-// Needs a free candidate account (AIV-P3-016): signed out goes to sign-in, an account with no full name and kind of work
-// yet to sign-up, and both return here. The name, email and location are filled in from the account, which is always the
+// Needs a free candidate account (AIV-P3-016): signed out, or with an account that has no full name and kind of work
+// yet, they go to sign-up, which names the job and has sign-in beside it (AIV-P1-788); both return here. The name, email and location are filled in from the account, which is always the
 // session user's. The workspace, job and weights never leave the server: the page passes on the title and the two
 // competencies to ask for.
 export default async function ApplyPage({ params, searchParams }: Props) {
@@ -50,7 +49,7 @@ export default async function ApplyPage({ params, searchParams }: Props) {
   const source = normalizeApplySource((await searchParams).source);
   const here = source === 'linkedin' ? `/jobs/${slug}/apply?source=linkedin` : `/jobs/${slug}/apply`;
   const userId = await getCandidateSessionUserId();
-  if (!userId) redirect(signInHref(here));
+  if (!userId) redirect(signUpHref(here));
   const accounts = getCandidateAccounts();
   const account = await accounts.withAccount(userId, (ctx) => accounts.getMyAccount(ctx));
   if (!isSignedUp(account)) redirect(signUpHref(here));

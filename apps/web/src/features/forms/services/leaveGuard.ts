@@ -1,10 +1,8 @@
 // "Leave without saving?" on Add a job (AIV-P1-481) and every form that guards unsaved changes (AIV-P1-568): the browser's own prompt for a reload, a closed tab or an address
 // typed, and `onLink` for a click on a link to another page of the app (the sidebar, the breadcrumb), which never
 // unloads the page. Returns the cleanup.
-// shortcut: the browser's Back within the app is not intercepted (the App Router offers no way to); the draft is kept in
-// this tab (draftStorage.ts), so coming back restores it; a master-data form, a job's interview rounds and the
-// candidate's evidence page (AIV-P1-777, opened from My applications) have no kept draft, so Back leaves them. Intercept Back if
-// Next.js adds a navigation guard.
+// The browser's Back is `guardBack` below. shortcut: Add a job and a scorecard do not use it, since their draft is kept and
+// coming back restores it; give them `useLeaveGuard` if they ever stop keeping one.
 const beforeUnload = (event: BeforeUnloadEvent) => event.preventDefault();
 
 export function guardLeaving(onLink: (href: string) => void): () => void {
@@ -32,5 +30,43 @@ export function guardLeaving(onLink: (href: string) => void): () => void {
   return () => {
     window.removeEventListener('beforeunload', beforeUnload);
     window.removeEventListener('click', click, true);
+  };
+}
+
+const HELD = 'leaveGuard';
+const held = () => Boolean((window.history.state as Record<string, unknown> | null)?.[HELD]);
+// The router's own state is copied, so it reads the entry as this same page and loads nothing.
+const hold = () => window.history.pushState({ ...window.history.state, [HELD]: true }, '');
+
+/**
+ * The browser's Back within the app, which the App Router offers no way to stop: while a form is dirty its page holds a
+ * second history entry (`arm`), so Back first lands on the same page, where `onBack` asks. `leave` then goes where Back
+ * was going. A held entry of a form that is clean again is stepped over, so Back never seems to do nothing; it is not
+ * removed on save, as that would race with the page the save opens.
+ */
+export function guardBack(isDirty: () => boolean, onBack: () => void) {
+  // Also after coming back to a held entry from another page.
+  let armed = held();
+  const popped = () => {
+    if (!armed || held()) return;
+    if (isDirty()) {
+      hold();
+      onBack();
+      return;
+    }
+    armed = false;
+    window.history.back();
+  };
+  window.addEventListener('popstate', popped);
+  return {
+    arm: () => {
+      if (!held()) hold();
+      armed = true;
+    },
+    leave: () => {
+      armed = false;
+      window.history.go(-2);
+    },
+    stop: () => window.removeEventListener('popstate', popped),
   };
 }

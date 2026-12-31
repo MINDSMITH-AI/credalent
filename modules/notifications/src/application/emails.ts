@@ -485,6 +485,8 @@ export type RecheckReads = {
   requestWaits(tx: Tx, workspaceId: string, requestId: string): Promise<boolean>;
   /** Whether the request still asks: sent or opened, not answered, quiet or closed (the evidence module). */
   requestAsks(tx: Tx, workspaceId: string, requestId: string): Promise<boolean>;
+  /** Whether a shared shortlist still waits on its client: not answered, taken back or decided (the decisions module). */
+  shareWaits(tx: Tx, workspaceId: string, shareId: string): Promise<boolean>;
   /** Whether a support access request still waits and that member is still an admin (the workspaces module). */
   supportAccessWaits(tx: Tx, workspaceId: string, accessId: string, userId: string): Promise<boolean>;
   /** The candidate an evidence request asks (the evidence module): its reminder's row names nobody. */
@@ -533,6 +535,8 @@ export async function stillDue(reads: RecheckReads, tx: Tx, row: MessageRow): Pr
   // SAFETY: a reminder names nobody and may wait out a suspension: it goes only while its request still asks
   // (AIV-P2-037), so a candidate who answered is never asked again.
   if (row.template === 'evidence-request-reminder') return reads.requestAsks(tx, workspaceId, row.causedBy);
+  // SAFETY: the same for a client's: the decisions may be recorded after it was queued (AIV-P1-788).
+  if (row.template === 'pack-reminder') return reads.shareWaits(tx, workspaceId, row.causedBy);
   if (!candidateId || !jobId) return true;
   if (!(await reads.person(tx, workspaceId, candidateId))) return false;
   const stage = await reads.stage(tx, workspaceId, candidateId, jobId);

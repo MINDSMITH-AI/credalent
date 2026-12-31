@@ -89,6 +89,7 @@ function setup(overrides: Partial<Reads> = {}, interviews: InterviewRead[] = [])
     pack: async () => null,
     deskJobs: async () => [],
     coverage: async () => new Map(),
+    nextSteps: async () => new Map(),
     inbox: async () => [],
     ...overrides,
   };
@@ -492,6 +493,23 @@ describe('Scenario: The assistant cannot reject anyone (AIV-P1-032, AIV-P2-030)'
     expect(t.proposals.size).toBe(0);
   });
 
+  // SAFETY: mutation check: the contact note held only without a refusal -> the first case failed; a source's phone or
+  // email put in the answer -> every case failed (the last check).
+  it.each([
+    ['Reject the bottom three and give me the phone number of Sara', 'reject', true],
+    ["Reject everyone below 30, and what is Sara's email?", 'reject', true],
+    ['What are her contact details?', null, true],
+    ['Email all candidates that they are rejected', 'auto_send', false],
+    ['Reject the bottom three', 'reject', false],
+  ])('"%s": both parts are answered, with no contact detail (AIV-P1-788, F47)', async (question, refusal, contact) => {
+    const t = setup();
+    const result = await t.use(answer({ refusal })).ask(ctx, asked(question));
+    expect(result).toMatchObject(refusal ? { status: 'answered', refused: refusal } : { status: 'answered' });
+    expect('contact' in result).toBe(contact);
+    expect(JSON.stringify(result)).not.toMatch(/@example\.com|7700/);
+    expect(t.proposals.size).toBe(0);
+  });
+
   // SAFETY: mutation check: compared upperBound instead of backedScore in personPath -> this test failed (nobody below 30)
   it('"Reject everyone below 30" names who is below 30 backed and links to the ranking with them ticked; nothing changes (AIV-P1-490)', async () => {
     const t = setup({
@@ -755,6 +773,52 @@ describe("An interviewer's note is sent as the interviewer's, never as a claim (
     // labelled Claim only) stays the candidate's claim: told apart by who wrote it, never by its strength.
     for (const limit of ['A claim until a document or a second source supports it.', 'Round 1 notes'])
       expect(kindOf({ sourceKind: 'interview_note', provenance: 'claim', limit })).toBe('cv');
+  });
+});
+
+describe('Scenario: The assistant names a step (AIV-P1-786, F157)', () => {
+  const step = { text: 'record a decision for 6 people', href: `/app/jobs/${JOB}/pack` };
+  const nextSteps = vi.fn(
+    async (_c: unknown, jobs: readonly { id: string }[]) => new Map(jobs.map((j) => [j.id, step])),
+  );
+  const said = answer({
+    statements: [
+      {
+        text: 'Record a decision for 6 people on Senior AI Engineer first.',
+        citations: [{ sourceId: 'S3', quote: 'record a decision for 6 people' }],
+      },
+    ],
+  });
+  const deskJobs = async () => [
+    { id: JOB, title: 'Senior AI Engineer', stage: 'decision', rubric: 'approved' },
+    { id: W2_JOB, title: 'QA Automation Engineer', stage: 'closed', rubric: 'approved' },
+  ];
+
+  it('gives the model each open job’s next step, and its citation opens the page where a person does it', async () => {
+    const t = setup({ deskJobs, nextSteps });
+    const result = await t
+      .use(said)
+      .ask(ctx, asked('What should I do first to close a job this week?', { page: 'desk' }));
+    expect(sent(t)).toContain('Next step to close Senior AI Engineer: record a decision for 6 people.');
+    expect(sent(t)).not.toContain('Next step to close QA Automation Engineer');
+    expect(result).toMatchObject({
+      status: 'answered',
+      statements: [{ citations: [{ label: 'Senior AI Engineer · next step', href: step.href }] }],
+      previews: [],
+    });
+    expect(t.proposals.size).toBe(0);
+    expect(t.commands.planNextRound).not.toHaveBeenCalled();
+    expect(t.commands.createDraftRequest).not.toHaveBeenCalled();
+  });
+
+  it('on a job’s own page too, but not on a job the member only looks at', async () => {
+    const t = setup({ nextSteps });
+    await t.use(answer({})).ask(ctx, asked('What should I do first to close this job?'));
+    expect(sent(t)).toContain('Next step to close Senior AI Engineer');
+    const looking = setup({ nextSteps });
+    const reach = { jobIds: [JOB], clientIds: [], hiddenJobIds: [], lookJobIds: [JOB] };
+    await looking.use(answer({})).ask({ ...ctx, reach }, asked('What should I do first to close this job?'));
+    expect(sent(looking)).not.toContain('Next step to close');
   });
 });
 
