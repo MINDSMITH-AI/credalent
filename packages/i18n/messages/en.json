@@ -10506,7 +10506,6 @@
       "legendItem": "{word} {count}",
       "pipeline": "Pipeline across your jobs",
       "pipelineCvs": "CVs received",
-      "pipelineAssessed": "Assessed",
       "evidenceByJob": "Competencies backed, by job",
       "mixTitle": "Competencies backed by evidence",
       "allJobs": "See all {count, plural, one {# job} other {# jobs}}",
@@ -10525,7 +10524,23 @@
       "waiting": "Waiting {days, plural, =0 {since today} one {# day} other {# days}}",
       "waitingOnYou": "Waiting on you",
       "noJobsBody": "Add a job and its scoring guide, then take in CVs. Its candidates appear here.",
-      "since": "Since {at, date, weekday} {at, date, dayMonth}, {at, time, clock} {zone}"
+      "since": "Since {at, date, weekday} {at, date, dayMonth}, {at, time, clock} {zone}",
+      "toSchedule": "Waiting for an interview time",
+      "toScheduleContext": "{job}. {count, plural, one {# person has} other {# people have}} no time yet.",
+      "setTimes": "Set {count, plural, one {# interview time} other {# interview times}}",
+      "undecided": "No decision yet",
+      "undecidedContext": "{job}. {count, plural, one {# person has} other {# people have}} no decision.",
+      "reviewPeople": "Review {count, plural, one {# person} other {# people}}",
+      "stage": {
+        "toAssess": "Not yet assessed",
+        "assessing": "Being assessed",
+        "interview": "Interview",
+        "round2": "Round 2 shortlist",
+        "hired": "Hired",
+        "notAdvanced": "Not advanced",
+        "saved": "Saved for later",
+        "withdrawn": "Withdrawn"
+      }
     },
     "timePicked": "{named, select, yes {{name}} other {An applicant}} chose an interview time",
     "timePickedContext": "{job}. Booked for {at, date, weekday} {at, date, dayMonth}, {at, time, clock} {zone}.",
@@ -10562,7 +10577,28 @@
       "now": "Now",
       "target": "Target"
     },
-    "assessFully": "Assess fully"
+    "assessFully": "Assess fully",
+    "firstSteps": {
+      "title": "Your first steps",
+      "job": {
+        "title": "Add a job",
+        "body": "Describe the role. Credalent drafts its scoring guide."
+      },
+      "guide": {
+        "title": "Approve its scoring guide",
+        "body": "Nothing is assessed until a person approves the guide."
+      },
+      "cvs": {
+        "title": "Add CVs",
+        "body": "CVs are added to a job, on the job’s own page."
+      },
+      "invite": {
+        "title": "Invite a colleague",
+        "body": "Hiring owners and interviewers see only the jobs you give them.",
+        "ask": "An admin of this workspace can invite them."
+      },
+      "inviteAction": "Invite"
+    }
   },
   "files": {
     "upload": "Upload a file",

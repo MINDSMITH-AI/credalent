@@ -34,6 +34,7 @@ const fake = vi.hoisted(() => ({
   offers: vi.fn(async (): Promise<unknown[]> => []),
   rows: vi.fn(async (_ctx: unknown, _mine: unknown[], _now: Date): Promise<unknown[]> => []),
   openSynthetic: false,
+  hired: [] as string[],
   hires: vi.fn(async (): Promise<unknown> => ({})),
   // Each user's own active memberships, as the named read keyed on the user returns them (oldest first).
   memberships: {} as Record<string, { id: string; name: string; synthetic: boolean; status: string }[]>,
@@ -65,7 +66,11 @@ vi.mock('@/server/jobs', () => ({
 }));
 vi.mock('@/server/assessment', () => ({ getAssessment: () => ({ listRankings: fake.rankings }) }));
 vi.mock('@/server/decisions', () => ({
-  getDecisions: () => ({ listWorkspacePacks: fake.packs, listMyClientLinks: async () => [] }),
+  getDecisions: () => ({
+    listWorkspacePacks: fake.packs,
+    listMyClientLinks: async () => [],
+    listHiredCandidateIds: async () => fake.hired,
+  }),
 }));
 vi.mock('@/server/evidence', () => ({
   getEvidence: () => ({
@@ -146,6 +151,7 @@ const kinds = (items: { kind: string }[] | undefined) => (items ?? []).map((i) =
 afterEach(() => {
   vi.clearAllMocks();
   fake.openSynthetic = false;
+  fake.hired = [];
   fake.memberships = {};
 });
 
@@ -192,6 +198,63 @@ describe('loadDesk first pass and round cards', () => {
       { id: 'pk1', jobId: 'qa', status: 'decided', preparedAt: at, links: { active: 1, expired: 0, revoked: 0 } },
     ]);
     expect(kinds((await loadDesk())?.you)).not.toContain('roundDone');
+  });
+});
+
+// AIV-P1-786 (F152, F153): the three things that waited while the desk said "Nothing needs you today".
+describe('Scenario: Waiting work is on the desk', () => {
+  it('lists the person with no interview time and the people with no decision, and counts them by stage', async () => {
+    setUp('recruiter');
+    fake.rankings.mockResolvedValue({ qa: { status: 'ranked', rubricVersionId: 'v1', rows: [] } });
+    fake.requests.mockResolvedValue([]);
+    const person = (id: string, stage: string) => ({ applicationId: `a-${id}`, personId: id, stage, receivedAt: at });
+    fake.applications.mockResolvedValue([
+      person('omar', 'interview'),
+      person('sara', 'round2_shortlist'),
+      ...['p1', 'p2', 'p3', 'p4', 'p5', 'p6'].map((id) => person(id, 'assessing')),
+    ]);
+    fake.packs.mockResolvedValue([
+      { id: 'pk1', jobId: 'qa', status: 'decided', preparedAt: at, links: { active: 1, expired: 0, revoked: 0 } },
+    ]);
+    fake.hired = ['sara'];
+    fake.interviews.mockImplementation(async (...args: unknown[]) =>
+      args[1] === 'ongoing'
+        ? [
+            {
+              id: 'i9',
+              jobId: 'qa',
+              candidateId: 'omar',
+              status: 'to_schedule',
+              interviewerUserId: OTHER,
+              createdAt: at,
+            },
+          ]
+        : [],
+    );
+    const desk = await loadDesk();
+    expect(desk?.you.find((i) => i.kind === 'toSchedule')).toMatchObject({ jobId: 'qa', count: 1 });
+    expect(desk?.you.find((i) => i.kind === 'undecided')).toMatchObject({ jobId: 'qa', count: 6 });
+    expect(desk?.jobs?.[0]?.stages).toMatchObject({ assessing: 6, interview: 1, hired: 1, round2: 0 });
+  });
+
+  it('a time already offered waits on the candidate, not on the recruiter', async () => {
+    setUp('recruiter');
+    fake.interviews.mockImplementation(async (...args: unknown[]) =>
+      args[1] === 'ongoing'
+        ? [
+            {
+              id: 'i9',
+              jobId: 'qa',
+              candidateId: 'omar',
+              status: 'to_schedule',
+              interviewerUserId: OTHER,
+              createdAt: at,
+            },
+          ]
+        : [],
+    );
+    fake.offers.mockResolvedValue([{ interviewId: 'i9', state: 'waiting', offeredBy: ME, offeredAt: at }]);
+    expect(kinds((await loadDesk())?.you)).not.toContain('toSchedule');
   });
 });
 
@@ -255,6 +318,16 @@ describe('loadDesk per role', () => {
         client: 'Falcon Pay',
         cvs: 3,
         assessed: 2,
+        stages: {
+          toAssess: 1,
+          assessing: 2,
+          interview: 0,
+          round2: 0,
+          hired: 0,
+          notAdvanced: 0,
+          saved: 0,
+          withdrawn: 0,
+        },
         best: { backed: 82 },
         counts: { interview: 1, verifyFirst: 1, maybe: 0, moreEvidence: 0 },
         coverage: { backed: 0, claim: 0, unknown: 0 },

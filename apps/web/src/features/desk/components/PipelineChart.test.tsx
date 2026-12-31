@@ -15,6 +15,17 @@ beforeAll(async () => {
   intl = await intlConfig('en', 'Asia/Dubai');
 });
 
+const NOBODY = {
+  toAssess: 0,
+  assessing: 0,
+  interview: 0,
+  round2: 0,
+  hired: 0,
+  notAdvanced: 0,
+  saved: 0,
+  withdrawn: 0,
+};
+
 const job = (over: Partial<JobCard>): JobCard => ({
   jobId: 'j',
   title: 'QA Automation Engineer',
@@ -23,6 +34,7 @@ const job = (over: Partial<JobCard>): JobCard => ({
   assessed: 0,
   best: null,
   counts: { interview: 0, verifyFirst: 0, maybe: 0, moreEvidence: 0 },
+  stages: { ...NOBODY },
   coverage: { backed: 0, claim: 0, unknown: 0 },
   next: { kind: 'addCvs' },
   ...over,
@@ -40,14 +52,17 @@ const count = (label: string) =>
 
 describe('Scenario: The pipeline across her jobs', () => {
   // SAFETY: mutation check: sum over jobs replaced by the first job's figure -> failed
-  it('adds every job: CVs, assessed and each suggestion bucket, in words and counts', () => {
+  it('adds every job: CVs and where the people stand, in words and counts', () => {
     show([
-      job({ cvs: 21, assessed: 11, counts: { interview: 3, verifyFirst: 2, maybe: 6, moreEvidence: 0 } }),
-      job({ jobId: 'k', cvs: 9, assessed: 4, counts: { interview: 1, verifyFirst: 0, maybe: 0, moreEvidence: 3 } }),
+      job({ cvs: 21, stages: { ...NOBODY, toAssess: 3, interview: 1, hired: 1 } }),
+      job({ jobId: 'k', cvs: 9, stages: { ...NOBODY, toAssess: 4, notAdvanced: 2 } }),
     ]);
     expect(count('CVs received')).toBe('30');
-    expect(count('Assessed')).toBe('15');
-    expect(count('Needs evidence')).toBe('3');
+    expect(count('Not yet assessed')).toBe('7');
+    expect(count('Interview')).toBe('1');
+    expect(count('Hired')).toBe('1');
+    expect(count('Not advanced')).toBe('2');
+    expect(screen.queryByText('Saved for later')).toBeNull();
     expect(screen.getByText('Observed')).toBeTruthy();
   });
 

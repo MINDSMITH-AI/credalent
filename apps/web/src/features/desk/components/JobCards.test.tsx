@@ -30,6 +30,7 @@ const QA: JobCard = {
   assessed: 11,
   best: { backed: 82, upTo: 90 },
   counts: { interview: 3, verifyFirst: 2, maybe: 6, moreEvidence: 10 },
+  stages: { toAssess: 0, assessing: 0, interview: 0, round2: 0, hired: 0, notAdvanced: 0, saved: 0, withdrawn: 0 },
   coverage: { backed: 6, claim: 3, unknown: 1 },
   next: { kind: 'sendShortlist', packId: 'p1' },
 };
