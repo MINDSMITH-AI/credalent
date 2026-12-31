@@ -7,6 +7,7 @@ import { IntakeError, type Source, type Stage } from '@credalent/intake';
 import { log } from '@credalent/observability';
 import { isAdmin, recruits, ForbiddenError, type WorkspaceContext } from '@credalent/workspaces';
 import { z } from 'zod';
+import { arrivedTooLongAgo } from '@/server/arrivals';
 import { getAssessment } from '@/server/assessment';
 import { getIdentity } from '@/server/auth';
 import { getDecisions } from '@/server/decisions';
@@ -29,7 +30,7 @@ import {
 } from '@/features/evidence-profile/domain/cvStatus.ts';
 import type { MergeSide, RowDuplicates } from '../domain/duplicates.ts';
 import { tellApart } from '../domain/tellApart.ts';
-import { offJob, toCandidateRows, withInterview, type RankingData } from '../domain/ranking.ts';
+import { offJob, toCandidateRows, underOneRule, withInterview, type RankingData } from '../domain/ranking.ts';
 import { bulkActionsFor } from '../domain/selection.ts';
 
 /**
@@ -130,8 +131,6 @@ async function apartOf(
   return tellApart(people.map((p) => ({ ...p, email: known.get(p.personId)?.emails[0] })));
 }
 
-const CHOSEN: readonly string[] = ['interview', 'round2_shortlist', 'not_advanced'];
-
 /** Admins and recruiters: who may retry a CV or re-assess a candidate, as evidence authorises it. */
 const mayAct = (ctx: WorkspaceContext) => recruits(ctx.role);
 
@@ -142,12 +141,13 @@ const mayAct = (ctx: WorkspaceContext) => recruits(ctx.role);
 export async function cvsOf(
   ctx: WorkspaceContext,
   job: { jobId: string; rubricApproved: boolean; open: boolean },
-  applicants: { personId: string; displayName: string | null; cvReceived: boolean; held?: true }[],
+  applicants: { personId: string; displayName: string | null; cvReceived: boolean; receivedAt: Date; held?: true }[],
 ): Promise<Map<string, { cv: CvView; fileName?: string; reread: RereadState | null; nothing: boolean }>> {
   const personIds = [...new Set(applicants.map((a) => a.personId))];
   const statuses = await getEvidence().listCvStatuses(ctx, job.jobId, personIds);
   const mayRetry = mayAct(ctx);
   const received = new Set(applicants.filter((a) => a.cvReceived).map((a) => a.personId));
+  const arrived = new Map(applicants.map((a) => [a.personId, a.receivedAt]));
   const held = new Set(applicants.filter((a) => a.held).map((a) => a.personId));
   const unnamed = new Set(applicants.filter((a) => a.displayName === UNNAMED_APPLICANT).map((a) => a.personId));
   const fileIds = statuses.flatMap((s) => (unnamed.has(s.candidateId) && s.cv?.fileId ? [s.cv.fileId] : []));
@@ -165,6 +165,7 @@ export async function cvsOf(
             {
               ...status,
               cvReceived: received.has(status.candidateId),
+              arrivalStuck: arrivedTooLongAgo(arrived.get(status.candidateId) ?? new Date()),
               held: held.has(status.candidateId) || undefined,
             },
             job,
@@ -353,15 +354,9 @@ export async function loadRanking(jobId: string): Promise<RankingData | 'notFoun
         const mentioned = row.held && mentions.get(row.personId);
         const request = requests?.get(row.personId);
         const removal = row.removal && { removal: { ...row.removal, by: removers.get(row.removal.by ?? '') ?? null } };
-        // A result citing nothing with no CV, or on one that gave nothing to read, is not an assessment (`gaveNothing`):
-        // without the mark the row, and every count made from the rows, reads "not assessed yet".
-        // Someone already chosen, interviewed or decided keeps their row in the ranked table, with its stage and actions.
-        const chosen = inPack.has(row.personId) || CHOSEN.includes(row.stage) || interviews.has(row.id);
-        const { noEvidence, ...rest } = row;
-        return withInterview(
+        const full = withInterview(
           {
-            ...rest,
-            ...(noEvidence && (chosen || !nothing) && { noEvidence, ...(nothing && { uncounted: true as const }) }),
+            ...row,
             ...(inPack.has(row.personId) && { inPack: true as const }),
             ...(request && { request }),
             ...cv,
@@ -375,6 +370,7 @@ export async function loadRanking(jobId: string): Promise<RankingData | 'notFoun
           },
           interviews,
         );
+        return underOneRule(full, nothing);
       }),
       bulkActions,
       ...(mayReassess && { canExport: true as const, canRemove: true as const }),

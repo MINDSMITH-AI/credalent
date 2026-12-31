@@ -76,13 +76,17 @@ export const notReadCv = (cv: CvView) => NOT_READ.includes(cv.state);
 /** CVs that gave nothing to read (AIV-P1-468): never counted as read against the competencies. */
 export const UNREAD: readonly CvState[] = ['unreadable', 'refused', 'failed'];
 
-/** Nothing a result citing nothing can rest on: no CV on record, or one that gave nothing to read. */
+/**
+ * Nothing a result citing nothing can rest on: no CV on record, or one that gave nothing to read. Someone assessed on
+ * other evidence with no CV and nothing cited reads "not assessed yet" too: there is nothing of theirs to show for it.
+ */
 export const gaveNothing = (s: Pick<CvStatusView, 'cv' | 'mappingFailed'>) =>
   !s.mappingFailed && (!s.cv || (!s.cv.stuck && (UNREAD as readonly string[]).includes(s.cv.status)));
 
 /**
  * The ranking's results that count as assessed (AIV-P1-776): a result citing nothing whose CV gave nothing to read, or
- * with no CV at all (AIV-P1-782), is not one, so that person reads as not assessed yet. A score stands however their newest CV reads.
+ * with no CV at all (AIV-P1-782), is not one, so that person reads as not assessed yet. A score stands however their
+ * newest CV reads.
  */
 export function assessedResults<R extends { candidateId: string; notYetScored: boolean }>(
   results: readonly R[],

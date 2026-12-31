@@ -104,8 +104,8 @@ const ask = async (file: string, tool: string, args: object) => {
   );
 };
 
-/** Every place's figures for the job: how many are assessed, and where it says so, how many are not, and of how many. */
-async function counts() {
+/** The two every role on the job sees. */
+async function rankingAndHeader() {
   const ranking = await load<{ rows: Row[] }>('features/ranking/services/loadRanking.ts', 'loadRanking', jobId);
   const live = (await from<(rows: Row[]) => Row[]>('features/ranking/domain/ranking.ts', 'liveRows'))(ranking.rows);
   const counted = (await from<(rows: Row[]) => number>('features/ranking/domain/simple.ts', 'countedAssessed'))(live);
@@ -114,6 +114,16 @@ async function counts() {
     'loadJobHeader',
     jobId,
   );
+  return {
+    live,
+    assessed: { ranking: counted, header: facts.assessed },
+    people: { ranking: live.length, header: facts.imported },
+  };
+}
+
+/** Every place's figures for the job: how many are assessed, and where it says so, how many are not, and of how many. */
+async function counts() {
+  const { live, assessed, people } = await rankingAndHeader();
   const desk = await load<{ jobs: { jobId: string; assessed: number; cvs: number }[] }>(
     'features/desk/services/loadDesk.ts',
     'loadDesk',
@@ -148,8 +158,7 @@ async function counts() {
   return {
     live,
     assessed: {
-      ranking: counted,
-      header: facts.assessed,
+      ...assessed,
       desk: card?.assessed,
       profile: profile.fit.ranked - profile.fit.notAssessed,
       addCvs: addCvs.assessed,
@@ -159,8 +168,7 @@ async function counts() {
       listJobs: listed.jobs.find((j: { id: string }) => j.id === jobId)?.assessed,
     },
     people: {
-      ranking: live.length,
-      header: facts.imported,
+      ...people,
       desk: card?.cvs,
       profile: profile.fit.ranked,
       addCvs: addCvs.received,
@@ -200,6 +208,27 @@ it('every screen says 6 of 10 once three of the results cite nothing', async () 
     'Omar Al Suwaidi',
     'Sneha Kulkarni',
   ]);
+});
+
+// SAFETY: mutation check: read no CV status for an interviewer, as it was -> this test failed (the header says 10)
+it("an interviewer's header and ranking agree too", async () => {
+  const admins = web.userId;
+  const [lina] = await admin.execute<{ id: string }>(
+    sql`select user_id as id from workspaces.member where workspace_id = ${gulf} and role = 'hiring_owner' limit 1`,
+  );
+  await admin.execute(sql`update workspaces.member set role = 'interviewer' where user_id = ${lina?.id ?? ''}`);
+  const workspaces = (await from<() => WorkspacesContract>('server/workspace.ts', 'getWorkspaces'))();
+  await workspaces.withWorkspace({ userId: admins, secondFactor: true }, gulf, (ctx) =>
+    workspaces.grantJobAccess(ctx, { userId: lina?.id ?? '', jobId }),
+  );
+  web.userId = lina?.id ?? '';
+  try {
+    const { assessed, people } = await rankingAndHeader();
+    expect(assessed).toEqual({ ranking: 6, header: 6 });
+    expect(people).toEqual({ ranking: 10, header: 10 });
+  } finally {
+    web.userId = admins;
+  }
 });
 
 it('every screen still agrees when someone assessed withdraws', async () => {

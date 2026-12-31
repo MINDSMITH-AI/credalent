@@ -239,6 +239,20 @@ export const stageLineIsStage = ({ stage, interview }: Pick<CandidateRow, 'stage
 export const shownStage = (row: Parameters<typeof isCounted>[0] & { stage: Stage }) =>
   row.stage === 'assessing' && isCounted(row) ? 'assessed' : row.stage;
 
+const CHOSEN: readonly Stage[] = ['interview', 'round2_shortlist', 'not_advanced'];
+
+/**
+ * A row under that rule: with a result citing nothing and `nothing` it could rest on (`gaveNothing`), it reads "not
+ * assessed yet". Someone already chosen, interviewed, packed or decided stays listed with their stage and actions,
+ * `uncounted`.
+ */
+export function underOneRule<T extends CandidateRow>(row: T, nothing: boolean): T {
+  if (!row.noEvidence || !nothing) return row;
+  if (row.inPack || row.interview || CHOSEN.includes(row.stage)) return { ...row, uncounted: true };
+  const { noEvidence: _, ...rest } = row;
+  return rest as T;
+}
+
 /** The one rule for "assessed" on a row, as `assessedResults` has it for a result: every count of rows uses it. */
 export const isCounted = (row: { score?: unknown; noEvidence?: true; uncounted?: true }) =>
   !!row.score || (!!row.noEvidence && !row.uncounted);
