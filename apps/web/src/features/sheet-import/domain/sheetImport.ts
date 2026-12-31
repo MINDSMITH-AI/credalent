@@ -45,18 +45,30 @@ export const completeMapping = (mapping: SheetImportView['mapping']): SheetMappi
     ? null
     : { name: mapping.name, email: mapping.email, cvLink: mapping.cvLink, phone: mapping.phone };
 
-/** The people the check would add: every row with a name and a valid email, not already on the job. */
-export const peopleOf = (view: SheetImportView) => view.rows.filter((r) => r.problem === null);
+type UsableRow = Extract<SheetImportView['rows'][number], { problem: null }>;
+
+/** Every row the add files: a name and a valid email, not already on the job. */
+export const usableRows = (view: SheetImportView) => view.rows.filter((r): r is UsableRow => r.problem === null);
+
+/** The people those rows are, each by their first row: a repeated row is not one more person (AIV-P1-782). */
+export const peopleOf = (view: SheetImportView) => usableRows(view).filter((r) => r.repeatOf === null);
 
 /** Rows the check left out because the person already has an application on this job (AIV-P1-172). */
 export const onJobOf = (view: SheetImportView) => view.rows.filter((r) => r.problem === 'on_job').length;
 
-/** What the add did: how many people, and how many of their CVs Credalent reads next. */
-export type Added = { count: number; read: number };
+/** What the add did: how many people, how many of them have a CV read next, and whether a CV link could not be read. */
+export type Added = { count: number; read: number; unreadable: boolean };
 export const addedOf = (view: SheetImportView): Added => {
+  const rows = usableRows(view);
   const people = peopleOf(view);
-  return { count: people.length, read: people.filter((r) => r.problem === null && r.cv === 'attached').length };
+  const hasCv = new Set(rows.filter((r) => r.cv === 'attached').map((r) => r.repeatOf ?? r.row));
+  return {
+    count: people.length,
+    read: people.filter((p) => hasCv.has(p.row)).length,
+    unreadable: rows.some((r) => r.cv === 'unreadable'),
+  };
 };
 
-/** The success line's key: every CV read next, some, or none of their links could be read. */
-export const addedKey = ({ count, read }: Added) => (read === count ? 'added' : read === 0 ? 'addedNone' : 'addedSome');
+/** The success line's key: every CV read next, some, none of their links could be read, or the file had no link. */
+export const addedKey = ({ count, read, unreadable }: Added) =>
+  read === count ? 'added' : read > 0 ? 'addedSome' : unreadable ? 'addedNone' : 'addedNoCv';

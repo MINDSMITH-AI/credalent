@@ -4,6 +4,7 @@ import { z } from 'zod';
 import { type CvCheck, IntakeError } from '../domain/application.ts';
 import {
   isValidMapping,
+  repeatsIn,
   MAX_SHEET_ROWS,
   proposeMapping,
   readRows,
@@ -85,6 +86,8 @@ export type SheetRowView =
       /** As the Add CVs check says it: the person's other jobs, and their latest submission to this job's client. */
       alsoIn: string[];
       submitted: CvCheck['submitted'];
+      /** The earlier row of the same person (one email or phone, AIV-P1-782): added with it, never as one more person. */
+      repeatOf: number | null;
     };
 
 export type SheetImportView = {
@@ -156,6 +159,7 @@ export function sheetImportUseCases(p: SheetPorts) {
       const onJob = sheet.rows ? await p.emailsOnJob(ctx, sheet.jobId) : new Set<string>();
       const usable = (sheet.rows ?? []).flatMap((r) => (r.problem === null && !onJob.has(r.email) ? [r.email] : []));
       const checks = usable.length ? await p.checkEmails(ctx, sheet.jobId, usable) : new Map();
+      const repeats = repeatsIn(sheet.rows ?? []);
       return {
         id: sheet.id,
         jobId: sheet.jobId,
@@ -175,6 +179,7 @@ export function sheetImportUseCases(p: SheetPorts) {
                   cv: typeof r.cv === 'object' ? 'attached' : r.cv,
                   alsoIn: checks.get(r.email)?.alsoIn ?? [],
                   submitted: checks.get(r.email)?.submitted ?? null,
+                  repeatOf: repeats.get(r.row) ?? null,
                 }
               : { row: r.row, problem: r.problem },
         ),

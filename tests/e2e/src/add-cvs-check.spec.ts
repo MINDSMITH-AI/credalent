@@ -135,7 +135,7 @@ test('Scenario: Upload, check and confirm several CVs (J2 Playwright step)', asy
   await expect(dialog.getByRole('listitem').nth(2)).toContainText('Duplicate merged');
   await expectAccessible(page);
   await dialog.getByRole('checkbox', { name: CONFIRMATION }).check();
-  await dialog.getByRole('button', { name: 'Add 3 CVs' }).click();
+  await dialog.getByRole('button', { name: 'Add 2 people' }).click();
   await expect(
     dialog.getByText(
       '2 people added to Senior AI Engineer. Credalent reads each CV now. Nobody is assessed until you choose Assess fully.',
@@ -189,8 +189,8 @@ test("Scenario: An earlier person's CV warns but does not block (J2 Playwright s
   await (await chooser).setFiles([c]);
   await expect(dialog.getByText('Also in Staff Backend Engineer.')).toBeVisible();
   await dialog.getByRole('checkbox', { name: CONFIRMATION }).check();
-  await expect(dialog.getByRole('button', { name: 'Add 1 CV' })).toBeEnabled();
-  await dialog.getByRole('button', { name: 'Add 1 CV' }).click();
+  await expect(dialog.getByRole('button', { name: 'Add 1 person' })).toBeEnabled();
+  await dialog.getByRole('button', { name: 'Add 1 person' }).click();
   await expect(dialog.getByText(/^1 person added to Senior AI Engineer\./)).toBeVisible();
   await page.keyboard.press('Escape');
   await expect(page.getByRole('table', { name: 'Not assessed yet' }).getByRole('link')).toHaveText([/Tarek Mansour$/]);

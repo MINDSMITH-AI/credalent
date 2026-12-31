@@ -54,17 +54,32 @@ export async function readSureIn(bytes: Uint8Array): Promise<DocumentExtraction 
   return { ...doc, pages: doc.pages.map((page) => ({ ...page, boxes: inReadingOrder(page.boxes) })) };
 }
 
+const reader = (bytes: Uint8Array, sure: boolean) =>
+  new Worker(new URL('./sureWorker.ts', import.meta.url), {
+    workerData: { bytes, sure },
+    resourceLimits: { maxOldGenerationSizeMb: THREAD_MAX_HEAP_MB },
+  });
+
+/**
+ * Every word of an untrusted file (AIV-P1-782), however its layout reads: for finding something in it, never for
+ * evidence. Null when it cannot be read whole: not a PDF or Word file, too long, or past the thread's limits.
+ */
+export async function readWholeText(bytes: Uint8Array, timeoutMs = THREAD_TIMEOUT_MS): Promise<string | null> {
+  try {
+    const doc = await inThread<DocumentExtraction>(reader(bytes, false), timeoutMs);
+    return doc.truncated ? null : [doc.text, doc.textBoxText, doc.marginText].join('\n');
+  } catch {
+    return null;
+  }
+}
+
 /**
  * The file's own text and layout, or null when a better reader must read it. Never throws: a bad file, a timeout, too
  * much memory or a crash is null too. `start` and `timeoutMs` are for the tests.
  */
 export async function readSureDocument(
   bytes: Uint8Array,
-  start: (bytes: Uint8Array) => Worker = (data) =>
-    new Worker(new URL('./sureWorker.ts', import.meta.url), {
-      workerData: { bytes: data },
-      resourceLimits: { maxOldGenerationSizeMb: THREAD_MAX_HEAP_MB },
-    }),
+  start: (bytes: Uint8Array) => Worker = (data) => reader(data, true),
   timeoutMs = THREAD_TIMEOUT_MS,
 ): Promise<DocumentExtraction | null> {
   try {

@@ -80,6 +80,9 @@ const row = (key: string, person: string, extra: Partial<CvRow> = {}): CvRow => 
   check: {
     fileId: F1,
     key: person,
+    sha256: key,
+    emails: [],
+    byEmail: false,
     known: false,
     name: null,
     onJob: false,
@@ -102,6 +105,7 @@ describe('summariseCheck', () => {
     expect(summariseCheck(rows)).toEqual({
       files: 5,
       people: 3,
+      adds: 3,
       merged: 2,
       submitted: 1,
       repeats: new Set(['3', '4']),

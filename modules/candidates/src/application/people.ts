@@ -26,6 +26,11 @@ export type CandidateStore = {
    * identifier types that matched them; earliest-created first.
    */
   findPeople(workspaceId: string, identifiers: Identifier[]): Promise<{ person: Person; types: IdentifierType[] }[]>;
+  /**
+   * Who has any of `emails` (lower case) on their record, typed or read from a CV, once per address, each followed
+   * through merges to the person it is now part of (AIV-P1-782).
+   */
+  peopleWithEmail(workspaceId: string, emails: string[]): Promise<{ email: string; person: Person }[]>;
   /** Inserts the person and their identifiers; false, with nothing written, when an identifier is already taken. */
   insertPerson(person: Person, identifiers: Identifier[]): Promise<boolean>;
   /** Adds the identifiers no person holds yet to the person, and their emails and phones to its record. */
@@ -78,7 +83,7 @@ export type CandidateStore = {
 };
 
 export type Ports = {
-  storeFor(tx: Tx): CandidateStore & Pick<MergeStore, 'activeMergesInto'>;
+  storeFor(tx: Tx): CandidateStore & Pick<MergeStore, 'activeMergesInto' | 'lockPeople'>;
   /** Writes `PersonCreated.v1` to the outbox in `tx`, so it commits only with the person (AIV-P0-014). */
   publishPersonCreated(tx: Tx, person: Person): Promise<void>;
   /** The workspaces contract's `authorize`: role, and for job-scoped roles a job grant (ADR-005 point 6). */
@@ -110,6 +115,11 @@ export type Ports = {
 export type FindOrCreatePersonInput = {
   displayName: string;
   identifiers: Identifier[];
+  /**
+   * The person a recruiter confirmed this arrival is (AIV-P1-782), used only when nobody holds the identifiers. One the
+   * caller does not reach, or who is gone, is ignored: the arrival is then someone new.
+   */
+  personId?: string;
   location?: string | null;
   /** Required, so no seed or import can forget it (AGENTS.md 1.1). */
   synthetic: boolean;
@@ -235,12 +245,23 @@ export function peopleUseCases({
     ctx: WorkspaceContext,
     input: FindOrCreatePersonInput,
     identifiers: Identifier[],
+    knownId: string | null,
   ): Promise<FindOrCreatePersonResult> {
     const { displayName } = input;
     const store = storeFor(ctx.tx);
 
     const found = await useMatches(ctx, displayName, identifiers, await store.findPeople(ctx.workspaceId, identifiers));
     if (found) return found;
+
+    // SAFETY: only once the identifiers matched nobody, and as a person, never as one more identifier: two matches would
+    // merge two existing records by themselves (AGENTS.md 1.5).
+    // SAFETY: mutation check: used `knownId` before the identifiers -> group-people.test.ts "joins no two records" failed
+    // Locked as `findPeople` locks its matches, so a merge under way cannot leave the arrival on a merged-away record.
+    const [known] = knownId ? await store.lockPeople(ctx.workspaceId, [knownId]) : [];
+    if (known && !known.mergedIntoId) {
+      const taken = await useMatches(ctx, displayName, identifiers, [{ person: known, types: [] }]);
+      if (taken) return taken;
+    }
 
     const person: Person = {
       id: newId(),
@@ -278,7 +299,11 @@ export function peopleUseCases({
       const identifiers = normaliseIdentifiers(input.identifiers);
       const displayName = input.displayName.trim();
       if (!displayName) throw new CandidateError('display_name');
-      return asWorkspace(ctx, () => findOrCreate(ctx, { ...input, displayName }, identifiers));
+      // SAFETY: read in the caller's own reach, before the match runs as the workspace.
+      // SAFETY: mutation check: took `personId` without asking `reached` -> group-people.test.ts "a CV known by its address" failed
+      const mine = input.personId ? await reached(ctx) : null;
+      const knownId = input.personId && (!mine || mine.has(input.personId.toLowerCase())) ? input.personId : null;
+      return asWorkspace(ctx, () => findOrCreate(ctx, { ...input, displayName }, identifiers, knownId));
     },
 
     /**
@@ -290,6 +315,29 @@ export function peopleUseCases({
       const [match] = await storeFor(ctx.tx).findPeople(ctx.workspaceId, normaliseIdentifiers([identifier]));
       const mine = await reached(ctx);
       return match && (!mine || mine.has(match.person.id)) ? match.person : null;
+    },
+
+    /**
+     * Who has each address on their record, followed through merges, each person once; writes nothing (AIV-P1-782). For
+     * a recruiter in a group only the people they reach. The caller decides whether an address is enough to go by.
+     */
+    async findPeopleByEmail(
+      ctx: WorkspaceContext,
+      emails: readonly string[],
+      job?: JobResource,
+    ): Promise<Map<string, Person[]>> {
+      await authorize(ctx, 'candidate.create', job);
+      const asked = [...new Set(normalised('email', [...emails]))];
+      const mine = asked.length ? await reached(ctx) : null;
+      const found = new Map<string, Person[]>();
+      for (const { email, person } of asked.length
+        ? await storeFor(ctx.tx).peopleWithEmail(ctx.workspaceId, asked)
+        : []) {
+        const people = found.get(email) ?? [];
+        if ((!mine || mine.has(person.id)) && !people.some((p) => p.id === person.id))
+          found.set(email, [...people, person]);
+      }
+      return found;
     },
 
     // shortcut: a hiring owner or interviewer is refused (no job named); they reach a person through their

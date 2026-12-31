@@ -519,3 +519,44 @@ describe('Feature: a person is reached only through a job she sees, whatever the
     expect(await count(sql`select count(*) as n from intake.application where person_id = ${mariam} and held`)).toBe(1);
   });
 });
+
+// AIV-P1-782: the person a recruiter confirmed a new CV is.
+const cv = (hash: number, personId: string) => (ctx: WorkspaceContext) =>
+  receiveConfirmed(intake, ctx, {
+    jobId: f1,
+    person: {
+      displayName: 'Unnamed applicant',
+      identifiers: [{ type: 'cv_hash', value: hash.toString(16).padStart(64, '0') }],
+      personId,
+      synthetic: true,
+    },
+    source: 'email',
+  });
+const merges = () => count(sql`select count(*) as n from candidates.merge`);
+
+// Last: the scenarios above count the job's applications.
+describe('Feature: A CV known by the address in it (AIV-P1-782)', () => {
+  it('Scenario: a CV known by its address. Only someone she reaches; anyone else reads as nobody', async () => {
+    const asked = [email('Sami Haddad'), email('Mariam Saleh')];
+    const known = (ctx: WorkspaceContext) => intake.checkCvEmails(ctx, { jobId: f1, emails: asked });
+    expect([...(await as(OMAR, known)).values()].flat().map((c) => c.personId)).toEqual(
+      expect.arrayContaining([sami, mariam]),
+    );
+    expect([...(await as(LAYLA, known)).entries()]).toEqual([
+      [email('Sami Haddad'), [expect.objectContaining({ personId: sami, onJob: true })]],
+    ]);
+    // Named all the same, someone she does not reach is not touched: the CV is a new person's.
+    const { personId, created } = await as(LAYLA, cv(7001, mariam));
+    expect([personId === mariam, created]).toEqual([false, true]);
+    expect(await count(sql`select count(*) as n from candidates.person_identifier where person_id = ${mariam}`)).toBe(
+      1,
+    );
+  });
+
+  it('joins no two records: the file is Tarek already, whoever the request names', async () => {
+    const before = await merges();
+    expect((await as(OMAR, cv(7002, tarek))).personId).toBe(tarek);
+    expect((await as(OMAR, cv(7002, sami))).personId).toBe(tarek);
+    expect(await merges()).toBe(before);
+  });
+});

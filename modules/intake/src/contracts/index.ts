@@ -256,6 +256,12 @@ export interface IntakeContract {
    */
   checkBatch(ctx: WorkspaceContext, input: CheckBatchInput): Promise<CvCheck[]>;
   /**
+   * Who already has each address on their record, for a CV nobody holds by its file (AIV-P1-782), with what `checkBatch`
+   * says of a person; an address nobody the caller sees has is absent. The address alone is not enough to file a CV by:
+   * the caller applies the rest of the rule. Writes nothing. Refusals as `checkBatch`.
+   */
+  checkCvEmails(ctx: WorkspaceContext, input: { jobId: string; emails: string[] }): Promise<Map<string, CvCheck[]>>;
+  /**
    * Of `fileIds`, those already on an application (AIV-P1-530: never discarded). `candidate.create`; a recruiter in a
    * group names the job the files were uploaded for, which they must work on (ADR-029 point 11).
    */

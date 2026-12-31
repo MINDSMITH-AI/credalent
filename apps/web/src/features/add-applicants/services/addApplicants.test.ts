@@ -16,6 +16,7 @@ const fake = vi.hoisted(() => ({
   findCleanUpload: vi.fn(),
   receiveBatch: vi.fn(),
   checkBatch: vi.fn(),
+  checkCvEmails: vi.fn(async () => new Map()),
   useUploadLink: vi.fn(),
   openUploadLink: vi.fn(),
   attachedFiles: vi.fn(),
@@ -55,6 +56,7 @@ vi.mock('@credalent/workspaces/composition', () => ({
   }),
 }));
 vi.mock('@/server/files', () => ({
+  readCvText: async () => null,
   getFiles: () => ({ files: { findCleanUpload: fake.findCleanUpload, discardUploads: fake.discardUploads } }),
 }));
 vi.mock('@/server/jobs', () => ({ getJobs: () => ({ getJob: fake.getJob }) }));
@@ -62,6 +64,7 @@ vi.mock('@/server/intake', () => ({
   getIntake: () => ({
     receiveBatch: fake.receiveBatch,
     checkBatch: fake.checkBatch,
+    checkCvEmails: fake.checkCvEmails,
     useUploadLink: fake.useUploadLink,
     openUploadLink: fake.openUploadLink,
     attachedFiles: fake.attachedFiles,
@@ -147,7 +150,20 @@ describe('addApplicants', () => {
     ]);
     expect(await checkCvs({ jobId: JOB, fileIds: [F1] })).toEqual({
       ok: true,
-      checks: [{ fileId: F1, key: 'p1', known: true, name: 'Anna Schmidt', onJob: false, alsoIn: [], submitted: null }],
+      checks: [
+        {
+          fileId: F1,
+          sha256: SHA,
+          emails: [],
+          byEmail: false,
+          key: 'p1',
+          known: true,
+          name: 'Anna Schmidt',
+          onJob: false,
+          alsoIn: [],
+          submitted: null,
+        },
+      ],
     });
     expect(fake.checkBatch).toHaveBeenCalledWith(ctx, { jobId: JOB, cvHashes: [SHA] });
     expect(fake.receiveBatch).not.toHaveBeenCalled();

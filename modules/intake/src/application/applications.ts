@@ -289,6 +289,12 @@ export type Ports = {
   ): Promise<
     { id: string; displayName: string; emails: string[]; archivedAt?: Date | null; wasArchivedAt?: Date | null }[]
   >;
+  /** The candidates contract's `findPeopleByEmail` (AIV-P1-782); without it nobody is known by an address. */
+  findPeopleByEmail?(
+    ctx: WorkspaceContext,
+    emails: readonly string[],
+    job: JobResource,
+  ): Promise<Map<string, { id: string; displayName: string }[]>>;
   /** The candidates contract's `findPerson`: who an identifier already belongs to, writing nothing. */
   findPerson(
     ctx: WorkspaceContext,
@@ -343,6 +349,11 @@ const checkBatchInputSchema = z.strictObject({
     .array(z.string().regex(/^[0-9a-f]{64}$/))
     .min(1)
     .max(MAX_BATCH_ARRIVALS),
+});
+/** One address per CV at most, each as the CV has it (lower case). */
+const checkCvEmailsInputSchema = z.strictObject({
+  jobId: z.uuid(),
+  emails: z.array(z.string().min(3).max(320)).max(MAX_BATCH_ARRIVALS),
 });
 export type CheckBatchInput = z.input<typeof checkBatchInputSchema>;
 
@@ -493,6 +504,7 @@ export function applicationUseCases({
   removal,
   existing,
   findOrCreatePerson,
+  findPeopleByEmail,
   findPerson,
   jobsInReach,
   jobSummary,
@@ -1000,6 +1012,19 @@ export function applicationUseCases({
       const checks = await placesFor(ctx, { jobId, clientId: job.clientId ?? null }, people);
       // Every hash is a key of `people`, so of `checks`.
       return cvHashes.map((hash) => checks.get(hash) as CvCheck);
+    },
+
+    async checkCvEmails(
+      ctx: WorkspaceContext,
+      input: z.input<typeof checkCvEmailsInputSchema>,
+    ): Promise<Map<string, CvCheck[]>> {
+      const { jobId, emails } = checkCvEmailsInputSchema.parse(input);
+      const job = await adding(ctx, jobId);
+      const found = (await findPeopleByEmail?.(ctx, emails, job)) ?? new Map<string, never[]>();
+      const people = new Map([...found.values()].flat().map((p) => [p.id, p]));
+      const checks = await placesFor(ctx, { jobId, clientId: job.clientId ?? null }, people);
+      // Every person found is a key of `people`, so of `checks`.
+      return new Map([...found].map(([email, who]) => [email, who.map((p) => checks.get(p.id) as CvCheck)]));
     },
 
     /**

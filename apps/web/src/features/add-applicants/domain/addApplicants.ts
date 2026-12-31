@@ -1,6 +1,7 @@
 import { MAX_BATCH_ARRIVALS, type Source } from '@credalent/intake';
 import { z } from 'zod';
 import type { SheetActionError } from '@/features/sheet-import/domain/sheetImport.ts';
+import { soleEmails } from './knownByEmail.ts';
 import { checkUpload, uploadRequestFor, type DirectUpload } from '@/features/files/domain/files.ts';
 
 // Adding applicants by hand (AIV-P1-019): one or more clean CVs and the channel they came through.
@@ -41,6 +42,11 @@ export const addApplicantsSchema = z.strictObject({
   // local PostgreSQL (AIV-P1-111, tests/integration/src/add-applicants.test.ts, 30 s budget); queue the batch through
   // the outbox if Azure dev's latency takes a 200-CV save near that budget.
   fileIds,
+  /** The CVs shown as someone on record by their address (AIV-P1-782), and who: read and decided again on the server. */
+  matched: z
+    .array(z.strictObject({ fileId: z.uuid(), personId: z.uuid() }))
+    .max(MAX_BATCH_ARRIVALS)
+    .optional(),
   /** The save's idempotency key (AIV-P1-102): confirming the same save twice adds once. */
   batchId: z.uuid(),
 });
@@ -54,6 +60,9 @@ export const addApplicantsByLinkSchema = addApplicantsSchema
   .omit({ jobId: true })
   .extend({ token: z.string().min(1).max(200) });
 export type AddApplicantsByLinkInput = z.infer<typeof addApplicantsByLinkSchema>;
+
+/** How many CVs one check reads (AIV-P1-782): each is opened, so a call stays a few seconds; the next takes the rest. */
+export const CHECK_AT_ONCE = 10;
 
 /** The check before adding (AIV-P1-102): the same job and clean CVs, read but not added. */
 export const checkCvsSchema = z.strictObject({ jobId: z.uuid(), fileIds });
@@ -70,6 +79,11 @@ export type DiscardCvsInput = z.infer<typeof discardCvsSchema>;
 export type CvCheck = {
   fileId: string;
   key: string;
+  /** The file's hash, and the addresses read in it: what the rows are compared by (`settleMatches`). */
+  sha256: string;
+  emails: string[];
+  /** Known by its one address and the name on record (AIV-P1-782), not by the file. */
+  byEmail: boolean;
   /** The CV is already on a person's record: adding merges into it. */
   known: boolean;
   name: string | null;
@@ -108,8 +122,34 @@ export type CvRow = {
 };
 
 /**
+ * The list is checked a few CVs at a time, so an address can turn out to be on another CV of the upload only later: a CV
+ * known by it is then someone new after all (AIV-P1-782; knownByEmail.ts has the rule).
+ */
+export function settleMatches(rows: readonly CvRow[]): CvRow[] {
+  const sole = soleEmails(rows.flatMap((r) => (r.check ? [r.check] : [])));
+  return rows.map((row) =>
+    row.check?.byEmail && !row.added && !sole.has(row.check)
+      ? {
+          ...row,
+          check: {
+            ...row.check,
+            key: row.check.sha256,
+            known: false,
+            byEmail: false,
+            name: null,
+            onJob: false,
+            alsoIn: [],
+            submitted: null,
+          },
+        }
+      : row,
+  );
+}
+
+/**
  * The check before adding over the rows not yet added (AIV-P1-102): how many files are read, how many people they are,
  * how many CVs merge into a person listed above them, and how many of those people this job's client has seen.
+ * `adds` are the people not on the job yet: what the button counts.
  * `repeats` are the row keys of those merged CVs, each shown "Duplicate merged".
  */
 export function summariseCheck(rows: readonly CvRow[]) {
@@ -123,7 +163,8 @@ export function summariseCheck(rows: readonly CvRow[]) {
     else people.set(row.check.key, row.check);
   }
   const submitted = [...people.values()].filter((c) => c.submitted).length;
-  return { files, people: people.size, merged: repeats.size, submitted, repeats };
+  const adds = [...people.values()].filter((c) => !c.onJob).length;
+  return { files, people: people.size, adds, merged: repeats.size, submitted, repeats };
 }
 
 /**
