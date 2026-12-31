@@ -1520,7 +1520,7 @@ export function createEvidenceMappingHandlers(config: {
     promptVersion: MAP_TO_COMPETENCY_VERSION,
     model: modelOf('evidence.mapToCompetency'),
     hash: hashToken,
-    publishMapped: async (tx, run, dropsUnmatched, narrowedReferences) => {
+    publishMapped: async (tx, run, { dropsUnmatched, narrowedReferences, heldReadings }) => {
       const application = await config.applicationOf(tx, run.workspaceId, run.candidateId, run.jobId);
       // No run for them since they applied, before this one: `run.createdAt` is this run's time also when it publishes an
       // earlier run's result again, so that stored run is seen as earlier.
@@ -1542,6 +1542,7 @@ export function createEvidenceMappingHandlers(config: {
           ...(githubProven && { githubProven: true as const }),
           ...(dropsUnmatched && { unmatchedAuthorship: true as const }),
           ...(narrowedReferences && { narrowedReferences: true as const }),
+          ...(heldReadings && { heldReadings: true as const }),
           ...(evidenceSignature && { evidenceSignature }),
         },
         // A run that changed nothing publishes the newest run again (AIV-P1-260), so the key names this attempt too.

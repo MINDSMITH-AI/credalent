@@ -21,6 +21,7 @@ import type { WorkspaceContext } from '@credalent/workspaces';
 import {
   CODE_READING_LIMIT,
   CODE_READING_SPAN,
+  excerptAtLevel,
   isSettled,
   linkLevel,
   readingExcerpt,
@@ -31,7 +32,7 @@ import {
   type CodeReading,
 } from '../domain/codeReading.ts';
 import type { EvidenceItem } from '../domain/evidence.ts';
-import type { Ports } from './evidence.ts';
+import type { EvidenceItemView, Ports } from './evidence.ts';
 import { classifyAuthorship, parseRepositoryUrl, citedLinesExcerpt, provenLogin } from '../domain/repository.ts';
 import { fitSources } from './mapping.ts';
 import {
@@ -369,4 +370,40 @@ export async function withdrawReadings(
     if (reading.itemId) await store.unlink(workspaceId, reading.itemId);
     await store.remove(reading);
   }
+}
+
+/**
+ * Holds the job's readings stored before the anchor rule to it (AIV-P1-796), from their stored findings, with no model
+ * call. The item is replaced, never edited, so an earlier result still cites the text it was scored on. `items` are the
+ * candidate's own; true when a reading changed.
+ */
+// shortcut: a level a person set on the reading's link (`linkToCompetency`, which no screen calls) is replaced, as a
+// re-read replaces it; keep the person's level once a screen offers it.
+export async function holdReadings(
+  store: CodeReadingStore,
+  items: readonly EvidenceItemView[],
+  workspaceId: string,
+  candidateId: string,
+  jobId: string,
+  newId: () => string,
+  now: Date,
+): Promise<boolean> {
+  let changed = false;
+  for (const reading of await store.list(workspaceId, candidateId, jobId, true)) {
+    // An item stored since `items` were read asked for a mapping run of its own, which holds it.
+    const old = items.find((i) => i.id === reading.itemId);
+    if (!old || reading.level === null) continue;
+    const level = supportedLevel(reading.level, reading.findings);
+    if (level === reading.level) continue;
+    const { source: _source, competencies: _links, openContradiction: _open, ...item } = old;
+    const itemId = newId();
+    await store.unlink(workspaceId, old.id);
+    await store.insertItem(
+      { ...item, id: itemId, excerpt: excerptAtLevel(old.excerpt, level), createdAt: now },
+      { jobId, competencyId: reading.competencyId, level: linkLevel(level, old.strength) },
+    );
+    await store.save({ ...reading, level, itemId, updatedAt: now });
+    changed = true;
+  }
+  return changed;
 }

@@ -19,7 +19,7 @@ import {
 import type { EvidenceItem, SourceKind } from '../domain/evidence.ts';
 import { isSkillMention } from '../domain/cv.ts';
 import { CODE_READING_SPAN } from '../domain/codeReading.ts';
-import { withdrawReadings, type CodeReadingStore } from './codeReading.ts';
+import { holdReadings, withdrawReadings, type CodeReadingStore } from './codeReading.ts';
 import { groupOrigins } from '../domain/fingerprint.ts';
 import {
   awaitDefence,
@@ -208,9 +208,14 @@ export type MappingPorts = Pick<Ports, 'storeFor' | 'newId' | 'now'> & {
   hash(input: string): string;
   /**
    * Writes `EvidenceMapped.v1` to the outbox in `tx`; `dropsUnmatched` when the run no longer counts links the newest run
-   * stored from a repository with no commit matched to the candidate (AIV-P1-459).
+   * stored from a repository with no commit matched to the candidate (AIV-P1-459), `heldReadings` when it held a stored
+   * code reading to its findings (AIV-P1-796).
    */
-  publishMapped(tx: Tx, run: MappingRun, dropsUnmatched?: boolean, narrowedReferences?: boolean): Promise<void>;
+  publishMapped(
+    tx: Tx,
+    run: MappingRun,
+    why: { dropsUnmatched?: boolean; narrowedReferences?: boolean; heldReadings: boolean },
+  ): Promise<void>;
   /** Counts only, never text (AGENTS.md 1.2): guard failures and uncited checks show up in telemetry. */
   logMapped(fields: {
     mappingId: string;
@@ -635,6 +640,21 @@ export async function mapEvidence(
     if (!(await ports.mappingStoreFor(tx).tryLock(workspaceId, candidateId, jobId))) throw new MappingBusy();
     const newestNow = await ports.mappingStoreFor(tx).newest(workspaceId, candidateId, jobId);
     if ((newestNow?.id ?? null) !== snapshot.newestId) throw new MappingBusy();
+    // The readings before the items (`holdItems`), as erasure deletes them, so neither holds one while it waits for the
+    // other. shortcut: erasure deletes the links before both, so a run that replaces or withdraws a reading then can still
+    // deadlock with it (the database ends one, which is tried again); lock links first if telemetry shows it.
+    // SAFETY: before the run is published, so the re-score no longer counts them (AGENTS.md 1.6).
+    await withdrawReadings(ports.codeReadingStoreFor(tx), workspaceId, candidateId, jobId, snapshot.unmatched);
+    // Here, so every candidate in play is reached, whether the reading is still on for the job or not.
+    const heldReadings = await holdReadings(
+      ports.codeReadingStoreFor(tx),
+      unmapped,
+      workspaceId,
+      candidateId,
+      jobId,
+      ports.newId,
+      createdAt,
+    );
     // SAFETY: evidence the candidate deleted during the model calls ("Delete what I sent") is never quoted back in.
     const read = unmapped.map((i) => i.id);
     if (!(await ports.mappingStoreFor(tx).holdItems(workspaceId, read))) throw new MappingBusy();
@@ -645,12 +665,10 @@ export async function mapEvidence(
     ];
     if (JSON.stringify(settledNow.map((x) => [...x])) !== JSON.stringify([resolutions, aiFlags].map((x) => [...x])))
       throw new MappingBusy();
-    // SAFETY: before the run is published, so the re-score no longer counts them (AGENTS.md 1.6).
-    await withdrawReadings(ports.codeReadingStoreFor(tx), workspaceId, candidateId, jobId, snapshot.unmatched);
     if (previous?.digest === digest) {
       const newest = newestNow;
       if (newest) {
-        await ports.publishMapped(tx, { ...newest, createdAt });
+        await ports.publishMapped(tx, { ...newest, createdAt }, { heldReadings });
         await ports.mappingStoreFor(tx).clearFailure(workspaceId, candidateId, jobId);
         ports.logMapped({
           mappingId: newest.id,
@@ -735,7 +753,8 @@ export async function mapEvidence(
       runSources,
       digest,
     );
-    await ports.publishMapped(tx, run, snapshot.dropsUnmatched, snapshot.narrowedReferences);
+    const { dropsUnmatched, narrowedReferences } = snapshot;
+    await ports.publishMapped(tx, run, { dropsUnmatched, narrowedReferences, heldReadings });
     // A run that maps ends an earlier failure (AIV-P1-165). Last: a throw after this delete that is not a database error
     // (one of those aborts the transaction, freeing its locks) would hold the row the handler's own transaction records.
     await ports.mappingStoreFor(tx).clearFailure(workspaceId, candidateId, jobId);
