@@ -2,7 +2,7 @@
 import { getTranslations } from '@credalent/i18n';
 import { act, renderHook } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
-import { addedKey, type SheetImportView } from '../domain/sheetImport.ts';
+import { addedKey, asking, peopleOf, type SheetImportView } from '../domain/sheetImport.ts';
 import { useSheetImportController } from './useSheetImportController.ts';
 
 // AIV-P1-172 group 2: the mapping proposed once the header row arrives, and what the success line says. Server actions
@@ -108,14 +108,100 @@ describe('Scenario Outline: The success line says what happens to the CVs', () =
       alsoIn: [],
       submitted: null,
       repeatOf: null,
+      match: null,
     }));
     // The first person again, now with a CV: one person, whose CV is read (AIV-P1-782).
     const again = { row: 15, problem: null, name: 'Person 0', email: 'person.0@example.com', cv: 'attached' as const };
-    const repeat = { ...again, alsoIn: [], submitted: null, repeatOf: 2 };
+    const repeat = { ...again, alsoIn: [], submitted: null, repeatOf: 2, match: null };
     const ready = view({ status: 'ready', rows: [...people, repeat, { row: 14, problem: 'on_job' }] });
     const addSheetImport = vi.fn(async () => ({ ok: true }));
     const { result } = renderHook(() => useSheetImportController(JOB, ready, { addSheetImport } as never));
     await act(() => result.current.onAdd());
     expect(result.current.added).toEqual({ count: 12, read: 10, unreadable: true });
+  });
+});
+
+describe('Scenario: The answers for rows that match two people (AIV-P1-789)', () => {
+  const [MALIK, KHOURY, OTHER] = ['a1', 'a2', 'a3'].map((n) => `0190d4a2-0000-7000-9000-0000000000${n}`) as [
+    string,
+    string,
+    string,
+  ];
+  const usable = {
+    problem: null,
+    name: 'Rana Malik',
+    email: 'rana.malik@example.com',
+    cv: 'none' as const,
+    alsoIn: [],
+    submitted: null,
+    repeatOf: null,
+    match: null,
+  };
+  const ready = (phone: string) =>
+    view({
+      status: 'ready',
+      rows: [
+        { ...usable, row: 2, email: 'omar.haddad@example.com' },
+        {
+          ...usable,
+          row: 3,
+          match: {
+            email: { id: MALIK, name: 'Rana Malik' },
+            phone: { id: phone, name: 'Rana Khoury' },
+            joinInto: MALIK,
+          },
+        },
+      ],
+    });
+  const add = (result: unknown) => {
+    const addSheetImport = vi.fn(async (_input: unknown) => result);
+    const hook = renderHook(({ v }) => useSheetImportController(JOB, v, { addSheetImport } as never), {
+      initialProps: { v: ready(KHOURY) },
+    });
+    return { ...hook, addSheetImport };
+  };
+  const shown = { row: 3, emailPersonId: MALIK, phonePersonId: KHOURY };
+
+  it.each([
+    ['join', { ...shown, choice: 'join' }, 2],
+    ['email', { ...shown, choice: 'apart', personId: MALIK }, 2],
+    ['phone', { ...shown, choice: 'apart', personId: KHOURY }, 2],
+    ['skip', { ...shown, choice: 'skip' }, 1],
+  ] as const)('%s travels as the row number, the choice and ids only', async (answer, choice, count) => {
+    const { result, addSheetImport } = add({ ok: true });
+    act(() => result.current.onAnswer(3, answer));
+    await act(() => result.current.onAdd());
+    expect(addSheetImport).toHaveBeenCalledWith({
+      sheetImportId: ID,
+      rightToProcessConfirmed: true,
+      choices: [choice],
+    });
+    expect(result.current.added?.count).toBe(count);
+  });
+
+  it('a refused row loses its answer and is read again; an answer for other people never stands', async () => {
+    refresh.mockClear();
+    const { result, rerender } = add({ ok: false, error: 'rowsChanged', rows: [3] });
+    act(() => result.current.onAnswer(3, 'join'));
+    await act(async () => {
+      await expect(result.current.onAdd()).rejects.toThrow('rowsChanged');
+    });
+    expect(result.current.answers).toEqual({});
+    expect(result.current.changedRows).toEqual([3]);
+    expect(result.current.added).toBeNull();
+    expect(refresh).toHaveBeenCalledTimes(1);
+
+    act(() => result.current.onAnswer(3, 'join'));
+    rerender({ v: ready(OTHER) });
+    expect(asking(ready(OTHER), result.current.answers)).toMatchObject([{ row: 3, answer: null }]);
+  });
+
+  it('two rows with one email are two people once one is said to be the phone’s holder', () => {
+    const v = ready(KHOURY);
+    const again = { ...usable, row: 4, repeatOf: 3 };
+    const answered = { 3: { answer: 'phone' as const, of: `${MALIK}:${KHOURY}` } };
+    const rows = [...v.rows, again];
+    expect(peopleOf({ ...v, rows }).map((r) => r.row)).toHaveLength(2);
+    expect(peopleOf({ ...v, rows }, answered).map((r) => r.row)).toHaveLength(3);
   });
 });

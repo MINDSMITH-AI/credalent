@@ -1,9 +1,9 @@
 import 'server-only';
 import { evidenceQuotaReached } from '@/server/features';
 import type { JobRanking } from '@credalent/assessment';
-import { CandidateError, UNNAMED_APPLICANT, type PersonMergeSummary } from '@credalent/candidates';
+import { CandidateError, UNNAMED_APPLICANT } from '@credalent/candidates';
 import { currentInterviewsOf } from '@/features/application-state';
-import { IntakeError, type Source, type Stage } from '@credalent/intake';
+import { IntakeError } from '@credalent/intake';
 import { log } from '@credalent/observability';
 import { isAdmin, recruits, ForbiddenError, type WorkspaceContext } from '@credalent/workspaces';
 import { z } from 'zod';
@@ -28,7 +28,8 @@ import {
   IN_PROGRESS,
   type CvView,
 } from '@/features/evidence-profile/domain/cvStatus.ts';
-import type { MergeSide, RowDuplicates } from '../domain/duplicates.ts';
+import type { RowDuplicates } from '../domain/duplicates.ts';
+import { mergeSides } from './mergeSides.ts';
 import { tellApart } from '../domain/tellApart.ts';
 import { offJob, toCandidateRows, underOneRule, withInterview, type RankingData } from '../domain/ranking.ts';
 import { bulkActionsFor } from '../domain/selection.ts';
@@ -45,42 +46,7 @@ async function duplicatesOf(ctx: WorkspaceContext, jobId: string, personIds: str
   // candidates module compares no one else.
   if (!recruits(ctx.role)) return found;
   const candidates = getCandidates();
-  const scores = new Map(
-    (ranking.status === 'ranked' ? ranking.rows : []).flatMap((r) =>
-      r.notYetScored ? [] : [[r.candidateId, { backed: r.backedScore, upTo: r.upperBound }] as const],
-    ),
-  );
-  let titles: Map<string, string> | undefined;
-  /** One side of the preview; `survivor` is the other side's applications, for the jobs both applied to. */
-  const side = async (
-    { personId, displayName, emails, phones, applications, evidenceSources }: PersonMergeSummary,
-    survivor?: PersonMergeSummary,
-  ): Promise<MergeSide> => {
-    titles ??= new Map((await getJobs().listJobs(ctx)).map((j) => [j.id, j.title]));
-    const files = applications.flatMap((a) => a.files);
-    // With no storage account there is no file to name; the preview then lists the file without its name.
-    const store = files.length ? getFiles()?.files : undefined;
-    const names = store
-      ? await store.fileNames(ctx, [...new Set(files.map((f) => f.fileId))])
-      : new Map<string, string>();
-    return {
-      name: displayName,
-      emails,
-      phones,
-      files: files.map(({ fileId, receivedAt }) => ({ fileId, name: names.get(fileId) ?? null, receivedAt })),
-      // Intake's stages and channels are its STAGES and SOURCES; the summary keeps them as plain strings across the
-      // module boundary.
-      applications: applications.map((a) => ({
-        job: titles?.get(a.jobId) ?? '',
-        stage: a.stage as Stage,
-        sources: a.sources as Source[],
-        // Both applied to this job: the applications become the survivor's one, at the survivor's stage.
-        keepsStage: (survivor?.applications.find((s) => s.jobId === a.jobId)?.stage as Stage | undefined) ?? null,
-      })),
-      evidenceSources,
-      score: scores.get(personId) ?? null,
-    };
-  };
+  const side = mergeSides(ctx, ranking);
   for (const report of await candidates.detectDuplicates(ctx, personIds)) {
     const undoable = isAdmin(ctx.role) ? report.merged.findLast((m) => m.undoable) : undefined;
     if (report.possible.length === 0 && report.merged.length === 0) continue;
