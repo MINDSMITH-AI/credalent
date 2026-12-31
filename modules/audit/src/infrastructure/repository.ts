@@ -61,6 +61,12 @@ export function auditStore(tx: Tx): AuditStore {
         subjectId: subject.id,
       });
     },
+    async listSubjectsOf(workspaceId, action) {
+      return tx
+        .select({ subjectId: entry.subjectId, occurredAt: entry.occurredAt })
+        .from(entry)
+        .where(and(eq(entry.workspaceId, workspaceId), eq(entry.action, action)));
+    },
     async listOperatorEntries(workspaceId) {
       const rows = await tx
         .select({ ...getTableColumns(entry), ...withNote })

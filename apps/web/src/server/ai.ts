@@ -8,7 +8,7 @@ import {
   warmAiService,
   type AiClient,
 } from '@credalent/ai';
-import { createAiTokenBudget } from '@credalent/workspaces/composition';
+import { createAiCallLedger, createAiTokenBudget } from '@credalent/workspaces/composition';
 import { getSideDb } from './db';
 import { env } from './env';
 
@@ -16,7 +16,7 @@ let ai: AiClient | undefined;
 /**
  * The app's one AI client (ADR-006): Azure with the app's managed identity (`AZURE_OPENAI_RESOURCE_NAME`), or the fake
  * under `AI_PROVIDER=fake` in local and dev. Every call counts against the workspace's daily budget in PostgreSQL, on
- * the budget's own pool.
+ * the budget's own pool, and is summed in the AI ledger there (AIV-P2-252).
  * Tasks served by the Python AI service (ADR-015) go to `AI_SERVICE_URL` when it is set; under the fake with no service,
  * the fake answers them too (AIV-P2-029).
  */
@@ -28,6 +28,7 @@ export const getAi = (): AiClient => {
   return (ai = createAiClient({
     provider,
     budget: createAiTokenBudget(getSideDb()),
+    ledger: createAiCallLedger(getSideDb()),
     service,
     light: env().AI_LIGHT_DEPLOYMENT === 'on',
   }));

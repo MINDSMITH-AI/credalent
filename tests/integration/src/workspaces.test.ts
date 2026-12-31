@@ -92,9 +92,9 @@ const applied = async () =>
 
 describe('Scenario: Migrations are forward-only and per schema', () => {
   it('the workspaces schema has its own migrations table and a second pnpm db:migrate applies nothing', async () => {
-    expect(await applied()).toBe(43);
+    expect(await applied()).toBe(44);
     dbMigrate();
-    expect(await applied()).toBe(43);
+    expect(await applied()).toBe(44);
   });
 
   it('the tables are owned by aivera_migrator; the workspace-owned ones have row-level security enabled and forced', async () => {
@@ -105,6 +105,7 @@ describe('Scenario: Migrations are forward-only and per schema', () => {
     expect([...tables]).toEqual([
       // Keyed on the user, not workspace-owned (AIV-P0-010): read before any workspace is open.
       { name: 'active_workspace', owner: 'aivera_migrator', rls: false, forced: false },
+      { name: 'ai_call_day', owner: 'aivera_migrator', rls: true, forced: true },
       { name: 'ai_token_usage', owner: 'aivera_migrator', rls: true, forced: true },
       { name: 'branding', owner: 'aivera_migrator', rls: true, forced: true },
       { name: 'client', owner: 'aivera_migrator', rls: true, forced: true },
@@ -332,6 +333,7 @@ describe('Scenario: The application role cannot switch RLS off', () => {
     'workspace',
     'client',
     'job_grant',
+    'ai_call_day',
     'ai_token_usage',
     'settings',
     'branding',

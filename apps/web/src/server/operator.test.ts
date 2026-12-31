@@ -538,7 +538,33 @@ vi.mock('./invoices', () => ({
 }));
 vi.mock('./flags', () => ({ pilotMode: () => pilot.on }));
 const listOperatorEntries = vi.fn();
+const listSubjectsOf = vi.fn(
+  async (_workspaceId: string, _action: string) => [] as { subjectId: string; occurredAt: Date }[],
+);
 const listPlatformEntries = vi.fn();
+// AIV-P2-252: the two reads behind releaseReads; everything else of the modules is real.
+const release = vi.hoisted(() => ({
+  factsFor: vi.fn(
+    async (_workspaceId: string, _levelChanges: unknown): Promise<{ runs: unknown[]; changes: unknown[] }> => ({
+      runs: [],
+      changes: [],
+    }),
+  ),
+  effectsFor: vi.fn(
+    async (_workspaceId: string, _facts: unknown): Promise<{ releases: unknown[]; overrides: unknown[] }> => ({
+      releases: [],
+      overrides: [],
+    }),
+  ),
+}));
+vi.mock('@credalent/evidence/composition', async (original) => ({
+  ...(await original<typeof import('@credalent/evidence/composition')>()),
+  createMappingRunReads: () => ({ factsFor: release.factsFor }),
+}));
+vi.mock('@credalent/assessment/composition', async (original) => ({
+  ...(await original<typeof import('@credalent/assessment/composition')>()),
+  createReleaseEffects: () => ({ effectsFor: release.effectsFor }),
+}));
 const recorded = vi.hoisted(() => ({
   record: vi.fn(async () => {}),
   recordPlatform: vi.fn(async (_entry: unknown) => {
@@ -548,6 +574,7 @@ const recorded = vi.hoisted(() => ({
 vi.mock('@credalent/audit/composition', () => ({
   createAudit: () => ({
     listOperatorEntries,
+    listSubjectsOf: (workspaceId: string, action: string) => listSubjectsOf(workspaceId, action),
     listPlatformEntries,
     listPlatformNews: (actions: string[], since: Date) => bellRead.entries(actions, since),
     ...recorded,
@@ -692,6 +719,41 @@ const refused = (call: () => Promise<unknown>) =>
     (error: unknown) => error instanceof Error && error.message === 'NEXT_HTTP_ERROR_FALLBACK;403',
   );
 
+// AIV-P2-252: what a release moved and how often a person corrected a prompt, as counts per workspace.
+describe('releaseReads', () => {
+  // SAFETY: mutation check: removed `await platformOperator('quality.view')` from releaseReads -> this test failed
+  it('Scenario: Only an operator reads it: a workspace admin gets 403 and nothing is read', async () => {
+    session.mockResolvedValue(ALEX);
+    listSummaries.mockClear();
+    listSubjectsOf.mockClear();
+    release.factsFor.mockClear();
+    release.effectsFor.mockClear();
+    await expect(operatorModule.releaseReads()).rejects.toThrow('NEXT_HTTP_ERROR_FALLBACK;403');
+    expect(listSummaries).not.toHaveBeenCalled();
+    expect(listSubjectsOf).not.toHaveBeenCalled();
+    expect(release.factsFor).not.toHaveBeenCalled();
+    expect(release.effectsFor).not.toHaveBeenCalled();
+  });
+
+  it("hands the audit log's changed items to the evidence read, its runs to the assessment read, and returns the counts by workspace name", async () => {
+    session.mockResolvedValue(PIA);
+    const at = new Date('2027-01-06T09:00:00Z');
+    const facts = { runs: [], changes: [{ mappingId: 'run-1', at }] };
+    const counts = {
+      releases: [],
+      overrides: [{ promptVersion: 'evidence.mapToCompetency@9', people: 'too_few' as const }],
+    };
+    listSubjectsOf.mockResolvedValueOnce([{ subjectId: 'item-1', occurredAt: at }]);
+    release.factsFor.mockResolvedValueOnce(facts);
+    release.effectsFor.mockResolvedValueOnce(counts);
+
+    expect(await operatorModule.releaseReads()).toEqual([{ id: summary.id, name: summary.name, ...counts }]);
+    expect(listSubjectsOf).toHaveBeenLastCalledWith(summary.id, 'evidence.level_changed');
+    expect(release.factsFor).toHaveBeenLastCalledWith(summary.id, [{ itemId: 'item-1', at }]);
+    expect(release.effectsFor).toHaveBeenLastCalledWith(summary.id, facts);
+  });
+});
+
 // AIV-P2-199 (ADR-029 point 6): every read and write of the console, called as each role, against the permission map.
 describe('each operator role reaches only its own part of the console', () => {
   const RANIA = '0190d4a2-0000-7000-8000-00000000a005';
@@ -747,6 +809,7 @@ describe('each operator role reaches only its own part of the console', () => {
     ['requeueParkedEvent', 'events.requeue', () => m.requeueParkedEvent(any)],
     ['healthReads', 'events.requeue', () => m.healthReads()],
     ['qualityReads', 'quality.view', () => m.qualityReads()],
+    ['releaseReads', 'quality.view', () => m.releaseReads()],
     ['alertLines', 'quality.view', () => m.alertLines()],
     ['setAlertLines', 'quality.run', () => m.setAlertLines(any, 'A reason long enough')],
     ['catalogueDraftEval', 'quality.view', () => m.catalogueDraftEval()],

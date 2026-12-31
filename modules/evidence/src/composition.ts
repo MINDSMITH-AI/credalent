@@ -5,6 +5,7 @@ import { authorshipOf } from './application/repositoryRead.ts';
 import { codeReadingUseCases, readCandidateCode, type CodeReadingPorts } from './application/codeReading.ts';
 import { codeReadingStore } from './infrastructure/codeReadingStore.ts';
 import { backlogCounts } from './infrastructure/backlog.ts';
+import { mappingRunFacts } from './infrastructure/mappingRuns.ts';
 import { isIndependent } from './domain/corroboration.ts';
 import { ownNamesFromCv } from './domain/cv.ts';
 import {
@@ -119,6 +120,7 @@ import {
   RepositoryRefreshRequestedV1,
   type EvidenceContract,
   type EvidenceBacklog,
+  type MappingRunReads,
 } from './contracts/index.ts';
 import { cvParseStore } from './infrastructure/cvParseStore.ts';
 import { createDocumentIntelligence, type DocumentIntelligenceConfig } from './infrastructure/documentIntelligence.ts';
@@ -2237,6 +2239,14 @@ export function createCodeReadingHandlers(config: {
 }
 
 /** For the operator console's System health (AIV-P5-023): each workspace in its own transaction, numbers only. */
+/** The operator console's mapping runs as ids and times (AIV-P2-252, ADR-012 point 6), per workspace scope. */
+export function createMappingRunReads(db: Db): MappingRunReads {
+  return {
+    factsFor: (workspaceId, levelChanges) =>
+      withWorkspace(db, workspaceId, (tx) => mappingRunFacts(tx, workspaceId, levelChanges)),
+  };
+}
+
 export function createEvidenceBacklog(db: Db): EvidenceBacklog {
   return {
     countsFor: (workspaceId, window) => withWorkspace(db, workspaceId, (tx) => backlogCounts(tx, workspaceId, window)),

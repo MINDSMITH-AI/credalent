@@ -149,9 +149,10 @@ const OPERATOR_NEVER =
 // Anything else from candidates in operator.ts, an alias or a second name included, is still reported.
 const DELETION_QUEUE_IMPORT =
   /\bimport\s*\{(?:\s*(?:type\s+)?(?:createDeletionQueue|DeletionQueue)\b\s*,?)+\s*\}\s*from\s*['"]@credalent\/candidates\/composition['"];?/g;
-// AIV-P5-023: the other exception, a named import of the evidence module's work counts, which returns numbers only.
+// AIV-P5-023: the other exception, a named import of the evidence module's work counts, which returns numbers only;
+// and, AIV-P2-252, of its mapping runs, which returns opaque ids, versions and times only.
 const BACKLOG_COUNTS_IMPORT =
-  /\bimport\s*\{\s*createEvidenceBacklog\s*,?\s*\}\s*from\s*['"]@credalent\/evidence\/composition['"];?/g;
+  /\bimport\s*\{(?:\s*(?:createEvidenceBacklog|createMappingRunReads)\b\s*,?)+\s*\}\s*from\s*['"]@credalent\/evidence\/composition['"];?/g;
 const RAW_DATABASE = /^(?:@credalent\/db(?:\/.*)?|drizzle-orm(?:\/.*)?|postgres|pg)$/;
 // `@/server/…` or a relative path resolved to src/server/: of the app's server code (the pool, the full workspaces and
 // jobs contracts), console code imports only operator.ts, which holds the policy and the metadata reads.
@@ -246,6 +247,14 @@ const FACTS_NOT_RANKING_UNITS = new Set(['modules/assessment', 'modules/assistan
 // AIV-P1-126: AI feedback never feeds a score or rank. In the assessment module (which owns the ranking and every
 // assessment event) only its schema, its feedback files and the operators' quality read (AIV-P1-127) name the table; no other module can read
 // another's tables (tables-boundary).
+// AIV-P2-252 (AGENTS.md 1.5, 1.8): the AI ledger is the operator console's. Only the AI package's port, the workspaces
+// module that stores it and the apps' composition roots name it; nothing that assesses or ranks can read it.
+const AI_LEDGER =
+  /\baiCallDay\b|\bai_call_day\b|\bAiCallLedger\b|\bcreateAiCallLedger\b|\bAiLedger(?:Entry)?\b|\bAiCallEntry\b|\baddAiCalls\b/;
+const AI_LEDGER_FILE =
+  /^(?:packages[/\\]ai[/\\]src[/\\](?:client|index)\.ts|modules[/\\]workspaces[/\\].*|apps[/\\]web[/\\]src[/\\]server[/\\](?:ai|operator)\.ts|apps[/\\]backend[/\\]worker[/\\]src[/\\](?:main|reassess)\.ts)$/;
+// A client built in an app that charges a workspace's budget; the catalogue eval's, on its own budget, is not one.
+const AI_CLIENT_CALL = /\bcreateAiClient\(\{[\s\S]*?\}\)/g;
 const AI_FEEDBACK = /\baiFeedback\b|assessment"?\."?ai_feedback\b/;
 const FEEDBACK_FILE = /[/\\]src[/\\](?:infrastructure[/\\](?:schema|feedback|quality)|application[/\\]feedback)\.ts$/;
 // AIV-P2-070: a calibration view is a person's judgement for tuning the rubric, never a signal. In the assessment module
@@ -656,6 +665,22 @@ export function findViolations(root: string): Violation[] {
             detail:
               'app.user_id is set only by listOwnMemberships and app.join_domain only by workspacesOpenTo, which (with resolveActiveWorkspace) only composition.ts calls, each in its own transaction (ADR-005 point 4)',
           });
+        if (AI_LEDGER.test(text) && !AI_LEDGER_FILE.test(rel))
+          violations.push({
+            rule: 'ai-ledger-not-ranking',
+            file: rel,
+            detail:
+              'the AI ledger is named only by @credalent/ai, the workspaces module, the apps that wire it and server/operator.ts; nothing that assesses or ranks reads it (AIV-P2-252)',
+          });
+        if (kind === 'apps')
+          for (const [call] of text.matchAll(AI_CLIENT_CALL))
+            if (call.includes('createAiTokenBudget(') && !call.includes('createAiCallLedger('))
+              violations.push({
+                rule: 'ai-client-ledger',
+                file: rel,
+                detail:
+                  "an AI client on a workspace's budget passes the ledger too: ledger: createAiCallLedger(db) (AIV-P2-252)",
+              });
         if (unit === 'modules/assessment' && !FEEDBACK_FILE.test(file) && AI_FEEDBACK.test(text))
           violations.push({
             rule: 'feedback-not-ranking',

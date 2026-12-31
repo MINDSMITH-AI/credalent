@@ -1,0 +1,227 @@
+import { readFileSync } from 'node:fs';
+import { createRequire } from 'node:module';
+import { PostgreSqlContainer, type StartedPostgreSqlContainer } from '@testcontainers/postgresql';
+import { createReleaseEffects } from '@credalent/assessment/composition';
+import { createAudit } from '@credalent/audit/composition';
+import { createDb, migrateModules, MODULES, withWorkspace, type Db } from '@credalent/db';
+import { createMappingRunReads } from '@credalent/evidence/composition';
+import { createWorkspaces } from '@credalent/workspaces/composition';
+import { sql } from 'drizzle-orm';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+
+// Feature: what a prompt release moved, and how often a person corrected a prompt (AIV-P2-252), against real PostgreSQL
+// as the non-owner aivera_app role: the audit log's ids and times, the evidence module's runs and the assessment
+// module's counts, each read inside the workspace's own withWorkspace, as server/operator.ts reads them.
+// Synthetic workspaces and people only (personas.md).
+
+const rolesSql = readFileSync(createRequire(import.meta.url).resolve('@credalent/db/sql/roles.sql'), 'utf8');
+const id = (n: number) => `0190d4a2-0000-7000-8000-${n.toString(16).padStart(12, '0')}`;
+const day = (n: number, hour = 9) => new Date(Date.UTC(2027, 0, n, hour)).toISOString();
+const [V8, V9] = ['evidence.mapToCompetency@8', 'evidence.mapToCompetency@9'];
+const MODEL = 'gpt-4.1-mini';
+const [JOB, RUBRIC, CV, REFERENCE, ALEX] = [id(1), id(2), id(3), id(4), id(0xa1)];
+
+let container: StartedPostgreSqlContainer;
+let admin: Db;
+let app: Db;
+let meridian: string;
+let gulf: string;
+let next = 0x1000;
+const fresh = () => id(next++);
+const person = (n: number) => id(0x500 + n);
+
+const urlFor = (role: string) =>
+  `postgres://${role}:local_dev_only@${container.getHost()}:${container.getPort()}/${container.getDatabase()}`;
+
+/** A mapping run as the worker stores one, with the sources it read. */
+async function run(workspaceId: string, candidateId: string, version: string, at: string, sources = [CV]) {
+  const runId = fresh();
+  await withWorkspace(app, workspaceId, (tx) =>
+    tx.execute(sql`insert into evidence.mapping (id, workspace_id, candidate_id, job_id, rubric_version_id, prompt_version,
+        model, changes, sources, digest, created_at)
+      values (${runId}, ${workspaceId}, ${candidateId}, ${JOB}, ${RUBRIC}, ${version}, ${MODEL}, '[]'::jsonb,
+        ${JSON.stringify(sources.map((sourceId) => ({ sourceId, fingerprint: 'f', links: [] })))}::jsonb, 'digest', ${at})`),
+  );
+  return runId;
+}
+
+/** A stored result with this backed score, as the assessment worker writes one. */
+async function score(workspaceId: string, candidateId: string, backed: number, at: string) {
+  const resultId = fresh();
+  await withWorkspace(app, workspaceId, (tx) =>
+    tx.execute(sql`insert into assessment.result (id, workspace_id, candidate_id, job_id, rubric_version_id, policy_version,
+        backed_score, upper_bound, meets_need, competency_count, missing_critical, confidence, competencies, assessed_at)
+      values (${resultId}, ${workspaceId}, ${candidateId}, ${JOB}, ${RUBRIC}, 3, ${backed}, ${backed}, 1, 2, '[]'::jsonb,
+        'Medium', '[{"proven":{"level":3,"itemIds":["synthetic"]},"claimItemIds":[]}]'::jsonb, ${at})`),
+  );
+  return resultId;
+}
+
+/** `scores[i]` is person i's backed score after @9; null: the assessment changed nothing, so no result was stored. */
+async function released(workspaceId: string, scores: (number | null)[]) {
+  const nines: string[] = [];
+  for (const [i, after] of scores.entries()) {
+    await run(workspaceId, person(i), V8, day(1));
+    await score(workspaceId, person(i), 50, day(1, 10));
+    nines.push(await run(workspaceId, person(i), V9, day(5)));
+    if (after !== null) await score(workspaceId, person(i), after, day(5, 10));
+  }
+  return nines;
+}
+
+/** The three reads in order, as `releaseReads` in server/operator.ts makes them. */
+async function read(workspaceId: string) {
+  const changed = await createAudit(app).listSubjectsOf(workspaceId, 'evidence.level_changed');
+  const facts = await createMappingRunReads(app).factsFor(
+    workspaceId,
+    changed.map((entry) => ({ itemId: entry.subjectId, at: entry.occurredAt })),
+  );
+  return createReleaseEffects(app).effectsFor(workspaceId, facts);
+}
+
+beforeAll(async () => {
+  container = await new PostgreSqlContainer('pgvector/pgvector:pg17').withDatabase('aivera').start();
+  admin = createDb(container.getConnectionUri(), { max: 1 });
+  await admin.$client.unsafe(rolesSql);
+  await migrateModules(urlFor('aivera_migrator'), MODULES);
+  app = createDb(urlFor('aivera_app'), { max: 2 });
+  const workspaces = createWorkspaces(app, createAudit(app));
+  const workspace = (name: string) =>
+    workspaces
+      .createWorkspace({ name, company: name, hiringFocus: 'AI', synthetic: true, creatorUserId: ALEX })
+      .then((w) => w.id);
+  meridian = await workspace('Meridian Talent');
+  gulf = await workspace('Gulf Talent Partners');
+
+  // Meridian Talent: seven people mapped on @8 and again on @9. Three moved (+4, -6, +11), two kept their score with a
+  // new result, one kept it with none, and one's second run also read a new source.
+  const nines = await released(meridian, [54, 44, 61, 50, 50, null]);
+  await run(meridian, person(6), V8, day(1));
+  await score(meridian, person(6), 50, day(1, 10));
+  await run(meridian, person(6), V9, day(5), [CV, REFERENCE]);
+  await score(meridian, person(6), 80, day(5, 10));
+
+  // After the release, a person corrected @9's answer for person 0 twice: an item's level, and a contradiction.
+  const [sourceId, itemId, otherItemId] = [fresh(), fresh(), fresh()];
+  await withWorkspace(app, meridian, async (tx) => {
+    await tx.execute(sql`insert into evidence.source (id, workspace_id, candidate_id, kind, label, captured_at, synthetic, created_at)
+      values (${sourceId}, ${meridian}, ${person(0)}, 'document', 'Synthetic notes', ${day(1)}, true, ${day(1)})`);
+    for (const item of [itemId, otherItemId])
+      await tx.execute(sql`insert into evidence.item (id, workspace_id, source_id, candidate_id, excerpt, provenance,
+          strength, limit_statement, synthetic, created_at, mapping_id)
+        values (${item}, ${meridian}, ${sourceId}, ${person(0)}, 'Synthetic excerpt.', 'submitted', 'supporting', 'A limit.',
+          true, ${day(5)}, ${nines[0]})`);
+    await tx.execute(sql`insert into evidence.comparison (id, workspace_id, candidate_id, job_id, mapping_id, competency_id,
+        item_id, other_item_id, outcome, resolved_by, resolved_at, resolution_note, resolution_limit, created_at)
+      values (${fresh()}, ${meridian}, ${person(0)}, ${JOB}, ${nines[0]}, ${fresh()}, ${itemId}, ${otherItemId},
+        'contradiction', ${ALEX}, ${day(6)}, 'Synthetic reason.', 'A limit.', ${day(5)})`);
+    await tx.execute(sql`insert into audit.entry (id, workspace_id, occurred_at, actor_type, actor_id, action, subject_type, subject_id, note)
+      values (${fresh()}, ${meridian}, ${day(6, 11)}, 'user', ${ALEX}, 'evidence.level_changed', 'evidence_item', ${itemId}, 'Synthetic reason.')`);
+    // And a score changed after an interview for person 1: new information, counted apart.
+    const changed = fresh();
+    await tx.execute(sql`insert into assessment.result (id, workspace_id, candidate_id, job_id, rubric_version_id, policy_version,
+        backed_score, upper_bound, meets_need, competency_count, missing_critical, confidence, competencies, assessed_at)
+      values (${changed}, ${meridian}, ${person(1)}, ${JOB}, ${RUBRIC}, 3, 60, 60, 1, 2, '[]'::jsonb, 'Medium',
+        '[{"proven":{"level":3,"itemIds":["synthetic"]},"claimItemIds":[]}]'::jsonb, ${day(7)})`);
+    await tx.execute(sql`insert into assessment.interview_change (id, workspace_id, candidate_id, job_id, result_id,
+        competency_id, source_id, rating, level, item_ids, reason, applied_by, applied_at, idempotency_key, preview_id)
+      values (${fresh()}, ${meridian}, ${person(1)}, ${JOB}, ${changed}, ${fresh()}, ${fresh()}, 'clearly_shown', 3,
+        '[]'::jsonb, 'Synthetic reason.', ${ALEX}, ${day(7)}, ${fresh()}, 'preview')`);
+  });
+
+  // Gulf Talent Partners: four people, each moved.
+  await released(gulf, [70, 71, 72, 73]);
+});
+
+afterAll(async () => {
+  await app?.$client.end();
+  await admin?.$client.end();
+  await container?.stop();
+});
+
+describe('Scenario: What moved after a release', () => {
+  it('returns the compared, the moved, the median and the largest move as a band, per version change', async () => {
+    const { releases } = await read(meridian);
+    expect(releases).toEqual([
+      {
+        from: { promptVersion: V8, model: MODEL },
+        to: { promptVersion: V9, model: MODEL },
+        firstRunAt: new Date(day(5)),
+        // Moves of 4, 6 and 11: the median is 6 and the largest sits in "10 to 14".
+        people: {
+          compared: 6,
+          moved: 3,
+          up: 2,
+          down: 1,
+          notComparable: 1,
+          medianMove: 6,
+          largestMove: { from: 10, to: 14 },
+        },
+      },
+    ]);
+  });
+
+  it('returns no candidate, job, run or result id, and no score', async () => {
+    const text = JSON.stringify(await read(meridian));
+    expect(text).not.toMatch(/0190d4a2/);
+    expect(text).not.toMatch(/"(?:backedScore|candidateId|jobId|id)"/);
+  });
+});
+
+describe('Scenario: A new source is not a release effect', () => {
+  it('the person whose second run read a new source is "not comparable", and their 30-point change is no move', async () => {
+    const [release] = (await read(meridian)).releases;
+    expect(release?.people).toMatchObject({ notComparable: 1, largestMove: { from: 10, to: 14 } });
+  });
+});
+
+describe('Scenario: Too few people', () => {
+  it('returns "too few" for the workspace with 4 compared people: no count of moves, median or band', async () => {
+    expect((await read(gulf)).releases).toEqual([
+      {
+        from: { promptVersion: V8, model: MODEL },
+        to: { promptVersion: V9, model: MODEL },
+        firstRunAt: new Date(day(5)),
+        people: 'too_few',
+      },
+    ]);
+    expect((await read(gulf)).overrides.map((o) => o.people)).toEqual(['too_few', 'too_few']);
+  });
+});
+
+describe('Scenario: Overrides are tied to the prompt that wrote the answer', () => {
+  it('"@9" counts 1 person-and-job overridden for a changed level and a resolved contradiction, and the interview apart', async () => {
+    expect((await read(meridian)).overrides).toEqual([
+      { promptVersion: V8, people: { assessed: 7, overridden: 0, interviewChanged: 0 } },
+      { promptVersion: V9, people: { assessed: 7, overridden: 1, interviewChanged: 1 } },
+    ]);
+  });
+});
+
+describe('Scenario: Each workspace is read in its own scope', () => {
+  // The tables' own row-level security is proven in evidence-mapping.test.ts and assessment.test.ts.
+  it("returns a workspace's own runs only, as ids, versions and times", async () => {
+    const reads = createMappingRunReads(app);
+    expect((await reads.factsFor(meridian, [])).runs).toHaveLength(14);
+    const { runs, changes } = await reads.factsFor(gulf, []);
+    expect(runs).toHaveLength(8);
+    expect(changes).toEqual([]);
+    expect(Object.keys(runs[0] ?? {}).toSorted()).toEqual(
+      ['candidateId', 'createdAt', 'id', 'jobId', 'model', 'promptVersion', 'rubricVersionId', 'sourceIds'].toSorted(),
+    );
+  });
+});
+
+describe('Scenario: An erased person is no longer counted', () => {
+  it('with their runs and results gone, the release counts one person fewer', async () => {
+    // What the erasure of person 0 removes (evidence and assessment erasure.ts), by hand.
+    await admin.execute(sql`delete from evidence.comparison where candidate_id = ${person(0)}`);
+    await admin.execute(sql`delete from evidence.item where candidate_id = ${person(0)}`);
+    await admin.execute(sql`delete from evidence.mapping where candidate_id = ${person(0)}`);
+    await admin.execute(sql`delete from assessment.result where candidate_id = ${person(0)}`);
+    const { releases, overrides } = await read(meridian);
+    expect(releases[0]?.people).toMatchObject({ compared: 5, moved: 2, up: 1, down: 1 });
+    // The audit entry of the level change stays, but names an item that is gone: it counts for nobody.
+    expect(overrides[1]?.people).toEqual({ assessed: 6, overridden: 0, interviewChanged: 1 });
+  });
+});

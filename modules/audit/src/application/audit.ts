@@ -1,5 +1,6 @@
 import type { Tx } from '@credalent/db';
 import {
+  type Action,
   assertValidEntry,
   assertValidPlatformEntry,
   type Actor,
@@ -28,6 +29,8 @@ export type AuditStore = {
   listForJob(workspaceId: string, job: { jobId: string; resultIds: readonly string[] }): Promise<JobTrailEntry[]>;
   /** Entries about the workspace itself written by an operator, oldest first. */
   listOperatorEntries(workspaceId: string): Promise<AuditEntry[]>;
+  /** What one action was recorded about, and when: ids and times only. */
+  listSubjectsOf(workspaceId: string, action: Action): Promise<{ subjectId: string; occurredAt: Date }[]>;
 };
 
 export type Ports = {
@@ -98,6 +101,10 @@ export function auditUseCases({
 
     listOperatorEntries(workspaceId: string): Promise<AuditEntry[]> {
       return inWorkspace(workspaceId, (store) => store.listOperatorEntries(workspaceId));
+    },
+
+    listSubjectsOf(workspaceId: string, action: Action): Promise<{ subjectId: string; occurredAt: Date }[]> {
+      return inWorkspace(workspaceId, (store) => store.listSubjectsOf(workspaceId, action));
     },
 
     async listPlatformEntries(query: PlatformEntryQuery = {}): Promise<PlatformEntryPage> {

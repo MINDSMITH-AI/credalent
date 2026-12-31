@@ -35,6 +35,7 @@ import type { Invitation } from '../domain/invitation.ts';
 import type { JoinAsker, WaitingRequest } from '../application/join.ts';
 import type { JoinOffer } from '../domain/join.ts';
 import type {
+  AiCallEntry,
   AiTokenUse,
   AssignableRole,
   Client,
@@ -50,6 +51,7 @@ import type {
 } from '../domain/workspace.ts';
 
 export {
+  AI_CALL_COUNTERS,
   AI_DAILY_TOKEN_BUDGET,
   ASSIGNABLE_ROLES,
   ROLES,
@@ -66,6 +68,7 @@ export {
 export type { OperatorCreated, OperatorCreateInput };
 export { TRIAL_LENGTH_DAYS, TRIAL_SEATS, trialDaysLeft } from '../domain/trial.ts';
 export type {
+  AiCallEntry,
   AiTokenUse,
   AssignableRole,
   Client,
@@ -252,6 +255,17 @@ export interface AiTokenBudget {
   spentToday(workspaceId: string, day: string): Promise<{ spent: number; limit: number }>;
   /** Adds `tokens` to the workspace's `day` in one atomic statement. */
   add(workspaceId: string, day: string, tokens: number): Promise<void>;
+}
+
+/**
+ * The AI ledger (AIV-P2-252): each AI request's counts, summed per workspace, UTC day, task, template version and
+ * deployment in `workspaces.ai_call_day`. Apps wire it into `createAiClient`; it mirrors `@credalent/ai`'s `AiLedger`
+ * structurally, as `AiTokenBudget` does. Counts only, for the operator console: nothing that assesses or ranks reads it
+ * (AGENTS.md 1.8, architecture rule `ai-ledger-not-ranking`).
+ */
+export interface AiCallLedger {
+  /** Adds one request's counts to its day's row in one atomic statement, in the workspace's scoped transaction. */
+  record(entry: AiCallEntry): Promise<void>;
 }
 
 /**

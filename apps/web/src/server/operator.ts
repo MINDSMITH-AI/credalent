@@ -1,12 +1,12 @@
 import 'server-only';
 import type { FirstAdminResult } from '@/features/ops/domain/firstAdmin.ts';
 import type { CustomerVat, InvoiceListRow } from '@/features/ops/domain/invoices.ts';
-import type { QualitySignals } from '@credalent/assessment';
-import { createQualitySignals } from '@credalent/assessment/composition';
+import type { OverrideCounts, QualitySignals, ReleaseEffects, ReleaseMoves } from '@credalent/assessment';
+import { createQualitySignals, createReleaseEffects } from '@credalent/assessment/composition';
 import type { OverrideReads } from '@credalent/decisions';
 import { createOverrideReads } from '@credalent/decisions/composition';
 import type { AuditContract, PlatformEntry, PlatformEntryQuery } from '@credalent/audit';
-import { createEvidenceBacklog } from '@credalent/evidence/composition';
+import { createEvidenceBacklog, createMappingRunReads } from '@credalent/evidence/composition';
 import { createAudit } from '@credalent/audit/composition';
 import { createEmailDeliveryCounts } from '@credalent/notifications/composition';
 import { createDeletionQueue, type DeletionQueue } from '@credalent/candidates/composition';
@@ -1488,6 +1488,42 @@ export async function qualityReads(now = new Date()): Promise<(WorkspaceQuality 
           agreement: await signals.agreementFor(id, from),
           overrides: await decided.overridesFor(id, from),
         })),
+      )),
+    );
+  return read;
+}
+
+let releases: { runs: ReturnType<typeof createMappingRunReads>; effects: ReleaseEffects } | undefined;
+
+/**
+ * Every workspace's count of what each prompt or model release moved, and of how often a person corrected each prompt
+ * version's answers (AIV-P2-252). A release is the first mapping run on a version; nobody types a marker. Counts only,
+ * each workspace read in its own withWorkspace(<it>) as the app role (ADR-012 point 6), with its name: the audit log
+ * gives the changed items as ids and times, the evidence module the runs as ids and times, and the assessment module
+ * the counts. Never a candidate, job or score; fewer than 5 people read "too few". Checks the policy itself too.
+ */
+export async function releaseReads(): Promise<
+  { id: string; name: string; releases: ReleaseMoves[]; overrides: OverrideCounts[] }[]
+> {
+  await platformOperator('quality.view');
+  const { runs, effects } = (releases ??= {
+    runs: createMappingRunReads(getDb()),
+    effects: createReleaseEffects(getDb()),
+  });
+  const all = await allWorkspaces();
+  const read: Awaited<ReturnType<typeof releaseReads>> = [];
+  // 4 workspaces at a time, one read after another each, so a long list never holds the pool (as qualityReads).
+  for (let i = 0; i < all.length; i += 4)
+    read.push(
+      ...(await Promise.all(
+        all.slice(i, i + 4).map(async ({ id, name }) => {
+          const changed = await getAudit().listSubjectsOf(id, 'evidence.level_changed');
+          const facts = await runs.factsFor(
+            id,
+            changed.map((entry) => ({ itemId: entry.subjectId, at: entry.occurredAt })),
+          );
+          return { id, name, ...(await effects.effectsFor(id, facts)) };
+        }),
       )),
     );
   return read;

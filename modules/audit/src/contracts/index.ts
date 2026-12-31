@@ -2,6 +2,7 @@
 import type { Tx } from '@credalent/db';
 import type { AuditContext } from '../application/audit.ts';
 import type {
+  Action,
   AuditEntry,
   JobTrailEntry,
   NewEntry,
@@ -68,6 +69,11 @@ export interface AuditContract {
    * whose actor is an operator, oldest first, read inside that workspace's scope. Never a member's entry.
    */
   listOperatorEntries(workspaceId: string): Promise<AuditEntry[]>;
+  /**
+   * What one action was recorded about in a workspace, and when (AIV-P2-252): opaque subject ids and times only, never
+   * an actor, a value or a note. For the operator console's counts (ADR-012 point 6), in the workspace's own scope.
+   */
+  listSubjectsOf(workspaceId: string, action: Action): Promise<{ subjectId: string; occurredAt: Date }[]>;
   /**
    * Appends an operator's action to the platform audit log (ADR-012): no workspace id, its own transaction. Throws
    * `AuditError('unknown_action')`. The actor is the operator's identity user id from the session, never client input.

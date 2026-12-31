@@ -20,7 +20,7 @@ import { readEvidenceForJobAsSystem } from '@credalent/evidence/composition';
 import { createApplicationReads } from '@credalent/intake/composition';
 import { createApprovedRubricReads, readJobAsSystem } from '@credalent/jobs/composition';
 import { log } from '@credalent/observability';
-import { createAiTokenBudget, createWorkspaceDirectory } from '@credalent/workspaces/composition';
+import { createAiCallLedger, createAiTokenBudget, createWorkspaceDirectory } from '@credalent/workspaces/composition';
 import { z } from 'zod';
 import { credentialFor } from './credentials.ts';
 import { identifiersOf } from './identifiers.ts';
@@ -62,6 +62,7 @@ const reassess = systemConsumer(
     ai: createAiClient({
       provider: providerFromEnv(process.env, credentialFor(env.AZURE_CLIENT_ID)),
       budget: createAiTokenBudget(db),
+      ledger: createAiCallLedger(db),
       light: env.AI_LIGHT_DEPLOYMENT === 'on',
     }),
     identifiersOf,

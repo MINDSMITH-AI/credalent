@@ -30,9 +30,16 @@ import { scoreChangeUseCases, type ScoreChangePorts } from './application/scoreC
 import { tradeoffUseCases, type TradeoffPorts } from './application/tradeoffs.ts';
 import { assessForJob, type WorkerPorts } from './application/worker.ts';
 import { FirstPassLineRequestedV1 } from './contracts/index.ts';
-import type { AssessmentContract, MatchingContract, MatchRunContract, QualitySignals } from './contracts/index.ts';
+import type {
+  AssessmentContract,
+  MatchingContract,
+  MatchRunContract,
+  QualitySignals,
+  ReleaseEffects,
+} from './contracts/index.ts';
 import { feedbackStore } from './infrastructure/feedback.ts';
 import { qualityCounts } from './infrastructure/quality.ts';
+import { releaseEffects } from './infrastructure/releaseEffects.ts';
 import { calibrationStore, calibrationViewsSince, draftSeal } from './infrastructure/calibration.ts';
 import { agreementByMonth } from './domain/calibration.ts';
 import { assessmentStore, explanationStore, firstPassStore, questionStore } from './infrastructure/repository.ts';
@@ -278,6 +285,13 @@ export const createGuideDrafter =
     );
 
 /** The operator console's AI quality read (AIV-P1-127) on the app's pool: one workspace-scoped transaction per call. */
+/** What a release moved and how often a person corrected a prompt (AIV-P2-252, ADR-012), per workspace scope: counts only. */
+export function createReleaseEffects(db: Db): ReleaseEffects {
+  return {
+    effectsFor: (workspaceId, facts) => withWorkspace(db, workspaceId, (tx) => releaseEffects(tx, workspaceId, facts)),
+  };
+}
+
 export function createQualitySignals(db: Db): QualitySignals {
   return {
     countsFor: (workspaceId, since) => withWorkspace(db, workspaceId, (tx) => qualityCounts(tx, workspaceId, since)),
