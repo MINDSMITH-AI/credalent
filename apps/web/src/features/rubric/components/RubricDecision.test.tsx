@@ -173,6 +173,8 @@ describe('Scenario: Approve (AIV-P1-014)', () => {
       'The job appears on the public Jobs page from 10 January 2027, when its applications open.',
     );
     expect(card.textContent).not.toContain('at once');
+    expect(card.textContent).toContain('Anyone with the link can apply once applications open on 10 January 2027.');
+    expect(card.textContent).not.toContain('can still apply');
     expect(within(card).getByRole('checkbox', { name: 'Keep this job off the Jobs page' })).toBeTruthy();
   });
 
