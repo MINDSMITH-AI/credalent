@@ -131,13 +131,8 @@ const ALLOWED = [
   // How many jobs and people a top-bar search found (AIV-P1-049): counts, never the query or a name.
   'credalent.search.jobs',
   'credalent.search.candidates',
-  // And how many evidence items, -1 when evidence search was unavailable (AIV-P1-162); never the query or an excerpt.
+  // And how many evidence items (AIV-P1-162); never the query or an excerpt.
   'credalent.search.evidence',
-  // How many items one EvidenceRecorded.v1 indexed for search (AIV-P1-162): a count, never the text.
-  'credalent.evidence.indexed',
-  // The one-off search orphan clean-up's two counts (AIV-P1-575).
-  'credalent.search.orphan_workspaces',
-  'credalent.search.orphan_vectors',
   // The mapping re-map sweep's counts (AIV-P1-744).
   'credalent.evidence.remap_workspaces',
   'credalent.evidence.remap_requested',

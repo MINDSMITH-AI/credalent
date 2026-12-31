@@ -1,20 +1,13 @@
 import { CV_SKILL_LIMIT } from '@credalent/evidence';
-import { createAiClient, fakeProvider } from '@credalent/ai';
 import { createAssessment } from '@credalent/assessment/composition';
 import { createAudit } from '@credalent/audit/composition';
 import { CandidateAccountError } from '@credalent/candidate-accounts';
 import { createCandidateAccounts } from '@credalent/candidate-accounts/composition';
-import { createCandidates, displayNamesInWorkspace, readPersonAsSystem } from '@credalent/candidates/composition';
+import { createCandidates, displayNamesInWorkspace } from '@credalent/candidates/composition';
 import { createDb } from '@credalent/db/client';
-import { handleIn } from '@credalent/db/consumer';
 import { withWorkspace } from '@credalent/db/with-workspace';
 import { createIdentity } from '@credalent/identity/composition';
-import {
-  createEvidence,
-  createEvidenceRecords,
-  createEvidenceSearchHandler,
-  seedRepositoryRead,
-} from '@credalent/evidence/composition';
+import { createEvidence, createEvidenceRecords, seedRepositoryRead } from '@credalent/evidence/composition';
 import { receiveConfirmed } from './confirmedBatch.ts';
 import { gulfTime as gulfTimeFrom } from './gulfDay.ts';
 import { applicationRecords, createIntake, findApplication } from '@credalent/intake/composition';
@@ -73,40 +66,6 @@ const gulfTime = (days: number, time: string) => gulfTimeFrom(seededAt, days, ti
 
 /** The same database as the dev server in playwright.config.ts. */
 const DATABASE_URL = process.env['E2E_DATABASE_URL'] ?? 'postgres://aivera_app:local_dev_only@localhost:5432/aivera';
-
-/**
- * AIV-P1-162: "the worker has indexed it". The worker never runs in this harness, so the search index job runs here on
- * every EvidenceRecorded.v1 the workspace's seed wrote, with the fake model the app searches with (AI_PROVIDER=fake).
- * Its own two connections: the job's delivery holds one while the index writes on the other.
- */
-async function indexRecordedEvidence(workspaceId: string) {
-  const own = createDb(DATABASE_URL, { max: 2 });
-  try {
-    const handler = createEvidenceSearchHandler({
-      db: own,
-      ai: createAiClient({ provider: fakeProvider(), budget: createAiTokenBudget(own) }),
-      readPerson: readPersonAsSystem,
-    });
-    const events = await withWorkspace(own, workspaceId, (tx) =>
-      tx.execute<{ id: string; payload: { candidateId: string; sourceId: string; itemIds: string[] } }>(
-        sql`select id, payload from evidence.outbox where type = 'EvidenceRecorded.v1'`,
-      ),
-    );
-    for (const { id, payload } of events)
-      await withWorkspace(own, workspaceId, (tx) =>
-        handleIn(handler, tx, payload, {
-          id,
-          type: 'EvidenceRecorded.v1',
-          workspaceId,
-          occurredAt: new Date().toISOString(),
-          payload,
-          correlationId: null,
-        }),
-      );
-  } finally {
-    await own.$client.end();
-  }
-}
 
 export default async function seed() {
   const db = createDb(DATABASE_URL, { max: 1 });
@@ -171,7 +130,6 @@ export default async function seed() {
     const ap = await person('ap@example.com', 'AP');
     const apDemo = await workspaceOf('Demo', ap);
     await seedDemoJobs(apDemo, ap);
-    await indexRecordedEvidence(apDemo);
     // AIV-P0-032: the hiringOwner fixture's own person, named as the mocked tenant names her: a sign-in renames a user
     // to the tenant's name, and other specs read the Head of Engineering's.
     const hana = await person('hana.owner@example.com', 'hana.owner');

@@ -48,9 +48,6 @@ let jobs: JobsContract;
 let intake: IntakeContract;
 let evidence: EvidenceContract;
 let files: FilesContract;
-/** What the fake search index was last asked to redact, and the items it answers with. */
-let redacted: readonly string[] = [];
-let nearest: string[] = [];
 
 /** Gulf Talent Partners, an agency: Layla in "Falcon Pay desk", Rana in no group, Omar the admin. */
 let gulf: string;
@@ -411,7 +408,7 @@ beforeAll(async () => {
     audit,
     () => NOW,
   );
-  // As the web app wires them (apps/web/src/server/evidence.ts, files.ts); the search index is a fake.
+  // As the web app wires them (apps/web/src/server/evidence.ts, files.ts).
   const peopleInReach = createPeopleInReach(workspaces);
   evidence = createEvidence(
     workspaces,
@@ -419,13 +416,7 @@ beforeAll(async () => {
     () => NOW,
     createCandidateJobResolver(jobs),
     undefined,
-    {
-      searchSimilar: async (_workspaceId, _query, { names }) => {
-        redacted = names;
-        return nearest.map((ownerId) => ({ ownerId }));
-      },
-      names: workspaceNamesAsSystem,
-    },
+    workspaceNamesAsSystem,
     undefined,
     peopleInReach,
   );
@@ -668,7 +659,6 @@ describe("Feature: A recruiter in a group reaches only that group's evidence and
   // SAFETY: mutation check: `otherJobSources` answering an empty set for everyone -> this test failed (what Tarek sent
   // for the Dune Logistics request, and its interviewer's note, came back to Layla on her job)
   it("One candidate, one record: what entered through the other job's request or interview is not on hers", async () => {
-    nearest = [tareksDune.itemId, tareksItemId];
     const read = (userId: string) =>
       as(userId, async (ctx) => {
         const items = (await evidence.listEvidenceForCandidate(ctx, tarek, f1)).map((i) => i.id);
@@ -682,7 +672,7 @@ describe("Feature: A recruiter in a group reaches only that group's evidence and
           interview: items.includes(tareksDune.interviewItemId),
           links: (await evidence.listWorkLinks(ctx, tarek, f1)).map((l) => l.sourceId).toSorted(),
           sources: (await evidence.describeSources(ctx, [tareksDune.sourceId, tareksSourceId])).map((s) => s.id),
-          hits: found.status === 'found' ? found.hits.map((h) => h.itemId).toSorted() : found.status,
+          hits: found.map((h) => h.itemId).toSorted(),
           pending: await evidence.countPendingReads(ctx, f1, [tarek]),
         };
       });
@@ -748,10 +738,9 @@ describe("Feature: A recruiter in a group reaches only that group's evidence and
   });
 
   // SAFETY: mutation check: `asWholeWorkspace` removed from the search's `names` in createEvidence -> this test failed
-  // (as Layla the names to redact held no "Mariam Saleh")
+  // (Layla's query looked for "Mariam", so Sami Haddad's item was missed)
   // SAFETY: mutation check: `mayView` answering true in searchEvidence -> this test failed (Mariam Saleh's item was a hit)
-  it('search: a hidden person is never a hit, and her name is still redacted from what Layla types', async () => {
-    nearest = [ofMariam.itemId, ofSami.itemId, tareksItemId];
+  it('search: a hidden person is never a hit, and her name is still left out of what Layla types', async () => {
     // Every application the caller could name, also ones she does not have.
     const applications = [
       { candidateId: sami, jobId: f1 },
@@ -760,13 +749,10 @@ describe("Feature: A recruiter in a group reaches only that group's evidence and
     ];
     const search = (userId: string) =>
       as(userId, async (ctx) => {
-        const found = await evidence.searchEvidence(ctx, { query: 'replayed cases', applications });
-        return found.status === 'found'
-          ? found.hits.map((h) => `${h.candidateId} ${h.jobId}`).toSorted()
-          : found.status;
+        const found = await evidence.searchEvidence(ctx, { query: 'Mariam replayed cases', applications });
+        return [...new Set(found.map((h) => `${h.candidateId} ${h.jobId}`))].toSorted();
       });
     expect(await search(LAYLA)).toEqual([`${sami} ${f1}`]);
-    expect([...redacted].toSorted()).toEqual(['Mariam Saleh', 'Sami Haddad', 'Tarek Mansour']);
     expect(await search(RANA)).toEqual([`${sami} ${f1}`, `${mariam} ${d1}`, `${tarek} ${d1}`].toSorted());
     // The scope is put back after the names are read: she still reads only her people.
     const seen = await as(LAYLA, async (ctx) => {

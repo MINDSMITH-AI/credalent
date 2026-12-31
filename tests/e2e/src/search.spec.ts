@@ -3,7 +3,7 @@ import { signIn } from './auth.ts';
 import { expectAccessible } from './gallery.ts';
 
 // AIV-P1-049: the top-bar search. AP's workspace "Demo" has the seeded jobs and the Senior AI Engineer applicants
-// (seed.ts). Evidence by meaning: AIV-P1-162. The palette's keys and states are RecruiterShell.test.tsx and
+// (seed.ts). Evidence: AIV-P1-162, AIV-P1-794. The palette's keys and states are RecruiterShell.test.tsx and
 // useSearchController.test.tsx; who finds what is modules/evidence search.test.ts and
 // tests/integration/src/evidence-search.test.ts.
 const AP = 'ap@example.com';
@@ -43,14 +43,11 @@ test('Scenario: Find a candidate: "Sara" opens her profile, and the query never 
   await expect(page.getByRole('heading', { level: 1, name: 'Sara Al Qahtani' })).toBeVisible();
 });
 
-// AIV-P1-162: evidence by meaning. The seed indexes the Demo workspace's evidence as the worker would, with the fake
-// model the app searches with: one dimension per word and per word's first four letters (packages/ai providers.ts).
-test('Scenario: Find evidence by meaning: "evaluation harness" finds llm-eval-harness and opens its card', async ({
-  page,
-}) => {
+// AIV-P1-162, AIV-P1-794: both words are in the label, as parts of one hyphenated name.
+test('Scenario: Find evidence: "eval harness" finds llm-eval-harness and opens its card', async ({ page }) => {
   await signIn(page, { email: AP });
   await page.goto('/app');
-  const palette = await search(page, 'evaluation harness');
+  const palette = await search(page, 'eval harness');
   // Its own excerpt, its source named once under it and its provenance tag.
   const result = palette
     .getByRole('region', { name: 'Evidence' })

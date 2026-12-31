@@ -50,7 +50,7 @@ vi.mock('@/features/shell/services/switchWorkspace.ts', () => ({
 beforeEach(() => {
   pathname = '/app';
   fromQuery = '';
-  searchEvidence.mockResolvedValue({ evidence: [], unavailable: false });
+  searchEvidence.mockResolvedValue([]);
   // jsdom has no matchMedia; the assistant drawer reads it to sit beside the page (wide) or over it.
   vi.stubGlobal('matchMedia', (media: string) => ({
     matches: false,
@@ -351,18 +351,17 @@ describe('Recruiter app shell', () => {
   });
 
   // AIV-P1-162, synthetic cast only.
-  it('Scenario: Find evidence by meaning, a claim kept plain, and the Evidence group when it cannot run', async () => {
+  it('Scenario: Find evidence, a claim kept plain, no Evidence group when none is found, and the group when the search fails', async () => {
     search.mockResolvedValue({ jobs: [], candidates: [] });
     searchEvidence.mockImplementation(async ({ query }: { query: string }) =>
       query === 'cost harness'
-        ? {
-            evidence: [
-              saraEvidence('i1', 'llm-eval-harness', 'Halved the cost of each run.', 'corroborated'),
-              saraEvidence('i2', 'CV', 'Reduced cost per request by 40%.', 'claim'),
-            ],
-            unavailable: false,
-          }
-        : { evidence: [], unavailable: true },
+        ? [
+            saraEvidence('i1', 'llm-eval-harness', 'Halved the cost of each run.', 'corroborated'),
+            saraEvidence('i2', 'CV', 'Reduced cost per request by 40%.', 'claim'),
+          ]
+        : query === 'harness kubernetes'
+          ? []
+          : null,
     );
     renderShell();
     await userEvent.keyboard('/');
@@ -380,6 +379,10 @@ describe('Recruiter app shell', () => {
     expect(claim.querySelectorAll('mark')).toHaveLength(0);
     expect(within(dialog).getByText('2 results')).toBeTruthy();
     await userEvent.clear(box);
+    await userEvent.type(box, 'harness kubernetes');
+    expect(await within(dialog).findByText('Nothing found for “harness kubernetes”.')).toBeTruthy();
+    expect(within(dialog).queryByRole('heading', { name: 'Evidence' })).toBeNull();
+    await userEvent.clear(box);
     await userEvent.type(box, 'Sara');
     expect(await within(dialog).findByText('Evidence search is unavailable right now.')).toBeTruthy();
     expect(within(dialog).getByRole('heading', { name: 'Evidence' })).toBeTruthy();
@@ -392,7 +395,7 @@ describe('Recruiter app shell', () => {
         { personId: 'p1', name: 'Sara Al Qahtani', job: 'Senior AI Engineer', href: '/app/candidates/p1?job=j1' },
       ],
     });
-    searchEvidence.mockReturnValue(new Promise(() => {})); // the model never answers
+    searchEvidence.mockReturnValue(new Promise(() => {})); // it never answers
     renderShell();
     await userEvent.keyboard('/');
     await screen.findByRole('searchbox', { name: 'Search jobs, candidates and evidence' });

@@ -18,7 +18,7 @@ TypeScript end to end, on Azure.
 | Web            | Next.js 16 App Router, React 19, TypeScript 6 (strict)                                                                                                                                                           |
 | UI             | Tailwind CSS 4, shadcn/ui on Radix, `next/font` (Bricolage Grotesque, Hanken Grotesk, JetBrains Mono), React Hook Form + Zod, server state kept on the server (ADR-003 point 4), hand-drawn SVG for score charts |
 | Back end       | Modules as packages (ADR-002), called from Next.js server actions and route handlers; a Node worker (`apps/backend/worker`) for queued and scheduled jobs. No separate REST API until a second client needs one. |
-| Database       | Azure Database for PostgreSQL Flexible Server 17, Drizzle ORM, Drizzle Kit migrations (ADR-004), pgvector for embeddings                                                                                         |
+| Database       | Azure Database for PostgreSQL Flexible Server 17, Drizzle ORM, Drizzle Kit migrations (ADR-004), full-text search                                                                                                |
 | AI             | Azure AI Foundry (Azure OpenAI models) through the AI SDK `@ai-sdk/azure` (ADR-006); Azure AI Document Intelligence for CVs and PDFs; GitHub API (Octokit) for commit authorship                                 |
 | Messaging      | Azure Service Bus (scheduled messages for follow-ups), transactional outbox in PostgreSQL                                                                                                                        |
 | Files          | Azure Blob Storage, direct browser upload with SAS, Defender for Storage malware scanning                                                                                                                        |
@@ -33,6 +33,6 @@ TypeScript end to end, on Azure.
 ## Consequences
 
 - One language and shared zod schemas across UI, server, worker and AI output: no generated API client is needed while the only client is our own app.
-- Azure AI Search, microservices and GraphQL are not used; revisit search if pgvector stops meeting latency at real evidence volumes.
+- Azure AI Search, microservices and GraphQL are not used; revisit search if PostgreSQL full-text search (AIV-P1-794) stops meeting latency at real evidence volumes.
 - Model availability in UAE North must be confirmed before each model is adopted (ADR-006).
 - C# remains an option for a future service only through a new ADR.

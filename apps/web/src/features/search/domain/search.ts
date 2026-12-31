@@ -1,7 +1,7 @@
 import type { Provenance } from '@credalent/evidence';
 import { z } from 'zod';
 
-// AIV-P1-049: the top-bar search over the workspace's jobs and candidates; AIV-P1-162: and evidence by meaning.
+// AIV-P1-049: the top-bar search over the workspace's jobs and candidates; AIV-P1-162: and evidence.
 
 /** What the palette posts: the typed text, trimmed. It travels in the request body, never a URL, and is never logged. */
 export const searchSchema = z.strictObject({ query: z.string().trim().min(1).max(100) });
@@ -13,7 +13,7 @@ export type JobResult = { id: string; title: string; href: string };
 /** One person, on the first of their jobs that matched: "Sara Al Qahtani · Senior AI Engineer". */
 export type CandidateResult = { personId: string; name: string; job: string; href: string };
 /**
- * One evidence item found by meaning (AIV-P1-162): its source label, its own excerpt (`preview`), its provenance, whose it is
+ * One evidence item found by its words (AIV-P1-162): its source label, its own excerpt (`preview`), its provenance, whose it is
  * (null for an applicant not named yet), and the link to it on their evidence profile.
  */
 export type EvidenceResult = {
@@ -31,8 +31,6 @@ export type SearchResults = {
   /** More jobs or people matched than are listed. */
   more?: boolean;
 };
-/** The Evidence group, searched on its own so a slow model never holds back Jobs and Candidates. */
-export type EvidenceFound = { evidence: EvidenceResult[]; unavailable: boolean };
 
 /** Lower case with accents removed, so "hessa" finds "Hessa" and "jose" finds "José". */
 const folded = (text: string) => text.normalize('NFKD').replace(/\p{M}/gu, '').toLocaleLowerCase('en');
@@ -143,7 +141,7 @@ export type SearchView = {
   onQueryChange: (query: string) => void;
   /** `idle` before anything is typed; `done` with the results of the query shown. */
   status: 'idle' | 'searching' | 'done' | 'error';
-  /** The Evidence group's own state: `unavailable` when the model or the AI budget could not serve it. */
+  /** The Evidence group's own state: `unavailable` when the search failed. */
   evidenceStatus: 'idle' | 'searching' | 'done' | 'unavailable';
   results: SearchResults;
   /** Enter in the search box opens the first result. */

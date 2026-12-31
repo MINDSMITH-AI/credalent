@@ -392,8 +392,8 @@ export const displayNamesInWorkspace = (tx: Tx, workspaceId: string, personIds: 
   candidateStore(tx).displayNames(workspaceId, personIds);
 
 /**
- * Every named person's display name in the workspace, as the system reads it: only to redact them from a search query
- * before it is embedded (AIV-P1-162, ADR-006 point 7), never shown or logged.
+ * Every named person's display name in the workspace, as the system reads it: only to leave them out of an evidence
+ * search (AIV-P1-162) or redact them from what a model is asked (ADR-006 point 7), never shown or logged.
  */
 // shortcut: reads every person per search; a names-only query or a cache when a workspace passes a few thousand people.
 export const workspaceNamesAsSystem = async (tx: Tx, workspaceId: string) =>
