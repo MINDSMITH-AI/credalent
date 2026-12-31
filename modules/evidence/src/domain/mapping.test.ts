@@ -20,6 +20,7 @@ import {
   COALESCE_MARGIN_MS,
   CONFIRMED_LEVEL_LIMIT,
   commentLines,
+  quotesComment,
   mappingMethod,
   sourceFingerprint,
   sourceText,
@@ -1344,6 +1345,14 @@ describe('AIV-P1-790: guards on what a repository and a confirmation can show', 
         [repo({ ...read })],
       ).links[0]?.provenance,
     ).toBe('claim');
+    // Scenario: The same comment reads the same on both sides: skill scoring asks this of the file alone (AIV-P1-797).
+    const file = `${comment}\n${code}`;
+    const asked = (line: string) => {
+      const start = file.indexOf(line);
+      return quotesComment(path, file, start, start + line.length);
+    };
+    expect([comment, code, across].map(asked)).toEqual([true, false, true]);
+    expect(quotesComment('docs/test-plan.md', '# Plan', 0, 6)).toBe(false);
     // A test plan is prose throughout and is held by its own cap, not by this rule.
     expect(
       sourceText('suite', [], [], [{ path: 'docs/test-plan.md', text: '# Plan', document: true }]).commentSpans,
