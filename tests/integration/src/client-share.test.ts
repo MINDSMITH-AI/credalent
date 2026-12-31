@@ -868,7 +868,7 @@ describe('Scenario: Closing tells me and closes requests and client links', () =
       sql`select coalesce(max(seq), 0)::int as n from audit.entry where workspace_id = ${w1}`,
     );
     await as(ZAID, w1, async (ctx) => {
-      for (const { id } of await evidence.listOpenRequests(ctx, jobId)) await evidence.closeRequest(ctx, id);
+      await evidence.closeUnansweredRequests(ctx, jobId);
       for (const pack of await decisions.listPacks(ctx, jobId))
         for (const s of await decisions.listShares(ctx, pack.id))
           if (s.state === 'active') await decisions.revokeShare(ctx, s.id);
@@ -888,6 +888,37 @@ describe('Scenario: Closing tells me and closes requests and client links', () =
     await as(ZAID, w1, (ctx) => jobs.reopenJob(ctx, jobId, 'Synthetic: one more place.'));
     expect(await shares.openShare(token)).toEqual({ status: 'revoked' });
     expect((await as(ZAID, w1, (ctx) => evidence.getRequest(ctx, requestId)))?.status).toBe('closed');
+  });
+
+  // AIV-P1-786: an answer nobody has read is not done because the job was closed and reopened.
+  it('leaves an unread answer unread: closed and reopened, the request is still answered and listed', async () => {
+    const requestId = await as(ZAID, w1, async (ctx) => {
+      const rubric = await withWorkspace(app, w1, (tx) => createApprovedRubricReads().approvedRubric(tx, w1, jobId));
+      const competencyId = rubric?.competencies[0]?.id ?? '';
+      const draft = await evidence.createDraftRequest(ctx, { candidateId: sara, jobId, competencyId });
+      await evidence.sendRequests(ctx, [
+        { requestId: draft.id, message: 'Please share.', reason: 'Synthetic', followUp: false, channel: 'link' },
+      ]);
+      return draft.id;
+    });
+    // As the portal and its ingest leave an answered request.
+    await admin.execute(sql`insert into evidence.request_answer (workspace_id, request_id, competency_id, note, interview, updated_at)
+      select workspace_id, request_id, competency_id, 'Synthetic note.', false, now() from evidence.request_item
+      where request_id = ${requestId}`);
+    await admin.execute(
+      sql`update evidence.request set status = 'answered', ingested_at = now() where id = ${requestId}`,
+    );
+
+    await as(ZAID, w1, (ctx) =>
+      jobs.closeJob(ctx, jobId, 'Synthetic: paused.', () => evidence.closeUnansweredRequests(ctx, jobId)),
+    );
+    await as(ZAID, w1, (ctx) => jobs.reopenJob(ctx, jobId, 'Synthetic: open again.'));
+
+    expect((await as(ZAID, w1, (ctx) => evidence.getRequest(ctx, requestId)))?.status).toBe('answered');
+    expect(await as(ZAID, w1, (ctx) => evidence.listAnsweredRequests(ctx))).toContainEqual(
+      expect.objectContaining({ requestId }),
+    );
+    await as(ZAID, w1, (ctx) => evidence.closeRequest(ctx, requestId));
   });
 
   // AIV-P1-517: one lock order. The close locks the job's row first; a share holds it FOR SHARE, so the close waits for

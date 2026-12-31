@@ -55,5 +55,6 @@ export async function loadGroups(ctx: WorkspaceContext): Promise<GroupsData> {
       .filter((m) => m.status === 'active' && (manages || LEADER_ADDS.includes(m.role)))
       .map((m) => ({ ...person(m.userId), role: m.role, groups: counts.get(m.userId) ?? 0 })),
     free: manages ? names.filter((n) => n.open && !taken.has(n.value)).map(option) : [],
+    noTargets: !names.some((n) => n.open),
   };
 }

@@ -29,6 +29,8 @@ export type GroupsData = {
   people: GroupPerson[];
   /** The clients or jobs no group holds yet. */
   free: Option[];
+  /** There is no open job (or current client) at all, which is not the same as every one being held (AIV-P1-786). */
+  noTargets?: boolean;
 };
 
 export const GROUP_NAME_MAX = 80;

@@ -144,7 +144,7 @@ describe('Scenario: The things that need her, one card each', () => {
   it('with everyone in the Inbox assessed, the triage card asks to review the new applications', () => {
     show([{ kind: 'triage', key: 't', job: '', count: 212, pending: 0, since, age: 0 }]);
     expect(screen.getAllByRole('listitem').map((r) => r.textContent?.replace(WAITING, ''))).toEqual([
-      'Triage new applications212 new applications across your jobs.Review 212 new applications',
+      'Triage new applications212 people with a new application across your jobs.Review 212 new applicants',
     ]);
   });
 
@@ -288,6 +288,21 @@ describe('An evidence request not delivered (AIV-P1-170)', () => {
     expect(screen.queryByRole('listitem')).toBeNull();
     expect(screen.getByRole('status').textContent).toBe(
       'Evidence request sent to Sara Al Qahtani again. Nothing else changed.',
+    );
+  });
+});
+
+describe('Scenario: Waiting work is on the desk (AIV-P1-786)', () => {
+  it('names the person with no interview time and the people with no decision, each with its action', () => {
+    show([
+      { kind: 'toSchedule', key: 'ts', jobId: 'qa', job: 'QA Automation Engineer', count: 1, since, age: 0 },
+      { kind: 'undecided', key: 'u', jobId: 'qa', job: 'QA Automation Engineer', count: 6, since, age: 2 },
+    ]);
+    expect(screen.getByText('QA Automation Engineer. 1 person has no time yet.')).toBeTruthy();
+    expect(screen.getByText('QA Automation Engineer. 6 people have no decision.')).toBeTruthy();
+    expect(screen.getByRole('link', { name: 'Set 1 interview time: QA Automation Engineer' })).toBeTruthy();
+    expect(screen.getByRole('link', { name: 'Review 6 people: QA Automation Engineer' }).getAttribute('href')).toBe(
+      '/app/jobs/qa/candidates',
     );
   });
 });

@@ -224,6 +224,43 @@ export function ActionCards({
                     />
                   );
                 }
+                case 'toSchedule':
+                  return (
+                    <ActionCard
+                      key={item.key}
+                      age={item.age}
+                      since={item.since}
+                      icon="clock"
+                      title={t('simple.toSchedule')}
+                      context={t('simple.toScheduleContext', { job: item.job, count: item.count })}
+                      action={{
+                        href: '/app/interviews',
+                        label: t('simple.setTimes', { count: item.count }),
+                        name: t('simple.nextLabel', {
+                          action: t('simple.setTimes', { count: item.count }),
+                          job: item.job,
+                        }),
+                      }}
+                    />
+                  );
+                case 'undecided':
+                  return (
+                    <ActionCard
+                      key={item.key}
+                      age={item.age}
+                      since={item.since}
+                      title={t('simple.undecided')}
+                      context={t('simple.undecidedContext', { job: item.job, count: item.count })}
+                      action={{
+                        href: `/app/jobs/${item.jobId}/candidates`,
+                        label: t('simple.reviewPeople', { count: item.count }),
+                        name: t('simple.nextLabel', {
+                          action: t('simple.reviewPeople', { count: item.count }),
+                          job: item.job,
+                        }),
+                      }}
+                    />
+                  );
                 case 'proof':
                   return (
                     <ActionCard

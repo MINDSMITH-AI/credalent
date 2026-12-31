@@ -172,7 +172,9 @@ export default async function SettingsPage({ searchParams }: PageProps<'/app/set
       sections: ['branding'],
       icon: <Palette aria-hidden="true" className={icon} />,
       meta: t('settings.areas.branding.meta'),
-      children: <BrandingClient branding={branding} canEdit={canEdit} locked={brandLock !== null} />,
+      children: (
+        <BrandingClient branding={branding} canEdit={canEdit} locked={brandLock !== null} agency={type === 'agency'} />
+      ),
     },
     {
       id: 'people',

@@ -2,7 +2,7 @@ import 'server-only';
 import { UNNAMED_APPLICANT } from '@credalent/candidates';
 import { log } from '@credalent/observability';
 import type { UndeliveredRequest } from '@credalent/evidence';
-import type { InterviewView } from '@credalent/interviews';
+import type { InterviewView, TimeOfferView } from '@credalent/interviews';
 import type { Job } from '@credalent/jobs';
 import type { WorkspaceContext } from '@credalent/workspaces';
 import { unstable_rethrow } from 'next/navigation';
@@ -36,6 +36,8 @@ import {
   notYetAssessedCount,
   proofItem,
   toApproveItems,
+  toScheduleItem,
+  undecidedItem,
   undeliveredItems,
   type AnsweredItem,
   type ClientLinkItem,
@@ -129,9 +131,19 @@ async function jobItems(
   now: Date,
   notDelivered: readonly UndeliveredRequest[],
   ongoing: InterviewView[],
+  offers: readonly TimeOfferView[],
 ) {
   if (ctx.role === 'interviewer')
-    return { jobs: null, interview: [], proof: [], shortlists: [], decide: [], triage: [] };
+    return {
+      jobs: null,
+      interview: [],
+      toSchedule: [],
+      proof: [],
+      shortlists: [],
+      decide: [],
+      undecided: [],
+      triage: [],
+    };
   const clients = sends
     ? new Map((await getWorkspaces().listClients(ctx)).map((c) => [c.id, c.name] as const))
     : new Map<string, string>();
@@ -190,6 +202,9 @@ async function jobItems(
       );
   const jobs: JobCard[] = [];
   const interview: Unaged<YouItem>[] = [];
+  const toSchedule: Unaged<YouItem>[] = [];
+  const undecided: Unaged<YouItem>[] = [];
+  const offered = new Set(offers.map((o) => o.interviewId));
   const proof: Unaged<YouItem>[] = [];
   const shortlists: Unaged<YouItem>[] = [];
   const decide: Unaged<YouItem>[] = [];
@@ -201,6 +216,10 @@ async function jobItems(
     const inPacks = members?.get(job.id);
     const jobPacks = inPacks ? unsentPacks(onJob, new Map(inPacks.map((p) => [p.id, p.candidateIds]))) : onJob;
     const ranking = rankings[job.id];
+    // A hire is recorded on a decided pack only (AIV-P2-032), so only such a job is read.
+    const hired = onJob.some((p) => p.status === 'decided')
+      ? await getDecisions().listHiredCandidateIds(ctx, job.id)
+      : [];
     const { card, toInvite, readySince } = jobCard(
       { ...job, client },
       applied.get(job.id) ?? [],
@@ -209,6 +228,7 @@ async function jobItems(
         : ranking,
       jobPacks,
       sends,
+      new Set(hired),
     );
     jobs.push(card);
     if (!sends) continue;
@@ -269,6 +289,20 @@ async function jobItems(
       (openRequests?.get(job.id) ?? []).filter((r) => !bounced.has(r.candidateId)),
     );
     if (waiting) proof.push(waiting);
+    const onOngoing = ongoing.filter((i) => i.jobId === job.id);
+    const times = toScheduleItem(job, onOngoing, offered);
+    if (times) toSchedule.push(times);
+    // Whoever another card already names: a request with them, an interview under way or to invite, a round to decide.
+    const roundCard = decide.some((d) => 'jobId' in d && d.jobId === job.id);
+    const invited = new Set(toInvite);
+    const named = new Set([
+      ...(openRequests?.get(job.id) ?? []).map((r) => r.candidateId),
+      ...onOngoing.map((i) => i.candidateId),
+      ...(roundCard ? onRounds.map((i) => i.candidateId) : []),
+      ...(applied.get(job.id) ?? []).flatMap((a) => (invited.has(a.applicationId) ? [a.personId] : [])),
+    ]);
+    const waits = undecidedItem(job, applied.get(job.id) ?? [], named);
+    if (waits) undecided.push(waits);
   }
   const triage: Unaged<YouItem>[] = arrivals.length
     ? [
@@ -283,7 +317,7 @@ async function jobItems(
         },
       ]
     : [];
-  return { jobs, interview, proof, shortlists, decide, triage };
+  return { jobs, interview, toSchedule, proof, shortlists, decide, undecided, triage };
 }
 
 /**
@@ -349,8 +383,9 @@ async function timeOffers(
   now: Date,
   titles: Titles,
   ongoing: InterviewView[],
+  all: readonly TimeOfferView[],
 ): Promise<Unaged<YouItem>[]> {
-  const news = (await getInterviews().listTimeOffers(ctx)).filter((o) => o.state !== 'waiting');
+  const news = all.filter((o) => o.state !== 'waiting');
   if (!news.length) return [];
   const others = (await getWorkspaces().listMembers(ctx)).filter(
     (m) => m.userId !== ctx.userId && m.status === 'active' && recruits(m.role),
@@ -464,13 +499,16 @@ export async function loadDesk(): Promise<Desk | null> {
     );
     const notDelivered = sends ? await getEvidence().listUndeliveredRequests(ctx) : [];
     const ongoing = await getInterviews().listInterviews(ctx, 'ongoing');
-    const held = await jobItems(ctx, open, sends, now, notDelivered, ongoing);
+    const offers = sends ? await getInterviews().listTimeOffers(ctx) : [];
+    const held = await jobItems(ctx, open, sends, now, notDelivered, ongoing, offers);
     const clients = await clientLinks(ctx, titles);
     const you = [
       ...byAge(held.interview, now, timeZone),
+      ...byAge(held.toSchedule, now, timeZone),
       ...byAge(held.proof, now, timeZone),
       ...byAge(held.shortlists, now, timeZone),
       ...byAge(held.decide, now, timeZone),
+      ...byAge(held.undecided, now, timeZone),
       ...byAge(
         [
           ...(sends ? toApproveItems(retitled(await getJobs().listRubricsToApprove(ctx), titles)) : []),
@@ -485,7 +523,7 @@ export async function loadDesk(): Promise<Desk | null> {
           ...held.triage,
           ...(await undelivered(ctx, notDelivered, titles)),
           ...(await scorecards(ctx, now, titles, ongoing)),
-          ...(sends ? await timeOffers(ctx, now, titles, ongoing) : []),
+          ...(sends ? await timeOffers(ctx, now, titles, ongoing, offers) : []),
         ],
         now,
         timeZone,
@@ -508,7 +546,9 @@ export async function loadDesk(): Promise<Desk | null> {
       answered: sends ? await answeredItems(ctx, titles) : [],
       clientsReceived: clients.received,
       jobs: held.jobs,
+      noJob: all.length === 0,
       canAddJob: sends,
+      canInvite: ctx.role === 'owner' || ctx.role === 'admin',
     };
   });
   if (!result) return null;

@@ -10,7 +10,12 @@ import { createConsumer, type Handler } from '@credalent/db/consumer';
 import { EvidenceRequestAnsweredV1 } from '@credalent/evidence';
 import { createEvidence, readRequestAsSystem } from '@credalent/evidence/composition';
 import { ApplicationReceivedV1 } from '@credalent/intake';
-import { applicationStages, findApplication, readApplicationSourceAsSystem } from '@credalent/intake/composition';
+import {
+  applicationStages,
+  findApplication,
+  readApplicationSourceAsSystem,
+  readJobHasApplicationsAsSystem,
+} from '@credalent/intake/composition';
 import { InterviewScheduledV1 } from '@credalent/interviews';
 import {
   createInterviews,
@@ -19,7 +24,12 @@ import {
   readTimeOfferAsSystem,
 } from '@credalent/interviews/composition';
 import { RubricApprovedV1, RubricSubmittedV1, type JobsContract } from '@credalent/jobs';
-import { createApprovedRubricReads, createJobs, readJobAsSystem } from '@credalent/jobs/composition';
+import {
+  createApprovedRubricReads,
+  createJobs,
+  readJobAsSystem,
+  readRubricApproverAsSystem,
+} from '@credalent/jobs/composition';
 import {
   EmailNotDeliveredV1,
   EmailQueuedV1,
@@ -237,6 +247,8 @@ beforeAll(async () => {
       canSee: canSeeJobAsSystem,
       job: readJobAsSystem,
       request: readRequestAsSystem,
+      approver: readRubricApproverAsSystem,
+      hasCvs: readJobHasApplicationsAsSystem,
       arrival: readApplicationSourceAsSystem,
       interview: readInterviewAsSystem,
       timeOffer: readTimeOfferAsSystem,
@@ -317,6 +329,33 @@ describe('Scenario Outline: One event reaches the right people', () => {
       [AYESHA, 'needs_you', 1, falcon],
       [LAYLA, 'needs_you', 1, falcon],
     ]);
+  });
+
+  // AIV-P1-786 (F154) and AIV-P1-788 (F43).
+  it('"You can add CVs now" skips who approved, closes with the first CV and is not told once CVs are in', async () => {
+    const competencies = [60, 40].map((weightPercent, i) => ({
+      name: `Competency ${i + 1}`,
+      evidenceExpected: 'A repository',
+      weightPercent,
+      levelNeeded: 4,
+      type: 'mandatory' as const,
+      origin: 'from_description' as const,
+    }));
+    const version = await as(LAYLA, (ctx) =>
+      jobs.saveRubric(ctx, elsewhere, { successStatement: 'Ships.', competencies }),
+    );
+    await as(LAYLA, (ctx) => jobs.approveRubric(ctx, version.id, 'Synthetic.', { revision: version.revision }));
+    const approved = { jobId: elsewhere, rubricVersionId: version.id, supersededVersionId: null };
+    await send(RubricApprovedV1, approved);
+    expect(await told('guide_approved')).toEqual([[AYESHA, 'needs_you', 1, elsewhere]]);
+    expect(await as(AYESHA, (ctx) => feed.count(ctx))).toBe(1);
+
+    await send(ApplicationReceivedV1, await arrival(elsewhere));
+    expect(await as(AYESHA, (ctx) => feed.count(ctx))).toBe(0);
+
+    await admin.execute(sql`delete from notifications.notification`);
+    await send(RubricApprovedV1, approved);
+    expect(await rows('guide_approved')).toEqual([]);
   });
 
   it('a new CV: the recruiters, Good to know; a link added by hand tells nobody', async () => {

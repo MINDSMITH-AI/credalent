@@ -268,7 +268,17 @@ function GroupForm({ view }: { view: GroupsView }) {
             />
           ))}
           {targets.length === 0 && (
-            <p className="text-meta text-text-2">{t(view.agency ? 'noFreeClients' : 'noFreeJobs')}</p>
+            <p className="text-meta text-text-2">
+              {t(
+                view.noTargets
+                  ? view.agency
+                    ? 'noClientsYet'
+                    : 'noJobsYet'
+                  : view.agency
+                    ? 'noFreeClients'
+                    : 'noFreeJobs',
+              )}
+            </p>
           )}
         </fieldset>
         <div className="flex flex-wrap justify-between gap-3">

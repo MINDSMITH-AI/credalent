@@ -209,7 +209,7 @@ describe('AIV-P1-711: interview counts and the one next action', () => {
 
 describe('Scenario: Each tab shows a plain empty state', () => {
   it.each([
-    ['active', 'No open jobs. Add a job to start.'],
+    ['active', 'Your open jobs are listed here. CVs and candidates belong to a job, so add a job first.'],
     ['drafts', 'No drafts. Jobs you have not finished show here.'],
     ['closed', 'A job you close moves here, with its record kept.'],
   ] as const)('the %s tab reads "%s"', (filter, message) => {

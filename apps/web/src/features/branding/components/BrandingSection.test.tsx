@@ -2,6 +2,7 @@
 import { intlConfig } from '@credalent/i18n';
 import { IntlProvider } from '@credalent/i18n/react';
 import { cleanup, render, screen } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { afterEach, beforeAll, describe, expect, it } from 'vitest';
 import type { BrandingSectionView } from '../domain/branding.ts';
 import { BrandingSection } from './BrandingSection.tsx';
@@ -91,6 +92,32 @@ describe('Scenario: An agency colour (ADR-016 point 8)', () => {
     cleanup();
     show(view({ brandColorText: 'red', brandColorInvalid: true }));
     expect(screen.getByRole('alert').textContent).toBe('Enter a colour as # followed by six hex digits.');
+  });
+});
+
+describe('Scenario: Branding saves and resets what it says (F64, F65, F66)', () => {
+  it.each([
+    [{ name: ' ', nameMissing: true }, 'Workspace name'],
+    [{ brandColorText: 'red', brandColorInvalid: true }, 'Agency colour'],
+  ])('a refused Save moves focus to the field in error (%o)', async (over, label) => {
+    show(view(over));
+    await userEvent.click(screen.getByRole('button', { name: /save/i }));
+    expect(document.activeElement).toBe(screen.getByLabelText(label));
+  });
+
+  it('a refused logo takes focus to the logo row', () => {
+    show(view({ logoError: 'shape' }));
+    expect(document.activeElement?.textContent).toBe('Replace');
+  });
+
+  it('an in-house team is offered no colour for a client’s pack', () => {
+    render(
+      <IntlProvider {...intl}>
+        <BrandingSection view={view()} canEdit clientPacks={false} />
+      </IntlProvider>,
+    );
+    expect(screen.queryByRole('button', { name: 'Remove agency colour' })).toBeNull();
+    expect(screen.queryByLabelText('Agency colour')).toBeNull();
   });
 });
 

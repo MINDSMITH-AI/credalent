@@ -1004,6 +1004,16 @@ export function requestUseCases(ports: RequestPorts) {
     listOpenRequestsForJobs: openRequestsOf,
 
     /**
+     * What closing a job ends (AIV-P1-478): every open request but the answered ones, which wait for a person to read
+     * them, so a close never marks an unread answer as done (AIV-P1-786). Each close authorises and audits itself.
+     */
+    async closeUnansweredRequests(ctx: WorkspaceContext, jobId: string): Promise<void> {
+      const [open = []] = (await openRequestsOf(ctx, [jobId])).values();
+      // SAFETY: mutation check: closed answered ones too -> closed-job-answer.test.ts failed
+      for (const { id, status } of open) if (status !== 'answered') await this.closeRequest(ctx, id);
+    },
+
+    /**
      * The parts of a draft's message (AIV-P1-038): the model's phrase for each item and its examples, from the items
      * and, for each, the mapping's "What would change this" for its competency (AIV-P1-027). Nothing else about the
      * candidate reaches the model. `drafted` is null, and the caller shows its template, when a message is already saved

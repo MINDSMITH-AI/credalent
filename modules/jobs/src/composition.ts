@@ -73,6 +73,7 @@ import {
   catalogueUse,
   countJobs,
   jobAsSystem,
+  rubricApproverAsSystem,
   codeReadingOn,
   jobHiringOwner,
   jobStore,
@@ -431,6 +432,9 @@ export const readJobTitleAsSystem = jobTitle;
 
 /** A job's title, stage and client as the system reads them, for the time a candidate chooses by a signed link (AIV-P1-312). */
 export const readJobAsSystem = jobAsSystem;
+
+/** Who approved a scoring guide version: they are not told their own approval (AIV-P1-788). */
+export const readRubricApproverAsSystem = rubricApproverAsSystem;
 
 /** Whether the job's candidates' own code is to be read (AIV-P1-194), as the system reads it. */
 export const readCodeReadingOnAsSystem = codeReadingOn;

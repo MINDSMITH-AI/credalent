@@ -16,7 +16,7 @@ import { dayOf } from '../domain/editDetails.ts';
 /**
  * Closes or reopens a job from its header (AIV-P1-206): admins and recruiters on the job (`job.change_stage`); anyone
  * else gets the 403 page, a job outside the workspace the 404. The reason is the audit note. Nobody is contacted.
- * Closing also closes the job's open evidence requests and revokes its live client links (AIV-P1-478).
+ * Closing also closes the job's unanswered evidence requests and revokes its live client links (AIV-P1-478).
  * Reopening sets the day applications close (AIV-P1-725); a past one is refused.
  */
 export async function closeJob(input: unknown): Promise<CloseJobResult> {
@@ -45,8 +45,8 @@ export async function closeJob(input: unknown): Promise<CloseJobResult> {
       // One lock order (AIV-P1-517): closeJob locks the job's row first and runs these inside it, so a send holding the
       // job (`holdOpen`) either committed before, and its link is revoked here, or waits and is refused.
       return getJobs().closeJob(ctx, jobId, reason, async () => {
-        const evidence = getEvidence();
-        for (const { id } of await evidence.listOpenRequests(ctx, jobId)) await evidence.closeRequest(ctx, id);
+        // An answered request stays open: nobody has read it yet (AIV-P1-786).
+        await getEvidence().closeUnansweredRequests(ctx, jobId);
         const decisions = getDecisions();
         for (const pack of await decisions.listPacks(ctx, jobId))
           for (const share of await decisions.listShares(ctx, pack.id))
