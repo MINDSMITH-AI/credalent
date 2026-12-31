@@ -121,7 +121,6 @@ test('J5: find a job, apply with a free account, answer an evidence request, wit
 
   await test.step('apply: create the free account, consent, send', async () => {
     await page.getByRole('link', { name: 'Apply' }).click();
-    await page.getByRole('main').getByRole('link', { name: 'Create free account' }).click();
     await expect(page.getByRole('main')).toContainText(PAY_RULE);
     await completeCandidateSignUp(page, name, email);
     await send(page, JOB);

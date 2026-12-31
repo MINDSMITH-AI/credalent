@@ -118,9 +118,10 @@ const THRESHOLD =
 const NAMED_MAX = 10;
 
 // "their phone number", "Sara's email", "contact details". Read here and not by the model, whose refusal answers only
-// one part of a question (F47); "email everyone" asks to write, so the word alone does not count.
+// one part of a question (F47); "email everyone" and "an email of rejection" ask to write, "by phone for an hour" and
+// "their number one strength" ask for neither.
 const CONTACT =
-  /\b(?:phone|mobile|telephone|whatsapp|contact) (?:numbers?|details?|info(?:rmation)?)\b|\be-?mail address(?:es)?\b|(?:\b(?:his|her|their)|['’]s) (?:e-?mail|phone|mobile|number)\b/i;
+  /\b(?:phone|mobile|telephone|whatsapp|contact) (?:numbers?|details?|info(?:rmation)?)\b|\be-?mail address(?:es)?\b|(?<!\ban )\be-?mail of\b|(?<!\bby )\b(?:phone|mobile) of\b|(?<!\bby )\bphone for\b|(?:\b(?:his|her|their)|['’]s) (?:(?:e-?mail|phone|mobile)\b|number(?=\s*(?:[?.!,;]|$|and\b|please\b)))/i;
 
 /** The person's path for a refusal on a job's page (AIV-P1-490), from the page's own reads; none elsewhere. */
 function personPath(refused: Refusal, question: string, page: Gathered): PersonPath | undefined {

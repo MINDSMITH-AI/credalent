@@ -24,6 +24,7 @@ export function nextStep(jobId: string, { rubric, stages, interviews }: StepFact
   const waiting = (status: string) => interviews.filter((s) => s === status).length;
   const interview = (text: string, count: number) => ({ text: `${text} ${people(count)}`, href: at('interviews') });
   if (waiting('scorecard_due')) return interview('submit the scorecard for', waiting('scorecard_due'));
+  if (waiting('in_progress')) return interview('finish the interview of', waiting('in_progress'));
   if (waiting('to_schedule')) return interview('set an interview time for', waiting('to_schedule'));
   if (interviews.length) return interview('hold the interview of', interviews.length);
   const undecided = on.filter((s) => s !== 'round2_shortlist' && s !== 'not_advanced').length;
