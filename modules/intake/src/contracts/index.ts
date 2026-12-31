@@ -32,7 +32,7 @@ import type {
 import type { ChannelUseCases } from '../application/channels.ts';
 import type { InvitationPreview, InvitationTarget } from '../application/invitations.ts';
 import type { SheetImportView } from '../application/sheetImports.ts';
-import type { SheetMapping } from '../domain/sheet.ts';
+import type { RowChoice, SheetMapping } from '../domain/sheet.ts';
 import type { PracticalFactsInput } from '../domain/practicalFacts.ts';
 import type { StoredPracticalFacts } from '../application/practicalFacts.ts';
 
@@ -58,6 +58,7 @@ export {
   CHOICE_REASON_MAX,
   chosenOrDecided,
   IntakeError,
+  SheetRowsChanged,
   LINK_ORIGINS,
   MAX_ADD_EXISTING,
   MAX_BATCH_ARRIVALS,
@@ -91,7 +92,16 @@ export type {
   Shift,
 } from '../domain/practicalFacts.ts';
 export type { StoredPracticalFacts } from '../application/practicalFacts.ts';
-export type { SheetField, SheetMapping, SheetStatus, SheetUnreadable } from '../domain/sheet.ts';
+export type {
+  MatchedPerson,
+  OnJob,
+  RowChoice,
+  RowMatch,
+  SheetField,
+  SheetMapping,
+  SheetStatus,
+  SheetUnreadable,
+} from '../domain/sheet.ts';
 export type { SheetImportView, SheetRowView } from '../application/sheetImports.ts';
 export type {
   AddExistingInput,
@@ -439,12 +449,20 @@ export interface IntakeContract {
   /**
    * "Add N people to this job": every row with a name and a valid email whose person is not already on the job (checked
    * again here, AIV-P1-172), with source `spreadsheet`, under one batch and
-   * its confirmation (`receiveBatch`, audited last). Throws `IntakeError` `sheet_not_ready` (not checked yet, already
-   * added, or nobody to add) and `receiveBatch`'s refusals, writing nothing.
+   * its confirmation (`receiveBatch`, audited last). A row that matches two people (`match`) needs one of `choices`:
+   * joined first, by candidates' `mergePeople` in the member's name, filed under the one they named, or left out
+   * (AIV-P1-789). Throws `IntakeError` `sheet_not_ready` (not checked yet, already added, or nobody to add),
+   * `SheetRowsChanged` with the rows whose choice is missing or no longer stands, and `receiveBatch`'s refusals, writing
+   * nothing.
    */
   addSheetImport(
     ctx: WorkspaceContext,
-    input: { sheetImportId: string; rightToProcessConfirmed: true; wordingKey: string },
+    input: {
+      sheetImportId: string;
+      rightToProcessConfirmed: true;
+      wordingKey: string;
+      choices?: readonly RowChoice[] | undefined;
+    },
   ): Promise<{ batchId: string }>;
   // A recruiter's one-time CV upload link for a job (AIV-P1-231, ADR-021 point 1), issued to ChatGPT or Claude.
   /**
