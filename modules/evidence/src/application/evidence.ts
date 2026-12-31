@@ -73,13 +73,18 @@ export type CitedExcerpt = {
 /** The store over one workspace-scoped transaction. Every method filters by `workspaceId`. */
 export type EvidenceStore = {
   /**
-   * These candidates' recorded items whose source label and excerpt together hold every one of `words`, newest first
-   * (AIV-P1-794). None when `words` holds only stop words.
+   * These candidates' items whose source label and excerpt together hold every word of `query` but the `names`, newest
+   * first (AIV-P1-794); none when only names and stop words are asked. `linkedTo` null: the recorded items. Else only
+   * items linked to a competency of one of those jobs, a mapping run's among them.
    */
   search(
     workspaceId: string,
-    candidateIds: readonly string[],
-    words: string,
+    input: {
+      candidateIds: readonly string[];
+      query: string;
+      names: readonly string[];
+      linkedTo: readonly string[] | null;
+    },
   ): Promise<{ id: string; candidateId: string; sourceId: string }[]>;
   /** The text of every item from a CV of these people, and whose it is (AIV-P2-159). */
   cvClaims(workspaceId: string, candidateIds: readonly string[]): Promise<{ candidateId: string; excerpt: string }[]>;

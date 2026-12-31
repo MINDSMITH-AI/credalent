@@ -59,15 +59,15 @@ export const evidence = pgSchema('evidence');
 const tz = { withTimezone: true } as const;
 
 /**
- * The words of `column` as the top-bar search reads them (AIV-P1-794), derived by PostgreSQL so they go with the row. In
- * English, because evidence is written in it; a word in another script, or a name, is kept as it is. Accents and Arabic
- * vowel marks are removed and every other sign is a space, as `contentWords` does to a query, or "src/eval.py" would be one
- * word.
+ * The words of `value` as the top-bar search reads them (AIV-P1-794), the same for a stored text and for a query. In
+ * English, because evidence is written in it; a word in another script is kept as it is. Accents and Arabic vowel marks
+ * are removed and every other sign is a space, or "src/eval.py" would be one word.
  */
+export const wordsOf = (value: SQL) =>
+  sql`to_tsvector('english', regexp_replace(regexp_replace(${value}, '[\\u0300-\\u036F\\u064B-\\u065F\\u0670]', '', 'g'), '[^[:alnum:]]+', ' ', 'g'))`;
 // shortcut: words past the first 100,000 characters are not found (past 1 MB of them PostgreSQL refuses the row); split the
 // text over rows if recruiters miss the end of a very long page.
-const searchWords = (column: AnyPgColumn) =>
-  sql`to_tsvector('english', regexp_replace(regexp_replace(left(normalize(${column}, NFKD), 100000), '[\\u0300-\\u036F\\u064B-\\u065F\\u0670]', '', 'g'), '[^[:alnum:]]+', ' ', 'g'))`;
+const searchWords = (column: AnyPgColumn) => wordsOf(sql`left(normalize(${column}, NFKD), 100000)`);
 const tsvector = customType<{ data: string }>({ dataType: () => 'tsvector' });
 
 // label, url, check_method and every item's text are candidate personal data (PERSONAL_DATA_FIELDS): never log a row.
@@ -228,7 +228,8 @@ export const item = evidence
       createdAt: timestamp('created_at', tz).notNull(),
       // The mapping run that cited this excerpt (AIV-P1-027); null for an item recorded from its source.
       mappingId: uuid('mapping_id'),
-      // The excerpt's words, for search only: no read selects them. No GIN index: `@@` is not leakproof, so under row-level
+      // The excerpt's words, for search only: no read selects them. Stored, because working them out for each search took
+      // 1.2 s over 20,000 items, and the search on stored words about 20 ms (PR #2196). No GIN index: `@@` is not leakproof, so under row-level
       // security PostgreSQL never uses one for the app role; `item_candidate_idx` finds the member's candidates' items.
       searchWords: tsvector('search_words').generatedAlwaysAs((): SQL => searchWords(item.excerpt)),
     },

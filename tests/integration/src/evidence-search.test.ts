@@ -5,7 +5,13 @@ import { join } from 'node:path';
 import { PostgreSqlContainer, type StartedPostgreSqlContainer } from '@testcontainers/postgresql';
 import type { AuditContract } from '@credalent/audit';
 import { createAudit } from '@credalent/audit/composition';
-import { createCandidates, displayNamesInWorkspace, workspaceNamesAsSystem } from '@credalent/candidates/composition';
+import {
+  createCandidates,
+  displayNamesInWorkspace,
+  namedPeopleAsSystem,
+  nameUnnamedPerson,
+} from '@credalent/candidates/composition';
+import { UNNAMED_APPLICANT } from '@credalent/candidates';
 import { createDb, withWorkspace, type Db } from '@credalent/db';
 import {
   EvidenceRecordedV1,
@@ -62,6 +68,10 @@ let sara: string;
 let hessa: string;
 let gulfJob: string;
 let layla: string;
+let qa: string;
+let mark: string;
+let rana: string; // applied, not named yet
+let data: string; // a job of nobody's grant, which Sara applied to too
 let harness: string; // Sara's evaluation harness item
 let costClaim: string; // Sara's CV claim of a 40% cost cut
 let hessaItem: string;
@@ -139,7 +149,7 @@ beforeAll(async () => {
     () => NOW,
     createCandidateJobResolver(jobs),
     undefined,
-    workspaceNamesAsSystem,
+    namedPeopleAsSystem,
   );
 
   const newWorkspace = async (name: string, creatorUserId: string) =>
@@ -187,9 +197,13 @@ beforeAll(async () => {
       )
     ).personId;
   sae = await newJob(AYESHA, meridian, 'Senior AI Engineer', HASSAN);
-  const qa = await newJob(AYESHA, meridian, 'QA Automation Engineer', RASHID);
+  qa = await newJob(AYESHA, meridian, 'QA Automation Engineer', RASHID);
   sara = await apply(AYESHA, meridian, sae, 'Sara Al Qahtani', 1);
   hessa = await apply(AYESHA, meridian, qa, 'Hessa Al Mazrouei', 2);
+  data = await newJob(AYESHA, meridian, 'Data Engineer', null);
+  expect(await apply(AYESHA, meridian, data, 'Sara Al Qahtani', 1)).toBe(sara);
+  rana = await apply(AYESHA, meridian, sae, UNNAMED_APPLICANT, 9);
+  mark = await apply(AYESHA, meridian, data, 'Mark Reyes', 10);
   gulfJob = await newJob(OMAR, gulf, 'Senior AI Engineer', null);
   layla = await apply(OMAR, gulf, gulfJob, 'Layla Haddad', 3);
 
@@ -272,7 +286,7 @@ describe('Scenario: Every word must match', () => {
     expect(await idsOf(AYESHA, meridian, 'src/queues/dispatcher.py')).toEqual([paths]);
     expect(await idsOf(AYESHA, meridian, 'بنت التقييم')).toEqual([arabic]);
     // Over a million characters, no word twice: past what one tsvector holds.
-    // SAFETY: mutation check: removed left(…, 100000) from searchWords and migration 0077 -> this test failed (54000)
+    // SAFETY: mutation check: removed left(…, 100000) from migration 0077 -> this test failed (54000)
     const page = Array.from({ length: 200_000 }, (_, n) => `w${n.toString(36)}`).join(' ');
     const long = await record(
       AYESHA,
@@ -344,7 +358,9 @@ describe('Scenario: Every word must match', () => {
 });
 
 describe('Scenario: Names are not searched', () => {
-  // SAFETY: mutation check: `skip` left empty in contentWords -> this test failed ("Sara" had to match too, so the harness was missed)
+  // SAFETY: mutation check: `names` sent empty to the store's search -> this test failed ("Sara" had to match too, so the harness was missed)
+  // SAFETY: mutation check: the names removed from the query as typed, before it is stemmed -> this test failed ("Saras" found her letter)
+  // SAFETY: mutation check: the names not stemmed as the query is -> this test failed ("Reyes" found his letter)
   it('"Sara evaluation harness" finds the harness whoever it belongs to, and a name alone finds nothing', async () => {
     const letter = await record(
       AYESHA,
@@ -355,17 +371,138 @@ describe('Scenario: Names are not searched', () => {
       expect.arrayContaining([harness, hessaItem]),
     );
     expect(await idsOf(AYESHA, meridian, 'letter migration')).toEqual([letter]);
-    for (const name of ['Sara', 'Sara Al Qahtani', 'QAHTANI', 'Hessa'])
+    // A name that itself ends as a plural does.
+    await record(AYESHA, meridian, item(mark, { kind: 'document', label: 'Handover' }, 'Mark Reyes ran the handover.'));
+    for (const name of [
+      'Sara',
+      'Sara Al Qahtani',
+      'QAHTANI',
+      'Saras',
+      "Sara's",
+      'qahtanis',
+      'Hessa',
+      'Hessas',
+      'Reyes',
+      'Mark Reyes',
+    ])
       expect(await searchAs(AYESHA, meridian, name), name).toEqual([]);
   });
 });
 
+describe('Scenario: An applicant not named yet is not searched', () => {
+  // SAFETY: mutation check: `named` holding every application's candidate in searchEvidence -> this test failed ("Rana" found her write-up)
+  it("Rana Malik's write-up is found by neither her name nor its words until she is named, then by its words only", async () => {
+    const writeUp = await record(
+      AYESHA,
+      meridian,
+      item(rana, { kind: 'document', label: 'Write-up' }, 'Rana Malik wrote this evaluation harness.'),
+    );
+    expect(await searchAs(AYESHA, meridian, 'Rana')).toEqual([]);
+    expect(await idsOf(AYESHA, meridian, 'evaluation harness')).not.toContain(writeUp);
+    await withWorkspace(app, meridian, (tx) => nameUnnamedPerson(tx, meridian, rana, 'Rana Malik'));
+    expect(await searchAs(AYESHA, meridian, 'Rana')).toEqual([]);
+    expect(await idsOf(AYESHA, meridian, 'evaluation harness')).toContain(writeUp);
+    await admin.execute(sql`delete from evidence.item where id = ${writeUp}`);
+  });
+});
+
+/** Puts the item on a card of the job. */
+const link = (itemId: string, jobId: string) =>
+  as(AYESHA, meridian, (ctx) =>
+    evidence.linkToCompetency(ctx, itemId, { jobId, competencyId: crypto.randomUUID(), level: 3 }, 'Checked'),
+  );
+
 describe('Scenario Outline: Only what the member may see', () => {
+  beforeAll(async () => {
+    await link(harness, sae);
+    await link(hessaItem, qa);
+  });
+
+  // The three cases a hiring owner's profile hides (PR #2196 review). Ayesha, the admin, finds each, so the words match.
+  // SAFETY: mutation check: `scoped` always false in searchEvidence -> all three failed (each came back to Hassan)
+  it("another job's interview note is not found by a hiring owner of this job", async () => {
+    const { itemIds } = await as(AYESHA, meridian, (ctx) =>
+      evidence.recordInterviewSummary(ctx, {
+        candidateId: sara,
+        jobId: data,
+        writtenAt: NOW,
+        from: 'scorecard',
+        items: [
+          {
+            competencyId: crypto.randomUUID(),
+            excerpt: 'Hesitated on warehouse partitioning.',
+            strength: 'medium',
+            level: 2,
+          },
+        ],
+        synthetic: true,
+      }),
+    );
+    expect(await idsOf(AYESHA, meridian, 'warehouse partitioning')).toEqual(itemIds);
+    expect(await searchAs(HASSAN, meridian, 'warehouse partitioning')).toEqual([]);
+  });
+
+  it("another job's reference call is not found by a hiring owner of this job", async () => {
+    const claim = await record(
+      AYESHA,
+      meridian,
+      item(sara, { kind: 'repository', label: 'warehouse-jobs' }, 'Wrote the nightly loads.', 'corroborated'),
+    );
+    await link(claim, data);
+    const { itemIds } = await as(AYESHA, meridian, (ctx) =>
+      evidence.recordReferenceCall(ctx, {
+        candidateId: sara,
+        jobId: data,
+        calledOn: '2026-11-18',
+        calledRole: 'manager',
+        origin: 'nominated',
+        relativeLevel: 'more_senior',
+        overlapFrom: '2023-03',
+        overlapTo: '2025-06',
+        claims: [{ itemId: claim, answer: 'confirmed', notes: 'She wrote the nightly loads.' }],
+      }),
+    );
+    expect(await idsOf(AYESHA, meridian, 'reference call')).toEqual(itemIds);
+    expect(await searchAs(HASSAN, meridian, 'reference call')).toEqual([]);
+  });
+
+  // SAFETY: mutation check: the profile's card test dropped from jobFor (a link to the job is enough) -> this test failed (the earlier run's item came back)
+  it('a page that opens with an email is not found by it, nor by a mapping run since replaced; its card is found by its own words', async () => {
+    const page = 'sara.alqahtani@example.com +971 50 555 0100. Tuned the ledger reconciler for month end.';
+    const { sourceId, itemIds } = await as(AYESHA, meridian, (ctx) =>
+      evidence.recordEvidence(ctx, item(sara, { kind: 'shipped_product', label: 'Portfolio page' }, page)),
+    );
+    const quoted = async (excerpt: string, at: Date) => {
+      const [run, id] = [crypto.randomUUID(), crypto.randomUUID()];
+      await withWorkspace(app, meridian, async (tx) => {
+        await tx.execute(sql`insert into evidence.mapping
+          (id, workspace_id, candidate_id, job_id, rubric_version_id, prompt_version, model, changes, created_at)
+          values (${run}, ${meridian}, ${sara}, ${sae}, ${crypto.randomUUID()}, 'test@1', 'fake', '[]'::jsonb, ${at.toISOString()})`);
+        await tx.execute(sql`insert into evidence.item (id, workspace_id, source_id, candidate_id, excerpt, provenance,
+            strength, limit_statement, synthetic, created_at, mapping_id)
+          values (${id}, ${meridian}, ${sourceId}, ${sara}, ${excerpt}, 'submitted', 'supporting', 'A limit.', true,
+            ${at.toISOString()}, ${run})`);
+        await tx.execute(sql`insert into evidence.competency_link (workspace_id, item_id, job_id, competency_id, level)
+          values (${meridian}, ${id}, ${sae}, ${crypto.randomUUID()}, 3)`);
+      });
+      return id;
+    };
+    await quoted('sara.alqahtani@example.com', new Date(NOW.getTime() + 60_000));
+    const card = await quoted('Tuned the ledger reconciler for month end.', new Date(NOW.getTime() + 120_000));
+    for (const query of ['example com', '971 50', 'alqahtani'])
+      expect(await searchAs(HASSAN, meridian, query), query).toEqual([]);
+    expect(await idsOf(AYESHA, meridian, '971 50')).toEqual(itemIds);
+    expect(await searchAs(HASSAN, meridian, 'ledger reconciler')).toMatchObject([
+      { itemId: card, anchorItemId: card, excerpt: 'Tuned the ledger reconciler for month end.' },
+    ]);
+  });
+
   it('Hassan Barakat, hiring owner granted "Senior AI Engineer", finds the harness', async () => {
     expect(await idsOf(HASSAN, meridian, 'evaluation harness')).toEqual([harness]);
   });
 
-  // SAFETY: mutation check: removed `if (!visible) continue` in searchEvidence -> this test failed (Sara's items returned to Rashid)
+  // Several layers stop this (the links' job scope, the card test, `candidate.view`); the last one's mutation check is in
+  // modules/evidence search.test.ts.
   it('Rashid Al Nuaimi, hiring owner granted only "QA Automation Engineer": nothing of Sara is found, even if asked for her', async () => {
     expect(await idsOf(RASHID, meridian, 'evaluation harness')).toEqual([hessaItem]);
     // A caller that names Sara's application anyway still gets none of hers: the contract authorises each candidate.
