@@ -2,6 +2,8 @@
 # Every link is still a claim (CV only), but its level reflects the work described, so her "up to N" bound is above
 # his (every competency at level 2 or above here, at most 1 in his); the order as numbers is pinned in
 # modules/assessment/src/domain/assess.test.ts. Synthetic.
+# AIV-P1-792 (@9): the recorded answer is carried over from @8, its fields put in @9's shape; not re-run
+# (owner, 31 Dec 2026: build now, live run later, #1892).
 id: kristine-dela-cruz-described-work
 people: [Kristine Dela Cruz]
 input:
@@ -31,57 +33,47 @@ sources:
 expected:
   match:
     links[*].competencyId: [c-e2e, c-api, c-ci, c-performance]
-    links[*].label: [claim]
-    links[*].strength: [supporting]
   minLevel: { c-e2e: 2, c-api: 2, c-ci: 2, c-performance: 2 }
 recorded:
-  promptVersion: evidence.mapToCompetency@8
-  promptHash: 832d543ccf1c
+  promptVersion: evidence.mapToCompetency@9
+  promptHash: '9a7cfc0de04b'
   output:
     links:
-      - competencyId: c-e2e
-        strength: supporting
-        label: claim
-        level: 3
-        limit: Does not show the full scope or maintenance details of the suite.
-        citations:
+      - citations:
           - sourceId: S1
             quote: Built the Playwright suite of 300 tests for the card onboarding flow
             start: 78
             end: 146
-        claim: true
-      - competencyId: c-ci
-        strength: supporting
-        label: claim
+        competencyId: c-e2e
         level: 3
-        limit: Does not show the full pipeline or impact of the gating.
-        citations:
+        limit: Does not show the full scope or maintenance details of the suite.
+        claim: true
+      - citations:
           - sourceId: S1
             quote: Made that suite a required check on every merge request in GitHub Actions
             start: 148
             end: 221
-        claim: true
-      - competencyId: c-api
-        strength: supporting
-        label: claim
+        competencyId: c-ci
         level: 3
-        limit: Does not show the complexity or coverage of the API tests.
-        citations:
+        limit: Does not show the full pipeline or impact of the gating.
+        claim: true
+      - citations:
           - sourceId: S1
             quote: Wrote Postman collections that test 60 payment APIs on every build
             start: 223
             end: 289
-        claim: true
-      - competencyId: c-performance
-        strength: supporting
-        label: claim
+        competencyId: c-api
         level: 3
-        limit: Does not show the design details or broader impact of the load test.
-        citations:
+        limit: Does not show the complexity or coverage of the API tests.
+        claim: true
+      - citations:
           - sourceId: S1
             quote: Ran a k6 load test that found the checkout API slowed past 400 requests a second
             start: 291
             end: 371
+        competencyId: c-performance
+        level: 3
+        limit: Does not show the design details or broader impact of the load test.
         claim: true
     changes:
       - competencyId: c-e2e

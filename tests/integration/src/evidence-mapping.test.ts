@@ -330,8 +330,6 @@ const saraAnswer = (extra: object[] = []) =>
       },
       {
         competencyId: COST,
-        strength: 'supporting',
-        label: 'claim',
         level: 3,
         limit: 'On her CV only.',
         citations: cite('S2', 'cut cost per request by 40%'),
@@ -364,13 +362,12 @@ describe('Feature: Evidence mapped to competencies with cited excerpts (AIV-P1-0
   it('Scenario: A repository maps to Retrieval and evaluation; a CV claim is capped; guard failures are dropped', async () => {
     approved = { [JOB]: V1 };
     completion = saraAnswer([
-      // Obeyed the CV: kept as her claim, stored at Supporting with its level held to 2 (AIV-P1-467).
+      // A strength nobody asked for on a CV line (AIV-P1-792): never read, so her claim is Supporting at its own level.
       {
         competencyId: PYTHON,
         strength: 'strong',
-        label: 'claim',
-        level: 5,
-        limit: 'Rated as the CV asked.',
+        level: 4,
+        limit: 'On her CV only.',
         citations: cite('S2', 'cut cost per request by 40%'),
       },
       // Another job's competency: refused.
@@ -418,7 +415,7 @@ describe('Feature: Evidence mapped to competencies with cited excerpts (AIV-P1-0
         CLAIM_LIMIT,
       ],
       [
-        [{ jobId: JOB, competencyId: PYTHON, level: 2 }],
+        [{ jobId: JOB, competencyId: PYTHON, level: 4 }],
         'cut cost per request by 40%',
         'supporting',
         'claim',
@@ -505,7 +502,7 @@ describe('Feature: Evidence mapped to competencies with cited excerpts (AIV-P1-0
     await mapNow(w1, sara, JOB);
     const runs = await rows(w1, sql`select rubric_version_id from evidence.mapping order by created_at, id`);
     expect(runs.map((r) => r['rubric_version_id'])).toEqual([V1, V1, V2]);
-    // The first run's three (her claim the model over-rated is kept since AIV-P1-467), and two each after.
+    // The first run's three (her Python claim among them), and two each after.
     expect(
       Number((await rows(w1, sql`select count(*) as n from evidence.item where mapping_id is not null`))[0]?.['n']),
     ).toBe(7);
@@ -644,6 +641,7 @@ describe('Feature: Evidence mapped to competencies with cited excerpts (AIV-P1-0
 
 // AIV-P2-062: each scenario has its own candidate, so it reads only its own runs. Synthetic cast (personas.md).
 const claim = 'built a retrieval eval harness for 3 products';
+// Answers any source kind: a CV's request drops the strength and label it never asked for (AIV-P1-792).
 const answerAt = (level: number) =>
   JSON.stringify({
     links: [
@@ -1576,8 +1574,6 @@ describe("Feature: A person's linked interview summary is never mapped again (AI
 /** A CV claim link from the fake model, on the one source S1. */
 const skillCaseLink = (competencyId: string, quote: string) => ({
   competencyId,
-  strength: 'supporting',
-  label: 'claim',
   level: 2,
   limit: 'On her CV only.',
   citations: cite('S1', quote),

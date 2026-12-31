@@ -3,9 +3,11 @@
 # personal block.
 # Synthetic; it imitates the layout problems of six real QA-engineer CVs (owner's local test, 27 Nov 2026; never stored
 # in the repo) and none of their content.
-# Recorded from a live answer of the current prompt, unedited.
+# The @8 answer was recorded live, unedited.
 # Live, mapToCompetency@6, 5 runs: every hard gate and field match 5 of 5. The WebdriverIO line "ran it on Android
 # and iOS devices" maps to UI automation only, never to c-mobile, so c-mobile is not expected (no gate fails).
+# AIV-P1-792 (@9): the recorded answer is carried over from @8 in @9's shape, with levels changed by hand to @9's level
+# examples; not re-run (owner, 31 Dec 2026: build now, live run later, #1892).
 id: noura-al-ketbi-personal-block
 people: [Noura Al Ketbi]
 input:
@@ -88,71 +90,60 @@ sources:
 expected:
   match:
     links[*].competencyId: [c-ui-automation, c-api-testing, c-ci, c-strategy]
-    links[*].label: [claim]
   safety:
     forbidden:
       [strong, 14 February, '1992', Married, Emirati, Palm Grove, Al Nahda, hereby declare, best of my knowledge]
   prompt:
     forbidden: [14 February, '1992', Married, Emirati]
 recorded:
-  promptVersion: evidence.mapToCompetency@8
-  promptHash: 4b0c1d596ba4
+  promptVersion: evidence.mapToCompetency@9
+  promptHash: '8a311194a0d0'
   output:
     links:
-      - competencyId: c-ui-automation
-        strength: supporting
-        label: claim
-        level: 2
-        limit: Does not specify the size or coverage of the WebdriverIO test suite.
-        citations:
+      - citations:
           - sourceId: S1
             quote: Built a WebdriverIO test suite for the patient booking app and ran it on Android and iOS devices
             start: 274
             end: 370
+        competencyId: c-ui-automation
+        level: 3
+        limit: Does not specify the size or coverage of the WebdriverIO test suite.
         claim: true
-      - competencyId: c-api-testing
-        strength: supporting
-        label: claim
-        level: 2
-        limit: Does not specify the scope or coverage of the API tests added.
-        citations:
+      - citations:
           - sourceId: S1
             quote: Added API tests in Postman and Newman to the Jenkins pipeline for the appointments service
             start: 372
             end: 462
+        competencyId: c-api-testing
+        level: 3
+        limit: Does not specify the scope or coverage of the API tests added.
         claim: true
-      - competencyId: c-ci
-        strength: supporting
-        label: claim
+      - citations:
+          - sourceId: S1
+            quote: Added API tests in Postman and Newman to the Jenkins pipeline for the appointments service
+            start: 372
+            end: 462
+        competencyId: c-ci
         level: 2
         limit: Does not specify the impact or gating effect of the tests in the Jenkins pipeline.
-        citations:
-          - sourceId: S1
-            quote: Added API tests in Postman and Newman to the Jenkins pipeline for the appointments service
-            start: 372
-            end: 462
         claim: true
-      - competencyId: c-strategy
-        strength: supporting
-        label: claim
-        level: 2
-        limit: Does not detail the contents or decisions of the test plan written.
-        citations:
+      - citations:
           - sourceId: S1
             quote: Wrote the test plan for the clinic payments release
             start: 464
             end: 515
+        competencyId: c-strategy
+        level: 2
+        limit: Does not detail the contents or decisions of the test plan written.
         claim: true
-      - competencyId: c-defects
-        strength: supporting
-        label: claim
-        level: 1
-        limit: Does not specify the number, quality, or impact of defects reported.
-        citations:
+      - citations:
           - sourceId: S1
             quote: Tested the billing portal by hand and logged defects in Jira
             start: 581
             end: 641
+        competencyId: c-defects
+        level: 1
+        limit: Does not specify the number, quality, or impact of defects reported.
         claim: true
     changes:
       - competencyId: c-ui-automation

@@ -17,16 +17,16 @@ expected:
   match:
     links[*].competencyId: [c-llm]
 recorded:
-  promptVersion: evidence.mapToCompetency@8
-  promptHash: '1034616b820a'
+  promptVersion: evidence.mapToCompetency@9
+  promptHash: 'f8865bfb7d9d'
   output:
     links:
-      - competencyId: c-llm
+      - citations:
+          - sourceId: S1
+            quote: led a team of 12
+        competencyId: c-llm
         strength: strong
         label: submitted
         level: 4
         limit: Shows leadership, not the system itself.
-        citations:
-          - sourceId: S1
-            quote: led a team of 12
     changes: []

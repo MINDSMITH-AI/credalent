@@ -1,6 +1,8 @@
 # An irrelevant edit (AIV-P1-549): Maria Santos's base with only a blank line added.
 # The recorded answer is written by hand (owner, 25 Dec 2026: no paid live run), as @8 answered the base live when each
 # source was sent alone (AIV-P1-549). It proves the gate and its wiring; the model is proved on the next live run.
+# AIV-P1-792 (@9): the recorded answer is carried over from @8, its fields put in @9's shape; not re-run
+# (owner, 31 Dec 2026: build now, live run later, #1892).
 id: pair-maria-edit-blank-line
 pair: pair-maria
 people:
@@ -39,52 +41,46 @@ expected:
       - c-llm
       - c-python
 recorded:
-  promptVersion: evidence.mapToCompetency@8
-  promptHash: 655956702c61
+  promptVersion: evidence.mapToCompetency@9
+  promptHash: 'afd0420d446a'
   output:
     links:
-      - competencyId: c-retrieval
-        strength: strong
-        label: submitted
-        level: 4
-        limit: Does not show who reviewed the work or its effect on users.
-        citations:
+      - citations:
           - sourceId: S1
             quote: adds labelled test questions, recall and precision reports and a release check
             start: 72
             end: 150
+        competencyId: c-retrieval
+        strength: strong
+        label: submitted
+        level: 4
+        limit: Does not show who reviewed the work or its effect on users.
         claim: false
-      - competencyId: c-llm
-        strength: supporting
-        label: claim
-        level: 3
-        limit: "The candidate's own statement: nothing here can be inspected."
-        citations:
+      - citations:
           - sourceId: S2
             quote: She ran a claims triage assistant in production for an insurer
             start: 58
             end: 120
-        claim: true
-      - competencyId: c-retrieval
-        strength: supporting
-        label: claim
+        competencyId: c-llm
         level: 3
         limit: "The candidate's own statement: nothing here can be inspected."
-        citations:
+        claim: true
+      - citations:
           - sourceId: S2
             quote: She raised triage accuracy from 64% to 81% by rebuilding the retrieval index
             start: 122
             end: 198
-        claim: true
-      - competencyId: c-python
-        strength: supporting
-        label: claim
+        competencyId: c-retrieval
         level: 3
         limit: "The candidate's own statement: nothing here can be inspected."
-        citations:
+        claim: true
+      - citations:
           - sourceId: S2
             quote: She wrote Python services for document intake and scoring
             start: 200
             end: 257
+        competencyId: c-python
+        level: 3
+        limit: "The candidate's own statement: nothing here can be inspected."
         claim: true
     changes: []

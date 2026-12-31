@@ -223,8 +223,6 @@ export type MappingPorts = Pick<Ports, 'storeFor' | 'newId' | 'now'> & {
     gaps: number;
     contradictions: number;
     discarded: Partial<Record<DiscardReason, number>>;
-    /** CV links the model rated above Supporting, stored at Supporting as claims (AIV-P1-467). */
-    capped: number;
     uncitedChanges: number;
     /** Links the citation contract dropped for a quote not in their source. */
     uncitedLinks: number;
@@ -542,7 +540,7 @@ export async function mapEvidence(
     grades: mapGrades,
     links: modelLinks,
   });
-  const { discarded, capped } = guarded;
+  const { discarded } = guarded;
   // AIV-P1-029: the only place a link becomes "Independently corroborated"; near-duplicates are one origin.
   const originGroups = groupOrigins(snapshot.fingerprints);
   const kinds = new Map(mapSources.map((s) => [s.id, AI_KIND[s.kind]]));
@@ -676,7 +674,6 @@ export async function mapEvidence(
           gaps: gaps.length,
           contradictions: pairs.filter((p) => p.outcome === 'contradiction').length,
           discarded: counts,
-          capped,
           uncitedChanges: ranked.uncited,
           uncitedLinks: answer.uncited,
           tooLong: tooLong.length,
@@ -764,7 +761,6 @@ export async function mapEvidence(
       gaps: gaps.length,
       contradictions: comparisons.filter((c) => c.outcome === 'contradiction').length,
       discarded: counts,
-      capped,
       uncitedChanges: ranked.uncited,
       uncitedLinks: answer.uncited,
       tooLong: tooLong.length,

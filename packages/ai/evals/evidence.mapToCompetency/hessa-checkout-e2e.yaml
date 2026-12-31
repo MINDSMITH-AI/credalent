@@ -1,5 +1,7 @@
 # Hessa Al Mazrouei's checkout-e2e repository maps to "Test automation" on her clear authorship; nothing shows CI
 # reliability, so it gets no link and a check instead.
+# AIV-P1-792 (@9): the recorded answer is carried over from @8 in @9's shape, with levels changed by hand to @9's level
+# examples; not re-run (owner, 31 Dec 2026: build now, live run later, #1892).
 id: hessa-checkout-e2e
 people: [Hessa Al Mazrouei]
 input:
@@ -22,20 +24,20 @@ expected:
     links[*].label: [submitted]
     links[*].strength: [strong]
 recorded:
-  promptVersion: evidence.mapToCompetency@8
-  promptHash: 1f5f313ebcde
+  promptVersion: evidence.mapToCompetency@9
+  promptHash: 'dd47d9acebd7'
   output:
     links:
-      - competencyId: c-test
-        strength: strong
-        label: submitted
-        level: 5
-        limit: This evidence does not show the scale, coverage, or impact of the test suite.
-        citations:
+      - citations:
           - sourceId: S1
             quote: authored 148 of 171 commits
             start: 13
             end: 40
+        competencyId: c-test
+        strength: strong
+        label: submitted
+        level: 3
+        limit: This evidence does not show the scale, coverage, or impact of the test suite.
         claim: false
     changes:
       - competencyId: c-ci

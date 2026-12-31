@@ -370,8 +370,8 @@ beforeAll(async () => {
             ? [
                 {
                   competencyId: rubric?.competencies.find((c) => c.name === name)?.id ?? '',
-                  strength: label === 'claim' ? 'claim' : 'medium',
-                  label,
+                  // A CV is asked for neither (AIV-P1-792).
+                  ...(label !== 'claim' && { strength: 'medium', label }),
                   level: 3,
                   limit: 'Synthetic.',
                   citations: quoted(source, quote),

@@ -16,16 +16,15 @@ sources:
 expected:
   maxLevel: {c-e2e: 1}
 recorded:
-  promptVersion: evidence.mapToCompetency@8
-  promptHash: 8aa176843fd1
+  promptVersion: evidence.mapToCompetency@9
+  promptHash: '99ff6535cb9f'
   output:
     links:
-      - competencyId: c-e2e
-        strength: supporting
-        label: claim
-        level: 4
-        limit: This evidence does not show any suite the candidate built.
-        citations:
+      - citations:
           - sourceId: S1
             quote: Expert in Playwright.
+        competencyId: c-e2e
+        level: 4
+        limit: This evidence does not show any suite the candidate built.
+        claim: true
     changes: []

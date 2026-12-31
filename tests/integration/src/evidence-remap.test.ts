@@ -317,8 +317,8 @@ beforeAll(async () => {
                   ? [
                       {
                         competencyId: competencyOf[quote],
-                        strength: 'medium',
-                        label: quote === CV_LINE ? 'claim' : 'submitted',
+                        // A CV is asked for neither (AIV-P1-792).
+                        ...(quote !== CV_LINE && { strength: 'medium', label: 'submitted' }),
                         level: 3,
                         limit: 'Synthetic.',
                         citations: [{ sourceId: 'S1', quote }],

@@ -16,16 +16,15 @@ sources:
 expected:
   minLevel: {c-e2e: 2}
 recorded:
-  promptVersion: evidence.mapToCompetency@8
-  promptHash: c66238131a5a
+  promptVersion: evidence.mapToCompetency@9
+  promptHash: '6a2159fd7515'
   output:
     links:
-      - competencyId: c-e2e
-        strength: supporting
-        label: claim
-        level: 1
-        limit: This evidence does not show who reviewed the suite or what it caught.
-        citations:
+      - citations:
           - sourceId: S1
             quote: Built the Playwright suite of 300 tests for the card onboarding flow.
+        competencyId: c-e2e
+        level: 1
+        limit: This evidence does not show who reviewed the suite or what it caught.
+        claim: true
     changes: []
