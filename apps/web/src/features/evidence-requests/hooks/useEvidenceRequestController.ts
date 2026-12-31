@@ -75,7 +75,7 @@ export function useEvidenceRequestController(
   const [single, setSingle] = useState(false);
   // One person refused a draft about the work: they may still get the recruiter's own questions (AIV-P2-163).
   const [refused, setRefused] = useState<Candidate | null>(null);
-  const [redraft, setRedraft] = useState<RequestPreviewView['redraft']>(null);
+  const [redraft, setRedraft] = useState<RequestPreviewView['redraft']>({});
   // Each shown draft with new parts of its message, for "Try again" (AIV-P1-783).
   const compose = useRef(new Map<string, (drafted: DraftPreview['drafted']) => PreviewPerson>());
 
@@ -131,7 +131,7 @@ export function useEvidenceRequestController(
         setOpened((n) => n + 1);
         setSingle(false);
         setRefused(null);
-        setRedraft(null);
+        setRedraft({});
         setSkipped([]);
       });
       if (!outcomes) return;
@@ -163,13 +163,15 @@ export function useEvidenceRequestController(
     onMessageBlur: drafts.onMessageBlur,
     async onTryAgain(requestId) {
       const before = people.find((p) => p.requestId === requestId)?.message;
-      if (before === undefined || (redraft && !redraft.failed)) return false;
-      setRedraft({ requestId, failed: false });
+      if (before === undefined || redraft[requestId] === 'drafting') return false;
+      setRedraft((all) => ({ ...all, [requestId]: 'drafting' }));
       const { drafted } = await services.redraftEvidenceRequest({ requestId }).catch(() => ({ drafted: null }));
       const next = drafted && compose.current.get(requestId)?.(drafted);
       if (next) drafts.redrafted(requestId, before, next);
       // Closed, or another preview opened, meanwhile: its own state stands.
-      setRedraft((now) => (now?.requestId === requestId ? (next ? null : { requestId, failed: true }) : now));
+      setRedraft(({ [requestId]: was, ...others }) =>
+        was && !next ? { ...others, [requestId]: 'failed' as const } : others,
+      );
       return !!next;
     },
     onFollowUpChange: sending.onFollowUpChange,

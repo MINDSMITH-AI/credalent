@@ -45,7 +45,7 @@ const view = (people: PreviewPerson[], over: Partial<RequestPreviewView> = {}): 
   shareError: null,
   followUp: true,
   policy: { afterDays: 2, maxCount: 2 },
-  redraft: null,
+  redraft: {},
   onTryAgain: vi.fn(async () => true),
   sendError: null,
   refusedName: null,
@@ -627,7 +627,7 @@ describe('Scenario: Drafting failed', () => {
   });
 
   it('says when it still could not be drafted, and offers nothing over a message the person wrote', () => {
-    show(view([undrafted], { redraft: { requestId: undrafted.requestId, failed: true } }));
+    show(view([undrafted], { redraft: { [undrafted.requestId]: 'failed' } }));
     screen.getByText(/^The message still could not be drafted\./);
     cleanup();
     show(view([{ ...undrafted, message: 'Hi Sara, could you send the caching write-up?' }]));

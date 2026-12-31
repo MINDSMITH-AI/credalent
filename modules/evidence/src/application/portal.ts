@@ -32,7 +32,10 @@ export type PortalView = {
   jobTitle: string;
   /** The candidate's name as recorded; null for an applicant still unnamed. */
   candidateName: string | null;
-  /** The recruiter's message as it was sent (AIV-P1-783): a copied link carries none. Null on a draft and once answered. */
+  /**
+   * The recruiter's message (AIV-P1-783), which a copied link does not carry: as sent, or, in the recruiter's preview of a
+   * draft, the edit saved on it. Null on a draft with no saved edit, and once answered.
+   */
   message: string | null;
   /**
    * The request's asks in its order, one per claim sentence (AIV-P1-172), each with the names of the competencies it
