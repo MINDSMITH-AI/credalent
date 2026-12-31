@@ -23,13 +23,14 @@ export function useRequestOpening(services: Pick<typeof actions, 'openEvidenceRe
       // model; the ranking caps a bulk request at MAX_REQUEST. Move to one batch action, or a worker, if recruiters
       // need more at a time.
       const outcomes = await Promise.all(
-        candidates.map(({ candidateId, competencyId, linkSourceId, questionsOnly }) =>
+        candidates.map(({ candidateId, competencyId, linkSourceId, skillId, questionsOnly }) =>
           services
             .openEvidenceRequest({
               candidateId,
               jobId,
               ...(competencyId && { competencyId }),
               ...(linkSourceId && { linkSourceId }),
+              ...(skillId && { skillId }),
               ...(questionsOnly && { questionsOnly }),
             })
             .catch((): OpenOutcome => ({ status: 'failed' })),

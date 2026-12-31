@@ -215,21 +215,22 @@ const cited = (id: string, excerpt: string, competencyId: string) => ({
 describe('Scenario: One line is asked once (AIV-P1-783)', () => {
   const WHOLE = 'Rebuilt the nightly export so that finance could close the month two days earlier.';
   const PARTS = ['Rebuilt the nightly export', 'so that finance could close the month', 'two days earlier'];
-  const parts = PARTS.map((claim, i) => ({ competencyId: `c-part${i}`, itemId: `part${i}`, claim }));
-  const whole = { competencyId: 'c-whole', itemId: 'whole', claim: WHOLE };
+  const whole = cited('whole', WHOLE, 'c-whole');
+  const parts = PARTS.map((part, i) => cited(`part${i}`, part, `c-part${i}`));
 
-  // SAFETY: mutation check: keyed the groups by the stored claim again -> this test failed (four asks)
+  // SAFETY: mutation check: quoted each item's own excerpt in openClaims -> these tests failed (four asks, then two)
   it.each([
     ['last', [...parts, whole]],
     ['first', [whole, ...parts]],
   ])('two merged CVs hold it once whole and once in parts, the whole one %s: one item, quoted whole', (_, items) => {
-    const groups = claimGroups(items);
+    const claims = openClaims(JOB, items);
+    const groups = claimGroups(claims);
     expect(groups).toHaveLength(1);
     expect(groups[0]).toMatchObject({ claim: WHOLE, itemId: 'whole' });
     expect(groups[0]?.competencyIds.toSorted()).toEqual(['c-part0', 'c-part1', 'c-part2', 'c-whole']);
     // Her one answer is every competency's.
     const [first] = groups[0]?.competencyIds ?? [];
-    expect(answeredAll(items, spreadAnswers(items, [answer(first ?? '', { interview: true })]))).toBe(true);
+    expect(answeredAll(claims, spreadAnswers(claims, [answer(first ?? '', { interview: true })]))).toBe(true);
   });
 
   it('is quoted whole though every competency asked about rests on a part', () => {
@@ -262,16 +263,6 @@ describe('Scenario: One line is asked once (AIV-P1-783)', () => {
       'Led a team of 50',
     ];
     expect(new Set(wholeStatements(apart).values()).size).toBe(apart.length);
-  });
-
-  it("keeps a person's wording and what they asked to see, whichever part it was given on", () => {
-    const [first, ...rest] = parts;
-    const items = [
-      { ...first, competencyId: 'c-part0', itemId: 'part0', claim: PARTS[0] ?? '' },
-      ...rest,
-      { ...whole, wording: 'The export job, please.', asksFor: 'portfolio' as const },
-    ];
-    expect(claimGroups(items)).toMatchObject([{ wording: 'The export job, please.', asksFor: 'portfolio' }]);
   });
 });
 

@@ -330,7 +330,8 @@ export function openClaims(
       !isInterviewFinding(item) &&
       item.competencies.some((link) => link.jobId === jobId),
   );
-  // Quoted whole where another of her CVs holds the statement whole, whichever competency that one is on (AIV-P1-783).
+  // Quoted whole where another of her CVs holds the statement whole, whichever competency that one is on, so
+  // `claimGroups` asks it once (AIV-P1-783).
   const whole = wholeStatements(open.map((item) => item.excerpt));
   const byCompetency = new Map<string, OpenClaim>();
   for (const item of open)
@@ -418,25 +419,22 @@ export type ClaimGroup = {
 
 /**
  * A request's items grouped by claim sentence, in the request's order: a claim that maps to two competencies is asked
- * once, naming both, and a part of a claim joins the whole one (`wholeStatements`), which is the one asked. A competency
- * ask is its own group, whatever its text. The request keeps one stored item per competency; only the asking is grouped.
+ * once, naming both. A competency ask is its own group, whatever its text. The request keeps one stored item per
+ * competency; only the asking is grouped.
+ * SAFETY: by the claim exactly as stored: a request sent before AIV-P1-783 holds parts of one statement as items of
+ * their own, and joining them here would drop all but one of the answers she saved. `openClaims` joins them, on a draft.
  */
 export function claimGroups(items: readonly OpenClaim[]): ClaimGroup[] {
-  const claims = items.filter((i) => i.itemId !== null);
-  const whole = wholeStatements(claims.map((i) => i.claim));
   const groups = new Map<string, ClaimGroup>();
-  for (const { competencyId, itemId, claim: stored, sourceId = null, wording = null, asksFor, skills } of items) {
-    const claim = itemId === null ? stored : (whole.get(stored) ?? stored);
+  for (const { competencyId, itemId, claim, sourceId = null, wording = null, asksFor, skills } of items) {
     const key = itemId === null ? `ask:${competencyId}` : `claim:${claim}`;
     const group = groups.get(key);
     if (group) {
       group.competencyIds.push(competencyId);
-      group.wording ??= wording;
-      if (asksFor) group.asksFor ??= asksFor;
       if (skills?.length) group.skills = [...(group.skills ?? []), ...skills];
     } else
       groups.set(key, {
-        itemId: itemId && (claims.find((i) => i.claim === claim)?.itemId ?? itemId),
+        itemId,
         claim,
         competencyIds: [competencyId],
         sourceId,
