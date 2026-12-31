@@ -367,7 +367,7 @@ export function guardLinks(input: {
 }
 
 /**
- * Provenance and strength once corroboration is known (AIV-P1-029, AIV-P1-087): a corroborated Candidate-submitted link becomes "Independently corroborated"; otherwise one from the candidate's own account is a
+ * Provenance and strength once corroboration is known (AIV-P1-029, AIV-P1-087): a corroborated Candidate-submitted link becomes "Independently corroborated" (the candidate's own account only where the level confirmed reaches its own, AIV-P1-790); otherwise one from the candidate's own account is a
  * claim, at most Supporting, so it counts zero in the backed score and only widens "up to N if claims hold" (AGENTS.md
  * 1.6). Then Strong is kept only by a corroborated link (AIV-P1-273, owner decision of 5 Dec 2026): the Rubric page's
  * Strong is "checked by a second source".
@@ -567,7 +567,9 @@ const COMMENT_BLOCKS = [
 // and a C directive open a line the same way), and a docstring (`"""` also opens and closes a string of data, and
 // taking the code after one for prose would cost a candidate real work). A `# ` or `-- ` line inside a multi-line string
 // is taken for a comment, and so is live code quoted where a commented-out copy of it comes first (a quote resolves to
-// its first place). Read comments per language if pilot repositories show prose passing as code, or code as prose.
+// its first place); so is code after a block comment closed on its own line (`/* a */ code()`), and every line after
+// a `/*` that opens a line of a multi-line string and never closes. Read comments per language if pilot repositories
+// show prose passing as code, or code as prose.
 export function commentLines(text: string, offset = 0): { start: number; end: number }[] {
   const spans: { start: number; end: number }[] = [];
   let close: string | null = null;

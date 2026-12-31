@@ -110,7 +110,7 @@ it('AIV-P1-790: a repository another account owns confirms nothing while every c
 
 describe('corroboratedItems', () => {
   // SAFETY: mutation check: confirmed every link of the group with no bound (Infinity) -> this test failed
-  it('AIV-P1-790: a link is confirmed at most at the level an independent origin shows', () => {
+  it('AIV-P1-790: each link carries the level an independent origin confirms it at', () => {
     const sources = [SOURCES['candidate write-up'], SOURCES['commit history']].flatMap((s) => (s ? [s] : []));
     const writeUp = { ...link('write-up'), level: 4 };
     const commits = [
