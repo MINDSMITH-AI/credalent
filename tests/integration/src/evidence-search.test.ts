@@ -50,6 +50,7 @@ const AYESHA = '0190d4a2-0000-7000-8000-00000000a1e1'; // admin of Meridian Tale
 const HASSAN = '0190d4a2-0000-7000-8000-0000000062aa'; // hiring owner granted Senior AI Engineer
 const RASHID = '0190d4a2-0000-7000-8000-0000000062bb'; // hiring owner granted only QA Automation Engineer
 const NOOR = '0190d4a2-0000-7000-8000-0000000062cc'; // interviewer granted no job
+const CAMILLE = '0190d4a2-0000-7000-8000-0000000062ee'; // hiring owner granted Senior AI Engineer and Data Engineer
 const OMAR = '0190d4a2-0000-7000-8000-0000000062dd'; // admin of Gulf Talent Partners
 const NOW = new Date('2026-11-20T09:00:00.000Z');
 
@@ -159,6 +160,7 @@ beforeAll(async () => {
   for (const [userId, role] of [
     [HASSAN, 'hiring_owner'],
     [RASHID, 'hiring_owner'],
+    [CAMILLE, 'hiring_owner'],
     [NOOR, 'interviewer'],
   ] as [string, Role][])
     await withWorkspace(app, meridian, (tx) =>
@@ -406,7 +408,7 @@ describe('Scenario: An applicant not named yet is not searched', () => {
   });
 });
 
-/** Puts the item on a card of the job. */
+/** Links the item to a competency of the job. */
 const link = (itemId: string, jobId: string) =>
   as(AYESHA, meridian, (ctx) =>
     evidence.linkToCompetency(ctx, itemId, { jobId, competencyId: crypto.randomUUID(), level: 3 }, 'Checked'),
@@ -466,8 +468,8 @@ describe('Scenario Outline: Only what the member may see', () => {
     expect(await searchAs(HASSAN, meridian, 'reference call')).toEqual([]);
   });
 
-  // SAFETY: mutation check: the profile's card test dropped from jobFor (a link to the job is enough) -> this test failed (the earlier run's item came back)
-  it('a page that opens with an email is not found by it, nor by a mapping run since replaced; its card is found by its own words', async () => {
+  // SAFETY: mutation check: the newest-run test dropped from placeOf (any link to the job is enough) -> this test failed (the earlier run's item came back)
+  it('a page that opens with an email is not found by it, nor by a mapping run since replaced; its linked line is found by its own words', async () => {
     const page = 'sara.alqahtani@example.com +971 50 555 0100. Tuned the ledger reconciler for month end.';
     const { sourceId, itemIds } = await as(AYESHA, meridian, (ctx) =>
       evidence.recordEvidence(ctx, item(sara, { kind: 'shipped_product', label: 'Portfolio page' }, page)),
@@ -497,11 +499,31 @@ describe('Scenario Outline: Only what the member may see', () => {
     ]);
   });
 
+  // SAFETY: mutation check: only the candidate's first job looked at in searchEvidence -> this test failed (one of the two missing)
+  it('Camille Fares, hiring owner granted two jobs of one candidate, finds what is linked to each, on its own job', async () => {
+    for (const jobId of [sae, data])
+      await admin.execute(sql`insert into workspaces.job_grant (id, workspace_id, user_id, job_id, granted_by)
+        values (gen_random_uuid(), ${meridian}, ${CAMILLE}, ${jobId}, ${AYESHA})`);
+    const source = { kind: 'document', label: 'Archive notes' } as const;
+    const payroll = await record(AYESHA, meridian, item(sara, source, 'Sharded the payroll archive.'));
+    const invoices = await record(AYESHA, meridian, item(sara, source, 'Sharded the invoice archive.'));
+    await link(payroll, sae);
+    await link(invoices, data);
+    const found = await searchAs(CAMILLE, meridian, 'sharded archive');
+    expect(new Map(found.map((h) => [h.itemId, h.jobId]))).toEqual(
+      new Map([
+        [payroll, sae],
+        [invoices, data],
+      ]),
+    );
+    expect(await idsOf(HASSAN, meridian, 'sharded archive')).toEqual([payroll]);
+  });
+
   it('Hassan Barakat, hiring owner granted "Senior AI Engineer", finds the harness', async () => {
     expect(await idsOf(HASSAN, meridian, 'evaluation harness')).toEqual([harness]);
   });
 
-  // Several layers stop this (the links' job scope, the card test, `candidate.view`); the last one's mutation check is in
+  // Several layers stop this (the links' job scope, the linked-to-the-job test, `candidate.view`); the last one's mutation check is in
   // modules/evidence search.test.ts.
   it('Rashid Al Nuaimi, hiring owner granted only "QA Automation Engineer": nothing of Sara is found, even if asked for her', async () => {
     expect(await idsOf(RASHID, meridian, 'evaluation harness')).toEqual([hessaItem]);
