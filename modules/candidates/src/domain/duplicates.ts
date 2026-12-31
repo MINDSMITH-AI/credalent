@@ -26,7 +26,8 @@ const STRENGTH = ['cv_hash', 'email', 'phone', 'github_login'] as const satisfie
 /**
  * The one person an arrival is filed under when its identifiers match several (AIV-P1-789): the holder of the surest one,
  * a GitHub login only when the names match as well; else the first. Two records are never joined here: that is a person's
- * to confirm.
+ * to confirm. Only the other email or phone is kept as contact, so two people matched by two CV files, or by a GitHub
+ * login under another name, would not be offered as a possible duplicate; no caller sends either today.
  */
 export function strongestMatch<M extends { person: Pick<Person, 'displayName'>; types: readonly IdentifierType[] }>(
   matches: readonly M[],

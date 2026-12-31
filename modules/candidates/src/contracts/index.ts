@@ -111,8 +111,8 @@ export interface CandidatesContract {
    */
   findPerson(ctx: WorkspaceContext, identifier: Identifier, job?: JobResource): Promise<Person | null>;
   /**
-   * Who holds each identifier (normalised), followed through merges, whether they are also on a job the caller does not
-   * see, and when their record was created (AIV-P1-789). One nobody holds, or held by someone a recruiter in a group does
+   * Who holds each identifier (normalised), followed through merges, whether merging them is an admin's, and when their
+   * record was created (AIV-P1-789). One nobody holds, or held by someone a recruiter in a group does
    * not reach, is absent. `lock` holds the people for the transaction. Writes nothing. Admins and recruiters.
    */
   holdersOf(

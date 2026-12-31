@@ -159,12 +159,15 @@ export type PersonListItem = {
 };
 export const PEOPLE_PAGE_MAX = 100;
 
-/** Who holds an identifier. `elsewhere`: also on a job the caller does not see, so a merge is an admin's (ADR-029 11). */
+/**
+ * Who holds an identifier. `adminsToMerge`: the caller may not merge them (ADR-029 point 11), as they are also on a job
+ * the caller does not see, or only on jobs the caller may look at.
+ */
 export type IdentifierHolder = Identifier & {
   personId: string;
   displayName: string;
   createdAt: Date;
-  elsewhere: boolean;
+  adminsToMerge: boolean;
 };
 
 export type FindOrCreatePersonResult = { personId: string; created: boolean };
@@ -361,13 +364,19 @@ export function peopleUseCases({
       const mine = await reached(ctx);
       return held
         .filter((h) => !mine || mine.has(h.person.id))
-        .map(({ identifier, person }) => ({
-          ...identifier,
-          personId: person.id,
-          displayName: person.displayName,
-          createdAt: person.createdAt,
-          elsewhere: mine?.get(person.id)?.elsewhere ?? false,
-        }));
+        .map(({ identifier, person }) => {
+          const reach = mine?.get(person.id);
+          return {
+            ...identifier,
+            personId: person.id,
+            displayName: person.displayName,
+            createdAt: person.createdAt,
+            // As `onPeople` refuses the merge itself.
+            adminsToMerge:
+              reach !== undefined &&
+              (reach.elsewhere || reach.jobs.every((j) => ctx.reach?.lookJobIds.includes(j.jobId))),
+          };
+        });
     },
 
     /**
