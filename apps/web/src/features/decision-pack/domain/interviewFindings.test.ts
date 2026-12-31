@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { shownInInterview, withInterviews } from './interviewFindings.ts';
+import { countsInterview, shownInInterview, withInterviews } from './interviewFindings.ts';
 
 // AIV-P1-785: which statements name an interview as their source. Synthetic ids only.
 const names = new Map([
@@ -48,5 +48,21 @@ describe('withInterviews', () => {
       ['Assessment'],
       ['Assessment'],
     ]);
+  });
+});
+
+const change = (from: string | null, to: string | null) => ({ changes: [{ competencyId: 'c1', from, to }] });
+
+describe('countsInterview', () => {
+  const [joined, later] = [new Date('2026-12-01T09:00:00.000Z'), new Date('2026-12-02T09:00:00.000Z')];
+  const step = (over: object) => ({ kind: 'interview', at: joined, from: 40, to: 40, changes: [], ...over }) as never;
+  it.each([
+    ['a rating that changed nothing (Partly shown)', step(change('medium', 'medium')), false],
+    ['one that moved the score', step({ to: 55 }), true],
+    ['one that moved a strength at the same score', step(change('strong', 'claim')), true],
+    ['one submitted after they joined', step({ at: later, to: 55 }), false],
+    ['a re-assessment', step({ kind: 'assessed', to: 55 }), false],
+  ])('%s: %s', (_case, only, counted) => {
+    expect(countsInterview([only], joined)).toBe(counted);
   });
 });

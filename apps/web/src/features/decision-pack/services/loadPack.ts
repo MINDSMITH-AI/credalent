@@ -38,7 +38,13 @@ import {
   type PackQuestions,
   type SourcedRow,
 } from '../domain/pack.ts';
-import { interviewFindings, shownInInterview, withInterviews, type Round } from '../domain/interviewFindings.ts';
+import {
+  countsInterview,
+  interviewFindings,
+  shownInInterview,
+  withInterviews,
+  type Round,
+} from '../domain/interviewFindings.ts';
 
 const isId = (id: string) => z.uuid().safeParse(id).success;
 
@@ -430,10 +436,8 @@ async function openPack<T>(
       // Only on the pack's rubric version, and not for a member the reader may no longer see.
       now: onPack ? await nowOf(ctx, m, jobId, pack.rubricVersionId, roundOf, history) : null,
       findings: interviewed ? interviewFindings((await history()) ?? [], competencies, roundOf) : [],
-      // They joined with the latest result then, which counts every scorecard applied by then.
-      countsInterviews:
-        interviewed &&
-        ((await history()) ?? []).some((s) => s.kind === 'interview' && s.at <= (m.addedAt ?? pack.preparedAt)),
+      // They joined with the latest result then, which counts every rating applied by then that moved it.
+      countsInterviews: interviewed && countsInterview((await history()) ?? [], m.addedAt ?? pack.preparedAt),
       // Their submitted scorecards, by round (AIV-P1-287): the interview result next to the decision. SAFETY: the
       // recommendation comes from `submittedRecommendations` (`pack.prepare`: admins and recruiters on the job) or
       // `getScorecard`, which returns the scorecard only to its interviewer and admins; never to a hiring owner.
