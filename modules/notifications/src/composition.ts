@@ -1081,7 +1081,9 @@ async function record(
   cause?: { id: string; occurredAt: Date },
 ) {
   const notice = noticeFor(happened);
-  const userIds = await recipientsOf(reads, tx, workspaceId, notice);
+  // Nobody is told of their own approval (AIV-P1-788).
+  const approver = happened.event === 'guide_approved' ? happened.approvedBy : null;
+  const userIds = (await recipientsOf(reads, tx, workspaceId, notice)).filter((id) => id !== approver);
   const { to: _to, ...row } = notice;
   // Whose own email was queued, in the action's transaction, before this event was relayed.
   const template = SPOKEN_BY[notice.subject];
@@ -1111,6 +1113,10 @@ export type InboxReads = RecipientReads & {
     workspaceId: string,
     requestId: string,
   ): Promise<{ requestedBy: string; jobId: string; candidateId: string } | null>;
+  /** Who approved the scoring guide version; null when nobody is on record. */
+  approver(tx: Tx, workspaceId: string, rubricVersionId: string): Promise<string | null>;
+  /** Whether any application has reached the job. */
+  hasCvs(tx: Tx, workspaceId: string, jobId: string): Promise<boolean>;
   arrival(
     tx: Tx,
     workspaceId: string,
@@ -1197,11 +1203,17 @@ export function createInboxHandlers(config: {
     handler(
       'guide-approved',
       events.rubricApproved,
-      async (_tx, _w, { jobId }) => ({ event: 'guide_approved', jobId }),
+      async (tx, w, { jobId, rubricVersionId }) =>
+        (await reads.hasCvs(tx, w, jobId))
+          ? null
+          : { event: 'guide_approved', jobId, approvedBy: await reads.approver(tx, w, rubricVersionId) },
       (p) => p.rubricVersionId,
     ),
     handler('cv-arrived', events.applicationReceived, async (tx, w, { sourceId }) => {
       const found = await reads.arrival(tx, w, sourceId);
+      // CVs are in: "You can add CVs now" no longer needs anyone (AIV-P1-786).
+      if (found)
+        await closeNotifications({ tx, workspaceId: w }, { subject: 'guide_approved', refId: found.jobId, at: now() });
       // A link a member added by hand is not a CV that came in.
       return found && !found.addedBy ? { event: 'cv_arrived', jobId: found.jobId, candidateId: found.personId } : null;
     }),

@@ -59,7 +59,7 @@ export type Recipient =
 export type Happened = { jobId: string } & (
   | { event: 'proof_sent'; candidateId: string; askedBy: string }
   | { event: 'guide_sent' }
-  | { event: 'guide_approved' }
+  | { event: 'guide_approved'; approvedBy?: string | null }
   | { event: 'cv_arrived'; candidateId: string }
   | { event: 'scorecard_due'; candidateId: string; interviewId: string; interviewer: string; scheduledAt: Date }
   | { event: 'interview_booked'; candidateId: string; interviewId: string; interviewer: string }
@@ -97,7 +97,8 @@ export function noticeFor(h: Happened): Notice {
     case 'guide_sent':
       return notice('guide_to_approve', { type: 'hiring_owner' });
     case 'guide_approved':
-      return notice('guide_approved', { type: 'recruiters' });
+      // The job is its one record, so the first CV closes it (AIV-P1-786).
+      return notice('guide_approved', { type: 'recruiters' }, { refId: h.jobId });
     case 'cv_arrived':
       return notice('cv_received', { type: 'recruiters' }, { candidateId: h.candidateId });
     case 'scorecard_due':

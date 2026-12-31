@@ -631,6 +631,13 @@ export const readApplicationSourceAsSystem = (tx: Tx, workspaceId: string, sourc
   intakeStore(tx).findSource(workspaceId, sourceId);
 
 /**
+ * Whether any application has reached the job, as the system reads it: "You can add CVs now" is not told then
+ * (AIV-P1-786).
+ */
+export const readJobHasApplicationsAsSystem = async (tx: Tx, workspaceId: string, jobId: string) =>
+  (await intakeStore(tx).listForJobs(workspaceId, [jobId])).length > 0;
+
+/**
  * The id of a person's application to a job as the system reads it, or null: the insights hire job (AIV-P2-032), wired
  * by the worker. Not authorised itself.
  */

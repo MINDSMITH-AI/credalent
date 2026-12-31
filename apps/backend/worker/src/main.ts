@@ -195,6 +195,7 @@ const {
   readApplicationsInPlayAsSystem,
   readApplicationIdAsSystem,
   readApplicationSourceAsSystem,
+  readJobHasApplicationsAsSystem,
   readApplicationStageAsSystem,
 } = await import('@credalent/intake/composition');
 const {
@@ -238,6 +239,7 @@ const {
   createListingModeration,
   createSkillReview,
   readJobAsSystem,
+  readRubricApproverAsSystem,
   readJobDomainAsSystem,
   readJobHiringOwnerAsSystem,
 } = await import('@credalent/jobs/composition');
@@ -924,6 +926,8 @@ const inboxReads = {
   canSee: canSeeJobAsSystem,
   job: readJobAsSystem,
   request: readRequestAsSystem,
+  approver: readRubricApproverAsSystem,
+  hasCvs: readJobHasApplicationsAsSystem,
   arrival: readApplicationSourceAsSystem,
   interview: readInterviewAsSystem,
   timeOffer: readTimeOfferAsSystem,
