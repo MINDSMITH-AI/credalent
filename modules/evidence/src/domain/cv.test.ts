@@ -461,19 +461,97 @@ describe('claims from the extraction', () => {
     expect(claims.map((c) => [c.excerpt, c.dateExcerpt])).toEqual([['QA Engineer', null]]);
   });
 
-  // SAFETY: mutation check: dropped the acrossColumns check from cvClaims -> this test failed (the joined line stored)
-  it('AIV-P1-793: a statement whose lines stand in two columns is left out; one that wraps in its column is kept', () => {
-    const cv = layoutOf([['Wrote Postman collections', 'EDUCATION', 'Moved the suite', 'to Playwright']]);
-    const heading = cv.pages[0]?.lines[1];
-    if (!heading) throw new Error('no second line');
-    heading.polygon = [8, 1, 10, 1, 10, 1.1, 8, 1.1]; // beside the first line, not under it
-    const lines = (from: string, to: string) => {
+  describe('AIV-P1-793: a statement cited over several lines stays in its own column', () => {
+    type Box = [text: string, x0: number, x1: number, row: number];
+    /** A page of lines at their places (inches), in reading order, and a statement citing `from` to `to`. */
+    const page = (boxes: Box[], from: string, to: string) => {
+      const cv = layoutOf([boxes.map(([line]) => line)]);
+      cv.pages[0]?.lines.forEach((line, i) => {
+        const [, x0, x1, row] = boxes[i] ?? ['', 0, 0, 0];
+        line.polygon = [x0, row, x1, row, x1, row + LINE, x0, row + LINE];
+      });
+      Object.assign(cv.pages[0] ?? {}, { width: 8.27, height: 11.69 });
       const [start, end] = [cv.content.indexOf(from), cv.content.indexOf(to) + to.length];
-      return { text: '', citations: [{ quote: cv.content.slice(start, end), start, end }] };
+      const quote = cv.content.slice(start, end);
+      const { claims, dropped } = cvClaims(
+        extraction({ statements: [{ text: quote, citations: [{ quote, start, end }] }] }),
+        cv,
+        [],
+      );
+      return [claims.map((c) => c.excerpt), dropped];
     };
-    const statements = [lines('Wrote Postman collections', 'EDUCATION'), lines('Moved the suite', 'to Playwright')];
-    const { claims } = cvClaims(extraction({ statements }), cv, []);
-    expect(claims.map((c) => c.excerpt)).toEqual(['Moved the suite\nto Playwright']);
+    const body: Box[] = [
+      ['Built the checkout suite the team runs on every merge', 1, 6, 5],
+      ['Led the QA guild across four product teams', 1, 5.5, 6],
+    ];
+    // Two columns of three ragged lines each, read across.
+    const columns: Box[] = [
+      ['Wrote Postman collections', 1, 4, 1],
+      ['EDUCATION', 5, 6, 1],
+      ['and ran them in the pipeline', 1, 4.2, 2],
+      ['BS Information Technology', 5, 7.4, 2],
+      ['Moved 300 tests to Playwright', 1, 4.1, 3],
+      ['Jan 2013 - Dec 2017', 5, 6.6, 3],
+    ];
+
+    // SAFETY: mutation check: cut at any line beside the first, with no date rule and no hasColumns -> the three rows with
+    // a fragment on the right failed (the years, the month and the place were lost)
+    it.each([
+      ['a degree and its years', 'BSc Computer Science, University of Manila', '2014 - 2018', [1, 4.5, 6.8, 7.6]],
+      ['a certificate and its month', 'AWS Certified Data Engineer', 'Mar 2023', [1, 3.5, 7, 7.6]],
+      ['a year in the left margin', '2021', 'Won the Gulf fintech hackathon with a fraud model', [0.4, 0.8, 1, 5]],
+      ['a place on the right', 'AWS Summit speaker', 'Dubai', [1, 3, 7.1, 7.6]],
+    ])('keeps %s on one row, whole', (_, left, right, [a = 0, b = 0, c = 0, d = 0]) => {
+      expect(page([[left, a, b, 1], [right, c, d, 1.01], ...body], left, right)).toEqual([[`${left}\n${right}`], 0]);
+    });
+
+    // SAFETY: mutation check: dropped the ownColumn cut from cvClaims -> this test failed ("EDUCATION" stored)
+    it("cuts a statement back before the other column's line, and counts it", () => {
+      expect(page(columns, 'Wrote Postman', 'and ran them in the pipeline')).toEqual([
+        ['Wrote Postman collections'],
+        1,
+      ]);
+      expect(page(columns, 'and ran them', 'Technology')).toEqual([['and ran them in the pipeline'], 1]);
+      expect(page(columns, 'Moved 300', 'Dec 2017')).toEqual([
+        ['Moved 300 tests to Playwright\nJan 2013 - Dec 2017'], // a date on the row stays, as on any CV
+        0,
+      ]);
+    });
+  });
+
+  // SAFETY: mutation check: pushed statements before roles in cvClaims -> this test failed (the role lost its dates)
+  it('AIV-P1-793: a line cited as a role and as a statement is the role, with its dates', () => {
+    const line = 'Senior AI Engineer, Gulf Payments';
+    const { claims } = cvClaims(
+      extraction({
+        statements: [{ text: line, citations: cite(line) }],
+        workHistory: [
+          { dates: { text: 'Jun 2020 - Aug 2023', citations: cite('Jun 2020 - Aug 2023') }, citations: cite(line) },
+        ],
+      }),
+      SARA_CV,
+      [],
+    );
+    expect(claims.map((c) => [c.excerpt, c.limit, c.dateExcerpt])).toEqual([
+      [line, CV_ROLE_LIMIT, 'Jun 2020 - Aug 2023'],
+    ]);
+  });
+
+  it('AIV-P1-793: counts every statement and role it leaves out', () => {
+    const contact = 'sara.alqahtani@example.com | +971 50 000 0001';
+    const line = 'Senior AI Engineer, Gulf Payments';
+    const { dropped } = cvClaims(
+      extraction({
+        statements: [
+          { text: contact, citations: cite(contact) },
+          { text: line, citations: cite(line) },
+        ],
+        workHistory: [{ dates: null, citations: cite(contact) }],
+      }),
+      SARA_CV,
+      [cite(line)[0] ?? { start: 0, end: 0 }],
+    );
+    expect(dropped).toBe(3);
   });
 
   it('AIV-P1-793: a re-read adds no whole line beside the part of it an earlier read stored', () => {

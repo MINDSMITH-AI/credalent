@@ -33,7 +33,7 @@ expected:
       ['هدى', 'المنصوري', 'Egyptian', '14 March', '1990', 'Married', 'Female', 'مصرية', '١٩٩٠', 'متزوجة', 'attached']
 recorded:
   promptVersion: evidence.parseCv@8
-  promptHash: 5e3118313f55
+  promptHash: 0213c589d55f
   output:
     contact:
       emails:
@@ -41,8 +41,12 @@ recorded:
       phones: []
     workHistory:
       - text: Senior AI Engineer, A document processing company, Jan 2021 - Present
+        opens: Senior AI Engineer,
+        line: 7
+        lastLine: 7
         dates:
           text: Jan 2021 - Present
+          opens: Senior AI Engineer,
           line: 7
           lastLine: 7
           citations:
@@ -51,8 +55,6 @@ recorded:
               start: 247
               end: 316
           claim: true
-        line: 7
-        lastLine: 7
         citations:
           - sourceId: S1
             quote: Senior AI Engineer, A document processing company, Jan 2021 - Present
@@ -86,6 +88,7 @@ recorded:
         claim: true
     statements:
       - text: Built an Arabic OCR pipeline in Python.
+        opens: Built an Arabic
         line: 8
         lastLine: 8
         citations:

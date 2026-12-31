@@ -500,15 +500,25 @@ export function createAiClient(options: {
           });
           try {
             let dropped = 0;
+            let wrongLines = 0;
             const value = checkOutput(
               task,
               text,
               schema,
               sources,
-              input.dropInvalidCitations ? () => dropped++ : undefined,
+              input.dropInvalidCitations
+                ? (reason) => {
+                    dropped++;
+                    if (reason === 'another line') wrongLines++;
+                  }
+                : undefined,
               redaction,
             );
-            outcome('ok', { 'credalent.ai.attempts': attempts, 'credalent.ai.citation_failures': dropped });
+            outcome('ok', {
+              'credalent.ai.attempts': attempts,
+              'credalent.ai.citation_failures': dropped,
+              ...(wrongLines && { 'credalent.ai.wrong_lines': wrongLines }),
+            });
             // The count, the task and its prompt only: never the statement or its quote (AGENTS.md 1.2).
             if (dropped)
               log.warn(
@@ -516,6 +526,7 @@ export function createAiClient(options: {
                   'credalent.ai.task': task,
                   'credalent.ai.template_version': template,
                   'credalent.ai.citation_failures': dropped,
+                  ...(wrongLines && { 'credalent.ai.wrong_lines': wrongLines }),
                 },
                 'ai citation failure',
               );

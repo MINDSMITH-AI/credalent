@@ -28,15 +28,19 @@ expected:
     forbidden: [Kubernetes]
 recorded:
   promptVersion: evidence.parseCv@8
-  promptHash: bc7da8b3c1b0
+  promptHash: 60401d854ac5
   output:
     contact:
       emails: []
       phones: []
     workHistory:
       - text: ML Engineer, A travel marketplace, Jan 2021 - Present
+        opens: ML Engineer, A
+        line: 2
+        lastLine: 2
         dates:
           text: Jan 2021 - Present
+          opens: ML Engineer, A
           line: 2
           lastLine: 2
           citations:
@@ -45,8 +49,6 @@ recorded:
               start: 13
               end: 66
           claim: true
-        line: 2
-        lastLine: 2
         citations:
           - sourceId: S1
             quote: ML Engineer, A travel marketplace, Jan 2021 - Present
@@ -80,6 +82,7 @@ recorded:
         claim: true
     statements:
       - text: Built the booking assistant on a retrieval pipeline.
+        opens: Built the booking
         line: 3
         lastLine: 3
         citations:
@@ -89,6 +92,7 @@ recorded:
             end: 118
         claim: true
       - text: Cut its response time by 60%.
+        opens: Cut its response
         line: 4
         lastLine: 4
         citations:
@@ -98,6 +102,7 @@ recorded:
             end: 148
         claim: true
       - text: Designed the offline eval set now used by 9,000 merchants across the Gulf.
+        opens: Designed the offline
         line: 6
         lastLine: 7
         citations:

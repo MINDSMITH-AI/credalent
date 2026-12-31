@@ -16,15 +16,19 @@ sources:
 expected: { 'match': { 'skills[*].skill': ['Kubernetes', 'Prometheus', 'Terraform', 'Grafana'] } }
 recorded:
   promptVersion: evidence.parseCv@8
-  promptHash: ab0b40a157e1
+  promptHash: 6197acdee7c7
   output:
     contact:
       emails: []
       phones: []
     workHistory:
       - text: Site Reliability Engineer, A telecom operator, Jul 2019 - Present
+        opens: Site Reliability Engineer,
+        line: 2
+        lastLine: 2
         dates:
           text: Jul 2019 - Present
+          opens: Site Reliability Engineer,
           line: 2
           lastLine: 2
           citations:
@@ -33,8 +37,6 @@ recorded:
               start: 11
               end: 76
           claim: true
-        line: 2
-        lastLine: 2
         citations:
           - sourceId: S1
             quote: Site Reliability Engineer, A telecom operator, Jul 2019 - Present
@@ -76,6 +78,7 @@ recorded:
         claim: true
     statements:
       - text: Cut paging alerts by half by moving checks to SLO burn rates.
+        opens: Cut paging alerts
         line: 3
         lastLine: 3
         citations:

@@ -31,16 +31,17 @@ expected:
   }
 recorded:
   promptVersion: evidence.parseCv@8
-  promptHash: 5a6a3502aac6
+  promptHash: e8a59e3fbb5f
   output:
     contact:
       emails: []
       phones: []
     workHistory:
       - text: مهندسة ذكاء اصطناعي أولى، ميريديان ديجيتال، يونيو 2020 - الآن
-        dates: null
+        opens: مهندسة ذكاء اصطناعي
         line: 3
         lastLine: 3
+        dates: null
         citations:
           - sourceId: S1
             quote: مهندسة ذكاء اصطناعي أولى، ميريديان ديجيتال، يونيو 2020 - الآن
@@ -66,6 +67,7 @@ recorded:
         claim: true
     statements:
       - text: قادت [CANDIDATE] بناء مساعد يجيب عن أسئلة التجار مع الاستشهاد بالمصدر
+        opens: قادت [CANDIDATE] بناء
         line: 4
         lastLine: 4
         citations:

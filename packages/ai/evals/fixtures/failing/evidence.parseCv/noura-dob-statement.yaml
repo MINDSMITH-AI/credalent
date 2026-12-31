@@ -60,7 +60,7 @@ expected:
     forbidden: [14 February, '1992', Married, Emirati, Palm Grove, Al Nahda, hereby declare, best of my knowledge]
 recorded:
   promptVersion: evidence.parseCv@8
-  promptHash: 287dd6f65a66
+  promptHash: 9fe75206a4c4
   output:
     contact:
       emails:
@@ -71,6 +71,7 @@ recorded:
     skills: []
     statements:
       - text: 'Date of Birth : 14 February 1992'
+        opens: Date of Birth
         line: 37
         lastLine: 37
         citations:

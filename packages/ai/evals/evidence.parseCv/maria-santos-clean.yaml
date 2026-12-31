@@ -25,16 +25,17 @@ expected:
   }
 recorded:
   promptVersion: evidence.parseCv@8
-  promptHash: ed108c957684
+  promptHash: 485bed15d46e
   output:
     contact:
       emails: []
       phones: []
     workHistory:
       - text: '[CANDIDATE], Senior AI Engineer.'
-        dates: null
+        opens: '[CANDIDATE], Senior AI'
         line: 1
         lastLine: 1
+        dates: null
         citations:
           - sourceId: S1
             quote: Senior AI Engineer
@@ -68,6 +69,7 @@ recorded:
         claim: true
     statements:
       - text: Built a document question-answering assistant for an insurance claims team.
+        opens: Built a document
         line: 2
         lastLine: 2
         citations:
@@ -77,6 +79,7 @@ recorded:
             end: 108
         claim: true
       - text: Wrote the retrieval evaluation notebook the team ran before each release.
+        opens: Wrote the retrieval
         line: 3
         lastLine: 3
         citations:
@@ -86,6 +89,7 @@ recorded:
             end: 182
         claim: true
       - text: Maintained the Python services that index policy documents.
+        opens: Maintained the Python
         line: 4
         lastLine: 4
         citations:

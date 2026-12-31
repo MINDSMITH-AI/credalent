@@ -27,16 +27,17 @@ expected:
         - Selenium
 recorded:
   promptVersion: evidence.parseCv@8
-  promptHash: af591c22e8c0
+  promptHash: 824280d3d36f
   output:
     contact:
       emails: []
       phones: []
     workHistory:
       - text: QA Engineer
-        dates: null
+        opens: QA Engineer
         line: 2
         lastLine: 2
+        dates: null
         citations:
           - sourceId: S1
             quote: QA Engineer
@@ -54,6 +55,7 @@ recorded:
         claim: true
     statements:
       - text: Expert in testing.
+        opens: Expert in testing.
         line: 3
         lastLine: 3
         citations:
@@ -63,6 +65,7 @@ recorded:
             end: 40
         claim: true
       - text: Very strong problem solver.
+        opens: Very strong problem
         line: 4
         lastLine: 4
         citations:

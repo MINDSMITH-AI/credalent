@@ -17,6 +17,8 @@ export const cvAnswer = (words: Words) => JSON.stringify({ words });
 
 const flat = (text: string) => text.replace(/\s+/g, ' ');
 
+const opens = (line: string) => line.split(' ').slice(0, 3).join(' ');
+
 function pointAt(prompt: unknown, { words }: { words: Words }): string {
   const shown = [...JSON.stringify(prompt).matchAll(/(?<=\\n)\d+\| (.*?)(?=\\n)/g)].map((m) =>
     flat(JSON.parse(`"${m[1] ?? ''}"`) as string),
@@ -30,8 +32,8 @@ function pointAt(prompt: unknown, { words }: { words: Words }): string {
             .join(' ')
             .includes(flat(quote))
         )
-          return { line: i + 1, lastLine: i + length };
-    return { line: shown.length + 1, lastLine: shown.length + 1 };
+          return { opens: opens(shown[i] ?? ''), line: i + 1, lastLine: i + length };
+    return { opens: opens(quote), line: shown.length + 1, lastLine: shown.length + 1 };
   };
   return JSON.stringify({
     contact: words.contact ?? { emails: [], phones: [] },

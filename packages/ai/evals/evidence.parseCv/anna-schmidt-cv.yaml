@@ -17,15 +17,19 @@ expected:
   { 'match': { 'workHistory[*].dates.text': ['2019 - 2023'], 'skills[*].skill': ['Playwright', 'TypeScript', 'k6'] } }
 recorded:
   promptVersion: evidence.parseCv@8
-  promptHash: 638750b1b000
+  promptHash: 21a89ad8cde7
   output:
     contact:
       emails: []
       phones: []
     workHistory:
       - text: QA Engineer, A ride-hailing app, 2019 - 2023
+        opens: QA Engineer, A
+        line: 2
+        lastLine: 2
         dates:
           text: 2019 - 2023
+          opens: QA Engineer, A
           line: 2
           lastLine: 2
           citations:
@@ -34,8 +38,6 @@ recorded:
               start: 13
               end: 57
           claim: true
-        line: 2
-        lastLine: 2
         citations:
           - sourceId: S1
             quote: QA Engineer, A ride-hailing app, 2019 - 2023
@@ -69,6 +71,7 @@ recorded:
         claim: true
     statements:
       - text: Wrote the end-to-end checkout suite in Playwright.
+        opens: Wrote the end-to-end
         line: 3
         lastLine: 3
         citations:

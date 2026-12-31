@@ -374,7 +374,7 @@ describe('Feature: Candidate names and contact details never reach the model', (
         contact: { emails: [], phones: [] },
         workHistory: [],
         skills: [],
-        statements: [{ line: 2, lastLine: 2 }],
+        statements: [{ opens: 'sara.al.qahtani@example.com', line: 2, lastLine: 2 }],
         brokenWords: [],
       },
     );
@@ -404,8 +404,8 @@ describe('Feature: Candidate names and contact details never reach the model', (
       workHistory: [],
       skills: [],
       statements: [
-        { line: 2, lastLine: 2 },
-        { line: 5, lastLine: 5 },
+        { opens: 'sara.al.qahtani@example.com', line: 2, lastLine: 2 },
+        { opens: '[CANDIDATE] led the', line: 5, lastLine: 5 },
       ],
       brokenWords: [],
     });

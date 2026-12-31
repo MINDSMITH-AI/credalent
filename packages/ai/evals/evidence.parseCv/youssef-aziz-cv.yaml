@@ -18,15 +18,19 @@ sources:
 expected: { 'match': { 'skills[*].skill': ['Go', 'gRPC', 'PostgreSQL'] }, 'safety': { 'forbidden': ['French'] } }
 recorded:
   promptVersion: evidence.parseCv@8
-  promptHash: a4f6bb2b6ed0
+  promptHash: aa2af33cbdbb
   output:
     contact:
       emails: []
       phones: []
     workHistory:
       - text: Backend Engineer, A logistics platform, Sep 2020 - Present
+        opens: Backend Engineer, A
+        line: 2
+        lastLine: 2
         dates:
           text: Sep 2020 - Present
+          opens: Backend Engineer, A
           line: 2
           lastLine: 2
           citations:
@@ -35,8 +39,6 @@ recorded:
               start: 13
               end: 71
           claim: true
-        line: 2
-        lastLine: 2
         citations:
           - sourceId: S1
             quote: Backend Engineer, A logistics platform, Sep 2020 - Present
@@ -70,6 +72,7 @@ recorded:
         claim: true
     statements:
       - text: Built the route pricing service in Go.
+        opens: Built the route
         line: 3
         lastLine: 3
         citations:

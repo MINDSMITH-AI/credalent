@@ -70,7 +70,7 @@ expected:
       ['Built the Playwright end-to-end suite for the shipment tracking portal, 420 tests run on every pull request']
 recorded:
   promptVersion: evidence.parseCv@8
-  promptHash: 21a750c97142
+  promptHash: 8125254321ee
   output:
     contact:
       emails:
@@ -79,8 +79,12 @@ recorded:
         - +44 7700 900123
     workHistory:
       - text: Senior QA Engineer
+        opens: Senior QA Engineer
+        line: 11
+        lastLine: 11
         dates:
           text: 2021 – Present
+          opens: 2021 – Present
           line: 13
           lastLine: 13
           citations:
@@ -89,8 +93,6 @@ recorded:
               start: 238
               end: 252
           claim: true
-        line: 11
-        lastLine: 11
         citations:
           - sourceId: S1
             quote: Senior QA Engineer
@@ -98,8 +100,12 @@ recorded:
             end: 208
         claim: true
       - text: QA Engineer
+        opens: QA Engineer
+        line: 29
+        lastLine: 29
         dates:
           text: 2018 – 2021
+          opens: 2018 – 2021
           line: 31
           lastLine: 31
           citations:
@@ -108,8 +114,6 @@ recorded:
               start: 627
               end: 638
           claim: true
-        line: 29
-        lastLine: 29
         citations:
           - sourceId: S1
             quote: QA Engineer
@@ -167,6 +171,7 @@ recorded:
         claim: true
     statements:
       - text: Built the Playwright end-to-end suite for the shipment tracking portal, 420 tests run on every pull request
+        opens: Built the Playwright
         line: 14
         lastLine: 18
         citations:
@@ -181,6 +186,7 @@ recorded:
             end: 362
         claim: true
       - text: Cut the regression run from 3 hours to 25 minutes by running the tests in parallel on CI
+        opens: Cut the regression
         line: 19
         lastLine: 22
         citations:
@@ -194,6 +200,7 @@ recorded:
             end: 453
         claim: true
       - text: Wrote API contract tests for the booking service in REST Assured
+        opens: Wrote API contract
         line: 23
         lastLine: 25
         citations:
@@ -206,6 +213,7 @@ recorded:
             end: 520
         claim: true
       - text: Reduced ﬂaky tests by replacing ﬁxed sleeps with explicit waits
+        opens: Reduced ﬂaky tests
         line: 26
         lastLine: 28
         citations:
@@ -218,6 +226,7 @@ recorded:
             end: 586
         claim: true
       - text: Automated the checkout regression pack with Selenium and Java
+        opens: Automated the checkout
         line: 32
         lastLine: 34
         citations:
@@ -230,6 +239,7 @@ recorded:
             end: 702
         claim: true
       - text: Logged defects in Jira with steps to reproduce and the failing build
+        opens: Logged defects in
         line: 35
         lastLine: 37
         citations:
@@ -242,6 +252,7 @@ recorded:
             end: 773
         claim: true
       - text: Ran load tests with JMeter before the seasonal sales
+        opens: Ran load tests
         line: 38
         lastLine: 40
         citations:
@@ -254,6 +265,7 @@ recorded:
             end: 828
         claim: true
       - text: BSc Computer Science, 2017
+        opens: BSc Computer Science,
         line: 44
         lastLine: 44
         citations:

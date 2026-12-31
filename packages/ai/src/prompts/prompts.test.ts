@@ -13,7 +13,7 @@ import {
   suggestQuestionsRequest,
   suggestQuestionsSchema,
 } from './assessment.suggestQuestions.ts';
-import { checkOutput, InvalidCitation, SchemaMismatch, schemaRules } from '../citations.ts';
+import { checkOutput, formatSources, InvalidCitation, SchemaMismatch, schemaRules } from '../citations.ts';
 import {
   DRAFT_CALIBRATION_VERSION,
   draftCalibrationRequest,
@@ -369,23 +369,36 @@ describe('evidence.mapToCompetency prompt (AIV-P2-080)', () => {
   });
 });
 
+/** One line cited with the words said to open it. */
+const citedAt = (opens: string, line: number) => ({ opens, line, lastLine: line });
+
 const readCv = (text: string, answer: object, names = ['Kristine Dela Cruz']) => {
   const cv = [{ id: 'cv', kind: 'cv' as const, text }];
+  const redaction = redactSources(cv, { names, emails: [], phones: [] }, true);
+  // Each item opens as its line does, unless the test says otherwise.
+  const shown = formatSources(redaction.sources, false, true).split('\n').slice(1, -1);
+  const opening = (_: string, item: unknown): unknown =>
+    item && typeof item === 'object' && 'lastLine' in item && !('opens' in item)
+      ? { ...item, opens: (shown[Number((item as { line?: number }).line) - 1] ?? '').split(' ').slice(1, 4).join(' ') }
+      : item;
   let dropped = 0;
   const out = checkOutput(
     'evidence.parseCv',
-    JSON.stringify({
-      contact: { emails: [], phones: [] },
-      workHistory: [],
-      skills: [],
-      statements: [],
-      brokenWords: [],
-      ...answer,
-    }),
+    JSON.stringify(
+      {
+        contact: { emails: [], phones: [] },
+        workHistory: [],
+        skills: [],
+        statements: [],
+        brokenWords: [],
+        ...answer,
+      },
+      opening,
+    ),
     parseCvRequest(cv).schema,
     cv,
     () => dropped++,
-    redactSources(cv, { names, emails: [], phones: [] }, true),
+    redaction,
   );
   // Every offset cuts the words from the text as it is stored; only a broken word is closed.
   const cuts = [...out.workHistory, ...out.skills, ...out.statements].flatMap((i) =>
@@ -401,7 +414,10 @@ describe('evidence.parseCv (AIV-P1-159, AIV-P1-251, AIV-P1-793)', () => {
     expect(PARSE_CV_SYSTEM).toContain('Point at the CV by these numbers and never write a statement or a role out');
     expect(PARSE_CV_SYSTEM).toContain('the current one too (a start date and no end date, or "Present")');
     expect(PARSE_CV_SYSTEM).toContain("never the employer's line below it");
-    expect(PARSE_CV_SYSTEM).toContain('The dates have their own line and lastLine');
+    expect(PARSE_CV_SYSTEM).toContain('The dates have their own opens, line and lastLine');
+    expect(PARSE_CV_SYSTEM).toContain(
+      'opens is the first three words of that first line, copied from it exactly as shown',
+    );
     expect(PARSE_CV_SYSTEM).toContain("they are still that role's dates");
     expect(PARSE_CV_SYSTEM).toContain('a line of the other column');
   });
@@ -434,7 +450,7 @@ describe('evidence.parseCv (AIV-P1-159, AIV-P1-251, AIV-P1-793)', () => {
 
   // SAFETY: mutation check: dropped the codeCitationProblem check from linesSpan -> "runs past the end" failed (clamped to
   // the last line); the MAX_CITED_LINES bound -> "a whole section"; the BOUNDARY check -> "two bulleted items"; the
-  // ITEM_MARK count -> "two dashed items"
+  // ITEM_MARK check -> "two dashed items"
   it.each([
     ['a line past the end', at(13)],
     ['a range that runs past the end', at(12, 13)],
@@ -454,6 +470,73 @@ describe('evidence.parseCv (AIV-P1-159, AIV-P1-251, AIV-P1-793)', () => {
     const skills = ['LangGraph', 'LangChain', 'Java', 'Playwright'].map((skill) => ({ skill, line: 1 }));
     const { quotes, dropped } = readCv('LangGraph, JavaScript\nPlaywright', { skills });
     expect([quotes, dropped]).toEqual([['LangGraph'], 3]);
+  });
+
+  // SAFETY: mutation check: dropped the opensWith check from checkLines -> this test failed (the next line was stored)
+  it('refuses a real line that does not open with the words the model copied: an off-by-one number', () => {
+    const cv = 'Built the suite in Playwright\n• Led the QA guild\nQA Lead\nJan 2018 – Feb 2022\nk6';
+    const dates = (opens: string, line: number) => ({ text: 'Jan 2018 – Feb 2022', ...citedAt(opens, line) });
+    const { quotes, dropped } = readCv(cv, {
+      statements: [
+        citedAt('Built the suite', 1),
+        citedAt('Built the suite', 2),
+        citedAt('• Led the', 2), // the list marker is layout
+        citedAt('built the suite', 1), // case is not
+        citedAt('Built the su', 1), // half a word
+        citedAt('', 1),
+        citedAt('k6', 5), // a line shorter than three words
+      ],
+      workHistory: [
+        { ...citedAt('QA Lead', 3), dates: dates('Jan 2018 –', 4) },
+        { ...citedAt('QA Lead', 2), dates: null },
+        { ...citedAt('QA Lead', 3), dates: dates('Jan 2018 –', 5) },
+      ],
+    });
+    expect([quotes, dropped]).toEqual([['QA Lead', 'Built the suite in Playwright', 'Led the QA guild', 'k6'], 6]);
+  });
+
+  // SAFETY: mutation check: refused two marks only, whatever the first line -> the first two rows failed; dropped the
+  // DASHED_DATE exception -> "a date broken before its dash" failed
+  it.each([
+    ['a role and the item under it', 'Senior QA Engineer\n- Led team of 5', 1],
+    ['the tail of a sentence and the next item', 'by caching\n- Led team of 5', 1],
+    ['a date broken before its dash', 'Jun 2020\n- Aug 2023', 0],
+  ])('a list item is never joined to text above it: %s', (_, cv, refused) => {
+    expect(readCv(cv, { statements: [at(1, 2)] }).dropped).toBe(refused);
+  });
+
+  // SAFETY: mutation check: trimmed a leading dot always (identifiers.ts original) -> this test failed ("NET")
+  it('keeps the dot a skill or a statement starts with', () => {
+    const skills = ['.NET', '.NET Core', 'C#'].map((skill) => ({ skill, line: 1 }));
+    const { quotes, out } = readCv('Skills: .NET, .NET Core, C#\n.NET services moved to Azure.', {
+      skills,
+      statements: [at(2)],
+    });
+    expect(quotes).toEqual(['.NET', '.NET Core', 'C#', '.NET services moved to Azure']);
+    expect(out.skills.map((s) => s.skill)).toEqual(['.NET', '.NET Core', 'C#']);
+  });
+
+  // SAFETY: mutation check: emptied the ABBREVIATED rule -> this test failed ("Manager, Acme" could be cited alone)
+  it.each([
+    'Asst. Manager, Acme, 2020 - 2023',
+    'Sr. Software Engineer',
+    'B.Sc. Computer Science',
+    'Ph.D. Physics, M.Eng. Robotics',
+    'Compared AWS vs. Azure for Dr. J. Omar',
+  ])('does not number %j in two', (line) => {
+    expect(readCv(line, { statements: [at(1)] }).quotes).toEqual([line]);
+    expect(readCv(line, { statements: [at(2)] }).dropped).toBe(1);
+  });
+
+  // SAFETY: mutation check: split a contact line only when it holds an "@", and never at a comma or a dash -> the phone,
+  // comma and dash rows failed
+  it.each([
+    ['Kristine Dela Cruz | +971 50 000 0001 | Senior QA Lead', 3],
+    ['Kristine Dela Cruz, Senior QA Lead, kristine@example.com', 2],
+    ['Kristine Dela Cruz - Senior QA Lead - kristine@example.com', 2],
+    ['Kristine Dela Cruz · 050 123 4567 · Senior QA Lead', 3],
+  ])('numbers the title apart from the contact beside it: %s', (header, line) => {
+    expect(readCv(header, { workHistory: [{ ...at(line), dates: null }] }).quotes).toEqual(['Senior QA Lead']);
   });
 
   it('a schema error still rejects the whole answer', () => {

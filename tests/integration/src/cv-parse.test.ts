@@ -558,6 +558,7 @@ describe('Scenario: CV parsing may send the candidate own email and phone, never
     expect(sent).toMatch(/1\| \[CANDIDATE\]\W+n2\| sara\.al\.qahtani@example\.com\W+n3\| \+44 7700 900123/);
     expect(sent).not.toMatch(/sara al qahtani/i);
     expect(telemetry).not.toMatch(/sara|qahtani|900123|\[CANDIDATE\]/i);
+    expect(telemetry).toContain('cv claims left out'); // the statement citing the email, counted (AIV-P1-793)
     // The statement is a claim cut to the CV's words without the name (AIV-P2-080); the one repeating the email is dropped.
     expect(parsed.items.map((i) => [i.excerpt, i.provenance])).toContainEqual([
       'led the Gulf Arabic eval set',
@@ -2403,7 +2404,7 @@ describe('Feature: Spent AI budget delays CV parsing instead of failing it (AIV-
         contact: { emails: [], phones: [] },
         workHistory: [],
         skills: [],
-        statements: [{ line: 2 }],
+        statements: [{ opens: 'Led the fraud', line: 2 }],
         brokenWords: [],
       }),
     ],

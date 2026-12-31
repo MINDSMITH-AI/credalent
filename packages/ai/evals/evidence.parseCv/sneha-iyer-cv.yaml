@@ -27,15 +27,19 @@ expected:
   }
 recorded:
   promptVersion: evidence.parseCv@8
-  promptHash: 4440b4ca51c9
+  promptHash: 429f456a68c1
   output:
     contact:
       emails: []
       phones: []
     workHistory:
       - text: Data Engineer, A payments startup, Feb 2022 - Oct 2024
+        opens: Data Engineer, A
+        line: 2
+        lastLine: 2
         dates:
           text: Feb 2022 - Oct 2024
+          opens: Data Engineer, A
           line: 2
           lastLine: 2
           citations:
@@ -44,8 +48,6 @@ recorded:
               start: 11
               end: 65
           claim: true
-        line: 2
-        lastLine: 2
         citations:
           - sourceId: S1
             quote: Data Engineer, A payments startup, Feb 2022 - Oct 2024
@@ -87,6 +89,7 @@ recorded:
         claim: true
     statements:
       - text: Moved nightly settlement reports from cron scripts to Airflow.
+        opens: Moved nightly settlement
         line: 3
         lastLine: 3
         citations:
@@ -96,6 +99,7 @@ recorded:
             end: 127
         claim: true
       - text: B.Tech in Computer Science, 2021
+        opens: B.Tech in Computer
         line: 4
         lastLine: 4
         citations:
@@ -105,6 +109,7 @@ recorded:
             end: 161
         claim: true
       - text: AWS Certified Data Engineer
+        opens: AWS Certified Data
         line: 5
         lastLine: 5
         citations:

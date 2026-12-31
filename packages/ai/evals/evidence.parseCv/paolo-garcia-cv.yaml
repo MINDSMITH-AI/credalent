@@ -19,15 +19,19 @@ expected:
   { 'match': { 'workHistory[*].dates.text': ['Jan 2021 - Present'], 'skills[*].skill': ['Python', 'Kafka', 'dbt'] } }
 recorded:
   promptVersion: evidence.parseCv@8
-  promptHash: 158aac962c82
+  promptHash: e32e6af6c7b6
   output:
     contact:
       emails: []
       phones: []
     workHistory:
       - text: ML Engineer, A travel marketplace, Jan 2021 - Present
+        opens: ML Engineer, A
+        line: 2
+        lastLine: 2
         dates:
           text: Jan 2021 - Present
+          opens: ML Engineer, A
           line: 2
           lastLine: 2
           citations:
@@ -36,8 +40,6 @@ recorded:
               start: 13
               end: 66
           claim: true
-        line: 2
-        lastLine: 2
         citations:
           - sourceId: S1
             quote: ML Engineer, A travel marketplace, Jan 2021 - Present
@@ -71,6 +73,7 @@ recorded:
         claim: true
     statements:
       - text: Built a customer support assistant on a retrieval pipeline.
+        opens: Built a customer
         line: 3
         lastLine: 3
         citations:
@@ -80,6 +83,7 @@ recorded:
             end: 125
         claim: true
       - text: Designed the offline eval set used before each release.
+        opens: Designed the offline
         line: 4
         lastLine: 4
         citations:

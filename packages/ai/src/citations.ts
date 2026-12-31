@@ -31,11 +31,12 @@ export const cited = <T extends z.ZodRawShape>(item: z.ZodObject<T>) =>
 
 /**
  * A statement cited by whole lines (AIV-P1-793): its first and last line number in the call's one source, shown numbered
- * (`numberedLines` in client.ts). Code cuts the words; the checked item also carries them as `text`, as the model saw them.
+ * (`numberedLines` in client.ts), and `opens`, the first three words of its first line, so a wrong number is caught and
+ * never stores another real line. Code cuts the words; the checked item also carries them as `text`, as the model saw them.
  * An answer holding such items may list `brokenWords`: words a line end breaks in two, closed in what is cut.
  */
 export const onLines = <T extends z.ZodRawShape>(item: z.ZodObject<T>) =>
-  item.extend({ line: z.int(), lastLine: z.int() });
+  item.extend({ opens: z.string(), line: z.int(), lastLine: z.int() });
 /** One word or name cited by the line it is on (AIV-P1-793): the item's text must stand there, and is given back as the source writes it. */
 export const onLine = <T extends z.ZodRawShape>(item: z.ZodObject<T>) => item.extend({ line: z.int() });
 
@@ -105,7 +106,12 @@ export class UncitedOutput extends Error {
 export class InvalidCitation extends Error {
   override name = 'InvalidCitation';
   readonly reason:
-    'unknown source' | 'quote not in source' | 'lines not in source' | 'quotes removed text' | 'not a requested pair';
+    | 'unknown source'
+    | 'quote not in source'
+    | 'lines not in source'
+    | 'another line'
+    | 'quotes removed text'
+    | 'not a requested pair';
   constructor(
     task: string,
     label: string,
@@ -168,22 +174,26 @@ const tidyLayout = (text: string) =>
     .map((line) => line.replace(/\S.*$/, (rest) => rest.replace(/\s+/g, ' ').trimEnd()))
     .join('\n');
 
-// Where a line is numbered in parts: at a sentence end and, in a header line holding an email, between its parts. The
-// separator is captured, so `split` gives it back and the offsets stay true.
-const SENTENCE_END = /((?<=[.!?\u061F])\s+(?=[\p{Lu}\p{sc=Arabic}[]))/u;
-const HEADER_PART = /((?<=[.!?\u061F])\s+(?=[\p{Lu}\p{sc=Arabic}[])|\s[|·•]\s)/u;
+// Where a line is numbered in parts: at a sentence end and, in a header line holding an email or a phone, between its
+// parts. The separator is captured, so `split` gives it back and the offsets stay true.
+// SAFETY: a full stop after a short title word, a degree or an initial ends no sentence: "Asst. Manager" cited from its
+// second word on would store a more senior job than the CV claims.
+// shortcut: a short list; add the abbreviations pilot CVs split at.
+const ABBREVIATED = String.raw`(?<!(?:^|[\s(,/.])(?:Sr|Jr|Asst|Assoc|Dr|Mr|Mrs|Ms|Prof|Eng|Mgr|Dept|St|No|no|vs|Vs|\p{L}|\p{L}\.(?:Sc|Eng|Tech|Com))\.)`;
+const SENTENCE_END = String.raw`(?<=[.!?\u061F])${ABBREVIATED}\s+(?=[\p{Lu}\p{sc=Arabic}[])`;
+const SENTENCES = new RegExp(`(${SENTENCE_END})`, 'u');
+const HEADER_PARTS = new RegExp(String.raw`(${SENTENCE_END}|\s?[|·•]\s?|,\s|\s[-–—]\s)`, 'u');
+const HOLDS_CONTACT = /@|\+\s?\d[\d\s().-]{6,}\d|(?<![\d.])0\d{1,3}[\s-]?\d{3}[\s-]?\d{3,4}(?!\d)/;
 
 /**
  * The numbered lines of a source, as offsets in it, blank ones left out. A line of several sentences (a paragraph) is
  * numbered sentence by sentence, so an excerpt is the statement alone and text aimed at the AI beside it can be left out;
- * a header line holding an email is numbered part by part, so a title beside it is not lost with it.
- * shortcut: "Dr. Omar" reads as a sentence end, so a line may be numbered in two; the model then cites both. A phone with
- * no email does not split its line; widen both if pilot CVs lose a title or a sentence.
+ * a header line holding an email or a phone is numbered part by part, so a title beside it is not lost with it.
  */
 function sourceLines(text: string): { start: number; end: number }[] {
   return [...text.matchAll(/[^\r\n]+/g)].flatMap(({ index, 0: line }) => {
     let from = index;
-    return line.split(line.includes('@') ? HEADER_PART : SENTENCE_END).flatMap((piece, i) => {
+    return line.split(HOLDS_CONTACT.test(line) ? HEADER_PARTS : SENTENCES).flatMap((piece, i) => {
       const start = from + piece.length - piece.trimStart().length;
       from += piece.length;
       return i % 2 === 1 || !piece.trim() ? [] : [{ start, end: start + piece.trim().length }];
@@ -293,7 +303,11 @@ export function findQuote(text: string, quote: string): { start: number; end: nu
 // One line break between a letter and a lower-case letter: where a PDF may have broken a word ("m\nerchants").
 const WORD_BREAK = /(?<=\p{L})[^\S\n]*\n[^\S\n]*(?=\p{Ll})/gu;
 
-/** `text` with each word that `quote` writes whole closed again; a break `quote` reads as a space stays. */
+/**
+ * `text` with each word that `quote` writes whole closed again; a break `quote` reads as a space stays.
+ * shortcut: a line-cited answer's `brokenWords` stand for the whole CV, not one quote, and match inside a longer word:
+ * ["Notable", "into"] also joins "Not" / "able" and "in" / "to" elsewhere; ask for the line of each if a live run shows it.
+ */
 const closeBreaks = (text: string, quote: string) => {
   const words = flatten(quote).flat;
   return text.replace(WORD_BREAK, (gap, at: number) => {
@@ -347,10 +361,13 @@ export const findCited = (
 const MAX_CITED_LINES = 8;
 // What opens a list item besides a LIST_MARK: a dash, an arrow, a lone "o" (a hollow bullet), a number.
 const ITEM_MARK = /^(?:[-\u2013\u2014*\u2192]|o|\d+[.)])\s+/;
+// A date a PDF broke before its dash ("Jun 2020" / "- Aug 2023") opens no item.
+const DASHED_DATE =
+  /^[-\u2013\u2014]\s+(?:(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*\.?\s+\d{4}|\d{4}|\d{1,2}[./]\d{4}|Present|Current|Now|Ongoing)\b/i;
 
 /**
  * The words on lines `line` to `lastLine` of `text`, without the list marker that opens them, or undefined for lines that
- * are not there, a range out of order or longer than a sentence runs, or one holding two list items (AIV-P1-156).
+ * are not there, a range out of order or longer than a sentence runs, or one that runs into another list item (AIV-P1-156).
  * SAFETY: refused, never clamped to a line that exists.
  */
 function linesSpan(text: string, line: number, lastLine: number): { start: number; end: number } | undefined {
@@ -358,7 +375,8 @@ function linesSpan(text: string, line: number, lastLine: number): { start: numbe
   if (codeCitationProblem(lines.length, line, lastLine) || lastLine - line >= MAX_CITED_LINES) return undefined;
   const range = lines.slice(line - 1, lastLine);
   const [start, end] = [range[0]?.start ?? 0, range.at(-1)?.end ?? 0];
-  if (range.filter((l) => ITEM_MARK.test(text.slice(l.start, l.end))).length > 1) return undefined;
+  const shown = range.map((l) => text.slice(l.start, l.end));
+  if (shown.slice(1).some((l) => ITEM_MARK.test(l) && !DASHED_DATE.test(l))) return undefined;
   const { flat, at } = flatten(text.slice(start, end));
   const words = flat.replace(ENDS, '');
   if (!words || words.includes(BOUNDARY)) return undefined;
@@ -368,6 +386,19 @@ function linesSpan(text: string, line: number, lastLine: number): { start: numbe
     start: start + (at[from] ?? 0),
     end: start + charEnd(text.slice(start, end), at[opens + words.length - 1] ?? 0),
   };
+}
+
+/** `text` as its opening is compared: as a quote is, without the list marker before it. */
+const opening = (text: string) => flatten(text).flat.replace(ENDS, '').replace(ITEM_MARK, '');
+
+/**
+ * Whether a line opens with the words the model copied from it.
+ * shortcut: fewer than three words pass, and lines that open alike are not told apart; ask for more words if the live run
+ * shows a wrong line stored.
+ */
+function opensWith(line: string, words: string): boolean {
+  const [own, asked] = [opening(line), opening(words.replaceAll('&lt;', '<'))];
+  return asked !== '' && own.startsWith(asked) && !/^[\p{L}\p{N}]/u.test(own.slice(asked.length));
 }
 
 /** Where `text` holds `words` as words of their own, compared as `findQuote` does: "Java" is not in "JavaScript", nor "C" in "C++". */
@@ -421,7 +452,7 @@ function longestRun(text: string, quote: string): string | undefined {
 const claimOf = (kinds: SourceKind[]) =>
   kinds.some((kind) => CANDIDATE_WORDS.has(kind)) && kinds.every((kind) => BACKS_NOTHING.has(kind));
 
-type LineItem = { line: number; lastLine?: number; [key: string]: unknown };
+type LineItem = { line: number; lastLine?: number; opens?: string; [key: string]: unknown };
 
 /**
  * Parses the model's raw text against `schema` and the citation contract, or throws one of the three errors above.
@@ -436,7 +467,7 @@ export function checkOutput<S extends z.ZodType>(
   text: string,
   schema: S,
   sources: readonly Source[],
-  onDropped?: () => void,
+  onDropped?: (reason: InvalidCitation['reason']) => void,
   redaction?: Redaction,
 ): Checked<z.infer<S>> {
   let json: unknown;
@@ -463,7 +494,7 @@ export function checkOutput<S extends z.ZodType>(
       return check(element);
     } catch (error) {
       if (!onDropped || !(error instanceof InvalidCitation)) throw error;
-      onDropped();
+      onDropped(error.reason);
       return dropped;
     }
   };
@@ -487,6 +518,10 @@ export function checkOutput<S extends z.ZodType>(
     if (!lines) throw new InvalidCitation(task, sourceLabel(0), 'lines not in source');
     const claim = claimOf([source.kind]);
     if (lastLine !== undefined) {
+      // SAFETY: the line must be the one the model read: an off-by-one number would store a real but wrong claim.
+      const first = linesSpan(seen, line, line);
+      if (!first || !opensWith(seen.slice(first.start, first.end), item.opens ?? ''))
+        throw new InvalidCitation(task, sourceLabel(0), 'another line');
       const own = cut(0, source, lines, brokenWords);
       // SAFETY: a name a line end breaks in two passed the redaction, and the model may not say the word is broken.
       const joined = own.quote.replace(WORD_BREAK, '');

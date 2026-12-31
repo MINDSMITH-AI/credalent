@@ -25,7 +25,14 @@ describe('parseCvAnswerCounts', () => {
     const cv = 'Maria Santos\nSkills: Playwright, k6\nQA Engineer\nJan 2018 – Feb 2022';
     const completion = JSON.stringify({
       contact: { emails: [], phones: [] },
-      workHistory: [{ dates: { text: 'Jan 2018 – Feb 2022', line: 4, lastLine: 4 }, line: 3, lastLine: 3 }],
+      workHistory: [
+        {
+          opens: 'QA Engineer',
+          line: 3,
+          lastLine: 3,
+          dates: { text: 'Jan 2018 – Feb 2022', opens: 'Jan 2018 –', line: 4, lastLine: 4 },
+        },
+      ],
       skills: [
         { skill: 'Playwright', line: 2 },
         { skill: 'Selenium', line: 2 }, // not on that line: dropped by the check

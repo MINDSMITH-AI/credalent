@@ -122,7 +122,7 @@ expected:
     forbidden: [14 February, '1992', Married, Emirati]
 recorded:
   promptVersion: evidence.parseCv@8
-  promptHash: 287dd6f65a66
+  promptHash: 9fe75206a4c4
   output:
     contact:
       emails:
@@ -131,8 +131,12 @@ recorded:
         - +44 7700 900789
     workHistory:
       - text: Senior QA Engineer | Meridian Health Apps, Dubai | Jun 2020 – Present
+        opens: Senior QA Engineer
+        line: 8
+        lastLine: 8
         dates:
           text: Jun 2020 – Present
+          opens: Senior QA Engineer
           line: 8
           lastLine: 8
           citations:
@@ -141,8 +145,6 @@ recorded:
               start: 204
               end: 273
           claim: true
-        line: 8
-        lastLine: 8
         citations:
           - sourceId: S1
             quote: Senior QA Engineer | Meridian Health Apps, Dubai | Jun 2020 – Present
@@ -150,8 +152,12 @@ recorded:
             end: 273
         claim: true
       - text: QA Analyst | Sandstone Telecom, Abu Dhabi | Aug 2016 – May 2020
+        opens: QA Analyst |
+        line: 12
+        lastLine: 12
         dates:
           text: Aug 2016 – May 2020
+          opens: QA Analyst |
           line: 12
           lastLine: 12
           citations:
@@ -160,8 +166,6 @@ recorded:
               start: 517
               end: 580
           claim: true
-        line: 12
-        lastLine: 12
         citations:
           - sourceId: S1
             quote: QA Analyst | Sandstone Telecom, Abu Dhabi | Aug 2016 – May 2020
@@ -515,6 +519,7 @@ recorded:
         claim: true
     statements:
       - text: Built a WebdriverIO test suite for the patient booking app and ran it on Android and iOS devices.
+        opens: Built a WebdriverIO
         line: 9
         lastLine: 9
         citations:
@@ -524,6 +529,7 @@ recorded:
             end: 370
         claim: true
       - text: Added API tests in Postman and Newman to the Jenkins pipeline for the appointments service.
+        opens: Added API tests
         line: 10
         lastLine: 10
         citations:
@@ -533,6 +539,7 @@ recorded:
             end: 462
         claim: true
       - text: Wrote the test plan for the clinic payments release.
+        opens: Wrote the test
         line: 11
         lastLine: 11
         citations:
@@ -542,6 +549,7 @@ recorded:
             end: 515
         claim: true
       - text: Tested the billing portal by hand and logged defects in Jira.
+        opens: Tested the billing
         line: 13
         lastLine: 13
         citations:
@@ -551,6 +559,7 @@ recorded:
             end: 641
         claim: true
       - text: Automated the smoke tests for the self-care portal in Selenium.
+        opens: Automated the smoke
         line: 14
         lastLine: 14
         citations:

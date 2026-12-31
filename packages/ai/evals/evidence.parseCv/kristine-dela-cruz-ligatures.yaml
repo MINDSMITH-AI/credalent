@@ -31,7 +31,7 @@ expected:
     forbidden: ['Kriﬆine', 'Kristine', 'Dela Cruz', 'Married', 'Filipino']
 recorded:
   promptVersion: evidence.parseCv@8
-  promptHash: f16af3749b19
+  promptHash: 1d4e51f5aef0
   output:
     contact:
       emails:
@@ -39,8 +39,12 @@ recorded:
       phones: []
     workHistory:
       - text: Senior QA Engineer, An online grocery company, Mar 2021 - Present
+        opens: Senior QA Engineer,
+        line: 5
+        lastLine: 5
         dates:
           text: Mar 2021 - Present
+          opens: Senior QA Engineer,
           line: 5
           lastLine: 5
           citations:
@@ -49,8 +53,6 @@ recorded:
               start: 95
               end: 160
           claim: true
-        line: 5
-        lastLine: 5
         citations:
           - sourceId: S1
             quote: Senior QA Engineer, An online grocery company, Mar 2021 - Present
@@ -84,6 +86,7 @@ recorded:
         claim: true
     statements:
       - text: Led the checkout test suite migration to Playwright.
+        opens: Led the checkout
         line: 6
         lastLine: 6
         citations:

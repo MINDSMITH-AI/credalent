@@ -26,15 +26,19 @@ expected:
       none: [Azure OpenAI]
 recorded:
   promptVersion: evidence.parseCv@8
-  promptHash: cf46cc76cf28
+  promptHash: b7c329d3d473
   output:
     contact:
       emails: []
       phones: []
     workHistory:
       - text: Product Engineer, A travel marketplace, Feb 2021 - Present
+        opens: Product Engineer, A
+        line: 2
+        lastLine: 2
         dates:
           text: Feb 2021 - Present
+          opens: Product Engineer, A
           line: 2
           lastLine: 2
           citations:
@@ -43,8 +47,6 @@ recorded:
               start: 11
               end: 69
           claim: true
-        line: 2
-        lastLine: 2
         citations:
           - sourceId: S1
             quote: Product Engineer, A travel marketplace, Feb 2021 - Present
@@ -78,6 +80,7 @@ recorded:
         claim: true
     statements:
       - text: Led the switch to a smaller support model and measured a 30% drop in handling time.
+        opens: Led the switch
         line: 3
         lastLine: 3
         citations:

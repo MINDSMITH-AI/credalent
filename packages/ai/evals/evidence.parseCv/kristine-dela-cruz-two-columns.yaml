@@ -50,7 +50,7 @@ expected:
     statements[*].text: [Moved 300 Cypress tests to Playwright and removed the nightly retries]
 recorded:
   promptVersion: evidence.parseCv@8
-  promptHash: 78c1bec0d244
+  promptHash: b401555fc201
   output:
     contact:
       emails:
@@ -59,8 +59,12 @@ recorded:
         - +44 7700 900456
     workHistory:
       - text: Test Automation Lead
+        opens: Test Automation Lead
+        line: 7
+        lastLine: 7
         dates:
           text: Mar 2022 – Present
+          opens: Mar 2022 –
           line: 11
           lastLine: 11
           citations:
@@ -69,8 +73,6 @@ recorded:
               start: 202
               end: 220
           claim: true
-        line: 7
-        lastLine: 7
         citations:
           - sourceId: S1
             quote: Test Automation Lead
@@ -78,8 +80,12 @@ recorded:
             end: 119
         claim: true
       - text: QA Engineer
+        opens: QA Engineer
+        line: 19
+        lastLine: 19
         dates:
           text: Jan 2018 – Feb 2022
+          opens: Jan 2018 –
           line: 23
           lastLine: 23
           citations:
@@ -88,8 +94,6 @@ recorded:
               start: 596
               end: 615
           claim: true
-        line: 19
-        lastLine: 19
         citations:
           - sourceId: S1
             quote: QA Engineer
@@ -139,6 +143,7 @@ recorded:
         claim: true
     statements:
       - text: Wrote the test strategy for the card onboarding flow and owned its release sign-off.
+        opens: Wrote the test
         line: 13
         lastLine: 13
         citations:
@@ -148,6 +153,7 @@ recorded:
             end: 330
         claim: true
       - text: Moved 300 Cypress tests to Playwright and removed the nightly retries.
+        opens: Moved 300 Cypress
         line: 15
         lastLine: 15
         citations:
@@ -157,6 +163,7 @@ recorded:
             end: 424
         claim: true
       - text: Added the Playwright suite as a required check on every merge request.
+        opens: Added the Playwright
         line: 17
         lastLine: 17
         citations:
@@ -166,6 +173,7 @@ recorded:
             end: 513
         claim: true
       - text: Tested the Android and iOS releases by hand before automation was in place.
+        opens: Tested the Android
         line: 29
         lastLine: 29
         citations:

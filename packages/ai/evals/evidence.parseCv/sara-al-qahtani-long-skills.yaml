@@ -3,6 +3,7 @@
 # CV text (modules/evidence/src/domain/cv.golden.test.ts, 100% skill and date recall, nothing uncited).
 # AIV-P1-793 (@8): the recorded answer is carried over from @7, re-expressed as line numbers for @8; not re-run
 # (owner, 31 Dec 2026: build now, live run later, #1892).
+# Changed: each role's dates now cite their own line, where @7 cited role and dates together.
 id: sara-al-qahtani-long-skills
 people: ['Sara Al Qahtani']
 sources:
@@ -38,7 +39,7 @@ expected:
   }
 recorded:
   promptVersion: evidence.parseCv@8
-  promptHash: f236594c4135
+  promptHash: 91e8396ab07a
   output:
     contact:
       emails:
@@ -47,8 +48,12 @@ recorded:
         - +971 50 000 0001
     workHistory:
       - text: Senior AI Engineer, A BNPL fintech
+        opens: Senior AI Engineer,
+        line: 6
+        lastLine: 6
         dates:
           text: Jun 2020 - Aug 2023
+          opens: Jun 2020 -
           line: 7
           lastLine: 7
           citations:
@@ -57,8 +62,6 @@ recorded:
               start: 232
               end: 251
           claim: true
-        line: 6
-        lastLine: 6
         citations:
           - sourceId: S1
             quote: Senior AI Engineer, A BNPL fintech
@@ -66,8 +69,12 @@ recorded:
             end: 231
         claim: true
       - text: AI Engineer, A grocery delivery app
+        opens: AI Engineer, A
+        line: 9
+        lastLine: 9
         dates:
           text: Mar 2018 - May 2020
+          opens: Mar 2018 -
           line: 10
           lastLine: 10
           citations:
@@ -76,8 +83,6 @@ recorded:
               start: 379
               end: 398
           claim: true
-        line: 9
-        lastLine: 9
         citations:
           - sourceId: S1
             quote: AI Engineer, A grocery delivery app
@@ -167,6 +172,7 @@ recorded:
         claim: true
     statements:
       - text: 'Merchant assistant: cut cost per request by 40% after moving retrieval to a smaller model.'
+        opens: 'Merchant assistant: cut'
         line: 8
         lastLine: 8
         citations:
@@ -176,6 +182,7 @@ recorded:
             end: 341
         claim: true
       - text: Built the Gulf Arabic evaluation set used before each release.
+        opens: Built the Gulf
         line: 11
         lastLine: 11
         citations:
