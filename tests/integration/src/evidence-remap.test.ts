@@ -2,7 +2,7 @@ import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { join } from 'node:path';
-import { createAiClient, fakeProvider, MAP_TO_COMPETENCY_VERSION } from '@credalent/ai';
+import { createAiClient, fakeProvider, MAP_TO_COMPETENCY_VERSION, memoryTokenBudget } from '@credalent/ai';
 import type { AssessmentContract } from '@credalent/assessment';
 import { createAssessment, createAssessmentHandlers } from '@credalent/assessment/composition';
 import type { AuditContract } from '@credalent/audit';
@@ -28,7 +28,7 @@ import {
   readApplicationsInPlayAsSystem,
   readApplicationStageAsSystem,
 } from '@credalent/intake/composition';
-import type { JobsContract } from '@credalent/jobs';
+import type { JobsContract, SkillRequirement } from '@credalent/jobs';
 import { createApprovedRubricReads, createJobs, readJobAsSystem } from '@credalent/jobs/composition';
 import type { WorkspaceContext, WorkspacesContract } from '@credalent/workspaces';
 import { createWorkspaces } from '@credalent/workspaces/composition';
@@ -110,12 +110,13 @@ const competency = (name: string, weightPercent: number) => ({
 });
 
 /** A job whose rubric is approved: Retrieval, backed by the repository, and Cost, backed by the CV. */
-const approvedJob = async (w: string) => {
+const approvedJob = async (w: string, skills: SkillRequirement[] = []) => {
   const jobId = await newJob(w);
   const saved = await as(w, (ctx) =>
     jobs.saveRubric(ctx, jobId, {
       successStatement: 'Ships.',
       competencies: [competency('Retrieval', 60), competency('Cost', 40)],
+      skills,
     }),
   );
   const submitted = await as(w, (ctx) => jobs.submitRubric(ctx, saved.id));
@@ -827,5 +828,192 @@ describe('Feature: a code reading stored before the anchor rule counts by the sa
     const held = await readingOf(hessa);
     expect(await deliver(request, 3)).toEqual(['complete']);
     expect(await readingOf(hessa)).toEqual(held);
+  });
+});
+
+const SPEC = 'tests/checkout.spec.ts';
+const COMMENT = '// Expert-level suite covering every payment path';
+const CODE = "await expect(page.getByRole('status')).toHaveText('Paid')";
+/** What the model cites from the file for the skill, and how often it was asked. */
+let skillQuote = CODE;
+let skillCalls = 0;
+
+/** An applicant whose repository's test file is read for the job, mapped and scored with its code cited. */
+const withSpec = async (w: string, job: string, name: string) => {
+  const { personId } = await apply(w, job, name);
+  const url = 'https://github.com/hessa-credalent-example/checkout-e2e';
+  const item = { provenance: 'submitted' as const, strength: 'medium' as const, limit: 'Synthetic.' };
+  await as(w, (ctx) =>
+    evidence.recordEvidence(ctx, {
+      candidateId: personId,
+      source: {
+        kind: 'repository',
+        label: 'checkout-e2e',
+        url,
+        blobFileId: null,
+        capturedAt: clock(),
+        checkedAt: clock(),
+        checkMethod: 'Commit history',
+      },
+      items: [
+        { ...item, excerpt: COMMITS, excerptSpan: null },
+        { ...item, excerpt: `${COMMENT}\n${CODE}`, excerptSpan: SPEC },
+      ],
+      synthetic: true,
+    }),
+  );
+  const selection = {
+    commitSha: 'c0de797',
+    competencies: [{ competencyId: competencyOf[COMMITS], read: [SPEC], skipped: 0 }],
+  };
+  await admin.execute(sql`insert into evidence.repository_read
+    (workspace_id, source_id, candidate_id, url, emails, status, total_commits, authored_commits, generated_only_commits,
+      generated_checked, code_selection)
+    select workspace_id, id, candidate_id, ${url}, '{}', 'read', 460, 412, 0, 0, ${JSON.stringify(selection)}::jsonb
+    from evidence.source where candidate_id = ${personId}`);
+  skillQuote = CODE;
+  await assessed(w, personId, job);
+  return personId;
+};
+/** Makes the stored skill score one from before the rule: the same submitted finding, on the comment's lines. */
+const countedAComment = (candidateId: string) =>
+  admin.execute(sql`update assessment.result set skill_score = jsonb_set(jsonb_set(skill_score,
+    '{rows,0,citations,0,start}', '0'), '{rows,0,citations,0,end}', ${String(COMMENT.length)}::jsonb)
+    where candidate_id = ${candidateId}`);
+const skillOf = async (w: string, candidateId: string, job: string) =>
+  (await as(w, (ctx) => assessment.getLatestAssessment(ctx, candidateId, job)))?.skillScore;
+
+/** A job as `approvedJob`, whose guide also asks for Playwright. */
+const skilledJob = (w: string) =>
+  approvedJob(w, [
+    {
+      source: 'platform',
+      skillKey: 'playwright',
+      type: 'mandatory',
+      levelNeeded: 4,
+      weightPercent: 100,
+      competencies: ['Retrieval'],
+    },
+  ]);
+
+describe('Feature: a quoted comment is a claim for people whose skills are already scored (AIV-P1-797)', () => {
+  beforeAll(() => {
+    const fake = fakeProvider();
+    consumers['assessment'] = createConsumer({
+      db: app,
+      queue: 'assessment',
+      now: clock,
+      slots: limiter(3),
+      handlers: createAssessmentHandlers({
+        jobOpen: async () => true,
+        audit,
+        ...createApprovedRubricReads(),
+        evidenceForJob: readEvidenceForJobAsSystem,
+        applications: createApplicationReads(),
+        identifiersOf: async () => ({ names: ['Hessa Al Mazrouei'], emails: [], phones: [] }),
+        now: clock,
+        ai: createAiClient({
+          budget: memoryTokenBudget(),
+          sleep: async () => {},
+          provider: {
+            ...fake,
+            languageModel: (d) => {
+              const model = fake.languageModel(d) as MockLanguageModelV4;
+              return Object.assign(model, {
+                doGenerate: async (options: Parameters<typeof model.doGenerate>[0]) => {
+                  const forSkills = JSON.stringify(options.prompt).includes('Assess each skill independently');
+                  if (forSkills) skillCalls++;
+                  const link = {
+                    skillId: 'platform:playwright',
+                    level: 4,
+                    confidence: 0.9,
+                    citations: [{ sourceId: 'S1', quote: skillQuote }],
+                  };
+                  // The first pass asks too; it is stored without its line when the answer does not fit.
+                  const completion = JSON.stringify(forSkills ? { links: [link] } : {});
+                  return (fakeProvider({ completion }).languageModel(d) as MockLanguageModelV4).doGenerate(options);
+                },
+              });
+            },
+          },
+        }),
+      }),
+    });
+  });
+
+  // SAFETY: mutation check: GUARDS put back to 'guards 3' with that sweep's requests already made, as on a released
+  // environment -> this test failed (nobody was asked for)
+  // SAFETY: mutation check: `!countsComment(...)` removed from the reuse check in skills.ts -> this test failed (the stored score was kept)
+  it('Scenario: People already scored are brought to the same rule, once, and only where a comment had counted', async () => {
+    const w = await newWorkspace('Meridian Talent');
+    const job = await skilledJob(w);
+    const hessa = await withSpec(w, job, 'Hessa Al Mazrouei');
+    const omar = await withSpec(w, job, 'Omar Al Suwaidi');
+    const gulf = await newWorkspace('Gulf Talent Partners');
+    const gulfJob = await skilledJob(gulf);
+    const arjun = await withSpec(gulf, gulfJob, 'Arjun Menon');
+    for (const candidateId of [hessa, arjun]) await countedAComment(candidateId);
+    expect(await skillOf(w, hessa, job)).toMatchObject({
+      backedScore: 100,
+      rows: [{ level: 4, citations: [{ start: 0, end: COMMENT.length, provenance: 'submitted' }] }],
+    });
+    // The previous release's own sweep, already asked and answered.
+    for (const candidateId of [hessa, omar])
+      await admin.execute(sql`insert into evidence.outbox (id, workspace_id, type, payload, dedupe_key, occurred_at, next_attempt_at, sent_at)
+          values (${uuidv7()}, ${w}, ${EvidenceMappingRequestedV1.type}, '{}',
+            ${`mapping:method:${MAP_TO_COMPETENCY_VERSION}, one source a request, guards 3:${candidateId}:${job}`}, now(), now(), now())`);
+    const entries = (await scoreEntries(w, hessa)).length;
+    const untouched = async () => ({
+      stages: await rows(sql`select person_id, stage from intake.application where workspace_id = ${w} order by id`),
+      decisions: await rows(sql`select id from decisions.outbox where workspace_id = ${w}`),
+      emails: await rows(sql`select id from notifications.outbox where workspace_id = ${w}`),
+      omar: [await skillOf(w, omar, job), await scoreEntries(w, omar)],
+      arjun: [await skillOf(gulf, arjun, gulfJob), await scoreEntries(gulf, arjun)],
+    });
+    const before = await untouched();
+
+    minutes += 60;
+    sent = [];
+    skillCalls = 0;
+    skillQuote = COMMENT;
+    const logged = [vi.spyOn(log, 'info'), vi.spyOn(log, 'warn'), vi.spyOn(log, 'error')];
+    try {
+      expect(await start(w)).toBe(2);
+      const lines = JSON.stringify(logged.flatMap((spy) => spy.mock.calls));
+      for (const leaked of ['Hessa', 'Expert-level', 'toHaveText', 'checkout.spec', 'score'])
+        expect(lines).not.toContain(leaked);
+    } finally {
+      for (const spy of logged) spy.mockRestore();
+    }
+    // No mapping call, and one skill call: only for the score a comment had counted in.
+    expect(sent).toEqual([]);
+    expect(skillCalls).toBe(1);
+    const after = await skillOf(w, hessa, job);
+    expect(after).toMatchObject({
+      backedScore: 0,
+      upperBound: 100,
+      rows: [{ level: null, claimed: 4, citations: [{ start: 0, end: COMMENT.length, provenance: 'claim' }] }],
+    });
+    const added = (await scoreEntries(w, hessa)).slice(entries);
+    expect(added).toHaveLength(1);
+    expect(added[0]).toMatchObject({
+      actor: { type: 'system' },
+      note: 'A quoted code comment no longer counts as work for a skill',
+    });
+    // Unchanged people, the other workspace, stages, decisions and messages.
+    expect(await untouched()).toEqual(before);
+
+    // A second start and a second run store, ask and audit nothing more.
+    expect(await start(w)).toBe(0);
+    await assessed(w, hessa, job);
+    expect(skillCalls).toBe(1);
+    expect(await skillOf(w, hessa, job)).toEqual(after);
+    expect(await scoreEntries(w, hessa)).toHaveLength(entries + 1);
+    // Row-level security alone, with no workspace filter.
+    expect(
+      await withWorkspace(app, gulf, async (tx) => [
+        ...(await tx.execute(sql`select distinct candidate_id from assessment.result`)),
+      ]),
+    ).toEqual([{ candidate_id: arjun }]);
   });
 });

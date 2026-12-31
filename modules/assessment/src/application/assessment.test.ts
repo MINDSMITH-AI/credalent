@@ -1,7 +1,7 @@
 import { createAiClient, fakeProvider, memoryTokenBudget } from '@credalent/ai';
 import type { Tx } from '@credalent/db';
 import type { WorkerPorts } from './worker.ts';
-import { assessSkills } from './skills.ts';
+import { assessSkills, countsComment } from './skills.ts';
 import type { EvidenceItemView } from '@credalent/evidence';
 import { describe, expect, it } from 'vitest';
 import { assess, type RubricInput } from '../domain/assess.ts';
@@ -476,6 +476,56 @@ it('an assessment-only replay cannot revive an automatic scan grade', () => {
   expect(toLinks('maria', JOB, [{ ...capped, excerpt: 'return ranked' }])).toHaveLength(1);
 });
 
+/** The skill score of the evidence when the model answers `links`. */
+const score = (
+  links: { skillId: string; level: number; confidence: number; citations: { sourceId: string; quote: string }[] }[],
+  evidence: EvidenceItemView[],
+  ambiguous: string[] = [],
+  last: StoredAssessment | null = null,
+) => {
+  const provider = fakeProvider({ completion: JSON.stringify({ links }) });
+  const ai = createAiClient({ provider, budget: memoryTokenBudget(), sleep: async () => {} });
+  const ports = {
+    ai,
+    identifiersOf: async () => ({ names: ['Maria Santos'], emails: [], phones: [] }),
+  } as unknown as WorkerPorts;
+  return assessSkills(
+    ports,
+    {} as Tx,
+    'w1',
+    JOB,
+    'maria',
+    {
+      id: RUBRIC.versionId,
+      competencies: RUBRIC.competencies.map((c) => ({ ...c, name: 'Backend', packKey: null })),
+      skills: [
+        {
+          source: 'platform',
+          skillKey: 'python',
+          name: 'Python',
+          ambiguous,
+          aliases: [],
+          levels: [],
+          levelNeeded: 4,
+          type: 'mandatory',
+          weightPercent: 100,
+          links: [],
+          competencies: ['Backend'],
+        },
+      ],
+    },
+    evidence,
+    last,
+  );
+};
+const cite = (quote: string, sourceId = 'S1', level = 4) => ({
+  skillId: 'platform:python',
+  level,
+  confidence: 0.9,
+  citations: [{ sourceId, quote }],
+});
+const stored = (skillScore: StoredAssessment['skillScore']) => ({ policyVersion: 3, skillScore }) as StoredAssessment;
+
 describe('skill mapping through the structured client', () => {
   const item = cvItem('raw', 'c-python', 3, 'medium');
   const file: EvidenceItemView = {
@@ -490,44 +540,7 @@ describe('skill mapping through the structured client', () => {
     sourceId = 'S1',
     evidence: EvidenceItemView[] = [file],
     ambiguous: string[] = [],
-  ) => {
-    const provider = fakeProvider({
-      completion: JSON.stringify({ links: [{ skillId, level: 2, confidence: 0.9, citations: [{ sourceId, quote }] }] }),
-    });
-    const ai = createAiClient({ provider, budget: memoryTokenBudget(), sleep: async () => {} });
-    const ports = {
-      ai,
-      storeFor: () => ({ latest: async () => null }),
-      identifiersOf: async () => ({ names: ['Maria Santos'], emails: [], phones: [] }),
-    } as unknown as WorkerPorts;
-    return assessSkills(
-      ports,
-      {} as Tx,
-      'w1',
-      JOB,
-      'maria',
-      {
-        id: RUBRIC.versionId,
-        competencies: RUBRIC.competencies.map((c) => ({ ...c, name: 'Backend', packKey: null })),
-        skills: [
-          {
-            source: 'platform',
-            skillKey: 'python',
-            name: 'Python',
-            ambiguous,
-            aliases: [],
-            levels: [],
-            levelNeeded: 4,
-            type: 'mandatory',
-            weightPercent: 100,
-            links: [],
-            competencies: ['Backend'],
-          },
-        ],
-      },
-      evidence,
-    );
-  };
+  ) => score([{ skillId, level: 2, confidence: 0.9, citations: [{ sourceId, quote }] }], evidence, ambiguous);
   it('backs only the cited code at its demonstrated level', async () => {
     expect(await run('return ranked')).toMatchObject({
       backedScore: 50,
@@ -566,5 +579,82 @@ describe('skill mapping through the structured client', () => {
   it('rejects an invented skill or source', async () => {
     await expect(run('return ranked', 'unknown')).rejects.toThrow();
     await expect(run('return ranked', 'platform:python', 'S99')).rejects.toThrow();
+  });
+
+  describe("Feature: a quoted comment is the candidate's own words in skill scoring too (AIV-P1-797)", () => {
+    const LINE = '// Expert-level suite covering every payment path';
+    const BLOCK = 'each test sets up its own data';
+    const CODE = "await expect(page.getByRole('status')).toHaveText('Paid')";
+    const spec: EvidenceItemView = {
+      ...file,
+      excerptSpan: 'tests/checkout.spec.ts',
+      excerpt: `${LINE}\n${CODE}\n/*\n ${BLOCK}\n*/`,
+    };
+
+    // SAFETY: mutation check: `isComment(...)` removed from `claim` in skills.ts -> the three comment rows failed
+    it.each([
+      ['a whole-line comment', LINE, 'claim', null],
+      ['a line inside a block comment', BLOCK, 'claim', null],
+      ['a comment line and the code below it', `${LINE}\n${CODE}`, 'claim', null],
+      ['code lines only', CODE, 'submitted', 4],
+    ])('Scenario Outline: %s', async (_, quote, provenance, level) => {
+      const start = spec.excerpt.indexOf(quote);
+      expect(await score([cite(quote)], [spec])).toMatchObject({
+        backedScore: level ? 100 : 0,
+        // A comment only widens the range, and its citation still opens the exact lines.
+        upperBound: 100,
+        rows: [
+          {
+            level,
+            claimed: 4,
+            citations: [{ itemId: 'raw', commit: 'abc', start, end: start + quote.length, provenance }],
+          },
+        ],
+      });
+    });
+
+    // SAFETY: mutation check: `isComment(...)` removed from `claim` in skills.ts -> this test failed (corroborated)
+    it('Scenario: A comment confirms nothing', async () => {
+      const upstream: EvidenceItemView = {
+        ...spec,
+        id: 'upstream',
+        sourceId: 'src-upstream',
+        source: { ...spec.source, id: 'src-upstream' },
+        excerpt: "// Checks the paid status\nawait expect(status).toHaveText('Paid')",
+        skillCode: { competencyIds: ['c-python'], strength: 'medium', commit: 'def', independent: true },
+      };
+      const provenanceBeside = async (quote: string) =>
+        (await score([cite(CODE), cite(quote, 'S2')], [spec, upstream]))?.rows[0]?.citations.find(
+          (c) => c.itemId === 'raw',
+        )?.provenance;
+      expect(await provenanceBeside('// Checks the paid status')).toBe('submitted');
+      expect(await provenanceBeside("await expect(status).toHaveText('Paid')")).toBe('corroborated');
+    });
+
+    // SAFETY: mutation check: `!isTestPlan(path)` removed from quotesComment -> this test failed (a claim)
+    it('Scenario: A heading in a test plan is not a code comment', async () => {
+      const heading = '# Checkout regression plan';
+      const plan = { ...spec, excerptSpan: 'docs/test-plan.md', excerpt: `${heading}\nPay by card.` };
+      expect(await score([cite(heading)], [plan])).toMatchObject({
+        rows: [{ level: 4, citations: [{ provenance: 'submitted' }] }],
+      });
+    });
+
+    // SAFETY: mutation check: `!countsComment(...)` removed from the reuse check in skills.ts -> this test failed (the stored score was kept)
+    it('Scenario: People already scored: only a stored score that counted a comment is computed again', async () => {
+      const onCode = await score([cite(CODE)], [spec]);
+      // No comment behind it: reused as it is, whatever the model would say now.
+      expect(await score([cite(BLOCK)], [spec], [], stored(onCode))).toBe(onCode);
+      // As scored before the rule: the same citation as submitted work, on the comment's span.
+      const counted = structuredClone(onCode);
+      const cited = counted?.rows[0]?.citations[0];
+      if (!cited) throw new Error('no stored citation');
+      Object.assign(cited, { start: 0, end: LINE.length });
+      const again = await score([cite(LINE)], [spec], [], stored(counted));
+      expect(again).toMatchObject({ backedScore: 0, rows: [{ citations: [{ provenance: 'claim' }] }] });
+      // And that one is reused from then on.
+      expect(countsComment(again, [spec])).toBe(false);
+      expect(await score([cite(CODE)], [spec], [], stored(again))).toBe(again);
+    });
   });
 });

@@ -8,11 +8,32 @@ import {
   MAX_SOURCE_CHARS,
   type Source,
 } from '@credalent/ai';
-import { README_LIMIT, groupOrigins, LEVEL_CAP, type EvidenceItemView } from '@credalent/evidence';
+import { README_LIMIT, groupOrigins, LEVEL_CAP, quotesComment, type EvidenceItemView } from '@credalent/evidence';
 import type { Tx } from '@credalent/db';
 import { disputedSkills, resolveSkill, scoreSkills, skillId, type SkillFinding } from '../domain/skills.ts';
 import type { FirstPassRubric } from './firstPass.ts';
+import type { StoredAssessment } from './assessment.ts';
 import type { WorkerPorts } from './worker.ts';
+
+// shortcut: `evidence.mapToSkill` returns no claim label, so a docstring and a comment after code on its line, which
+// `commentLines` leaves to the model's label, still count as submitted work here; add the label to the task when its
+// prompt next changes, or read comments per language if pilot repositories show prose passing as code.
+const isComment = (i: EvidenceItemView, start: number, end: number) =>
+  !!i.skillCode && quotesComment(i.excerptSpan ?? '', i.excerpt, start, end);
+
+/** Whether a stored skill score counts a quoted code comment as work, as before AIV-P1-797. */
+export const countsComment = (
+  score: StoredAssessment['skillScore'],
+  evidence: readonly EvidenceItemView[],
+): boolean => {
+  const items = new Map(evidence.map((i) => [i.id, i]));
+  return !!score?.rows.some((r) =>
+    r.citations.some((c) => {
+      const i = items.get(c.itemId);
+      return c.provenance !== 'claim' && !!i && isComment(i, c.start, c.end);
+    }),
+  );
+};
 
 export async function assessSkills(
   ports: WorkerPorts,
@@ -22,6 +43,7 @@ export async function assessSkills(
   candidateId: string,
   rubric: FirstPassRubric,
   evidence: readonly EvidenceItemView[],
+  last: StoredAssessment | null,
 ) {
   const skills = rubric.skills;
   if (!skills?.length) return null;
@@ -56,8 +78,14 @@ export async function assessSkills(
       ]),
     )
     .digest('hex');
-  const last = await ports.storeFor(tx).latest(workspaceId, candidateId, jobId);
-  if (last?.policyVersion === 3 && last.skillScore?.fingerprint === fingerprint) return last.skillScore;
+  // The comment rule is checked on the stored citations, not put in the fingerprint: a score it does not touch is reused
+  // as it is, so only one that counted a comment costs a model call (AIV-P1-797).
+  if (
+    last?.policyVersion === 3 &&
+    last.skillScore?.fingerprint === fingerprint &&
+    !countsComment(last.skillScore, items)
+  )
+    return last.skillScore;
   const origins = groupOrigins([...new Map(items.map((i) => [i.sourceId, i.source])).values()]);
   const findings: SkillFinding[] = [];
   const seen = new Set<string>();
@@ -86,8 +114,10 @@ export async function assessSkills(
     if (!cv && !code && i.limit !== README_LIMIT && !related.length) return;
     const quote = i.excerpt.slice(start, end);
     // A confirmed competency does not independently confirm every skill mentioned beside it.
+    // SAFETY: a comment in a code file is the candidate's own prose: a claim, as in competency mapping (AGENTS.md 1.6).
     const claim =
       cv ||
+      isComment(i, start, end) ||
       !!resolveSkill(quote, skills) ||
       (!code && (i.source.kind !== 'document' || i.provenance !== 'corroborated' || i.strength === 'claim'));
     const strength = claim ? 'claim' : (code?.strength ?? (i.strength === 'strong' ? 'medium' : i.strength));

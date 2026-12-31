@@ -1,6 +1,6 @@
 export { groupOrigins } from '../domain/fingerprint.ts';
 export { README_LIMIT } from '../domain/repository.ts';
-export { legacyScanCredit, LEVEL_CAP } from '../domain/mapping.ts';
+export { legacyScanCredit, LEVEL_CAP, quotesComment } from '../domain/mapping.ts';
 // The only public surface of @credalent/evidence (ADR-002).
 import type { CodeReadingView, CreditedCode } from '../application/codeReading.ts';
 import type { EventDefinition } from '@credalent/db/outbox';

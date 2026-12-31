@@ -1,8 +1,11 @@
 import type { Tx } from '@credalent/db';
 import type { EvidenceItemView } from '@credalent/evidence';
-import { assessSkills } from './skills.ts';
+import { assessSkills, countsComment } from './skills.ts';
 import { recordAssessment, type Ports, type ScoreCause } from './assessment.ts';
 import { runFirstPass, type FirstPassPorts, type FirstPassRubric } from './firstPass.ts';
+
+// shortcut: an English literal, as the notes in composition.ts; key it in en.json when audit notes are translated.
+const COMMENT_NOTE = 'A quoted code comment no longer counts as work for a skill';
 
 /** The worker's reads, in the consumer's workspace-scoped transaction; the worker's composition root wires them. */
 export type WorkerPorts = Pick<Ports, 'storeFor' | 'auditScoreChange' | 'newId' | 'now'> &
@@ -47,14 +50,17 @@ export async function assessForJob(
     // shortcut: no `assessment.changed` event: nothing consumes one yet; its first consumer, the score history on the
     // profile (AIV-P1-046), publishes it here with the before and after backed score when recordAssessment is `changed`.
     const matched = await ports.matched(tx, workspaceId, jobId, candidateId);
+    const last = await ports.storeFor(tx).latest(workspaceId, candidateId, jobId);
     // Anyone matched and now on the job, by any route (AIV-P2-156's "Add to job", an accepted invitation, a later
     // application): an unchanged result makes no model call, so its first pass has no summary line. shortcut: none until
     // their score next changes; write it on request if recruiters miss it.
-    const shown = matched === 'added' ? await ports.storeFor(tx).latest(workspaceId, candidateId, jobId) : null;
+    const shown = matched === 'added' ? last : null;
+    const skillScore = await assessSkills(ports, tx, workspaceId, jobId, candidateId, approved, evidence, last);
+    const note = [cause.note, countsComment(last?.skillScore, evidence) && COMMENT_NOTE].filter(Boolean).join('; ');
     await recordAssessment(
       ports,
       { tx, workspaceId, userId: null },
-      { candidateId, jobId, rubric, evidence, cause },
+      { candidateId, jobId, rubric, evidence, cause: { ...cause, ...(note && { note }) } },
       // SAFETY: mutation check: ran for everyone -> match-run.test.ts "joins nobody" failed
       // SAFETY: mutation check: kept the model for an unchanged added result -> match-run.test.ts "no model call" failed
       matched === 'only'
@@ -65,7 +71,7 @@ export async function assessForJob(
               rubric: approved,
               evidence,
             }),
-      await assessSkills(ports, tx, workspaceId, jobId, candidateId, approved, evidence),
+      skillScore,
     );
   }
 }

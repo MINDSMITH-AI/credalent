@@ -9,7 +9,7 @@ import {
   type AuthorshipClass,
 } from './repository.ts';
 import type { Provenance, SourceKind, Strength } from './evidence.ts';
-import type { Citation, GradeReason, SkillGrade } from './skill-signals/classify.ts';
+import { isTestPlan, type Citation, type GradeReason, type SkillGrade } from './skill-signals/classify.ts';
 
 const RANK: Record<Strength, number> = { claim: 0, supporting: 1, medium: 2, strong: 3 };
 const lowest = (...strengths: Strength[]) =>
@@ -145,7 +145,8 @@ const REQUEST_SHAPE = 'one source a request';
 // every unchanged source's links, with no mapping call, and only judge them again. A candidate whose links the guards
 // change gets new items, so a job with skills maps theirs to its skills once more (assessment's skill fingerprint).
 // 3: the code readings stored before the anchor rule are held to it (`holdReadings`, AIV-P1-796).
-const GUARDS = 'guards 3';
+// 4: the run's event has assessment score again the skills that counted a comment (`quotesComment`, AIV-P1-797).
+const GUARDS = 'guards 4';
 export const mappingMethod = (promptVersion: string) => `${promptVersion}, ${REQUEST_SHAPE}, ${GUARDS}`;
 export const sourceFingerprint = (
   hash: (input: string) => string,
@@ -587,6 +588,10 @@ export function commentLines(text: string, offset = 0): { start: number; end: nu
   }
   return spans;
 }
+
+/** Whether a quote of a repository's file touches a comment line (AIV-P1-790); a test plan is prose, never code. */
+export const quotesComment = (path: string, text: string, start: number, end: number) =>
+  !isTestPlan(path) && overlaps(commentLines(text), start, end);
 
 /**
  * The text the model sees for one source: its label, its items' excerpts, then a repository's skill grades and their
