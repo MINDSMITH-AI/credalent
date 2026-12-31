@@ -15,6 +15,7 @@ const TOKEN = 'a'.repeat(43);
 const page: PortalView = {
   jobTitle: 'QA Automation Engineer',
   candidateName: 'Maria Santos',
+  message: null,
   items: [],
   answers: [],
   answered: false,
@@ -82,6 +83,74 @@ describe('usePortalController: linking the account', () => {
   it('a guest is not asked', () => {
     const { result } = renderHook(() => usePortalController(TOKEN, page, { services: services() }));
     expect(result.current.linkConsent).toBeNull();
+  });
+});
+
+// AIV-P1-783 (F93).
+describe('Scenario: The rest can be declined at once', () => {
+  const ids = Array.from({ length: 9 }, (_, i) => `0190d4a2-0000-7000-8000-0000000c0e0${i + 1}`);
+  const nine: PortalView = {
+    ...page,
+    confirmLogin: false,
+    items: ids.map((competencyId) => ({
+      competencyId,
+      itemId: competencyId,
+      names: ['Cost'],
+      claim: 'Cut cost.',
+      listedProfile: false,
+      ask: false,
+      link: false,
+    })),
+  };
+
+  // SAFETY: mutation check: ticked every item, not only the open ones -> this test failed (the link was declined too)
+  it('2 of 9 answered, then the other 7 in one press: she can send, and those 7 alone go as not shared', async () => {
+    const s = services();
+    const { result } = renderHook(() => usePortalController(TOKEN, nine, { services: s }));
+    act(() => result.current.onLink(ids[0] ?? '', 'https://work.credalent.example/sara/cost'));
+    act(() => result.current.onNote(ids[1] ?? '', 'I added a cache.'));
+    await act(async () => result.current.onSend());
+    expect(result.current.phase).toBe('incomplete');
+    expect(result.current.rest.open).toBe(7);
+    act(() => result.current.rest.onDecline());
+    expect(result.current).toMatchObject({ phase: 'editing', rest: { open: 0, declined: 7 } });
+    expect(s.savePortalAnswers).not.toHaveBeenCalled();
+    await act(async () => result.current.onSend());
+    const [[sent]] = s.savePortalAnswers.mock.calls as unknown as [
+      [{ answers: { interview: boolean }[]; send: boolean }],
+    ];
+    expect(sent.send).toBe(true);
+    expect(sent.answers.map((a) => a.interview)).toEqual([false, false, ...Array<boolean>(7).fill(true)]);
+  });
+
+  it('leaves a file still on its way alone, and declines a required work sample but no other question', () => {
+    vi.mocked(uploadFile).mockImplementationOnce(async (_kind, _file, onChange) => {
+      onChange({ phase: 'uploading', percent: 10 });
+    });
+    const question = {
+      help: null,
+      required: true,
+      options: [],
+      competencyId: null,
+      task: 'Write ten cases.',
+      minutes: 30,
+      aiPolicy: null,
+      competencyName: null,
+    } as const;
+    const mixed = {
+      ...nine,
+      questions: [
+        { ...question, id: 'q-work', type: 'work_sample', label: 'Design an eval' },
+        { ...question, id: 'q-text', type: 'short_text', label: 'Which dialects?' },
+      ],
+    } as unknown as PortalView;
+    const { result } = renderHook(() => usePortalController(TOKEN, mixed, { services: services() }));
+    act(() => result.current.onFile(ids[0] ?? '', new File(['x'], 'cost.pdf')));
+    act(() => result.current.rest.onDecline());
+    expect(result.current.items[ids[0] ?? '']?.interview).toBe(false);
+    expect(result.current.questions['q-work']?.declined).toBe(true);
+    expect(result.current.questions['q-text']?.declined).toBe(false);
+    expect(result.current.rest.declined).toBe(9);
   });
 });
 

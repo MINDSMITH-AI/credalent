@@ -49,6 +49,8 @@ export function useNextStep(row: CandidateRow, jobId: string): NextStep | null {
     case 'invite':
       // The ranking's ?invite= opens the choose preview for this application (AIV-P1-266).
       return step(t('next.invite'), `${jobPageHref(jobId, 'candidates')}?invite=${row.id}`, 'invite');
+    case 'reviewAnswers':
+      return step(t('next.reviewAnswers'), `${profileHref(row.personId, jobId)}#answers`);
     case 'requestEvidence':
       // The profile holds "Request evidence" with its preview (AIV-P1-264).
       return step(t('next.requestEvidence'), profileHref(row.personId, jobId), 'request');

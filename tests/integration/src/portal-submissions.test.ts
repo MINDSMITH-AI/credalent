@@ -1078,6 +1078,9 @@ describe('Feature: Answering an evidence request never makes a candidate look wo
     expect(after?.competencies.map((c) => [c.competencyId, c.proven.level, c.claimedLevel])).toEqual(
       before?.competencies.map((c) => [c.competencyId, c.proven.level, c.claimedLevel]),
     );
+    // AIV-P1-783 "A declined item is remembered": both are marked on his profile.
+    const declined = await as(w1, (ctx) => evidence.listDeclined(ctx, daniel, JOB));
+    expect(declined.toSorted()).toEqual([COST, ARABIC].toSorted());
   });
 });
 
@@ -1184,6 +1187,13 @@ describe('Feature: See what a candidate sent in answer to my evidence request (A
     expect(read?.sentAt).toEqual(NOW);
   });
 
+  // AIV-P1-783 "A declined item is remembered": what he sent for the other one is not a refusal.
+  it('names only what he said he cannot share, for the job’s own workspace', async () => {
+    const { candidateId } = lukasAnswer ?? { candidateId: '' };
+    expect(await as(w1, (ctx) => evidence.listDeclined(ctx, candidateId, JOB))).toEqual([ARABIC]);
+    expect(await as(w2, (ctx) => evidence.listDeclined(ctx, candidateId, JOB))).toEqual([]);
+  });
+
   // SAFETY: mutation check: returned the file id and link to every role (`opens` always true in getRequestAnswers) ->
   // this test failed
   it('Scenario: A hiring owner sees the status, not the file', async () => {
@@ -1284,6 +1294,8 @@ describe('Feature: See what a candidate sent in answer to my evidence request (A
     ).toBe('saved');
     const read = await answers(ALEX, w1, paolo);
     expect(read?.answered).toBe(false);
+    // SAFETY: mutation check: dropped the status condition from requestStore.declined -> this assertion failed (Arabic)
+    expect(await as(w1, (ctx) => evidence.listDeclined(ctx, paolo, JOB))).toEqual([]);
     expect(read?.rows.map((r) => [r.answer, r.fileId, r.link])).toEqual([
       [null, null, null],
       [null, null, null],

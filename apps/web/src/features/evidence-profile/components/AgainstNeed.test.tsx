@@ -237,6 +237,26 @@ describe('Scenario: A competency with nothing inspected opens a request for that
     expect(onRequest).toHaveBeenCalledWith('API and contract testing');
   });
 
+  // AIV-P1-783 (F95).
+  it('says the candidate cannot share it in place of asking again, in both views', async () => {
+    const needs = QA([false, false, true, true]).map((need, i) =>
+      i === 0 ? { ...need, notShared: true as const } : need,
+    );
+    render(
+      <IntlProvider {...intl}>
+        <AgainstNeed rows={needs} onRequest={vi.fn()} />
+      </IntlProvider>,
+    );
+    for (const view of ['radar', 'bars']) {
+      if (view === 'bars') await showBars();
+      expect(rowOf('Test automation frameworks').textContent).toContain(
+        'The candidate cannot share evidence for this.',
+      );
+      expect(screen.queryByRole('button', { name: 'Request evidence for Test automation frameworks' })).toBeNull();
+      screen.getByRole('button', { name: 'Request evidence for API and contract testing' });
+    }
+  });
+
   it('offers none to a member who may not request evidence', () => {
     show(QA([false, false, false, false]));
     expect(screen.queryByRole('button', { name: /Request evidence/ })).toBeNull();

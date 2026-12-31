@@ -231,6 +231,8 @@ describe('Feature: Candidate evidence upload portal', () => {
     expect(view).toEqual({
       jobTitle: 'Senior AI Engineer',
       candidateName: 'Sara Al Qahtani',
+      // AIV-P1-783: the recruiter's message as sent, which a copied link does not carry.
+      message: 'Hi, a link please.',
       items: [
         {
           competencyId: COST,

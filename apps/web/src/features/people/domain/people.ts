@@ -128,7 +128,7 @@ export const parseTab = (value: string | null, data: PeopleData) =>
   data.jobs.find((job) => job.id === value)?.id ?? ALL_JOBS;
 
 /**
- * The status tabs (R-People): "Ready" is a person's step to take (invite, record a decision, the decision pack),
+ * The status tabs (R-People): "Ready" is a person's step to take (review an answer, invite, record a decision, the pack),
  * "Awaiting evidence" a gap to close (request evidence, never a rejection); "All" is everyone, so a person with another
  * step (a round to book) is in All only.
  */
@@ -139,7 +139,9 @@ export const parseStatusTab = (value: string | null): StatusTab => TABS.find((ta
 export function statusOf(row: PersonRow): Exclude<StatusTab, 'all'> | null {
   const next = nextAction(row.job.row)?.kind;
   if (next === 'requestEvidence') return 'awaiting';
-  return next === 'invite' || next === 'recordDecision' || next === 'openPack' ? 'ready' : null;
+  return next === 'reviewAnswers' || next === 'invite' || next === 'recordDecision' || next === 'openPack'
+    ? 'ready'
+    : null;
 }
 
 export const onStatusTab = (rows: PersonRow[], tab: StatusTab) =>

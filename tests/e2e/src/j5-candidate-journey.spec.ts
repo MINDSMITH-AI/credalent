@@ -15,6 +15,9 @@ const OTHER_JOB = 'Senior Software Engineer, Banking';
 const PAY_RULE = 'Paying never changes how recruiters rank you.';
 // seed.ts's client behind the banking job: only its descriptor may be public.
 const CLIENT = 'Dune Logistics';
+// Her two answers to the evidence request.
+const WORK_LINK = 'https://work.credalent.example/huda/search';
+const NOTE = 'I built the search index and measured it on 200 labelled questions.';
 
 // Its own client address: the apply form allows 10 sends a minute from one.
 test.use({ extraHTTPHeaders: { 'x-forwarded-for': '203.0.113.15' } });
@@ -144,20 +147,17 @@ test('J5: find a job, apply with a free account, answer an evidence request, wit
   await test.step("the recruiter's evidence request appears in My applications and is answered", async () => {
     // The recruiter's send, through the module (the send screen is evidence-request-send.spec.ts).
     await asAp(async (ctx, evidence) => {
-      // A new applicant has no assessment yet, so there is no claim to ask about: ask for one competency of the rubric.
-      const [ids] = await ctx.tx.execute<{ candidateId: string; jobId: string; competencyId: string }>(sql`
+      // A new applicant has no assessment yet, so there is no claim to ask about: the draft asks for each of the rubric's four competencies.
+      const [ids] = await ctx.tx.execute<{ candidateId: string; jobId: string }>(sql`
         select (select id from candidates.person where display_name = ${name}) as "candidateId",
-               v.job_id as "jobId", c.id as "competencyId"
+               j.id as "jobId"
           from jobs.job j
-          join jobs.rubric_version v on v.job_id = j.id and v.status = 'approved'
-          join jobs.competency c on c.rubric_version_id = v.id and c.name = 'Retrieval'
          where j.title = ${JOB} and j.workspace_id = ${ctx.workspaceId}`);
       // The recruiter's "Assess fully" first (AIV-P2-160): a careers application is held until then.
       await ctx.tx.execute(sql`update intake.application set held = false where person_id = ${ids?.candidateId ?? ''}`);
       const draft = await evidence.createDraftRequest(ctx, {
         candidateId: ids?.candidateId ?? '',
         jobId: ids?.jobId ?? '',
-        competencyId: ids?.competencyId ?? '',
       });
       await evidence.sendRequest(
         ctx,
@@ -171,7 +171,7 @@ test('J5: find a job, apply with a free account, answer an evidence request, wit
     await page.goto('/candidates/me');
     await page.getByRole('banner').getByRole('link', { name: 'Notifications, 1 new' }).click();
     const needsYou = page.getByRole('region', { name: 'Needs you' });
-    await expect(needsYou.getByRole('listitem')).toContainText('asks for one thing');
+    await expect(needsYou.getByRole('listitem')).toContainText('asks for 4 things');
     await expectAccessible(page);
     // AIV-P2-194: a question, sent once and stored under the account.
     await page.getByRole('button', { name: 'Ask a question' }).click();
@@ -180,7 +180,17 @@ test('J5: find a job, apply with a free account, answer an evidence request, wit
     await expect(page.getByText('Sent. The answer will show here.')).toBeVisible();
     await needsYou.getByRole('link', { name: /^Share it/ }).click();
     await expect(page.getByRole('heading', { level: 1, name: /show us/ })).toBeVisible();
-    for (const box of await page.getByRole('checkbox', { name: /^I cannot share this/ }).all()) await box.check();
+    // AIV-P1-783: the recruiter's message is on the page; she answers two and declines the rest in one press.
+    await expect(page.getByRole('region', { name: 'Message from the hiring team' })).toContainText(
+      'Hi, a link please.',
+    );
+    await page.getByRole('region', { name: /^1\. / }).getByLabel('Link to the work').fill(WORK_LINK);
+    await page
+      .getByRole('region', { name: /^2\. / })
+      .getByRole('textbox', { name: /^A short note/ })
+      .fill(NOTE);
+    await page.getByRole('button', { name: 'I have nothing to add for the other 2' }).click();
+    await expect(page.getByRole('checkbox', { name: /^I cannot share this/, checked: true })).toHaveCount(2);
     await page.getByRole('button', { name: 'Send to the hiring team' }).click();
     await expect(page.getByText(`Your evidence has gone to the hiring team for ${JOB}.`)).toBeVisible();
   });
@@ -212,6 +222,14 @@ test('J5: find a job, apply with a free account, answer an evidence request, wit
             from intake.application a join jobs.job j on j.id = a.job_id
             join candidates.person p on p.id = a.person_id where p.display_name = ${name}`)
         ).map((row) => `${row.title}: ${row.stage}`),
+        // AIV-P1-783: her two answers, and the other two as not shared.
+        answers: [
+          ...(await ctx.tx.execute<{ link: string | null; note: string | null; interview: boolean }>(sql`
+            select a.link, a.note, a.interview from evidence.request_answer a
+            join evidence.request r on r.id = a.request_id
+            join candidates.person p on p.id = r.candidate_id where p.display_name = ${name}
+            order by a.interview, a.link nulls last`)),
+        ],
         // AIV-P2-194: her question is in the console's one list, under an account and no workspace.
         questions: [
           ...(await ctx.tx.execute(sql`select 1 from support.request_index
@@ -221,6 +239,12 @@ test('J5: find a job, apply with a free account, answer an evidence request, wit
       EMPLOYER,
     );
     expect(left.requests).toEqual(['answered']);
+    expect(left.answers).toEqual([
+      { link: WORK_LINK, note: null, interview: false },
+      { link: null, note: NOTE, interview: false },
+      { link: null, note: null, interview: true },
+      { link: null, note: null, interview: true },
+    ]);
     expect(left.questions).toBeGreaterThan(0);
     expect(left.stages).toContain(`${OTHER_JOB}: withdrawn`);
   });

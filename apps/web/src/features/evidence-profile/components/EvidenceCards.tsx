@@ -77,7 +77,9 @@ import { FindingLines, LimitLine, Standing } from './Standing.tsx';
 //   excerpt, marked like the role (a claim stays plain), and each page among the source chips: the artboard draws no role.
 // - AIV-P1-473: an interviewer's Not shown reads "Interview finding · Not shown in Round 1" with the note quoted and
 //   attributed, under the row's items, and beside a claim "It no longer counts towards “up to N”": the artboard draws
-//   no finding. A row with only a finding opens like any other.
+//   no finding. A row with only a finding opens like any other;
+// - AIV-P1-783: a competency the candidate said they cannot share evidence for reads "Not shared by the candidate", in
+//   neutral ink: it is no mark against them and lowers no score.
 
 const linkIcon = icon(
   <path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1" />,
@@ -301,6 +303,9 @@ export function EvidenceCards({
                   <StatusBadge status="contradiction" label={t('candidateProfile.contradictionCheck')} />
                 )}
               </div>
+              {row?.notShared && (
+                <StatusBadge className="self-start" status="informational" label={t('candidateProfile.notShared')} />
+              )}
               {card.items.length === 0 && !card.pairs && read.length === 0 && (
                 <p className="text-body text-text-2">{t('candidateProfile.noEvidence')}</p>
               )}

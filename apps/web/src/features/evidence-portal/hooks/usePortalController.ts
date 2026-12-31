@@ -9,6 +9,7 @@ import {
   initialQuestions,
   missingOf,
   NOTHING_MISSING,
+  openRest,
   PORTAL_MAX_BYTES,
   questionAnswersOf,
   type ItemState,
@@ -70,6 +71,7 @@ export function usePortalController(
   // Once a send found something missing, each missing field is marked until it is given (AIV-P2-165).
   const [checked, setChecked] = useState(false);
   const [focusTick, setFocusTick] = useState(0);
+  const [declined, setDeclined] = useState(0);
   const formRef = useRef<HTMLFormElement>(null);
   // AIV-P1-777: a field can hold a value the state never heard of (the browser refilling it on Back, where the field
   // keeps its own autoComplete). False on the server and while hydrating, then true: that second render writes every
@@ -183,6 +185,17 @@ export function usePortalController(
     setPhase(result);
   }
 
+  const rest = openRest(page, items, questions);
+  /** Each stays its own choice on the page: any of them may be changed before the send. */
+  function declineRest() {
+    for (const id of rest.items) update(id, { interview: true });
+    for (const id of rest.questions) updateQuestion(id, { declined: true });
+    setDeclined(rest.items.length + rest.questions.length);
+    if (phase === 'incomplete' || phase === 'questionsMissing') setPhase('editing');
+    // The button goes with its last item, so focus moves on to the send.
+    formRef.current?.querySelector<HTMLElement>('button[type="submit"]')?.focus();
+  }
+
   return {
     preview: token === null,
     ready,
@@ -201,6 +214,7 @@ export function usePortalController(
     missing: checked ? missingOf(page, items, questions) : NOTHING_MISSING,
     formRef,
     accept: acceptFor('portal'),
+    rest: { open: rest.items.length + rest.questions.length, declined, onDecline: declineRest },
     onLink: (id, link) => update(id, { link }),
     onInterview: (id, interview) => update(id, { interview }),
     onNote: (id, note) => update(id, { note }),

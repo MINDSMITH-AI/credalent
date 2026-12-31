@@ -3,6 +3,7 @@ import { intlConfig } from '@credalent/i18n';
 import { IntlProvider } from '@credalent/i18n/react';
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import axe from 'axe-core';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import type { PreviewPerson, RequestPreviewView } from '../domain/request.ts';
 import { EvidenceRequestPreview } from './EvidenceRequestPreview.tsx';
@@ -44,6 +45,8 @@ const view = (people: PreviewPerson[], over: Partial<RequestPreviewView> = {}): 
   shareError: null,
   followUp: true,
   policy: { afterDays: 2, maxCount: 2 },
+  redraft: null,
+  onTryAgain: vi.fn(async () => true),
   sendError: null,
   refusedName: null,
   link: null,
@@ -155,7 +158,7 @@ describe('Feature: Drafted evidence request shown as a preview', () => {
     // First focus in a dialog is Cancel, not the field.
     expect(document.activeElement).toBe(within(card).getByRole('button', { name: 'Cancel' }));
     expect(card.textContent).toContain(
-      'Covers the 2 competencies that rest on claims. The candidate sees only this message.',
+      'Covers the 2 competencies that rest on claims. The page shows the candidate this message and everything you ask for below.',
     );
     expect(within(card).getByRole('button', { name: 'Copy link' })).toBeTruthy();
     await userEvent.type(field, '!');
@@ -602,4 +605,40 @@ describe('Feature: Questions and practical facts only', () => {
     );
     expect(document.body.textContent).not.toContain('public repository');
   });
+});
+
+// AIV-P1-783 (F90, F92).
+describe('Scenario: Drafting failed', () => {
+  const ask = 'Could you share work behind this point?\n(1) “Cut the cost per request by 40%.”';
+  const undrafted = person('Sara Al Qahtani', `Hi Sara,\n\n${ask}`, { source: 'template', templateAsk: ask });
+  const name = 'Try again to draft the message to Sara Al Qahtani';
+
+  it('"Try again" stands beside writing it by hand, by keyboard, and focus moves to the drafted message', async () => {
+    const v = view([undrafted]);
+    show(v);
+    expect(screen.getByRole('textbox', { name: 'Message' })).toBeTruthy();
+    const button = screen.getByRole('button', { name });
+    button.focus();
+    await userEvent.keyboard('{Enter}');
+    expect(v.onTryAgain).toHaveBeenCalledExactlyOnceWith(undrafted.requestId);
+    expect(document.activeElement).toBe(screen.getByRole('textbox', { name: 'Message' }));
+    const dialog = screen.getByRole('dialog');
+    expect((await axe.run(dialog, { rules: { 'color-contrast': { enabled: false } } })).violations).toEqual([]);
+  });
+
+  it('says when it still could not be drafted, and offers nothing over a message the person wrote', () => {
+    show(view([undrafted], { redraft: { requestId: undrafted.requestId, failed: true } }));
+    screen.getByText(/^The message still could not be drafted\./);
+    cleanup();
+    show(view([{ ...undrafted, message: 'Hi Sara, could you send the caching write-up?' }]));
+    expect(screen.queryByRole('button', { name })).toBeNull();
+  });
+});
+
+it('Scenario: The candidate sees the recruiter’s message: a copied link says the page shows it, and what else it shows', () => {
+  show(view([person('Sara Al Qahtani', 'Hi Sara,')], { canSend: false, linkReason: 'noEmail' }));
+  expect(document.body.textContent).toContain(
+    'The page shows the candidate this message and everything you ask for below.',
+  );
+  expect(document.body.textContent).not.toContain('sees only this message');
 });

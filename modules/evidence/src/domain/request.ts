@@ -321,23 +321,57 @@ export function openClaims(
       const after = excerpt.slice(role.excerpt.length).replace(role.dateExcerpt || role.excerpt, ' ');
       return ONLY_WHEN_AND_WHERE.test(after.replace(DATE_WORDS, ' '));
     });
-  const byCompetency = new Map<string, OpenClaim>();
-  for (const item of items)
-    // SAFETY: an interviewer's Not shown is their finding, never a claim to quote back to the candidate (AIV-P1-473).
-    if (
+  // SAFETY: an interviewer's Not shown is their finding, never a claim to quote back to the candidate (AIV-P1-473).
+  const open = items.filter(
+    (item) =>
       OPEN_CLAIM.includes(item.provenance) &&
       item.limit !== CV_ROLE_LIMIT &&
       !employment(item.excerpt) &&
-      !isInterviewFinding(item)
-    )
-      for (const link of item.competencies)
-        if (link.jobId === jobId && !shown.has(link.competencyId) && !byCompetency.has(link.competencyId))
-          byCompetency.set(link.competencyId, {
-            competencyId: link.competencyId,
-            itemId: item.id,
-            claim: item.excerpt,
-          });
+      !isInterviewFinding(item) &&
+      item.competencies.some((link) => link.jobId === jobId),
+  );
+  // Quoted whole where another of her CVs holds the statement whole, whichever competency that one is on (AIV-P1-783).
+  const whole = wholeStatements(open.map((item) => item.excerpt));
+  const byCompetency = new Map<string, OpenClaim>();
+  for (const item of open)
+    for (const link of item.competencies)
+      if (link.jobId === jobId && !shown.has(link.competencyId) && !byCompetency.has(link.competencyId)) {
+        const quoted = open.find((i) => i.excerpt === whole.get(item.excerpt)) ?? item;
+        const itemId = quoted.excerpt === item.excerpt ? item.id : quoted.id;
+        byCompetency.set(link.competencyId, { competencyId: link.competencyId, itemId, claim: quoted.excerpt });
+      }
   return [...byCompetency.values()];
+}
+
+/** A shorter statement inside a longer one is too little to call the same line ("Python" in a sentence about Python). */
+const PART_WORDS = 3;
+
+/**
+ * Each statement's whole one (AIV-P1-783): itself, or the longest that reads the same or holds it word for word, so a
+ * line two merged CVs hold, once whole and once in parts, is one statement. Case, spacing and punctuation do not count.
+ * The answer never depends on the order given: the send's check of the unedited template relies on it.
+ */
+export function wholeStatements(statements: readonly string[]): Map<string, string> {
+  const read = [...new Set(statements)]
+    .map((statement) => ({
+      statement,
+      words:
+        statement
+          .normalize('NFKC')
+          .toLowerCase()
+          .match(/[\p{L}\p{M}\p{N}+#]+/gu) ?? [],
+    }))
+    .toSorted((a, b) => b.words.length - a.words.length || (a.statement < b.statement ? -1 : 1));
+  const wholes: { statement: string; text: string }[] = [];
+  const whole = new Map<string, string>();
+  for (const { statement, words } of read) {
+    const text = ` ${words.join(' ')} `;
+    const found =
+      words.length > 0 && wholes.find((w) => w.text === text || (words.length >= PART_WORDS && w.text.includes(text)));
+    if (!found) wholes.push({ statement, text });
+    whole.set(statement, found ? found.statement : statement);
+  }
+  return whole;
 }
 
 /**
@@ -384,20 +418,25 @@ export type ClaimGroup = {
 
 /**
  * A request's items grouped by claim sentence, in the request's order: a claim that maps to two competencies is asked
- * once, naming both. A competency ask is its own group, whatever its text. The request keeps one stored item per
- * competency; only the asking is grouped.
+ * once, naming both, and a part of a claim joins the whole one (`wholeStatements`), which is the one asked. A competency
+ * ask is its own group, whatever its text. The request keeps one stored item per competency; only the asking is grouped.
  */
 export function claimGroups(items: readonly OpenClaim[]): ClaimGroup[] {
+  const claims = items.filter((i) => i.itemId !== null);
+  const whole = wholeStatements(claims.map((i) => i.claim));
   const groups = new Map<string, ClaimGroup>();
-  for (const { competencyId, itemId, claim, sourceId = null, wording = null, asksFor, skills } of items) {
+  for (const { competencyId, itemId, claim: stored, sourceId = null, wording = null, asksFor, skills } of items) {
+    const claim = itemId === null ? stored : (whole.get(stored) ?? stored);
     const key = itemId === null ? `ask:${competencyId}` : `claim:${claim}`;
     const group = groups.get(key);
     if (group) {
       group.competencyIds.push(competencyId);
+      group.wording ??= wording;
+      if (asksFor) group.asksFor ??= asksFor;
       if (skills?.length) group.skills = [...(group.skills ?? []), ...skills];
     } else
       groups.set(key, {
-        itemId,
+        itemId: itemId && (claims.find((i) => i.claim === claim)?.itemId ?? itemId),
         claim,
         competencyIds: [competencyId],
         sourceId,

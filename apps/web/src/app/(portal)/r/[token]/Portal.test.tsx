@@ -21,6 +21,7 @@ vi.mock('@/features/candidate-applications/hooks/useLinkCodeController.ts', () =
 const page: PortalView = {
   jobTitle: 'Senior AI Engineer',
   candidateName: 'Sara Al Qahtani',
+  message: null,
   items: [{ competencyId: 'c1', claim: 'I built the evaluation set.', names: ['Evaluation'] }] as PortalView['items'],
   answers: [],
   answered: false,

@@ -299,6 +299,7 @@ export async function loadProfile(
         ? await getJobs().competencyGuidesFor(ctx, ranking.rubricVersionId)
         : [];
     const comparisons = await getEvidence().listComparisons(ctx, candidateId, job);
+    const declined = new Set(await getEvidence().listDeclined(ctx, candidateId, job));
     return {
       ...base,
       ...(readings.length && {
@@ -353,7 +354,9 @@ export async function loadProfile(
       // As `candidate.create` allows: admins and recruiters; evidence checks it again (AIV-P2-063).
       ...(seesFiles && { canResolveContradictions: true as const }),
       ...(seesFiles && evidence.some((i) => isReferable(i, job)) && { referenceHref: referenceHref(candidateId, job) }),
-      needs: needRows(results, names, evidence),
+      needs: needRows(results, names, evidence).map((need) =>
+        declined.has(need.competencyId) ? { ...need, notShared: true as const } : need,
+      ),
       notes: seesFiles ? await notesOf(ctx, evidence) : [],
       // From the evidence already read above; a job-scoped member gets the count, not the CV's lines (AGENTS.md 1.9).
       cvFacts: cvFacts(evidence, seesFiles),

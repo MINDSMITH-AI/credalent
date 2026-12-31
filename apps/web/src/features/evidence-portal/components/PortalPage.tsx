@@ -105,6 +105,8 @@ import { QuestionCard } from './PortalQuestions.tsx';
 //   and the form turns off the browser's restoring of field values, which the artboard does not draw;
 // - AIV-P2-165: a send with something missing moves focus to the first missing field, and each is marked invalid with its
 //   own error line (WCAG 2.2 3.3.1, DESIGN.md forms); the line under the button stays as the summary.
+// - AIV-P1-783: "I have nothing to add for the other 7" above the buttons ticks each open item's own "I cannot share
+//   this", and the recruiter's message as sent is shown under the lead, since a copied link carries none.
 
 /** The artboard's 760 px reading column, inside the header's gutters and `PageContainer`'s (AIV-P1-530). */
 const column = 'mx-auto w-full max-w-190';
@@ -284,6 +286,16 @@ export function PortalPage({
           )}
         </p>
       </div>
+      {!sent && (page.message || model.preview) && (
+        <Card as="section" aria-labelledby="message" contentClassName="flex flex-col gap-2">
+          <h2 id="message" className="font-display text-section text-text">
+            {t('message')}
+          </h2>
+          <p className="max-w-[72ch] break-words whitespace-pre-line text-text">
+            {page.message ?? t('messagePreview')}
+          </p>
+        </Card>
+      )}
       {!sent && (
         <form
           ref={model.formRef}
@@ -344,6 +356,7 @@ export function PortalPage({
                 onChange={(event) => model.onLinkConsent(event.target.checked)}
               />
             )}
+            {!model.preview && <DeclineRest rest={model.rest} all={model.rest.open >= page.items.length} />}
             {!model.preview && <Actions model={model} />}
           </fieldset>
         </form>
@@ -634,6 +647,26 @@ function LoginItem({ n, model }: { n: number; model: PortalModel }) {
         </>
       )}
     </Card>
+  );
+}
+
+/** Declines everything still open in one press (AIV-P1-783); nothing is sent until she sends it. */
+function DeclineRest({ rest, all }: { rest: PortalModel['rest']; all: boolean }) {
+  const t = useTranslations('portal.rest');
+  const { open, declined, onDecline } = rest;
+  return (
+    <div className="flex flex-col items-start gap-2">
+      {/* A page's one thing has its own tick already. */}
+      {(open > 1 || (open > 0 && !all)) && (
+        <Button size="wrap" onClick={onDecline}>
+          {t('decline', { count: open, all: all ? 'yes' : 'no' })}
+        </Button>
+      )}
+      {/* Mounted with the page, so the change is announced. */}
+      <output className="block text-meta text-text-2 empty:hidden">
+        {open === 0 && declined > 0 && t('declined', { count: declined })}
+      </output>
+    </div>
   );
 }
 

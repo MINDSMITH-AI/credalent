@@ -301,6 +301,10 @@ export const PERSON_READS: Record<string, Scope> = {
     test: 'group-evidence.test.ts',
     title: "One candidate, one record: what entered through the other job's request or interview is not on hers",
   },
+  'evidence.listDeclined': {
+    test: 'group-evidence.test.ts',
+    title: 'Scenario Outline: Refused by id. A person who is only on a Dune Logistics job, and an unknown id alike',
+  },
   'evidence.getRequestAnswers': {
     test: 'group-evidence.test.ts',
     title: 'Scenario Outline: Refused by id. A person who is only on a Dune Logistics job, and an unknown id alike',

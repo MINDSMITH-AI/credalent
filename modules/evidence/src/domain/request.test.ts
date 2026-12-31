@@ -22,6 +22,7 @@ import {
   spreadAnswers,
   submissionsOf,
   thingsAsked,
+  wholeStatements,
   withSkillAsks,
   type PortalAnswer,
   type SkillAskRecord,
@@ -203,6 +204,74 @@ describe('Scenario: A claim that maps to two competencies is asked once (AIV-P1-
     expect(answeredAll(items, spread)).toBe(true);
     // An answer against a claim's second competency is not spread: answersFor refuses it given twice.
     expect(answersFor(items, spreadAnswers(items, [...given, answer('c-search')]))).toBeNull();
+  });
+});
+
+const cited = (id: string, excerpt: string, competencyId: string) => ({
+  ...item(id, 'claim', competencyId),
+  excerpt,
+});
+
+describe('Scenario: One line is asked once (AIV-P1-783)', () => {
+  const WHOLE = 'Rebuilt the nightly export so that finance could close the month two days earlier.';
+  const PARTS = ['Rebuilt the nightly export', 'so that finance could close the month', 'two days earlier'];
+  const parts = PARTS.map((claim, i) => ({ competencyId: `c-part${i}`, itemId: `part${i}`, claim }));
+  const whole = { competencyId: 'c-whole', itemId: 'whole', claim: WHOLE };
+
+  // SAFETY: mutation check: keyed the groups by the stored claim again -> this test failed (four asks)
+  it.each([
+    ['last', [...parts, whole]],
+    ['first', [whole, ...parts]],
+  ])('two merged CVs hold it once whole and once in parts, the whole one %s: one item, quoted whole', (_, items) => {
+    const groups = claimGroups(items);
+    expect(groups).toHaveLength(1);
+    expect(groups[0]).toMatchObject({ claim: WHOLE, itemId: 'whole' });
+    expect(groups[0]?.competencyIds.toSorted()).toEqual(['c-part0', 'c-part1', 'c-part2', 'c-whole']);
+    // Her one answer is every competency's.
+    const [first] = groups[0]?.competencyIds ?? [];
+    expect(answeredAll(items, spreadAnswers(items, [answer(first ?? '', { interview: true })]))).toBe(true);
+  });
+
+  it('is quoted whole though every competency asked about rests on a part', () => {
+    const claims = openClaims(JOB, [
+      cited('part0', PARTS[0] ?? '', 'c-export'),
+      cited('part1', PARTS[1] ?? '', 'c-finance'),
+      cited('whole', WHOLE, 'c-export'),
+    ]);
+    expect(claims).toEqual([
+      { competencyId: 'c-export', itemId: 'whole', claim: WHOLE },
+      { competencyId: 'c-finance', itemId: 'whole', claim: WHOLE },
+    ]);
+    expect(claimGroups(claims)).toHaveLength(1);
+  });
+
+  it('case, spacing and punctuation do not make a second line; which text is kept never depends on the order', () => {
+    const same = ['Cut cost per request by 40%', 'cut  cost per request, by 40%.'];
+    for (const order of [same, same.toReversed()])
+      expect(new Set(wholeStatements(order).values())).toEqual(new Set(['Cut cost per request by 40%']));
+  });
+
+  it('keeps two statements apart: a word or two inside a sentence, C and C++, a number that only starts alike', () => {
+    const apart = [
+      'Python services',
+      'Built Python services for the bank',
+      'C',
+      'C++',
+      'C#',
+      'Led a team of 5',
+      'Led a team of 50',
+    ];
+    expect(new Set(wholeStatements(apart).values()).size).toBe(apart.length);
+  });
+
+  it("keeps a person's wording and what they asked to see, whichever part it was given on", () => {
+    const [first, ...rest] = parts;
+    const items = [
+      { ...first, competencyId: 'c-part0', itemId: 'part0', claim: PARTS[0] ?? '' },
+      ...rest,
+      { ...whole, wording: 'The export job, please.', asksFor: 'portfolio' as const },
+    ];
+    expect(claimGroups(items)).toMatchObject([{ wording: 'The export job, please.', asksFor: 'portfolio' }]);
   });
 });
 

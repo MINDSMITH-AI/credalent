@@ -1,4 +1,12 @@
-import type { AsksFor, FactAsk, FollowUpPolicy, OpenClaim, RequestQuestion, RequestState } from '@credalent/evidence';
+import {
+  claimGroups,
+  type AsksFor,
+  type FactAsk,
+  type FollowUpPolicy,
+  type OpenClaim,
+  type RequestQuestion,
+  type RequestState,
+} from '@credalent/evidence';
 import type { FactsBlockView } from './facts.ts';
 import type { QuestionEditorView, WordingView } from './questions.ts';
 import { auditReasonSchema } from '@credalent/audit';
@@ -39,9 +47,8 @@ export type CompetencyAsk = { name: string | null; expected: string };
  */
 export function requestItems(items: readonly OpenClaim[], rubric: readonly { id: string; name: string }[]) {
   return {
-    // Each claim sentence once, in the request's order, as the evidence module's `claimGroups` asks it (AIV-P1-172): a
-    // type-only import keeps the module out of the browser bundle.
-    claims: [...new Set(items.filter((i) => i.itemId !== null).map((i) => i.claim))],
+    // Each claim sentence once, in the request's order, as the upload page asks it (AIV-P1-172, AIV-P1-783).
+    claims: claimGroups(items.filter((i) => i.itemId !== null)).map((g) => g.claim),
     // A competency ask, then each skill an item asks about (AIV-P1-564), named by the skill; an item asking only for
     // skills has no line of its own.
     asks: items.flatMap((i) => [
@@ -117,6 +124,10 @@ export type OpenOutcome =
   /** `notAssessed` (AIV-P2-160): a held person is assessed fully first. */
   | { status: 'nothing' | 'notAssessed' | 'alreadySent' | 'failed' };
 export type SaveOutcome = { ok: boolean };
+
+/** "Try again" on a message the model did not draft (AIV-P1-783): its parts now, or null when it still did not. */
+export const redraftInput = z.object({ requestId: z.uuid() });
+export type RedraftOutcome = { drafted: DraftPreview['drafted'] };
 
 /** "Send request" or "Send N requests" (AIV-P1-039): each draft with the message the person confirmed. */
 export const sendInput = z.object({
@@ -268,6 +279,10 @@ export type RequestPreviewView = {
   onMessageChange: (requestId: string, message: string) => void;
   /** Saves an edited message on its draft. */
   onMessageBlur: (requestId: string) => void;
+  /** Whose message is being drafted again, or still could not be (AIV-P1-783); null before "Try again". */
+  redraft: { requestId: string; failed: boolean } | null;
+  /** "Try again" on the unedited template: resolves true once the drafted message is shown. Nothing is sent. */
+  onTryAgain: (requestId: string) => Promise<boolean>;
   onFollowUpChange: (followUp: boolean) => void;
   /** Keeps or leaves out a request's listed-profile item. */
   onListedProfileChange: (requestId: string, included: boolean) => void;
