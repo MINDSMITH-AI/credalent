@@ -829,7 +829,8 @@ export async function parseCv(
     excerptSpan: pageSpan(layout, n.start),
   }));
   // SAFETY: mutation check: dropped this branch -> held-applications.test.ts "Arrival reads the CV only" failed (one model call each)
-  if (held && !reread && !found.parse.picked) {
+  let { picked } = found.parse;
+  if (held && !reread && !picked) {
     // A plain step: picked while the CV was being read, the parse goes on to the model below, in this delivery.
     const stored = await steps.read(async (tx) => {
       const store = cvStoreFor(tx);
@@ -856,6 +857,7 @@ export async function parseCv(
       return true;
     });
     if (stored === null) return null;
+    picked = !stored;
     if (stored) {
       parseOutcome('ok');
       return { status: 'read', notes: notes.length, candidateId: source.candidateId };
@@ -864,7 +866,7 @@ export async function parseCv(
   if (applicant.unnamed && !name) {
     log.info({ 'evidence.source_id': sourceId, reason: 'name_not_found' }, 'cv parse ended: no name in the CV');
     // SAFETY: the CV was read, so someone picked is told a name is needed, never that it could not be read.
-    return end(found.parse.picked ? 'needs_name' : 'unreadable');
+    return end(picked ? 'needs_name' : 'unreadable');
   }
   let extraction: CvExtraction;
   try {

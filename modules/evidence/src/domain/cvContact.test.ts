@@ -18,7 +18,7 @@ describe('contactInCv', () => {
 
   it('reads an address that spells the name wherever it stands, and an unlike one only under the name', () => {
     expect(of('Tester at Dune.\nmaria.santos@example.com').emails).toEqual(['maria.santos@example.com']);
-    expect(of('Tester at Dune.\nWrite to m.santos88@example.com').emails).toEqual(['m.santos88@example.com']);
+    expect(of('Tester at Dune.\nWrite to m.santos88@example.com').emails).toEqual([]);
     expect(of('Sara Al Qahtani\nTester\nsara.alqahtani@example.com', 'Sara Al Qahtani').emails).toHaveLength(1);
     expect(of('Maria Santos\nqa.maker@example.com\nTester').emails).toEqual(['qa.maker@example.com']);
     expect(of('Maria Santos\nTester\nqa.maker@example.com').emails).toEqual([]);
@@ -39,6 +39,21 @@ describe('contactInCv', () => {
     expect(of(line)).toEqual(NONE);
     expect(of(`Maria Santos\n${line}`)).toEqual(NONE);
     expect(of(line, '')).toEqual(NONE);
+  });
+
+  it.each([
+    ['Maria Santos', 'Emergency contact: Marco Santos, m.santos@example.com'],
+    ['Omar Khan', 'Head of QA Khalid Khan k.khan@example.com'],
+    ['Maria Santos', 'Emergency contact: Samuel Santos, s.santos@example.com'],
+    ['Maria Santos', 'Team lead Mariam Haddad, mariam@example.com'],
+    ['Ali Hassan', 'Manager: Alia Noor alia@example.com'],
+    ['Mona Li', 'Monali Rao monali@example.com'],
+    ['Maria Santos', `References\nArjun Menon\n${FILLER}\nMarco Santos m.santos@example.com`],
+    ['Maria Santos', '\u0627\u0644\u0645\u0631\u062c\u0639: Marco Santos m.santos@example.com'],
+    ['Maria Santos', 'Write to maria.santos@example.com'],
+  ])("someone else's never replaces the one under the name: %s, %j", (name, line) => {
+    expect(of(`${name}\nqa.maker@example.com\nTester\n${line}`, name).emails).toEqual(['qa.maker@example.com']);
+    if (!line.includes('maria.santos@')) expect(of(`${name}\nTester\n${line}`, name).emails).toEqual([]);
   });
 
   it('takes none when there are two to choose from, or in text aimed at the AI or hidden', () => {

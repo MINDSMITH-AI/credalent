@@ -628,6 +628,81 @@ describe('Scenario: The model reads the CV of whoever is picked, however they ar
     expect(await results(personId)).toBe(1);
   });
 
+  // SAFETY: mutation check: dropped the match run's give-up on a CV -> this test failed (mapped without the CV)
+  it('a match run whose parse outlasts the wait fails that person, never scores them without the CV', async () => {
+    const { personId } = await arrive('Rana Khoury', { fileIds: [await cv()] });
+    await drain();
+    // Other evidence, so there would be something to score.
+    await as(w1, (ctx) =>
+      evidence.recordEvidence(ctx, {
+        candidateId: personId,
+        source: {
+          kind: 'repository',
+          label: 'work',
+          url: 'https://code.credalent.example/rana',
+          blobFileId: null,
+          capturedAt: NOW,
+          checkedAt: null,
+          checkMethod: null,
+        },
+        items: [
+          {
+            excerpt: 'A synthetic work sample.',
+            excerptSpan: null,
+            provenance: 'submitted',
+            strength: 'medium',
+            limit: 'Synthetic.',
+          },
+        ],
+        synthetic: true,
+      }),
+    );
+    await drain();
+    const calls = mappingCalls;
+    const match = createMatchEvidence(() => NOW);
+    await as(w1, async (ctx) => {
+      await match.release(ctx.tx, w1, personId);
+      await match.requestMapping(ctx.tx, w1, { candidateId: personId, jobId: otherJob, runId: randomUUID() });
+    });
+    const late = new Date(NOW.getTime() - 31 * 60_000).toISOString();
+    const asked = (await relay()).filter(isMapping);
+    expect(asked).toHaveLength(1);
+    await consume(asked.map((e) => ({ ...e, occurredAt: late })));
+    expect(mappingCalls).toBe(calls);
+    expect(
+      await rows(
+        sql`select payload->>'reason' as reason from evidence.outbox
+              where type = 'EvidenceMappingFailed.v1' and payload->>'candidateId' = ${personId}`,
+      ),
+    ).toEqual([{ reason: 'failed' }]);
+  });
+
+  it('picked while a CV with no name is being read: a name is needed, never "could not be read"', async () => {
+    served = structuredClone(layout);
+    served.analyzeResult.content = served.analyzeResult.content.replace('Maria Santos, ', 'x');
+    try {
+      const fileId = await cv();
+      await drain();
+      const { personId, applicationId } = await arrive(UNNAMED_APPLICANT, {
+        person: {
+          displayName: UNNAMED_APPLICANT,
+          identifiers: [{ type: 'email', value: `unnamed.${randomUUID()}@example.com` }],
+          synthetic: true,
+        },
+        fileIds: [fileId],
+      });
+      whileReading = async () => {
+        whileReading = undefined;
+        await assessFully(applicationId);
+        await consume(await relay());
+      };
+      await drain();
+      expect(await cvStatus(personId)).toEqual(['needs_name']);
+    } finally {
+      served = layout;
+    }
+  });
+
   // SAFETY: mutation check: dropped `picked` from `finish` -> this test failed (left `read`)
   it('picked while the CV is being read: parsed in that delivery, once', async () => {
     const fileId = await cv();

@@ -1,3 +1,5 @@
+import { PARTICLE } from './cv.ts';
+
 // The addresses and phones a CV writes, read by code. Every pattern is bounded, so it stays linear in the text's length.
 // shortcut: referee words are English only, as most pilot CVs are; add Arabic ones with Arabic CVs (AIV-P5-007).
 
@@ -36,24 +38,27 @@ const lettersOf = (text: string) => text.toLowerCase().replace(/[^\p{L}\p{M}]+/g
 /** The value when there is only one: of two, nothing says which is theirs. */
 const one = (values: readonly string[]) => (values.length === 1 ? [...values] : []);
 /** What a line says beside its contacts. */
-const besideContacts = (line: string) =>
+export const besideContacts = (line: string) =>
   lettersOf(withoutEmails(line).replace(PHONE, ' ').replace(LINK, ' ').replace(LABELS, ' '));
 
 /**
- * Whether the address spells the name: its letters are the name's words and initials, at least two of them ("m.santos",
- * "maria.santos"). One word alone is not enough, as a referee may share a first name.
+ * Whether the address's local part is two or more different full words of the name ("maria.santos", "sara.alqahtani"),
+ * and nothing else. Initials never count, nor does one word: a relative or a referee may share either.
  */
 function spells(email: string, name: string): boolean {
-  const local = lettersOf(email.split('@')[0] ?? '');
   const words = name
+    .toLowerCase()
     .split(/[\s.-]+/)
     .map(lettersOf)
     .filter(Boolean);
-  const pieces = [...new Set([...words, ...words.map((w) => w.slice(0, 1))])];
-  const reached = new Set([0]);
-  for (let at = 0; at < local.length; at++)
-    if (reached.has(at)) for (const piece of pieces) if (local.startsWith(piece, at)) reached.add(at + piece.length);
-  return reached.has(local.length) && !words.includes(local) && words.some((w) => w.length > 2 && local.includes(w));
+  const full = new Set(words.filter((w) => w.length > 1 && !PARTICLE.test(w)));
+  // "Al Qahtani" is written "alqahtani" too: the same word of the name.
+  const joined = new Map(words.flatMap((w, i) => (PARTICLE.test(w) ? [[w + (words[i + 1] ?? ''), words[i + 1]]] : [])));
+  const local = (email.split('@')[0] ?? '')
+    .split(/[^\p{L}\p{M}]+/u)
+    .filter((w) => w && !(words.includes(w) && PARTICLE.test(w)))
+    .map((w) => joined.get(w) ?? w);
+  return new Set(local).size > 1 && local.every((w) => full.has(w));
 }
 
 /** The line that is the name and nothing else but contacts, with the lines of contacts alone right under it. */
@@ -67,11 +72,13 @@ function openingOf(lines: readonly string[], name: string): readonly string[] {
 
 /**
  * The applicant's own email and phone, for a held person whose CV no model has read (AIV-P2-251), only on positive
- * evidence: an address that spells their name, away from a referee, or the one contact in the CV's opening under that
- * name. Otherwise none, and the model adds it once a person picks them.
+ * evidence: the one contact in the CV's opening, under their name; with no address there, one that spells the name, away
+ * from a referee. Otherwise none, and the model adds it once a person picks them.
  * SAFETY: the first address on record is where every email to the candidate goes (AGENTS.md 1.2), so a referee's or an
  * employer's must never be taken for theirs. Text aimed at the AI or hidden in the file (`excluded`) gives none.
  */
+// shortcut: an agency's own address alone under the name is taken for the applicant's; compare it across the workspace's
+// CVs if a pilot agency sends them so.
 export function contactInCv(
   text: string,
   name: string,
@@ -88,10 +95,12 @@ export function contactInCv(
         name,
       ).join('\n')
     : '';
-  // SAFETY: mutation check: any address away from a referee taken -> cvContact.test.ts "someone else's" failed
-  const spelt = emailsIn(shown).filter((email) => spells(email, name));
+  const under = emailsIn(opening);
+  const spelt = emailsIn(shown).filter((email) => spells(email, name) && !besideReferee(shown, email));
   return {
-    emails: one(spelt.length ? spelt.filter((email) => !besideReferee(shown, email)) : emailsIn(opening)),
+    // SAFETY: mutation check: a spelt address put before the one under the name, or initials counted ->
+    // cvContact.test.ts "someone else's" failed
+    emails: one(under.length ? under : spelt),
     // SAFETY: mutation check: phones read from the whole text -> cvContact.test.ts "someone else's" failed
     phones: one([...new Set(opening.match(PHONE) ?? [])]),
   };

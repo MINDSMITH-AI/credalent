@@ -1424,6 +1424,7 @@
       "stillAssessing": "{count, number} still being assessed",
       "waiting": "({count, number} waiting for tomorrow’s AI allowance)",
       "unreadable": "{count, number} could not be read automatically",
+      "unidentified": "{count, number} with no name in the CV",
       "failed": "{count, number} failed",
       "collecting": "Evidence collection is still running for {count, plural, one {# source} other {# sources}}.",
       "needPerson": "{count, plural, one {# CV needs} other {# CVs need}} a person: open the job in Credalent to read or retry {count, plural, one {it} other {them}}: {link}",

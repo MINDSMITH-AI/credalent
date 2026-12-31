@@ -95,9 +95,8 @@ describe('AIV-P2-155: no related skills', () => {
 });
 
 const read = (text: string, wanted = 'Playwright', excluded: { start: number; end: number }[] = []) => {
-  const { claims, loose } = claimsInText(text, excluded);
-  return matchMentions([{ id: 'c1', name: 'Delivery', evidenceExpected: '', skills: [wanted] }], claims, loose)[0]
-    ?.mention;
+  const terms = [{ id: 'c1', name: 'Delivery', evidenceExpected: '', skills: [wanted] }];
+  return matchMentions(terms, [], [claimsInText(text, excluded)])[0]?.mention;
 };
 
 describe("AIV-P2-251: a CV's own text, no model", () => {
@@ -130,8 +129,27 @@ describe("AIV-P2-251: a CV's own text, no model", () => {
     ['Playwright', 'خبرة في بلايرايت وPlaywright'],
     ['Playwright', 'Built suites in Play\nwright for payments'],
     ['Java', 'JavaScript'],
+    ['CI/CD', 'Set up CI+CD for payments'],
+    ['A/B testing', 'A+B testing'],
+    ['C++', 'Wrote C++Java bridges'],
   ])('cannot tell %s, glued or broken, in %j', (wanted, text) => {
     expect(read(text, wanted)).toBe('cannot_tell');
+  });
+
+  it.each([
+    ['C', 'Maria C. Santos\nTester'],
+    ['Ruby', 'Ruby Santos\nTester\nRuby Santos, 2024'],
+    ['Ruby', 'RUBY SANTOS, Tester\nBuilt suites.'],
+  ])('their own name is no skill: %s in %j', (wanted, text) => {
+    expect(read(text, wanted)).toBe('cannot_tell');
+  });
+
+  it('one letter is a skill only as an item of a list', () => {
+    expect(read('Block C, Dubai, UAE', 'C')).toBe('cannot_tell');
+    expect(read('Worked in R&D', 'R')).toBe('cannot_tell');
+    expect(read('Skills: C, Python, SQL', 'C')).toBe('mentioned');
+    expect(read('Skills: Python, R and SQL', 'R')).toBe('mentioned');
+    expect(read('Ran A/B testing', 'A/B testing')).toBe('mentioned');
   });
 
   it('a claim beside a denial still counts, and a sentence ends the denial', () => {

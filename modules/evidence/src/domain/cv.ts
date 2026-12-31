@@ -39,7 +39,7 @@ export const PARSE_GIVE_UP_MS = 20 * 60_000;
 // stay out: a two-word heading is caught by its other word ("Key Achievements", "Work History", "Abu Dhabi").
 const NOT_A_NAME =
   /\b(curriculum|vitae|resume|résumé|cv|profile|summary|contact|about|personal|experience|education|skills|objective|engineer|developer|manager|designer|analyst|scientist|consultant|architect|director|lead|senior|junior|intern|specialist|officer|tester|qa|software|product|project|technical|professional|career|employment|history|achievements|competencies|qualifications|certifications|projects|languages|references|details|united|emirates|arab|saudi|kingdom|dubai|riyadh|dhabi)\b/iu;
-const PARTICLE = /^(?:bin|bint|ben|ibn|van|von|de|del|da|di|al|el|abu)$/u;
+export const PARTICLE = /^(?:bin|bint|ben|ibn|van|von|de|del|da|di|al|el|abu)$/u;
 const NAME_WORD = /^(?!\p{Ll})\p{L}[\p{L}\p{M}'’.-]*$/u;
 
 /**
@@ -435,7 +435,7 @@ function split(value: string, base: number, separator: RegExp): Located[] {
 }
 
 /** The items of a list line of short items ("Skills: Python, TypeScript and Go"), or [] when the line is not one. */
-function listItems(line: string, base: number): Located[] {
+export function listItems(line: string, base: number): Located[] {
   const label = /^\s*(?:[-*+●▪◦‣]|\d+[.)])?\s*(?:[^:,]{1,80}:\s*)?/.exec(line)?.[0].length ?? 0;
   // Spoken languages are not skills, even beside one ("Languages: English, Arabic, Python").
   if (/^\s*(?:spoken\s+)?languages?\s*:/i.test(line)) return [];
