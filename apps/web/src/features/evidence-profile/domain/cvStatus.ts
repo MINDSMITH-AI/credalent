@@ -76,6 +76,10 @@ export const notReadCv = (cv: CvView) => NOT_READ.includes(cv.state);
 /** CVs that gave nothing to read (AIV-P1-468): never counted as read against the competencies. */
 export const UNREAD: readonly CvState[] = ['unreadable', 'refused', 'failed'];
 
+/** Nothing a result citing nothing can rest on: no CV on record, or one that gave nothing to read. */
+export const gaveNothing = (s: Pick<CvStatusView, 'cv' | 'mappingFailed'>) =>
+  !s.mappingFailed && (!s.cv || (!s.cv.stuck && (UNREAD as readonly string[]).includes(s.cv.status)));
+
 /**
  * The ranking's results that count as assessed (AIV-P1-776): a result citing nothing whose CV gave nothing to read, or
  * with no CV at all (AIV-P1-782), is not one, so that person reads as not assessed yet. A score stands however their newest CV reads.
@@ -84,13 +88,7 @@ export function assessedResults<R extends { candidateId: string; notYetScored: b
   results: readonly R[],
   statuses: readonly (Pick<CvStatusView, 'cv' | 'mappingFailed'> & { candidateId?: string })[],
 ): R[] {
-  const unread = new Set(
-    statuses.flatMap((s) =>
-      !s.mappingFailed && (!s.cv || (!s.cv.stuck && (UNREAD as readonly string[]).includes(s.cv.status)))
-        ? [s.candidateId]
-        : [],
-    ),
-  );
+  const unread = new Set(statuses.flatMap((s) => (gaveNothing(s) ? [s.candidateId] : [])));
   return results.filter((r) => !r.notYetScored || !unread.has(r.candidateId));
 }
 
@@ -100,9 +98,9 @@ export function assessedResults<R extends { candidateId: string; notYetScored: b
  * whose CV gave nothing, result or not (AIV-P1-776). The job never says every CV was read when one was not.
  */
 export function readTally(people: readonly { read: boolean; cv: CvState | null | undefined }[]) {
-  const gaveNothing = (p: (typeof people)[number]) => !!p.cv && UNREAD.includes(p.cv);
-  const count = people.filter((p) => p.read && !gaveNothing(p)).length;
-  const unread = people.filter(gaveNothing).length;
+  const notRead = (p: (typeof people)[number]) => !!p.cv && UNREAD.includes(p.cv);
+  const count = people.filter((p) => p.read && !notRead(p)).length;
+  const unread = people.filter(notRead).length;
   return { count, total: people.length, unread, all: count === people.length && count > 0 ? 'yes' : 'no' } as const;
 }
 

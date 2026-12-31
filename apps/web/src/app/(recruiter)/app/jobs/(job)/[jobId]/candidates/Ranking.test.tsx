@@ -1793,6 +1793,23 @@ describe('Feature: CV reading status (AIV-P1-165 §7)', () => {
     expect(bodyRows()[0]?.textContent).not.toContain('Assessing');
   });
 
+  it('AIV-P1-782: someone chosen with nothing to assess is listed, counted nowhere as assessed, and said so', () => {
+    const chosen = { ...unscored(2, { state: 'noCv', retry: null }, ''), name: 'Priya Nair', fileName: undefined };
+    showRanking([
+      scoredRow(1, 'Sara Al Qahtani', 68, 84, []),
+      { ...chosen, stage: 'interview', noEvidence: true, uncounted: true } as never,
+      unscored(3, { state: 'reading', retry: null }, 'cv-a.pdf'),
+    ]);
+    expect(bodyRows()).toHaveLength(2);
+    expect(screen.getByRole('heading', { name: '1 assessed for this job, highest first' })).toBeTruthy();
+    expect(screen.getByRole('radio', { name: 'All 1' })).toBeTruthy();
+    // Sara's own suggestion; Priya's is not added to it.
+    expect(screen.getByRole('radio', { name: 'Needs evidence 1' })).toBeTruthy();
+    expect(screen.getByRole('heading', { name: '2 not assessed yet' })).toBeTruthy();
+    expect(screen.getByText('1 of them is in the list above, already chosen or in a shortlist.')).toBeTruthy();
+    expect(screen.getByText('1 of 3')).toBeTruthy();
+  });
+
   it('AIV-P1-782: someone with no CV gets "Add CV" on the job’s Add CVs page; equal scores say which comes first', () => {
     showRanking([
       scoredRow(1, 'Sara Al Qahtani', 68, 90, []),

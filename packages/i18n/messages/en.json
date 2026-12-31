@@ -11813,6 +11813,7 @@
     "tiedOnBacked": "When two scores backed by evidence are equal, the higher “up to” score comes first.",
     "notAssessed": {
       "count": "{count, number} not assessed yet",
+      "inTable": "{count, plural, one {# of them is in the list above, already chosen or in a shortlist.} other {# of them are in the list above, already chosen or in a shortlist.}}",
       "label": "Not assessed yet",
       "status": "Where the CV is"
     },

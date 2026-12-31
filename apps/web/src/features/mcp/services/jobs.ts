@@ -7,6 +7,7 @@ import { recruits, ForbiddenError, type WorkspaceContext } from '@credalent/work
 import { after } from 'next/server';
 import { assessedRankings } from '@/server/assessed';
 import { getAssessment } from '@/server/assessment';
+import { getIntake } from '@/server/intake';
 import { getCatalogue, getCompetencyDrafting, getJobs } from '@/server/jobs';
 import { McpRefusal, mcpOrigin as origin, mcpTool, mcpWriteTool, noAudit } from '@/server/mcp';
 import type { z } from 'zod';
@@ -36,6 +37,10 @@ export const listJobs = mcpTool(
     const jobs = (await getJobs().listJobsForDesk(ctx)).filter((job) => !stage || job.stage === stage);
     // jobs cannot import assessment, so the count is composed here, in the same transaction (AIV-P1-099).
     // The rows, not a count: an empty result on an unreadable CV is not assessed (AIV-P1-776).
+    const people = await getIntake().peopleOnJobs(
+      ctx,
+      jobs.map((job) => job.id),
+    );
     const assessed = await assessedRankings(
       ctx,
       await getAssessment().listApplicantRankings(
@@ -50,7 +55,8 @@ export const listJobs = mcpTool(
     const listed = jobs.map((job) => ({
       ...job,
       client: clientName.get(job.clientId ?? '') ?? null,
-      assessed: assessed.get(job.id)?.length ?? 0,
+      // Without anyone removed or withdrawn, as the job's own page counts (AIV-P1-782).
+      assessed: assessed.get(job.id)?.filter((r) => people.get(job.id)?.has(r.candidateId)).length ?? 0,
     }));
     return listJobsResult(await getTranslations(defaultLocale, defaultTimeZone), origin(), listed);
   },

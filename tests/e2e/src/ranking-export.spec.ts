@@ -14,12 +14,11 @@ test('Scenario: The export lists every candidate the ranking shows, without cont
   await page.getByRole('link', { name: 'Senior AI Engineer' }).click();
   await expect(page).toHaveTitle('Ranking · Senior AI Engineer · Credalent');
   const table = page.getByRole('table', { name: 'Ranked candidates' });
-  // Every assessed candidate is a table row, six a page, counted by the heading; the ones not assessed yet are named in
-  // the table under it. The file holds both.
+  // The heading counts the assessed, and the one under the table everyone else on the job. The file holds both.
   await expect(table.getByRole('row').nth(1)).toBeVisible();
   const heading = await page.getByRole('heading', { name: /^\d+ assessed for this job/ }).textContent();
-  const unassessed = page.getByRole('table', { name: 'Not assessed yet' }).locator('tbody tr');
-  const total = Number(heading?.match(/^\d+/)?.[0]) + (await unassessed.count());
+  const others = await page.getByRole('heading', { name: /^\d+ not assessed yet$/ }).textContent();
+  const total = Number(heading?.match(/^\d+/)?.[0]) + Number(others?.match(/^\d+/)?.[0]);
   expect(total).toBeGreaterThan(0);
 
   const link = page.getByRole('link', { name: 'Export CSV' });

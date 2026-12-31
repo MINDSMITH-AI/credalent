@@ -398,14 +398,14 @@ exports[`AIV-P1-574: the pages read in batches > Scenario: Every page shows the 
     ],
     "ongoing": 885,
   },
-  "value": "96219c7921e3d9a9",
+  "value": "62eac167da36dd5b",
 }
 `;
 
 exports[`AIV-P1-574: the pages read in batches > Scenario: Every page shows the same figures and rows > My desk, Jobs and the sidebar of a hiring_owner 1`] = `
 {
   "desk": {
-    "all": "7fd3da5f4987909e",
+    "all": "e0c61bb3dd6606de",
     "answered": 0,
     "clientsReceived": 0,
     "hires": null,
@@ -464,7 +464,7 @@ exports[`AIV-P1-574: the pages read in batches > Scenario: Every page shows the 
           "claim": 0,
           "unknown": 0,
         },
-        "cvs": 99,
+        "cvs": 98,
         "jobId": "6421f2db-e88a-421a-8275-df3b51d1947d",
         "next": {
           "kind": "decideRound2",
@@ -483,7 +483,7 @@ exports[`AIV-P1-574: the pages read in batches > Scenario: Every page shows the 
         "title": "Synthetic role 12",
       },
       {
-        "assessed": 79,
+        "assessed": 78,
         "best": {
           "backed": 64,
           "upTo": 80,
@@ -492,15 +492,15 @@ exports[`AIV-P1-574: the pages read in batches > Scenario: Every page shows the 
         "counts": {
           "interview": 0,
           "maybe": 0,
-          "moreEvidence": 53,
+          "moreEvidence": 52,
           "verifyFirst": 26,
         },
         "coverage": {
-          "backed": 395,
+          "backed": 390,
           "claim": 0,
           "unknown": 0,
         },
-        "cvs": 99,
+        "cvs": 98,
         "jobId": "622d0bd5-4e40-418b-878c-5334ffc09347",
         "next": {
           "kind": "decideRound2",
@@ -1164,7 +1164,7 @@ exports[`AIV-P1-574: the pages read in batches > Scenario: Every page shows the 
 exports[`AIV-P1-574: the pages read in batches > Scenario: Every page shows the same figures and rows > My desk, Jobs and the sidebar of a recruiter 1`] = `
 {
   "desk": {
-    "all": "23fd910a380ec4ff",
+    "all": "64387369766ee0df",
     "answered": 67,
     "clientsReceived": 60,
     "hires": {
@@ -1310,7 +1310,7 @@ exports[`AIV-P1-574: the pages read in batches > Scenario: Every page shows the 
           "claim": 0,
           "unknown": 0,
         },
-        "cvs": 99,
+        "cvs": 98,
         "jobId": "6421f2db-e88a-421a-8275-df3b51d1947d",
         "next": {
           "kind": "decideRound2",
@@ -1401,7 +1401,7 @@ exports[`AIV-P1-574: the pages read in batches > Scenario: Every page shows the 
         "title": "Synthetic role 21",
       },
       {
-        "assessed": 79,
+        "assessed": 78,
         "best": {
           "backed": 64,
           "upTo": 80,
@@ -1410,15 +1410,15 @@ exports[`AIV-P1-574: the pages read in batches > Scenario: Every page shows the 
         "counts": {
           "interview": 0,
           "maybe": 0,
-          "moreEvidence": 53,
+          "moreEvidence": 52,
           "verifyFirst": 26,
         },
         "coverage": {
-          "backed": 395,
+          "backed": 390,
           "claim": 0,
           "unknown": 0,
         },
-        "cvs": 99,
+        "cvs": 98,
         "jobId": "622d0bd5-4e40-418b-878c-5334ffc09347",
         "next": {
           "kind": "decideRound2",

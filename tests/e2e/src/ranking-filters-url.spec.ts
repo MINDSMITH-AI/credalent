@@ -14,7 +14,7 @@ async function openRanking(page: Page) {
   await page.getByRole('link', { name: 'Senior AI Engineer' }).click();
   await expect(page).toHaveTitle('Ranking · Senior AI Engineer · Credalent');
   const table = page.getByRole('table', { name: 'Ranked candidates' });
-  await expect(table.getByRole('checkbox', { name: /^Select / })).toHaveCount(9); // eight rows and Select all
+  await expect(table.getByRole('checkbox', { name: /^Select / })).toHaveCount(7); // five assessed, Priya who has a Round 1, and Select all
   await hydrated(page.getByRole('searchbox', { name: 'Search candidates' }));
   return table;
 }

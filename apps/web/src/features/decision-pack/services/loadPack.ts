@@ -10,6 +10,7 @@ import { forbidden } from 'next/navigation';
 import { z } from 'zod';
 import { needRows, type NeedRow } from '@/features/evidence-profile/domain/needs.ts';
 import { assessedResults } from '@/features/evidence-profile/domain/cvStatus.ts';
+import { onJobRanking } from '@/features/ranking/domain/ranking.ts';
 import { verifiedPercent } from '@/features/ranking/domain/simple.ts';
 import { questionsView } from '@/features/evidence-profile/domain/questions.ts';
 import { getAssessment, readSnapshotAsSystem } from '@/server/assessment';
@@ -109,7 +110,8 @@ const readPreview = async (
   const statuses = await getEvidence().listCvStatuses(ctx, jobId, [...new Set(applicants.map((a) => a.personId))]);
   // AIV-P1-776: the ranking's rows, so an empty result on an unreadable CV is not counted.
   const ranking = await assessment.listRanking(ctx, jobId);
-  const assessed = ranking.status === 'ranked' ? assessedResults(ranking.rows, statuses).length : 0;
+  const assessed =
+    ranking.status === 'ranked' ? onJobRanking(assessedResults(ranking.rows, statuses), applicants).length : 0;
   const names = new Map(rubric?.competencies.map((c) => [c.id, c.name] as const) ?? []);
   const levels = new Map<string, NeedRow[] | null>();
   const questions = new Map<string, PackQuestions>();
