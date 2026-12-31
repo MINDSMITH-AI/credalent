@@ -497,6 +497,19 @@ describe('evidence.parseCv (AIV-P1-159, AIV-P1-251, AIV-P1-793)', () => {
     expect([quotes, dropped]).toEqual([['QA Lead', 'Built the suite in Playwright', 'k6'], 8]);
   });
 
+  // SAFETY: mutation check: dropped the rating lookahead from ITEM_MARK -> the four rating rows failed (one sign cut)
+  it.each([
+    ['★★★★☆ Python and SQL', '★★★★☆ Python and SQL'],
+    ['●●●○○ English fluent', '●●●○○ English fluent'],
+    ['● ● ● ○ ○ English fluent', '● ● ● ○ ○ English fluent'],
+    ['■■■□ English fluent', '■■■□ English fluent'],
+    ['✓ Led the guild', 'Led the guild'],
+    ['★ Led the guild', 'Led the guild'],
+  ])('cuts a list marker from the excerpt, never a sign of a rating: %s', (line, excerpt) => {
+    const opens = line.replace(/^[^\p{L}]+/u, ''); // the first words, not the signs before them
+    expect(readCv(line, { statements: [citedAt(opens, 1)] }).quotes).toEqual([excerpt]);
+  });
+
   // SAFETY: mutation check: compared the words with their marks (no strip to letters and figures) -> the unlisted
   // sign, the apostrophe, the hyphen and the right-to-left mark rows failed
   it.each([
@@ -521,9 +534,10 @@ describe('evidence.parseCv (AIV-P1-159, AIV-P1-251, AIV-P1-793)', () => {
   it.each([
     ['on the role line', 'Jan 2020 – Present', 1, ['QA Lead, Gulf Payments, Jan 2020 – Present']],
     ['written in years only', '2020 – Present', 1, ['QA Lead, Gulf Payments, Jan 2020 – Present']],
+    ['in plain digits for Arabic ones', '2020 – 2023', 3, ['QA Lead, Gulf Payments, Jan 2020 – Present']],
     ['on a line that does not hold them', 'Jan 2020 – Present', 2, []],
   ])("a role's dates are held to their own text: %s", (_, text, line, quotes) => {
-    const cv = 'QA Lead, Gulf Payments, Jan 2020 – Present\nBuilt the suite in 2023';
+    const cv = 'QA Lead, Gulf Payments, Jan 2020 – Present\nBuilt the suite in 2023\n٢٠٢٠ – ٢٠٢٣';
     const dates = { text, ...at(line) };
     expect(readCv(cv, { workHistory: [{ ...at(1), dates }] }).quotes).toEqual(quotes);
   });
@@ -535,6 +549,7 @@ describe('evidence.parseCv (AIV-P1-159, AIV-P1-251, AIV-P1-793)', () => {
     ['the tail of a sentence and the next item', 'by caching\n- Led team of 5', 1],
     ['an item under a sign written tight', 'by caching\n•Led team of 5', 1],
     ['an item that opens with a year', 'by caching\n- 2023 budget owner', 1],
+    ['an Arabic line that starts with a direction mark', 'Built it by\n\u200F• Led the guild', 1],
     ['a date broken before its dash', 'Jun 2020\n- Aug 2023', 0],
   ])('a list item is never joined to text above it: %s', (_, cv, refused) => {
     expect(readCv(cv, { statements: [at(1, 2)] }).dropped).toBe(refused);

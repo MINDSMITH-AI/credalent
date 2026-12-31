@@ -362,12 +362,14 @@ export const findCited = (
 /** The most numbered lines one item may cite: a sentence a PDF breaks into short lines, never a section. */
 const MAX_CITED_LINES = 8;
 // What opens a list item: a dash, an arrow, a middle dot, a lone "o" (a hollow bullet) or a number before a space; or a
-// bullet sign, a word processor's private-use one too, with or without one.
+// bullet sign, a word processor's private-use one too, with or without one. SAFETY: never the first sign of a rating
+// drawn in stars or dots, which is content: cutting it would understate the candidate. An Arabic line may start with a
+// direction mark.
 const ITEM_MARK =
-  /^(?:(?:[-\u2013\u2014*\u2192\u00B7]|o|\d+[.)])\s+|[\u2022\u2023\u2043\u25AA\u25AB\u25CF\u25E6\u25A0\u27A2\u27A4\u25BA\u25B6\u2605\u2606\u2713\u2714\u25C6\u2756\uF000-\uF0FF]\s*)/;
+  /^[\u200E\u200F]*(?:(?:[-\u2013\u2014*\u2192\u00B7]|o|\d+[.)])\s+|[\u2022\u2023\u2043\u25AA\u25AB\u25CF\u25E6\u25A0\u27A2\u27A4\u25BA\u25B6\u2605\u2606\u2713\u2714\u25C6\u2756\uF000-\uF0FF](?!\s*[\u25A0-\u25FF\u2605\u2606])\s*)/;
 // A date a PDF broke before its dash ("Jun 2020" / "- Aug 2023") opens no item.
 const DASHED_DATE =
-  /^[-\u2013\u2014]\s+(?:(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*\.?\s+\d{4}|\d{4}|\d{1,2}[./]\d{4}|Present|Current|Now|Ongoing)(?=\s*(?:$|[-\u2013\u2014)]|to\b))/i;
+  /^[\u200E\u200F]*[-\u2013\u2014]\s+(?:(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*\.?\s+\d{4}|\d{4}|\d{1,2}[./]\d{4}|Present|Current|Now|Ongoing)(?=\s*(?:$|[-\u2013\u2014)]|to\b))/i;
 
 /**
  * The words on lines `line` to `lastLine` of `text`, without the list marker that opens them, or undefined for lines that
@@ -404,7 +406,7 @@ const openingWords = (text: string) =>
 /**
  * Whether a line opens with the words the model copied from it: two at least, when it has two.
  * shortcut: this narrows a wrong line number, it does not rule one out: lines that open alike ("Responsible for the") are
- * not told apart, and nothing checks `lastLine`, so a statement may take in the line after it; ask for its last words too
+ * not told apart, an answer giving only the signs of a spaced rating ("● ● ●") is refused, and nothing checks `lastLine`, so a statement may take in the line after it; ask for its last words too
  * if the live run (#1892) shows either.
  */
 function opensWith(line: string, words: string): boolean {
@@ -413,9 +415,18 @@ function opensWith(line: string, words: string): boolean {
   return n >= Math.max(1, Math.min(2, own.length)) && own.slice(0, n).every((word, i) => word === asked[i]);
 }
 
-/** Whether the lines cited for a role's dates hold them: as written, or a figure of them where the model reworded them. */
+// Arabic-Indic and Persian digits as plain ones: each ends in its own value (U+0660, U+06F0).
+const plainDigits = (text: string) =>
+  text.replace(/[\u0660-\u0669\u06F0-\u06F9]/g, (digit) => String(digit.charCodeAt(0) & 0xf));
+
+/**
+ * Whether the lines cited for a role's dates hold them: as written, or a figure of them where the model reworded them.
+ * shortcut: "Jan '20" does not hold "2020", so a role dated that way is dropped when the model writes the year out; read
+ * two-digit years if the live run (#1892) shows it.
+ */
 const holdsDates = (lines: string, dates: string) =>
-  !!findQuote(lines, dates) || (dates.match(/\p{Nd}{2,}/gu) ?? []).some((figure) => lines.includes(figure));
+  !!findQuote(lines, dates) ||
+  (plainDigits(dates).match(/\d{2,}/g) ?? []).some((figure) => plainDigits(lines).includes(figure));
 
 /** Where `text` holds `words` as words of their own, compared as `findQuote` does: "Java" is not in "JavaScript", nor "C" in "C++". */
 function findWords(text: string, words: string): { start: number; end: number } | undefined {
