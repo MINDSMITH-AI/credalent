@@ -209,11 +209,20 @@ describe('AIV-P1-711: interview counts and the one next action', () => {
 
 describe('Scenario: Each tab shows a plain empty state', () => {
   it.each([
-    ['active', 'No open jobs. Add a job to start.'],
+    ['active', 'Your open jobs are listed here. CVs and candidates belong to a job, so add a job first.'],
     ['drafts', 'No drafts. Jobs you have not finished show here.'],
     ['closed', 'A job you close moves here, with its record kept.'],
   ] as const)('the %s tab reads "%s"', (filter, message) => {
     show(ready([], { filter }));
     expect(screen.getByText(message)).toBeTruthy();
+  });
+
+  // AIV-P1-786 (F61, F62): the Inbox's "Add CVs" lands here with no job, so the way on is beside the reason.
+  it('offers "Add a job" beside the empty open list to who may add one, and to nobody else', () => {
+    show(ready([], { filter: 'active' }), true);
+    expect(screen.getByRole('link', { name: 'Add a job' }).getAttribute('href')).toBe('/app/jobs/new');
+    cleanup();
+    show(ready([], { filter: 'active' }));
+    expect(screen.queryByRole('link', { name: 'Add a job' })).toBeNull();
   });
 });

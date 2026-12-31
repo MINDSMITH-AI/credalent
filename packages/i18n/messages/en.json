@@ -2420,7 +2420,7 @@
       "schedule": "Schedule interviews"
     },
     "empty": {
-      "active": "No open jobs. Add a job to start.",
+      "active": "Your open jobs are listed here. CVs and candidates belong to a job, so add a job first.",
       "drafts": "No drafts. Jobs you have not finished show here.",
       "closed": "A job you close moves here, with its record kept."
     },
@@ -2428,7 +2428,8 @@
       "active": "No open jobs",
       "drafts": "No drafts",
       "closed": "No closed jobs"
-    }
+    },
+    "addEmpty": "Add a job"
   },
   "ops": {
     "transactions": {
@@ -10886,7 +10887,8 @@
     "toJobs": "Go to jobs",
     "loading": "Loading decision packs…",
     "error": "We could not load decision packs. Try again.",
-    "retry": "Try again"
+    "retry": "Try again",
+    "emptyBody": "A pack holds the people you shortlist on a job, with their evidence, ready to share. Make one from a job’s ranking."
   },
   "decisionPack": {
     "emailPreview": {
@@ -12697,7 +12699,7 @@
         "offered": "{slot} · {client} offered this",
         "another": "Pick another time",
         "limit": "Credalent cannot see Outlook or Google calendars.",
-        "none": "Everyone has a time.",
+        "none": "Nobody is waiting for a time.",
         "in_progress": "Started without a booked time",
         "completed": "Done without a booked time",
         "cancelled": "Cancelled without a booked time",
