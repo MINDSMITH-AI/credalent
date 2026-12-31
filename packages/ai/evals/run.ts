@@ -15,10 +15,10 @@ import { LIVE_TASK_ASSIST_VERSION } from '../src/prompts/interviews.liveTaskAssi
 import { fakeProvider, type AiProvider } from '../src/providers.ts';
 import { serviceTasks, type AiService } from '../src/service.ts';
 import {
-  deploymentOf,
   costMicros as estimateCostMicros,
   generateTasks,
   liveTaskAssist,
+  routedDeployment,
   type Deployment,
   type GenerateTask,
 } from '../src/config.ts';
@@ -819,7 +819,7 @@ async function scoreCases(
   return results;
 }
 
-async function reportOf(task: string, cases: GoldenCase[], results: CaseResult[]): Promise<TaskReport> {
+async function reportOf(task: string, cases: GoldenCase[], results: CaseResult[], light = false): Promise<TaskReport> {
   const thresholds = thresholdsOf(task);
   const rates = Object.fromEntries(
     metrics.map((metric) => {
@@ -852,15 +852,15 @@ async function reportOf(task: string, cases: GoldenCase[], results: CaseResult[]
     thresholds,
     groups,
     reviewed,
-    deployment: deploymentFor(task),
+    deployment: deploymentFor(task, light),
   };
 }
 
-const deploymentFor = (task: string): Deployment | null =>
+const deploymentFor = (task: string, light = false): Deployment | null =>
   task === liveTaskAssist.task
     ? liveTaskAssist.deployment
     : Object.hasOwn(generateTasks, task)
-      ? deploymentOf(task as GenerateTask)
+      ? routedDeployment(task as GenerateTask, light)
       : null;
 
 const labels: Record<Metric, string> = {
@@ -1077,14 +1077,17 @@ function judgeReport(results: CaseResult[]): TaskReport {
   };
 }
 
-/** A live run (AIV-P1-211): the model, the AI service when it is reachable, and each task's cap (liveTaskTokenCap). */
-type LiveRun = { provider: AiProvider; service: AiService | undefined; caps: Record<string, number> };
+/**
+ * A live run (AIV-P1-211): the model, the AI service when it is reachable, and each task's cap (liveTaskTokenCap).
+ * `light` as createAiClient's, so gpt-light is measured before an app is switched to it (AIV-P1-791).
+ */
+type LiveRun = { provider: AiProvider; service: AiService | undefined; caps: Record<string, number>; light?: boolean };
 
 /**
  * One task's live calls, its runner's and the judges' grading it, on a client with that task's own budget, so a task
  * that overruns starves only its own later cases. Counted here, not per UTC day: a run crossing midnight keeps its count.
  */
-function liveTask(task: string, { provider, service, caps }: LiveRun) {
+function liveTask(task: string, { provider, service, caps, light = false }: LiveRun) {
   const cap = caps[task];
   if (cap === undefined) throw new Error(`No live token cap for ${task} in evals/config.ts`);
   let spent = 0;
@@ -1097,6 +1100,7 @@ function liveTask(task: string, { provider, service, caps }: LiveRun) {
     provider,
     budget,
     service,
+    light,
     onUsage: (deployment, usage) => void (costMicros += estimateCostMicros(deployment, usage)),
   });
   const judge = liveJudge(ai);
@@ -1183,7 +1187,7 @@ export async function runEval(
         task,
         passed: false,
         promptVersion: (cases[0] && (await promptOf(task, cases[0]).catch(() => null))?.version) || null,
-        deployment: deploymentFor(task),
+        deployment: deploymentFor(task, live?.light),
         cases: [],
         rates: none,
         thresholds: { ...hardGates, fieldMatch: 1, judge: 1 },
@@ -1216,7 +1220,7 @@ export async function runEval(
       return scoreCases(task, cases, answer, judge, run.matcher, run.suggestionJudge, after);
     });
     const agreed = results.map((result) => gateDrafts(task, result, outputs.get(result.id) ?? []));
-    const report = await reportOf(task, cases, agreed);
+    const report = await reportOf(task, cases, agreed, live?.light);
     // A run that errored gave no answer, so its case spreads over the rest.
     const spreads = cases.flatMap((golden) => spreadOf(task, golden, outputs.get(golden.id) ?? []) ?? []);
     keep(repeat > 1 ? { ...report, spreads } : report, tokens);

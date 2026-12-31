@@ -14,6 +14,8 @@ param databaseHost string
 param databaseName string
 param webImage string
 param aiResourceName string
+@description('AI_LIGHT_DEPLOYMENT (AIV-P1-791, main.bicep): on, the short drafting tasks run on gpt-light.')
+param aiLightDeployment bool = false
 param commitSha string
 param entraTenantSubdomain string
 param entraTenantId string
@@ -252,6 +254,7 @@ resource web 'Microsoft.App/containerApps@2024-03-01' = {
             { name: 'AZURE_CLIENT_ID', value: appIdentityClientId }
             // @credalent/ai calls https://<name>.openai.azure.com with the identity's token (AIV-P0-034).
             { name: 'AZURE_OPENAI_RESOURCE_NAME', value: aiResourceName }
+            { name: 'AI_LIGHT_DEPLOYMENT', value: aiLightDeployment ? 'on' : 'off' }
             { name: 'APPLICATIONINSIGHTS_CONNECTION_STRING', secretRef: 'appinsights-connection-string' }
             // The External ID tenant and its recruiter app registration (not secrets; main.bicep).
             { name: 'AUTH_ENTRA_TENANT_SUBDOMAIN', value: entraTenantSubdomain }

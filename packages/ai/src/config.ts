@@ -1,30 +1,59 @@
 // The one place a task picks its model (AIV-P0-027, ADR-006). Modules name a task; they never name a deployment.
 // Deployments live on the Azure AI resource the client is created with. Dev's is in UAE North, gpt-main on Global
-// Standard (ADR-011); the pilot's must infer in region. A model goes here only once it is deployable in UAE North.
+// Standard (ADR-011); the pilot's must infer in region. A model goes here only once it is deployable in UAE North
+// (gpt-light: not confirmed yet, so it is used only where `AI_LIGHT_DEPLOYMENT=on` says it exists).
 
 // Prices are list prices in USD micros per million tokens, for the telemetry's cost estimate only (not billing).
-// shortcut: hand-copied list prices, November 2026; recheck when a deployment or its model changes
+// `cachedInputPerMillion` is the price of the input tokens the provider read from its prompt cache.
+// shortcut: hand-copied list prices, November 2026 (gpt-light and the cached prices December 2026); recheck when a
+// deployment or its model changes
 export const deployments = {
-  'gpt-main': { model: 'gpt-4.1-mini', inputPerMillion: 400_000, outputPerMillion: 1_600_000 },
+  'gpt-main': {
+    model: 'gpt-4.1-mini',
+    inputPerMillion: 400_000,
+    cachedInputPerMillion: 100_000,
+    outputPerMillion: 1_600_000,
+  },
+  // Short drafts that feed no score (AIV-P1-791): non-prod only, and only while the switch is on (routedDeployment).
+  'gpt-light': {
+    model: 'gpt-4.1-nano',
+    inputPerMillion: 100_000,
+    cachedInputPerMillion: 25_000,
+    outputPerMillion: 400_000,
+  },
   'embedding-main': { model: 'text-embedding-3-large', inputPerMillion: 130_000, outputPerMillion: 0 },
   // The eval judge only (infra/modules/ai.bicep): gpt-4.1 on non-prod (on gpt-4.1-mini it missed 4 of 16 judge cases).
   // shortcut: the pilot's runs gpt-4.1-mini under this name, so its model and cost estimate here read about 5x high there;
   // move the pilot to gpt-4.1 when UAE North offers it on regional Standard.
-  'gpt-judge': { model: 'gpt-4.1', inputPerMillion: 2_000_000, outputPerMillion: 8_000_000 },
+  'gpt-judge': {
+    model: 'gpt-4.1',
+    inputPerMillion: 2_000_000,
+    cachedInputPerMillion: 500_000,
+    outputPerMillion: 8_000_000,
+  },
 } as const;
 
 export type Deployment = keyof typeof deployments;
 
+/** One call's tokens; `cachedInputTokens` is the part of `inputTokens` read from the prompt cache, when reported. */
+export type Usage = { inputTokens: number; outputTokens: number; cachedInputTokens?: number | undefined };
+
 /** One call's list-price cost estimate in USD micros (an estimate, never billing); the telemetry and the eval results share it. */
-export const costMicros = (deployment: Deployment, usage: { inputTokens: number; outputTokens: number }) => {
+export const costMicros = (deployment: Deployment, { inputTokens, outputTokens, cachedInputTokens = 0 }: Usage) => {
   const price = deployments[deployment];
+  const cachedPrice = 'cachedInputPerMillion' in price ? price.cachedInputPerMillion : price.inputPerMillion;
   return Math.round(
-    (usage.inputTokens * price.inputPerMillion + usage.outputTokens * price.outputPerMillion) / 1_000_000,
+    ((inputTokens - cachedInputTokens) * price.inputPerMillion +
+      cachedInputTokens * cachedPrice +
+      outputTokens * price.outputPerMillion) /
+      1_000_000,
   );
 };
 
 type TaskSettings = {
   deployment: Deployment;
+  /** Runs on gpt-light where that deployment exists (routedDeployment). */
+  light?: true;
   timeoutMs: number;
   maxOutputTokens?: number;
   temperature?: number;
@@ -32,13 +61,20 @@ type TaskSettings = {
   service?: { tokenCap: number };
 };
 
+// A task that feeds a score is never `light`: one job and rubric version is scored by one model (ADR-006).
 export const generateTasks = {
   // Temperature 0: a redraft of an unchanged description gives the same competencies (AIV-P1-485).
   'jobs.draftCompetencies': { deployment: 'gpt-main', timeoutMs: 60_000, maxOutputTokens: 4_000, temperature: 0 },
   // A short answer: one domain and at most three regions, each with a quote.
-  'jobs.detectDomain': { deployment: 'gpt-main', timeoutMs: 30_000, maxOutputTokens: 600, temperature: 0 },
+  'jobs.detectDomain': { deployment: 'gpt-main', light: true, timeoutMs: 30_000, maxOutputTokens: 600, temperature: 0 },
   // Four short cited facts from one description (AIV-P1-670).
-  'jobs.extractDetails': { deployment: 'gpt-main', timeoutMs: 30_000, maxOutputTokens: 2_000, temperature: 0 },
+  'jobs.extractDetails': {
+    deployment: 'gpt-main',
+    light: true,
+    timeoutMs: 30_000,
+    maxOutputTokens: 2_000,
+    temperature: 0,
+  },
   // A group of skills for each of up to 14 competencies: cited matches and proposals, a few suggestions each (AIV-P1-558, AIV-P1-696).
   'jobs.proposeSkills': { deployment: 'gpt-main', timeoutMs: 60_000, maxOutputTokens: 4_000, temperature: 0 },
   // Up to 40 cited links and 3 checks for one candidate's sources (AIV-P1-027).
@@ -49,11 +85,29 @@ export const generateTasks = {
   // The unsettled pairs of one candidate and job in one call, each flag two short quotes (AIV-P1-078).
   'evidence.compareExcerpts': { deployment: 'gpt-main', timeoutMs: 60_000, maxOutputTokens: 3_000, temperature: 0 },
   // One short cited phrase per item of one evidence request, and a few words on what to share (AIV-P1-038).
-  'evidence.draftRequest': { deployment: 'gpt-main', timeoutMs: 30_000, maxOutputTokens: 600, temperature: 0 },
+  'evidence.draftRequest': {
+    deployment: 'gpt-main',
+    light: true,
+    timeoutMs: 30_000,
+    maxOutputTokens: 600,
+    temperature: 0,
+  },
   // At most two short cited phrases naming work a person showed, for one job invitation (AIV-P2-157).
-  'evidence.draftInvitation': { deployment: 'gpt-main', timeoutMs: 30_000, maxOutputTokens: 400, temperature: 0 },
+  'evidence.draftInvitation': {
+    deployment: 'gpt-main',
+    light: true,
+    timeoutMs: 30_000,
+    maxOutputTokens: 400,
+    temperature: 0,
+  },
   // One cited line of at most 20 words on what a new application's must-haves rest on, in the worker (AIV-P1-020).
-  'evidence.firstPass': { deployment: 'gpt-main', timeoutMs: 30_000, maxOutputTokens: 400, temperature: 0 },
+  'evidence.firstPass': {
+    deployment: 'gpt-main',
+    light: true,
+    timeoutMs: 30_000,
+    maxOutputTokens: 400,
+    temperature: 0,
+  },
   // Three short statements on a ranking, each citing the facts or an excerpt (AIV-P1-033).
   'assessment.explainRanking': { deployment: 'gpt-main', timeoutMs: 45_000, maxOutputTokens: 1_200, temperature: 0 },
   // Two or three short questions with two notes for each of at most four evidence gaps (AIV-P1-113).
@@ -130,10 +184,18 @@ export const embedTasks = {
 
 export type GenerateTask = keyof typeof generateTasks;
 
+/** The deployment a task runs on; `light`: this process has the gpt-light deployment (`AI_LIGHT_DEPLOYMENT=on`, AIV-P1-791). */
+export const routedDeployment = (task: GenerateTask, light: boolean): Deployment =>
+  light && 'light' in generateTasks[task] ? 'gpt-light' : generateTasks[task].deployment;
+
+/** A task whose deployment never depends on the switch: only these may be recorded by `modelOf` and `deploymentOf`. */
+type FixedTask = {
+  [K in GenerateTask]: (typeof generateTasks)[K] extends { light: true } ? never : K;
+}[GenerateTask];
 /** The model behind a task's deployment, stored with what the task produced (AIV-P1-027). */
-export const modelOf = (task: GenerateTask): string => deployments[generateTasks[task].deployment].model;
+export const modelOf = (task: FixedTask): string => deployments[generateTasks[task].deployment].model;
 /** The deployment a task runs on, which AI feedback records beside the prompt version (AIV-P1-126). */
-export const deploymentOf = (task: GenerateTask): Deployment => generateTasks[task].deployment;
+export const deploymentOf = (task: FixedTask): Deployment => generateTasks[task].deployment;
 export type EmbedTask = keyof typeof embedTasks;
 
 /** Attempts per call: the first plus two retries on 429, 5xx or a timeout. */

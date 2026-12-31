@@ -50,6 +50,10 @@ param malwareScanning bool = false
 param adminSecondFactor bool = false
 @description('The recruiter pilot (AIV-P2-094): the candidate site answers 404 and no price or plan shows. On in dev and the pilot; the owner turns it off without a rebuild (docs/runbooks/pilot-environment.md).')
 param pilotMode bool = true
+@description('AI_LIGHT_DEPLOYMENT (AIV-P1-791): true runs the short drafting tasks on gpt-light. Only after they pass the live eval on it (ADR-006 point 8), and never on the pilot, which has no gpt-light (modules/ai.bicep).')
+param aiLightDeployment bool = false
+@description('Creates the gpt-light deployment (gpt-4.1-nano, Global Standard) on non-prod, so the live eval can measure it before aiLightDeployment turns it on. Only once the owner has accepted Global Standard for it (AGENTS.md 1.10 names gpt-main alone) and UAE North offers the model.')
+param aiLightModel bool = false
 @description('MAINTENANCE (AIV-P1-347, AIV-P1-450): true takes the web app down behind the branded 503 without a rebuild; the probes keep answering.')
 param maintenance bool = false
 @description('STATUS_URL: the https status page the branded 503 links to; empty shows no link.')
@@ -199,6 +203,7 @@ module ai 'modules/ai.bicep' = {
     appIdentityPrincipalId: foundation.outputs.appIdentityPrincipalId
     aiEvalIdentityPrincipalId: foundation.outputs.aiEvalIdentityPrincipalId
     aiServiceIdentityPrincipalId: empty(aiServiceAudience) ? '' : aiServiceIdentity!.properties.principalId
+    aiLightModel: aiLightModel
   }
 }
 
@@ -249,6 +254,7 @@ module web 'modules/web.bicep' = {
     databaseName: database.outputs.databaseName
     webImage: '${images}/web:${imageTag}'
     aiResourceName: ai.outputs.resourceName
+    aiLightDeployment: aiLightDeployment
     commitSha: imageTag
     entraTenantSubdomain: entraTenantSubdomain
     entraTenantId: entraTenantId
@@ -351,6 +357,7 @@ module worker 'modules/worker.bicep' = {
     malwareScanning: malwareScanning
     pilotMode: pilotMode
     aiResourceName: ai.outputs.resourceName
+    aiLightDeployment: aiLightDeployment
     githubAppId: githubAppId
     githubAppInstallationId: githubAppInstallationId
     teamsClientId: teamsClientId

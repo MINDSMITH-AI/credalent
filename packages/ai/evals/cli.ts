@@ -5,8 +5,9 @@
 // must pass every run, any other two in three (AIV-P1-534); drafted competency names and weights must agree in every run (#1508).
 // The manual ai-eval run uses 3.
 // Scores the recorded answers by default: deterministic, free and offline. --live asks the dev AI deployment instead
-// (ADR-011: synthetic data only), each task within its own liveTaskTokenCap (AIV-P1-211). Exits 1 when a threshold
-// fails or a case meets a spent budget, 2 on a usage error.
+// (ADR-011: synthetic data only), each task within its own liveTaskTokenCap (AIV-P1-211); AI_LIGHT_DEPLOYMENT=on runs the
+// `light` tasks on gpt-light, as in the apps (AIV-P1-791). Exits 1 when a threshold fails or a case meets a spent budget,
+// 2 on a usage error.
 import { appendFileSync, realpathSync, writeFileSync } from 'node:fs';
 import { join, sep } from 'node:path';
 import { parseArgs } from 'node:util';
@@ -103,8 +104,11 @@ if (values.live && process.env['APP_ENV'] !== 'dev' && process.env['APP_ENV'] !=
   usage('--live needs APP_ENV=dev or local');
 // A fake answer recorded as golden would defeat the gate.
 if (values.record && process.env['AI_PROVIDER'] === 'fake') usage('--record needs the real dev deployment');
+const light = process.env['AI_LIGHT_DEPLOYMENT'] === 'on';
+// A recording's promptHash names the deployment CI checks it against, which is the task's own, never gpt-light.
+if (values.record && light) usage('--record needs AI_LIGHT_DEPLOYMENT off');
 const live = values.live
-  ? { provider: providerFromEnv(process.env), service: aiServiceFromEnv(process.env), caps: liveTaskTokenCap }
+  ? { provider: providerFromEnv(process.env), service: aiServiceFromEnv(process.env), caps: liveTaskTokenCap, light }
   : undefined;
 
 const reports = await runEval(

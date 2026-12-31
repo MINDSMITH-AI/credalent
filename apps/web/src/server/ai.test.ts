@@ -10,6 +10,7 @@ vi.mock('@credalent/ai', async (original) => ({
   createAiClient: (options: unknown) => options,
 }));
 vi.mock('@credalent/workspaces/composition', () => ({ createAiTokenBudget: (db: unknown) => ({ db }) }));
+vi.mock('./env', () => ({ env: () => ({ AI_LIGHT_DEPLOYMENT: 'on' }) }));
 vi.mock('./db', () => ({ getDb: () => 'main pool', getSideDb: () => 'side pool' }));
 
 // AIV-P1-033: an app with no AI configured must reach the explanation's template, not an error page.
@@ -39,5 +40,9 @@ describe('getAi', () => {
   // SAFETY: mutation check: createAiTokenBudget(getDb()) again -> this test failed ('main pool')
   it('charges the token budget on the side pool', () => {
     expect((getAi() as unknown as { budget: { db: string } }).budget.db).toBe('side pool');
+  });
+
+  it('passes the light deployment switch from the validated environment', () => {
+    expect((getAi() as unknown as { light: boolean }).light).toBe(true);
   });
 });

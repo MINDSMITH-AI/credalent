@@ -146,6 +146,7 @@ describe('Scenario Outline: Personal data is redacted', () => {
       'credalent.ai.citation_failures': 1,
       'gen_ai.usage.input_tokens': 90,
       'gen_ai.usage.output_tokens': 4,
+      'gen_ai.usage.cache_read.input_tokens': 64,
     };
     const leaky = { 'credalent.ai.prompt': 'Sara Al Qahtani', 'gen_ai.completion': 'Sara Al Qahtani' };
     expect(exportSpan({ ...attributes, ...leaky } as unknown as Record<string, string>)?.attributes).toEqual({
