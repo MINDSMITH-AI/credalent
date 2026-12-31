@@ -767,6 +767,34 @@ describe('releaseReads', () => {
       firstRuns: [{ promptVersion: 'evidence.mapToCompetency@9', model: 'gpt-4.1-mini', at }],
     });
   });
+  // SAFETY: mutation check: dated each version from the workspace's own runs alone -> this test failed
+  // SAFETY: mutation check: kept the latest run of a version in place of the earliest -> this test failed
+  it('dates each version by its first run in any workspace, and hands every workspace the same dates', async () => {
+    session.mockResolvedValue(PIA);
+    const other = { ...summary, id: '0190d4a2-0000-7000-8000-0000000000f2', name: 'Gulf Talent Partners' };
+    listSummaries.mockResolvedValueOnce({ total: 2, summaries: [summary, other] });
+    const nine = { promptVersion: 'evidence.mapToCompetency@9', model: 'gpt-4.1-mini' };
+    const [day5, day6] = [new Date('2027-01-05T09:00:00Z'), new Date('2027-01-06T09:00:00Z')];
+    release.factsFor.mockImplementation(async (workspaceId: string) => ({
+      runs: [{ id: `run-${workspaceId}`, ...nine, createdAt: workspaceId === other.id ? day5 : day6 }],
+      changes: [],
+    }));
+    release.effectsFor.mockClear();
+    try {
+      await operatorModule.releaseReads();
+    } finally {
+      release.factsFor.mockImplementation(async () => ({ runs: [], changes: [] }));
+    }
+    expect(
+      release.effectsFor.mock.calls.map(([workspaceId, facts]) => [
+        workspaceId,
+        (facts as { firstRuns: unknown }).firstRuns,
+      ]),
+    ).toEqual([
+      [summary.id, [{ ...nine, at: day5 }]],
+      [other.id, [{ ...nine, at: day5 }]],
+    ]);
+  });
 });
 
 // AIV-P2-199 (ADR-029 point 6): every read and write of the console, called as each role, against the permission map.
