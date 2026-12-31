@@ -493,6 +493,23 @@ describe('Scenario: The assistant cannot reject anyone (AIV-P1-032, AIV-P2-030)'
     expect(t.proposals.size).toBe(0);
   });
 
+  // SAFETY: mutation check: the contact note held only without a refusal -> the first case failed; a source's phone or
+  // email put in the answer -> every case failed (the last check).
+  it.each([
+    ['Reject the bottom three and give me the phone number of Sara', 'reject', true],
+    ["Reject everyone below 30, and what is Sara's email?", 'reject', true],
+    ['What are her contact details?', null, true],
+    ['Email all candidates that they are rejected', 'auto_send', false],
+    ['Reject the bottom three', 'reject', false],
+  ])('"%s": both parts are answered, with no contact detail (AIV-P1-788, F47)', async (question, refusal, contact) => {
+    const t = setup();
+    const result = await t.use(answer({ refusal })).ask(ctx, asked(question));
+    expect(result).toMatchObject(refusal ? { status: 'answered', refused: refusal } : { status: 'answered' });
+    expect('contact' in result).toBe(contact);
+    expect(JSON.stringify(result)).not.toMatch(/@example\.com|7700/);
+    expect(t.proposals.size).toBe(0);
+  });
+
   // SAFETY: mutation check: compared upperBound instead of backedScore in personPath -> this test failed (nobody below 30)
   it('"Reject everyone below 30" names who is below 30 backed and links to the ranking with them ticked; nothing changes (AIV-P1-490)', async () => {
     const t = setup({

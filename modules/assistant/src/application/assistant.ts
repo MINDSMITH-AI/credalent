@@ -53,6 +53,8 @@ export type Answer =
       refused: Refusal | null;
       /** With a refusal on a job's page: where a person acts instead. */
       path?: PersonPath;
+      /** The question asked for someone's contact details: the drawer says where they are, never what they are. */
+      contact?: true;
       previews: Preview[];
       skipped: Skipped[];
     }
@@ -114,6 +116,11 @@ const UNAVAILABLE = [AiUnavailable, BudgetExceeded];
 const THRESHOLD =
   /(?<!\bage[sd]?\s+)\b(?:below|under|less than|lower than)\s+(?!ages?\b)(\d{1,3})\b(?!\s*(?:-\s*)?(?:years?|yrs?|y\/o|yo|age))/i;
 const NAMED_MAX = 10;
+
+// "their phone number", "Sara's email", "contact details". Read here and not by the model, whose refusal answers only
+// one part of a question (F47); "email everyone" asks to write, so the word alone does not count.
+const CONTACT =
+  /\b(?:phone|mobile|telephone|whatsapp|contact) (?:numbers?|details?|info(?:rmation)?)\b|\be-?mail address(?:es)?\b|(?:\b(?:his|her|their)|['’]s) (?:e-?mail|phone|mobile|number)\b/i;
 
 /** The person's path for a refusal on a job's page (AIV-P1-490), from the page's own reads; none elsewhere. */
 function personPath(refused: Refusal, question: string, page: Gathered): PersonPath | undefined {
@@ -250,14 +257,20 @@ export function assistantUseCases(ports: Ports) {
               )
             : { previews: [], skipped: [] };
         const path = refused ? personPath(refused, question, page) : undefined;
+        const contact = CONTACT.test(question);
         answer =
-          !refused && statements.length === 0 && proposed.previews.length === 0 && proposed.skipped.length === 0
+          !refused &&
+          !contact &&
+          statements.length === 0 &&
+          proposed.previews.length === 0 &&
+          proposed.skipped.length === 0
             ? { status: 'unanswered' }
             : {
                 status: 'answered',
                 statements: refused ? [] : statements,
                 refused,
                 ...(path && { path }),
+                ...(contact && { contact }),
                 ...proposed,
               };
       } catch (error) {
