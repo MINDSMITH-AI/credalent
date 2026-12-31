@@ -3,6 +3,7 @@ import { costMicros, deploymentOf, generateTasks, modelOf, routedDeployment, typ
 
 describe('Scenario: Only short drafts that feed no score are light (AIV-P1-791)', () => {
   // A task that feeds a score must never join this list: one job and rubric version is scored by one model (ADR-006).
+  // SAFETY: mutation check: marked evidence.parseCv `light` in config.ts -> this test failed
   it('routes exactly these tasks to gpt-light', () => {
     const tasks = Object.keys(generateTasks) as GenerateTask[];
     expect(tasks.filter((task) => routedDeployment(task, true) === 'gpt-light').toSorted()).toEqual([

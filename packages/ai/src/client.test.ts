@@ -224,10 +224,14 @@ describe('Scenario: Tokens read from the prompt cache are recorded and priced (A
     expect((await budget.spentToday(workspaceId, today)).spent).toBe(2_100);
   });
 
-  it('a call with no cached tokens costs the full input price', async () => {
+  it('a call with no cached tokens records 0 and costs the full input price', async () => {
+    // Azure's adapter reports 0 when the answer holds no cached count, so "none" and "not reported" read alike here.
     const { ai } = azureAnswering([cachedAnswer({})]);
     await ai.generateStructured(draft);
-    expect(lastSpan()?.attributes).toMatchObject({ 'credalent.ai.cost_usd_micros': 960 });
+    expect(lastSpan()?.attributes).toMatchObject({
+      'gen_ai.usage.cache_read.input_tokens': 0,
+      'credalent.ai.cost_usd_micros': 960,
+    });
   });
 });
 

@@ -254,7 +254,7 @@ module web 'modules/web.bicep' = {
     databaseName: database.outputs.databaseName
     webImage: '${images}/web:${imageTag}'
     aiResourceName: ai.outputs.resourceName
-    aiLightDeployment: aiLightDeployment
+    aiLightDeployment: aiLightDeployment && env != 'pilot' // the pilot has no gpt-light: its drafts would all fail
     commitSha: imageTag
     entraTenantSubdomain: entraTenantSubdomain
     entraTenantId: entraTenantId
@@ -357,7 +357,7 @@ module worker 'modules/worker.bicep' = {
     malwareScanning: malwareScanning
     pilotMode: pilotMode
     aiResourceName: ai.outputs.resourceName
-    aiLightDeployment: aiLightDeployment
+    aiLightDeployment: aiLightDeployment && env != 'pilot' // the pilot has no gpt-light: its drafts would all fail
     githubAppId: githubAppId
     githubAppInstallationId: githubAppInstallationId
     teamsClientId: teamsClientId

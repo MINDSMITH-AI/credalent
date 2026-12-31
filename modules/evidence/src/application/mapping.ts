@@ -583,7 +583,7 @@ export async function mapEvidence(
     // not even the source that disputes it, until a person resolves it.
     // shortcut: a resolution that sets a source aside re-maps at once (AIV-P2-063); one where both stand leaves the
     // answer a claim until the candidate's next mapping run; re-map on every resolution if recruiters see it lag.
-    if (disputed.has(l.sourceId)) return settleProvenance([l], mapSources, new Set())[0] ?? l;
+    if (disputed.has(l.sourceId)) return settleProvenance([l], mapSources, new Map())[0] ?? l;
     if (!withheld.has(l.sourceId)) return settleProvenance([l], mapSources, corroborated)[0] ?? l;
     const stillHeld = new Set(open.filter((p) => !p.includes(l.sourceId)).flat());
     return settleProvenance([l], mapSources, corroboratedItems({ ...rules, withheld: stillHeld }))[0] ?? l;

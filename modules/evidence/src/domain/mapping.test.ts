@@ -103,6 +103,8 @@ const strengthFor = (authorship: MapSource['authorship']) =>
   guardLinks({ competencyIds: COMPETENCIES, sources: [repo({ authorship })], grades: [], links: [link()] }).links[0]
     ?.strength;
 
+/** Every link corroborated with no bound on its level, as `corroboratedItems` gives an independent origin's. */
+const confirmed = <L>(links: readonly L[]) => new Map(links.map((l) => [l, Infinity]));
 const guard = (links: ModelLink[], sources: MapSource[] = [repo(), cv], grades: MapGrade[] = []) =>
   guardLinks({ competencyIds: COMPETENCIES, sources, grades, links });
 
@@ -624,7 +626,7 @@ describe("Feature: Candidate-written sources cannot be proven on the model's wor
   it('Scenario: A candidate-written source alone is a claim', () => {
     for (const kind of ['document', 'shipped_product', 'portal_submission'] as const) {
       const { links } = guard([expert(kind)], [own(kind)]);
-      expect(settleProvenance(links, [own(kind)], new Set())).toEqual([
+      expect(settleProvenance(links, [own(kind)], new Map())).toEqual([
         expect.objectContaining({ provenance: 'claim', strength: 'supporting', limit: OWN_ACCOUNT_LIMIT, level: 4 }),
       ]);
     }
@@ -633,25 +635,25 @@ describe("Feature: Candidate-written sources cannot be proven on the model's wor
     // Whatever the model labelled it.
     for (const label of ['submitted', 'claim'] as const)
       expect(
-        settleProvenance(guard([{ ...expert('portal_submission'), label }], [sent]).links, [sent], new Set()),
+        settleProvenance(guard([{ ...expert('portal_submission'), label }], [sent]).links, [sent], new Map()),
       ).toEqual([
         expect.objectContaining({ provenance: 'claim', strength: 'supporting', limit: ANSWER_LINK_LIMIT, level: 4 }),
       ]);
     expect(ANSWER_LINK_LIMIT).toMatch(/^Authorship unclear/);
     // Not the candidate's own account: a reference call alone stays submitted (Supporting counts only corroborated).
     const call = guard([expert('reference_call')], [own('reference_call')]).links;
-    expect(settleProvenance(call, [own('reference_call')], new Set())[0]?.provenance).toBe('submitted');
+    expect(settleProvenance(call, [own('reference_call')], new Map())[0]?.provenance).toBe('submitted');
   });
 
   it('Scenario: A second independent source can still raise strength', () => {
     const sources = [own('document', 'letter'), repo()];
     const { links } = guard([expert('letter'), link({ competencyId: LLM })], sources);
-    expect(settleProvenance(links, sources, new Set(links)).map((l) => [l.sourceId, l.provenance, l.strength])).toEqual(
-      [
-        ['letter', 'corroborated', 'medium'],
-        ['repo', 'corroborated', 'strong'],
-      ],
-    );
+    expect(
+      settleProvenance(links, sources, confirmed(links)).map((l) => [l.sourceId, l.provenance, l.strength]),
+    ).toEqual([
+      ['letter', 'corroborated', 'medium'],
+      ['repo', 'corroborated', 'strong'],
+    ]);
   });
 
   // Owner decision, 5 Dec 2026: the Rubric page's Strong is "checked by a second source" (AGENTS.md 1.6).
@@ -661,7 +663,7 @@ describe("Feature: Candidate-written sources cannot be proven on the model's wor
     // SAFETY: mutation check: removed the Strong-needs-corroborated step from settleProvenance -> this test failed (Strong, level 5, stored on one source)
     it('one clear-authorship repository alone is stored Medium, Candidate-submitted, and says what would make it Strong', () => {
       expect(alone()[0]).toMatchObject({ strength: 'strong', provenance: 'submitted', level: 5, ceiling: 'strong' });
-      expect(settleProvenance(alone(), [repo()], new Set())).toEqual([
+      expect(settleProvenance(alone(), [repo()], new Map())).toEqual([
         expect.objectContaining({
           strength: 'medium',
           provenance: 'submitted',
@@ -678,12 +680,12 @@ describe("Feature: Candidate-written sources cannot be proven on the model's wor
         gradeLines: [{ skill: 'Python', quote: line, start: 0, end: line.length, blockEnd: line.length }],
       });
       const { links } = guard([], [source], [grade('STRONG', 'code_corroborated')]);
-      expect(settleProvenance(links, [source], new Set())).toEqual([]);
+      expect(settleProvenance(links, [source], new Map())).toEqual([]);
     });
 
     it('independently corroborated, the same link is Strong at its level, with its own limit', () => {
       const links = alone();
-      expect(settleProvenance(links, [repo()], new Set(links))).toEqual([
+      expect(settleProvenance(links, [repo()], confirmed(links))).toEqual([
         expect.objectContaining({
           strength: 'strong',
           provenance: 'corroborated',
@@ -697,7 +699,7 @@ describe("Feature: Candidate-written sources cannot be proven on the model's wor
     // What the assessment counts as proven: Medium or Strong work that is submitted or corroborated, above level 0.
     it('nobody loses a proven competency by it: at every level the work stays real work that counts, never a claim', () => {
       for (const level of [1, 2, 3, 4, 5]) {
-        const [stored] = settleProvenance(alone(level), [repo()], new Set());
+        const [stored] = settleProvenance(alone(level), [repo()], new Map());
         expect(stored).toMatchObject({ strength: 'medium', provenance: 'submitted', level: Math.min(level, 4) });
       }
     });
@@ -705,7 +707,7 @@ describe("Feature: Candidate-written sources cannot be proven on the model's wor
     // SAFETY: mutation check: the second-source link no longer preferred as the target, and the model's text let win
     // -> this test failed (twice).
     it('"What would change this" names the second source, whatever the model says and beside a weaker CV line', () => {
-      const links = settleProvenance(alone(), [repo()], new Set());
+      const links = settleProvenance(alone(), [repo()], new Map());
       expect(rankChanges({ competencies: weights, gaps: [], links, suggested: [] }).changes).toEqual([
         { competencyId: RETRIEVAL, closes: { link: 0 }, text: SECOND_SOURCE_CHANGE },
       ]);
@@ -720,7 +722,7 @@ describe("Feature: Candidate-written sources cannot be proven on the model's wor
         rankChanges({ competencies: weights, gaps: [], links: [cvLine, ...links], suggested: [] }).changes,
       ).toEqual([{ competencyId: RETRIEVAL, closes: { link: 1 }, text: SECOND_SOURCE_CHANGE }]);
       // A link capped for another reason (no GitHub login) still waits for AIV-P1-038's wording.
-      const noLogin = settleProvenance(guard([link()], [repo({ hasLogin: false })]).links, [repo()], new Set());
+      const noLogin = settleProvenance(guard([link()], [repo({ hasLogin: false })]).links, [repo()], new Map());
       expect(
         rankChanges({ competencies: weights, gaps: [], links: noLogin, suggested: [] }).changes[0]?.text,
       ).toBeNull();
@@ -765,7 +767,7 @@ describe("Feature: Candidate-written sources cannot be proven on the model's wor
 
     it('a link already below Strong keeps its strength, level, limit and ceiling', () => {
       const { links } = guard([link({ strength: 'medium', level: 3 })]);
-      expect(settleProvenance(links, [repo()], new Set())).toEqual(links);
+      expect(settleProvenance(links, [repo()], new Map())).toEqual(links);
     });
   });
 
@@ -773,12 +775,12 @@ describe("Feature: Candidate-written sources cannot be proven on the model's wor
   it("Scenario: An interviewer's note or summary is never independently corroborated (AIV-P1-115)", () => {
     const sources = [own('interview_note', 'summary'), repo()];
     const { links } = guard([expert('summary'), link({ competencyId: LLM })], sources);
-    expect(settleProvenance(links, sources, new Set(links)).map((l) => [l.sourceId, l.provenance, l.strength])).toEqual(
-      [
-        ['summary', 'submitted', 'supporting'],
-        ['repo', 'corroborated', 'strong'],
-      ],
-    );
+    expect(
+      settleProvenance(links, sources, confirmed(links)).map((l) => [l.sourceId, l.provenance, l.strength]),
+    ).toEqual([
+      ['summary', 'submitted', 'supporting'],
+      ['repo', 'corroborated', 'strong'],
+    ]);
   });
 
   // SAFETY: mutation check: called STRENGTH_CAP[authorship] directly instead of strengthCapOf -> "The GitHub login limit applies in mapping" failed
@@ -943,7 +945,7 @@ describe('AIV-P1-186: a test plan in a repository', () => {
     const kept = settleProvenance(
       guard([quoted(text, 'refunds are tested first'), quoted(text, "test('pays by card'")], [source]).links,
       [source],
-      new Set(),
+      new Map(),
     );
     expect(kept.map((l) => [l.excerpt, l.strength, l.provenance])).toEqual([
       ['refunds are tested first', 'medium', 'submitted'],
@@ -1242,17 +1244,41 @@ describe('AIV-P1-790: guards on what a repository and a confirmation can show', 
       '  await pay(); // a comment after code is not found',
       '  #count = 0;',
       '});',
-      '"""A docstring on one line."""',
+      '"""A docstring is left to the model: the same mark opens a string of data."""',
       '-- a SQL comment',
-    ].join('\n');
+    ].join('\r\n');
     expect(commentLines(text, 0).map((s) => text.slice(s.start, s.end).trim())).toEqual([
       '// Expert-level suite covering every payment path',
       '/** Each test sets up',
       '* its own data. */',
       '# not a comment in this language, but prose all the same',
-      '"""A docstring on one line."""',
       '-- a SQL comment',
     ]);
+  });
+
+  // SAFETY: mutation check: took a line opening with """ for a comment block -> this test failed (the assert a claim)
+  it('code after a multi-line string is still the work, in Python and in a Java text block', () => {
+    const files = [
+      [
+        'tests/test_rank.py',
+        'def test_rank(db):\n    sql = """\n    SELECT id FROM docs\n    """\n    rows = db.run(sql)\n    assert [r.id for r in rows] == [3, 1, 2]',
+        'assert [r.id for r in rows] == [3, 1, 2]',
+      ],
+      [
+        'src/test/RankTest.java',
+        'String json = """\n    {"ids": [3, 1, 2]}\n    """;\nassertEquals(List.of(3, 1, 2), rank(json));',
+        'assertEquals(List.of(3, 1, 2), rank(json));',
+      ],
+    ] as const;
+    for (const [path, text, line] of files) {
+      const read = sourceText('suite', ['authored 52 of 60 commits'], [], [{ path, text, document: false }]);
+      expect(read.commentSpans, path).toEqual([]);
+      const [stored] = guard(
+        [link({ quote: line, start: read.text.indexOf(line), level: 4, strength: 'medium' })],
+        [repo({ ...read })],
+      ).links;
+      expect([stored?.provenance, stored?.strength], path).toEqual(['submitted', 'medium']);
+    }
   });
 
   // SAFETY: mutation check: `overlaps(source.commentSpans, ...)` removed from `claim` in guardLinks -> this test failed
@@ -1277,6 +1303,14 @@ describe('AIV-P1-790: guards on what a repository and a confirmation can show', 
       ['claim', 'supporting', true],
       ['submitted', 'medium', false],
     ]);
+    // Touching a comment at all is enough: a quote that runs from the comment into the code below it is a claim too.
+    const across = `${comment}\n${code}`;
+    expect(
+      guard(
+        [link({ quote: across, start: read.text.indexOf(across), level: 4, strength: 'medium' })],
+        [repo({ ...read })],
+      ).links[0]?.provenance,
+    ).toBe('claim');
     // A test plan is prose throughout and is held by its own cap, not by this rule.
     expect(
       sourceText('suite', [], [], [{ path: 'docs/test-plan.md', text: '# Plan', document: true }]).commentSpans,
@@ -1288,18 +1322,26 @@ describe('AIV-P1-790: guards on what a repository and a confirmation can show', 
     const sources = [repo({ shortHistory: true })];
     const { links } = guard([link({ quote: 'authored 1 of 1 commits', level: 5 })], sources);
     expect(links).toMatchObject([{ strength: 'medium', ceiling: 'medium', level: 4, limit: SHORT_HISTORY_LIMIT }]);
-    expect(settleProvenance(links, sources, new Set(links))).toMatchObject([
+    expect(settleProvenance(links, sources, confirmed(links))).toMatchObject([
       { provenance: 'corroborated', strength: 'medium', level: 4, limit: SHORT_HISTORY_LIMIT },
     ]);
     expect(alone()).toMatchObject([{ strength: 'strong', level: 5 }]);
+    // A claim from it widens "up to N" by as much as before: the cap bounds work that counts, not a claim's level.
+    const named = (shortHistory: boolean) =>
+      guard([link({ label: 'claim', level: 5 })], [repo({ shortHistory, fileSpans: [{ start: 0, end: 27 }] })])
+        .links[0];
+    expect(named(true)).toMatchObject({ provenance: 'claim', level: 5, limit: CLAIM_LIMIT });
+    expect(named(true)).toEqual(named(false));
   });
 
-  // SAFETY: mutation check: ignored the confirmed level in settleProvenance -> this test failed (the letter kept level 4)
-  it('the candidate’s own account is confirmed only as far as the independent source shows', () => {
+  // SAFETY: mutation check: ignored the confirmed level in settleProvenance -> this test failed (the letter corroborated)
+  it('the candidate’s own account is confirmed only when the independent source shows its level', () => {
     const sources = [own('document', 'letter'), repo()];
     const { links } = guard([expert('letter'), link({ competencyId: LLM, level: 2 })], sources);
     const [letter, work] = links;
     if (!letter || !work) throw new Error('two links expected');
+    // The source shows 2 and the letter says 4: the letter stays a claim at its level, so it counts zero and still
+    // widens "up to N"; what is shown counts through the independent source's own link.
     const settled = settleProvenance(
       links,
       sources,
@@ -1308,11 +1350,13 @@ describe('AIV-P1-790: guards on what a repository and a confirmation can show', 
         [work, Infinity],
       ]),
     );
-    expect(settled.map((l) => [l.sourceId, l.provenance, l.level, l.limit === CONFIRMED_LEVEL_LIMIT])).toEqual([
-      ['letter', 'corroborated', 2, true],
-      ['repo', 'corroborated', 2, false],
+    expect(
+      settled.map((l) => [l.sourceId, l.provenance, l.strength, l.level, l.limit === CONFIRMED_LEVEL_LIMIT]),
+    ).toEqual([
+      ['letter', 'claim', 'supporting', 4, true],
+      ['repo', 'corroborated', 'strong', 2, false],
     ]);
-    // Inspected work is never lowered by what confirms it, nor an account confirmed at or above its own level.
+    // Shown at its level or above, it is confirmed as before; inspected work is never touched by the bound.
     const kept = settleProvenance(
       links,
       sources,
@@ -1321,7 +1365,17 @@ describe('AIV-P1-790: guards on what a repository and a confirmation can show', 
         [work, 1],
       ]),
     );
-    expect(kept.map((l) => l.level)).toEqual([4, 2]);
+    expect(kept.map((l) => [l.provenance, l.level])).toEqual([
+      ['corroborated', 4],
+      ['corroborated', 2],
+    ]);
+    // A kind that keeps its own limit (AIV-P1-561) says both.
+    const takeHome = [asked('assessment', 'The kept limit.', { id: 'letter' }), repo()];
+    expect(settleProvenance(links, takeHome, new Map([[letter, 2]]))[0]).toMatchObject({
+      provenance: 'claim',
+      level: 4,
+      limit: `The kept limit. ${CONFIRMED_LEVEL_LIMIT}`,
+    });
   });
 });
 
@@ -1345,18 +1399,18 @@ describe('assessments, portfolios and certificates', () => {
   ] as const)('alone, a %s is a claim; corroborated it is at most %s', (kind, ceiling, level) => {
     const source = asked(kind, 'The kept limit.');
     const links = guarded(source);
-    expect(settleProvenance(links, [source], new Set())).toMatchObject([
+    expect(settleProvenance(links, [source], new Map())).toMatchObject([
       { provenance: 'claim', strength: 'supporting', limit: 'The kept limit.' },
     ]);
     // SAFETY: mutation check: lifted the assessment cap in KINDS to 'strong' -> this test failed
-    expect(settleProvenance(links, [source], new Set(links))).toMatchObject([
+    expect(settleProvenance(links, [source], confirmed(links))).toMatchObject([
       { provenance: 'corroborated', strength: ceiling, level, limit: 'The kept limit.' },
     ]);
   });
 
   it('a certificate the issuer confirmed is one source, at most Low and not corroborated', () => {
     const source = asked('certification', 'Confirmed by the issuer.', { issuerConfirmed: true });
-    expect(settleProvenance(guarded(source), [source], new Set())).toMatchObject([
+    expect(settleProvenance(guarded(source), [source], new Map())).toMatchObject([
       { provenance: 'submitted', strength: 'supporting', level: 2, limit: 'Confirmed by the issuer.' },
     ]);
   });

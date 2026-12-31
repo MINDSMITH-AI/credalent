@@ -65,7 +65,7 @@ export const linkLevel = (level: number, strength: Strength) => Math.min(level, 
  * anchor supports 5, at the level-3 anchor up to 4, at the level-1 anchor up to 2 (2 and 4 sit between the anchors).
  */
 // shortcut: applied when a reading is stored, so one stored before keeps the model's level until its repository is
-// read again at a new commit; re-read them if pilot readings from before this rule are compared with new ones.
+// read again at a new commit; AIV-P1-796 recomputes them from their stored findings, with no model call.
 export const supportedLevel = (level: number, findings: readonly Pick<CodeFinding, 'anchorLevel'>[]) =>
   Math.min(level, Math.max(0, ...findings.map((f) => f.anchorLevel)) + 1, 5);
 

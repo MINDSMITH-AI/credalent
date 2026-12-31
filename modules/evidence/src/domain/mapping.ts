@@ -23,9 +23,9 @@ export const ANSWER_LINK_LIMIT =
 /** The limit of real work no second source has checked (AIV-P1-273), and the check that would make it Strong. */
 export const SECOND_SOURCE_LIMIT =
   'Real work with clear authorship, not yet checked by a second source: Medium until an independent source confirms it.';
-/** The limit of the candidate's own account confirmed below the level it claims (AIV-P1-790). */
+/** The limit of the candidate's own account where an independent source shows less than it claims (AIV-P1-790). */
 export const CONFIRMED_LEVEL_LIMIT =
-  "The candidate's own account, confirmed by an independent source only up to the level that source shows.";
+  "The candidate's own account: a claim above the level an independent source shows for this competency.";
 export const SECOND_SOURCE_CHANGE =
   'A second, independent source would make this Strong: a reference call from someone who saw the work, or a pull request another maintainer merged.';
 
@@ -142,7 +142,8 @@ export type RunSource = { sourceId: string; fingerprint: string; links: SourceLi
 const REQUEST_SHAPE = 'one source a request';
 /** How links are asked for (AIV-P1-744): when it changes, everyone in play is mapped again (`createMappingRemapSweep`). */
 // Raised when a guard changes what a stored link counts (AIV-P1-790): not in the fingerprint, so the sweep's runs reuse
-// every unchanged source's links, with no model call, and only judge them again.
+// every unchanged source's links, with no mapping call, and only judge them again. A candidate whose links the guards
+// change gets new items, so a job with skills maps theirs to its skills once more (assessment's skill fingerprint).
 const GUARDS = 'guards 2';
 export const mappingMethod = (promptVersion: string) => `${promptVersion}, ${REQUEST_SHAPE}, ${GUARDS}`;
 export const sourceFingerprint = (
@@ -295,8 +296,6 @@ export function guardLinks(input: {
       if (source.kind === 'repository') {
         // Unmeasured authorship (a merged pull request's upstream), or no GitHub login, is "authorship unclear".
         caps.push(source.authorship ? strengthCapOf(source.authorship, source.hasLogin) : 'medium');
-        // SAFETY: commit counts cannot show who wrote code that arrived in one or two commits: never Strong (AIV-P1-790).
-        if (source.shortHistory) caps.push('medium');
         const grades = input.grades.filter((g) => g.sourceId === source.id && g.competencyId === link.competencyId);
         if (grades.length) {
           const best = grades.map((g) => gradeCap(g.grade, g.reason)).filter((c): c is Strength => c !== null);
@@ -318,7 +317,13 @@ export function guardLinks(input: {
         // SAFETY: a test plan is the candidate's own description of their work: never Strong, whatever else it quotes.
         if (overlaps(source.documentSpans, citation.start, citation.end)) caps.push('medium');
       } else if (source.kind !== 'cv') caps.push(KINDS[source.kind].cap);
-      const ceiling = lowest(...caps, ...(claim ? (['supporting'] as const) : []));
+      // SAFETY: commit counts cannot show who wrote code that arrived in one or two commits: never Strong (AIV-P1-790).
+      // Outside `caps`: it bounds work that counts, never the level a claim may still widen "up to N" by.
+      const ceiling = lowest(
+        ...caps,
+        ...(claim ? (['supporting'] as const) : []),
+        ...(source.shortHistory ? (['medium'] as const) : []),
+      );
       // A model quote of a grade line already backed, in whole or in part, is the same evidence: one link.
       const duplicate = kept.some(
         (k) => k.competencyId === link.competencyId && k.sourceId === source.id && k.start === citation.start,
@@ -372,8 +377,8 @@ export function settleProvenance<
 >(
   links: readonly L[],
   sources: readonly Pick<MapSource, 'id' | 'kind' | 'answerLink' | 'limit' | 'issuerConfirmed'>[],
-  /** `corroboratedItems`' answer: each corroborated link and the level it is confirmed at (a set bounds none). */
-  corroborated: Pick<ReadonlyMap<L, number>, 'has'> & { get?(link: L): number | undefined },
+  /** `corroboratedItems`' answer: each corroborated link and the level it is confirmed at (Infinity: no bound). */
+  corroborated: ReadonlyMap<L, number>,
 ): L[] {
   const byId = new Map(sources.map((s) => [s.id, s]));
   const settle = (l: L): L => {
@@ -383,22 +388,20 @@ export function settleProvenance<
     // SAFETY: an interviewer's note or summary is one person's word about the candidate: other sources on the
     // competency never make it "Independently corroborated" (AGENTS.md 1.6, AIV-P1-115). A backstop: the mapping run
     // already keeps linked interview notes out.
-    if (corroborated.has(l) && kind !== 'interview_note') {
-      const shown = corroborated.get?.(l) ?? Infinity;
-      // SAFETY: what the candidate wrote about their own work is confirmed only as far as the independent source shows
-      // (AIV-P1-790, AGENTS.md 1.6). Never for a repository: its work is inspected and counts at its own level already.
-      const own =
-        !!kind && kind !== 'repository' && kind !== 'cv' && KINDS[kind].ownAccount && !source?.issuerConfirmed;
-      return own && shown < l.level
-        ? { ...l, provenance: 'corroborated', level: shown, limit: source?.limit ?? CONFIRMED_LEVEL_LIMIT }
-        : { ...l, provenance: 'corroborated' };
-    }
-    if (!kind || kind === 'repository' || kind === 'cv' || !KINDS[kind].ownAccount || source?.issuerConfirmed) return l;
+    const own = !!kind && kind !== 'repository' && kind !== 'cv' && KINDS[kind].ownAccount && !source?.issuerConfirmed;
+    // SAFETY: what the candidate wrote about their own work is confirmed only when the independent source shows at
+    // least its level (AIV-P1-790, AGENTS.md 1.6). Above that it stays a claim: the independent source's own link
+    // already counts what it shows, and the account still widens "up to N", so a weak confirmation lowers nothing.
+    const above = own && (corroborated.get(l) ?? Infinity) < l.level;
+    if (corroborated.has(l) && kind !== 'interview_note' && !above) return { ...l, provenance: 'corroborated' };
+    if (!own) return l;
+    const limit = above ? CONFIRMED_LEVEL_LIMIT : source?.answerLink ? ANSWER_LINK_LIMIT : OWN_ACCOUNT_LIMIT;
     return {
       ...l,
       provenance: 'claim',
       strength: lowest(l.strength, 'supporting'),
-      limit: source?.limit ?? (source?.answerLink ? ANSWER_LINK_LIMIT : OWN_ACCOUNT_LIMIT),
+      // Beside the limit its kind keeps (AIV-P1-561), never in place of it.
+      limit: source?.limit ? (above ? `${source.limit} ${limit}` : source.limit) : limit,
     };
   };
   return links.map(settle).map((l) =>
@@ -553,17 +556,18 @@ const COMMENT_LINE = /^(?:\/\/|#(?:\s|$)|--\s)/;
 const COMMENT_BLOCKS = [
   ['/*', '*/'],
   ['<!--', '-->'],
-  ['"""', '"""'],
-  ["'''", "'''"],
 ] as const;
 
 /**
  * The spans of a code file's comment lines, `offset` on: a line that opens with a line-comment mark, and every line of
- * a block comment or docstring that opens a line.
+ * a block comment that opens a line.
  */
-// shortcut: by the commonest marks, whatever the language, and whole lines only: a comment after code on its line is
-// not found (the model's label still decides it), and a line that opens with a private field's `#` or a C directive is
-// not taken for one; read comments per language if pilot repositories show prose passing as code.
+// shortcut: by the commonest marks, whatever the language, and whole lines only. Not found, so the model's label still
+// decides them: a comment after code on its line or inside JSX braces, `#comment` with no space (a private field's `#`
+// and a C directive open a line the same way), and a docstring (`"""` also opens and closes a string of data, and
+// taking the code after one for prose would cost a candidate real work). A `# ` or `-- ` line inside a multi-line string
+// is taken for a comment, and so is live code quoted where a commented-out copy of it comes first (a quote resolves to
+// its first place). Read comments per language if pilot repositories show prose passing as code, or code as prose.
 export function commentLines(text: string, offset = 0): { start: number; end: number }[] {
   const spans: { start: number; end: number }[] = [];
   let close: string | null = null;
