@@ -37,6 +37,7 @@ import {
   proofItem,
   toApproveItems,
   toScheduleItem,
+  isWaiting,
   undecidedItem,
   undeliveredItems,
   type AnsweredItem,
@@ -132,6 +133,7 @@ async function jobItems(
   notDelivered: readonly UndeliveredRequest[],
   ongoing: InterviewView[],
   offers: readonly TimeOfferView[],
+  answeredOnDesk: ReadonlySet<string>,
 ) {
   if (ctx.role === 'interviewer')
     return {
@@ -290,18 +292,23 @@ async function jobItems(
     );
     if (waiting) proof.push(waiting);
     const onOngoing = ongoing.filter((i) => i.jobId === job.id);
-    const times = toScheduleItem(job, onOngoing, offered);
+    // One she only looks at (ADR-029 point 11) has nothing of hers to do.
+    const looksOnly = ctx.reach?.lookJobIds.includes(job.id) ?? false;
+    const times = looksOnly ? null : toScheduleItem(job, onOngoing, offered);
     if (times) toSchedule.push(times);
-    // Whoever another card already names: a request with them, an interview under way or to invite, a round to decide.
+    // Whoever another card already names: a request still out or her own answered one, an interview under way or to
+    // invite, a round to decide. A draft and a colleague's answered request are on no card of hers, so not those.
     const roundCard = decide.some((d) => 'jobId' in d && d.jobId === job.id);
     const invited = new Set(toInvite);
     const named = new Set([
-      ...(openRequests?.get(job.id) ?? []).map((r) => r.candidateId),
+      ...(openRequests?.get(job.id) ?? []).flatMap((r) =>
+        isWaiting(r.status) || answeredOnDesk.has(r.id) ? [r.candidateId] : [],
+      ),
       ...onOngoing.map((i) => i.candidateId),
       ...(roundCard ? onRounds.map((i) => i.candidateId) : []),
       ...(applied.get(job.id) ?? []).flatMap((a) => (invited.has(a.applicationId) ? [a.personId] : [])),
     ]);
-    const waits = undecidedItem(job, applied.get(job.id) ?? [], named);
+    const waits = looksOnly ? null : undecidedItem(job, applied.get(job.id) ?? [], named);
     if (waits) undecided.push(waits);
   }
   const triage: Unaged<YouItem>[] = arrivals.length
@@ -500,7 +507,9 @@ export async function loadDesk(): Promise<Desk | null> {
     const notDelivered = sends ? await getEvidence().listUndeliveredRequests(ctx) : [];
     const ongoing = await getInterviews().listInterviews(ctx, 'ongoing');
     const offers = sends ? await getInterviews().listTimeOffers(ctx) : [];
-    const held = await jobItems(ctx, open, sends, now, notDelivered, ongoing, offers);
+    const answered = sends ? await answeredItems(ctx, titles) : [];
+    const onDesk = new Set(answered.map((a) => a.requestId));
+    const held = await jobItems(ctx, open, sends, now, notDelivered, ongoing, offers, onDesk);
     const clients = await clientLinks(ctx, titles);
     const you = [
       ...byAge(held.interview, now, timeZone),
@@ -543,7 +552,7 @@ export async function loadDesk(): Promise<Desk | null> {
       part: dayPart(now, timeZone),
       you,
       others,
-      answered: sends ? await answeredItems(ctx, titles) : [],
+      answered,
       clientsReceived: clients.received,
       jobs: held.jobs,
       noJob: all.length === 0,
