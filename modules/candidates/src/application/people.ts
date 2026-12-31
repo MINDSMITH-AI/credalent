@@ -1,6 +1,6 @@
 import type { Tx } from '@credalent/db';
 import { JOBS_IN_REACH, type Action, type JobResource, type WorkspaceContext } from '@credalent/workspaces';
-import { AUTO_MERGE_NOTES, exactReason } from '../domain/duplicates.ts';
+import { strongestMatch } from '../domain/duplicates.ts';
 import {
   CandidateError,
   MERGE_REASON_MAX,
@@ -26,6 +26,11 @@ export type CandidateStore = {
    * identifier types that matched them; earliest-created first.
    */
   findPeople(workspaceId: string, identifiers: Identifier[]): Promise<{ person: Person; types: IdentifierType[] }[]>;
+  /** Who holds each identifier, followed through merges; an identifier nobody holds is absent (AIV-P1-789). */
+  holdersOf(
+    workspaceId: string,
+    identifiers: readonly Identifier[],
+  ): Promise<{ identifier: Identifier; person: Person }[]>;
   /**
    * Who has any of `emails` (lower case) on their record, typed or read from a CV, once per address, each followed
    * through merges to the person it is now part of (AIV-P1-782).
@@ -100,11 +105,6 @@ export type Ports = {
   newId(): string;
   now(): Date;
   /**
-   * The merge use cases' `merge` (AIV-P1-018), so an arrival that proves two records are one person merges them. Apps
-   * that never merge (the seed) leave it out: the earliest exact match is then used and the others stay as they are.
-   */
-  autoMerge?: (ctx: WorkspaceContext, survivorId: string, mergedId: string, reason: string) => Promise<unknown>;
-  /**
    * Appends `candidate.restored` as the system, noted "New application received", in `ctx.tx` (AIV-P2-140). Apps that
    * never archive (the seed) leave it out: none of their people is archived, so it is never called.
    */
@@ -120,6 +120,11 @@ export type FindOrCreatePersonInput = {
    * caller does not reach, or who is gone, is ignored: the arrival is then someone new.
    */
   personId?: string;
+  /**
+   * Of the people the identifiers match, the one a recruiter said the arrival is (AIV-P1-789): the others stay as they
+   * are, and nothing they hold is copied. The caller has checked it is still one of them.
+   */
+  among?: string;
   location?: string | null;
   /** Required, so no seed or import can forget it (AGENTS.md 1.1). */
   synthetic: boolean;
@@ -154,6 +159,14 @@ export type PersonListItem = {
 };
 export const PEOPLE_PAGE_MAX = 100;
 
+/** Who holds an identifier. `elsewhere`: also on a job the caller does not see, so a merge is an admin's (ADR-029 11). */
+export type IdentifierHolder = Identifier & {
+  personId: string;
+  displayName: string;
+  createdAt: Date;
+  elsewhere: boolean;
+};
+
 export type FindOrCreatePersonResult = { personId: string; created: boolean };
 
 export function peopleUseCases({
@@ -163,7 +176,6 @@ export function peopleUseCases({
   isSyntheticWorkspace,
   newId,
   now,
-  autoMerge,
   auditRestoredOnArrival,
   peopleInReach,
   asWorkspace = (_ctx, work) => work(),
@@ -177,27 +189,29 @@ export function peopleUseCases({
     return ids;
   }
   /**
-   * The earliest person the arrival exactly duplicates (domain/duplicates.ts), or the earliest match when it exactly
-   * duplicates none, gets the identifiers no one holds (one another person holds is never attached); every later exact
-   * duplicate is merged into it, as the system, with the reason as the audit note. A merge stands on both halves: the
-   * arrival is exactly both people, or nothing merges and the likely-duplicate prompt leaves it to a person (AGENTS.md 1.5).
+   * The person the arrival is filed under: `among`, when a recruiter said which of its matches it is, else the surest
+   * match (domain/duplicates.ts). They get the identifiers no one holds; one another person holds never moves.
    */
-  // shortcut: an undone automatic merge merges again when a later arrival bridges the same two people; record a
-  // "not the same person" decision and skip that pair once a recruiter needs undo to stick (AIV-P1-018 follow-up).
+  // SAFETY: nothing is joined without a person's confirmation (AGENTS.md 1.5, AIV-P1-789): with no choice made, a detail
+  // another record holds is kept on this one as contact only, so the pair is offered as a possible duplicate.
+  // SAFETY: mutation check: joined every other match into the target here, as it was -> duplicates.test.ts "Nothing is
+  // joined without confirmation" failed
   async function useMatches(
     ctx: WorkspaceContext,
     displayName: string,
     identifiers: Identifier[],
     matches: { person: Person; types: IdentifierType[] }[],
+    among?: string,
   ): Promise<FindOrCreatePersonResult | null> {
-    const exact = matches.flatMap(({ person, types }) => {
-      const reason = exactReason(types, displayName, person.displayName);
-      return reason ? [{ person, reason }] : [];
-    });
-    const target = exact[0] ?? matches[0];
+    const chosen = among && matches.find((m) => m.person.id === among);
+    const target = chosen || strongestMatch(matches, displayName);
     if (!target) return null;
     const store = storeFor(ctx.tx);
     await store.attachIdentifiers(ctx.workspaceId, target.person.id, identifiers);
+    if (matches.length > 1 && !chosen) {
+      const of = (type: IdentifierType) => identifiers.filter((i) => i.type === type).map((i) => i.value);
+      await store.appendContact(ctx.workspaceId, target.person.id, { emails: of('email'), phones: of('phone') });
+    }
     // A new application brings an archived person back, so a live applicant is never hidden (AIV-P2-140). Not the last
     // statement: the caller files the application after it, in this transaction (AGENTS.md 3.6's exceptions).
     // SAFETY: mutation check: skipped restoreOnArrival -> archive-restore.test.ts "brings the person back" failed
@@ -205,9 +219,6 @@ export function peopleUseCases({
       if (!auditRestoredOnArrival) throw new Error('restoring an archived person needs the audit log');
       await auditRestoredOnArrival(ctx, target.person.id);
     }
-    if (autoMerge)
-      for (const other of exact.slice(1))
-        await autoMerge(ctx, target.person.id, other.person.id, AUTO_MERGE_NOTES[other.reason]);
     return { personId: target.person.id, created: false };
   }
 
@@ -250,11 +261,16 @@ export function peopleUseCases({
     const { displayName } = input;
     const store = storeFor(ctx.tx);
 
-    const found = await useMatches(ctx, displayName, identifiers, await store.findPeople(ctx.workspaceId, identifiers));
+    const found = await useMatches(
+      ctx,
+      displayName,
+      identifiers,
+      await store.findPeople(ctx.workspaceId, identifiers),
+      input.among,
+    );
     if (found) return found;
 
-    // SAFETY: only once the identifiers matched nobody, and as a person, never as one more identifier: two matches would
-    // merge two existing records by themselves (AGENTS.md 1.5).
+    // SAFETY: only once the identifiers matched nobody: whoever holds the file is the person, whatever the request says.
     // SAFETY: mutation check: used `knownId` before the identifiers -> group-people.test.ts "joins no two records" failed
     // Locked as `findPeople` locks its matches, so a merge under way cannot leave the arrival on a merged-away record.
     const [known] = knownId ? await store.lockPeople(ctx.workspaceId, [knownId]) : [];
@@ -280,7 +296,13 @@ export function peopleUseCases({
     }
 
     // Another request created this person between the lookup and the insert; theirs is committed, so visible now.
-    const raced = await useMatches(ctx, displayName, identifiers, await store.findPeople(ctx.workspaceId, identifiers));
+    const raced = await useMatches(
+      ctx,
+      displayName,
+      identifiers,
+      await store.findPeople(ctx.workspaceId, identifiers),
+      input.among,
+    );
     if (!raced) throw new Error('person identifier taken but no person holds it');
     return raced;
   }
@@ -315,6 +337,37 @@ export function peopleUseCases({
       const [match] = await storeFor(ctx.tx).findPeople(ctx.workspaceId, normaliseIdentifiers([identifier]));
       const mine = await reached(ctx);
       return match && (!mine || mine.has(match.person.id)) ? match.person : null;
+    },
+
+    async holdersOf(
+      ctx: WorkspaceContext,
+      identifiers: readonly Identifier[],
+      job?: JobResource,
+      { lock = false }: { lock?: boolean } = {},
+    ): Promise<IdentifierHolder[]> {
+      await authorize(ctx, 'candidate.create', job);
+      if (!identifiers.length) return [];
+      const asked = normaliseIdentifiers([...identifiers]);
+      const store = storeFor(ctx.tx);
+      let held = await store.holdersOf(ctx.workspaceId, asked);
+      if (lock) {
+        // Read again under the lock: a merge or an undo that committed while this waited is seen.
+        await store.lockPeople(ctx.workspaceId, [...new Set(held.map((h) => h.person.id))]);
+        held = await store.holdersOf(ctx.workspaceId, asked);
+      }
+      // SAFETY: a recruiter in a group is told of no one they do not reach (ADR-029 point 11).
+      // SAFETY: mutation check: answered without this filter -> still passed (row-level security hid him); then also read
+      // `holdersOf` inside `asWorkspace` -> group-people.test.ts "two people a row matches" failed (he was named)
+      const mine = await reached(ctx);
+      return held
+        .filter((h) => !mine || mine.has(h.person.id))
+        .map(({ identifier, person }) => ({
+          ...identifier,
+          personId: person.id,
+          displayName: person.displayName,
+          createdAt: person.createdAt,
+          elsewhere: mine?.get(person.id)?.elsewhere ?? false,
+        }));
     },
 
     /**

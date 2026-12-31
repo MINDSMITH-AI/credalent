@@ -80,7 +80,7 @@ const notWired = async (): Promise<never> => {
 /**
  * Every call runs in the request's `withWorkspace` transaction (`ctx.tx`), so no pool is needed here.
  * `now` is the injected clock (AGENTS.md 3.9); tests pass a fixed one. Without `merging` (the seed, other modules'
- * tests) nothing merges: `findOrCreatePerson` uses the earliest match and the merge calls throw.
+ * tests) the merge calls throw.
  */
 export function createCandidates(
   workspaces: Pick<WorkspacesContract, 'authorize' | 'getWorkspace' | 'getSettings'>,
@@ -98,13 +98,9 @@ export function createCandidates(
       applications: merging.applications,
       evidence: merging.evidence,
       undoDays: async (ctx) => (await workspaces.getSettings(ctx)).mergeUndoDays,
-      audit: (ctx, system, entry) =>
+      audit: (ctx, entry) =>
         merging.audit.record(
-          {
-            tx: ctx.tx,
-            workspaceId: ctx.workspaceId,
-            actor: system ? { type: 'system' } : { type: 'user', id: ctx.userId },
-          },
+          { tx: ctx.tx, workspaceId: ctx.workspaceId, actor: { type: 'user', id: ctx.userId } },
           entry,
         ),
       newId: () => uuidv7(),
@@ -128,10 +124,6 @@ export function createCandidates(
       isSyntheticWorkspace: async (ctx) => (await workspaces.getWorkspace(ctx))?.synthetic === true,
       newId: () => uuidv7(),
       now,
-      ...(merges && {
-        autoMerge: (ctx, survivorId, mergedId, reason) =>
-          asWholeWorkspace(ctx.tx, () => merges.merge(ctx, survivorId, mergedId, { reason, automatic: true })),
-      }),
       ...(merging && {
         auditRestoredOnArrival: (ctx, personId) =>
           merging.audit.record(
