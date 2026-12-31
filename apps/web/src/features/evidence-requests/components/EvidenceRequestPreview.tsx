@@ -374,7 +374,7 @@ function Message({ person, label, view }: { person: PreviewPerson; label: string
   const noteId = useId();
   const field = useRef<HTMLTextAreaElement>(null);
   const unedited = sendsTemplateUnedited(person.message, person.templateAsk);
-  const again = view.redraft?.requestId === person.requestId ? view.redraft : null;
+  const again = view.redraft[person.requestId];
   // The note stays while the template's quoted claims stand, a saved greeting-only edit included; a message with no
   // claim to quote (questions and facts only, AIV-P2-165) has nothing to rewrite and gets none.
   const noted = person.templateAsk !== null && (person.source === 'template' || unedited);
@@ -390,16 +390,16 @@ function Message({ person, label, view }: { person: PreviewPerson; label: string
         <Button
           className="self-start"
           aria-label={t('tryAgainFor', { name: person.name ?? t('unnamed') })}
-          aria-busy={(again && !again.failed) || undefined}
+          aria-busy={again === 'drafting' || undefined}
           // The button goes once the message is drafted: focus moves on to it.
           onClick={() => void view.onTryAgain(person.requestId).then((done) => done && field.current?.focus())}
         >
-          {t(again && !again.failed ? 'draftingAgain' : 'status.action.tryAgain')}
+          {t(again === 'drafting' ? 'draftingAgain' : 'status.action.tryAgain')}
         </Button>
       )}
       {/* Mounted empty: a status region that mounts with its text in it is often not announced. */}
       <output className="block text-meta text-err-text empty:hidden">
-        {unedited && again?.failed && t('stillNotDrafted')}
+        {unedited && again === 'failed' && t('stillNotDrafted')}
       </output>
       <Textarea
         ref={field}

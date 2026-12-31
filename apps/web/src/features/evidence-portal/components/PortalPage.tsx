@@ -250,6 +250,8 @@ export function PortalPage({
   const skills = page.items.reduce((sum, item) => sum + (item.skills?.length ?? 0), 0);
   // Open as the send counts it (`missingOf`): a note answers an item, though it counts zero.
   const waiting = new Set(missingOf(page, model.items, model.questions).items);
+  // Everything "I have nothing to share" could decline (`openRest`): the items and the required work samples.
+  const declinable = page.items.length + page.questions.filter((q) => q.required && q.type === 'work_sample').length;
   const open = page.items.reduce(
     (sum, item) => sum + (waiting.has(item.competencyId) ? (item.skills?.length ?? 0) : 0),
     0,
@@ -356,7 +358,7 @@ export function PortalPage({
                 onChange={(event) => model.onLinkConsent(event.target.checked)}
               />
             )}
-            {!model.preview && <DeclineRest rest={model.rest} all={model.rest.open >= page.items.length} />}
+            {!model.preview && <DeclineRest rest={model.rest} all={model.rest.open === declinable} />}
             {!model.preview && <Actions model={model} />}
           </fieldset>
         </form>
