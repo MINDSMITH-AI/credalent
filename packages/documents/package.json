@@ -4,6 +4,7 @@
   "type": "module",
   "exports": {
     ".": "./src/index.ts",
+    "./columns": "./src/columns.ts",
     "./fixtures": "./src/fixtures.ts"
   },
   "scripts": {

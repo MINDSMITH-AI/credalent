@@ -2,6 +2,10 @@
 # listed as written: the parse never merges, corrects or picks one.
 # The recorded answer is written by hand (owner, 25 Dec 2026: no paid live run); the model is proved on the next live
 # run.
+# AIV-P1-793 (@8): the recorded answer is carried over from @7, re-expressed as line numbers for @8; not re-run
+# (owner, 31 Dec 2026: build now, live run later, #1892). Changed: the second statement is now its whole line, "Summary:"
+# with it, so the matcher's verdict on it is written by hand too.
+# Also changed: a role is its whole line, its dates with it.
 id: paolo-garcia-conflicting-figures
 people:
   - Paolo Garcia
@@ -25,56 +29,75 @@ expected:
       - Cut response time by 60% on the support assistant.
       - cut response time on the support assistant by 20%.
 recorded:
-  promptVersion: evidence.parseCv@7
-  promptHash: 14e57f365fe6
+  promptVersion: evidence.parseCv@8
+  promptHash: d608599d78c5
   output:
     contact:
       emails: []
       phones: []
     workHistory:
-      - role: ML Engineer, A travel marketplace
+      - text: ML Engineer, A travel marketplace, Jan 2021 - Present
+        opens: ML Engineer, A
+        line: 2
+        lastLine: 2
         dates:
           text: Jan 2021 - Present
+          line: 2
+          lastLine: 2
           citations:
             - sourceId: S1
-              quote: Jan 2021 - Present
-              start: 48
+              quote: ML Engineer, A travel marketplace, Jan 2021 - Present
+              start: 13
               end: 66
           claim: true
         citations:
           - sourceId: S1
-            quote: ML Engineer, A travel marketplace
+            quote: ML Engineer, A travel marketplace, Jan 2021 - Present
             start: 13
-            end: 46
+            end: 66
         claim: true
-      - role: Data Scientist, A grocery delivery app
+      - text: Data Scientist, A grocery delivery app, Mar 2020 - Jun 2022
+        opens: Data Scientist, A
+        line: 4
+        lastLine: 4
         dates:
           text: Mar 2020 - Jun 2022
+          line: 4
+          lastLine: 4
           citations:
             - sourceId: S1
-              quote: Mar 2020 - Jun 2022
-              start: 158
+              quote: Data Scientist, A grocery delivery app, Mar 2020 - Jun 2022
+              start: 118
               end: 177
           claim: true
         citations:
           - sourceId: S1
-            quote: Data Scientist, A grocery delivery app
+            quote: Data Scientist, A grocery delivery app, Mar 2020 - Jun 2022
             start: 118
-            end: 156
+            end: 177
         claim: true
     skills: []
     statements:
       - text: Cut response time by 60% on the support assistant.
+        opens: Cut response time
+        line: 3
+        lastLine: 3
         citations:
           - sourceId: S1
-            quote: Cut response time by 60% on the support assistant.
+            quote: Cut response time by 60% on the support assistant
             start: 67
-            end: 117
+            end: 116
         claim: true
-      - text: cut response time on the support assistant by 20%.
+      - text: 'Summary: cut response time on the support assistant by 20%.'
+        opens: 'Summary: cut response'
+        line: 5
+        lastLine: 5
         citations:
           - sourceId: S1
-            quote: cut response time on the support assistant by 20%.
-            start: 187
-            end: 237
+            quote: 'Summary: cut response time on the support assistant by 20%'
+            start: 178
+            end: 236
         claim: true
+    brokenWords: []
+  matches:
+    cut response time on the support assistant by 20%.: 'Summary: cut response time on the support assistant by 20%.'

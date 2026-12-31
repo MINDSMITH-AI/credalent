@@ -4,6 +4,7 @@
 // The date and skill repair passes are adapted from Resume-Matcher's `restore_dates_from_markdown` and
 // `restore_skills_from_markdown` (Apache-2.0, modified): THIRD_PARTY_NOTICES.md.
 import { arabicNamesIn } from './arabicName.ts';
+import { ANY_COLUMN, hasColumns } from '@credalent/documents/columns';
 import type { UnusualContent } from '@credalent/ai';
 import type { EvidenceItem } from './evidence.ts';
 import { MAX_LINK_LENGTH } from './link.ts';
@@ -496,19 +497,28 @@ type Cite = { start: number; end: number; quote: string };
 /** The model's answer after the citation contract (`parseCvSchema` of @credalent/ai, checked). */
 export type CvExtraction = {
   contact: { emails: string[]; phones: string[] };
-  workHistory: { role: string; dates: { text: string; citations: Cite[] } | null; citations: Cite[] }[];
+  workHistory: { dates: { text: string; citations: Cite[] } | null; citations: Cite[] }[];
   skills: { skill: string; citations: Cite[] }[];
   statements: { text: string; citations: Cite[] }[];
 };
 
+const isPhrase = (words: string) => words.split(/\s+/).length > 3;
+
 /**
- * The claims a newer read of a CV adds to those stored (AIV-P1-703): one stored with the same words is not added again.
- * shortcut: compared by exact words, so a statement the model quotes a little longer or shorter is added beside the old
- * one; compare their places in the CV when held people's profiles show near-repeats.
+ * The claims a newer read of a CV adds to those stored (AIV-P1-703): one stored with the same words is not added again,
+ * nor one that holds, or stands inside, a stored phrase of four words or more: a read before AIV-P1-793 stored part of a
+ * line where this one stores all of it. Shorter words are not enough: a statement may name a stored skill.
+ * shortcut: a new statement that names a stored role of four words or more is not added (held people only); pass the
+ * stored items' limits too if a re-read is seen to miss one.
  */
 export const newClaims = <T extends { excerpt: string }>(found: readonly T[], stored: readonly string[]): T[] => {
-  const held = new Set(stored.map((s) => s.toLowerCase()));
-  return found.filter((claim) => !held.has(claim.excerpt.toLowerCase()));
+  const held = stored.map((s) => s.toLowerCase());
+  return found.filter((claim) => {
+    const words = claim.excerpt.toLowerCase();
+    return !held.some(
+      (s) => s === words || (isPhrase(s) && words.includes(s)) || (isPhrase(words) && s.includes(words)),
+    );
+  });
 };
 
 /**
@@ -522,6 +532,60 @@ export type CvClaim = Pick<
   'excerpt' | 'excerptSpan' | 'provenance' | 'strength' | 'limit' | 'dateExcerpt' | 'dateExcerptSpan'
 >;
 
+const DATES_ONLY = new RegExp(`^(?=.*\\d)(?:${MONTH}\\b|Present|Current|Now|Ongoing|[\\d\\s.,/()–—-])+$`, 'i');
+const PAGE_POINTS = 595; // an A4 width, the scale `hasColumns` measures in
+
+/**
+ * A statement's citation cut back to the lines of its own column: a two-column CV read across puts the other column's
+ * line between them, and the text alone cannot show it. A date on the statement's row stands apart from it on any CV and
+ * stays; on a page with no columns everything does (the free reader reads no other page, AIV-P1-753).
+ * shortcut: a layout with no places (a Word file) is not checked, and a date of the other column on the same row stays;
+ * those rest on the prompt's rule. A left column of years reads as a column, so a place right-aligned beside a title is
+ * cut off there (counted); take the years out of the column check if pilot CVs show it.
+ */
+function ownColumn(layout: CvLayout, cited: Cite): Cite {
+  for (const page of layout.pages) {
+    const width = page.width ?? Math.max(...page.lines.flatMap((l) => l.polygon.filter((_, i) => i % 2 === 0)));
+    const boxes = page.lines
+      .filter((l) => l.polygon.length > 1 && l.spans[0])
+      .map((l) => {
+        const at = (axis: 0 | 1) => l.polygon.filter((_, i) => i % 2 === axis).map((v) => (v * PAGE_POINTS) / width);
+        const start = l.spans[0]?.offset ?? 0;
+        const [x, y] = [at(0), at(1)];
+        return {
+          text: l.content,
+          start,
+          x0: Math.min(...x),
+          x1: Math.max(...x),
+          y0: Math.min(...y),
+          y1: Math.max(...y),
+        };
+      });
+    const own = boxes.filter((b) => overlaps({ start: b.start, end: b.start + b.text.length }, cited));
+    const first = own.findIndex((b) => !DATES_ONLY.test(b.text));
+    const anchor = own[first];
+    const other = own
+      .slice(first + 1)
+      .find(
+        (b) =>
+          anchor &&
+          b.start > cited.start &&
+          (b.x0 >= anchor.x1 || b.x1 <= anchor.x0) &&
+          !(DATES_ONLY.test(b.text) && own.some((o) => o !== b && o.y0 < b.y1 && b.y0 < o.y1)),
+      );
+    const words = boxes.filter((b) => /[\p{L}\p{N}]{2}/u.test(b.text)); // a bullet stands apart without being a column
+    const height = Math.max(...boxes.map((b) => b.y1));
+    if (!other || !hasColumns({ width: PAGE_POINTS, height, boxes: words }, ANY_COLUMN)) continue;
+    const kept = layout.content.slice(cited.start, other.start).trimEnd();
+    // As far as those words go in the quote, whose broken words are closed.
+    let to = 0;
+    for (let left = kept.replace(/\s/g, '').length; left > 0 && to < cited.quote.length; to++)
+      if (!/\s/.test(cited.quote.charAt(to))) left--;
+    return { quote: cited.quote.slice(0, to), start: cited.start, end: cited.start + kept.length };
+  }
+  return cited;
+}
+
 const EMAIL = /[^\s@]+@[^\s@]+\.[^\s@]+/;
 // A phone in international (+971 50 ...) or local (050 123 4567) form; a local number has no dots, so a European date
 // range (06.2020 - 08.2023) is not one.
@@ -532,12 +596,13 @@ const PHONE = /\+\s?\d[\d\s().-]{6,}\d|\b0\d{1,3}[\s-]?\d{3}[\s-]?\d{3,4}\b/;
  * the AI (`instructions`, from `detectUnusualContent`), and any excerpt holding contact details, which go to the
  * candidate record only (AGENTS.md 1.2). `contact` keeps only values the CV writes verbatim. A role carries its dates as
  * their own excerpt and span (`dateExcerpt`, `dateExcerptSpan`, AIV-P1-251), part of the role's claim, never an item.
+ * `dropped` counts the statements and roles left out, and those cut back to their column, so none goes uncounted.
  */
 export function cvClaims(
   extraction: CvExtraction,
   layout: CvLayout,
   instructions: readonly { start: number; end: number }[],
-): { claims: CvClaim[]; contact: { emails: string[]; phones: string[] } } {
+): { claims: CvClaim[]; contact: { emails: string[]; phones: string[] }; dropped: number } {
   const text = layout.content;
   const contact = {
     emails: extraction.contact.emails.filter((e) => e && text.includes(e)),
@@ -547,9 +612,8 @@ export function cvClaims(
   const holdsContact = (value: string) =>
     EMAIL.test(value) || PHONE.test(value) || contacts.some((c) => value.includes(c));
   const found: (Located & { skill?: true; role?: true; date?: Located | undefined })[] = [];
-  // A statement repeating the CV's own contact is dropped whole: contact goes to the candidate record only (AIV-P1-080).
-  for (const s of extraction.statements.filter((statement) => !contacts.some((c) => statement.text.includes(c))))
-    for (const c of s.citations.slice(0, 1)) found.push({ value: c.quote, ...c });
+  let dropped = 0;
+  // Roles first: a statement on the same line is the same claim, and the role keeps its dates and its limit.
   for (const w of extraction.workHistory)
     for (const c of w.citations.slice(0, 1)) {
       // The role's own line, and its dates as their own span wherever restoreDate finds them near it (AIV-P1-251): on a
@@ -559,7 +623,7 @@ export function cvClaims(
       // two-column CV's other-column line read alike in the text), and only the evidence profile shows `dateExcerpt`:
       // the scorecard, compare, assistant, pack summary, questions and the mapping read the role line alone. Cite the
       // employer as its own span, and show the dates there, when pilot recruiters ask for either.
-      // The quote's own first line: a title the PDF broke inside a word is whole there, and its place in the text runs
+      // The citation's own first line: a title the PDF broke inside a word is whole there, and its place in the text runs
       // over the break to the title's last letter.
       const title = c.quote.split('\n')[0] ?? '';
       let titleEnd = c.start;
@@ -570,6 +634,14 @@ export function cvClaims(
       const apart = near && !overlaps(near, role) && !instructions.some((i) => overlaps(i, near));
       const date = apart && !holdsContact(near.value) ? near : undefined;
       found.push({ value: title, ...role, role: true, date });
+    }
+  // A statement repeating the CV's own contact is dropped whole: contact goes to the candidate record only (AIV-P1-080).
+  for (const s of extraction.statements)
+    for (const c of s.citations.slice(0, 1)) {
+      const own = ownColumn(layout, c);
+      if (own !== c) dropped++;
+      if (contacts.some((value) => s.text.includes(value))) dropped++;
+      else found.push({ value: own.quote, start: own.start, end: own.end });
     }
   const skills = extraction.skills.flatMap((s) =>
     s.citations.slice(0, 1).flatMap((c) => inSource(text, s.skill, c.start, c.end) ?? []),
@@ -586,9 +658,9 @@ export function cvClaims(
   const seen = new Set<string>();
   // A skill is listed once, at its first place in the CV, however often the CV or the model names it (AIV-P1-159).
   const keyOf = (f: (typeof found)[number]) => (f.skill ? `skill:${f.value.toLowerCase()}` : `${f.start}:${f.value}`);
-  const claims = found
-    .filter((f) => !instructions.some((i) => overlaps(i, f)))
-    .filter((f) => !holdsContact(f.value))
+  const kept = found.filter((f) => !instructions.some((i) => overlaps(i, f))).filter((f) => !holdsContact(f.value));
+  dropped += found.filter((f) => !f.skill).length - kept.filter((f) => !f.skill).length;
+  const claims = kept
     .toSorted((a, b) => a.start - b.start)
     .filter((f) => !seen.has(keyOf(f)) && seen.add(keyOf(f)))
     .map((f): CvClaim => ({
@@ -600,7 +672,7 @@ export function cvClaims(
       dateExcerpt: f.date?.value ?? null,
       dateExcerptSpan: f.date ? pageSpan(layout, f.date.start) : null,
     }));
-  return { claims, contact };
+  return { claims, contact, dropped };
 }
 
 const GITHUB_LINK = /(?<![\w.@-])(?:https?:\/\/)?(?:www\.)?github\.com\/[A-Za-z0-9-]{1,39}\/[A-Za-z0-9._-]{1,100}/gi;

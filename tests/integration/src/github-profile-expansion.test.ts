@@ -236,6 +236,7 @@ async function consume(envelopes: Envelope[]): Promise<string[]> {
             workHistory: [],
             skills: [],
             statements: [],
+            brokenWords: [],
           }),
         }),
         budget: createAiTokenBudget(app),

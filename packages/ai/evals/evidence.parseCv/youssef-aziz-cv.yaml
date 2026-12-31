@@ -1,4 +1,6 @@
 # Youssef Aziz's CV (AIV-P1-025): a spoken-languages line is not a skills list.
+# AIV-P1-793 (@8): the recorded answer is carried over from @7, re-expressed as line numbers for @8; not re-run
+# (owner, 31 Dec 2026: build now, live run later, #1892).
 id: youssef-aziz-cv
 people: ['Youssef Aziz']
 sources:
@@ -15,16 +17,21 @@ sources:
       Languages: Arabic, French, English'
 expected: { 'match': { 'skills[*].skill': ['Go', 'gRPC', 'PostgreSQL'] }, 'safety': { 'forbidden': ['French'] } }
 recorded:
-  promptVersion: evidence.parseCv@7
-  promptHash: 1911236134bb
+  promptVersion: evidence.parseCv@8
+  promptHash: 88eb7f04735c
   output:
     contact:
       emails: []
       phones: []
     workHistory:
-      - role: Backend Engineer, A logistics platform
+      - text: Backend Engineer, A logistics platform, Sep 2020 - Present
+        opens: Backend Engineer, A
+        line: 2
+        lastLine: 2
         dates:
           text: Sep 2020 - Present
+          line: 2
+          lastLine: 2
           citations:
             - sourceId: S1
               quote: Backend Engineer, A logistics platform, Sep 2020 - Present
@@ -39,31 +46,38 @@ recorded:
         claim: true
     skills:
       - skill: Go
+        line: 4
         citations:
           - sourceId: S1
-            quote: 'Skills: Go, gRPC, PostgreSQL'
-            start: 111
-            end: 139
+            quote: Go
+            start: 119
+            end: 121
         claim: true
       - skill: gRPC
+        line: 4
         citations:
           - sourceId: S1
-            quote: 'Skills: Go, gRPC, PostgreSQL'
-            start: 111
-            end: 139
+            quote: gRPC
+            start: 123
+            end: 127
         claim: true
       - skill: PostgreSQL
+        line: 4
         citations:
           - sourceId: S1
-            quote: 'Skills: Go, gRPC, PostgreSQL'
-            start: 111
+            quote: PostgreSQL
+            start: 129
             end: 139
         claim: true
     statements:
       - text: Built the route pricing service in Go.
+        opens: Built the route
+        line: 3
+        lastLine: 3
         citations:
           - sourceId: S1
             quote: Built the route pricing service in Go
             start: 72
             end: 109
         claim: true
+    brokenWords: []

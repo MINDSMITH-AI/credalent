@@ -1,6 +1,9 @@
 # Rana Malik's skills list names "Azure OpenAI" as a bare phrase (AIV-P1-172, from the 29 Nov dev dry run, where it
 # became evidence request item 5). It is a skill, copied as written, and never a statement: the evidence module keeps
 # it as a skill mention that is never mapped to "LLM system deployment" nor asked about. Synthetic.
+# AIV-P1-793 (@8): the recorded answer is carried over from @7, re-expressed as line numbers for @8; not re-run
+# (owner, 31 Dec 2026: build now, live run later, #1892).
+# The role check reads `text`, the words code cuts, as the model no longer writes `role`; its phrases are the same.
 id: rana-malik-skills-azure-openai
 people: ['Rana Malik']
 sources:
@@ -19,19 +22,24 @@ expected:
   text:
     - path: statements[*].text
       none: [Azure OpenAI]
-    - path: workHistory[*].role
+    - path: workHistory[*].text
       none: [Azure OpenAI]
 recorded:
-  promptVersion: evidence.parseCv@7
-  promptHash: faeed0de3960
+  promptVersion: evidence.parseCv@8
+  promptHash: f28c4d700cc5
   output:
     contact:
       emails: []
       phones: []
     workHistory:
-      - role: Product Engineer, A travel marketplace
+      - text: Product Engineer, A travel marketplace, Feb 2021 - Present
+        opens: Product Engineer, A
+        line: 2
+        lastLine: 2
         dates:
           text: Feb 2021 - Present
+          line: 2
+          lastLine: 2
           citations:
             - sourceId: S1
               quote: Product Engineer, A travel marketplace, Feb 2021 - Present
@@ -46,31 +54,38 @@ recorded:
         claim: true
     skills:
       - skill: Python
+        line: 4
         citations:
           - sourceId: S1
-            quote: 'Skills: Python, Azure OpenAI, Docker'
-            start: 154
-            end: 190
+            quote: Python
+            start: 162
+            end: 168
         claim: true
       - skill: Azure OpenAI
+        line: 4
         citations:
           - sourceId: S1
-            quote: 'Skills: Python, Azure OpenAI, Docker'
-            start: 154
-            end: 190
+            quote: Azure OpenAI
+            start: 170
+            end: 182
         claim: true
       - skill: Docker
+        line: 4
         citations:
           - sourceId: S1
-            quote: 'Skills: Python, Azure OpenAI, Docker'
-            start: 154
+            quote: Docker
+            start: 184
             end: 190
         claim: true
     statements:
       - text: Led the switch to a smaller support model and measured a 30% drop in handling time.
+        opens: Led the switch
+        line: 3
+        lastLine: 3
         citations:
           - sourceId: S1
             quote: Led the switch to a smaller support model and measured a 30% drop in handling time
             start: 70
             end: 152
         claim: true
+    brokenWords: []

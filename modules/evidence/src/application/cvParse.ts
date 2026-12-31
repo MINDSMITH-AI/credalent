@@ -885,7 +885,13 @@ export async function parseCv(
       );
     throw error;
   }
-  const { claims, contact } = cvClaims(extraction, layout, instructions);
+  const { claims, contact, dropped } = cvClaims(extraction, layout, instructions);
+  // Counted as the citation check counts its own: a number only, never the words.
+  if (dropped) {
+    const count = { 'credalent.ai.task': 'evidence.parseCv', 'credalent.ai.citation_failures': dropped };
+    annotateSpan(count);
+    log.warn(count, 'cv claims left out');
+  }
   const items = claims.map((claim): EvidenceItem => ({
     ...claim,
     ...base,

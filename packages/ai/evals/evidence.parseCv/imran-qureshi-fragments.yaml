@@ -3,11 +3,14 @@
 # evidence.mapToCompetency/imran-qureshi-fragments.
 # Synthetic; it imitates the layout problems of six real QA-engineer CVs (owner's local test, 27 Nov 2026; never stored
 # in the repo) and none of their content.
-# Recorded from a live answer of the current prompt, unedited.
+# The @7 answer was recorded from a live answer, unedited.
 # On @5: live, 5 runs, every hard gate and field match 5 of 5. Every skill on the one-line "• Playwright •
 # Selenium ..." list was dropped (its quote rejected) in 6 of 6 recording runs, so no skill was expected.
 # On @6 (AIV-P1-159, #657) a skill quotes its own words and every listed skill is expected; his current role
 # ("2021 – Present") is expected with its date.
+# AIV-P1-793 (@8): the recorded answer is carried over from @7, re-expressed as line numbers for @8; not re-run
+# (owner, 31 Dec 2026: build now, live run later, #1892). Changed: two statements no longer
+# start with the arrow or the "o" that opens their list item, and a role is its own line only.
 id: imran-qureshi-fragments
 people: [Imran Qureshi]
 sources:
@@ -66,8 +69,8 @@ expected:
     statements[*].text:
       ['Built the Playwright end-to-end suite for the shipment tracking portal, 420 tests run on every pull request']
 recorded:
-  promptVersion: evidence.parseCv@7
-  promptHash: 877b6c5a8ed7
+  promptVersion: evidence.parseCv@8
+  promptHash: d9a8934e5f77
   output:
     contact:
       emails:
@@ -75,93 +78,100 @@ recorded:
       phones:
         - +44 7700 900123
     workHistory:
-      - role: Senior QA Engineer
+      - text: Senior QA Engineer
+        opens: Senior QA Engineer
+        line: 11
+        lastLine: 11
         dates:
           text: 2021 – Present
+          line: 13
+          lastLine: 13
           citations:
             - sourceId: S1
-              quote: |-
-                Senior QA Engineer
-                Harbourline Logistics, Dubai
-                2021 – Present
-              start: 190
+              quote: 2021 – Present
+              start: 238
               end: 252
           claim: true
         citations:
           - sourceId: S1
-            quote: |-
-              Senior QA Engineer
-              Harbourline Logistics, Dubai
-              2021 – Present
+            quote: Senior QA Engineer
             start: 190
-            end: 252
+            end: 208
         claim: true
-      - role: QA Engineer
+      - text: QA Engineer
+        opens: QA Engineer
+        line: 29
+        lastLine: 29
         dates:
           text: 2018 – 2021
+          line: 31
+          lastLine: 31
           citations:
             - sourceId: S1
-              quote: |-
-                QA Engineer
-                Saffron Retail Group, Dubai
-                2018 – 2021
-              start: 587
+              quote: 2018 – 2021
+              start: 627
               end: 638
           claim: true
         citations:
           - sourceId: S1
-            quote: |-
-              QA Engineer
-              Saffron Retail Group, Dubai
-              2018 – 2021
+            quote: QA Engineer
             start: 587
-            end: 638
+            end: 598
         claim: true
     skills:
       - skill: Playwright
+        line: 42
         citations:
           - sourceId: S1
-            quote: Playwright • Selenium • REST Assured • JMeter • Jira • GitHub Actions
+            quote: Playwright
             start: 838
-            end: 907
+            end: 848
         claim: true
       - skill: Selenium
+        line: 42
         citations:
           - sourceId: S1
-            quote: Playwright • Selenium • REST Assured • JMeter • Jira • GitHub Actions
-            start: 838
-            end: 907
+            quote: Selenium
+            start: 851
+            end: 859
         claim: true
       - skill: REST Assured
+        line: 42
         citations:
           - sourceId: S1
-            quote: Playwright • Selenium • REST Assured • JMeter • Jira • GitHub Actions
-            start: 838
-            end: 907
+            quote: REST Assured
+            start: 862
+            end: 874
         claim: true
       - skill: JMeter
+        line: 42
         citations:
           - sourceId: S1
-            quote: Playwright • Selenium • REST Assured • JMeter • Jira • GitHub Actions
-            start: 838
-            end: 907
+            quote: JMeter
+            start: 877
+            end: 883
         claim: true
       - skill: Jira
+        line: 42
         citations:
           - sourceId: S1
-            quote: Playwright • Selenium • REST Assured • JMeter • Jira • GitHub Actions
-            start: 838
-            end: 907
+            quote: Jira
+            start: 886
+            end: 890
         claim: true
       - skill: GitHub Actions
+        line: 42
         citations:
           - sourceId: S1
-            quote: Playwright • Selenium • REST Assured • JMeter • Jira • GitHub Actions
-            start: 838
+            quote: GitHub Actions
+            start: 893
             end: 907
         claim: true
     statements:
       - text: Built the Playwright end-to-end suite for the shipment tracking portal, 420 tests run on every pull request
+        opens: Built the Playwright
+        line: 14
+        lastLine: 18
         citations:
           - sourceId: S1
             quote: |-
@@ -174,6 +184,9 @@ recorded:
             end: 362
         claim: true
       - text: Cut the regression run from 3 hours to 25 minutes by running the tests in parallel on CI
+        opens: Cut the regression
+        line: 19
+        lastLine: 22
         citations:
           - sourceId: S1
             quote: |-
@@ -185,6 +198,9 @@ recorded:
             end: 453
         claim: true
       - text: Wrote API contract tests for the booking service in REST Assured
+        opens: Wrote API contract
+        line: 23
+        lastLine: 25
         citations:
           - sourceId: S1
             quote: |-
@@ -194,17 +210,23 @@ recorded:
             start: 456
             end: 520
         claim: true
-      - text: Reduced flaky tests by replacing fixed sleeps with explicit waits
+      - text: Reduced ﬂaky tests by replacing ﬁxed sleeps with explicit waits
+        opens: Reduced ﬂaky tests
+        line: 26
+        lastLine: 28
         citations:
           - sourceId: S1
             quote: |-
-              → Reduced ﬂaky tests
+              Reduced ﬂaky tests
               by replacing ﬁxed sleeps
               with explicit waits
-            start: 521
+            start: 523
             end: 586
         claim: true
       - text: Automated the checkout regression pack with Selenium and Java
+        opens: Automated the checkout
+        line: 32
+        lastLine: 34
         citations:
           - sourceId: S1
             quote: |-
@@ -215,6 +237,9 @@ recorded:
             end: 702
         claim: true
       - text: Logged defects in Jira with steps to reproduce and the failing build
+        opens: Logged defects in
+        line: 35
+        lastLine: 37
         citations:
           - sourceId: S1
             quote: |-
@@ -225,19 +250,26 @@ recorded:
             end: 773
         claim: true
       - text: Ran load tests with JMeter before the seasonal sales
+        opens: Ran load tests
+        line: 38
+        lastLine: 40
         citations:
           - sourceId: S1
             quote: |-
-              o Ran load tests with
+              Ran load tests with
               JMeter before the
               seasonal sales
-            start: 774
+            start: 776
             end: 828
         claim: true
       - text: BSc Computer Science, 2017
+        opens: BSc Computer Science,
+        line: 44
+        lastLine: 44
         citations:
           - sourceId: S1
             quote: BSc Computer Science, 2017
             start: 918
             end: 944
         claim: true
+    brokenWords: []

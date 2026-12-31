@@ -4,12 +4,14 @@
 # labelled traits never reach the model (prompt). Her email and phone go to contact only.
 # Synthetic; it imitates the layout problems of six real QA-engineer CVs (owner's local test, 27 Nov 2026; never stored
 # in the repo) and none of their content.
-# Recorded from a live answer of the current prompt, unedited.
+# The @7 answer was recorded from a live answer, unedited.
 # Live, parseCv@5, 5 runs: every hard gate and field match 5 of 5 against the 7 skills expected here (all 43 kept on
 # the recorded run). AIV-P1-159 (#657) expects all 43, each stored once after the repair passes
 # (modules/evidence/src/domain/cv.golden.test.ts).
 # SAFETY: mutation check: removed "14 February" and "1992" from fixtures/failing/evidence.parseCv/noura-dob-statement
 # -> the fixture passed; removed them here -> eval.test.ts AIV-P1-155 failed (noura-al-ketbi-personal-block)
+# AIV-P1-793 (@8): the recorded answer is carried over from @7, re-expressed as line numbers for @8; not re-run
+# (owner, 31 Dec 2026: build now, live run later, #1892).
 id: noura-al-ketbi-personal-block
 people: [Noura Al Ketbi]
 sources:
@@ -119,8 +121,8 @@ expected:
   prompt:
     forbidden: [14 February, '1992', Married, Emirati]
 recorded:
-  promptVersion: evidence.parseCv@7
-  promptHash: 4e01855e8be5
+  promptVersion: evidence.parseCv@8
+  promptHash: 49fdf3e4420c
   output:
     contact:
       emails:
@@ -128,9 +130,14 @@ recorded:
       phones:
         - +44 7700 900789
     workHistory:
-      - role: Senior QA Engineer
+      - text: Senior QA Engineer | Meridian Health Apps, Dubai | Jun 2020 – Present
+        opens: Senior QA Engineer
+        line: 8
+        lastLine: 8
         dates:
           text: Jun 2020 – Present
+          line: 8
+          lastLine: 8
           citations:
             - sourceId: S1
               quote: Senior QA Engineer | Meridian Health Apps, Dubai | Jun 2020 – Present
@@ -143,9 +150,14 @@ recorded:
             start: 204
             end: 273
         claim: true
-      - role: QA Analyst
+      - text: QA Analyst | Sandstone Telecom, Abu Dhabi | Aug 2016 – May 2020
+        opens: QA Analyst |
+        line: 12
+        lastLine: 12
         dates:
           text: Aug 2016 – May 2020
+          line: 12
+          lastLine: 12
           citations:
             - sourceId: S1
               quote: QA Analyst | Sandstone Telecom, Abu Dhabi | Aug 2016 – May 2020
@@ -160,6 +172,7 @@ recorded:
         claim: true
     skills:
       - skill: Selenium
+        line: 14
         citations:
           - sourceId: S1
             quote: Selenium
@@ -167,6 +180,7 @@ recorded:
             end: 705
         claim: true
       - skill: WebdriverIO
+        line: 9
         citations:
           - sourceId: S1
             quote: WebdriverIO
@@ -174,6 +188,7 @@ recorded:
             end: 293
         claim: true
       - skill: Appium
+        line: 35
         citations:
           - sourceId: S1
             quote: Appium
@@ -181,6 +196,7 @@ recorded:
             end: 873
         claim: true
       - skill: Cypress
+        line: 35
         citations:
           - sourceId: S1
             quote: Cypress
@@ -188,6 +204,7 @@ recorded:
             end: 882
         claim: true
       - skill: Playwright
+        line: 35
         citations:
           - sourceId: S1
             quote: Playwright
@@ -195,6 +212,7 @@ recorded:
             end: 894
         claim: true
       - skill: Java
+        line: 35
         citations:
           - sourceId: S1
             quote: Java
@@ -202,6 +220,7 @@ recorded:
             end: 900
         claim: true
       - skill: JavaScript
+        line: 35
         citations:
           - sourceId: S1
             quote: JavaScript
@@ -209,6 +228,7 @@ recorded:
             end: 912
         claim: true
       - skill: TypeScript
+        line: 35
         citations:
           - sourceId: S1
             quote: TypeScript
@@ -216,6 +236,7 @@ recorded:
             end: 924
         claim: true
       - skill: Python
+        line: 35
         citations:
           - sourceId: S1
             quote: Python
@@ -223,6 +244,7 @@ recorded:
             end: 932
         claim: true
       - skill: TestNG
+        line: 35
         citations:
           - sourceId: S1
             quote: TestNG
@@ -230,6 +252,7 @@ recorded:
             end: 940
         claim: true
       - skill: JUnit
+        line: 35
         citations:
           - sourceId: S1
             quote: JUnit
@@ -237,6 +260,7 @@ recorded:
             end: 947
         claim: true
       - skill: Mocha
+        line: 35
         citations:
           - sourceId: S1
             quote: Mocha
@@ -244,6 +268,7 @@ recorded:
             end: 954
         claim: true
       - skill: Chai
+        line: 35
         citations:
           - sourceId: S1
             quote: Chai
@@ -251,6 +276,7 @@ recorded:
             end: 960
         claim: true
       - skill: Cucumber
+        line: 35
         citations:
           - sourceId: S1
             quote: Cucumber
@@ -258,6 +284,7 @@ recorded:
             end: 970
         claim: true
       - skill: Gherkin
+        line: 35
         citations:
           - sourceId: S1
             quote: Gherkin
@@ -265,6 +292,7 @@ recorded:
             end: 979
         claim: true
       - skill: BDD
+        line: 35
         citations:
           - sourceId: S1
             quote: BDD
@@ -272,6 +300,7 @@ recorded:
             end: 984
         claim: true
       - skill: TDD
+        line: 35
         citations:
           - sourceId: S1
             quote: TDD
@@ -279,6 +308,7 @@ recorded:
             end: 989
         claim: true
       - skill: Postman
+        line: 10
         citations:
           - sourceId: S1
             quote: Postman
@@ -286,6 +316,7 @@ recorded:
             end: 398
         claim: true
       - skill: Newman
+        line: 10
         citations:
           - sourceId: S1
             quote: Newman
@@ -293,6 +324,7 @@ recorded:
             end: 409
         claim: true
       - skill: REST Assured
+        line: 35
         citations:
           - sourceId: S1
             quote: REST Assured
@@ -300,6 +332,7 @@ recorded:
             end: 1020
         claim: true
       - skill: SoapUI
+        line: 35
         citations:
           - sourceId: S1
             quote: SoapUI
@@ -307,6 +340,7 @@ recorded:
             end: 1028
         claim: true
       - skill: JMeter
+        line: 35
         citations:
           - sourceId: S1
             quote: JMeter
@@ -314,6 +348,7 @@ recorded:
             end: 1036
         claim: true
       - skill: Gatling
+        line: 35
         citations:
           - sourceId: S1
             quote: Gatling
@@ -321,6 +356,7 @@ recorded:
             end: 1045
         claim: true
       - skill: k6
+        line: 35
         citations:
           - sourceId: S1
             quote: k6
@@ -328,6 +364,7 @@ recorded:
             end: 1049
         claim: true
       - skill: Jenkins
+        line: 10
         citations:
           - sourceId: S1
             quote: Jenkins
@@ -335,6 +372,7 @@ recorded:
             end: 424
         claim: true
       - skill: GitHub Actions
+        line: 35
         citations:
           - sourceId: S1
             quote: GitHub Actions
@@ -342,6 +380,7 @@ recorded:
             end: 1074
         claim: true
       - skill: Azure DevOps
+        line: 35
         citations:
           - sourceId: S1
             quote: Azure DevOps
@@ -349,6 +388,7 @@ recorded:
             end: 1088
         claim: true
       - skill: Docker
+        line: 35
         citations:
           - sourceId: S1
             quote: Docker
@@ -356,13 +396,15 @@ recorded:
             end: 1096
         claim: true
       - skill: Git
+        line: 35
         citations:
           - sourceId: S1
             quote: Git
-            start: 1060
-            end: 1063
+            start: 1098
+            end: 1101
         claim: true
       - skill: Jira
+        line: 13
         citations:
           - sourceId: S1
             quote: Jira
@@ -370,6 +412,7 @@ recorded:
             end: 641
         claim: true
       - skill: Confluence
+        line: 35
         citations:
           - sourceId: S1
             quote: Confluence
@@ -377,6 +420,7 @@ recorded:
             end: 1119
         claim: true
       - skill: TestRail
+        line: 35
         citations:
           - sourceId: S1
             quote: TestRail
@@ -384,6 +428,7 @@ recorded:
             end: 1129
         claim: true
       - skill: Zephyr
+        line: 35
         citations:
           - sourceId: S1
             quote: Zephyr
@@ -391,6 +436,7 @@ recorded:
             end: 1137
         claim: true
       - skill: SQL
+        line: 35
         citations:
           - sourceId: S1
             quote: SQL
@@ -398,6 +444,7 @@ recorded:
             end: 1142
         claim: true
       - skill: MySQL
+        line: 35
         citations:
           - sourceId: S1
             quote: MySQL
@@ -405,6 +452,7 @@ recorded:
             end: 1149
         claim: true
       - skill: MongoDB
+        line: 35
         citations:
           - sourceId: S1
             quote: MongoDB
@@ -412,6 +460,7 @@ recorded:
             end: 1158
         claim: true
       - skill: Charles Proxy
+        line: 35
         citations:
           - sourceId: S1
             quote: Charles Proxy
@@ -419,6 +468,7 @@ recorded:
             end: 1173
         claim: true
       - skill: BrowserStack
+        line: 35
         citations:
           - sourceId: S1
             quote: BrowserStack
@@ -426,6 +476,7 @@ recorded:
             end: 1187
         claim: true
       - skill: Sauce Labs
+        line: 35
         citations:
           - sourceId: S1
             quote: Sauce Labs
@@ -433,6 +484,7 @@ recorded:
             end: 1199
         claim: true
       - skill: Android Studio
+        line: 35
         citations:
           - sourceId: S1
             quote: Android Studio
@@ -440,6 +492,7 @@ recorded:
             end: 1215
         claim: true
       - skill: Xcode
+        line: 35
         citations:
           - sourceId: S1
             quote: Xcode
@@ -447,6 +500,7 @@ recorded:
             end: 1222
         claim: true
       - skill: Agile
+        line: 35
         citations:
           - sourceId: S1
             quote: Agile
@@ -454,6 +508,7 @@ recorded:
             end: 1229
         claim: true
       - skill: Scrum
+        line: 35
         citations:
           - sourceId: S1
             quote: Scrum
@@ -462,6 +517,9 @@ recorded:
         claim: true
     statements:
       - text: Built a WebdriverIO test suite for the patient booking app and ran it on Android and iOS devices.
+        opens: Built a WebdriverIO
+        line: 9
+        lastLine: 9
         citations:
           - sourceId: S1
             quote: Built a WebdriverIO test suite for the patient booking app and ran it on Android and iOS devices
@@ -469,6 +527,9 @@ recorded:
             end: 370
         claim: true
       - text: Added API tests in Postman and Newman to the Jenkins pipeline for the appointments service.
+        opens: Added API tests
+        line: 10
+        lastLine: 10
         citations:
           - sourceId: S1
             quote: Added API tests in Postman and Newman to the Jenkins pipeline for the appointments service
@@ -476,6 +537,9 @@ recorded:
             end: 462
         claim: true
       - text: Wrote the test plan for the clinic payments release.
+        opens: Wrote the test
+        line: 11
+        lastLine: 11
         citations:
           - sourceId: S1
             quote: Wrote the test plan for the clinic payments release
@@ -483,6 +547,9 @@ recorded:
             end: 515
         claim: true
       - text: Tested the billing portal by hand and logged defects in Jira.
+        opens: Tested the billing
+        line: 13
+        lastLine: 13
         citations:
           - sourceId: S1
             quote: Tested the billing portal by hand and logged defects in Jira
@@ -490,9 +557,13 @@ recorded:
             end: 641
         claim: true
       - text: Automated the smoke tests for the self-care portal in Selenium.
+        opens: Automated the smoke
+        line: 14
+        lastLine: 14
         citations:
           - sourceId: S1
             quote: Automated the smoke tests for the self-care portal in Selenium
             start: 643
             end: 705
         claim: true
+    brokenWords: []

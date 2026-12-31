@@ -369,14 +369,13 @@ describe('Feature: Candidate names and contact details never reach the model', (
     const { ai } = recording(
       noLinks,
       { contradictions: [] },
-      // A statement repeating the CV's email is dropped and counted on the span, never quoted there.
+      // A statement citing the CV's email line: nothing of it is on the span.
       {
         contact: { emails: [], phones: [] },
         workHistory: [],
         skills: [],
-        statements: [
-          { text: 'sara.al.qahtani@example.com', citations: [{ sourceId: 'S1', quote: 'Led the eval set.' }] },
-        ],
+        statements: [{ opens: 'sara.al.qahtani@example.com', line: 2, lastLine: 2 }],
+        brokenWords: [],
       },
     );
     await ai.generateStructured({ ...mapToCompetencyRequest(competencies, [cv]), workspaceId, identifiers: sara });
@@ -400,25 +399,27 @@ describe('Feature: Candidate names and contact details never reach the model', (
       'cv',
     );
     const contact = { emails: ['sara.al.qahtani@example.com'], phones: ['+44 7700 900123'] };
-    const quote = [{ sourceId: 'S1', quote: '[CANDIDATE] led the Gulf Arabic eval set' }];
     const { ai, requests } = recording({
       contact,
       workHistory: [],
       skills: [],
       statements: [
-        { text: 'Reach me at sara.al.qahtani@example.com', citations: quote },
-        { text: '[CANDIDATE] led the Gulf Arabic eval set', citations: quote },
+        { opens: 'sara.al.qahtani@example.com', line: 2, lastLine: 2 },
+        { opens: '[CANDIDATE] led the', line: 5, lastLine: 5 },
       ],
+      brokenWords: [],
     });
     const out = await ai.generateStructured({ ...parseCvRequest([cv]), workspaceId, identifiers: sara });
-    expect(requests[0]).toContain('[CANDIDATE] · sara.al.qahtani@example.com · +44 7700 900123');
+    expect(requests[0]).toContain(
+      '1| [CANDIDATE]\\n2| sara.al.qahtani@example.com\\n3| +44 7700 900123\\n4| Senior AI Engineer\\n5| [CANDIDATE] led',
+    );
     expect(requests[0]).not.toMatch(/sara al qahtani/i);
     expect(out.contact).toEqual(contact);
-    // The statement repeating the email is the evidence module's to drop (cv.ts cvClaims); quotes come back as stored,
+    // The item citing the email's line is the evidence module's to drop (cv.ts cvClaims); quotes come back as stored,
     // without the name (AIV-P2-080).
     expect(out.statements.map((s) => [s.text, s.claim, s.citations[0]?.quote])).toEqual([
-      ['Reach me at sara.al.qahtani@example.com', true, 'led the Gulf Arabic eval set'],
-      ['[CANDIDATE] led the Gulf Arabic eval set', true, 'led the Gulf Arabic eval set'],
+      ['sara.al.qahtani@example.com', true, 'sara.al.qahtani@example.com'],
+      ['[CANDIDATE] led the Gulf Arabic eval set.', true, 'led the Gulf Arabic eval set'],
     ]);
   });
 
@@ -469,7 +470,13 @@ describe('Feature: Protected traits never reach the model', () => {
   const huda = { names: ['Huda Al Mansoori'], emails: [], phones: [] };
   const cvText = (text: string, kind: Source['kind'] = 'cv', names = huda.names) =>
     redactSources([source(text, kind)], { ...huda, names }, false).sources[0]?.text;
-  const emptyParse = { contact: { emails: [], phones: [] }, workHistory: [], skills: [], statements: [] };
+  const emptyParse = {
+    contact: { emails: [], phones: [] },
+    workHistory: [],
+    skills: [],
+    statements: [],
+    brokenWords: [],
+  };
   const traits =
     'هدى المنصوري\nNationality: Egyptian · Date of birth: 14 March 1990 · Marital status: Married\nLed the OCR work.';
 
@@ -484,7 +491,7 @@ describe('Feature: Protected traits never reach the model', () => {
     const { ai, requests } = recording(emptyParse);
     const cv = source(`Huda Al Mansoori\n${line}\nBuilt an Arabic OCR pipeline in Python.`, 'cv');
     await ai.generateStructured({ ...parseCvRequest([cv]), workspaceId, identifiers: huda });
-    expect(requests[0]).toContain('[CANDIDATE]\\n[REMOVED]\\nBuilt an Arabic OCR pipeline in Python.');
+    expect(requests[0]).toContain('1| [CANDIDATE]\\n2| [REMOVED]\\n3| Built an Arabic OCR pipeline in Python.');
     expect(requests[0]).not.toContain(value);
   });
 
@@ -664,7 +671,10 @@ describe('Feature: Protected traits never reach the model', () => {
   ])('Scenario: Redaction cannot be skipped: %s', async (_task, request, output) => {
     const { ai, requests } = recording(output);
     await ai.generateStructured({ ...request(), workspaceId, identifiers: huda } as never);
-    expect(requests[0]).toContain('[CANDIDATE]\\n[REMOVED] · [REMOVED] · [REMOVED]\\nLed the OCR work.');
+    // parseCv's lines carry their numbers (AIV-P1-793).
+    expect(requests[0]).toMatch(
+      /\[CANDIDATE\]\\n(?:2\| )?\[REMOVED\] · \[REMOVED\] · \[REMOVED\]\\n(?:3\| )?Led the OCR work\./,
+    );
     expect(requests[0]).not.toMatch(/ليلى|Egyptian|1990|Married/);
   });
 });

@@ -399,7 +399,13 @@ export function redactSources(sources: readonly Source[], record: Identifiers, k
       let from = start;
       for (const cut of [...cuts.filter((c) => c.at < end && c.at + c.length > start), { at: end, length: 0 }]) {
         let [s, e] = [from, Math.min(cut.at, end)];
-        while (s < e && (EDGE.test(text[s] ?? '') || CLOSER.test(text[s] ?? ''))) s++;
+        // A name that starts with a dot (".NET") keeps it; nothing was cut there.
+        while (
+          s < e &&
+          !(s === start && /^\.\p{L}/u.test(text.slice(s, s + 3))) &&
+          (EDGE.test(text[s] ?? '') || CLOSER.test(text[s] ?? ''))
+        )
+          s++;
         while (e > s && (EDGE.test(text[e - 1] ?? '') || OPENER.test(text[e - 1] ?? ''))) e--;
         if (e - s > best.end - best.start) best = { start: s, end: e };
         from = Math.max(from, cut.at + cut.length);
