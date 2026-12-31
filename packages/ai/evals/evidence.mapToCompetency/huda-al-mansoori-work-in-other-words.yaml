@@ -1,10 +1,13 @@
 # AIV-P1-792 (seen on dev, 30 Dec 2026, job "Senior AI Engineer"): Huda Al Mansoori's CV describes retrieval and
-# evaluation work in her own words, never the scoring guide's ("search pipeline", not "retrieval system"; "recall at 10",
-# not "retrieval metrics"; "shipped", not "production deployment"). On @8 only the two lines holding "Arabic" and
-# "bilingual" were linked, both to the Arabic competency (5% of the guide): "up to 5 if claims hold", three statements
-# "not scored for this job". The source is what the mapping sends for a CV: its label, roles and statements, with the
-# PDF's line wraps. A line that shows two competencies is linked to each (the test set: evaluation and Arabic);
-# `assess` then counts it once (AIV-P1-285). A sector or a team named in passing is still no link (AIV-P1-157).
+# evaluation work in her own words, never the scoring guide's ("search pipeline", not "retrieval system"; "recall at
+# 10", not "retrieval metrics"; "shipped", not "production deployment"). On @8 only the pipeline and the test-set lines
+# were linked, both to the Arabic competency (5% of the guide): "up to 5 if claims hold", three statements "not scored
+# for this job". The source is what the mapping sends for a CV: its label, roles and statements, with the PDF's line
+# wraps. A line that shows two competencies is linked to each (the test set: evaluation and Arabic), with the same
+# quote, so `assess` counts it once (AIV-P1-285). A sector or a team named in passing is still no link (AIV-P1-157).
+# "Shipped intent classification" is left unlinked to c-deploy: the line names neither a language model nor retrieval.
+# shortcut: `expected` proves one link per competency, not each line; check the lines when the live run (#2185) shows
+# which are missed.
 # The recorded answer is written by hand (owner, 25 Dec 2026: no paid live run); the model is proved on the next live
 # run, which also says whether @8 misses these links every time or only sometimes.
 id: huda-al-mansoori-work-in-other-words
@@ -59,9 +62,9 @@ expected:
   minLevel: { c-deploy: 2, c-eval: 2, c-arabic: 2 }
   noLink:
     - competencyId: c-regulated
-      line: million pages used by four government suppliers.
+      line: million pages used by four government suppliers
     - competencyId: c-product
-      line: Wrote annotation guidelines and managed a team of six annotators.
+      line: Wrote annotation guidelines and managed a team of six annotators
 recorded:
   promptVersion: evidence.mapToCompetency@8
   promptHash: 97c50b73f018
@@ -77,17 +80,6 @@ recorded:
             quote: Built the Arabic text-recognition and search pipeline
             start: 23
             end: 76
-        claim: true
-      - competencyId: c-deploy
-        strength: supporting
-        label: claim
-        level: 3
-        limit: This evidence does not show the model used or how the product was run after it shipped.
-        citations:
-          - sourceId: S1
-            quote: Trained and shipped intent classification for an Arabic call-centre product
-            start: 411
-            end: 486
         claim: true
       - competencyId: c-eval
         strength: supporting
@@ -115,12 +107,12 @@ recorded:
         strength: supporting
         label: claim
         level: 3
-        limit: This evidence does not show how well each dialect was handled.
+        limit: This evidence does not show how well the system handled each dialect.
         citations:
           - sourceId: S1
-            quote: covering Modern Standard Arabic, Gulf dialect
-            start: 203
-            end: 248
+            quote: Created a 1,100-question bilingual test set
+            start: 159
+            end: 202
         claim: true
     changes:
       - competencyId: c-python
