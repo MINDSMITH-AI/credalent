@@ -86,7 +86,8 @@ type Match = NonNullable<UsableRow['match']>;
 export const pairOf = ({ email, phone }: Match) => `${email.id}:${phone.id}`;
 
 /** Whether one of the two has an application on the job, so that joining them adds nobody. */
-export const onJobIn = ({ email, phone }: Match) => email.onJob ?? phone.onJob;
+export const onJobIn = ({ email, phone }: Match) =>
+  [email.onJob, phone.onJob].find((state) => state === 'on_job') ?? email.onJob ?? phone.onJob;
 
 /** The rows that ask, each with the answer that stands. */
 export const asking = (view: SheetImportView, answers: Answers) =>
@@ -94,7 +95,7 @@ export const asking = (view: SheetImportView, answers: Answers) =>
     if (!r.match) return [];
     const given = answers[r.row];
     const answer = given?.of === pairOf(r.match) ? given.answer : null;
-    return [{ row: r.row, match: r.match, answer }];
+    return [{ row: r.row, cv: r.cv, match: r.match, answer }];
   });
 
 /** The choices as the server takes them; it checks each against the records again. */

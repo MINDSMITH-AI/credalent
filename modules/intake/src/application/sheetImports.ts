@@ -363,7 +363,10 @@ export function sheetImportUseCases(p: SheetPorts) {
       },
     ) {
       const sheet = await own(ctx, input.sheetImportId);
-      // SAFETY: someone already on the job is never added again, however the page was read (AIV-P1-172).
+      // SAFETY: a row whose email is on the record of someone with an application on the job is never added, however the
+      // page was read (AIV-P1-172).
+      // shortcut: a row that matches one person by phone alone is filed onto the application they have here and counted as
+      // added; say so on the row once it is decided whether a shared phone is enough to leave it out.
       const { emails: onJob } = await p.onJob(ctx, sheet.jobId);
       const people = (sheet.rows ?? []).filter((r): r is UsableRow => r.problem === null && !onJob.has(r.email));
       if (sheet.status !== 'ready' || people.length === 0) throw new IntakeError('sheet_not_ready');

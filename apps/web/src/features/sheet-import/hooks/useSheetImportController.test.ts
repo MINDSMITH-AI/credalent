@@ -2,7 +2,7 @@
 import { getTranslations } from '@credalent/i18n';
 import { act, renderHook } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
-import { addedKey, asking, peopleOf, toChoices, type SheetImportView } from '../domain/sheetImport.ts';
+import { addedKey, asking, onJobIn, peopleOf, toChoices, type SheetImportView } from '../domain/sheetImport.ts';
 import { useSheetImportController } from './useSheetImportController.ts';
 
 // AIV-P1-172 group 2: the mapping proposed once the header row arrives, and what the success line says. Server actions
@@ -235,5 +235,16 @@ describe('Scenario: The answers for rows that match two people (AIV-P1-789)', ()
   it('a join with someone already on the job adds nobody, whichever row names them', () => {
     expect(peopleOf(joining('on_job'), join).map((r) => r.row)).toEqual([5]);
     expect(toChoices(joining('on_job'), join)).toMatchObject([{ choice: 'join', adds: false }]);
+  });
+
+  it.each([
+    ['removed', 'on_job', 'on_job'],
+    ['on_job', 'withdrawn', 'on_job'],
+    ['removed', null, 'removed'],
+    [null, 'withdrawn', 'withdrawn'],
+    [null, null, null],
+  ] as const)('email’s holder %s, phone’s holder %s: %s', (email, phone, state) => {
+    const who = (onJob: typeof email | typeof phone) => ({ id: MALIK, name: null, onJob });
+    expect(onJobIn({ email: who(email), phone: who(phone), joinInto: null })).toBe(state);
   });
 });

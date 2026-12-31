@@ -36,7 +36,7 @@ export function RowChoices({
           {notice('settled', settled)}
         </div>
       )}
-      {asks.map(({ row, match, answer }) => {
+      {asks.map(({ row, cv, match, answer }) => {
         const names = { email: match.email.name ?? unnamed, phone: match.phone.name ?? unnamed };
         const join = joins[row];
         const option = (value: Answer): { label: string; disabled?: boolean } => {
@@ -46,7 +46,7 @@ export function RowChoices({
             // Its preview could not be read: one of the two changed while the page loaded.
             if (!join) return { label: t('joinReload'), disabled: true };
             const state = onJobIn(match);
-            return { label: state ? t('joinOnJob', { state }) : t('join') };
+            return { label: state ? t('joinOnJob', { state, cv }) : t('join') };
           }
           const state = match[value].onJob;
           return state

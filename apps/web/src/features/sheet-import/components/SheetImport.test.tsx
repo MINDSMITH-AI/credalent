@@ -293,6 +293,16 @@ describe('Scenario: The check marks the row and asks (AIV-P1-789)', () => {
     expect(addButton(/^Add 2 people/).disabled).toBe(false);
   });
 
+  it('a join that adds nobody says the row’s fetched CV is not added', () => {
+    const of = matched(MALIK.id, 'on_job');
+    render(<Check of={{ ...of, rows: of.rows.map((r) => (r.problem === null ? { ...r, cv: 'attached' } : r)) }} />);
+    expect(
+      screen.getByRole('radio', {
+        name: 'Join them: they are the same person, already on this job. This row adds nobody, and its CV is not added.',
+      }),
+    ).toBeTruthy();
+  });
+
   it('a join whose preview could not be read cannot be chosen', () => {
     render(<Check of={{ ...matched(MALIK.id), joins: {} }} />);
     expect(screen.getByRole<HTMLInputElement>('radio', { name: /^Join them: one of the records/ }).disabled).toBe(true);

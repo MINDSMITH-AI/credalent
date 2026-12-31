@@ -10873,7 +10873,7 @@
         "phone": "Keep them apart: this row is {phone}",
         "skip": "Skip this row",
         "joinReload": "Join them: one of the records has changed. Reload the page.",
-        "joinOnJob": "Join them: they are the same person, {state, select, removed {removed from} withdrawn {withdrawn from} other {already on}} this job. This row adds nobody.",
+        "joinOnJob": "Join them: they are the same person, {state, select, removed {removed from} withdrawn {withdrawn from} other {already on}} this job. This row adds nobody{cv, select, attached {, and its CV is not added} other {}}.",
         "apartOnJob": "Keep them apart: this row is {name}, {state, select, removed {removed from} withdrawn {withdrawn from} other {already on}} this job",
         "changed": "{count, plural, one {Choose again for row {rows}: its records have changed, or another row says something else about the same two people. Nobody was added and nothing was joined.} other {Choose again for rows {rows}: their records have changed, or they say different things about the same two people. Nobody was added and nothing was joined.}}",
         "settled": "{count, plural, one {Row {rows} no longer needs a choice, as its records have changed. Nobody was added and nothing was joined. Check the row, then add again.} other {Rows {rows} no longer need a choice, as their records have changed. Nobody was added and nothing was joined. Check the rows, then add again.}}"
