@@ -38,6 +38,11 @@ export const PERSON_READS: Record<string, Scope> = {
     test: 'group-people.test.ts',
     title: 'Scenario: a CV known by its address. Only someone she reaches; anyone else reads as nobody',
   },
+  'candidates.holdersOf': {
+    test: 'group-people.test.ts',
+    title:
+      'Scenario Outline: two people a row matches, one she does not reach. The row looks like any other, and only an admin sees the possible duplicate',
+  },
   'candidates.getPerson': {
     test: 'group-candidates.test.ts',
     title: 'Scenario: One candidate, one record. The other job is not named, counted or listed on it',

@@ -49,6 +49,15 @@ describe('CvStatusLine (AIV-P1-468)', () => {
     expect(screen.queryByText(/found nothing/)).toBeNull();
   });
 
+  it('AIV-P2-251: a CV with no name asks for the name, with "Re-assess", and never says it could not be read', async () => {
+    const r = retry();
+    show({ state: 'needs_name', retry: reassess }, r);
+    expect(screen.getByText(/we found no name in this CV. Add the candidate’s name/)).toBeTruthy();
+    expect(screen.queryByText(/could not be read/)).toBeNull();
+    await userEvent.click(screen.getByRole('button', { name: 'Re-assess Daniel Novak' }));
+    expect(r.onRetry).toHaveBeenCalledWith(reassess);
+  });
+
   it('a failed read keeps "Try again"', () => {
     show({ state: 'failed', retry: { kind: 'cv', sourceId: 's1', jobId: 'j1' } }, retry());
     expect(screen.getByRole('button', { name: 'Try again for Daniel Novak' }).querySelector('svg')).toBeTruthy();

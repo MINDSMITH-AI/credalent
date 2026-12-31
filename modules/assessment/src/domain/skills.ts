@@ -10,6 +10,8 @@ export type SkillFinding = EvidenceLink & {
   independent?: boolean;
   document?: boolean;
   quoteKey?: string;
+  /** Read back from a stored score, its corroboration already decided: kept as it is (AIV-P1-797). */
+  settled?: boolean;
 };
 export const skillId = (s: ApprovedSkill) => s.source + ':' + s.skillKey;
 
@@ -86,12 +88,12 @@ export function scoreSkills(
   }));
   // A second origin must show the same skill and level. Repeated claims never vouch for each other.
   const settled = findings.map((f): SkillFinding => {
-    if (f.provenance !== 'submitted') return f;
+    if (f.settled || f.provenance !== 'submitted') return f;
     const confirmed = findings.some(
       (g) =>
         g.competencyId === f.competencyId &&
         g.independent &&
-        g.provenance === 'submitted' &&
+        g.provenance !== 'claim' &&
         g.strength !== 'supporting' &&
         g.level >= f.level &&
         g.origin !== f.origin &&

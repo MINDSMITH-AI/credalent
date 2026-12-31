@@ -7,6 +7,9 @@ import { cvParse, documentRead, item, linkRead, repositoryRead, source, sourceNo
 // The kept read is a whole CV's text: only `keptRead` and `keptTexts` load it.
 const { read: _read, ...parseColumns } = getTableColumns(cvParse);
 
+/** A kept read's text alone, not the layout around it. `->`, never `->>`: that refuses the NUL a CV's text can hold. */
+export const cvText = sql<string>`${cvParse.read} -> 'layout' -> 'content'`;
+
 /** CV parses over a workspace-scoped transaction: the workspace filter here, row-level security below it. */
 export function cvParseStore(tx: Tx): CvParseStore {
   return {
@@ -77,16 +80,44 @@ export function cvParseStore(tx: Tx): CvParseStore {
             eq(cvParse.workspaceId, workspaceId),
             eq(cvParse.sourceId, sourceId),
             inArray(cvParse.status, ['pending', 'waiting', 'failed']),
+            // SAFETY: someone picked while their CV was being read is never left waiting to be picked.
+            status === 'read' ? eq(cvParse.picked, false) : undefined,
           ),
         )
         .returning({ sourceId: cvParse.sourceId });
       return updated.length > 0;
     },
+    async pick(workspaceId, candidateId, at) {
+      const theirs = and(eq(cvParse.workspaceId, workspaceId), eq(cvParse.candidateId, candidateId));
+      // First those still being read: a read finishing meanwhile is then either stopped by this or seen below.
+      await tx
+        .update(cvParse)
+        .set({ picked: true })
+        .where(and(theirs, inArray(cvParse.status, ['pending', 'failed'])));
+      const rows = await tx
+        .update(cvParse)
+        .set({ status: 'pending', picked: true, requestedAt: at })
+        .where(and(theirs, inArray(cvParse.status, ['read', 'waiting', 'needs_name'])))
+        .returning({ sourceId: cvParse.sourceId });
+      return rows.map((r) => r.sourceId);
+    },
+    async awaited(workspaceId, candidateId) {
+      const rows = await tx
+        .select({ status: cvParse.status })
+        .from(cvParse)
+        .where(
+          and(
+            eq(cvParse.workspaceId, workspaceId),
+            eq(cvParse.candidateId, candidateId),
+            or(eq(cvParse.status, 'read'), and(cvParse.picked, inArray(cvParse.status, ['pending', 'waiting']))),
+          ),
+        );
+      return new Set(rows.map((r) => r.status));
+    },
     async keptTexts(workspaceId, candidateIds) {
       if (candidateIds.length === 0) return [];
-      // The text alone, not the layout around it. `->`, never `->>`: that refuses the NUL a CV's text can hold.
       return tx
-        .select({ candidateId: cvParse.candidateId, text: sql<string>`${cvParse.read} -> 'layout' -> 'content'` })
+        .select({ candidateId: cvParse.candidateId, text: cvText })
         .from(cvParse)
         .where(
           and(eq(cvParse.workspaceId, workspaceId), anyOf(cvParse.candidateId, candidateIds), isNotNull(cvParse.read)),
@@ -97,6 +128,8 @@ export function cvParseStore(tx: Tx): CvParseStore {
         .select({ read: cvParse.read })
         .from(cvParse)
         .where(and(eq(cvParse.workspaceId, workspaceId), eq(cvParse.readKey, readKey)))
+        // One the model has parsed first: it costs nothing again.
+        .orderBy(sql`${cvParse.read} -> 'extraction' is null`)
         .limit(1);
       return row?.read ?? null;
     },
@@ -129,7 +162,7 @@ export function cvParseStore(tx: Tx): CvParseStore {
             eq(cvParse.workspaceId, workspaceId),
             eq(cvParse.sourceId, sourceId),
             or(
-              inArray(cvParse.status, ['parsed', 'unreadable', 'waiting', 'failed']),
+              inArray(cvParse.status, ['read', 'needs_name', 'parsed', 'unreadable', 'waiting', 'failed']),
               and(eq(cvParse.status, 'pending'), lt(cvParse.requestedAt, staleBefore)),
             ),
           ),

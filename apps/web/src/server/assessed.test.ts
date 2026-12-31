@@ -36,27 +36,21 @@ describe('assessedRankings', () => {
     expect(fake.one).not.toHaveBeenCalled();
   });
 
-  it('reads a hiring owner’s through the per-job check, only for jobs with empty results', async () => {
-    expect(await ids('hiring_owner')).toEqual([
-      ['qa', ['sara']],
-      ['ai', ['omar']],
-    ]);
-    expect(fake.one.mock.calls).toEqual([[as('hiring_owner'), 'qa', ['karim']]]);
-    expect(fake.forJobs).not.toHaveBeenCalled();
-  });
+  it.each(['hiring_owner', 'interviewer'])(
+    'reads a %s’s through the per-job check, only for jobs with empty results',
+    async (role) => {
+      expect(await ids(role)).toEqual([
+        ['qa', ['sara']],
+        ['ai', ['omar']],
+      ]);
+      expect(fake.one.mock.calls).toEqual([[as(role), 'qa', ['karim']]]);
+      expect(fake.forJobs).not.toHaveBeenCalled();
+    },
+  );
 
   // SAFETY: mutation check: caught the refusal and counted the rows anyway -> this test failed (resolved)
   it('gives a hiring owner nothing from a job they are not granted', async () => {
     fake.one.mockRejectedValue(new ForbiddenError());
     await expect(ids('hiring_owner')).rejects.toThrow(ForbiddenError);
-  });
-
-  it('reads nothing for an interviewer', async () => {
-    expect(await ids('interviewer')).toEqual([
-      ['qa', ['sara', 'karim']],
-      ['ai', ['omar']],
-    ]);
-    expect(fake.one).not.toHaveBeenCalled();
-    expect(fake.forJobs).not.toHaveBeenCalled();
   });
 });

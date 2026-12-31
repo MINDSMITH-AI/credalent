@@ -1,6 +1,7 @@
 import { WORK_SAMPLE_LABEL } from '../domain/credentials.ts';
 import type { Tx } from '@credalent/db';
 import type { NewEntry } from '@credalent/audit';
+import { detectUnusualContent } from '@credalent/ai';
 import { assertJobOpen } from '@credalent/jobs';
 import type { Action, JobResource, WorkspaceContext } from '@credalent/workspaces';
 import {
@@ -19,7 +20,13 @@ import {
   isCandidatesWord,
   SCORECARD_NOTE_LIMIT,
 } from '../domain/evidence.ts';
-import { matchMentions, noRelatedSkills, type CvMentions, type MustHaveTerms } from '../domain/mentions.ts';
+import {
+  claimsInText,
+  matchMentions,
+  noRelatedSkills,
+  type CvMentions,
+  type MustHaveTerms,
+} from '../domain/mentions.ts';
 import {
   REFERENCE_LIMIT,
   referenceLinks,
@@ -88,6 +95,8 @@ export type EvidenceStore = {
   ): Promise<{ id: string; candidateId: string; sourceId: string }[]>;
   /** The text of every item from a CV of these people, and whose it is (AIV-P2-159). */
   cvClaims(workspaceId: string, candidateIds: readonly string[]): Promise<{ candidateId: string; excerpt: string }[]>;
+  /** The text of each CV read and not yet parsed by the model (AIV-P2-251). Personal data: never log it. */
+  cvTexts(workspaceId: string, candidateIds: readonly string[]): Promise<{ candidateId: string; text: string }[]>;
   /** Every item's text and limit of these people, from any source (AIV-P2-155). */
   excerpts(
     workspaceId: string,
@@ -671,6 +680,10 @@ export function evidenceUseCases({
       );
       const people = [...new Set(asked.flatMap(([, candidateIds]) => candidateIds))];
       const claims = Map.groupBy(await storeFor(ctx.tx).cvClaims(ctx.workspaceId, people), (c) => c.candidateId);
+      const unparsed = Map.groupBy(await storeFor(ctx.tx).cvTexts(ctx.workspaceId, people), (c) => c.candidateId);
+      const read = new Map(
+        [...unparsed].map(([id, cvs]) => [id, cvs.map(({ text }) => claimsInText(text, detectUnusualContent(text)))]),
+      );
       return new Map(
         asked.map(([jobId, candidateIds, mustHaves]) => [
           jobId,
@@ -678,8 +691,16 @@ export function evidenceUseCases({
             candidateIds.map((id) => {
               // Stored ids come back lowercase, as in `listCvStatuses`.
               const found = claims.get(id.toLowerCase()) ?? [];
-              const texts = found.map((c) => c.excerpt);
-              return [id, { fromCv: found.length > 0, mustHaves: matchMentions(mustHaves, texts) }];
+              const cvs = read.get(id.toLowerCase()) ?? [];
+              const claimed = [...found.map((c) => c.excerpt), ...cvs.flatMap((cv) => cv.claims)];
+              const loose = cvs.flatMap((cv) => cv.loose);
+              return [
+                id,
+                {
+                  fromCv: found.length > 0 || cvs.length > 0,
+                  mustHaves: matchMentions(mustHaves, claimed, loose),
+                },
+              ];
             }),
           ),
         ]),

@@ -423,7 +423,7 @@ export default async function seed() {
     // open) and her one open claim, Arabic NLP from the Round 1 notes; Maria Santos's CV carries an "Unusual content in
     // this source" note (AIV-P1-070).
     let received: Date;
-    // Merging wired as in the app, so an arrival proving two records are one person merges them (AIV-P1-018).
+    // Merging wired as in the app, for Sara's second record (AIV-P1-018).
     const candidates = createCandidates(workspaces, undefined, {
       audit: createAudit(db),
       applications: applicationRecords,
@@ -498,8 +498,8 @@ export default async function seed() {
           fileIds: name === 'Youssef Aziz' ? [] : [crypto.randomUUID()],
         }),
       );
-      // AIV-P1-018: Sara also sent her CV by email from her address, first alone (a second record), then with the same
-      // CV file, which proves both are her: the second record merges into hers automatically ("1 duplicate merged").
+      // AIV-P1-018: Sara also wrote from her address (a second record), which the recruiter merged into hers
+      // ("1 duplicate merged"), then sent the same CV file from it.
       if (name === 'Sara Al Qahtani')
         for (const identifiers of [
           [{ type: 'email' as const, value: 'sara.alqahtani@example.com' }],
@@ -508,14 +508,16 @@ export default async function seed() {
             { type: 'cv_hash' as const, value: String(i + 1).padStart(64, '0') },
           ],
         ])
-          await as((ctx) =>
-            receiveConfirmed(intake, ctx, {
+          await as(async (ctx) => {
+            const arrived = await receiveConfirmed(intake, ctx, {
               jobId: sae,
               person: { displayName: name, identifiers, synthetic: true },
               source: 'email',
               fileIds: [crypto.randomUUID()],
-            }),
-          );
+            });
+            if (arrived.personId !== personId)
+              await candidates.mergePeople(ctx, personId, arrived.personId, 'Same person, her second address');
+          });
       if (name === 'Youssef Aziz') {
         await youssefClaims(personId);
         continue;

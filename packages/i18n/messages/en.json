@@ -1049,6 +1049,7 @@
       "failed": "We could not read this CV. Try again.",
       "stuck": "CV not read yet",
       "waiting": "Waiting for tomorrow’s AI allowance",
+      "needsName": "Not assessed yet: we found no name in this CV. Add the candidate’s name, then choose Re-assess.",
       "assessing": "Assessing the evidence…",
       "couldNotAssess": "We could not assess this CV. Try again.",
       "notAssessedRefused": "Not assessed automatically: the AI declined to read this candidate’s evidence. Open the evidence and review it yourself.",
@@ -10860,6 +10861,24 @@
       "caption": "{count, plural, one {# person to add} other {# people to add}}{submitted, plural, =0 {} one { · # was already submitted to this client} other { · # were already submitted to this client}}",
       "flags": "Duplicates and submissions",
       "repeat": "Same person as row {row}",
+      "twoPeople": "Matches two people",
+      "listSeparator": ", ",
+      "choiceNeeded": "{count, plural, one {Row {rows} needs a choice above.} other {Rows {rows} need a choice above.}}",
+      "everyoneSkipped": "With these choices there is nobody to add.",
+      "choices": {
+        "title": "Rows that match two people",
+        "legend": "Row {row}: its email is on {email}’s record and its phone number is on {phone}’s. What should happen?",
+        "join": "Join them: they are the same person",
+        "joinAdmin": "Join them: Ask an admin to do this.",
+        "email": "Keep them apart: this row is {email}",
+        "phone": "Keep them apart: this row is {phone}",
+        "skip": "Skip this row",
+        "joinReload": "Join them: one of the records has changed. Reload the page.",
+        "joinOnJob": "Join them: they are the same person, {state, select, removed {removed from} withdrawn {withdrawn from} other {already on}} this job. This row adds nobody{cv, select, attached {, and its CV is not added} other {}}.",
+        "apartOnJob": "Keep them apart: this row is {name}, {state, select, removed {removed from} withdrawn {withdrawn from} other {already on}} this job",
+        "changed": "{count, plural, one {Choose again for row {rows}: its records have changed, or another row says something else about the same two people. Nobody was added and nothing was joined.} other {Choose again for rows {rows}: their records have changed, or they say different things about the same two people. Nobody was added and nothing was joined.}}",
+        "settled": "{count, plural, one {Row {rows} no longer needs a choice, as its records have changed. Nobody was added and nothing was joined. Check the row, then add again.} other {Rows {rows} no longer need a choice, as their records have changed. Nobody was added and nothing was joined. Check the rows, then add again.}}"
+      },
       "captionOnJob": "{count, plural, one {# person to add} other {# people to add}} · {onJob} already on this job{submitted, plural, =0 {} one { · # was already submitted to this client} other { · # were already submitted to this client}}",
       "row": "Row",
       "name": "Name",
@@ -10884,6 +10903,8 @@
       "missing_email": "Not added: missing email",
       "invalid_email": "Not added: email not valid",
       "on_job": "Already on this job",
+      "removed": "Not added: removed from this job. To bring them back, open Ranking, choose Stage: Removed, then Restore to job.",
+      "withdrawn": "Not added: withdrew from this job",
       "cv_unreadable": "CV link could not be read"
     },
     "errors": {
@@ -10891,6 +10912,7 @@
       "jobNotFound": "This job was not found.",
       "invalidMapping": "Choose a different column for each field, with Name and Email set.",
       "notReady": "This import has moved on. Reload the page.",
+      "rowsChanged": "Some rows have changed. Look at them again.",
       "confirmationRequired": "Confirm you are responsible for the right to process these CVs.",
       "failed": "That did not go through."
     }

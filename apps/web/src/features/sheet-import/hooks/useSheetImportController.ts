@@ -6,10 +6,15 @@ import { jobPageHref } from '@/features/job-header/domain/jobHeader.ts';
 import { usePolling } from '@/features/polling';
 import {
   addedOf,
+  asking,
+  pairOf,
+  toChoices,
   completeMapping,
   isWaiting,
   POLL_MS,
   type Added,
+  type Answer,
+  type Answers,
   type SheetActionError,
   type SheetField,
   type SheetImportView,
@@ -46,6 +51,10 @@ export function useSheetImportController(
   const [confirmed, setConfirmed] = useState(false);
   // Counted before adding: once added, the stored import no longer holds its rows (AGENTS.md 1.9).
   const [added, setAdded] = useState<Added | null>(null);
+  // What the recruiter chose for each row that matches two people (AIV-P1-789): nothing is preselected.
+  const [answers, setAnswers] = useState<Answers>({});
+  // Rows the last confirm found changed since the check was read.
+  const [changedRows, setChangedRows] = useState<readonly number[]>([]);
   const [error, setError] = useState<SheetActionError | null>(null);
   const [pending, startTransition] = useTransition();
 
@@ -54,6 +63,8 @@ export function useSheetImportController(
     setMappingOf(step);
     setMapping(view?.mapping ?? null);
     setConfirmed(false);
+    setAnswers({});
+    setChangedRows([]);
   }
 
   const status = view?.status;
@@ -106,12 +117,36 @@ export function useSheetImportController(
     },
     confirmed,
     onConfirmedChange: setConfirmed,
+    answers,
+    onAnswer(row: number, answer: Answer) {
+      const asked = view && asking(view, {}).find((r) => r.row === row);
+      if (asked) setAnswers((given) => ({ ...given, [row]: { answer, of: pairOf(asked.match) } }));
+      setChangedRows((rows) => rows.filter((r) => r !== row));
+    },
+    changedRows,
     /** The preview's confirm: rejects on a refusal, so the preview says nothing changed. */
     async onAdd() {
       if (!view) return;
-      const outcome = addedOf(view);
-      const result = await services.addSheetImport({ sheetImportId: view.id, rightToProcessConfirmed: true });
-      if (!result.ok) throw new Error(result.error);
+      setChangedRows([]);
+      const outcome = addedOf(view, answers);
+      const choices = toChoices(view, answers);
+      const result = await services.addSheetImport({
+        sheetImportId: view.id,
+        rightToProcessConfirmed: true,
+        ...(choices.length > 0 && { choices }),
+      });
+      if (!result.ok) {
+        const rows = result.rows ?? [];
+        if (rows.length) {
+          // Their choice is asked again, on the records as they are now.
+          setChangedRows(rows);
+          setAnswers((given) =>
+            Object.fromEntries(Object.entries(given).filter(([row]) => !rows.includes(Number(row)))),
+          );
+          router.refresh();
+        }
+        throw new Error(result.error);
+      }
       setAdded(outcome);
       router.refresh();
     },

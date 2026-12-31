@@ -63,7 +63,14 @@ import { mappingMethod, servedBy } from './domain/mapping.ts';
 import { followUpPolicy } from './domain/request.ts';
 import { askedSkills } from './domain/code-selection.ts';
 import { canonicalize, isTestingRubric, targetSkills } from './domain/skill-signals/classify.ts';
-import { cvParseUseCases, parseCv, parseOutcome, type CvPorts, type ParsePorts } from './application/cvParse.ts';
+import {
+  cvParseUseCases,
+  parseCv,
+  parseOutcome,
+  parsePicked,
+  type CvPorts,
+  type ParsePorts,
+} from './application/cvParse.ts';
 import type { WorkspaceContext, WorkspacesContract } from '@credalent/workspaces';
 import { documentReadUseCases, readDocument, type DocumentPorts, type ReadPorts } from './application/documentRead.ts';
 import { evidenceUseCases, type Ports } from './application/evidence.ts';
@@ -987,9 +994,9 @@ async function rescheduleForBudget<P>(
 
 /** How long a mapping request waits behind a run in flight for the same candidate and job (AIV-P1-184). */
 const MAPPING_BUSY_DELAY_MS = 10_000;
-/** How often a match mapping looks again for the reads it waits on (AIV-P2-021), and for how long: under the run's stall. */
-const MATCH_READ_WAIT_MS = 60_000;
-const MATCH_READ_GIVE_UP_MS = 30 * 60_000;
+/** How often a mapping looks again for the reads (AIV-P2-021) or the CV (AIV-P2-251) it waits on, and for how long: under a match run's stall. */
+const CV_AND_READS_WAIT_MS = 60_000;
+const CV_AND_READS_GIVE_UP_MS = 30 * 60_000;
 
 /**
  * An answer a retry cannot fix, or a text the content filter refuses, is dead-lettered on the first delivery (AIV-P1-089);
@@ -1292,6 +1299,13 @@ const QUEUED_MESSAGES = {
   link: ['link read queued', 'link read already queued'],
 } as const;
 
+const pickedPorts = (now: () => Date) => ({
+  cvStoreFor: cvParseStore,
+  publishParseRequested,
+  newId: uuidv7,
+  now,
+});
+
 /** The three reads a person's arrival and CV can queue, as the system. */
 const readQueues = (now: () => Date) => ({
   repository: (tx: Tx, workspaceId: string, input: Parameters<typeof queueRepositoryRead>[3]) =>
@@ -1318,24 +1332,33 @@ const readQueues = (now: () => Date) => ({
 });
 
 /**
- * The worker job `evidence.application.released-reads` (AIV-P2-160): queues the reads kept for a held person, once, when
- * a person picks them. The kept rows are removed in the same transaction, so a redelivery finds none.
+ * The worker job `evidence.application.released-reads` (AIV-P2-160): queues the reads kept for a held person, and the
+ * model's parse of their CVs (AIV-P2-251), once, when a person picks them. The kept rows are removed and the CVs set
+ * pending in the same transaction, so a redelivery finds none.
  */
 export function createReleasedReadsHandler(
   config: { now?: () => Date } = {},
 ): Handler<{ applicationId: string; candidateId: string; jobId: string }> {
-  const queues = readQueues(config.now ?? (() => new Date()));
+  const now = config.now ?? (() => new Date());
+  const queues = readQueues(now);
   return {
     event: ApplicationReleasedV1,
     inbox,
     consumer: 'evidence.application.released-reads',
     async handle(tx, { candidateId }, { workspaceId }) {
-      await queueKeptReads(queues, tx, workspaceId, candidateId);
+      await queueKeptReads(now, queues, tx, workspaceId, candidateId);
     },
   };
 }
 
-async function queueKeptReads(queues: ReturnType<typeof readQueues>, tx: Tx, workspaceId: string, candidateId: string) {
+async function queueKeptReads(
+  now: () => Date,
+  queues: ReturnType<typeof readQueues>,
+  tx: Tx,
+  workspaceId: string,
+  candidateId: string,
+) {
+  await parsePicked(pickedPorts(now), tx, workspaceId, candidateId);
   const kept = await keptReadStore(tx).take(workspaceId, candidateId);
   for (const read of kept)
     if (read.kind === 'repository') await queues.repository(tx, workspaceId, read.input);
@@ -1353,7 +1376,8 @@ export function createMatchEvidence(now: () => Date = () => new Date()) {
   const queues = readQueues(now);
   return {
     signatures: evidenceSignatures,
-    release: (tx: Tx, workspaceId: string, candidateId: string) => queueKeptReads(queues, tx, workspaceId, candidateId),
+    release: (tx: Tx, workspaceId: string, candidateId: string) =>
+      queueKeptReads(now, queues, tx, workspaceId, candidateId),
     async requestMapping(tx: Tx, workspaceId: string, input: { candidateId: string; jobId: string; runId: string }) {
       const { candidateId, jobId, runId } = input;
       await enqueue(tx, outbox, EvidenceMappingRequestedV1, {
@@ -1657,7 +1681,18 @@ export function createEvidenceMappingHandlers(config: {
           if (match) await noMapping(steps.write, 'failed');
           return;
         }
+        // The CV of someone picked is with the model (AIV-P2-251). One still only read is asked for here, whatever asked
+        // for this mapping, so nobody is scored without their CV.
+        const awaited = await steps.read((tx) => cvParseStore(tx).awaited(envelope.workspaceId, candidateId));
+        if (awaited.has('read'))
+          await steps.read((tx) => parsePicked(pickedPorts(now), tx, envelope.workspaceId, candidateId));
+        const cvPending = awaited.has('read') || awaited.has('pending');
+        const waitedMs = now().getTime() - new Date(envelope.occurredAt).getTime();
+        // SAFETY: mutation check: dropped this wait -> held-applications.test.ts "the mapping waits" failed ("could not assess" at once)
+        if (!match && cvPending && waitedMs < CV_AND_READS_GIVE_UP_MS)
+          return void (await lookAgain(CV_AND_READS_WAIT_MS));
         if (match) {
+          if (awaited.has('waiting') && !cvPending) return noMapping(steps.write, 'budget');
           const state = await steps.read(async (tx) => ({
             pending: await readsPending(tx, envelope.workspaceId, candidateId),
             signature: (await evidenceSignatures(tx, envelope.workspaceId, [candidateId])).get(candidateId),
@@ -1665,10 +1700,11 @@ export function createEvidenceMappingHandlers(config: {
           // A held person's reads were only just released (AIV-P2-160): they are checked on all of it, not the CV alone.
           // shortcut: after half an hour of reads not landing (GitHub's limit, an integration off) they are checked on
           // what there is, and are due again once the rest arrives.
-          if (state.pending && now().getTime() - new Date(envelope.occurredAt).getTime() < MATCH_READ_GIVE_UP_MS) {
-            await lookAgain(MATCH_READ_WAIT_MS);
+          if (state.pending && waitedMs < CV_AND_READS_GIVE_UP_MS) {
+            await lookAgain(CV_AND_READS_WAIT_MS);
             return;
           }
+          if (cvPending) return noMapping(steps.write, 'failed');
           evidenceSignature = state.signature;
           // Nothing readable: said so, never scored 0.
           if (!evidenceSignature) return noMapping(steps.write, 'failed');
@@ -1690,6 +1726,23 @@ export function createEvidenceMappingHandlers(config: {
           log.info({ 'outbox.event_id': envelope.id }, 'evidence mapping coalesced into a newer run');
           return;
         }
+        // The parse outlasted the wait (a long model outage): "Try again", never a first score without the CV. The parse still
+        // maps them when it ends.
+        // SAFETY: mutation check: dropped this -> held-applications.test.ts "outlasts the wait" failed (mapped without the CV)
+        if (!match && cvPending && !newest)
+          return void (await steps.read((own) =>
+            mappingStore(own).fail(envelope.workspaceId, candidateId, jobId, now(), 'failed'),
+          ));
+        const outOfBudget = async () => {
+          // Someone not assessed yet reads as "could not assess", with "Try again", until the run tomorrow (AIV-P2-160).
+          if (!newest)
+            await steps.read((own) =>
+              mappingStore(own).fail(envelope.workspaceId, candidateId, jobId, now(), 'budget'),
+            );
+          return rescheduleForBudget(config.scheduler, EvidenceMappingRequestedV1, envelope.workspaceId, payload, now);
+        };
+        // The budget ran out at their CV (AIV-P2-251): not assessed, rather than scored without it.
+        if (!match && awaited.has('waiting') && !cvPending) return outOfBudget();
         let run;
         const key = `${envelope.workspaceId}:${candidateId}:${jobId}`;
         try {
@@ -1727,20 +1780,7 @@ export function createEvidenceMappingHandlers(config: {
             if (permanent(error)) throw new PermanentFailure(error.name);
             throw error;
           }
-          if (error instanceof BudgetExceeded) {
-            // Someone not assessed yet reads as "could not assess", with "Try again", until the run tomorrow (AIV-P2-160).
-            if (!newest)
-              await steps.read((own) =>
-                mappingStore(own).fail(envelope.workspaceId, candidateId, jobId, now(), 'budget'),
-              );
-            return rescheduleForBudget(
-              config.scheduler,
-              EvidenceMappingRequestedV1,
-              envelope.workspaceId,
-              payload,
-              now,
-            );
-          }
+          if (error instanceof BudgetExceeded) return outOfBudget();
           // Dead-lettered now or on this last delivery: "Could not assess" with "Try again", or for a content-filter
           // refusal "Not assessed automatically" with none (AIV-P1-167), written in a transaction of its own, which does
           // not claim the message (AIV-P1-165). It holds no lock the delivery holds: a run that maps deletes the row as

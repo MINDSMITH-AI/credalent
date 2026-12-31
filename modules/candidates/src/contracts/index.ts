@@ -12,6 +12,7 @@ import type {
   CorrectNameInput,
   FindOrCreatePersonInput,
   FindOrCreatePersonResult,
+  IdentifierHolder,
   PeoplePage,
   PersonListItem,
 } from '../application/people.ts';
@@ -27,7 +28,7 @@ export {
   UNNAMED_APPLICANT,
 } from '../domain/person.ts';
 export type { CandidateErrorCode, Identifier, IdentifierType, Person } from '../domain/person.ts';
-export { nameKey } from '../domain/duplicates.ts';
+export { likelyReasons, nameKey } from '../domain/duplicates.ts';
 export type { LikelyReason } from '../domain/duplicates.ts';
 export { NOTE_MAX } from '../domain/note.ts';
 export { ARCHIVE_MAX, ARCHIVE_REASON_MAX } from '../domain/archive.ts';
@@ -40,6 +41,7 @@ export type {
   CorrectNameInput,
   FindOrCreatePersonInput,
   FindOrCreatePersonResult,
+  IdentifierHolder,
   PeoplePage,
   PersonListItem,
 } from '../application/people.ts';
@@ -91,11 +93,10 @@ export type ErasureProgress = {
 export interface CandidatesContract {
   /**
    * The workspace's person holding any of the identifiers (normalised first), or a new person holding all of them.
-   * When the identifiers match several people, the earliest is returned and every other one that is an exact duplicate
-   * (the same email, phone or CV file; a GitHub login only with the same name) is merged into it automatically, audited
-   * as the system with "merged automatically: same CV file" and the like (AIV-P1-018), provided the arrival is an exact
-   * duplicate of the earliest person too; otherwise nothing merges. When the identifiers match nobody and `personId`
-   * names a person the caller reaches, the arrival is theirs: they get the identifiers and nothing merges (AIV-P1-782).
+   * When the identifiers match several people, the arrival is filed under the holder of the surest one (CV file, email,
+   * phone, then a GitHub login with the same name) and the other detail is kept there as contact only, or under `among`,
+   * the one a recruiter chose, copying nothing. No record is ever joined to another here (AIV-P1-789). When they match
+   * nobody and `personId` names a person the caller reaches, the arrival is theirs (AIV-P1-782).
    * Admins and recruiters. Throws `CandidateError` (`invalid_identifier`, `no_identifiers`, `display_name`).
    */
   findOrCreatePerson(
@@ -109,6 +110,17 @@ export interface CandidatesContract {
    * Admins and recruiters. Throws `CandidateError('invalid_identifier')`.
    */
   findPerson(ctx: WorkspaceContext, identifier: Identifier, job?: JobResource): Promise<Person | null>;
+  /**
+   * Who holds each identifier (normalised), followed through merges, whether merging them is an admin's, and when their
+   * record was created (AIV-P1-789). One nobody holds, or held by someone a recruiter in a group does
+   * not reach, is absent. `lock` holds the people for the transaction. Writes nothing. Admins and recruiters.
+   */
+  holdersOf(
+    ctx: WorkspaceContext,
+    identifiers: readonly Identifier[],
+    job?: JobResource,
+    options?: { lock?: boolean },
+  ): Promise<IdentifierHolder[]>;
   /**
    * Who has each address (lower case) on their record, typed or read from a CV, followed through merges; an address
    * nobody the caller reaches has is absent (AIV-P1-782). An address from a CV is unverified, so on its own it proves
