@@ -428,16 +428,45 @@ describe('toPublicListing (AIV-P1-015)', () => {
 
   // AIV-P1-781 (F77): the preview says what the approval will do, by the same rule.
   describe('approvalListing', () => {
-    const fresh = { ...job, clientId: null, published: false, publicDescriptor: null, applicationsCloseOn: null };
+    const fresh = {
+      ...job,
+      clientId: null,
+      published: false,
+      publicDescriptor: null,
+      applicationsOpenOn: null,
+      applicationsCloseOn: null,
+    };
     const guide = rubric([60, 40], 4);
     const o = { autoListing: true, workspaceName: 'Gulf Talent Partners', clientName: null, today: '2026-12-31' };
     const agency = { ...fresh, clientId: job.clientId };
 
     it('an open job goes public, on its close day too; one already listed stays', () => {
-      expect(approvalListing(fresh, guide, o)).toBe('goesPublic');
-      expect(approvalListing({ ...fresh, applicationsCloseOn: '2026-12-31' }, guide, o)).toBe('goesPublic');
-      expect(approvalListing(agency, guide, { ...o, clientName: 'Falcon Pay' })).toBe('goesPublic');
-      expect(approvalListing(job, guide, { ...o, clientName: 'Falcon Pay' })).toBe('staysPublic');
+      expect(approvalListing(fresh, guide, o)).toEqual({ place: 'goesPublic', from: null });
+      expect(approvalListing({ ...fresh, applicationsCloseOn: '2026-12-31' }, guide, o)).toEqual({
+        place: 'goesPublic',
+        from: null,
+      });
+      expect(approvalListing(agency, guide, { ...o, clientName: 'Falcon Pay' })).toEqual({
+        place: 'goesPublic',
+        from: null,
+      });
+      expect(approvalListing(job, guide, { ...o, clientName: 'Falcon Pay' })).toEqual({
+        place: 'staysPublic',
+        from: null,
+      });
+    });
+
+    it('says from which day when applications open later, and at once when they open today', () => {
+      expect(approvalListing({ ...fresh, applicationsOpenOn: '2027-01-10' }, guide, o)).toEqual({
+        place: 'goesPublic',
+        from: '2027-01-10',
+      });
+      expect(approvalListing({ ...fresh, applicationsOpenOn: '2026-12-31' }, guide, o)?.from).toBeNull();
+      const listed = { ...fresh, published: true, publicDescriptor: 'A BNPL fintech' };
+      expect(approvalListing({ ...listed, applicationsOpenOn: '2027-01-10' }, guide, o)).toEqual({
+        place: 'staysPublic',
+        from: '2027-01-10',
+      });
     });
 
     // SAFETY: mutation check: `workspaceName` passed as '-' -> the agency's-name case failed

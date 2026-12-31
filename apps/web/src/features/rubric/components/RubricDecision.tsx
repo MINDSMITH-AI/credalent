@@ -1,7 +1,13 @@
 'use client';
 
 import { useTranslations } from '@credalent/i18n/react';
-import { APPROVAL_REASON_MAX, RETURN_NOTE_MAX, type ApprovalListing, type ProtectedLine } from '@credalent/jobs';
+import {
+  APPROVAL_REASON_MAX,
+  dayAsDate,
+  RETURN_NOTE_MAX,
+  type ApprovalListing,
+  type ProtectedLine,
+} from '@credalent/jobs';
 import {
   ButtonRow,
   Button,
@@ -187,7 +193,9 @@ export function RubricDecisionActions({
         onOpenChange={decision.onApprovingChange}
         closeLabel={t('close')}
         consequence={
-          listing && !decision.keepOff ? `${t('previewConsequence')} ${t(listing)}` : t('previewConsequence')
+          listing && !decision.keepOff
+            ? `${t('previewConsequence')} ${listing.from ? t('publicFrom', { day: dayAsDate(listing.from) }) : t(listing.place)}`
+            : t('previewConsequence')
         }
         confirmLabel={t('confirmApprove')}
         pendingLabel={t('approving')}
@@ -198,7 +206,7 @@ export function RubricDecisionActions({
         onCancel={() => {}}
       >
         <div className="flex flex-col gap-4">
-          {listing === 'goesPublic' && canKeepOff && (
+          {listing?.place === 'goesPublic' && canKeepOff && (
             <div className="flex flex-col">
               <Checkbox
                 label={t('keepOff')}

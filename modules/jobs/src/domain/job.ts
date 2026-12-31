@@ -599,8 +599,11 @@ export function autoListDescriptor(
   return { descriptor, namesClient: false };
 }
 
-/** What approving a job's guide does to its place on the public Jobs page; null when it is not on it afterwards. */
-export type ApprovalListing = 'goesPublic' | 'staysPublic' | null;
+/**
+ * What approving a job's guide does to its place on the public Jobs page; null when it is not on it afterwards. `from`: the
+ * later day its applications open, when it first shows there; null for at once.
+ */
+export type ApprovalListing = { place: 'goesPublic' | 'staysPublic'; from: string | null } | null;
 
 /** What the approval preview says about the Jobs page (AIV-P1-781), by the rules the approval itself then applies. */
 export function approvalListing(
@@ -614,7 +617,9 @@ export function approvalListing(
   const shown = toPublicListing(job, competencies);
   const { descriptor } = autoListDescriptor(job, { ...o, workspaceName, shown });
   if (!descriptor) return null;
-  return job.published ? 'staysPublic' : o.autoListing ? 'goesPublic' : null;
+  const opens = job.applicationsOpenOn;
+  const from = opens !== null && opens > o.today ? opens : null;
+  return job.published ? { place: 'staysPublic', from } : o.autoListing ? { place: 'goesPublic', from } : null;
 }
 
 /** Throws unless the descriptor is 1 to 80 characters after trimming; returns it trimmed. */

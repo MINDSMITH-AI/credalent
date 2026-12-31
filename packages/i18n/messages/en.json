@@ -8710,6 +8710,7 @@
       "previewTitle": "Preview: approve scoring guide version {version}",
       "previewConsequence": "Assessment can start for this job once you confirm.",
       "goesPublic": "The job also appears on the public Jobs page at once.",
+      "publicFrom": "The job appears on the public Jobs page from {day, date, fullDate}, when its applications open.",
       "staysPublic": "The job is on the public Jobs page, and candidates see this version at once.",
       "keepOff": "Keep this job off the Jobs page",
       "keepOffNote": "You can show it later from the job’s apply link. Anyone with the link can still apply until the closing date.",
