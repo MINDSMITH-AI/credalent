@@ -206,6 +206,7 @@ const {
   canInterviewAsSystem,
   canSeeJobAsSystem,
   channelContextAsSystem,
+  createAiCallLedger,
   createAiTokenBudget,
   createOwnerChangeSweep,
   createSupportAccessSweep,
@@ -527,6 +528,7 @@ const sharedAi = () => {
   shared = createAiClient({
     provider,
     budget: createAiTokenBudget(sideDb),
+    ledger: createAiCallLedger(sideDb),
     service: aiService ?? (env.AI_PROVIDER === 'fake' ? fakeService(provider) : undefined),
     light: env.AI_LIGHT_DEPLOYMENT === 'on',
   });

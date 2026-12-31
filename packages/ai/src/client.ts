@@ -158,14 +158,88 @@ const failedCallOutcome = (error: unknown): AiOutcome =>
         ? 'circuit_open'
         : 'unavailable';
 
+/** What the ledger sums per workspace, UTC day, task, template version and deployment (AIV-P2-252). */
+export const AI_CALL_COUNTERS = [
+  'requests',
+  /** Every answer the model gave, a rejected one too: each is paid for. */
+  'answers',
+  'answered',
+  'rejectedSchema',
+  'rejectedCitation',
+  'secondAsks',
+  'droppedCitations',
+  'wrongLines',
+  'contentFiltered',
+  'budgetRefused',
+  'unavailable',
+  'tooLong',
+  'fallbacks',
+  'inputTokens',
+  'cachedInputTokens',
+  /** The input of the answers that reported a cached count (the Python AI service reports none), so the cached share stays true. */
+  'cacheReportedInputTokens',
+  'outputTokens',
+  /** USD micros from list prices (`costMicros`): an estimate, never billing. */
+  'costMicros',
+] as const;
+export type AiCallCounts = Record<(typeof AI_CALL_COUNTERS)[number], number>;
+const noCounts = (): AiCallCounts =>
+  Object.fromEntries(AI_CALL_COUNTERS.map((counter) => [counter, 0])) as AiCallCounts;
+
+/** One finished request, as the span counts it: never a job, a person or text. A fallback has no version or deployment: `none`. */
+export type AiLedgerEntry = AiCallCounts & {
+  workspaceId: string;
+  /** The UTC day, `YYYY-MM-DD`, as the token budget. */
+  day: string;
+  task: string;
+  templateVersion: string;
+  deployment: string;
+};
+
 /**
- * Counts a template shown in place of a task's AI answer (AIV-P1-125), as its own span with outcome `fallback`: call it
- * where the caller falls back ("Summary generated without AI"). Opaque ids only.
+ * The AI ledger (AIV-P2-252, ADR-006 point 2): each request's counts, summed per day where the operator console reads
+ * them. Apps pass the PostgreSQL store (`createAiCallLedger` from `@credalent/workspaces/composition`); tests and the
+ * evals, which spend no workspace budget, pass none. Nothing that assesses or ranks may read it (AGENTS.md 1.8).
+ */
+export interface AiLedger {
+  /** Must add atomically, in one statement: concurrent requests from several processes must never lose a count. */
+  record(entry: AiLedgerEntry): Promise<void>;
+}
+
+// A failed write never fails the answer. The task only: a database error can quote parameters (AGENTS.md 1.2).
+const writeLedger = async (ledger: AiLedger | undefined, entry: AiLedgerEntry) => {
+  await ledger?.record(entry).catch(() => log.warn({ 'credalent.ai.task': entry.task }, 'ai ledger write failed'));
+};
+
+// How a request that got no answer ended, as failedCallOutcome reads it.
+const countFailure = (counts: AiCallCounts, error: unknown) => {
+  if (error instanceof BudgetExceeded) counts.budgetRefused++;
+  else if (error instanceof ContentFiltered) counts.contentFiltered++;
+  else counts.unavailable++;
+};
+
+// The ledger of this process's last client built with one, for `recordFallback`: its callers hold no client there.
+// shortcut: a process that never built a client (no AI configured) counts no fallback in the ledger, only on its span;
+// pass the ledger to recordFallback's callers when a fallback without a client must count.
+let processLedger: AiLedger | undefined;
+
+/**
+ * Counts a template shown in place of a task's AI answer (AIV-P1-125), as its own span with outcome `fallback` and in
+ * the ledger: call it where the caller falls back ("Summary generated without AI"). Opaque ids only.
  */
 export const recordFallback = (task: GenerateTask, workspaceId: string, jobId?: string): Promise<void> =>
   withSpan(`ai fallback ${task}`, async () => {
     annotateSpan({ 'credalent.ai.task': task, 'workspace.id': workspaceId, ...(jobId && { 'job.id': jobId }) });
     outcome('fallback');
+    await writeLedger(processLedger, {
+      ...noCounts(),
+      fallbacks: 1,
+      workspaceId,
+      day: new Date().toISOString().slice(0, 10),
+      task,
+      templateVersion: 'none',
+      deployment: 'none',
+    });
   });
 
 // Appended to every structured task's system prompt; bump the version with any change (it is on telemetry).
@@ -239,6 +313,8 @@ export type AiClient = ReturnType<typeof createAiClient>;
 export function createAiClient(options: {
   provider: AiProvider;
   budget: TokenBudgetStore;
+  /** Where each request is counted (AIV-P2-252); every workspace client of an app passes one (architecture test). */
+  ledger?: AiLedger | undefined;
   /** The Python AI service (ADR-015), for tasks config.ts marks `service`; without it they throw AiUnavailable. */
   service?: AiService | undefined;
   /** The gpt-light deployment exists here (`AI_LIGHT_DEPLOYMENT=on`): config.ts's `light` tasks run on it. */
@@ -259,6 +335,15 @@ export function createAiClient(options: {
 
   const breakers = new Map<Deployment, { failures: number; openUntil: number }>();
   const today = () => new Date(now()).toISOString().slice(0, 10); // the UTC day
+  if (options.ledger) processLedger = options.ledger;
+
+  /** One request's counts, and their one write to the ledger when the request ends, however it ends. */
+  const request = (key: Pick<AiLedgerEntry, 'workspaceId' | 'task' | 'templateVersion' | 'deployment'>) => {
+    const counts = { ...noCounts(), requests: 1 };
+    // The day the request began, as the budget charges the day it was checked against.
+    const day = today();
+    return { counts, write: () => writeLedger(options.ledger, { ...counts, ...key, day }) };
+  };
 
   /** Runs one task with budget, breaker, timeout and retries, and records one span for it. */
   async function call<T>(
@@ -267,6 +352,8 @@ export function createAiClient(options: {
     workspaceId: string,
     /** The job the call is for, when it has one: cost per job is a sum over spans (AIV-P1-125). */
     jobId: string | undefined,
+    /** The request's counts for the ledger: each answer adds its tokens and cost here. */
+    counts: AiCallCounts,
     /** `remaining` is the workspace's budget left today; `cap`, when returned, is the most the attempt could spend. */
     attempt: (
       abortSignal: AbortSignal,
@@ -338,6 +425,15 @@ export function createAiClient(options: {
         }
         Object.assign(breaker, { failures: 0, openUntil: 0 }); // in place: calls in flight hold this object
         const { value, usage } = result;
+        // Counted before the charge: an answer is paid for even when the budget store then fails the call.
+        counts.answers++;
+        counts.inputTokens += usage.inputTokens;
+        counts.outputTokens += usage.outputTokens;
+        if (usage.cachedInputTokens !== undefined) {
+          counts.cachedInputTokens += Math.min(usage.cachedInputTokens, usage.inputTokens);
+          counts.cacheReportedInputTokens += usage.inputTokens;
+        }
+        counts.costMicros += costMicros(deployment, usage);
         // Charged to the day the call was checked against; only a successful call spends.
         await budget.add(workspaceId, day, usage.inputTokens + usage.outputTokens).catch(() => unbudgeted(attempts));
         // The service reports its own use: charged as reported, and a call over the cap it was given fails (ADR-015).
@@ -419,6 +515,12 @@ export function createAiClient(options: {
         throw new MissingIdentifiers(task);
       const template = `${templateVersionOf(input.promptVersion)}${input.catalogueVersion !== undefined ? `+catalogue@${input.catalogueVersion}` : ''}`;
       // Counted on a span of its own: nothing is sent, so nothing else records the call (AIV-P1-125).
+      const { counts, write } = request({
+        workspaceId: input.workspaceId,
+        task,
+        templateVersion: templateVersionOf(input.promptVersion),
+        deployment: settings.deployment,
+      });
       if (!withinSourceCaps(sources))
         return withSpan(`ai structured ${task}`, async () => {
           annotateSpan({
@@ -428,8 +530,9 @@ export function createAiClient(options: {
             'workspace.id': input.workspaceId,
           });
           outcome('source_too_long');
+          counts.tooLong++;
           throw new SourceTooLong(task);
-        });
+        }).finally(write);
       if ('service' in settings && !service) throw new AiUnavailable(task, 'no ai service');
       // A service task's prompt is a person's free text (the recruiter's question), which can name anyone: it always
       // needs identifiers, even with job-description sources only, since the service must never receive a candidate's
@@ -457,45 +560,53 @@ export function createAiClient(options: {
         // block of its own, marked untrusted and with `<` escaped as formatSources does: it cannot close its block.
         let rejected = '';
         for (let attempts = 1; ; attempts++) {
-          const text = await call(task, settings, input.workspaceId, input.jobId, async (abortSignal, remaining) => {
-            if ('service' in settings && service) {
-              const tokenCap = Math.min(remaining, settings.service.tokenCap);
-              const answer = await service(
-                task as ServiceTask,
-                {
-                  promptVersion: input.promptVersion,
-                  system,
-                  prompt: full + rejected,
-                  tokenCap,
-                  maxOutputTokens: settings.maxOutputTokens,
-                  temperature: settings.temperature,
-                },
+          const text = await call(
+            task,
+            settings,
+            input.workspaceId,
+            input.jobId,
+            counts,
+            async (abortSignal, remaining) => {
+              if ('service' in settings && service) {
+                const tokenCap = Math.min(remaining, settings.service.tokenCap);
+                const answer = await service(
+                  task as ServiceTask,
+                  {
+                    promptVersion: input.promptVersion,
+                    system,
+                    prompt: full + rejected,
+                    tokenCap,
+                    maxOutputTokens: settings.maxOutputTokens,
+                    temperature: settings.temperature,
+                  },
+                  abortSignal,
+                );
+                // A response off the contract is an error: rejected, never charged on its own word.
+                const reply = serviceResponse.parse(answer);
+                // Every real call reads its prompt: a zero input count would leave the call uncharged.
+                if (reply.usage.inputTokens === 0) throw new Error('no usage reported');
+                return {
+                  value: reply.output,
+                  usage: reply.usage,
+                  cap: tokenCap,
+                  budgetBound: tokenCap < settings.service.tokenCap,
+                };
+              }
+              const result = await generateText({
+                ...sdk,
+                model: provider.languageModel(settings.deployment),
+                system,
+                prompt: full + rejected,
+                output,
+                maxOutputTokens: settings.maxOutputTokens,
+                temperature: settings.temperature,
                 abortSignal,
-              );
-              // A response off the contract is an error: rejected, never charged on its own word.
-              const reply = serviceResponse.parse(answer);
-              // Every real call reads its prompt: a zero input count would leave the call uncharged.
-              if (reply.usage.inputTokens === 0) throw new Error('no usage reported');
-              return {
-                value: reply.output,
-                usage: reply.usage,
-                cap: tokenCap,
-                budgetBound: tokenCap < settings.service.tokenCap,
-              };
-            }
-            const result = await generateText({
-              ...sdk,
-              model: provider.languageModel(settings.deployment),
-              system,
-              prompt: full + rejected,
-              output,
-              maxOutputTokens: settings.maxOutputTokens,
-              temperature: settings.temperature,
-              abortSignal,
-            });
-            return { value: result.text, usage: usageOf(result.usage) };
-          }).catch((error: unknown) => {
+              });
+              return { value: result.text, usage: usageOf(result.usage) };
+            },
+          ).catch((error: unknown) => {
             outcome(failedCallOutcome(error));
+            countFailure(counts, error);
             throw error;
           });
           try {
@@ -531,11 +642,15 @@ export function createAiClient(options: {
                 'ai citation failure',
               );
             input.onDropped?.(dropped);
+            counts.answered++;
+            counts.droppedCitations += dropped;
+            counts.wrongLines += wrongLines;
             return value;
           } catch (error) {
             // checkOutput throws only the contract's three errors, whose messages hold no output.
             const rejection = error instanceof SchemaMismatch ? 'schema_rejected' : 'citation_rejected';
             outcome(rejection, { 'credalent.ai.attempts': attempts, 'error.type': (error as Error).name });
+            counts[error instanceof SchemaMismatch ? 'rejectedSchema' : 'rejectedCitation']++;
             // Which schema rules failed, so a live failure can be fixed (AIV-P1-082): paths and codes, never output.
             // `(dropped)` when every rule failed the pattern check, so the miss is visible rather than silent.
             if (error instanceof SchemaMismatch)
@@ -548,6 +663,7 @@ export function createAiClient(options: {
                 'ai schema mismatch',
               );
             if (attempts >= 2) throw error;
+            counts.secondAsks++;
             // For a rejected quote only: the model gets its own answer back to edit that one quote, not rewrite the rest.
             // Another rejection (schema, uncited) is answered afresh: an answer cut off or without citations must change.
             const quoted =
@@ -557,7 +673,7 @@ export function createAiClient(options: {
             rejected = `\n\nYour last answer was rejected: ${(error as Error).message}${error instanceof SchemaMismatch ? ` (${error.rules.join(' ')})` : ''}. Answer again in full. ${RETRY_RULES}${quoted}`;
           }
         }
-      });
+      }).finally(write);
     },
 
     /**
@@ -596,6 +712,12 @@ export function createAiClient(options: {
         ...Output.object({ schema: liveTaskAssistSchema }),
         parseCompleteOutput: async ({ text }: { text: string }) => text,
       };
+      const { counts, write } = request({
+        workspaceId: input.workspaceId,
+        task,
+        templateVersion: LIVE_TASK_ASSIST_VERSION,
+        deployment: settings.deployment,
+      });
       return withSpan(`ai assist ${task}`, async () => {
         annotateSpan({
           'credalent.ai.task': task,
@@ -604,7 +726,7 @@ export function createAiClient(options: {
           'workspace.id': input.workspaceId,
         });
         let usage: Usage = { inputTokens: 0, outputTokens: 0 };
-        const text = await call(task, settings, input.workspaceId, undefined, async (abortSignal) => {
+        const text = await call(task, settings, input.workspaceId, undefined, counts, async (abortSignal) => {
           const result = await generateText({
             ...sdk,
             model: provider.languageModel(settings.deployment),
@@ -619,6 +741,7 @@ export function createAiClient(options: {
           return { value: result.text, usage };
         }).catch((error: unknown) => {
           outcome(failedCallOutcome(error));
+          countFailure(counts, error);
           throw error;
         });
         let parsed: unknown;
@@ -630,11 +753,13 @@ export function createAiClient(options: {
         const reply = liveTaskAssistSchema.safeParse(parsed);
         if (!reply.success) {
           outcome('schema_rejected', { 'error.type': 'SchemaMismatch' });
+          counts.rejectedSchema++;
           throw new SchemaMismatch(task, parsed === undefined ? ['json:invalid'] : schemaRules(reply.error.issues));
         }
         outcome('ok');
+        counts.answered++;
         return { reply: reply.data.reply, usage };
-      });
+      }).finally(write);
     },
   };
 }

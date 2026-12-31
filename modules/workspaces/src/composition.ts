@@ -32,6 +32,7 @@ import {
   CHANNEL_ACTOR,
   TeamInvitationRequestedV1,
   type AiBudgetConsole,
+  type AiCallLedger,
   type AiTokenBudget,
   type CandidateSite,
   type CompanyPeopleConsole,
@@ -56,6 +57,7 @@ import { heldMessage, inbox, outbox } from './infrastructure/schema.ts';
 import { deleteTeamImportBefore, teamImportStore } from './infrastructure/teamImport.ts';
 import { AI_DAILY_TOKEN_BUDGET, WorkspaceError, type Role } from './domain/workspace.ts';
 import {
+  addAiCalls,
   aiTokenUsageStore,
   resolveActiveWorkspace,
   listDirectory,
@@ -406,6 +408,11 @@ export function createAiTokenBudget(db: Db): AiTokenBudget {
     add: (workspaceId, day, tokens) =>
       withWorkspace(db, workspaceId, (tx) => aiTokenUsageStore(tx).add(workspaceId, day, tokens)),
   };
+}
+
+/** The PostgreSQL store behind `@credalent/ai`'s ledger (AIV-P2-252): `createAiClient({ ledger })`. */
+export function createAiCallLedger(db: Db): AiCallLedger {
+  return { record: (entry) => withWorkspace(db, entry.workspaceId, (tx) => addAiCalls(tx, entry)) };
 }
 
 /** The operator console's AI budget (AIV-P2-038, ADR-012): reads and the audited override, per workspace scope. */

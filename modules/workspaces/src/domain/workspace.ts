@@ -260,3 +260,34 @@ export function assertCanChangeRole(members: Member[], actorUserId: string, targ
 
 /** What a tool a person confirms in Credalent applies later (AIV-P1-548): the assistant that prepared it and its fields. */
 export type PreparedInput = { client: string; fields: Record<string, unknown> };
+
+/** What the AI ledger sums; the same names as `@credalent/ai`'s `AI_CALL_COUNTERS` (an integration test compares them). */
+export const AI_CALL_COUNTERS = [
+  'requests',
+  'answers',
+  'answered',
+  'rejectedSchema',
+  'rejectedCitation',
+  'secondAsks',
+  'droppedCitations',
+  'wrongLines',
+  'contentFiltered',
+  'budgetRefused',
+  'unavailable',
+  'tooLong',
+  'fallbacks',
+  'inputTokens',
+  'cachedInputTokens',
+  'cacheReportedInputTokens',
+  'outputTokens',
+  'costMicros',
+] as const;
+
+/** One AI request's counts with what they are summed by; `day` is the UTC day, `YYYY-MM-DD`. Never a job, a person or text. */
+export type AiCallEntry = Record<(typeof AI_CALL_COUNTERS)[number], number> & {
+  workspaceId: string;
+  day: string;
+  task: string;
+  templateVersion: string;
+  deployment: string;
+};

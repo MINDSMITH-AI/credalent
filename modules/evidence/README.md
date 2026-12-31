@@ -73,3 +73,5 @@ A request item may carry `skills`: the required skills it asks to be shown, in t
 ## Work counts for the console (AIV-P5-023)
 
 `createEvidenceBacklog(db).countsFor(workspaceId, window)` in the composition returns one workspace's waiting, finished and failed CV reads and evidence checks and the reminders due today, as numbers only, for the operator console's System health (ADR-012).
+
+`createMappingRunReads(db).factsFor(workspaceId, levelChanges)` (AIV-P2-252) returns one workspace's mapping runs as opaque ids, prompt version, model, time and source ids, and when a person changed the evidence (a contradiction resolved on a run; an item's level, from the audit entries the caller passes, with no run for an item recorded from its source). Ids and times only, for the operator console, which hands them to the assessment module's `createReleaseEffects` and shows counts.

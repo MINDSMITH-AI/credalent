@@ -1,5 +1,6 @@
 // The only place that talks to a model (AIV-P0-027, ADR-006). Callers name a task from config.ts.
 export {
+  AI_CALL_COUNTERS,
   AiUnavailable,
   BudgetExceeded,
   ContentFiltered,
@@ -10,6 +11,8 @@ export {
   MAX_SOURCE_CHARS,
   SourceTooLong,
   type AiClient,
+  type AiLedger,
+  type AiLedgerEntry,
   type TokenBudgetStore,
 } from './client.ts';
 export {

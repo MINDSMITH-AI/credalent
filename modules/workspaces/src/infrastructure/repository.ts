@@ -6,10 +6,12 @@ import type { SupportAccessStore } from '../application/supportAccess.ts';
 import { JOB_SCOPED_ROLES } from '../domain/permissions.ts';
 import type { WorkspaceStore } from '../application/workspaces.ts';
 import {
+  AI_CALL_COUNTERS,
   AI_DAILY_TOKEN_BUDGET,
   pickActiveWorkspace,
   usageWindow,
   WorkspaceError,
+  type AiCallEntry,
   type AiTokenUse,
   type Role,
   type WorkspaceBellFact,
@@ -18,6 +20,7 @@ import {
 } from '../domain/workspace.ts';
 import {
   activeWorkspace,
+  aiCallDay,
   aiTokenUsage,
   branding,
   client,
@@ -179,6 +182,7 @@ export function workspaceStore(tx: Tx, audit: AuditContract): WorkspaceStore {
     async deleteWorkspace(workspaceId) {
       // Children first (asking to join goes with the workspace, by cascade): grants reference members and clients, and every table references the workspace.
       await tx.delete(aiTokenUsage).where(eq(aiTokenUsage.workspaceId, workspaceId));
+      await tx.delete(aiCallDay).where(eq(aiCallDay.workspaceId, workspaceId));
       await tx.delete(settings).where(eq(settings.workspaceId, workspaceId));
       await tx.delete(branding).where(eq(branding.workspaceId, workspaceId));
       await tx.delete(supportAccess).where(accessOf(workspaceId));
@@ -735,6 +739,36 @@ export async function readCreator(tx: Tx, workspaceId: string): Promise<string |
     .orderBy(asc(member.createdAt), asc(member.userId))
     .limit(1);
   return found?.userId ?? null;
+}
+
+/** The AI ledger (AIV-P2-252), over a workspace-scoped transaction. One statement, so concurrent requests lose no count. */
+export async function addAiCalls(tx: Tx, entry: AiCallEntry) {
+  const { workspaceId, day, task, templateVersion, deployment } = entry;
+  await tx
+    .insert(aiCallDay)
+    .values({
+      workspaceId,
+      usageDay: day,
+      task,
+      templateVersion,
+      deployment,
+      ...Object.fromEntries(AI_CALL_COUNTERS.map((counter) => [counter, entry[counter]])),
+    })
+    .onConflictDoUpdate({
+      target: [
+        aiCallDay.workspaceId,
+        aiCallDay.usageDay,
+        aiCallDay.task,
+        aiCallDay.templateVersion,
+        aiCallDay.deployment,
+      ],
+      set: Object.fromEntries(
+        AI_CALL_COUNTERS.map((counter) => [
+          counter,
+          sql`${aiCallDay[counter]} + excluded.${sql.identifier(aiCallDay[counter].name)}`,
+        ]),
+      ),
+    });
 }
 
 const budgetOf = (override: number | null) => override ?? AI_DAILY_TOKEN_BUDGET.default;

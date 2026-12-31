@@ -9,7 +9,10 @@ vi.mock('@credalent/ai', async (original) => ({
   aiServiceFromEnv: () => undefined,
   createAiClient: (options: unknown) => options,
 }));
-vi.mock('@credalent/workspaces/composition', () => ({ createAiTokenBudget: (db: unknown) => ({ db }) }));
+vi.mock('@credalent/workspaces/composition', () => ({
+  createAiTokenBudget: (db: unknown) => ({ db }),
+  createAiCallLedger: (db: unknown) => ({ db }),
+}));
 vi.mock('./env', () => ({ env: () => ({ AI_LIGHT_DEPLOYMENT: 'on' }) }));
 vi.mock('./db', () => ({ getDb: () => 'main pool', getSideDb: () => 'side pool' }));
 
@@ -40,6 +43,11 @@ describe('getAi', () => {
   // SAFETY: mutation check: createAiTokenBudget(getDb()) again -> this test failed ('main pool')
   it('charges the token budget on the side pool', () => {
     expect((getAi() as unknown as { budget: { db: string } }).budget.db).toBe('side pool');
+  });
+
+  // AIV-P2-252: the ledger write shares the budget's pool, for the same reason.
+  it('writes the AI ledger on the side pool', () => {
+    expect((getAi() as unknown as { ledger: { db: string } }).ledger.db).toBe('side pool');
   });
 
   it('passes the light deployment switch from the validated environment', () => {

@@ -61,6 +61,29 @@ export function auditStore(tx: Tx): AuditStore {
         subjectId: subject.id,
       });
     },
+    async listSubjectsOf(workspaceId, action) {
+      return tx
+        .select({ subjectId: entry.subjectId, occurredAt: entry.occurredAt })
+        .from(entry)
+        .where(and(eq(entry.workspaceId, workspaceId), eq(entry.action, action)));
+    },
+    // shortcut: reads every score change of the workspace; bound it by time when a workspace holds tens of thousands.
+    async listScoreCauses(workspaceId, cause) {
+      const rows = await tx
+        .select({
+          resultId: sql<string | null>`${entry.after} ->> 'resultId'`,
+          causeId: sql<string | null>`${entry.after} ->> 'causeId'`,
+        })
+        .from(entry)
+        .where(
+          and(
+            eq(entry.workspaceId, workspaceId),
+            eq(entry.action, 'score.changed'),
+            sql`${entry.after} ->> 'cause' = ${cause}`,
+          ),
+        );
+      return rows.flatMap((r) => (r.resultId && r.causeId ? [{ resultId: r.resultId, causeId: r.causeId }] : []));
+    },
     async listOperatorEntries(workspaceId) {
       const rows = await tx
         .select({ ...getTableColumns(entry), ...withNote })

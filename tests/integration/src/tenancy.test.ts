@@ -26,8 +26,19 @@ import { createDb, DbQueryError, withCandidateAccount, withWorkspace, type Db, t
 import type { DecisionsContract } from '@credalent/decisions';
 import { createDecisions } from '@credalent/decisions/composition';
 import { createApiKeys } from '@credalent/identity/composition';
-import { ForbiddenError, WorkspaceError, type WorkspaceContext, type WorkspacesContract } from '@credalent/workspaces';
-import { createAiTokenBudget, createSupportAccess, createWorkspaces } from '@credalent/workspaces/composition';
+import {
+  AI_CALL_COUNTERS,
+  ForbiddenError,
+  WorkspaceError,
+  type WorkspaceContext,
+  type WorkspacesContract,
+} from '@credalent/workspaces';
+import {
+  createAiCallLedger,
+  createAiTokenBudget,
+  createSupportAccess,
+  createWorkspaces,
+} from '@credalent/workspaces/composition';
 import { sql } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
@@ -493,6 +504,18 @@ async function seed(
       values (${workspaceId}, ${LINA}, 'interviewer', 'active')`),
   );
   await createAiTokenBudget(app).add(workspaceId, '2026-11-18', 1_500);
+  await createAiCallLedger(app).record({
+    ...(Object.fromEntries(AI_CALL_COUNTERS.map((counter) => [counter, 0])) as Record<
+      (typeof AI_CALL_COUNTERS)[number],
+      number
+    >),
+    requests: 1,
+    workspaceId,
+    day: '2026-11-18',
+    task: 'jobs.draftCompetencies',
+    templateVersion: 'none',
+    deployment: 'none',
+  });
   // Support access (workspaces.support_access, AIV-P5-060), asked as the console asks.
   await createSupportAccess(app, createAudit(app), { isOperator: async () => false }).console.askAccess({
     operatorId: crypto.randomUUID(),

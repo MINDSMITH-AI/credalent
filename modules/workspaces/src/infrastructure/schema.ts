@@ -279,6 +279,59 @@ export const aiTokenUsage = workspaces
   )
   .enableRLS();
 
+const count = (name: string) => bigint(name, { mode: 'number' }).notNull().default(0);
+
+// The AI ledger (AIV-P2-252, ADR-006 point 2): each request's counts summed per workspace, UTC day, task, template
+// version and deployment, for the operator console (ADR-012). Counts only: no job, candidate, application, member or
+// text. Written only through AiCallLedger; nothing that assesses or ranks reads it (rule `ai-ledger-not-ranking`).
+export const aiCallDay = workspaces
+  .table(
+    'ai_call_day',
+    {
+      workspaceId: uuid('workspace_id')
+        .notNull()
+        .references(() => workspace.id),
+      usageDay: date('usage_day', { mode: 'string' }).notNull(),
+      task: text().notNull(),
+      // Without a catalogue's version; a fallback has no version or deployment: `none`.
+      templateVersion: text('template_version').notNull(),
+      deployment: text().notNull(),
+      requests: count('requests'),
+      answers: count('answers'),
+      answered: count('answered'),
+      rejectedSchema: count('rejected_schema'),
+      rejectedCitation: count('rejected_citation'),
+      secondAsks: count('second_asks'),
+      droppedCitations: count('dropped_citations'),
+      wrongLines: count('wrong_lines'),
+      contentFiltered: count('content_filtered'),
+      budgetRefused: count('budget_refused'),
+      unavailable: count('unavailable'),
+      tooLong: count('too_long'),
+      fallbacks: count('fallbacks'),
+      inputTokens: count('input_tokens'),
+      cachedInputTokens: count('cached_input_tokens'),
+      // The input of the answers that reported a cached count, so the cached share is of those alone.
+      cacheReportedInputTokens: count('cache_reported_input_tokens'),
+      outputTokens: count('output_tokens'),
+      // USD micros from list prices: an estimate, never billing.
+      costMicros: count('cost_micros'),
+    },
+    (t) => [
+      primaryKey({ columns: [t.workspaceId, t.usageDay, t.task, t.templateVersion, t.deployment] }),
+      check(
+        'ai_call_day_counts_check',
+        sql`least(${t.requests}, ${t.answers}, ${t.answered}, ${t.rejectedSchema}, ${t.rejectedCitation}, ${t.secondAsks}, ${t.droppedCitations}, ${t.wrongLines}, ${t.contentFiltered}, ${t.budgetRefused}, ${t.unavailable}, ${t.tooLong}, ${t.fallbacks}, ${t.inputTokens}, ${t.cachedInputTokens}, ${t.cacheReportedInputTokens}, ${t.outputTokens}, ${t.costMicros}) >= 0`,
+      ),
+      check(
+        'ai_call_day_cached_check',
+        sql`${t.cachedInputTokens} <= ${t.cacheReportedInputTokens} and ${t.cacheReportedInputTokens} <= ${t.inputTokens}`,
+      ),
+      tenantPolicy('ai_call_day_tenant_isolation', t.workspaceId),
+    ],
+  )
+  .enableRLS();
+
 // A workspace's settings (AIV-P1-051): one row, written on the first change; no row means every default. The value is
 // validated by settingsSchema (domain/settings.ts) on every write and read.
 export const settings = workspaces
