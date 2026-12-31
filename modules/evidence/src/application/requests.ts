@@ -174,6 +174,8 @@ export type RequestStore = {
   setSkills(workspaceId: string, requestId: string, competencyId: string, skills: SkillAsk[]): Promise<void>;
   /** What the candidates' requests for the job asked about skills, sent or not (`askedSkills` reads it). */
   skillAsks(workspaceId: string, jobId: string, candidateIds: readonly string[]): Promise<SkillAskRecord[]>;
+  /** The competencies the candidate said they cannot share evidence for (`listDeclined`). */
+  declined(workspaceId: string, candidateId: string, jobId: string): Promise<string[]>;
   /** Clears a draft's saved message, so its preview drafts one naming every item again; false when not a draft. */
   clearMessage(workspaceId: string, requestId: string): Promise<boolean>;
   /** Removes a draft's listed-profile item (AIV-P1-210). */
@@ -790,6 +792,15 @@ export function requestUseCases(ports: RequestPorts) {
     },
 
     /**
+     * The competencies the candidate said they cannot share evidence for on this job (AIV-P1-783), by their latest answer
+     * on each, with nothing given beside it. Never a mark against them. Every role granted the job, as their answers are.
+     */
+    async listDeclined(ctx: WorkspaceContext, candidateId: string, jobId: string): Promise<string[]> {
+      await authorize(ctx, 'candidate.view', (await candidateJob(ctx, candidateId, jobId)) ?? undefined);
+      return requestStoreFor(ctx.tx).declined(ctx.workspaceId, candidateId, jobId);
+    },
+
+    /**
      * A person sends the draft with the message they confirmed (stored as sent) and their follow-up choice (`false`:
      * none, AIV-P1-040 reads it): it becomes "sent", a portal token is issued (stored hashed, valid 30 days) and
      * returned once, `EvidenceRequestSent.v1` is written, and `queueEmail` queues the candidate's email in `ctx.tx`.
@@ -1017,18 +1028,19 @@ export function requestUseCases(ports: RequestPorts) {
      * The parts of a draft's message (AIV-P1-038): the model's phrase for each item and its examples, from the items
      * and, for each, the mapping's "What would change this" for its competency (AIV-P1-027). Nothing else about the
      * candidate reaches the model. `drafted` is null, and the caller shows its template, when a message is already saved
-     * on the draft or the model is unavailable, refuses or answers off the contract. Nothing is saved or sent.
+     * on the draft or the model is unavailable, refuses or answers off the contract. Nothing is saved or sent. `again`
+     * ("Try again", AIV-P1-783) asks the model also over a saved message, which stays saved until a person's edit.
      * Throws `EvidenceError('request_status')` unless a draft. The draft and what the model reads are read, and the
      * member authorised, in one `inWorkspace` step; the model is asked after it, with no transaction open (AIV-P1-169).
      */
-    async draftRequestMessage(inWorkspace: InWorkspace, requestId: string): Promise<RequestDraft> {
+    async draftRequestMessage(inWorkspace: InWorkspace, requestId: string, again = false): Promise<RequestDraft> {
       const { request, sources, ask } = await inWorkspace(async (ctx) => {
         await onRequest(ctx, 'candidate.create', requestId);
         const found = await loadDraft(ctx, requestId);
         // A competency ask is phrased by the template, never the model (AIV-P1-455): only claims reach it.
         const claimed = found.items.filter((i) => i.itemId !== null);
         // A request asking only for the listed profile has no claim to phrase: its template asks for the repository.
-        if (found.message !== null || !draftAsks || claimed.length === 0)
+        if ((found.message !== null && !again) || !draftAsks || claimed.length === 0)
           return { request: found, sources: [], ask: null };
         const mapping = await mappingStoreFor(ctx.tx).newest(ctx.workspaceId, found.candidateId, found.jobId);
         // One source per claim sentence (AIV-P1-172): a claim on two competencies is asked once.

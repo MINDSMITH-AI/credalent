@@ -74,6 +74,15 @@ const TEXT =
   'You have been asked for a few details about your job application. Open your private link: https://credalent.example/r/tok_abc\n\nCredalent uses AI to summarise evidence for the recruiter. A person makes every decision. Your recruiter may review this summary in ChatGPT or Claude.';
 
 describe('useEvidenceRequestController', () => {
+  // SAFETY: mutation check: left skillId out of the call in useRequestOpening -> this test failed (a general draft was asked for)
+  it('asks for the one thing it was opened on: a skill, a competency or a link, by its id', async () => {
+    for (const one of [{ skillId: 'platform:retrieval' }, { competencyId: 'c1' }, { linkSourceId: 's1' }]) {
+      const { result, openEvidenceRequest } = setup(async () => ready());
+      await act(() => result.current.onOpen([{ candidateId: 'sara', name: 'Sara Al Qahtani', ...one }]));
+      expect(openEvidenceRequest).toHaveBeenCalledExactlyOnceWith({ candidateId: 'sara', jobId: 'job', ...one });
+    }
+  });
+
   it('opens the drafted message, saves only a changed field, and labels who wrote it', async () => {
     const { result, save } = setup(async () => ready());
     await act(() => result.current.onOpen(SARA));
@@ -378,5 +387,58 @@ describe('useEvidenceRequestController', () => {
     const { result } = setup(async (input) => (input.candidateId === 'sara' ? ready() : { status: 'notAssessed' }));
     await act(() => result.current.onOpen([...SARA, { candidateId: 'karim', name: 'Karim Nasser' }]));
     expect(result.current.askOwn).toBeUndefined();
+  });
+});
+
+// AIV-P1-783 (F90).
+const phrases = { phrases: ['the cost-per-request reduction'], examples: ['a dashboard export'] };
+const openUndrafted = async (redraftEvidenceRequest: () => Promise<{ drafted: DraftPreview['drafted'] }>) => {
+  const { result } = renderHook(
+    () =>
+      useEvidenceRequestController({ jobId: 'job', jobTitle: 'Senior AI Engineer', canSend: true, policy }, {
+        openEvidenceRequest: async () => ready({ drafted: null }),
+        redraftEvidenceRequest,
+      } as never),
+    { wrapper },
+  );
+  await act(() => result.current.onOpen(SARA));
+  expect(result.current.people[0]).toMatchObject({ source: 'template' });
+  expect(result.current.people[0]?.templateAsk).not.toBeNull();
+  return result;
+};
+
+describe('Scenario: Drafting failed: "Try again"', () => {
+  it('shows the drafted message in place of the template, which may then be sent', async () => {
+    const redraft = vi.fn(async () => ({ drafted: phrases }));
+    const result = await openUndrafted(redraft);
+    await act(async () => expect(await result.current.onTryAgain('r1')).toBe(true));
+    expect(redraft).toHaveBeenCalledWith({ requestId: 'r1' });
+    expect(result.current.people[0]).toMatchObject({ source: 'model', templateAsk: null });
+    expect(result.current.people[0]?.message).toContain('(1) the cost-per-request reduction');
+    expect(result.current.redraft).toBeNull();
+  });
+
+  it('says so when it fails again, and can be pressed again', async () => {
+    const redraft = vi.fn(async (): Promise<{ drafted: null }> => Promise.reject(new Error('offline')));
+    const result = await openUndrafted(redraft);
+    for (const times of [1, 2]) {
+      await act(async () => expect(await result.current.onTryAgain('r1')).toBe(false));
+      expect(redraft).toHaveBeenCalledTimes(times);
+      expect(result.current.redraft).toEqual({ requestId: 'r1', failed: true });
+    }
+    expect(result.current.people[0]?.source).toBe('template');
+  });
+
+  it('never replaces what the person wrote while it was drafting', async () => {
+    const landings: ((outcome: { drafted: DraftPreview['drafted'] }) => void)[] = [];
+    const result = await openUndrafted(() => new Promise((land) => landings.push(land)));
+    let again: Promise<boolean> | undefined;
+    act(() => void (again = result.current.onTryAgain('r1')));
+    act(() => result.current.onMessageChange('r1', 'Hi Sara, the caching write-up, please.'));
+    await act(async () => {
+      landings.shift()?.({ drafted: phrases });
+      await again;
+    });
+    expect(result.current.people[0]?.message).toBe('Hi Sara, the caching write-up, please.');
   });
 });

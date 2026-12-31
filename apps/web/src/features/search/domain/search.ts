@@ -39,6 +39,39 @@ const folded = (text: string) => text.normalize('NFKD').replace(/\p{M}/gu, '').t
 
 export const matches = (text: string, query: string) => folded(text).includes(folded(query.trim()));
 
+/** One typing slip apart: a letter missing, added or wrong, or two swapped. */
+function oneSlip(a: string, b: string): boolean {
+  let start = 0;
+  while (start < a.length && a[start] === b[start]) start++;
+  let end = 0;
+  while (end < Math.min(a.length, b.length) - start && a.at(-1 - end) === b.at(-1 - end)) end++;
+  const [x, y] = [a.slice(start, a.length - end), b.slice(start, b.length - end)];
+  return (x.length <= 1 && y.length <= 1) || (x.length === 2 && x[0] === y[1] && x[1] === y[0] && y.length === 2);
+}
+
+/** Letters a word needs before a slip in it is forgiven: in a shorter one it makes another word. */
+const SLIP_FROM = 5;
+
+/**
+ * Every word of the query is in the title, one slip each allowed (AIV-P1-782: "machne learning"). Titles only: a near
+ * name is another person's.
+ */
+export function nearlyMatches(title: string, query: string): boolean {
+  const words = folded(title).split(/[^\p{L}\p{N}]+/u);
+  const asked = folded(query).match(/[\p{L}\p{N}]+/gu) ?? [];
+  return (
+    asked.length > 0 &&
+    asked.every((q) =>
+      words.some(
+        (word) =>
+          word.startsWith(q) ||
+          // A word still being typed is compared with as much of the title's word.
+          (q.length >= SLIP_FROM && [-1, 0, 1].some((by) => oneSlip(q, word.slice(0, q.length + by)))),
+      ),
+    )
+  );
+}
+
 type JobInput = { id: string; title: string; applicants: { personId: string; displayName: string | null }[] };
 
 /** The matching jobs by title and people by name, at most `MAX_PER_GROUP` each, in the jobs' order. */
@@ -52,7 +85,8 @@ export function searchResults(
     for (const { personId, displayName } of job.applicants)
       if (displayName && !candidates.has(personId) && matches(displayName, query))
         candidates.set(personId, { personId, name: displayName, job: job.title, href: hrefs.person(personId, job.id) });
-  const titled = jobs.filter((job) => matches(job.title, query));
+  const exact = jobs.filter((job) => matches(job.title, query));
+  const titled = exact.length > 0 ? exact : jobs.filter((job) => nearlyMatches(job.title, query));
   return {
     ...((titled.length > MAX_PER_GROUP || candidates.size > MAX_PER_GROUP) && { more: true }),
     jobs: titled.slice(0, MAX_PER_GROUP).map((job) => ({ id: job.id, title: job.title, href: hrefs.job(job.id) })),

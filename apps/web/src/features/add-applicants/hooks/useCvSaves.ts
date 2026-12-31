@@ -87,7 +87,16 @@ export function useCvSaves(
           let outcome: AddApplicantsResult | null = null;
           let thrown: SaveFailure | null = null;
           try {
-            outcome = await services.addApplicants({ jobId, rightToProcessConfirmed: true, source, ...save });
+            const matched = part.flatMap(({ check }) =>
+              check?.byEmail ? [{ fileId: check.fileId, personId: check.key }] : [],
+            );
+            outcome = await services.addApplicants({
+              jobId,
+              rightToProcessConfirmed: true,
+              source,
+              ...(matched.length > 0 && { matched }),
+              ...save,
+            });
           } catch (error) {
             thrown = saveFailure(error);
           }

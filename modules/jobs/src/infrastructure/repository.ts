@@ -423,6 +423,18 @@ export function jobStore(tx: Tx): JobStore {
         .set({ codeReading: on })
         .where(and(jobWhere(workspaceId), eq(job.id, jobId)));
     },
+    async showEvidenceToCandidates(workspaceId, versionId) {
+      await tx
+        .update(competency)
+        .set({ candidateEvidence: sql`${competency.evidenceExpected}` })
+        .where(
+          and(
+            eq(competency.workspaceId, workspaceId),
+            eq(competency.rubricVersionId, versionId),
+            isNull(competency.candidateEvidence),
+          ),
+        );
+    },
     async setHidden(workspaceId, jobId, hidden) {
       await tx
         .update(job)

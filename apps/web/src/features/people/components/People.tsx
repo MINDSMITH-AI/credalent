@@ -22,7 +22,8 @@ import Link from 'next/link';
 import { ArrowRight } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { profileHref } from '@/features/evidence-profile/domain/profile.ts';
-import { NextActionCell, ScoreCell, StageLine } from '@/features/ranking';
+import { ApartLine, NextActionCell, ScoreCell, StageLine } from '@/features/ranking';
+import { shownStage } from '@/features/ranking/domain/ranking.ts';
 import { nextAction } from '@/features/ranking/domain/nextAction.ts';
 import {
   ALL_JOBS,
@@ -274,13 +275,16 @@ function PeoplePipeline({ view }: { view: Extract<PeopleView, { status: 'ready' 
 function PersonCell({ row }: { row: PersonRow }) {
   const t = useTranslations();
   return (
-    // profileHref builds the path from opaque ids, which typed routes cannot check.
-    <Link
-      href={profileHref(row.personId, row.job.jobId) as Route}
-      className="font-bold text-text underline-offset-2 hover:underline"
-    >
-      {row.job.row.name ?? t('ranking.unnamed')}
-    </Link>
+    <>
+      {/* profileHref builds the path from opaque ids, which typed routes cannot check. */}
+      <Link
+        href={profileHref(row.personId, row.job.jobId) as Route}
+        className="font-bold text-text underline-offset-2 hover:underline"
+      >
+        {row.job.row.name ?? t('ranking.unnamed')}
+      </Link>
+      {row.job.row.apart && <ApartLine apart={row.job.row.apart} />}
+    </>
   );
 }
 
@@ -329,16 +333,16 @@ function JobCell({ row }: { row: PersonRow }) {
           <details className="text-meta text-text-2">
             <summary className="min-h-11 cursor-pointer py-2 pointer-coarse:min-h-11">{chip}</summary>
             <ul className="mt-1 flex flex-col gap-1">
-              {row.others.map(({ jobId, jobTitle: job, row: { stage, score } }) => (
+              {row.others.map(({ jobId, jobTitle: job, row: other }) => (
                 <li key={jobId}>
-                  {score
+                  {other.score
                     ? t('people.otherJob', {
                         job,
-                        stage: t(`ranking.stages.${stage}`),
-                        backed: score.backedScore,
-                        upTo: score.upperBound,
+                        stage: t(`ranking.stages.${shownStage(other)}`),
+                        backed: other.score.backedScore,
+                        upTo: other.score.upperBound,
                       })
-                    : t('people.otherJobNotScored', { job, stage: t(`ranking.stages.${stage}`) })}
+                    : t('people.otherJobNotScored', { job, stage: t(`ranking.stages.${shownStage(other)}`) })}
                 </li>
               ))}
               {unlisted > 0 && <li>{t('people.notAssessedElsewhere', { count: unlisted })}</li>}

@@ -97,6 +97,7 @@ export function mappingStore(tx: Tx): MappingStore {
           jobId: mapping.jobId,
           candidateId: mapping.candidateId,
           createdAt: mapping.createdAt,
+          uncited: mapping.uncitedLinkCount,
         })
         .from(mapping)
         .where(
@@ -142,7 +143,7 @@ export function mappingStore(tx: Tx): MappingStore {
       );
       return runs
         .filter((r) => !found.has(`${r.jobId} ${r.candidateId}`))
-        .map(({ jobId, candidateId, createdAt }) => ({ jobId, candidateId, createdAt }));
+        .map(({ jobId, candidateId, createdAt, uncited }) => ({ jobId, candidateId, createdAt, uncited }));
     },
     async failed(workspaceId, jobIds, candidateIds) {
       if (!candidateIds.length) return [];

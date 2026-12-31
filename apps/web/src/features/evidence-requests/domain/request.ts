@@ -118,6 +118,10 @@ export type OpenOutcome =
   | { status: 'nothing' | 'notAssessed' | 'alreadySent' | 'failed' };
 export type SaveOutcome = { ok: boolean };
 
+/** "Try again" on a message the model did not draft (AIV-P1-783): its parts now, or null when it still did not. */
+export const redraftInput = z.object({ requestId: z.uuid() });
+export type RedraftOutcome = { drafted: DraftPreview['drafted'] };
+
 /** "Send request" or "Send N requests" (AIV-P1-039): each draft with the message the person confirmed. */
 export const sendInput = z.object({
   requests: z
@@ -268,6 +272,10 @@ export type RequestPreviewView = {
   onMessageChange: (requestId: string, message: string) => void;
   /** Saves an edited message on its draft. */
   onMessageBlur: (requestId: string) => void;
+  /** Whose message is being drafted again, or still could not be (AIV-P1-783); null before "Try again". */
+  redraft: { requestId: string; failed: boolean } | null;
+  /** "Try again" on the unedited template: resolves true once the drafted message is shown. Nothing is sent. */
+  onTryAgain: (requestId: string) => Promise<boolean>;
   onFollowUpChange: (followUp: boolean) => void;
   /** Keeps or leaves out a request's listed-profile item. */
   onListedProfileChange: (requestId: string, included: boolean) => void;

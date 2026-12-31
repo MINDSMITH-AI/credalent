@@ -134,3 +134,26 @@ describe('searchResults cap', () => {
     expect(searchResults('engineer', titled(5), hrefs).more).toBeUndefined();
   });
 });
+
+describe('Scenario: one typing slip still finds the job (AIV-P1-782)', () => {
+  const jobs = ['Machine Learning Engineer', 'Senior Product Manager'].map((title, i) => ({
+    id: `j${i}`,
+    title,
+    applicants: [{ personId: `p${i}`, displayName: 'Maria Santos' }],
+  }));
+  const found = (query: string) => searchResults(query, jobs, hrefs).jobs.map((job) => job.title);
+
+  it.each(['machne learning', 'machinee learning', 'mahcine learning', 'nachine', 'learnign eng'])('"%s"', (query) => {
+    expect(found(query)).toEqual(['Machine Learning Engineer']);
+  });
+
+  it('two slips, a short word and an unknown word find nothing, and an exact title is not joined by a near one', () => {
+    expect([found('mchne learning'), found('mak'), found('machine nurse')]).toEqual([[], [], []]);
+    const near = [...jobs, { id: 'j9', title: 'Machina Learning', applicants: [] }];
+    expect(searchResults('machine', near, hrefs).jobs.map((job) => job.id)).toEqual(['j0']);
+  });
+
+  it('a near name is another person: no one is offered', () => {
+    expect(searchResults('Maria Santis', jobs, hrefs).candidates).toEqual([]);
+  });
+});

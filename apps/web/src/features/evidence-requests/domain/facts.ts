@@ -18,7 +18,7 @@ export type SaveFactsOutcome = { ok: true; facts: FactAsk[] } | { ok: false; err
 export const toggled = (chosen: readonly FactAsk[], part: FactAsk, on: boolean): FactAsk[] =>
   FACT_PARTS.filter((p) => (p === part ? on : chosen.includes(p)));
 
-/** The block's view model: each tick is saved on the draft at once; nothing is sent. */
+/** The block's view model: each tick shows at once and is saved on the draft, none lost to one still saving; nothing is sent. */
 export type FactsBlockView = {
   chosen: FactAsk[];
   status: 'saving' | 'saved' | FactsError | null;

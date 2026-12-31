@@ -182,6 +182,8 @@ export type PortalModel = {
   /** The form, so a refused send can move focus to its first invalid field. */
   formRef: { current: HTMLFormElement | null };
   accept: string;
+  /** "I have nothing to add for the other 7" (AIV-P1-783): how many it would decline, and how many it just did. */
+  rest: { open: number; declined: number; onDecline: () => void };
   onLink: (competencyId: string, link: string) => void;
   onInterview: (competencyId: string, interview: boolean) => void;
   onNote: (competencyId: string, note: string) => void;
@@ -238,6 +240,27 @@ export function missingOf(
   return {
     items: page.items.map((i) => i.competencyId).filter((id) => !answered.has(id)),
     questions: page.questions.filter((q) => !requiredAnswered([q], given)).map((q) => q.id),
+  };
+}
+
+const idle = (field?: { upload: DirectUpload }) =>
+  field?.upload.phase !== 'uploading' && field?.upload.phase !== 'checking';
+
+/**
+ * What "I have nothing to add" declines at once (AIV-P1-783): each item with nothing given ("I cannot share this") and
+ * each required work sample left empty ("I cannot do this"). An item whose file is still on its way is not empty, and
+ * the recruiter's other required questions have no such answer.
+ */
+export function openRest(
+  page: Pick<PortalView, 'items' | 'questions'>,
+  items: Record<string, ItemState>,
+  questions: Record<string, QuestionState>,
+): Missing {
+  const missing = missingOf(page, items, questions);
+  const work = new Set(page.questions.filter((q) => q.type === 'work_sample').map((q) => q.id));
+  return {
+    items: missing.items.filter((id) => idle(items[id])),
+    questions: missing.questions.filter((id) => work.has(id) && idle(questions[id])),
   };
 }
 

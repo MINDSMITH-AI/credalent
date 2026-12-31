@@ -35,7 +35,7 @@ const upload: AddCvsProps['upload'] = {
   readyCount: 0,
   unsavedCount: 0,
   failedCount: 0,
-  check: { files: 0, people: 0, merged: 0, submitted: 0, repeats: new Set() },
+  check: { files: 0, people: 0, adds: 0, merged: 0, submitted: 0, repeats: new Set() },
   checking: false,
   checkError: null,
   onRemove: () => {},

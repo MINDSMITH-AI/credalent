@@ -42,6 +42,7 @@ describe('Scenario: Partial failure is reported', () => {
       done: 1,
       total: 2,
       skipped: [{ name: 'Paolo Garcia', reason: 'withdrawn' }],
+      jobs: [{ id: 'j-be', title: 'Staff Backend Engineer' }],
     });
   });
 
@@ -55,6 +56,8 @@ describe('Scenario: Partial failure is reported', () => {
       done: 2,
       total: 2,
       skipped: [],
+      // Both on one job: one link (AIV-P1-782).
+      jobs: [{ id: 'j-be', title: 'Staff Backend Engineer' }],
     });
   });
 });

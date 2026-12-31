@@ -30,7 +30,8 @@ import {
 // - the footnote says "their claims", is left out when no claim reaches a need, and reads "1 of the 2 gaps would
 //   close…" when only some do (AGENTS.md 1.6);
 // - AIV-P1-257: a row nothing was inspected for reads "Not inspected yet" (neutral), never "N short";
-// - AIV-P1-455: such a row carries "Request evidence" for that competency; it opens a preview and sends nothing.
+// - AIV-P1-455: such a row carries "Request evidence" for that competency; it opens a preview and sends nothing;
+// - AIV-P1-783: one the candidate said they cannot share evidence for says so in its place.
 
 const swatch = 'h-2.5 w-4.5 rounded-xs';
 
@@ -221,14 +222,18 @@ export function AgainstNeed({
   const unseen = rows.filter((row) => row.inspected === false && row.proven < row.needed);
   // Nothing inspected for it yet: ask the candidate for work that shows it (AIV-P1-455).
   const request = (row: NeedRow) =>
-    onRequest && (
-      <Button
-        className="mb-3"
-        aria-label={t('againstNeed.requestFor', { name: row.name })}
-        onClick={() => onRequest(row.competencyId)}
-      >
-        {t('againstNeed.request')}
-      </Button>
+    row.notShared ? (
+      <p className="pb-3 text-meta text-text-2">{t('againstNeed.notShared')}</p>
+    ) : (
+      onRequest && (
+        <Button
+          className="mb-3"
+          aria-label={t('againstNeed.requestFor', { name: row.name })}
+          onClick={() => onRequest(row.competencyId)}
+        >
+          {t('againstNeed.request')}
+        </Button>
+      )
     );
   return (
     <Card>

@@ -8,7 +8,9 @@ vi.mock('@/server/assessment', () => ({
   getAssessment: () => ({
     listApplicantRankings: async (_ctx: unknown, ids: string[]) =>
       // Only the jobs asked for that the member may see are returned.
-      ids.includes('qa') ? { qa: { status: 'ranked', rows: [rankRow('sara', false), rankRow('karim', true)] } } : {},
+      ids.includes('qa')
+        ? { qa: { status: 'ranked', rows: [rankRow('sara', false), rankRow('karim', true), rankRow('gone', false)] } }
+        : {},
   }),
 }));
 vi.mock('@/server/decisions', () => ({ getDecisions: () => ({ listWorkspacePacks: async () => [] }) }));
@@ -16,7 +18,10 @@ vi.mock('@/server/evidence', () => ({
   getEvidence: () => ({ listCvStatusesForJobs: fake.statuses, listCvStatuses: fake.one }),
 }));
 vi.mock('@/server/intake', () => ({
-  getIntake: () => ({ countApplicationsForJobs: async () => new Map([['qa', 2]]) }),
+  getIntake: () => ({
+    // AIV-P1-782: someone removed from the job keeps their result and is in no count.
+    peopleOnJobs: async () => new Map([['qa', new Set(['sara', 'karim'])]]),
+  }),
 }));
 vi.mock('@/server/interviews', () => ({ getInterviews: () => ({ listInterviews: async () => [] }) }));
 
@@ -28,7 +33,8 @@ describe('loadJobFacts', () => {
     expect(fake.one).not.toHaveBeenCalled();
   });
 
-  it('leaves an empty result on an unreadable CV out of "assessed", with one read for the empty results only', async () => {
+  // SAFETY: mutation check: dropped the `peopleOnJobs` filter -> this test failed (2 assessed)
+  it('leaves an empty result on an unreadable CV, and anyone removed, out of "assessed", with one read for the empty results only', async () => {
     fake.statuses.mockResolvedValue(
       new Map([
         [

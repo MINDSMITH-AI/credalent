@@ -60,7 +60,14 @@ export const retryKey = (target: RetryTarget) =>
  * A not-yet-scored candidate's CV: its state and, for an admin or recruiter, what "Try again" or "Re-assess" re-runs,
  * and for a CV that could not be read the address of a message asking for another (AIV-P1-468).
  */
-export type CvView = { state: CvState; retry: RetryTarget | null; anotherCv?: string; held?: true };
+export type CvView = {
+  state: CvState;
+  retry: RetryTarget | null;
+  anotherCv?: string;
+  held?: true;
+  /** `nothingFound` with lines read that could not be used (AIV-P1-782): said instead of "found nothing". */
+  uncited?: number;
+};
 
 /** An applicant whose CV has no finished read yet, or none that worked (AIV-P1-705): shown waiting, with no number. */
 const NOT_READ: readonly CvState[] = ['reading', 'received', 'waiting', 'stuck', 'unreadable', 'refused', 'failed'];
@@ -70,8 +77,8 @@ export const notReadCv = (cv: CvView) => NOT_READ.includes(cv.state);
 export const UNREAD: readonly CvState[] = ['unreadable', 'refused', 'failed'];
 
 /**
- * The ranking's results that count as assessed (AIV-P1-776): a result citing nothing whose CV gave nothing to read is
- * not one, so that person reads as not assessed yet. A score stands however their newest CV reads.
+ * The ranking's results that count as assessed (AIV-P1-776): a result citing nothing whose CV gave nothing to read, or
+ * with no CV at all (AIV-P1-782), is not one, so that person reads as not assessed yet. A score stands however their newest CV reads.
  */
 export function assessedResults<R extends { candidateId: string; notYetScored: boolean }>(
   results: readonly R[],
@@ -79,7 +86,7 @@ export function assessedResults<R extends { candidateId: string; notYetScored: b
 ): R[] {
   const unread = new Set(
     statuses.flatMap((s) =>
-      !s.mappingFailed && s.cv && !s.cv.stuck && (UNREAD as readonly string[]).includes(s.cv.status)
+      !s.mappingFailed && (!s.cv || (!s.cv.stuck && (UNREAD as readonly string[]).includes(s.cv.status)))
         ? [s.candidateId]
         : [],
     ),
@@ -132,6 +139,7 @@ export function cvView(
     cv,
     mappingFailed,
     nothingFound,
+    uncited,
     cvReceived,
     arrivalStuck,
     held,
@@ -184,5 +192,5 @@ export function cvView(
           (state === 'nothingFound' || state === 'unreadable') && job.rubricApproved && !held
           ? { kind: 'reassess', candidateId, jobId: job.jobId }
           : null;
-  return { state, retry, ...(held && { held }) };
+  return { state, retry, ...(held && { held }), ...(state === 'nothingFound' && uncited && { uncited }) };
 }

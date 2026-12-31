@@ -103,6 +103,10 @@ export type CandidateRow = {
    * gets it, AGENTS.md 1.3).
    */
   assess?: { candidateId: string; jobId: string };
+  /** No CV on record, the job open, for an admin or recruiter: "Add CV" in place of "Assess fully" (AIV-P1-782). */
+  addCv?: true;
+  /** Someone else on the list has the same name (`tellApart`). */
+  apart?: Apart;
   /** Held (AIV-P2-160): not assessed yet, only the CV has been read. */
   held?: true;
   /** A held person's must-haves as their CV mentions them (AIV-P2-159): a claim, never a score. */
@@ -222,6 +226,16 @@ export const stageLineIsStage = ({ stage, interview }: Pick<CandidateRow, 'stage
   stage === 'withdrawn' ||
   stage === 'removed' ||
   (stage === 'round2_shortlist' && (interview.status === 'completed' || !!interview.scored) && interview.round === 1);
+
+/**
+ * The stage in words. Intake keeps `assessing` until a person moves someone on, so with a result in it reads "Assessed"
+ * (AIV-P1-782).
+ */
+export const shownStage = ({ stage, score, noEvidence }: { stage: Stage; score?: unknown; noEvidence?: true }) =>
+  stage === 'assessing' && (score || noEvidence) ? 'assessed' : stage;
+
+/** What tells a person from another of the same name (AIV-P1-782): their address, else when they were added. */
+export type Apart = { email: string } | { addedAt: Date };
 
 /** An undecided decision pack of the job, for "Add to decision pack" (AIV-P2-010); its members by person id. */
 export type PackChoice = { id: string; name: string; candidateIds: string[] };

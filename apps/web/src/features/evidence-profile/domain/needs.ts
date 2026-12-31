@@ -20,6 +20,8 @@ export type NeedRow = {
    * the evidence was not read (the decision pack), which keeps today's wording.
    */
   inspected?: boolean;
+  /** The candidate said they cannot share evidence for it (AIV-P1-783): marked, and not asked for again here. */
+  notShared?: true;
 };
 
 /** Provenances that are only the candidate's word, as the evidence module holds them (its `UNPROVEN`). */

@@ -231,6 +231,8 @@ describe('Feature: Candidate evidence upload portal', () => {
     expect(view).toEqual({
       jobTitle: 'Senior AI Engineer',
       candidateName: 'Sara Al Qahtani',
+      // AIV-P1-783: the recruiter's message as sent, which a copied link does not carry.
+      message: 'Hi, a link please.',
       items: [
         {
           competencyId: COST,
@@ -351,6 +353,36 @@ describe('Feature: Candidate evidence upload portal', () => {
     );
     // W1 holds Omar's and Hessa's sent answers; W2 Sara's saved link only.
     expect(counts).toEqual([3, 1]);
+  });
+
+  // AIV-P1-783: a request sent before one line was asked once, stored with a part and the whole of it as two items.
+  // SAFETY: mutation check: joined a part to its whole in claimGroups -> this test failed (one item, one answer left)
+  it('a request sent with one line as two items keeps both, and every answer saved on them, through a save and the send', async () => {
+    clock = NOW;
+    const open = await as(w1, (ctx) => evidence.getOpenRequest(ctx, SARA, JOB));
+    if (open) await as(w1, (ctx) => evidence.closeRequest(ctx, open.id));
+    const { requestId, token } = await sent(w1, SARA);
+    const whole = 'Rebuilt the nightly export so that finance could close the month earlier.';
+    await withWorkspace(app, w1, (tx) =>
+      tx.execute(sql`update evidence.request_item
+        set claim = case when competency_id = ${COST} then ${whole} else 'Rebuilt the nightly export' end
+        where request_id = ${requestId}`),
+    );
+    const saved = [
+      answer(ARABIC, { note: 'I wrote the export job.' }),
+      answer(COST, { link: 'https://work.credalent.example/sara/export' }),
+    ];
+    const kept = async () => (await portal().openPortal(token))?.answers ?? [];
+    expect(await portal().saveAnswers(token, saved, false)).toBe('saved');
+    expect((await portal().openPortal(token))?.items.map((i) => i.competencyId).toSorted()).toEqual(
+      [ARABIC, COST].toSorted(),
+    );
+    // As the page saves and sends what it opened with.
+    expect(await portal().saveAnswers(token, await kept(), false)).toBe('saved');
+    expect(await portal().saveAnswers(token, await kept(), true)).toBe('sent');
+    const left = await kept();
+    expect(left).toHaveLength(2);
+    expect(left).toEqual(expect.arrayContaining(saved.map((a) => expect.objectContaining(a))));
   });
 
   // 42501: insufficient_privilege.

@@ -2,6 +2,10 @@
 
 import { useTranslations } from '@credalent/i18n/react';
 import { BulkActionBar, Button, PreviewConfirmCard, SuccessBanner } from '@credalent/ui';
+import type { Route } from 'next';
+import Link from 'next/link';
+import { Fragment } from 'react';
+import { jobPageHref } from '@/features/job-header/domain/jobHeader.ts';
 import { MAX_MOVE, MOVES, type InboxBulkView, type Move } from '../domain/bulk.ts';
 import type { InboxRow } from '../domain/inbox.ts';
 
@@ -31,6 +35,15 @@ export function InboxBulk({ bulk }: { bulk: InboxBulkView }) {
               ? t(`done.${done.to}`, { count: done.done })
               : t('done.some', { done: done.done, total: done.total })}
             {done.skipped.map((s) => ` ${t(`done.${s.reason}`, { name: s.name ?? t('unnamed') })}`).join('')}
+            {done.jobs.map((job) => (
+              <Fragment key={job.id}>
+                {' '}
+                {/* jobPageHref builds the path from the job id, which typed routes cannot check. */}
+                <Link href={jobPageHref(job.id, 'candidates') as Route} className="underline underline-offset-3">
+                  {t('done.seeThem', { title: job.title })}
+                </Link>
+              </Fragment>
+            ))}
           </>
         )}
       </SuccessBanner>

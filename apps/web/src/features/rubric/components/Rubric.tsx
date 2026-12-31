@@ -297,7 +297,8 @@ export function Rubric({
                   </li>
                 ))}
               </ol>
-              <p className="mt-3 text-meta text-text-2">{t('editNote')}</p>
+              {/* While a version is open an edit goes into it, as the version card says (AIV-P1-781). */}
+              {!open && <p className="mt-3 text-meta text-text-2">{t('editNote')}</p>}
             </Card>
           </div>
         )}

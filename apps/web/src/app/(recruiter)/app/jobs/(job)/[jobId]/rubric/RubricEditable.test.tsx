@@ -66,6 +66,8 @@ const show = (more: Partial<Parameters<typeof RubricEditable>[0]> = {}) =>
         outbound={false}
         saved={false}
         flagged={[]}
+        listing={null}
+        forClient={false}
         {...more}
       />
     </IntlProvider>,

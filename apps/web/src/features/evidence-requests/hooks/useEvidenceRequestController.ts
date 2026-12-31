@@ -1,8 +1,8 @@
 import type { FollowUpPolicy } from '@credalent/evidence';
 import { useFormatter, useTranslations } from '@credalent/i18n/react';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { linkOnlyPerson, previewPerson, readyAndSkipped, type Candidate } from '../domain/previewPerson.ts';
-import type { MessageText, RequestPreviewView } from '../domain/request.ts';
+import type { DraftPreview, MessageText, PreviewPerson, RequestPreviewView } from '../domain/request.ts';
 import * as clipboard from '../services/clipboard.ts';
 import * as actions from '../services/evidenceRequest.ts';
 import { useRequestFormController, type FormServices } from './useRequestFormController.ts';
@@ -43,6 +43,7 @@ export function useEvidenceRequestController(
     typeof actions,
     | 'openEvidenceRequest'
     | 'saveEvidenceRequestMessage'
+    | 'redraftEvidenceRequest'
     | 'sendEvidenceRequests'
     | 'reissueEvidenceRequestLink'
     | 'prepareEvidenceRequestLink'
@@ -74,6 +75,9 @@ export function useEvidenceRequestController(
   const [single, setSingle] = useState(false);
   // One person refused a draft about the work: they may still get the recruiter's own questions (AIV-P2-163).
   const [refused, setRefused] = useState<Candidate | null>(null);
+  const [redraft, setRedraft] = useState<RequestPreviewView['redraft']>(null);
+  // Each shown draft with new parts of its message, for "Try again" (AIV-P1-783).
+  const compose = useRef(new Map<string, (drafted: DraftPreview['drafted']) => PreviewPerson>());
 
   const view: View = {
     jobId: job.jobId,
@@ -86,6 +90,7 @@ export function useEvidenceRequestController(
     linkReason: !single ? null : !canSend ? 'off' : noEmail ? 'noEmail' : null,
     requestState,
     shareError: shared.shareError,
+    redraft,
     followUp: sending.followUp,
     reason: sending.reason,
     onReasonChange: sending.onReasonChange,
@@ -108,8 +113,12 @@ export function useEvidenceRequestController(
       }),
     async onOpen(candidates, forJob) {
       const { jobId: openJobId, jobTitle: openTitle } = forJob ?? { jobId, jobTitle };
-      const toPerson = (draft: Parameters<typeof previewPerson>[2], name: string | null) =>
-        previewPerson(text, (items, type) => format.list(items, { type }), draft, name, openTitle);
+      const toPerson = (draft: DraftPreview, name: string | null) => {
+        const shown = (d: DraftPreview) =>
+          previewPerson(text, (items, type) => format.list(items, { type }), d, name, openTitle);
+        compose.current.set(draft.requestId, (drafted) => shown({ ...draft, saved: null, drafted }));
+        return shown(draft);
+      };
       const outcomes = await opener.open(candidates, openJobId, () => {
         setOpening(forJob ?? null);
         setStatus('drafting');
@@ -122,6 +131,7 @@ export function useEvidenceRequestController(
         setOpened((n) => n + 1);
         setSingle(false);
         setRefused(null);
+        setRedraft(null);
         setSkipped([]);
       });
       if (!outcomes) return;
@@ -151,6 +161,17 @@ export function useEvidenceRequestController(
     },
     onMessageChange: drafts.onMessageChange,
     onMessageBlur: drafts.onMessageBlur,
+    async onTryAgain(requestId) {
+      const before = people.find((p) => p.requestId === requestId)?.message;
+      if (before === undefined || (redraft && !redraft.failed)) return false;
+      setRedraft({ requestId, failed: false });
+      const { drafted } = await services.redraftEvidenceRequest({ requestId }).catch(() => ({ drafted: null }));
+      const next = drafted && compose.current.get(requestId)?.(drafted);
+      if (next) drafts.redrafted(requestId, before, next);
+      // Closed, or another preview opened, meanwhile: its own state stands.
+      setRedraft((now) => (now?.requestId === requestId ? (next ? null : { requestId, failed: true }) : now));
+      return !!next;
+    },
     onFollowUpChange: sending.onFollowUpChange,
     onListedProfileChange: drafts.onListedProfileChange,
     async onSend() {

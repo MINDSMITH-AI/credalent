@@ -1,6 +1,6 @@
 import { anyOf } from '@credalent/db/any-of';
 import { DbQueryError, type Tx } from '@credalent/db/client';
-import { and, asc, eq, inArray, isNotNull, isNull, ne, notInArray, or } from 'drizzle-orm';
+import { and, asc, eq, inArray, isNotNull, isNull, ne, notInArray, or, sql } from 'drizzle-orm';
 import { EvidenceError } from '../domain/evidence.ts';
 import { WAITING, type OpenClaim } from '../domain/request.ts';
 import { proofsFor } from './githubProofStore.ts';
@@ -176,6 +176,31 @@ export function requestStore(tx: Tx): RequestStore {
                 at: r.answeredAt,
               },
       }));
+    },
+    async declined(workspaceId, candidateId, jobId) {
+      const rows = await tx
+        .select({
+          competencyId: requestAnswer.competencyId,
+          declined: sql<boolean>`${requestAnswer.interview} and num_nonnulls(${requestAnswer.link}, ${requestAnswer.fileId}, ${requestAnswer.note}) = 0`,
+        })
+        .from(requestAnswer)
+        .innerJoin(
+          request,
+          and(eq(request.workspaceId, requestAnswer.workspaceId), eq(request.id, requestAnswer.requestId)),
+        )
+        .where(
+          and(
+            eq(requestAnswer.workspaceId, workspaceId),
+            eq(request.candidateId, candidateId),
+            eq(request.jobId, jobId),
+            // SAFETY: only what she sent: "Save and finish later" stores answers she may still change.
+            or(eq(request.status, 'answered'), isNotNull(request.ingestedAt)),
+          ),
+        )
+        .orderBy(asc(request.sentAt), asc(request.id));
+      // Her latest answer on each decides: work sent since ends an earlier "I cannot share this".
+      const latest = new Map(rows.map((r) => [r.competencyId, r.declined]));
+      return [...latest].flatMap(([id, declined]) => (declined ? [id] : []));
     },
     async removeListedProfile(workspaceId, requestId) {
       await tx

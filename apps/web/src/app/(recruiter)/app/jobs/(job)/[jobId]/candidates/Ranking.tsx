@@ -171,7 +171,7 @@ export function Ranking({
       )}
       {canCalibrate && <CalibrateWithAi six={drafted(live, draft.cards)} draft={draft} />}
       {data.canRemove && <RemoveFromJob view={removal} />}
-      <AssessPreview view={assess} />
+      <AssessPreview view={assess} themHref={view.notAssessed.length > 0 ? '#not-assessed' : '#ranking-table-title'} />
       <RankingTable
         view={view}
         duplicates={duplicates}

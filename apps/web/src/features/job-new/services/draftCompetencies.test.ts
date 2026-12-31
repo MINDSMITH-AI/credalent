@@ -170,8 +170,8 @@ describe('draftCompetencies (server action)', () => {
         description,
         // The drafted competencies and the suggestions, in the order the page shows them.
         competencies: [
-          { name: 'Retrieval and evaluation', evidenceExpected: expect.any(String) },
-          { name: 'Product judgement', evidenceExpected: expect.any(String) },
+          { name: 'Retrieval and evaluation', evidenceExpected: expect.any(String), citations: expect.any(Array) },
+          { name: 'Product judgement', evidenceExpected: expect.any(String), citations: expect.any(Array) },
         ],
       },
       expect.objectContaining({ version: 1 }),
@@ -293,7 +293,7 @@ describe('draftCompetencies (server action)', () => {
       status: 'drafted',
       details: {
         status: 'read',
-        values: { title: 'Senior AI Engineer', location: 'Dubai', workMode: 'on_site', team: 'Meridian Digital' },
+        values: { title: 'Senior AI Engineer', location: 'Dubai', workMode: 'on_site' },
       },
     });
   });

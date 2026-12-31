@@ -38,6 +38,8 @@ import {
   type MessageText,
   type OpenOutcome,
   type PrepareOutcome,
+  redraftInput,
+  type RedraftOutcome,
   type ReissueOutcome,
   type ResendOutcome,
   type SaveOutcome,
@@ -164,6 +166,24 @@ export async function openEvidenceRequest(input: unknown): Promise<OpenOutcome> 
     // A competency not on the job's approved rubric: "That did not go through. Nothing was sent." (AIV-P1-455).
     failed('evidence request draft failed', error);
     return { status: 'failed' };
+  }
+}
+
+/**
+ * "Try again" (AIV-P1-783) where the model did not draft a message: it is asked once more, over the same draft. The
+ * evidence module authorises it; nothing is saved or sent. Admins and recruiters; anyone else gets the 403 page.
+ */
+export async function redraftEvidenceRequest(input: unknown): Promise<RedraftOutcome> {
+  const parsed = redraftInput.safeParse(input);
+  if (!parsed.success) return { drafted: null };
+  try {
+    const { drafted } = await getEvidence().draftRequestMessage(workspaceSteps(), parsed.data.requestId, true);
+    return { drafted };
+  } catch (error) {
+    unstable_rethrow(error);
+    if (error instanceof ForbiddenError) forbidden();
+    failed('evidence request redraft failed', error);
+    return { drafted: null };
   }
 }
 

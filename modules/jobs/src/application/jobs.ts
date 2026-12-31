@@ -77,6 +77,19 @@ import {
 } from './rubric-skills.ts';
 
 /** A job as another module needs it to authorise and join a batch of its own rows (AIV-P1-574). */
+/** What an approver confirmed besides the version itself (AIV-P1-781). */
+export type ApproveOptions = {
+  /** The copy the approver read; an older one is `JobError('stale')`. */
+  revision?: number | undefined;
+  /** Runs in the same transaction before the audit write. */
+  alongside?: () => Promise<void>;
+  /** Hides the job in the same transaction, so it is never listed, not even for a moment. Needs `job.publish`. */
+  keepOffJobsPage?: boolean | undefined;
+  /** The preview showed them that candidates read each competency's evidence as written: only then does it reach them. Nothing for
+   * an agency client's job, which keeps the general sentence. */
+  evidenceShown?: boolean | undefined;
+};
+
 export type JobAccess = JobResource & {
   clientId: string | null;
   stage: JobStage;
@@ -169,6 +182,11 @@ export type JobStore = SkillStore & {
   /** Hides the job from the candidate site, or shows it again (AIV-P1-668); its link and application days stay. Also
    * kept on an unanswered "Remove", so an accepted appeal puts the job back that way (AIV-P5-062). */
   setHidden(workspaceId: string, jobId: string, hidden: boolean): Promise<void>;
+  /**
+   * Gives candidates each competency's evidence as the version words it, where it has no wording of their own yet.
+   * Before the approval freezes it.
+   */
+  showEvidenceToCandidates(workspaceId: string, versionId: string): Promise<void>;
   /** Sets the job's own public slug (AIV-P1-668). */
   setPublicSlug(workspaceId: string, jobId: string, slug: string): Promise<void>;
   /** Puts the job's open public listing on the candidate site's list, or takes it off without closing it. */
@@ -544,6 +562,22 @@ export function jobsUseCases({
     }
     await writeListing({ storeFor, newId }, ctx, job, versionId, descriptor, postedAt);
   };
+
+  /** Hides the job from the candidate site (AIV-P1-668), its link kept; the caller has authorised, locked and audits. */
+  async function hide(ctx: WorkspaceContext, job: Job) {
+    const store = storeFor(ctx.tx);
+    await store.setHidden(ctx.workspaceId, job.id, true);
+    if (!job.published) return;
+    await store.setPublicJobListed(ctx.workspaceId, job.id, false);
+    await publishListingChange(ctx, { listed: false, jobId: job.id, occurredAt: now() });
+  }
+  const auditHidden = (ctx: WorkspaceContext, jobId: string) =>
+    audit(ctx, {
+      action: 'job.hidden',
+      subject: { type: 'job', id: jobId },
+      before: { hidden: false },
+      after: { hidden: true },
+    });
 
   /** Lists the job if the rules allow (`autoList`), under the workspace's name; a no-op where sending is off (the pilot). */
   async function relist(ctx: WorkspaceContext, job: Job, versionId: string, at: Date) {
@@ -1272,18 +1306,27 @@ export function jobsUseCases({
      * An admin or recruiter approves the job's open version (draft, returned or awaiting approval), or the job's hiring
      * owner the version sent to them (AIV-P1-014, ADR-014); `actingAs` records which. The previously approved version becomes superseded and RubricApproved.v1 is written to the outbox,
      * which starts assessment, in this transaction. `revision` is the copy the approver read; an older copy throws
-     * `JobError('stale')`. `reason` is required (AIV-P1-165, AIV-P2-132), kept as the audit note.
+     * `JobError('stale')`. `reason` is required (AIV-P1-165, AIV-P2-132), kept as the audit note. `ApproveOptions` says
+     * what else the approver confirmed.
      */
     async approveRubric(
       ctx: WorkspaceContext,
       versionId: string,
       reason: string,
-      { revision, alongside }: { revision?: number | undefined; alongside?: () => Promise<void> } = {},
+      { revision, alongside, keepOffJobsPage, evidenceShown }: ApproveOptions = {},
     ): Promise<void> {
       // Authorised first: a refused caller gets 403, never a reason error.
-      const { job, version, actingAs } = await decidable(ctx, versionId, 'approved', revision);
+      const { job: found, version, actingAs } = await decidable(ctx, versionId, 'approved', revision);
+      // Hiding is a publishing choice, so a hiring owner, who may approve, cannot make it.
+      if (keepOffJobsPage) await authorize(ctx, 'job.publish', resourceOf(found));
       const approvalReason = validApprovalReason(reason);
       const store = storeFor(ctx.tx);
+      const hiding = keepOffJobsPage && !found.hiddenFromCandidates;
+      if (hiding) await hide(ctx, found);
+      const job = hiding ? { ...found, hiddenFromCandidates: true } : found;
+      // SAFETY: a client's job keeps the general sentence (owner, 31 Dec 2026), as `toPublicListing` does too: its approver
+      // confirmed no wording for candidates, so none is kept as theirs.
+      if (evidenceShown && !job.clientId) await store.showEvidenceToCandidates(ctx.workspaceId, versionId);
       const previous = await store.approvedVersion(ctx.workspaceId, job.id);
       // The skills pinned as they are today, while the version is still open: an approved one is frozen (AIV-P1-560).
       const pinned = await snapshotSkills(
@@ -1312,6 +1355,7 @@ export function jobsUseCases({
       });
       await alongside?.();
       const listing = await relist(ctx, job, versionId, at);
+      if (hiding) await auditHidden(ctx, job.id);
       await audit(ctx, {
         action: 'rubric.approved',
         subject: { type: 'rubric_version', id: versionId },
@@ -1568,13 +1612,7 @@ export function jobsUseCases({
       // Hidden first, so the audit entry is the last write; it stays off until a person shows it (AIV-P1-668).
       await storeFor(ctx.tx).setHidden(ctx.workspaceId, job.id, true);
       if (job.published) return takeDown(ctx, job);
-      if (!job.hiddenFromCandidates)
-        await audit(ctx, {
-          action: 'job.hidden',
-          subject: { type: 'job', id: job.id },
-          before: { hidden: false },
-          after: { hidden: true },
-        });
+      if (!job.hiddenFromCandidates) await auditHidden(ctx, job.id);
     },
 
     /**
@@ -1601,18 +1639,8 @@ export function jobsUseCases({
     async hideJob(ctx: WorkspaceContext, jobId: string): Promise<void> {
       const job = await visibleJob(ctx, jobId, 'job.publish', true);
       if (job.hiddenFromCandidates) return;
-      const store = storeFor(ctx.tx);
-      await store.setHidden(ctx.workspaceId, job.id, true);
-      if (job.published) {
-        await store.setPublicJobListed(ctx.workspaceId, job.id, false);
-        await publishListingChange(ctx, { listed: false, jobId: job.id, occurredAt: now() });
-      }
-      await audit(ctx, {
-        action: 'job.hidden',
-        subject: { type: 'job', id: job.id },
-        before: { hidden: false },
-        after: { hidden: true },
-      });
+      await hide(ctx, job);
+      await auditHidden(ctx, job.id);
     },
 
     /** Shows a hidden job again (AIV-P1-668): listed at once when it is open and approved. Audited. */

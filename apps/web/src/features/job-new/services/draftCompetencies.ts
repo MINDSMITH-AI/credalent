@@ -136,7 +136,11 @@ export async function draftCompetencies(form: FormData): Promise<DraftResult> {
           jobType,
           title,
           description,
-          competencies: drafted.map((c) => ({ name: c.name, evidenceExpected: c.evidenceExpected })),
+          competencies: drafted.map((c) => ({
+            name: c.name,
+            evidenceExpected: c.evidenceExpected,
+            citations: c.citations,
+          })),
         },
         catalogue,
         library,

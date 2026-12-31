@@ -17,7 +17,7 @@ import {
 } from '@credalent/ui';
 import { ExternalLink } from 'lucide-react';
 import Link from 'next/link';
-import { useId } from 'react';
+import { useId, useRef } from 'react';
 import {
   firstNameOf,
   MESSAGE_MAX,
@@ -96,6 +96,8 @@ import { NewLinkPanel, SendAnyWay, SendAnyWayNotes, ShareLinkStep } from './Send
 //   upload page shows the person's wording in its place), and "Your questions" adds the recruiter's own questions and a
 //   work sample (RequestForm.tsx lists those deviations). Every change is saved on the draft; nothing is sent until the
 //   confirm.
+// - AIV-P1-783: a message Credalent could not draft offers "Try again" beside writing it by hand, and the opening line
+//   says the candidate also sees the upload page, not the artboard's "The candidate sees only this message".
 
 export function EvidenceRequestPreview({ view }: { view: RequestPreviewView }) {
   const t = useTranslations('evidenceRequests');
@@ -191,7 +193,8 @@ function Card({ view }: { view: RequestPreviewView }) {
   const reminders = { days: view.policy.afterDays, max: view.policy.maxCount };
   // Credalent emails it; else one person's confirm is "Copy link" (AIV-P2-163) and a bulk preview stays disabled.
   const emails = view.canSend || !one;
-  const blocked = unedited || !view.reason.trim();
+  // A practical fact still being saved goes on the draft first, or the send would leave it out (AIV-P1-783).
+  const blocked = unedited || !view.reason.trim() || view.form?.facts.status === 'saving';
   return (
     <PreviewConfirmCard
       key={view.opened}
@@ -369,11 +372,12 @@ function Message({ person, label, view }: { person: PreviewPerson; label: string
   const t = useTranslations('evidenceRequests');
   const id = useId();
   const noteId = useId();
+  const field = useRef<HTMLTextAreaElement>(null);
+  const unedited = sendsTemplateUnedited(person.message, person.templateAsk);
+  const again = view.redraft?.requestId === person.requestId ? view.redraft : null;
   // The note stays while the template's quoted claims stand, a saved greeting-only edit included; a message with no
   // claim to quote (questions and facts only, AIV-P2-165) has nothing to rewrite and gets none.
-  const noted =
-    person.templateAsk !== null &&
-    (person.source === 'template' || sendsTemplateUnedited(person.message, person.templateAsk));
+  const noted = person.templateAsk !== null && (person.source === 'template' || unedited);
   return (
     <li className="flex flex-col gap-2">
       <Label htmlFor={id}>{label}</Label>
@@ -382,7 +386,23 @@ function Message({ person, label, view }: { person: PreviewPerson; label: string
           {t('templateNote')}
         </span>
       )}
+      {unedited && (
+        <Button
+          className="self-start"
+          aria-label={t('tryAgainFor', { name: person.name ?? t('unnamed') })}
+          aria-busy={(again && !again.failed) || undefined}
+          // The button goes once the message is drafted: focus moves on to it.
+          onClick={() => void view.onTryAgain(person.requestId).then((done) => done && field.current?.focus())}
+        >
+          {t(again && !again.failed ? 'draftingAgain' : 'status.action.tryAgain')}
+        </Button>
+      )}
+      {/* Mounted empty: a status region that mounts with its text in it is often not announced. */}
+      <output className="block text-meta text-err-text empty:hidden">
+        {unedited && again?.failed && t('stillNotDrafted')}
+      </output>
       <Textarea
+        ref={field}
         id={id}
         rows={6}
         maxLength={MESSAGE_MAX}

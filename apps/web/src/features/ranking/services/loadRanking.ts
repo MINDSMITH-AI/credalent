@@ -1,5 +1,6 @@
 import 'server-only';
 import { evidenceQuotaReached } from '@/server/features';
+import type { JobRanking } from '@credalent/assessment';
 import { CandidateError, UNNAMED_APPLICANT, type PersonMergeSummary } from '@credalent/candidates';
 import { currentInterviewsOf } from '@/features/application-state';
 import { IntakeError, type Source, type Stage } from '@credalent/intake';
@@ -27,6 +28,7 @@ import {
   type CvView,
 } from '@/features/evidence-profile/domain/cvStatus.ts';
 import type { MergeSide, RowDuplicates } from '../domain/duplicates.ts';
+import { tellApart } from '../domain/tellApart.ts';
 import { offJob, toCandidateRows, withInterview, type RankingData } from '../domain/ranking.ts';
 import { bulkActionsFor } from '../domain/selection.ts';
 
@@ -36,16 +38,21 @@ import { bulkActionsFor } from '../domain/selection.ts';
  * combines: both records' emails, phones and files (AIV-P1-475). Keyed by person id. Contact details and file names go
  * to the page only, never to a log line (AGENTS.md 1.2).
  */
-async function duplicatesOf(ctx: WorkspaceContext, jobId: string, personIds: string[]) {
+async function duplicatesOf(ctx: WorkspaceContext, jobId: string, personIds: string[], ranking: JobRanking) {
   const found = new Map<string, RowDuplicates>();
   // A recruiter in a group is shown duplicates among the people they reach only (ADR-029 point 11, AIV-P2-219): the
   // candidates module compares no one else.
   if (!recruits(ctx.role)) return found;
   const candidates = getCandidates();
+  const scores = new Map(
+    (ranking.status === 'ranked' ? ranking.rows : []).flatMap((r) =>
+      r.notYetScored ? [] : [[r.candidateId, { backed: r.backedScore, upTo: r.upperBound }] as const],
+    ),
+  );
   let titles: Map<string, string> | undefined;
   /** One side of the preview; `survivor` is the other side's applications, for the jobs both applied to. */
   const side = async (
-    { displayName, emails, phones, applications, evidenceSources }: PersonMergeSummary,
+    { personId, displayName, emails, phones, applications, evidenceSources }: PersonMergeSummary,
     survivor?: PersonMergeSummary,
   ): Promise<MergeSide> => {
     titles ??= new Map((await getJobs().listJobs(ctx)).map((j) => [j.id, j.title]));
@@ -70,6 +77,7 @@ async function duplicatesOf(ctx: WorkspaceContext, jobId: string, personIds: str
         keepsStage: (survivor?.applications.find((s) => s.jobId === a.jobId)?.stage as Stage | undefined) ?? null,
       })),
       evidenceSources,
+      score: scores.get(personId) ?? null,
     };
   };
   for (const report of await candidates.detectDuplicates(ctx, personIds)) {
@@ -108,6 +116,18 @@ async function duplicatesOf(ctx: WorkspaceContext, jobId: string, personIds: str
     });
   }
   return found;
+}
+
+/** What tells people of one name apart: addresses for admins and recruiters only (AGENTS.md 1.9), else when they came. */
+async function apartOf(
+  ctx: WorkspaceContext,
+  applicants: readonly { personId: string; displayName: string | null; receivedAt: Date }[],
+) {
+  const people = applicants.map((a) => ({ personId: a.personId, name: a.displayName, addedAt: a.receivedAt }));
+  const twins = [...tellApart(people).keys()];
+  if (!twins.length || !recruits(ctx.role)) return tellApart(people);
+  const known = await getCandidates().getPeople(ctx, twins);
+  return tellApart(people.map((p) => ({ ...p, email: known.get(p.personId)?.emails[0] })));
 }
 
 const CHOSEN: readonly string[] = ['interview', 'round2_shortlist', 'not_advanced'];
@@ -183,9 +203,10 @@ export async function loadRanking(jobId: string): Promise<RankingData | 'notFoun
       // assessed again (AIV-P1-725). Each is also refused on the server.
       const open = job?.stage !== 'closed';
       const duplicates = open
-        ? await duplicatesOf(ctx, jobId, [...new Set(applicants.map((a) => a.personId))])
+        ? await duplicatesOf(ctx, jobId, [...new Set(applicants.map((a) => a.personId))], ranking)
         : new Map<string, RowDuplicates>();
       const interviews = await currentInterviewsOf(ctx);
+      const apart = await apartOf(ctx, applicants);
       // Decided here from the member's role, not in the browser (AGENTS.md 1.3).
       const bulkActions = open ? bulkActionsFor(ctx.role, enabledFlags()) : [];
       const cvs = await cvsOf(ctx, { jobId, rubricApproved: ranking.status !== 'awaiting_rubric', open }, applicants);
@@ -200,6 +221,7 @@ export async function loadRanking(jobId: string): Promise<RankingData | 'notFoun
         removers.set(id, (await getIdentity().getUser(id, ctx))?.displayName ?? null);
       const base = {
         removers,
+        apart,
         applicants,
         ranking,
         duplicates,
@@ -276,6 +298,7 @@ export async function loadRanking(jobId: string): Promise<RankingData | 'notFoun
       open,
       jobTitle,
       removers,
+      apart,
       mentions,
     } = result.value;
     const packs = 'packs' in result.value ? result.value.packs : [];
@@ -319,9 +342,13 @@ export async function loadRanking(jobId: string): Promise<RankingData | 'notFoun
           !row.score &&
           !row.noEvidence &&
           !offJob(row.stage) &&
+          // Nothing to assess without a CV (AIV-P1-782): the row offers "Add CV".
+          cv?.cv.state !== 'noCv' &&
           (row.held || cv?.cv.state === 'assessing')
             ? { assess: { candidateId: row.personId, jobId } }
             : {};
+        const addCv = open && mayReassess && !row.score && !offJob(row.stage) && cv?.cv.state === 'noCv';
+        const namesake = apart.get(row.personId);
         const mentioned = row.held && mentions.get(row.personId);
         const request = requests?.get(row.personId);
         const removal = row.removal && { removal: { ...row.removal, by: removers.get(row.removal.by ?? '') ?? null } };
@@ -333,13 +360,16 @@ export async function loadRanking(jobId: string): Promise<RankingData | 'notFoun
         return withInterview(
           {
             ...rest,
-            ...(noEvidence && (chosen || !(cv && UNREAD.includes(cv.cv.state))) && { noEvidence }),
+            ...(noEvidence &&
+              (chosen || !(cv && (cv.cv.state === 'noCv' || UNREAD.includes(cv.cv.state)))) && { noEvidence }),
             ...(inPack.has(row.personId) && { inPack: true as const }),
             ...(request && { request }),
             ...cv,
             ...reassess,
             ...(reread && (row.score || row.held) && mayReassess && open && { reread }),
             ...assess,
+            ...(addCv && { addCv: true as const }),
+            ...(namesake && { apart: namesake }),
             ...(mentioned && { mentions: mentioned }),
             ...removal,
           },

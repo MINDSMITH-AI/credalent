@@ -182,6 +182,64 @@ describe('Scenario: every competency gets its group of skills (AIV-P1-696)', () 
     ]);
   });
 
+  // AIV-P1-781 (F71): the model placed Python under every competency.
+  // SAFETY: mutation check: `needing` returning `served` -> these tests failed
+  describe('Scenario: A skill goes only where the work needs it', () => {
+    const python = 'You will build models in Python.';
+    const explain = 'You will explain results and limits to product managers.';
+    const jd = `${python} ${explain}`;
+    const at = (quote: string) => ({ quote, start: jd.indexOf(quote), end: jd.indexOf(quote) + quote.length });
+    const need = (name: string, evidenceExpected: string, quote: string) => ({
+      name,
+      evidenceExpected,
+      citations: [at(quote)],
+    });
+    const models = need('Model building', 'Models trained on production data', python);
+    const explaining = need('Explaining results', 'A write-up a product manager used', explain);
+    const run = async (needs: (typeof models)[], quote = python) => {
+      const all = {
+        matches: [],
+        proposals: [
+          {
+            name: 'Python',
+            category: 'technical',
+            competencies: needs.map((_, i) => i + 1),
+            citations: [{ sourceId: 'S1', quote }],
+          },
+        ],
+        suggestions: [],
+      };
+      const { proposing } = setup(all);
+      return (
+        await proposing.proposeFromDescription(
+          workspaceId,
+          { ...input, description: jd, competencies: needs },
+          catalogue,
+        )
+      ).skills;
+    };
+
+    it('is attached to the work that cites it, not to explaining results', async () => {
+      expect(await run([models, explaining])).toEqual([
+        { key: null, name: 'Python', competencies: ['Model building'], quote: python },
+      ]);
+    });
+
+    it('goes to the competencies whose own words name it, even from one shared line', async () => {
+      const own = need('Model building', 'Models built in Python', python);
+      expect((await run([own, { ...explaining, citations: [at(python)] }]))[0]?.competencies).toEqual([
+        'Model building',
+      ]);
+    });
+
+    it('is offered to pick, not required, when nothing ties it to any of several', async () => {
+      const other = need('Judging limits', 'A review of model limits', explain);
+      expect(await run([explaining, other])).toEqual([
+        { key: null, name: 'Python', competencies: ['Explaining results', 'Judging limits'], suggested: true },
+      ]);
+    });
+  });
+
   it('tags a proposed name that is a matched skill once per competency, adding only the new competency', async () => {
     const { proposing } = setup({
       ...answer,

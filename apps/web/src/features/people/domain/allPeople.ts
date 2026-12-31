@@ -1,4 +1,4 @@
-import { liveJobCounts } from '@/features/ranking/domain/ranking.ts';
+import { liveJobCounts, type Apart } from '@/features/ranking/domain/ranking.ts';
 import type { Stage } from '@credalent/intake';
 import { z } from 'zod';
 
@@ -50,11 +50,14 @@ export type AllPeopleRow = {
   liveJobs: number;
   /** Under "Archived" (AIV-P2-140): when, by whom (null for a member no longer known) and why. */
   archived: { at: Date; by: string | null; reason: string } | null;
+  /** Someone else on the page has the same name (`tellApart`, AIV-P1-782). */
+  apart?: Apart;
   /** When a new application ended an archive: "Was archived on 3 Dec 2026". */
   wasArchivedAt: Date | null;
 };
 
-export type AllPeoplePage = { total: number; rows: AllPeopleRow[] };
+/** `anyArchived`: someone is archived, so the "Archived" filter has a use (AIV-P1-782). */
+export type AllPeoplePage = { total: number; rows: AllPeopleRow[]; anyArchived?: boolean };
 
 type Job = { id: string; title: string; closed: boolean; team: string | null; createdAt: Date };
 

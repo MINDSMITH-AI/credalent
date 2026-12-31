@@ -212,6 +212,56 @@ describe('Scenario: Nothing is added until I confirm, then once', () => {
   });
 });
 
+describe('Scenario: Someone already on the job is recognised (AIV-P1-782)', () => {
+  it('a new CV with the address read from his first one names him, and adds no second person', async () => {
+    const add = (value: string, personId?: string) =>
+      as(ALEX, w1, async (ctx) => {
+        const batch = confirm(senior, crypto.randomUUID(), [value]);
+        const [arrival] = batch.arrivals;
+        if (!arrival) throw new Error('one arrival');
+        const person = { ...arrival.person, ...(personId && { personId }) };
+        return (await intake.receiveBatch(ctx, { ...batch, arrivals: [{ ...arrival, person }] })).applications[0];
+      });
+    const first = await add(hash(800));
+    // As the worker leaves him once his CV is read: the address is on his record, and is no identifier.
+    await withWorkspace(app, w1, (tx) =>
+      tx.execute(
+        sql`update candidates.person set display_name = 'Arjun Menon', emails = '{arjun.menon@example.com}' where id = ${first?.personId ?? ''}`,
+      ),
+    );
+    const [people, applications] = [await count(sql`select count(*) as n from candidates.person`), await onSenior()];
+    const known = await as(ALEX, w1, (ctx) =>
+      intake.checkCvEmails(ctx, { jobId: senior, emails: ['arjun.menon@example.com', 'nobody@example.com'] }),
+    );
+    expect([...known]).toEqual([
+      [
+        'arjun.menon@example.com',
+        [{ personId: first?.personId, displayName: 'Arjun Menon', onJob: true, alsoIn: [], submitted: null }],
+      ],
+    ]);
+
+    // SAFETY: mutation check: dropped the `knownId` branch from findOrCreate -> this test failed (a second person)
+    const second = await add(hash(801), first?.personId ?? '');
+    expect(second).toMatchObject({
+      personId: first?.personId,
+      applicationId: first?.applicationId,
+      created: false,
+    });
+    expect(await count(sql`select count(*) as n from candidates.person`)).toBe(people);
+    expect(await onSenior()).toBe(applications);
+    // The second file is his from now on.
+    const [again] = await as(ALEX, w1, (ctx) => intake.checkBatch(ctx, { jobId: senior, cvHashes: [hash(801)] }));
+    expect(again).toMatchObject({ personId: first?.personId, onJob: true });
+  });
+
+  it('a hiring owner cannot ask whose address it is', async () => {
+    // Refused twice over: by checkCvEmails on the job, and by the candidates module on the lookup.
+    await expect(
+      as(HUDA, w1, (ctx) => intake.checkCvEmails(ctx, { jobId: senior, emails: ['arjun.menon@example.com'] })),
+    ).rejects.toThrow(ForbiddenError);
+  });
+});
+
 describe('Scenario: A recruiter without access to the job', () => {
   it('a hiring owner, even one granted the job, is refused the check and the confirm, and nothing is added', async () => {
     const before = await onSenior();
