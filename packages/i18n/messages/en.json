@@ -10860,6 +10860,20 @@
       "caption": "{count, plural, one {# person to add} other {# people to add}}{submitted, plural, =0 {} one { · # was already submitted to this client} other { · # were already submitted to this client}}",
       "flags": "Duplicates and submissions",
       "repeat": "Same person as row {row}",
+      "twoPeople": "Matches two people",
+      "listSeparator": ", ",
+      "choiceNeeded": "{count, plural, one {Row {rows} needs a choice above.} other {Rows {rows} need a choice above.}}",
+      "everyoneSkipped": "Every row is skipped, so there is nobody to add.",
+      "choices": {
+        "title": "Rows that match two people",
+        "legend": "Row {row}: its email is on {email}’s record and its phone number is on {phone}’s. What should happen?",
+        "join": "Join them: they are the same person",
+        "joinAdmin": "Join them: Ask an admin to do this.",
+        "email": "Keep them apart: this row is {email}",
+        "phone": "Keep them apart: this row is {phone}",
+        "skip": "Skip this row",
+        "changed": "{count, plural, one {Row {rows} has changed since you chose. Nobody was added and nothing was joined. Look at it again.} other {Rows {rows} have changed since you chose. Nobody was added and nothing was joined. Look at them again.}}"
+      },
       "captionOnJob": "{count, plural, one {# person to add} other {# people to add}} · {onJob} already on this job{submitted, plural, =0 {} one { · # was already submitted to this client} other { · # were already submitted to this client}}",
       "row": "Row",
       "name": "Name",
@@ -10884,6 +10898,8 @@
       "missing_email": "Not added: missing email",
       "invalid_email": "Not added: email not valid",
       "on_job": "Already on this job",
+      "removed": "Not added: removed from this job. To bring them back, open Ranking, choose Stage: Removed, then Restore to job.",
+      "withdrawn": "Not added: withdrew from this job",
       "cv_unreadable": "CV link could not be read"
     },
     "errors": {
@@ -10891,6 +10907,7 @@
       "jobNotFound": "This job was not found.",
       "invalidMapping": "Choose a different column for each field, with Name and Email set.",
       "notReady": "This import has moved on. Reload the page.",
+      "rowsChanged": "Some rows have changed. Look at them again.",
       "confirmationRequired": "Confirm you are responsible for the right to process these CVs.",
       "failed": "That did not go through."
     }

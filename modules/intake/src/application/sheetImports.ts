@@ -1,13 +1,16 @@
 import type { Tx } from '@credalent/db';
 import type { Action, JobResource, WorkspaceContext } from '@credalent/workspaces';
 import { z } from 'zod';
-import { type CvCheck, IntakeError } from '../domain/application.ts';
+import { UNNAMED_APPLICANT, type Identifier, type IdentifierHolder } from '@credalent/candidates';
+import { type CvCheck, IntakeError, SheetRowsChanged } from '../domain/application.ts';
 import {
   isValidMapping,
   repeatsIn,
   MAX_SHEET_ROWS,
   proposeMapping,
   readRows,
+  type RowChoice,
+  type RowMatch,
   type SheetField,
   type SheetMapping,
   type SheetRow,
@@ -52,8 +55,17 @@ export type SheetPorts = {
   jobOpen(ctx: WorkspaceContext, jobId: string): Promise<void>;
   /** Intake's own `receiveBatch`: one confirmation, audited last. */
   receiveBatch(ctx: WorkspaceContext, input: ReceiveBatchInput): Promise<{ batchId: string }>;
-  /** Every email, lower-cased, of the people with an application on the job (the candidates module's record). */
-  emailsOnJob(ctx: WorkspaceContext, jobId: string): Promise<Set<string>>;
+  /** Every email, lower-cased, of the people with an application on the job, and whether they are still on it. */
+  emailsOnJob(ctx: WorkspaceContext, jobId: string): Promise<Map<string, OnJob>>;
+  /** The candidates contract's `holdersOf` (AIV-P1-789): who holds an email or a phone, as the caller may see them. */
+  holdersOf(
+    ctx: WorkspaceContext,
+    identifiers: readonly Identifier[],
+    job: JobResource,
+    options?: { lock?: boolean },
+  ): Promise<IdentifierHolder[]>;
+  /** The candidates contract's `mergePeople`: authorised, and audited in the member's name. */
+  mergePeople(ctx: WorkspaceContext, survivorId: string, mergedId: string, reason: string): Promise<unknown>;
   /** Intake's own check before adding (AIV-P1-214): the other jobs and client submissions of each email's person. */
   checkEmails(
     ctx: WorkspaceContext,
@@ -64,6 +76,9 @@ export type SheetPorts = {
   newId(): string;
   now(): Date;
 };
+
+/** Someone with an application on the job: on it, or off it again. */
+export type OnJob = 'on_job' | 'removed' | 'withdrawn';
 
 /** What the worker step reads and fetches, wired by the worker from the files module. */
 export type SheetWorkerPorts = {
@@ -76,7 +91,7 @@ export type SheetWorkerPorts = {
 
 /** One row of the check before adding: a person (with what became of their CV link) or a row number and its problem. */
 export type SheetRowView =
-  | { row: number; problem: 'missing_name' | 'missing_email' | 'invalid_email' | 'on_job' }
+  | { row: number; problem: 'missing_name' | 'missing_email' | 'invalid_email' | OnJob }
   | {
       row: number;
       problem: null;
@@ -88,6 +103,8 @@ export type SheetRowView =
       submitted: CvCheck['submitted'];
       /** The earlier row of the same person (one email or phone, AIV-P1-782): added with it, never as one more person. */
       repeatOf: number | null;
+      /** Its email and its phone are on two records: the recruiter says what happens (AIV-P1-789). */
+      match: RowMatch | null;
     };
 
 export type SheetImportView = {
@@ -114,8 +131,107 @@ const mappingSchema = z.strictObject({
 // and is skipped); queue one fetch per row if pilot sheets have hundreds of slow links.
 const FETCHES_AT_ONCE = 8;
 
+/** The audit note of a join confirmed on a sheet's row: never a name or a contact detail. */
+const JOIN_REASON =
+  'Confirmed while importing a spreadsheet: one row has the email of one record and the phone of the other';
+
+type UsableRow = Extract<SheetRow, { problem: null }>;
+const identifiersOf = (r: UsableRow): Identifier[] => [
+  { type: 'email', value: r.email },
+  ...(r.phone ? [{ type: 'phone' as const, value: r.phone }] : []),
+];
+
+const named = ({ personId, displayName }: IdentifierHolder) => ({
+  id: personId,
+  name: displayName === UNNAMED_APPLICANT ? null : displayName,
+});
+
 export function sheetImportUseCases(p: SheetPorts) {
   const adding = addingTo(p);
+
+  /** The rows that match two people the caller may see, by row number. */
+  async function matchesOf(
+    ctx: WorkspaceContext,
+    jobId: string,
+    rows: readonly UsableRow[],
+    lock = false,
+  ): Promise<Map<number, RowMatch>> {
+    // A row with no phone matches one person at most.
+    const both = rows.filter((r) => r.phone);
+    if (!both.length) return new Map();
+    const job = await adding(ctx, jobId);
+    const held = await p.holdersOf(ctx, both.flatMap(identifiersOf), job, { lock });
+    const holder = new Map(held.map((h) => [`${h.type}:${h.value}`, h]));
+    return new Map(
+      both.flatMap((r): [number, RowMatch][] => {
+        const [email, phone] = [holder.get(`email:${r.email}`), holder.get(`phone:${r.phone}`)];
+        if (!email || !phone || email.personId === phone.personId) return [];
+        // The record created first stays, as the duplicate prompt has it.
+        const first =
+          phone.createdAt < email.createdAt ||
+          (+phone.createdAt === +email.createdAt && phone.personId < email.personId)
+            ? phone
+            : email;
+        return [
+          [
+            r.row,
+            {
+              email: named(email),
+              phone: named(phone),
+              joinInto: email.elsewhere || phone.elsewhere ? null : first.personId,
+            },
+          ],
+        ];
+      }),
+    );
+  }
+
+  /**
+   * Applies the recruiter's choices about the rows that match two people, and says which rows are filed, each under whom.
+   * SAFETY: every choice is checked against who holds the row's email and phone now, under a lock, never against what the
+   * browser says: a row with no choice, or whose two people are others by now, refuses the whole add before anything is
+   * written.
+   * SAFETY: mutation check: took the ids as they came -> sheet-import.test.ts "changed after the check" failed
+   */
+  async function applyChoices(
+    ctx: WorkspaceContext,
+    jobId: string,
+    rows: readonly UsableRow[],
+    choices: readonly RowChoice[],
+  ): Promise<{ row: UsableRow; among?: string }[]> {
+    const matches = await matchesOf(ctx, jobId, rows, true);
+    const chosen = new Map(choices.map((c) => [c.row, c]));
+    const stands = (row: number, c: RowChoice | undefined) => {
+      const now = matches.get(row);
+      // A row skipped adds nobody, whoever it matches by now; any other answer is for a row that still asks.
+      if (c?.choice === 'skip') return true;
+      if (!now || !c) return !now && !c;
+      if (c.emailPersonId !== now.email.id || c.phonePersonId !== now.phone.id) return false;
+      return c.choice === 'join' ? now.joinInto !== null : [now.email.id, now.phone.id].includes(c.personId);
+    };
+    const changed = rows.filter((r) => !stands(r.row, chosen.get(r.row))).map((r) => r.row);
+    if (changed.length) throw new SheetRowsChanged(changed);
+    // Who each person joined here is part of now: two rows can ask to join the same people.
+    const into = new Map<string, string>();
+    const now = (id: string): string => (into.has(id) ? now(into.get(id) as string) : id);
+    const filed: { row: UsableRow; among?: string }[] = [];
+    for (const row of rows) {
+      const [choice, match] = [chosen.get(row.row), matches.get(row.row)];
+      if (choice?.choice === 'skip') continue;
+      if (choice?.choice === 'join' && match?.joinInto) {
+        const survivor = now(match.joinInto);
+        const other = now(match.joinInto === match.email.id ? match.phone.id : match.email.id);
+        if (survivor !== other) {
+          await p.mergePeople(ctx, survivor, other, JOIN_REASON);
+          into.set(other, survivor);
+        }
+      }
+      filed.push({ row, ...(choice?.choice === 'apart' && { among: choice.personId }) });
+    }
+    // After every join, so a person kept apart is named as whoever they are part of now.
+    return filed.map(({ row, among }) => ({ row, ...(among && { among: now(among) }) }));
+  }
+
   /**
    * The member's own import, or `sheet_not_found`: another member's import reads as missing, and so does one on a job
    * a recruiter in a group no longer sees, so it never says who is on that job (ADR-029 point 11).
@@ -156,10 +272,17 @@ export function sheetImportUseCases(p: SheetPorts) {
     async getSheetImport(ctx: WorkspaceContext, id: string): Promise<SheetImportView> {
       const sheet = await own(ctx, id);
       const headers = sheet.headers ?? [];
-      const onJob = sheet.rows ? await p.emailsOnJob(ctx, sheet.jobId) : new Set<string>();
-      const usable = (sheet.rows ?? []).flatMap((r) => (r.problem === null && !onJob.has(r.email) ? [r.email] : []));
-      const checks = usable.length ? await p.checkEmails(ctx, sheet.jobId, usable) : new Map();
-      const repeats = repeatsIn((sheet.rows ?? []).filter((r) => r.problem === null && !onJob.has(r.email)));
+      const onJob = sheet.rows ? await p.emailsOnJob(ctx, sheet.jobId) : new Map<string, OnJob>();
+      const rows = (sheet.rows ?? []).filter((r): r is UsableRow => r.problem === null && !onJob.has(r.email));
+      const checks = rows.length
+        ? await p.checkEmails(
+            ctx,
+            sheet.jobId,
+            rows.map((r) => r.email),
+          )
+        : new Map();
+      const repeats = repeatsIn(rows);
+      const matches = await matchesOf(ctx, sheet.jobId, rows);
       return {
         id: sheet.id,
         jobId: sheet.jobId,
@@ -167,22 +290,23 @@ export function sheetImportUseCases(p: SheetPorts) {
         problem: sheet.problem,
         headers,
         mapping: sheet.mapping ?? proposeMapping(headers),
-        rows: (sheet.rows ?? []).map((r) =>
-          r.problem === null && onJob.has(r.email)
-            ? { row: r.row, problem: 'on_job' as const }
-            : r.problem === null
-              ? {
-                  row: r.row,
-                  problem: null,
-                  name: r.name,
-                  email: r.email,
-                  cv: typeof r.cv === 'object' ? 'attached' : r.cv,
-                  alsoIn: checks.get(r.email)?.alsoIn ?? [],
-                  submitted: checks.get(r.email)?.submitted ?? null,
-                  repeatOf: repeats.get(r.row) ?? null,
-                }
-              : { row: r.row, problem: r.problem },
-        ),
+        rows: (sheet.rows ?? []).map((r): SheetRowView => {
+          const left = r.problem === null && onJob.get(r.email);
+          if (left) return { row: r.row, problem: left };
+          return r.problem === null
+            ? {
+                row: r.row,
+                problem: null,
+                name: r.name,
+                email: r.email,
+                cv: typeof r.cv === 'object' ? 'attached' : r.cv,
+                alsoIn: checks.get(r.email)?.alsoIn ?? [],
+                submitted: checks.get(r.email)?.submitted ?? null,
+                repeatOf: repeats.get(r.row) ?? null,
+                match: matches.get(r.row) ?? null,
+              }
+            : { row: r.row, problem: r.problem };
+        }),
       };
     },
 
@@ -203,18 +327,23 @@ export function sheetImportUseCases(p: SheetPorts) {
      * "Add N people to this job": every row with a name and a valid email, not already on the job, becomes an application with source
      * `spreadsheet`, under one batch and its confirmation, audited last (AIV-P1-104). A row whose CV was fetched brings
      * it; the evidence pipeline waits for its scan as for an upload. Throws `sheet_not_ready` unless the check is
-     * ready and has someone to add, and intake's `confirmation_required` without the tick.
+     * ready and has someone to add, `SheetRowsChanged` when a row that matches two people has no choice that still stands
+     * (AIV-P1-789), and intake's `confirmation_required` without the tick; nothing is written then.
      */
     async addSheetImport(
       ctx: WorkspaceContext,
-      input: { sheetImportId: string; rightToProcessConfirmed: true; wordingKey: string },
+      input: {
+        sheetImportId: string;
+        rightToProcessConfirmed: true;
+        wordingKey: string;
+        /** One per row that matches two people (AIV-P1-789). */
+        choices?: readonly RowChoice[] | undefined;
+      },
     ) {
       const sheet = await own(ctx, input.sheetImportId);
       // SAFETY: someone already on the job is never added again, however the page was read (AIV-P1-172).
       const onJob = await p.emailsOnJob(ctx, sheet.jobId);
-      const people = (sheet.rows ?? []).filter(
-        (r): r is Extract<SheetRow, { problem: null }> => r.problem === null && !onJob.has(r.email),
-      );
+      const people = (sheet.rows ?? []).filter((r): r is UsableRow => r.problem === null && !onJob.has(r.email));
       if (sheet.status !== 'ready' || people.length === 0) throw new IntakeError('sheet_not_ready');
       // Moved first, so a second confirm (another tab) adds nobody twice; a refused batch rolls this back too. The rows
       // (names, emails, phones, links) are dropped with it: the applications now hold what was added (AGENTS.md 1.9).
@@ -222,20 +351,18 @@ export function sheetImportUseCases(p: SheetPorts) {
       // application; purge both after a retention period once the workspace data-deletion job exists.
       if (!(await p.sheetStoreFor(ctx.tx).move(ctx.workspaceId, sheet.id, 'ready', { status: 'added', rows: null })))
         throw new IntakeError('sheet_not_ready');
+      // The recruiter's confirmation is one: without the tick nothing is joined either.
+      if ((input.rightToProcessConfirmed as unknown) !== true) throw new IntakeError('confirmation_required');
+      // Joins first, each audited `candidate.merged` in the member's name, then the batch, whose entry is the last write.
+      const filed = await applyChoices(ctx, sheet.jobId, people, input.choices ?? []);
+      if (filed.length === 0) throw new IntakeError('sheet_not_ready');
       const synthetic = await p.isSyntheticWorkspace(ctx);
       return p.receiveBatch(ctx, {
         jobId: sheet.jobId,
         rightToProcessConfirmed: input.rightToProcessConfirmed,
         wordingKey: input.wordingKey,
-        arrivals: people.map((r) => ({
-          person: {
-            displayName: r.name,
-            identifiers: [
-              { type: 'email' as const, value: r.email },
-              ...(r.phone ? [{ type: 'phone' as const, value: r.phone }] : []),
-            ],
-            synthetic,
-          },
+        arrivals: filed.map(({ row: r, among }) => ({
+          person: { displayName: r.name, identifiers: identifiersOf(r), synthetic, ...(among && { among }) },
           source: 'spreadsheet' as const,
           fileIds: typeof r.cv === 'object' ? [r.cv.fileId] : [],
         })),

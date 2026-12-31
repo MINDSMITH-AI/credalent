@@ -136,8 +136,9 @@ export function readRows(
 }
 
 /**
- * The rows that are a person of an earlier row, by one email or phone (AIV-P1-782), each with that person's first row:
- * what adding them files as one person. A row that has the email of one and the phone of another makes the two one.
+ * The rows that are a person of an earlier row (AIV-P1-782), each with that person's first row: what adding them files
+ * as one person, by email first and then by phone, as `findOrCreatePerson` does. A row with one row's email and
+ * another's phone is the first one's; the two stay two people (AIV-P1-789).
  */
 export function repeatsIn(rows: readonly SheetRow[]): Map<number, number> {
   const personOf = new Map<string, number>();
@@ -145,13 +146,26 @@ export function repeatsIn(rows: readonly SheetRow[]): Map<number, number> {
   for (const r of rows) {
     if (r.problem !== null) continue;
     const keys = r.phone ? [r.email, r.phone] : [r.email];
-    const known = keys.flatMap((k) => personOf.get(k) ?? []);
-    const first = Math.min(r.row, ...known);
-    for (const row of [...known, r.row]) if (row !== first) repeats.set(row, first);
-    // Whoever was a joined row's person is the first row's now.
-    for (const [row, of] of repeats) if (known.includes(of)) repeats.set(row, first);
-    for (const [k, of] of personOf) if (known.includes(of)) personOf.set(k, first);
-    for (const k of keys) personOf.set(k, first);
+    const earlier = keys.flatMap((k) => personOf.get(k) ?? [])[0];
+    if (earlier !== undefined) repeats.set(r.row, earlier);
+    for (const k of keys) if (!personOf.has(k)) personOf.set(k, earlier ?? r.row);
   }
   return repeats;
 }
+
+/** One of the two people a row matches (AIV-P1-789). `name` is null while no CV has named them. */
+export type MatchedPerson = { id: string; name: string | null };
+
+/**
+ * A row whose email is on one record and whose phone is on another: `joinInto` is the one created first, who would stay,
+ * null when joining them is an admin's (one is also on a job a recruiter in a group does not see).
+ */
+export type RowMatch = { email: MatchedPerson; phone: MatchedPerson; joinInto: string | null };
+
+/** What the recruiter chose for such a row, with the two people as they saw them: checked again when they confirm. */
+type AsShown = { row: number; emailPersonId: string; phonePersonId: string };
+export type RowChoice =
+  | (AsShown & { choice: 'join' })
+  | (AsShown & { choice: 'skip' })
+  /** Two people, and the row is `personId`. */
+  | (AsShown & { choice: 'apart'; personId: string });

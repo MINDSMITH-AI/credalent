@@ -6,6 +6,7 @@ import { BlobServiceClient, StorageSharedKeyCredential } from '@azure/storage-bl
 import { AzuriteContainer, type StartedAzuriteContainer } from '@testcontainers/azurite';
 import { PostgreSqlContainer, type StartedPostgreSqlContainer } from '@testcontainers/postgresql';
 import { createAudit } from '@credalent/audit/composition';
+import type { CandidatesContract } from '@credalent/candidates';
 import { createCandidates, createContactRecorder, displayNamesInWorkspace } from '@credalent/candidates/composition';
 import { createDb, withWorkspace, type Db } from '@credalent/db';
 import { createConsumer, type Delivery, limiter } from '@credalent/db/consumer';
@@ -18,8 +19,16 @@ import {
   type BlobStore,
   type Resolve,
 } from '@credalent/files/composition';
-import { IntakeError, type IntakeContract, type SheetImportView } from '@credalent/intake';
-import { createIntake, createSheetImportHandler } from '@credalent/intake/composition';
+import {
+  IntakeError,
+  type IntakeContract,
+  type RowChoice,
+  type RowMatch,
+  SheetRowsChanged,
+  type SheetImportView,
+} from '@credalent/intake';
+import { createEvidenceRecords } from '@credalent/evidence/composition';
+import { applicationRecords, createIntake, createSheetImportHandler } from '@credalent/intake/composition';
 import { createJobs } from '@credalent/jobs/composition';
 import { ForbiddenError, type WorkspaceContext, type WorkspacesContract } from '@credalent/workspaces';
 import { createWorkspaces } from '@credalent/workspaces/composition';
@@ -43,6 +52,8 @@ const SARA = '0190d4a2-0000-7000-8000-00000000a1e3';
 const OMAR = '0190d4a2-0000-7000-8000-00000000a1e2';
 const HUDA = '0190d4a2-0000-7000-8000-00000000d0da';
 const NOW = new Date('2026-11-28T09:00:00.000Z');
+/** When a person's record is created; moved on by a test that needs one older than another. */
+let clock = NOW;
 const PUBLIC = '93.184.215.14';
 const XLSX = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
 
@@ -76,6 +87,7 @@ let jobs: ReturnType<typeof createJobs>;
 let blobs: BlobStore;
 let files: FilesContract;
 let intake: IntakeContract;
+let candidates: CandidatesContract;
 let w1: string;
 let w2: string;
 let jobId: string;
@@ -158,12 +170,13 @@ const confirmMapping = (id: string, mapping: SheetImportView['mapping']) =>
       mapping: { name: mapping.name ?? -1, email: mapping.email ?? -1, cvLink: mapping.cvLink, phone: mapping.phone },
     }),
   );
-const addPeople = (id: string) =>
-  as(ALEX, (ctx) =>
+const addPeople = (id: string, choices?: RowChoice[], userId = ALEX) =>
+  as(userId, (ctx) =>
     intake.addSheetImport(ctx, {
       sheetImportId: id,
       rightToProcessConfirmed: true,
       wordingKey: 'import.rightToProcess.v1',
+      choices,
     }),
   );
 const applicationsOnJob = async () =>
@@ -210,14 +223,12 @@ beforeAll(async () => {
   blobs = createBlobStore({ url: azurite.getBlobEndpoint(), sharedKey });
   files = createFiles({ db: app, workspaces, audit, blobs, malwareScanning: false });
   jobs = createJobs(workspaces, audit, () => NOW);
-  intake = createIntake(
-    workspaces,
-    createCandidates(workspaces, () => NOW),
-    jobs,
-    displayNamesInWorkspace,
+  candidates = createCandidates(workspaces, () => clock, {
     audit,
-    () => NOW,
-  );
+    applications: applicationRecords,
+    evidence: createEvidenceRecords(() => NOW),
+  });
+  intake = createIntake(workspaces, candidates, jobs, displayNamesInWorkspace, audit, () => NOW);
   const workspace = (name: string, creatorUserId: string) =>
     workspaces.createWorkspace({ name, company: name, hiringFocus: 'AI', synthetic: true, creatorUserId });
   w1 = (await workspace('Demo Hiring Co', ALEX)).id;
@@ -536,6 +547,294 @@ describe('Scenario: Sheet rows warn about earlier jobs and submissions to the cl
     );
     await as(ALEX, (ctx) => workspaces.grantJobAccess(ctx, { userId: HUDA, jobId }));
     await expect(view(id, HUDA)).rejects.toThrow(ForbiddenError);
+  });
+});
+
+const matchesOf = (check: SheetImportView): (RowMatch | null)[] =>
+  check.rows.map((r) => (r.problem === null ? r.match : null));
+const onJob = async () =>
+  (
+    await admin.execute<{ person_id: string }>(sql`select person_id from intake.application where job_id = ${jobId}`)
+  ).map((r) => r.person_id);
+/** What is stored of the pair: their merges, `candidate.merged` entries, contact and identifiers. */
+const stored = async ({ malik, khoury }: { malik: string; khoury: string }) => ({
+  merges: [
+    ...(await admin.execute(
+      sql`select survivor_id, merged_id, automatic, merged_by from candidates.merge where merged_id in (${malik}, ${khoury})`,
+    )),
+  ],
+  audited: [
+    ...(await admin.execute(
+      sql`select actor_type, actor_id, subject_id from audit.entry
+        where action = 'candidate.merged' and subject_id in (${malik}, ${khoury})`,
+    )),
+  ],
+  people: [
+    ...(await admin.execute(
+      sql`select p.id, p.emails, p.phones, array(select i.value from candidates.person_identifier i
+          where i.person_id = p.id order by i.value) as identifiers
+        from candidates.person p where p.id in (${malik}, ${khoury}) order by p.created_at`,
+    )),
+  ],
+});
+
+describe('Feature: A person confirms before an import joins two records (AIV-P1-789)', () => {
+  let n = 0;
+  /**
+   * Two people of the workspace, neither on the job, and a sheet of 4 rows for 4 people whose row 3 has the email of the
+   * first and the phone of the second. Each call's people are new.
+   */
+  async function twoPeople() {
+    n += 1;
+    const [email, phone] = [`rana.malik+${n}@example.com`, `+9715000100${String(n).padStart(2, '0')}`];
+    const other = await newJob('Data Engineer');
+    const apply = async (displayName: string, identifier: { type: 'email' | 'phone'; value: string }) =>
+      (
+        await as(ALEX, (ctx) =>
+          intake.receiveApplication(ctx, {
+            jobId: other,
+            person: { displayName, identifiers: [identifier], synthetic: true },
+            source: 'recruiter',
+          }),
+        )
+      ).personId;
+    clock = NOW;
+    const malik = await apply('Rana Malik', { type: 'email', value: email });
+    clock = new Date(NOW.getTime() + 60_000);
+    const khoury = await apply('Rana Khoury', { type: 'phone', value: phone });
+    jobId = await newJob('Staff Backend Engineer');
+    const plain = (name: string) => [name, `${name.toLowerCase().replace(' ', '.')}+${n}@example.com`, ''];
+    const { id, check } = await importToCheck(
+      csvOf([
+        ['Full name', 'E-mail', 'Phone'],
+        plain('Omar Haddad'),
+        ['Rana Malik', email, phone],
+        plain('Hala Saleh'),
+        plain('Anna Schmidt'),
+      ]),
+    );
+    const shown = { row: 3, emailPersonId: malik, phonePersonId: khoury };
+    return { id, check, malik, khoury, email, phone, shown };
+  }
+  type Pair = Awaited<ReturnType<typeof twoPeople>>;
+  const untouched = ({ malik, khoury, email, phone }: Pair) => ({
+    merges: [],
+    audited: [],
+    people: [
+      { id: malik, emails: [email], phones: [], identifiers: [email] },
+      { id: khoury, emails: [], phones: [phone], identifiers: [phone] },
+    ],
+  });
+
+  // SAFETY: mutation check: filed rows with no choice instead of refusing them (`stands`) -> this test failed
+  it('Scenario: The check marks the row and names both; an add without the choice is refused, and nothing changes', async () => {
+    const pair = await twoPeople();
+    expect(matchesOf(pair.check)).toEqual([
+      null,
+      {
+        email: { id: pair.malik, name: 'Rana Malik' },
+        phone: { id: pair.khoury, name: 'Rana Khoury' },
+        joinInto: pair.malik,
+      },
+      null,
+      null,
+    ]);
+    const refused = await addPeople(pair.id).catch((error: unknown) => error);
+    expect(refused).toBeInstanceOf(SheetRowsChanged);
+    expect((refused as SheetRowsChanged).rows).toEqual([3]);
+    // The error says row numbers only.
+    expect(String(refused)).not.toMatch(/rana|971/i);
+    expect(await onJob()).toEqual([]);
+    expect(await stored(pair)).toEqual(untouched(pair));
+    expect(await view(pair.id)).toMatchObject({ status: 'ready' });
+  });
+
+  it('Scenario Outline: Join them. 4 people are added, the two records are one, in the recruiter’s name, and it can be undone', async () => {
+    const pair = await twoPeople();
+    await addPeople(pair.id, [{ ...pair.shown, choice: 'join' }]);
+    const added = await onJob();
+    expect(added).toHaveLength(4);
+    expect(added).toContain(pair.malik);
+    const { merges, audited } = await stored(pair);
+    expect(merges).toEqual([{ survivor_id: pair.malik, merged_id: pair.khoury, automatic: false, merged_by: ALEX }]);
+    expect(audited).toEqual([{ actor_type: 'user', actor_id: ALEX, subject_id: pair.khoury }]);
+    // The join is audited first; the batch's confirmation is the transaction's last entry.
+    const [last] = await admin.execute(
+      sql`select action from audit.entry where workspace_id = ${w1} order by seq desc limit 1`,
+    );
+    expect(last?.['action']).toBe('intake.batch_confirmed');
+    const [report] = await as(ALEX, (ctx) => candidates.detectDuplicates(ctx, [pair.malik]));
+    expect(report?.merged).toMatchObject([{ undoable: true }]);
+    await as(ALEX, (ctx) => candidates.unmergePeople(ctx, report?.merged[0]?.mergeId ?? '', 'Two people'));
+    expect((await as(ALEX, (ctx) => candidates.getPerson(ctx, pair.khoury)))?.mergedIntoId).toBeNull();
+  });
+
+  // SAFETY: mutation check: left `among` out of the arrival in addSheetImport -> "Rana Khoury" failed (filed under Malik)
+  it.each(['malik', 'khoury'] as const)(
+    'Scenario Outline: Keep apart, it is %s. 4 people are added, and neither record gets what the other holds',
+    async (who) => {
+      const pair = await twoPeople();
+      await addPeople(pair.id, [{ ...pair.shown, choice: 'apart', personId: pair[who] }]);
+      const added = await onJob();
+      expect(added).toHaveLength(4);
+      expect(added.filter((p) => p === pair.malik || p === pair.khoury)).toEqual([pair[who]]);
+      expect(await stored(pair)).toEqual(untouched(pair));
+    },
+  );
+
+  it('Scenario Outline: Skip this row. The 3 others are added, and both records stay unchanged', async () => {
+    const pair = await twoPeople();
+    await addPeople(pair.id, [{ ...pair.shown, choice: 'skip' }]);
+    const added = await onJob();
+    expect(added).toHaveLength(3);
+    expect(added).not.toEqual(expect.arrayContaining([pair.malik]));
+    expect(added).not.toEqual(expect.arrayContaining([pair.khoury]));
+    expect(await stored(pair)).toEqual(untouched(pair));
+  });
+
+  // SAFETY: mutation check: took the choice's ids as they came, without checking them against the records (`stands`)
+  // -> this test failed (the add went through, joining Rana Malik to the third record)
+  it('Scenario: The records changed after the check was read. Nobody is added or joined, and the row asks again', async () => {
+    const pair = await twoPeople();
+    const third = await as(ALEX, async (ctx) =>
+      candidates.findOrCreatePerson(ctx, {
+        displayName: 'Rana K. Khoury',
+        identifiers: [{ type: 'email', value: `rana.khoury+${n}@example.com` }],
+        synthetic: true,
+      }),
+    );
+    await as(ALEX, (ctx) => candidates.mergePeople(ctx, third.personId, pair.khoury, 'Same Rana Khoury'));
+    for (const choice of [
+      { ...pair.shown, choice: 'join' },
+      { ...pair.shown, choice: 'apart', personId: pair.khoury },
+      // Someone the row does not match.
+      { ...pair.shown, phonePersonId: third.personId, choice: 'apart', personId: pair.khoury },
+    ] as const)
+      await expect(addPeople(pair.id, [choice])).rejects.toMatchObject({ code: 'sheet_rows_changed', rows: [3] });
+    expect(await onJob()).toEqual([]);
+    expect((await as(ALEX, (ctx) => candidates.getPerson(ctx, pair.malik)))?.mergedIntoId).toBeNull();
+    const again = await view(pair.id);
+    expect(again.status).toBe('ready');
+    expect(matchesOf(again)[1]?.phone).toEqual({ id: third.personId, name: 'Rana K. Khoury' });
+    await addPeople(pair.id, [{ ...pair.shown, phonePersonId: third.personId, choice: 'join' }]);
+    expect(await onJob()).toHaveLength(4);
+  });
+
+  it('a choice for a row that no longer matches two people is asked again too', async () => {
+    const pair = await twoPeople();
+    await as(ALEX, (ctx) => candidates.mergePeople(ctx, pair.malik, pair.khoury, 'Same Rana'));
+    await expect(addPeople(pair.id, [{ ...pair.shown, choice: 'apart', personId: pair.khoury }])).rejects.toMatchObject(
+      { rows: [3] },
+    );
+    expect(matchesOf(await view(pair.id))).toEqual([null, null, null, null]);
+    await addPeople(pair.id);
+    expect(await onJob()).toHaveLength(4);
+  });
+
+  it('two new rows of one file with a third between them stay two people, offered as a possible duplicate', async () => {
+    jobId = await newJob();
+    const [one, two] = ['+971500020001', '+971500020002'];
+    const { id, check } = await importToCheck(
+      csvOf([
+        ['Full name', 'E-mail', 'Phone'],
+        ['Sami Haddad', 'sami.haddad@example.com', one],
+        ['Samir Haddad', 'samir.haddad@example.com', two],
+        ['Sami Haddad', 'sami.haddad@example.com', two],
+      ]),
+    );
+    expect(matchesOf(check)).toEqual([null, null, null]);
+    expect(check.rows.map((r) => (r.problem === null ? r.repeatOf : r.problem))).toEqual([null, null, 2]);
+    await addPeople(id);
+    const added = await onJob();
+    expect(added).toHaveLength(2);
+    const reports = await as(ALEX, (ctx) => candidates.detectDuplicates(ctx, added));
+    expect(reports.flatMap((r) => r.possible.map((p) => p.reasons))).toEqual([['same_phone']]);
+  });
+
+  // SAFETY: mutation check: removed the authorize from `own` (sheetImports.ts) -> both failed (sheet_not_found, not 403)
+  it.each([
+    ['a hiring owner', '0190d4a2-0000-7000-8000-00000000d0db', 'hiring_owner'],
+    ['an interviewer', '0190d4a2-0000-7000-8000-00000000d0dc', 'interviewer'],
+  ])(
+    'Scenario: Only the right people. %s granted the job sends a choice: 403, nothing stored',
+    async (_who, id, role) => {
+      const pair = await twoPeople();
+      await withWorkspace(app, w1, (tx) =>
+        tx.execute(sql`insert into workspaces.member (workspace_id, user_id, role, status)
+        values (${w1}, ${id}, ${role}, 'active')`),
+      );
+      await as(ALEX, (ctx) => workspaces.grantJobAccess(ctx, { userId: id, jobId }));
+      await expect(addPeople(pair.id, [{ ...pair.shown, choice: 'join' }], id)).rejects.toThrow(ForbiddenError);
+      expect(await onJob()).toEqual([]);
+      expect(await stored(pair)).toEqual(untouched(pair));
+    },
+  );
+
+  it("another workspace's person is never named and never marks the row; row-level security alone hides them", async () => {
+    n += 1;
+    const [email, phone] = [`rana.malik+${n}@example.com`, `+9715000100${String(n).padStart(2, '0')}`];
+    await as(
+      OMAR,
+      (ctx) =>
+        candidates.findOrCreatePerson(ctx, {
+          displayName: 'Rana Khoury',
+          identifiers: [{ type: 'phone', value: phone }],
+          synthetic: true,
+        }),
+      w2,
+    );
+    await as(ALEX, (ctx) =>
+      candidates.findOrCreatePerson(ctx, {
+        displayName: 'Rana Malik',
+        identifiers: [{ type: 'email', value: email }],
+        synthetic: true,
+      }),
+    );
+    jobId = await newJob();
+    const { check } = await importToCheck(
+      csvOf([
+        ['Full name', 'E-mail', 'Phone'],
+        ['Rana Malik', email, phone],
+      ]),
+    );
+    expect(matchesOf(check)).toEqual([null]);
+    // No filter on the workspace. SAFETY: mutation check: ALTER POLICY person_identifier_tenant_isolation USING (true)
+    // -> this read failed (1 row)
+    const seen = await withWorkspace(app, w1, (tx) =>
+      tx.execute(sql`select 1 from candidates.person_identifier where value = ${phone}`),
+    );
+    expect(seen).toHaveLength(0);
+  });
+});
+
+describe('Scenario: The import says who left the job (AIV-P1-789)', () => {
+  it('"removed" and "withdrawn" for people who are off the job again, and adds neither', async () => {
+    jobId = await newJob();
+    const apply = async (name: string) =>
+      (
+        await as(ALEX, (ctx) =>
+          intake.receiveApplication(ctx, {
+            jobId,
+            person: { displayName: name, identifiers: [{ type: 'email', value: emailOf(name) }], synthetic: true },
+            source: 'recruiter',
+          }),
+        )
+      ).applicationId;
+    const removed = await apply('Lina Farouk');
+    // Removing and withdrawing are other suites' writes; only the stage matters here.
+    await admin.execute(sql`update intake.application set stage = 'removed', removed_from_stage = 'new',
+      removed_by = ${ALEX}, removed_at = ${NOW.toISOString()}, removal_reason = 'wrong_cv' where id = ${removed}`);
+    const withdrawn = await apply('Yousef Karim');
+    await admin.execute(sql`update intake.application set stage = 'withdrawn' where id = ${withdrawn}`);
+    await apply('Dina Farah');
+    const { check } = await importToCheck(
+      csvOf([['Full name', 'E-mail'], ...['Lina Farouk', 'Yousef Karim', 'Dina Farah'].map((x) => [x, emailOf(x)])]),
+    );
+    expect(check.rows).toEqual([
+      { row: 2, problem: 'removed' },
+      { row: 3, problem: 'withdrawn' },
+      { row: 4, problem: 'on_job' },
+    ]);
   });
 });
 
