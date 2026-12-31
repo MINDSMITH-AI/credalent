@@ -816,6 +816,7 @@
     },
     "signup": {
       "title": "Create free account",
+      "titleToApply": "Create a free account to apply for {title}",
       "lead": "Apply, follow each stage, and answer evidence requests in one place.",
       "free": "Free, with no card needed.",
       "create": "Create free account",
@@ -849,6 +850,7 @@
       "jobs": "Jobs",
       "headline": "Let your <mark>work</mark> speak.",
       "lead": "Use the email you applied with.",
+      "applying": "You are applying for {title}.",
       "panelLead": "Sign in to follow your applications and add the evidence a recruiter asks for.",
       "points": {
         "status": "See where each application stands, at every stage.",
@@ -14055,6 +14057,7 @@
       "auto_send": "Credalent does not contact candidates.",
       "other_workspace": "Credalent answers only from this workspace."
     },
+    "contact": "Credalent does not give out phone numbers or email addresses here. Open the CV on the person’s profile for the ones they gave.",
     "personDecides": "A person decides.",
     "path": {
       "below": "{count, plural, =0 {No candidate is below {below} backed.} one {# candidate is below {below} backed: {names}.} other {# candidates are below {below} backed: {names}.}}",
@@ -14867,6 +14870,16 @@
       "behavioural": "Behavioural",
       "leadership": "Leadership"
     },
+    "search": {
+      "label": "Search the library",
+      "submit": "Search",
+      "noMatch": "Nothing here matches “{query}”.",
+      "pages": {
+        "skills": "Pages of skills",
+        "competencies": "Pages of competencies",
+        "templates": "Pages of job templates"
+      }
+    },
     "skills": {
       "title": "Skills",
       "lead": "Platform skills are read-only here: you can override or extend one for this workspace. Your own skills are private to it.",
@@ -14882,8 +14895,8 @@
       "lead": "A saved set of competencies, skills and levels a job starts from. A recruiter reviews the draft it fills in. Nothing is approved until a person approves it.",
       "add": "Add a job template",
       "empty": "No job templates yet.",
+      "holds": "Holds",
       "counts": "{competencies, plural, one {# competency} other {# competencies}}, {skills, plural, =0 {no skills} one {# skill} other {# skills}}",
-      "chip": "Job template",
       "edit": "Edit {name}"
     },
     "list": {
@@ -14894,6 +14907,14 @@
         "overrides": "Overridden by this workspace",
         "orphan": "No longer in the platform catalogue"
       },
+      "columns": {
+        "name": "Name",
+        "category": "Category",
+        "pack": "Industry kit",
+        "origin": "Where it comes from",
+        "actions": "Actions"
+      },
+      "empty": "Nothing here yet.",
       "editLabel": "Edit",
       "removeLabel": "Remove",
       "overridesLabel": "Override",

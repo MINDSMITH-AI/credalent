@@ -7,11 +7,15 @@ import { cleanup, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { useState } from 'react';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
+import axe from 'axe-core';
+import { libraryPages, parseLibraryQuery } from '../domain/libraryPages.ts';
 import type { PolicyView, RemoveView } from '../domain/policy.ts';
 import { LibraryOverview } from './LibraryOverview.tsx';
 
 // AIV-P1-559: the library page. Keyboard and axe on the journey's main state: tests/e2e/src/workspace-library.spec.ts.
 // Synthetic text only.
+
+vi.mock('next/form', () => ({ default: (props: React.ComponentProps<'form'>) => <form {...props} /> }));
 
 afterEach(cleanup);
 let intl: Awaited<ReturnType<typeof intlConfig>>;
@@ -101,19 +105,24 @@ const policy: PolicyView = {
   onToggle: vi.fn(),
   onSave: vi.fn(),
 };
-const show = (canManage: boolean, view: Partial<RemoveView> = {}) =>
+const show = (canManage: boolean, view: Partial<RemoveView> = {}, asked: Record<string, string> = {}, from = library) =>
   render(
     <IntlProvider {...intl}>
-      <LibraryOverview library={library} canManage={canManage} remove={{ ...remove, ...view }} policy={policy} />
+      <LibraryOverview
+        library={libraryPages(from, parseLibraryQuery(asked))}
+        canManage={canManage}
+        remove={{ ...remove, ...view }}
+        policy={policy}
+      />
     </IntlProvider>,
   );
 
 describe('Scenario: Add a private skill', () => {
   it('lists the private skill marked "Private to this workspace", beside the platform ones as Platform', () => {
     show(true);
-    const own = screen.getByText('Northwind scoring rubric').closest('li');
+    const own = screen.getByText('Northwind scoring rubric').closest('tr');
     expect(within(own as HTMLElement).getByText('Private to this workspace')).toBeTruthy();
-    const platform = screen.getByText('Vector search').closest('li');
+    const platform = screen.getByText('Vector search').closest('tr');
     expect(within(platform as HTMLElement).getByText('Platform')).toBeTruthy();
     expect(
       screen.getByText(
@@ -126,7 +135,7 @@ describe('Scenario: Add a private skill', () => {
 describe('Scenario: Platform definitions are read-only', () => {
   it('a platform entry offers only Override and Extend, never Edit or Remove', () => {
     show(true);
-    const row = screen.getByText('Vector search').closest('li') as HTMLElement;
+    const row = screen.getByText('Vector search').closest('tr') as HTMLElement;
     expect(within(row).getByRole('link', { name: 'Override Vector search' }).getAttribute('href')).toBe(
       '/app/settings/library/definition/new?kind=skill&mode=overrides&pack=&key=vector_search',
     );
@@ -145,7 +154,7 @@ describe('Scenario: Platform definitions are read-only', () => {
   it('the workspace’s own skill can be edited and removed, with a second confirmation', async () => {
     const onAsk = vi.fn();
     show(true, { onAsk });
-    const row = screen.getByText('Northwind scoring rubric').closest('li') as HTMLElement;
+    const row = screen.getByText('Northwind scoring rubric').closest('tr') as HTMLElement;
     expect(within(row).getByRole('link', { name: 'Edit Northwind scoring rubric' }).getAttribute('href')).toBe(
       '/app/settings/library/definition/d1',
     );
@@ -172,6 +181,70 @@ describe('Scenario: Roles', () => {
   });
 });
 
+const rows = () =>
+  within(screen.getByRole('table', { name: 'Skills' }))
+    .getAllByRole('row')
+    .slice(1);
+const pager = () => within(screen.getByRole('navigation', { name: 'Pages of skills' }));
+
+describe('Scenario: The library is paged and searchable (AIV-P1-788, F39)', () => {
+  const many: Library = {
+    ...library,
+    skills: [
+      ...Array.from({ length: 23 }, (_, i) => entry({ key: `skill_${i + 1}`, name: `Skill ${i + 1}` })),
+      ...library.skills,
+    ],
+  };
+
+  it('10 rows a page, the workspace’s own first, and a link to the next page that keeps the search', () => {
+    show(true, {}, { q: 'skill' }, many);
+    expect(rows()).toHaveLength(10);
+    expect(screen.getByText('1–10 of 23')).toBeTruthy();
+    expect(pager().getByText('Page 1 of 3')).toBeTruthy();
+    expect(pager().getByRole('link', { name: 'Next page' }).getAttribute('href')).toBe(
+      '/app/settings/library?q=skill&skills=2',
+    );
+    cleanup();
+    show(true, {}, {}, many);
+    expect(rows()[0]?.textContent).toContain('Northwind scoring rubric');
+  });
+
+  it('a page past the end is the last one, and a bad one the first', () => {
+    show(true, {}, { skills: '99' }, many);
+    expect(rows()).toHaveLength(5);
+    expect(pager().getByText('Page 3 of 3')).toBeTruthy();
+    cleanup();
+    show(true, {}, { skills: 'two' }, many);
+    expect(pager().getByText('Page 1 of 3')).toBeTruthy();
+  });
+
+  it('a search filters every list, and says so where it finds nothing', async () => {
+    show(true, {}, { q: ' VECTOR ' }, many);
+    expect(rows()).toHaveLength(1);
+    expect(screen.getAllByText('Nothing here matches “VECTOR”.')).toHaveLength(2);
+    const field = screen.getByRole('searchbox', { name: 'Search the library' });
+    expect((field as HTMLInputElement).value).toBe('VECTOR');
+    // The field, then its button, by keyboard.
+    field.focus();
+    await userEvent.tab();
+    expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Search' }));
+    const { violations } = await axe.run(document.body.firstElementChild as HTMLElement, {
+      rules: { 'color-contrast': { enabled: false } },
+    });
+    expect(violations.map((v) => v.id)).toEqual([]);
+  });
+
+  it('a skill is found by another name it has', () => {
+    const named = entry({
+      key: 'k8s',
+      name: 'Container orchestration',
+      definition: { ...definition('A'), aliases: ['Kubernetes'] },
+    });
+    show(true, {}, { q: 'kubernetes' }, { ...library, skills: [...library.skills, named] });
+    expect(rows().map((r) => r.textContent)).toEqual([expect.stringContaining('Container orchestration')]);
+  });
+});
+
 describe('The evidence policy', () => {
   it('says which kinds are asked for and that proprietary code and confidential material never are', () => {
     show(true);
@@ -192,7 +265,9 @@ it.each(doublePresses)('a %s on a template\'s "Remove" opens the dialog and appl
   function Page() {
     const [target, setTarget] = useState<RemoveView['target']>(null);
     const view: RemoveView = { ...remove, target, onAsk: setTarget, onCancel: () => setTarget(null), onConfirm };
-    return <LibraryOverview library={library} canManage remove={view} policy={policy} />;
+    return (
+      <LibraryOverview library={libraryPages(library, parseLibraryQuery({}))} canManage remove={view} policy={policy} />
+    );
   }
   render(
     <IntlProvider {...intl}>
