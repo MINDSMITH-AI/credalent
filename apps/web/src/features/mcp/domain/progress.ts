@@ -30,8 +30,9 @@ type Status = Pick<CvStatusView, 'cv' | 'mappingFailed'> & { candidateId?: strin
 /** Where one applicant's CV stands; a mapping that failed for good is failed, whatever the parse said. */
 function stateOf({ cv, mappingFailed }: Status) {
   if (mappingFailed !== null || cv?.status === 'failed') return 'failed';
-  // `refused`: Azure's content filter refused the CV's text, so a person reads it, as an unreadable one.
-  if (cv?.status === 'unreadable' || cv?.status === 'refused') return 'unreadable';
+  // `refused`: Azure's content filter refused the CV's text, so a person reads it, as an unreadable one. `needs_name`:
+  // a person types the name.
+  if (cv && ['unreadable', 'refused', 'needs_name'].includes(cv.status)) return 'unreadable';
   return cv?.status === 'pending' || cv?.status === 'waiting' ? cv.status : 'other';
 }
 

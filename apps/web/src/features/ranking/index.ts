@@ -9,3 +9,5 @@ export { StageLine } from './components/StageLine.tsx';
 // "Add to decision pack" with its preview-confirm, for Compare's "Add these to a decision pack" (AIV-P1-165 §10).
 export { AddToPack } from './components/AddToPack.tsx';
 export { usePackController } from './hooks/usePackController.ts';
+// What merging two records combines, for the spreadsheet import's rows that match two people (AIV-P1-789).
+export { MergePreview } from './components/MergePreview.tsx';

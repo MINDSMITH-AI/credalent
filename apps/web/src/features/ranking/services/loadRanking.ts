@@ -1,12 +1,13 @@
 import 'server-only';
 import { evidenceQuotaReached } from '@/server/features';
 import type { JobRanking } from '@credalent/assessment';
-import { CandidateError, UNNAMED_APPLICANT, type PersonMergeSummary } from '@credalent/candidates';
+import { CandidateError, UNNAMED_APPLICANT } from '@credalent/candidates';
 import { currentInterviewsOf } from '@/features/application-state';
-import { IntakeError, type Source, type Stage } from '@credalent/intake';
+import { IntakeError } from '@credalent/intake';
 import { log } from '@credalent/observability';
 import { isAdmin, recruits, ForbiddenError, type WorkspaceContext } from '@credalent/workspaces';
 import { z } from 'zod';
+import { arrivedTooLongAgo } from '@/server/arrivals';
 import { getAssessment } from '@/server/assessment';
 import { getIdentity } from '@/server/auth';
 import { getDecisions } from '@/server/decisions';
@@ -27,9 +28,10 @@ import {
   IN_PROGRESS,
   type CvView,
 } from '@/features/evidence-profile/domain/cvStatus.ts';
-import type { MergeSide, RowDuplicates } from '../domain/duplicates.ts';
+import type { RowDuplicates } from '../domain/duplicates.ts';
+import { mergeSides } from './mergeSides.ts';
 import { tellApart } from '../domain/tellApart.ts';
-import { offJob, toCandidateRows, withInterview, type RankingData } from '../domain/ranking.ts';
+import { offJob, toCandidateRows, underOneRule, withInterview, type RankingData } from '../domain/ranking.ts';
 import { bulkActionsFor } from '../domain/selection.ts';
 
 /**
@@ -44,42 +46,7 @@ async function duplicatesOf(ctx: WorkspaceContext, jobId: string, personIds: str
   // candidates module compares no one else.
   if (!recruits(ctx.role)) return found;
   const candidates = getCandidates();
-  const scores = new Map(
-    (ranking.status === 'ranked' ? ranking.rows : []).flatMap((r) =>
-      r.notYetScored ? [] : [[r.candidateId, { backed: r.backedScore, upTo: r.upperBound }] as const],
-    ),
-  );
-  let titles: Map<string, string> | undefined;
-  /** One side of the preview; `survivor` is the other side's applications, for the jobs both applied to. */
-  const side = async (
-    { personId, displayName, emails, phones, applications, evidenceSources }: PersonMergeSummary,
-    survivor?: PersonMergeSummary,
-  ): Promise<MergeSide> => {
-    titles ??= new Map((await getJobs().listJobs(ctx)).map((j) => [j.id, j.title]));
-    const files = applications.flatMap((a) => a.files);
-    // With no storage account there is no file to name; the preview then lists the file without its name.
-    const store = files.length ? getFiles()?.files : undefined;
-    const names = store
-      ? await store.fileNames(ctx, [...new Set(files.map((f) => f.fileId))])
-      : new Map<string, string>();
-    return {
-      name: displayName,
-      emails,
-      phones,
-      files: files.map(({ fileId, receivedAt }) => ({ fileId, name: names.get(fileId) ?? null, receivedAt })),
-      // Intake's stages and channels are its STAGES and SOURCES; the summary keeps them as plain strings across the
-      // module boundary.
-      applications: applications.map((a) => ({
-        job: titles?.get(a.jobId) ?? '',
-        stage: a.stage as Stage,
-        sources: a.sources as Source[],
-        // Both applied to this job: the applications become the survivor's one, at the survivor's stage.
-        keepsStage: (survivor?.applications.find((s) => s.jobId === a.jobId)?.stage as Stage | undefined) ?? null,
-      })),
-      evidenceSources,
-      score: scores.get(personId) ?? null,
-    };
-  };
+  const side = mergeSides(ctx, ranking);
   for (const report of await candidates.detectDuplicates(ctx, personIds)) {
     const undoable = isAdmin(ctx.role) ? report.merged.findLast((m) => m.undoable) : undefined;
     if (report.possible.length === 0 && report.merged.length === 0) continue;
@@ -130,8 +97,6 @@ async function apartOf(
   return tellApart(people.map((p) => ({ ...p, email: known.get(p.personId)?.emails[0] })));
 }
 
-const CHOSEN: readonly string[] = ['interview', 'round2_shortlist', 'not_advanced'];
-
 /** Admins and recruiters: who may retry a CV or re-assess a candidate, as evidence authorises it. */
 const mayAct = (ctx: WorkspaceContext) => recruits(ctx.role);
 
@@ -142,12 +107,13 @@ const mayAct = (ctx: WorkspaceContext) => recruits(ctx.role);
 export async function cvsOf(
   ctx: WorkspaceContext,
   job: { jobId: string; rubricApproved: boolean; open: boolean },
-  applicants: { personId: string; displayName: string | null; cvReceived: boolean; held?: true }[],
+  applicants: { personId: string; displayName: string | null; cvReceived: boolean; receivedAt: Date; held?: true }[],
 ): Promise<Map<string, { cv: CvView; fileName?: string; reread: RereadState | null; nothing: boolean }>> {
   const personIds = [...new Set(applicants.map((a) => a.personId))];
   const statuses = await getEvidence().listCvStatuses(ctx, job.jobId, personIds);
   const mayRetry = mayAct(ctx);
   const received = new Set(applicants.filter((a) => a.cvReceived).map((a) => a.personId));
+  const arrived = new Map(applicants.map((a) => [a.personId, a.receivedAt]));
   const held = new Set(applicants.filter((a) => a.held).map((a) => a.personId));
   const unnamed = new Set(applicants.filter((a) => a.displayName === UNNAMED_APPLICANT).map((a) => a.personId));
   const fileIds = statuses.flatMap((s) => (unnamed.has(s.candidateId) && s.cv?.fileId ? [s.cv.fileId] : []));
@@ -165,6 +131,7 @@ export async function cvsOf(
             {
               ...status,
               cvReceived: received.has(status.candidateId),
+              arrivalStuck: arrivedTooLongAgo(arrived.get(status.candidateId) ?? new Date()),
               held: held.has(status.candidateId) || undefined,
             },
             job,
@@ -353,15 +320,9 @@ export async function loadRanking(jobId: string): Promise<RankingData | 'notFoun
         const mentioned = row.held && mentions.get(row.personId);
         const request = requests?.get(row.personId);
         const removal = row.removal && { removal: { ...row.removal, by: removers.get(row.removal.by ?? '') ?? null } };
-        // A result citing nothing with no CV, or on one that gave nothing to read, is not an assessment (`gaveNothing`):
-        // without the mark the row, and every count made from the rows, reads "not assessed yet".
-        // Someone already chosen, interviewed or decided keeps their row in the ranked table, with its stage and actions.
-        const chosen = inPack.has(row.personId) || CHOSEN.includes(row.stage) || interviews.has(row.id);
-        const { noEvidence, ...rest } = row;
-        return withInterview(
+        const full = withInterview(
           {
-            ...rest,
-            ...(noEvidence && (chosen || !nothing) && { noEvidence, ...(nothing && { uncounted: true as const }) }),
+            ...row,
             ...(inPack.has(row.personId) && { inPack: true as const }),
             ...(request && { request }),
             ...cv,
@@ -375,6 +336,7 @@ export async function loadRanking(jobId: string): Promise<RankingData | 'notFoun
           },
           interviews,
         );
+        return underOneRule(full, nothing);
       }),
       bulkActions,
       ...(mayReassess && { canExport: true as const, canRemove: true as const }),

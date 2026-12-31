@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { exactReason, likelyReasons, nameKey } from './duplicates.ts';
+import type { IdentifierType } from './person.ts';
+import { likelyReasons, nameKey, strongestMatch } from './duplicates.ts';
 
 // AIV-P1-018 match rules. Synthetic cast only (docs/00-product/personas.md).
 const person = (displayName: string, emails: string[] = [], phones: string[] = []) => ({ displayName, emails, phones });
@@ -15,18 +16,32 @@ describe('nameKey', () => {
   ])('%s -> %s', (name, key) => expect(nameKey(name)).toBe(key));
 });
 
-describe('Scenario: Exact duplicates merge automatically', () => {
-  it.each([
-    [['cv_hash', 'email'], 'same_cv_file'],
-    [['email'], 'same_email'],
-    [['phone'], 'same_phone'],
-  ] as const)('an arrival holding the other record’s %j is the same person: %s', (types, reason) =>
-    expect(exactReason(types, 'Sneha Iyer', 'S. Iyer')).toBe(reason),
-  );
+const match = (id: string, type: IdentifierType, displayName = 'Rana Malik') => ({
+  person: { id, displayName },
+  types: [type],
+});
 
-  it('a shared GitHub login is exact only with the same name', () => {
-    expect(exactReason(['github_login'], 'Sneha Iyer', 'sneha iyer')).toBe('same_name_and_github');
-    expect(exactReason(['github_login'], 'Sneha Iyer', 'Priya Nair')).toBeNull();
+describe('strongestMatch: whom an arrival that matches two people is filed under (AIV-P1-789)', () => {
+  // SAFETY: mutation check: swapped 'email' and 'phone' in STRENGTH -> "email over phone" failed
+  it.each([
+    ['cv_hash', 'email'],
+    ['cv_hash', 'phone'],
+    ['cv_hash', 'github_login'],
+    ['email', 'phone'],
+    ['email', 'github_login'],
+    ['phone', 'github_login'],
+  ] as const)('%s over %s, whichever record is older', (stronger, weaker) => {
+    const [a, b] = [match('a', stronger), match('b', weaker)];
+    expect(strongestMatch([a, b], 'Rana Malik')).toBe(a);
+    expect(strongestMatch([b, a], 'Rana Malik')).toBe(a);
+  });
+
+  it('a GitHub login under another name comes last, and is still used when it is all there is', () => {
+    const other = match('a', 'github_login', 'Priya Nair');
+    const same = match('b', 'github_login', 'rana malik');
+    expect(strongestMatch([other, same], 'Rana Malik')).toBe(same);
+    expect(strongestMatch([other], 'Rana Malik')).toBe(other);
+    expect(strongestMatch([], 'Rana Malik')).toBeUndefined();
   });
 });
 

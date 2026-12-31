@@ -1,4 +1,5 @@
 import type { WholeText } from '@credalent/documents';
+import { emailsIn } from '@credalent/evidence';
 import type { FilesContract } from '@credalent/files';
 import type { CvCheck as Known, IntakeContract, Source } from '@credalent/intake';
 import type { WorkspaceContext } from '@credalent/workspaces';
@@ -10,7 +11,7 @@ import {
   type CheckCvsInput,
   type CheckCvsResult,
 } from './addApplicants.ts';
-import { emailsIn, isOwner, textOf } from './knownByEmail.ts';
+import { isOwner, textOf } from './knownByEmail.ts';
 
 // Over injected ports, with no I/O of its own, so it sits in domain/ for other features to reuse (the MCP tool
 // add_cvs_from_chat, AIV-P1-232). Never a 'use server' file: it trusts its ports.

@@ -58,7 +58,7 @@ export function candidateStore(tx: Tx): CandidateStore & MergeStore {
       // with plain reads, then lock everyone met in one call, by id, as merge and undo do (lockPeople), so arrivals,
       // merges and undos of the same people queue instead of deadlocking. Read again under the lock: an undo that
       // committed while this waited has cleared merged_into_id, and the arrival is filed by what is true now. The
-      // later FOR UPDATE in attachIdentifiers and an automatic merge's lockPeople take locks already held.
+      // later FOR UPDATE in attachIdentifiers takes a lock already held.
       const ids = new Set(rows.map((row) => row.personId));
       if (ids.size === 0) return [];
       for (const id of ids) {
@@ -96,6 +96,29 @@ export function candidateStore(tx: Tx): CandidateStore & MergeStore {
       return [...found.values()].toSorted(
         (a, b) => +a.person.createdAt - +b.person.createdAt || a.person.id.localeCompare(b.person.id),
       );
+    },
+    async holdersOf(workspaceId, identifiers) {
+      const values = [...new Set(identifiers.map((i) => i.value))];
+      const rows = values.length
+        ? await tx
+            .select({ type: personIdentifier.type, value: personIdentifier.value, personId: personIdentifier.personId })
+            .from(personIdentifier)
+            .where(and(eq(personIdentifier.workspaceId, workspaceId), inArray(personIdentifier.value, values)))
+        : [];
+      const asked = new Set(identifiers.map((i) => `${i.type}:${i.value}`));
+      const held = rows.filter((r) => asked.has(`${r.type}:${r.value}`));
+      const people = new Map<string, Person>();
+      // One read per link of the longest chain of merges, whatever the number of people.
+      for (let ids = [...new Set(held.map((r) => r.personId))]; ids.length > 0;) {
+        const read = await store.getPeople(workspaceId, ids);
+        for (const p of read) people.set(p.id, p);
+        ids = read.flatMap((p) => (p.mergedIntoId && !people.has(p.mergedIntoId) ? [p.mergedIntoId] : []));
+      }
+      return held.flatMap(({ type, value, personId }) => {
+        let current = people.get(personId);
+        while (current?.mergedIntoId) current = people.get(current.mergedIntoId);
+        return current ? [{ identifier: { type, value }, person: current }] : [];
+      });
     },
     // shortcut: no index on `emails`: the check before adding scans the workspace's people once per call; add a GIN index
     // past ~5,000 people, as for detectDuplicates.

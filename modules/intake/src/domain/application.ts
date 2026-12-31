@@ -271,6 +271,7 @@ const MESSAGES = {
   batch_too_large: 'Too many CVs in one save',
   batch_already_added: 'These CVs were already added',
   sheet_not_found: 'Sheet import not found',
+  sheet_rows_changed: 'Rows of this sheet import have changed since they were checked',
   sheet_not_ready: 'This sheet import is not at that step',
   invalid_mapping: 'Choose a different column for each field, with Name and Email set',
   consent_required: 'The applicant must agree before applying',
@@ -302,5 +303,14 @@ export class IntakeError extends Error {
     super(MESSAGES[code]);
     this.name = 'IntakeError';
     this.code = code;
+  }
+}
+
+/** Rows of a sheet whose two people, or the choice about them, no longer stand (AIV-P1-789): by row number only. */
+export class SheetRowsChanged extends IntakeError {
+  readonly rows: readonly number[];
+  constructor(rows: readonly number[]) {
+    super('sheet_rows_changed');
+    this.rows = rows;
   }
 }

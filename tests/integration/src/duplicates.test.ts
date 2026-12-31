@@ -66,7 +66,7 @@ const arrive = (
   jobId: string,
   displayName: string,
   source: Source,
-  identifiers: { email?: string; cv?: number },
+  identifiers: { email?: string; phone?: string; cv?: number },
   workspaceId = w1,
   // Runs in the arrival's transaction after it is recorded, to hold it open for the concurrent cases.
   hold?: () => Promise<void>,
@@ -79,6 +79,7 @@ const arrive = (
         displayName,
         identifiers: [
           ...(identifiers.email ? [{ type: 'email' as const, value: identifiers.email }] : []),
+          ...(identifiers.phone ? [{ type: 'phone' as const, value: identifiers.phone }] : []),
           ...(identifiers.cv ? [{ type: 'cv_hash' as const, value: cvHash(identifiers.cv) }] : []),
         ],
         synthetic: true,
@@ -190,24 +191,65 @@ afterAll(async () => {
   await container?.stop();
 });
 
-describe('Scenario: Exact duplicates merge automatically', () => {
+describe('Scenario: Nothing is joined without confirmation (AIV-P1-789)', () => {
+  // SAFETY: mutation check: joined every other match into the target in useMatches (application/people.ts), as it was
+  // -> this test failed (Reem Khoury's record was merged into Rana Malik's)
+  it('an arrival with the email of one and the phone of another is filed under the email’s holder; both records stay and the pair is offered', async () => {
+    clock = NOW;
+    const [email, phone] = ['rana.malik@example.com', '+971500000002'];
+    const malik = await arrive(await newJob('Data Engineer'), 'Rana Malik', 'linkedin', { email });
+    clock = new Date(NOW.getTime() + 60_000);
+    const khoury = await arrive(await newJob('QA Lead'), 'Reem Khoury', 'referral', { phone });
+    const both = await arrive(await newJob('Staff Backend Engineer'), 'Rana Malik', 'email', { email, phone });
+
+    expect(both.personId).toBe(malik.personId);
+    const [first, second] = await as(ALEX, w1, (ctx) =>
+      Promise.all([candidates.getPerson(ctx, malik.personId), candidates.getPerson(ctx, khoury.personId)]),
+    );
+    // The phone is contact on Rana Malik's record; Reem Khoury's alone is still known by it.
+    expect(first).toMatchObject({ emails: [email], phones: [phone], mergedIntoId: null });
+    expect(second).toMatchObject({ emails: [], phones: [phone], mergedIntoId: null });
+    const held = sql`select type, value, person_id from candidates.person_identifier
+      where person_id in (${malik.personId}, ${khoury.personId}) order by type`;
+    expect(await rows(held)).toEqual([
+      { type: 'email', value: email, person_id: malik.personId },
+      { type: 'phone', value: phone, person_id: khoury.personId },
+    ]);
+    expect(
+      await rows(sql`select 1 from candidates.merge where survivor_id in (${malik.personId}, ${khoury.personId})
+        or merged_id in (${malik.personId}, ${khoury.personId})`),
+    ).toEqual([]);
+    expect([...(await auditFor(malik.personId)), ...(await auditFor(khoury.personId))]).toEqual([]);
+    // Offered as a possible duplicate on the newer record, with the existing preview.
+    const [report] = await as(MARIA, w1, (ctx) => candidates.detectDuplicates(ctx, [khoury.personId]));
+    expect(report?.possible).toEqual([
+      { personId: malik.personId, displayName: 'Rana Malik', reasons: ['same_phone'] },
+    ]);
+    const preview = await as(MARIA, w1, (ctx) => candidates.previewMerge(ctx, malik.personId, khoury.personId));
+    expect([preview.survivor.displayName, preview.merged.displayName]).toEqual(['Rana Malik', 'Reem Khoury']);
+  });
+});
+
+describe('Scenario: Two records an arrival bridges are joined by a person', () => {
   let job: string;
   let linkedin: Awaited<ReturnType<typeof arrive>>;
   let email: Awaited<ReturnType<typeof arrive>>;
   let sourceId: string;
 
-  it('Sneha via LinkedIn and via Email with the same CV file is one person with both sources, audited as the system', async () => {
+  it('Sneha via LinkedIn and via Email stay two people when a third arrival has both details, until Maria confirms', async () => {
     clock = NOW;
     job = await newJob('Senior AI Engineer');
-    // Two arrivals with nothing in common make two people; a third carrying her email and that CV file proves it.
     linkedin = await arrive(job, 'Sneha Iyer', 'linkedin', { email: 'sneha.iyer@example.com' });
     email = await arrive(job, 'Sneha Iyer', 'email', { cv: 1 });
     expect(email.personId).not.toBe(linkedin.personId);
     ({ sourceId } = await repository(email.personId, 'sneha-rag'));
 
-    const proof = await arrive(job, 'Sneha Iyer', 'email', { email: 'sneha.iyer@example.com', cv: 1 });
+    // The CV file is the surer of the two.
+    const both = await arrive(job, 'Sneha Iyer', 'email', { email: 'sneha.iyer@example.com', cv: 1 });
+    expect(both.personId).toBe(email.personId);
+    expect(await auditFor(email.personId)).toEqual([]);
 
-    expect(proof.personId).toBe(linkedin.personId);
+    await as(MARIA, w1, (ctx) => candidates.mergePeople(ctx, linkedin.personId, email.personId, 'Same Sneha'));
     const people = await as(ALEX, w1, (ctx) => candidates.listPeople(ctx));
     expect(people.filter((p) => p.displayName === 'Sneha Iyer').map((p) => p.id)).toEqual([linkedin.personId]);
     // Both applied to the same job: one application, holding every source.
@@ -219,9 +261,9 @@ describe('Scenario: Exact duplicates merge automatically', () => {
     const listed = await as(ALEX, w1, (ctx) => intake.listApplicationsForJob(ctx, job));
     expect(listed.map((a) => [a.applicationId, a.personId])).toEqual([[linkedin.applicationId, linkedin.personId]]);
     const [report] = await as(ALEX, w1, (ctx) => candidates.detectDuplicates(ctx, [linkedin.personId]));
-    expect(report?.merged).toMatchObject([{ displayName: 'Sneha Iyer', automatic: true, undoable: true }]);
+    expect(report?.merged).toMatchObject([{ displayName: 'Sneha Iyer', automatic: false, undoable: true }]);
     expect(await auditFor(email.personId)).toMatchObject([
-      { action: 'candidate.merged', actor_type: 'system', actor_id: null, note: 'merged automatically: same CV file' },
+      { action: 'candidate.merged', actor_type: 'user', actor_id: MARIA, note: 'Same Sneha' },
     ]);
     // The survivor is assessed again with the merged evidence.
     expect(
@@ -231,16 +273,15 @@ describe('Scenario: Exact duplicates merge automatically', () => {
   });
 
   // SAFETY: mutation check: skipped evidence.restore in unmergePeople (application/merge.ts) -> this test failed (the repository stayed with the survivor)
-  it('undoing it gives the emptied application its sources back; the arrival that proved it stays with the survivor', async () => {
+  it('undoing it gives the emptied application its sources back', async () => {
     const [report] = await as(ALEX, w1, (ctx) => candidates.detectDuplicates(ctx, [linkedin.personId]));
     const mergeId = report?.merged[0]?.mergeId ?? '';
     await as(ALEX, w1, (ctx) => candidates.unmergePeople(ctx, mergeId, 'Two different people'));
     expect(await applicationsOf(email.personId)).toEqual([
-      { id: email.applicationId, job_id: job, sources: ['email'] },
+      { id: email.applicationId, job_id: job, sources: ['email', 'email'] },
     ]);
-    // The proof arrived after the merge, as the survivor: it is not one of the sources the merge moved.
     expect(await applicationsOf(linkedin.personId)).toEqual([
-      { id: linkedin.applicationId, job_id: job, sources: ['linkedin', 'email'] },
+      { id: linkedin.applicationId, job_id: job, sources: ['linkedin'] },
     ]);
     expect(await sourcesOf(email.personId)).toEqual([sourceId]);
     expect(await sourcesOf(linkedin.personId)).toEqual([]);
@@ -1057,13 +1098,12 @@ describe('Scenario: An email on a record merged into a candidate reaches her whi
   let sara: string;
   let second: string;
 
-  it('Sara applied first with a CV and no email; her address came on a second record merged automatically', async () => {
+  it('Sara applied first with a CV and no email; her address came on a second record a recruiter merged into hers', async () => {
     clock = NOW;
     const job = await newJob('Senior AI Engineer (contact)');
     sara = (await arrive(job, 'Sara Al Qahtani', 'linkedin', { cv: 2961 })).personId;
     second = (await arrive(job, 'Sara Al Qahtani', 'email', { email: SARA_EMAIL })).personId;
-    const proof = await arrive(job, 'Sara Al Qahtani', 'email', { email: SARA_EMAIL, cv: 2961 });
-    expect(proof.personId).toBe(sara);
+    await as(MARIA, w1, (ctx) => candidates.mergePeople(ctx, sara, second, 'Same Sara'));
     expect((await as(MARIA, w1, (ctx) => candidates.getPerson(ctx, sara)))?.emails).toEqual([]);
     expect(await emailsOf(sara)).toEqual([SARA_EMAIL]);
   });

@@ -9,6 +9,7 @@ import { log } from '@credalent/observability';
 import { JOB_SCOPED_ROLES, type WorkspaceContext } from '@credalent/workspaces';
 import { unstable_rethrow } from 'next/navigation';
 import { z } from 'zod';
+import { arrivedTooLongAgo } from '@/server/arrivals';
 import { assessedRankings } from '@/server/assessed';
 import { getAssessment } from '@/server/assessment';
 import { getIdentity } from '@/server/auth';
@@ -234,7 +235,12 @@ export async function loadProfile(
     const viewOf = (rubricApproved: boolean) =>
       status &&
       cvView(
-        { ...status, cvReceived: applicant.cvReceived, held: applicant.held },
+        {
+          ...status,
+          cvReceived: applicant.cvReceived,
+          arrivalStuck: arrivedTooLongAgo(applicant.receivedAt),
+          held: applicant.held,
+        },
         { jobId: job, rubricApproved },
         // A closed job's candidates are not read or assessed again (AIV-P1-725); the server refuses it too.
         seesFiles && found.stage !== 'closed',
@@ -302,6 +308,8 @@ export async function loadProfile(
     const declined = new Set(await getEvidence().listDeclined(ctx, candidateId, job));
     return {
       ...base,
+      // The word beside their name is the counts' own rule (AIV-P1-782): an empty result on no CV is no assessment.
+      ...(assessedOnJob.some((r) => r.candidateId === candidateId) && { assessed: true as const }),
       ...(readings.length && {
         codeReadings: codeReadingViews(readings, new Map(guides.map((g) => [g.competencyId, g.guide])), evidence),
       }),
