@@ -8848,8 +8848,8 @@
     "memberInvitation": {
       "subject": "You are invited to {workspace} on Credalent",
       "preheader": "Accept to see what this role covers. The invitation expires on {expiresAt, date, fullDate}.",
-      "heading": "{inviter} invited you to {workspace}",
-      "intro": "{inviter} invited you to {workspace} as <b>{role}</b>{scoped, select, yes { for {scope}} other {}}. Accept the invitation to get started.",
+      "heading": "{own, select, yes {You are invited to {workspace}} other {{inviter} invited you to {workspace}}}",
+      "intro": "{own, select, yes {You are invited to {workspace}} other {{inviter} invited you to {workspace}}} as <b>{role}</b>{scoped, select, yes { for {scope}} other {}}. Accept the invitation to get started.",
       "youCan": "You can:",
       "youCannot": "You cannot:",
       "can": {
@@ -10364,7 +10364,9 @@
           "title": "One candidate, one record",
           "body": "If a person applies in two groups, both work from the same evidence."
         }
-      }
+      },
+      "noJobsYet": "There are no jobs yet.",
+      "noClientsYet": "There are no clients yet."
     }
   },
   "join": {

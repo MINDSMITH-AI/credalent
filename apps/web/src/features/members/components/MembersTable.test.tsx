@@ -227,6 +227,15 @@ describe('Scenario: Invitations', () => {
     ]);
   });
 
+  // AIV-P1-786 (F69): two invitations can carry one name.
+  it('"Take back" names the address, the role and when the invitation was sent', async () => {
+    show(<Team />);
+    await userEvent.click(screen.getByRole('button', { name: 'Take back the invitation to s***@example.com' }));
+    expect(screen.getByRole('dialog').textContent).toMatch(
+      /sofia@example\.com · [A-Z][a-z ]+ · Invited .+\. The link stops working at once\./,
+    );
+  });
+
   it('"Send again" for an ended link sends it at once and says so, for an emailed invitation too', async () => {
     show(<Team />);
     await userEvent.click(screen.getByRole('button', { name: 'Send again to s***@example.com' }));
@@ -262,7 +271,7 @@ describe('Scenario: Invitations', () => {
     screen.getByRole('button', { name: 'Take back the invitation to h***@example.com' }).focus();
     await userEvent.keyboard('{Enter}');
     const card = screen.getByRole('dialog', { name: 'Take back the invitation to h***@example.com?' });
-    expect(within(card).getByText('The link stops working at once. You can invite them again.')).toBeTruthy();
+    expect(within(card).getByText(/The link stops working at once\. You can invite them again\./)).toBeTruthy();
     // Focus starts on Cancel, never on Confirm.
     await userEvent.keyboard('{Enter}');
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());

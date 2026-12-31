@@ -192,6 +192,16 @@ export function MembersTable({ view, emails = true, link = null, state }: Member
     </p>
   );
   const takingBack = view?.takingBack ? named(view.takingBack) : null;
+  const tt = useTranslations('members.team');
+  const timeZone = zoneLabel(useTimeZone());
+  // Two invitations can carry one name (AIV-P1-786): the address, the role and when it was sent tell them apart.
+  const which =
+    takingBack?.invited &&
+    [
+      takingBack.email,
+      t(`roles.${takingBack.role}`),
+      tt(`invitedAt.${takingBack.invited.at.day}`, { value: takingBack.invited.at.at, timeZone }),
+    ].join(' · ');
   return (
     <div className="flex flex-col gap-3">
       {error}
@@ -254,7 +264,7 @@ export function MembersTable({ view, emails = true, link = null, state }: Member
           pendingLabel={t('team.takingBack')}
           cancelLabel={t('actions.cancel')}
           errorMessage={t('errors.failed')}
-          consequence={t('team.takeBackConsequence')}
+          consequence={`${which ?? ''}. ${t('team.takeBackConsequence')}`}
           onConfirm={view.onConfirmTakeBack}
           onCancel={noop}
         />

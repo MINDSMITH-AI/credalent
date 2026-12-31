@@ -109,6 +109,16 @@ describe('member-invitation template', () => {
     expect(text).not.toContain('From Layla Haddad');
   });
 
+  // AIV-P1-786 (F70): a sender with no name of their own goes by the workspace's.
+  it('never says "X invited you to X"', async () => {
+    const { html, text } = await renderEmail('member-invitation', data, {
+      ...ctx,
+      sender: { ...sender, name: sender.workspace },
+    });
+    expect(text).toContain('YOU ARE INVITED TO GULF TALENT PARTNERS');
+    expect(`${html}${text}`).not.toMatch(/Gulf Talent Partners invited you to Gulf Talent Partners/i);
+  });
+
   it('refuses a link that is not a URL, and an unknown role', () => {
     expect(memberInvitationData.safeParse({ ...data, link: 'javascript:alert(1)' }).success).toBe(false);
     expect(memberInvitationData.safeParse({ ...data, role: 'owner' }).success).toBe(false);
