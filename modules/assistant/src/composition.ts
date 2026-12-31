@@ -15,6 +15,7 @@ import { assistantUseCases } from './application/assistant.ts';
 import type { EvidenceRead, InterviewRead, Reads } from './application/tools.ts';
 import type { AssistantContract } from './contracts/index.ts';
 import { jobCoverage } from './domain/coverage.ts';
+import { nextStep } from './domain/nextStep.ts';
 import { assistantStore } from './infrastructure/repository.ts';
 
 export type AssistantDeps = {
@@ -171,6 +172,23 @@ export function createAssistant(deps: AssistantDeps): AssistantContract {
             const read = rankings[jobId];
             return [jobId, jobCoverage(applied.get(jobId) ?? [], read?.status === 'ranked' ? read.rows : [])];
           }),
+        );
+      },
+      nextSteps: async (ctx, open) => {
+        const applied = await deps.intake.listApplicationsForJobs(
+          ctx,
+          open.map((j) => j.id),
+        );
+        const ongoing = await interviews.listInterviews(ctx, 'ongoing');
+        return new Map(
+          open.map(({ id, rubric }) => [
+            id,
+            nextStep(id, {
+              rubric,
+              stages: (applied.get(id) ?? []).map((a) => a.stage),
+              interviews: ongoing.filter((i) => i.jobId === id).map((i) => i.status),
+            }),
+          ]),
         );
       },
       inbox: async (ctx) => {
