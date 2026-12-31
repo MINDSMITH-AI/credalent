@@ -1948,8 +1948,8 @@
       "legendLeftOut": "Left out",
       "goToGap": "Go to competency {number}, {name}, no skills yet",
       "hint": "Highlighted lines became competencies. The number shows which one. Select it to go there.",
-      "unused": "{count, plural, one {# line not used} other {# lines not used}}",
-      "unusedNote": "No competency rests on these lines. If one is something the job needs, add a competency for it.",
+      "unused": "{count, plural, one {# line not used, in full or in part} other {# lines not used, in full or in part}}",
+      "unusedNote": "No competency rests on these words. If any is something the job needs, add a competency for it.",
       "goTo": "Go to competency {number}, {name}",
       "leftOut": "Left out, and why"
     },

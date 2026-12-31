@@ -1,7 +1,7 @@
 'use client';
 
 import { useTranslations } from '@credalent/i18n/react';
-import { APPROVAL_REASON_MAX, RETURN_NOTE_MAX, type ProtectedLine } from '@credalent/jobs';
+import { APPROVAL_REASON_MAX, RETURN_NOTE_MAX, type ApprovalListing, type ProtectedLine } from '@credalent/jobs';
 import {
   ButtonRow,
   Button,
@@ -16,7 +16,7 @@ import {
 import { useId } from 'react';
 import { LevelConflicts } from './RubricSkills.tsx';
 import { ListedWordingNote } from '@/features/job-header/index.ts';
-import type { ApprovalListing, ReviewView, RubricDecisionView } from '../domain/rubric.ts';
+import type { ReviewView, RubricDecisionView } from '../domain/rubric.ts';
 
 type Props = {
   review: ReviewView | null;
@@ -140,6 +140,12 @@ export function RubricDecision({
  * The decision's buttons, in the page head as the R-Rubric artboard draws them (AIV-P1-508): "Send to the hiring owner"
  * on a draft, "Return with a note" for the job's hiring owner, and the primary "Approve scoring guide", which only opens
  * the shared preview-confirm card; its Confirm is the only path that approves. Hidden while a return note is written.
+ * Deviations from the Rubric artboard's "Preview: what candidates will see", which it draws in a separate "Publish this job"
+ * panel (AIV-P1-781): approving lists the job (owner, 18 Dec 2026), so what it does is said here, with "Keep this job off the
+ * Jobs page" in place of Publish; the evidence candidates read is shown under each competency (F79), or, for a client's
+ * job, that they read a general sentence; the artboard's "Hidden: weights, the client's name …" and "Applications arrive in
+ * your Inbox" lines are left out, as the card lists the weights the approver agrees to; a skill and a competency that
+ * disagree on one need are pointed out (F75).
  */
 export function RubricDecisionActions({
   review,

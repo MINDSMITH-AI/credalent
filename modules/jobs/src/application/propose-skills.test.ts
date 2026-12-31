@@ -196,7 +196,7 @@ describe('Scenario: every competency gets its group of skills (AIV-P1-696)', () 
     });
     const models = need('Model building', 'Models trained on production data', python);
     const explaining = need('Explaining results', 'A write-up a product manager used', explain);
-    const run = async (needs: (typeof models)[], quote = python) => {
+    const run = async (needs: (typeof models)[], quote = python, text = jd) => {
       const all = {
         matches: [],
         proposals: [
@@ -213,7 +213,7 @@ describe('Scenario: every competency gets its group of skills (AIV-P1-696)', () 
       return (
         await proposing.proposeFromDescription(
           workspaceId,
-          { ...input, description: jd, competencies: needs },
+          { ...input, description: text, competencies: needs },
           catalogue,
         )
       ).skills;
@@ -229,6 +229,31 @@ describe('Scenario: every competency gets its group of skills (AIV-P1-696)', () 
       const own = need('Model building', 'Models built in Python', python);
       expect((await run([own, { ...explaining, citations: [at(python)] }]))[0]?.competencies).toEqual([
         'Model building',
+      ]);
+    });
+
+    // SAFETY: mutation check: `alone` replaced by `tied` -> this test failed
+    it('is offered, not required, where the competencies share the line that names it', async () => {
+      const shared = 'Python for building models and for explaining results to product managers.';
+      const part = 'Python for building models';
+      const cite = (quote: string) => ({
+        quote,
+        start: shared.indexOf(quote),
+        end: shared.indexOf(quote) + quote.length,
+      });
+      const both = (first: string, second: string) => [
+        { ...models, citations: [cite(first)] },
+        { ...explaining, citations: [cite(second)] },
+      ];
+      const offered = [
+        { key: null, name: 'Python', competencies: ['Model building', 'Explaining results'], suggested: true },
+      ];
+      expect(await run(both(shared, shared), shared, shared)).toEqual(offered);
+      // Overlapping spans say no more than the same one.
+      expect(await run(both(part, shared), shared, shared)).toEqual(offered);
+      // A span of its own does: only the work's cites Python.
+      expect(await run(both(part, 'explaining results to product managers'), shared, shared)).toEqual([
+        { key: null, name: 'Python', competencies: ['Model building'], quote: shared },
       ]);
     });
 

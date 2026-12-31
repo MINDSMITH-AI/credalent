@@ -1,14 +1,22 @@
 import { defaultLocale, defaultTimeZone, getTranslations } from '@credalent/i18n';
-import { APPLICATIONS_TIME_ZONE, dayIn, listedLines, protectedLines, roleLabel } from '@credalent/jobs';
+import {
+  APPLICATIONS_TIME_ZONE,
+  approvalListing,
+  dayIn,
+  listedLines,
+  protectedLines,
+  roleLabel,
+} from '@credalent/jobs';
 import type { Route } from 'next';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import type { ReactNode } from 'react';
 import { Rubric } from '@/features/rubric/components/Rubric.tsx';
-import { listingOnApproval, reviewLink } from '@/features/rubric/domain/rubric.ts';
+import { reviewLink } from '@/features/rubric/domain/rubric.ts';
 import { loadRubric } from '@/features/rubric/services/loadRubric.ts';
 import { getCatalogue } from '@/server/jobs';
 import { outboundOn } from '@/server/notifications';
+import { currentMembership } from '@/server/workspace';
 import { loadJob } from '../loadJob.ts';
 import { jobPageMetadata } from '../metadata.ts';
 import { RubricEditable } from './RubricEditable.tsx';
@@ -21,11 +29,12 @@ export const generateMetadata = jobPageMetadata('rubric');
 // them (AIV-P1-014, ADR-014).
 export default async function RubricPage({ params, searchParams }: PageProps<'/app/jobs/[jobId]/rubric'>) {
   const [{ jobId }, query] = await Promise.all([params, searchParams]);
-  const [loaded, job, t, catalogue] = await Promise.all([
+  const [loaded, job, t, catalogue, membership] = await Promise.all([
     loadRubric(jobId),
     loadJob(jobId),
     getTranslations(defaultLocale, defaultTimeZone),
     getCatalogue().getPublishedCatalogue(),
+    currentMembership(),
   ]);
   if (!loaded) notFound();
   const loadedJob = job && 'header' in job ? job : null;
@@ -101,11 +110,11 @@ export default async function RubricPage({ params, searchParams }: PageProps<'/a
       }
       listing={
         header
-          ? listingOnApproval(header.job, {
+          ? approvalListing(header.job, deciding?.competencies ?? [], {
               autoListing: outboundOn(),
+              workspaceName: membership?.workspaceName ?? '',
+              clientName: loadedJob?.client ?? null,
               today: dayIn(new Date(), APPLICATIONS_TIME_ZONE),
-              client: loadedJob?.client ?? null,
-              competencies: deciding?.competencies ?? [],
             })
           : null
       }

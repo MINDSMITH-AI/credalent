@@ -2,7 +2,6 @@ import {
   nameKey,
   type CompetencyGuide,
   type Competency,
-  type Job,
   type RequirementSource,
   type Rubric,
   type RubricSkillView,
@@ -173,25 +172,6 @@ export function approverView(view: RubricView, link: { versionId: string; revisi
       : view,
     outdatedLink: Boolean(review && link && (link.versionId !== review.versionId || link.revision !== review.revision)),
   };
-}
-
-/** What approving does to the job's place on the public Jobs page (AIV-P1-781), for the preview; null when nothing. */
-export type ApprovalListing = 'goesPublic' | 'staysPublic' | null;
-
-/**
- * Mirrors the jobs module's automatic listing (AIV-P1-668), which decides: an open, not hidden job is listed on approval
- * where sending is on, unless its close day has passed or its shown text names the client.
- */
-export function listingOnApproval(
-  job: Pick<Job, 'stage' | 'hiddenFromCandidates' | 'published' | 'applicationsCloseOn' | 'title' | 'location'>,
-  o: { autoListing: boolean; today: string; client: string | null; competencies: readonly { name: string }[] },
-): ApprovalListing {
-  if (job.stage === 'closed' || job.hiddenFromCandidates) return null;
-  if (job.published) return 'staysPublic';
-  if (!o.autoListing || (job.applicationsCloseOn !== null && job.applicationsCloseOn < o.today)) return null;
-  const client = o.client?.trim().toLowerCase();
-  const shown = [job.title, job.location, ...o.competencies.map((c) => c.name)];
-  return client && shown.some((text) => text?.toLowerCase().includes(client)) ? null : 'goesPublic';
 }
 
 const linkSchema = z.object({ version: z.uuid(), revision: z.coerce.number().int().min(0) });

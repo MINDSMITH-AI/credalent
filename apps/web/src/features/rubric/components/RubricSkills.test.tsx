@@ -25,6 +25,7 @@ const row = (more: Partial<SkillsView['rows'][number]> = {}): SkillsView['rows']
   type: 'mandatory',
   weightPercent: null,
   name: 'Retrieval and reranking',
+  aliases: [],
   category: 'technical',
   levelText: 'Designs it alone',
   pinned: false,
