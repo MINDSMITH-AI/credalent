@@ -15,7 +15,7 @@ const share = z.number().min(0).max(1);
 const TASK = '[a-z]+\\.[a-z]+(?:[A-Z][a-z]*)*';
 const taskName = z.string().regex(new RegExp(`^${TASK}$`));
 const promptVersion = z.string().regex(new RegExp(`^${TASK}@\\d+$`));
-const deployment = z.enum(['gpt-main', 'embedding-main', 'gpt-judge'] satisfies Deployment[]);
+const deployment = z.enum(['gpt-main', 'gpt-light', 'embedding-main', 'gpt-judge'] satisfies Deployment[]);
 // run.ts's metrics, then config.ts's case groups; summary.test.ts holds both lists to this one.
 const gateName = z.enum([
   'citationValidity',

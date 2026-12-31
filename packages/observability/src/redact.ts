@@ -177,6 +177,8 @@ const ALLOWED = [
   'notifications.sender_hash',
   'gen_ai.usage.input_tokens',
   'gen_ai.usage.output_tokens',
+  // The input tokens the provider read from its prompt cache (AIV-P1-791): a count.
+  'gen_ai.usage.cache_read.input_tokens',
 ];
 
 // Id keys (`workspace.id`, `job_id`, `jobId`, `trace_id`) keep only opaque values: hex and dashes, as UUIDv7 and trace

@@ -33,6 +33,8 @@ param malwareScanning bool
 param pilotMode bool = true
 @description('The AI Foundry resource evidence mapping calls with the app identity (modules/ai.bicep, AIV-P1-027).')
 param aiResourceName string
+@description('AI_LIGHT_DEPLOYMENT (AIV-P1-791, main.bicep): on, the short drafting tasks run on gpt-light.')
+param aiLightDeployment bool = false
 @description('The GitHub App that reads public repositories (AIV-P1-074, #406). Empty until the owner creates it and writes github-app-private-key to the vault: repository reads stay queued.')
 param githubAppId string = ''
 @description('The GitHub App installation id: the number at the end of https://github.com/settings/installations/<id>.')
@@ -158,6 +160,7 @@ resource worker 'Microsoft.App/containerApps@2024-03-01' = {
             { name: 'AZURE_STORAGE_BLOB_URL', value: blobUrl }
             { name: 'MALWARE_SCANNING', value: malwareScanning ? 'on' : 'off' }
             { name: 'AZURE_OPENAI_RESOURCE_NAME', value: aiResourceName }
+            { name: 'AI_LIGHT_DEPLOYMENT', value: aiLightDeployment ? 'on' : 'off' }
             // CV parses, document reads and link reads (AIV-P1-135): Document Intelligence on the same AI resource, signed
             // in with the app identity (modules/ai.bicep). Without it the worker leaves those events in the outbox.
             {

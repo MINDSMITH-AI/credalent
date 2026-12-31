@@ -28,6 +28,7 @@ import {
   MERGED_PULL_REQUEST_LIMIT,
   mergedPullRequestExcerpt,
   mergedPullRequestLimit,
+  othersCommitted,
   type OwnedRepository,
 } from './repository.ts';
 import { canonicalize } from './skill-signals/classify.ts';
@@ -526,4 +527,10 @@ describe('citedLinesExcerpt', () => {
     }
     expect(citedLinesExcerpt('  \n', [])).toBe('');
   });
+});
+
+// AIV-P1-790: what makes a repository under another name show a second person (corroboration.ts isIndependent).
+it('someone else has committed only when the history holds a commit that is not the candidate’s', () => {
+  expect(othersCommitted({ totalCommits: 40, authoredCommits: 40 })).toBe(false);
+  expect(othersCommitted({ totalCommits: 41, authoredCommits: 40 })).toBe(true);
 });

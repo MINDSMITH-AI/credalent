@@ -237,6 +237,12 @@ describe('Feature: Re-record golden cases with a command (AIV-P1-110)', () => {
       () => refused(['--live', '--record'], '--record needs the real dev deployment', { AI_PROVIDER: 'fake' }),
       timeout,
     );
+    // SAFETY: mutation check: AI_LIGHT_DEPLOYMENT guard removed from cli.ts -> this test failed
+    it(
+      'on the light deployment, whose answers a recording would file under gpt-main',
+      () => refused(['--live', '--record'], '--record needs AI_LIGHT_DEPLOYMENT off', { AI_LIGHT_DEPLOYMENT: 'on' }),
+      timeout,
+    );
     it(
       'outside dev and local, with --repeat, and an unknown or taskless --case',
       () => {

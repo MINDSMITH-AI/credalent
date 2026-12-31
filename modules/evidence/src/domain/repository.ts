@@ -121,6 +121,12 @@ export const authorshipShare = (a: Authorship) => ({
   denominator: a.totalCommits,
 });
 
+/** Whether anyone else has a commit in the measured history: only then does the repository show a second person. */
+// shortcut: a count, so a bot's commit (a dependency update) reads as someone else's; leave bot authors out of it if
+// pilot repositories show a candidate's own organisation passing on bot commits alone.
+export const othersCommitted = (a: Pick<Authorship, 'totalCommits' | 'authoredCommits'>) =>
+  a.totalCommits > a.authoredCommits;
+
 /**
  * clear: at least three quarters of the commits are the candidate's; shared: at least a quarter; minor: some, but less;
  * unmatched: no commit of the candidate's own work (none matched, only generated-only ones, or no commits at all). An
@@ -242,6 +248,16 @@ export function authorshipExcerpt(a: Authorship): string {
 
 export const AUTHORSHIP_LIMIT =
   'Measured from the commit history of the default branch; does not show code quality or who reviewed the work.';
+
+/**
+ * Authorship is a share of commit counts, so a repository pushed in one or two commits reads "clear" whoever wrote the
+ * code (AIV-P1-790). Such a history shows the code, not it being written: every link from it says so and is Medium at most.
+ */
+// shortcut: a count, so the same code split over three commits passes; compare the files with public code if pilot
+// repositories show copied work.
+export const SHORT_HISTORY_COMMITS = 2;
+export const SHORT_HISTORY_LIMIT =
+  'The whole history is one or two commits: it shows the code, not how or by whom it was written.';
 
 /** How much of a test plan or spec file an excerpt keeps (AIV-P1-186). */
 export const TEST_FILE_EXCERPT_CHARS = 4000;

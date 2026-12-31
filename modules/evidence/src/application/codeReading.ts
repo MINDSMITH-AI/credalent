@@ -26,6 +26,7 @@ import {
   readingExcerpt,
   readingStrength,
   readmeFirstSection,
+  supportedLevel,
   type CodeFinding,
   type CodeReading,
 } from '../domain/codeReading.ts';
@@ -250,7 +251,7 @@ export async function readCandidateCode(
       });
       await done({
         status: 'read',
-        level: answer.level,
+        level: supportedLevel(answer.level, findings),
         purpose: answer.purpose,
         language: answer.language,
         limit: answer.limit,

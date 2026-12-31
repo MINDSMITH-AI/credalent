@@ -38,6 +38,8 @@ const env = z
   .object({
     DATABASE_URL: z.url({ protocol: /^postgres(ql)?$/ }),
     AZURE_CLIENT_ID: z.string().optional(),
+    // As the worker's (main.ts): the "What it rests on" line is a light task.
+    AI_LIGHT_DEPLOYMENT: z.enum(['on', 'off']).default('off'),
   })
   .parse(process.env);
 // Two connections: each job's transaction holds one while the model's budget is charged on the other (AIV-P1-423); a
@@ -60,6 +62,7 @@ const reassess = systemConsumer(
     ai: createAiClient({
       provider: providerFromEnv(process.env, credentialFor(env.AZURE_CLIENT_ID)),
       budget: createAiTokenBudget(db),
+      light: env.AI_LIGHT_DEPLOYMENT === 'on',
     }),
     identifiersOf,
     now,
