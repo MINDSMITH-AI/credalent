@@ -36,7 +36,7 @@ export type Version = { promptVersion: string; model: string };
 export type ReleaseMoves = {
   from: Version;
   to: Version;
-  /** The first run on `to` in this workspace. */
+  /** The first run on `to` on the platform. */
   firstRunAt: Date;
   people:
     | 'too_few'
@@ -94,18 +94,22 @@ const SETTLE_MS = 24 * 60 * 60 * 1000;
  * unchanged assessment stores no result. A pair is compared when both runs read the same sources on the same scoring
  * guide, the scores before and after used the same guide and scoring policy, a score stood before, and no person
  * changed anything between the earlier run and the new score; the rest are "not comparable", never a move. A move is
- * 1 point or more. A version that was already running here before the other first ran is a rollback, not a release.
+ * 1 point or more. A version that was already running on the platform before the other first ran is a rollback, not
+ * a release.
  * shortcut: "the same sources" is the same source ids; a source read again under its id (a repository re-read) still
  * compares. Compare item times per source when that shows in the counts.
  * shortcut: a result the same run causes again within a day (a code reading published on it) reads as the release's;
  * store the cause on assessment.result when that shows.
- * shortcut: a run whose assessment failed reads as "stood", like one that changed nothing.
+ * shortcut: a run whose assessment failed reads as "stood", like one that changed nothing; so does a run whose
+ * person another event scored first, in the moment between the run's storing and its own assessment.
  */
 export function releaseMoves(
   runs: readonly RunFact[],
   changes: readonly RunChange[],
   scores: readonly ScoreFact[],
   interviews: readonly InterviewFact[],
+  /** When each version first ran on the platform, in any workspace; without one, in this workspace. */
+  firstRuns: readonly (Version & { at: Date })[] = [],
 ): ReleaseMoves[] {
   const pairOfRun = new Map(runs.map((run) => [run.id, pairOf(run)]));
   const scoresOf = grouped(scores, pairOf);
@@ -118,12 +122,9 @@ export function releaseMoves(
     ],
     (t) => t.key,
   );
-  // When each version first ran in this workspace, for anybody.
-  const firstRun = new Map<string, Date>();
-  for (const run of runs) {
-    const first = firstRun.get(keyOf(run));
-    if (!first || run.createdAt < first) firstRun.set(keyOf(run), run.createdAt);
-  }
+  // When each version first ran, for anybody: a release is its first appearance on the platform.
+  const firstRun = firstRunsOf(runs);
+  for (const first of firstRuns) firstRun.set(keyOf(first), first.at);
   const releases = new Map<string, { from: Version; to: Version; firstRunAt: Date; moves: number[]; other: number }>();
 
   for (const [pair, unordered] of grouped(runs, pairOf)) {
@@ -138,10 +139,14 @@ export function releaseMoves(
       if (!earlier || !first || keyOf(earlier) === keyOf(run)) return;
       const [began, earlierBegan] = [firstRun.get(keyOf(run)), firstRun.get(keyOf(earlier))];
       if (!began || !earlierBegan || began < earlierBegan) return;
-      const before = results.findLast((score) => score.assessedAt < run.createdAt);
       const after = results.find(
         (score) => score.mappingId === run.id && score.assessedAt.getTime() - run.createdAt.getTime() <= SETTLE_MS,
       );
+      // The score the new result replaced, whatever caused it: a change from another cause while the run was read is
+      // not the run's. With no new result, the score in force when the run started.
+      const before = after
+        ? results[results.indexOf(after) - 1]
+        : results.findLast((score) => score.assessedAt < run.createdAt);
       const until = after?.assessedAt ?? run.createdAt;
       const [candidateId = ''] = pair.split(' ');
       const comparable =
@@ -151,8 +156,8 @@ export function releaseMoves(
         sameSet(earlier.sourceIds, run.sourceIds) &&
         [before, after].every((score) => !score || score.rubricVersionId === run.rubricVersionId) &&
         (!before || !after || before.policyVersion === after.policyVersion) &&
-        // A new score with none before it: nothing was cited before, or the earlier assessment failed. No one can tell.
-        (before !== undefined || after === undefined) &&
+        // A first assessment always stores a result, so no score before means the person was never assessed.
+        before !== undefined &&
         ![...(touched.get(pair) ?? []), ...(touched.get(candidateId) ?? [])].some(
           (t) => t.at > earlier.createdAt && t.at <= until,
         );
@@ -197,6 +202,16 @@ export function releaseMoves(
         },
       };
     });
+}
+
+/** When each prompt version and model first ran among these runs. */
+function firstRunsOf(runs: readonly RunFact[]): Map<string, Date> {
+  const firstRun = new Map<string, Date>();
+  for (const run of runs) {
+    const first = firstRun.get(keyOf(run));
+    if (!first || run.createdAt < first) firstRun.set(keyOf(run), run.createdAt);
+  }
+  return firstRun;
 }
 
 /**

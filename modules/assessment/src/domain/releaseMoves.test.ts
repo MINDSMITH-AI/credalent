@@ -140,7 +140,22 @@ describe('Scenario: Only what the release itself moved is a move', () => {
     expect(only(releaseMoves(runs, [], [...stood, ...later], []))?.people).toMatchObject({ compared: 6, moved: 0 });
   });
 
-  // SAFETY: mutation check: removed the `before !== undefined || after === undefined` term -> this test failed
+  // SAFETY: mutation check: took the score before as the last one before the run started -> this test failed
+  it("measures the run's own move: a score another cause stored while the run was read is where it starts", () => {
+    const { runs, scores } = released(6, 50, () => 81);
+    // A minute into each run a reviewed work sample scores the person 80; the run's own result then says 81.
+    const between = runs
+      .filter((r) => r.promptVersion === V9.promptVersion)
+      .map((r) => score(r.candidateId, 80, new Date(day(5).getTime() + 60_000)));
+    expect(only(releaseMoves(runs, [], [...scores, ...between], []))?.people).toMatchObject({
+      compared: 6,
+      moved: 6,
+      medianMove: 1,
+      largestMove: { from: 0, to: 4 },
+    });
+  });
+
+  // SAFETY: mutation check: removed the `before !== undefined` term -> this test failed
   it('a new score with none stored before it is not comparable: the earlier assessment may have failed', () => {
     const { runs, scores } = released(6, 0, () => 60);
     expect(
@@ -151,8 +166,8 @@ describe('Scenario: Only what the release itself moved is a move', () => {
         [],
       ),
     ).toEqual([{ from: V8, to: V9, firstRunAt: day(5), people: 'too_few' }]);
-    // With nothing stored before or after, nothing was cited either time: compared, and not moved.
-    expect(only(releaseMoves(runs, [], [], []))?.people).toMatchObject({ compared: 6, moved: 0 });
+    // With nothing stored at all the people were never assessed: a first assessment always stores a result.
+    expect(only(releaseMoves(runs, [], [], []))?.people).toBe('too_few');
   });
 
   // SAFETY: mutation check: removed the `began < earlierBegan` return -> this test failed
@@ -163,6 +178,22 @@ describe('Scenario: Only what the release itself moved is a move', () => {
       run(p, V8, day(7)),
     ]);
     expect(releaseMoves([...base.runs, ...late], [], base.scores, []).map((r) => [r.from, r.to])).toEqual([[V8, V9]]);
+  });
+
+  // SAFETY: mutation check: ignored the platform's first runs handed in -> this test failed
+  it('a workspace that first ran the new version, then the old one, shows no release: the platform ran the old one first', () => {
+    const here = ['p-0', 'p-1', 'p-2', 'p-3', 'p-4'].flatMap((p) => [run(p, V9, day(6)), run(p, V8, day(7))]);
+    const platform = [
+      { ...V8, at: day(1) },
+      { ...V9, at: day(5) },
+    ];
+    expect(releaseMoves(here, [], [], [], platform)).toEqual([]);
+    // And a workspace whose first run of all was on the new version still shows the real release, dated by the platform.
+    const base = released(5, 50, () => 55);
+    const mixed = [run('early-bird', V9, day(1, 8)), ...base.runs];
+    expect(releaseMoves(mixed, [], base.scores, [], platform).map((r) => [r.from, r.to, r.firstRunAt])).toEqual([
+      [V8, V9, day(5)],
+    ]);
   });
 
   it('dates a release by the first run on the version for anybody, a newcomer included', () => {

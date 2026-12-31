@@ -109,8 +109,13 @@ export interface ReleaseEffects {
     facts: {
       runs: readonly RunFact[];
       changes: readonly RunChange[];
-      /** The audit log's `score.changed` entries caused by a mapping run: which stored result each run caused. */
+      /**
+       * The audit log's `score.changed` entries of cause `evidence`: the stored result and the cause's id, a mapping
+       * run's for a result a run caused (another id, such as a source's, matches no run and is ignored).
+       */
       causes: readonly { resultId: string; mappingId: string }[];
+      /** When each prompt version and model first ran on the platform, in any workspace: what makes a release one. */
+      firstRuns: readonly { promptVersion: string; model: string; at: Date }[];
     },
   ): Promise<{ releases: ReleaseMoves[]; overrides: OverrideCounts[] }>;
 }

@@ -91,6 +91,10 @@ async function read(workspaceId: string) {
   return createReleaseEffects(app).effectsFor(workspaceId, {
     ...facts,
     causes: causes.map((cause) => ({ resultId: cause.resultId, mappingId: cause.causeId })),
+    firstRuns: [
+      { promptVersion: V8, model: MODEL, at: new Date(day(1)) },
+      { promptVersion: V9, model: MODEL, at: new Date(day(5)) },
+    ],
   });
 }
 
@@ -109,7 +113,8 @@ beforeAll(async () => {
   gulf = await workspace('Gulf Talent Partners');
 
   // Meridian Talent: eight people mapped on @8 and again on @9. Five moved (+4, -6, +11, +7, -8), one kept their score
-  // with a new result, one kept it with none, and one's second run also read a new source.
+  // with a new result (and had a level changed by hand between the runs), one kept it with none, and one's second run
+  // also read a new source.
   const nines = await released(meridian, [54, 44, 61, 57, 42, 50, null]);
   await scoreFrom(meridian, person(7), await run(meridian, person(7), V8, day(1)), 50, day(1, 10));
   await scoreFrom(meridian, person(7), await run(meridian, person(7), V9, day(5), [CV, REFERENCE]), 80, day(5, 10));
@@ -132,6 +137,18 @@ beforeAll(async () => {
         'contradiction', ${ALEX}, ${day(6)}, 'Synthetic reason.', 'A limit.', ${day(5)})`);
     await tx.execute(sql`insert into audit.entry (id, workspace_id, occurred_at, actor_type, actor_id, action, subject_type, subject_id, note)
       values (${fresh()}, ${meridian}, ${day(6, 11)}, 'user', ${ALEX}, 'evidence.level_changed', 'evidence_item', ${itemId}, 'Synthetic reason.')`);
+    // Person 5: a level changed twice on an item recorded from its source (no run wrote it), once between the runs.
+    const recorded = fresh();
+    await tx.execute(sql`insert into evidence.source (id, workspace_id, candidate_id, kind, label, captured_at, synthetic, created_at)
+      values (${recorded}, ${meridian}, ${person(5)}, 'document', 'Synthetic notes', ${day(1)}, true, ${day(1)})`);
+    const recordedItem = fresh();
+    await tx.execute(sql`insert into evidence.item (id, workspace_id, source_id, candidate_id, excerpt, provenance,
+        strength, limit_statement, synthetic, created_at)
+      values (${recordedItem}, ${meridian}, ${recorded}, ${person(5)}, 'Synthetic excerpt.', 'submitted', 'supporting',
+        'A limit.', true, ${day(1)})`);
+    for (const at of [day(3), day(9)])
+      await tx.execute(sql`insert into audit.entry (id, workspace_id, occurred_at, actor_type, actor_id, action, subject_type, subject_id, note)
+        values (${fresh()}, ${meridian}, ${at}, 'user', ${ALEX}, 'evidence.level_changed', 'evidence_item', ${recordedItem}, 'Synthetic reason.')`);
     // And a score changed after an interview for person 1: new information, counted apart.
     const changed = fresh();
     await tx.execute(sql`insert into assessment.result (id, workspace_id, candidate_id, job_id, rubric_version_id, policy_version,
@@ -164,11 +181,11 @@ describe('Scenario: What moved after a release', () => {
         firstRunAt: new Date(day(5)),
         // Moves of 4, 6, 7, 8 and 11: the median is 7 and the largest sits in "10 to 14".
         people: {
-          compared: 7,
+          compared: 6,
           moved: 5,
           up: 3,
           down: 2,
-          notComparable: 1,
+          notComparable: 2,
           medianMove: 7,
           largestMove: { from: 10, to: 14 },
         },
@@ -186,14 +203,32 @@ describe('Scenario: What moved after a release', () => {
 describe('Scenario: A new source is not a release effect', () => {
   it('the person whose second run read a new source is "not comparable", and their 30-point change is no move', async () => {
     const [release] = (await read(meridian)).releases;
-    expect(release?.people).toMatchObject({ notComparable: 1, largestMove: { from: 10, to: 14 } });
+    expect(release?.people).toMatchObject({ notComparable: 2, largestMove: { from: 10, to: 14 } });
+  });
+
+  // SAFETY: mutation check: restored isNotNull(item.mappingId) in mappingRunFacts -> this test and the release counts failed
+  // SAFETY: mutation check: kept one time per changed item (the last listed) -> this test and the release counts failed
+  it('a level a person changed between the runs, on an item no run wrote, makes the pair "not comparable"', async () => {
+    const audit = createAudit(app);
+    const changed = await audit.listSubjectsOf(meridian, 'evidence.level_changed');
+    // Oldest first, so a read that kept only the last time of an item would keep day 9 and miss day 3.
+    const ordered = changed.toSorted((a, b) => a.occurredAt.getTime() - b.occurredAt.getTime());
+    const facts = await createMappingRunReads(app).factsFor(
+      meridian,
+      ordered.map((entry) => ({ itemId: entry.subjectId, at: entry.occurredAt })),
+    );
+    const unmapped = facts.changes.filter((change) => change.mappingId === null);
+    expect(unmapped.map((change) => [change.candidateId, change.at.toISOString()])).toEqual([
+      [person(5), day(3)],
+      [person(5), day(9)],
+    ]);
   });
 
   // SAFETY: mutation check: read no causes from the audit log (every result's run unknown) -> this test and three more of this file failed
   it('a score changed three weeks later by something else is no move: only the result the run caused counts', async () => {
     // Person 6 stood at 50 after @9 and reads 90 today; were that a move, 6 would have moved and the band be "40 to 44".
     const [release] = (await read(meridian)).releases;
-    expect(release?.people).toMatchObject({ compared: 7, moved: 5, largestMove: { from: 10, to: 14 } });
+    expect(release?.people).toMatchObject({ compared: 6, moved: 5, largestMove: { from: 10, to: 14 } });
   });
 });
 
@@ -243,7 +278,7 @@ describe('Scenario: An erased person is no longer counted', () => {
     await admin.execute(sql`delete from assessment.result where candidate_id = ${person(0)}`);
     const { releases, overrides } = await read(meridian);
     // Four moves are left: too few for a median or a band.
-    expect(releases[0]?.people).toMatchObject({ compared: 6, moved: 4, up: 2, down: 2, medianMove: null });
+    expect(releases[0]?.people).toMatchObject({ compared: 5, moved: 4, up: 2, down: 2, medianMove: null });
     // The audit entries of the level change and of the scores stay, but name an item and results that are gone.
     expect(overrides[1]?.people).toEqual({ assessed: 7, overridden: 0, interviewChanged: 1 });
   });

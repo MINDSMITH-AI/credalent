@@ -35,7 +35,7 @@ export async function releaseEffects(
     .from(interviewChange)
     .where(eq(interviewChange.workspaceId, workspaceId));
   return {
-    releases: releaseMoves(facts.runs, facts.changes, scores, interviews),
+    releases: releaseMoves(facts.runs, facts.changes, scores, interviews, facts.firstRuns),
     overrides: overrideCounts(facts.runs, facts.changes, interviews),
   };
 }

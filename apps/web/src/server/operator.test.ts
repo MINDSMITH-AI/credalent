@@ -741,10 +741,12 @@ describe('releaseReads', () => {
     expect(release.effectsFor).not.toHaveBeenCalled();
   });
 
+  // SAFETY: mutation check: handed the assessment read no first runs -> this test failed
   it("hands the audit log's changed items to the evidence read, its runs and the run behind each result to the assessment read, and returns the counts by workspace name", async () => {
     session.mockResolvedValue(PIA);
     const at = new Date('2027-01-06T09:00:00Z');
-    const facts = { runs: [], changes: [{ mappingId: 'run-1', candidateId: 'person-1', at }] };
+    const run = { id: 'run-1', promptVersion: 'evidence.mapToCompetency@9', model: 'gpt-4.1-mini', createdAt: at };
+    const facts = { runs: [run], changes: [{ mappingId: 'run-1', candidateId: 'person-1', at }] };
     listScoreCauses.mockResolvedValueOnce([{ resultId: 'result-1', causeId: 'run-1' }]);
     const counts = {
       releases: [],
@@ -761,6 +763,8 @@ describe('releaseReads', () => {
     expect(release.effectsFor).toHaveBeenLastCalledWith(summary.id, {
       ...facts,
       causes: [{ resultId: 'result-1', mappingId: 'run-1' }],
+      // The first run of each version across every workspace read.
+      firstRuns: [{ promptVersion: 'evidence.mapToCompetency@9', model: 'gpt-4.1-mini', at }],
     });
   });
 });

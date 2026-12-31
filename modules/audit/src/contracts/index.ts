@@ -76,8 +76,9 @@ export interface AuditContract {
   listSubjectsOf(workspaceId: string, action: Action): Promise<{ subjectId: string; occurredAt: Date }[]>;
   /**
    * Which stored result each `score.changed` entry of one cause recorded, with the cause's id (AIV-P2-252): for cause
-   * `evidence`, the mapping run that led to the result. Two opaque ids an entry; never a score, a level, an actor or a
-   * note. For the operator console's counts, in the workspace's own scope.
+   * `evidence`, the mapping run that led to the result, or the source, job or application another evidence event named.
+   * Two opaque ids an entry; never a score, a level, an actor or a note. For the operator console's counts, in the
+   * workspace's own scope.
    */
   listScoreCauses(workspaceId: string, cause: string): Promise<{ resultId: string; causeId: string }[]>;
   /**

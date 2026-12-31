@@ -67,6 +67,7 @@ export function auditStore(tx: Tx): AuditStore {
         .from(entry)
         .where(and(eq(entry.workspaceId, workspaceId), eq(entry.action, action)));
     },
+    // shortcut: reads every score change of the workspace; bound it by time when a workspace holds tens of thousands.
     async listScoreCauses(workspaceId, cause) {
       const rows = await tx
         .select({
