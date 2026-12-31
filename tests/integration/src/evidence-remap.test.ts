@@ -19,6 +19,7 @@ import {
   createEvidenceMappingHandlers,
   createMappingRemapSweep,
   readEvidenceForJobAsSystem,
+  readInspectedItemIdsAsSystem,
 } from '@credalent/evidence/composition';
 import type { IntakeContract } from '@credalent/intake';
 import {
@@ -752,6 +753,10 @@ describe('Feature: a code reading stored before the anchor rule counts by the sa
       expect(await rows(sql`select excerpt from evidence.item where id = ${itemId}`)).toEqual([
         { excerpt: `Level ${was} of 5 on Cost, ${LINES}` },
       ]);
+      // The read a decision pack makes of the items its stored summary cites.
+      expect(await withWorkspace(app, w, (tx) => readInspectedItemIdsAsSystem(tx, w, [itemId]))).toEqual(
+        new Set([itemId]),
+      );
       expect(await stageOf()).toEqual(stage);
       const ranking = await as(w, (ctx) => assessment.listRanking(ctx, job));
       expect(ranking.status === 'ranked' && ranking.rows.map((r) => r.candidateId)).toEqual([hessa]);
