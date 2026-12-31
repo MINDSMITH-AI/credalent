@@ -22,8 +22,11 @@ What the app does differently per environment is decided by `APP_ENV` and the se
 | Defender scans every upload (`malwareScanning`)               | no                           | no                  | yes; the app refuses to start without it     |
 | A workspace admin needs a second factor (`adminSecondFactor`) | no                           | no                  | yes; the app refuses to start without it     |
 | `gpt-main` deployment type                                    | Global Standard              | the same deployment | regional Standard in UAE North, never Global |
+| Short drafting tasks run on `gpt-light` (`aiLightDeployment`) | no                           | no                  | no; it has no `gpt-light`                    |
 | Share of traces kept                                          | all                          | all                 | half                                         |
 | Alerts go to                                                  | the team address, severity 3 | the same            | the owner, severity 1–2                      |
+
+`aiLightDeployment` sets `AI_LIGHT_DEPLOYMENT=on` on the web app and the worker (AIV-P1-791). Turn it on for dev or test only after the light tasks pass live on `gpt-light` ([ADR-006](../adr/ADR-006-ai-on-azure-foundry.md) points 1 and 8): first `aiLightModel = true` creates the deployment on the non-prod AI resource and changes nothing in the apps, then `APP_ENV=dev AI_LIGHT_DEPLOYMENT=on pnpm ai:eval --live --task <task>` for each of them, on the owner's word. Before `aiLightModel`: check that UAE North offers `gpt-4.1-nano` (`az cognitiveservices model list -l uaenorth`), and the owner accepts Global Standard for `gpt-light` in ADR-006 point 1, as three of its tasks read candidate evidence and AGENTS.md 1.10's exception names `gpt-main` alone.
 
 Sign-in: dev and test use the `credalentdev` External ID tenant, test with its own redirect URI (ADR-017, answer 5). The pilot's tenant was still open when ADR-017 was accepted (answer 7): the owner decides it before the pilot is applied ([pilot environment](pilot-environment.md), step 2).
 

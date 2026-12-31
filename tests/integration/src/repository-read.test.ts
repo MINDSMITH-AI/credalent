@@ -2153,7 +2153,8 @@ describe('Feature: AI reading of the candidate code against the anchored levels 
     }
     expect(await links(hessa.id)).toEqual([{ strength: 'medium', provenance: 'submitted', level: 4 }]);
     const [saved] = await readings(hessa.id);
-    expect(saved).toMatchObject({ status: 'read', level: 5, filesRead: 1, filesEligible: 1, commitSha: HEAD });
+    // AIV-P1-790: the model said 5 on findings at the level-3 anchor only, which support 4 at most.
+    expect(saved).toMatchObject({ status: 'read', level: 4, filesRead: 1, filesEligible: 1, commitSha: HEAD });
     expect(saved?.findings[0]).toMatchObject({
       path: 'tests/e2e/checkout.spec.ts',
       startLine: 1,

@@ -1,5 +1,5 @@
 import { annotateSpan, log, withSpan, type ListedValue } from '@credalent/observability';
-import { APICallError, embed as sdkEmbed, generateText, Output, type ModelMessage } from 'ai';
+import { APICallError, embed as sdkEmbed, generateText, Output, type LanguageModelUsage, type ModelMessage } from 'ai';
 import { z } from 'zod';
 import {
   checkOutput,
@@ -17,9 +17,11 @@ import {
   generateTasks,
   liveTaskAssist,
   maxAttempts,
+  routedDeployment,
   type Deployment,
   type EmbedTask,
   type GenerateTask,
+  type Usage,
 } from './config.ts';
 import type { AiProvider } from './providers.ts';
 import { CONTACT_EXTRACTION_TASKS, MissingIdentifiers, redactSources, type Identifiers } from './identifiers.ts';
@@ -201,7 +203,13 @@ export const UNTRUSTED_CONTENT_RULES = [
 export const templateVersionOf = (promptVersion: string) =>
   `${promptVersion}+${CITATION_RULES_VERSION}+${UNTRUSTED_CONTENT_RULES_VERSION}+${RETRY_RULES_VERSION}`;
 
-type Usage = { inputTokens: number; outputTokens: number };
+// shortcut: the Python AI service reports no cached count, so its calls are priced as uncached; read it when the service's
+// contract (service.ts serviceResponse) carries one.
+const usageOf = (usage: LanguageModelUsage): Usage => ({
+  inputTokens: usage.inputTokens ?? 0,
+  outputTokens: usage.outputTokens ?? 0,
+  cachedInputTokens: usage.inputTokenDetails.cacheReadTokens,
+});
 
 /**
  * Tokens spent per workspace and UTC day (`YYYY-MM-DD`), and the workspace's daily budget. Apps pass the PostgreSQL
@@ -235,6 +243,8 @@ export function createAiClient(options: {
   budget: TokenBudgetStore;
   /** The Python AI service (ADR-015), for tasks config.ts marks `service`; without it they throw AiUnavailable. */
   service?: AiService | undefined;
+  /** The gpt-light deployment exists here (`AI_LIGHT_DEPLOYMENT=on`): config.ts's `light` tasks run on it. */
+  light?: boolean;
   /** Each successful call's usage, for the eval's cost total (AIV-P2-031). */
   onUsage?: (deployment: Deployment, usage: Usage) => void;
   now?: () => number;
@@ -244,6 +254,7 @@ export function createAiClient(options: {
     provider,
     budget,
     service,
+    light = false,
     now = Date.now,
     sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms)),
   } = options;
@@ -343,6 +354,9 @@ export function createAiClient(options: {
           'credalent.ai.attempts': attempts,
           'gen_ai.usage.input_tokens': usage.inputTokens,
           'gen_ai.usage.output_tokens': usage.outputTokens,
+          ...(usage.cachedInputTokens !== undefined && {
+            'gen_ai.usage.cache_read.input_tokens': usage.cachedInputTokens,
+          }),
           // Micro-dollars, not cents: one call costs a fraction of a cent. An estimate for dashboards, never billing.
           'credalent.ai.cost_usd_micros': costMicros(deployment, usage),
         });
@@ -398,7 +412,7 @@ export function createAiClient(options: {
       identifiers?: Identifiers | undefined;
     }): Promise<Checked<z.infer<S>>> {
       const { task, schema, sources, identifiers } = input;
-      const settings = settingsOf(generateTasks, task);
+      const settings = { ...settingsOf(generateTasks, task), deployment: routedDeployment(task, light) };
       if (!/^[a-z][\w.-]{0,63}@\d{1,4}$/i.test(input.promptVersion))
         throw new Error('promptVersion must look like jobs.draftCompetencies@1');
       // Fails closed before any request or budget read, so a new candidate-source task cannot skip the replacer.
@@ -486,11 +500,7 @@ export function createAiClient(options: {
                 temperature: settings.temperature,
                 abortSignal,
               });
-              const usage = {
-                inputTokens: result.usage.inputTokens ?? 0,
-                outputTokens: result.usage.outputTokens ?? 0,
-              };
-              return { value: result.text, usage };
+              return { value: result.text, usage: usageOf(result.usage) };
             },
           ).catch((error: unknown) => {
             outcome(failedCallOutcome(error));
@@ -602,7 +612,7 @@ export function createAiClient(options: {
             temperature: settings.temperature,
             abortSignal,
           });
-          usage = { inputTokens: result.usage.inputTokens ?? 0, outputTokens: result.usage.outputTokens ?? 0 };
+          usage = usageOf(result.usage);
           return { value: result.text, usage };
         }).catch((error: unknown) => {
           outcome(failedCallOutcome(error));

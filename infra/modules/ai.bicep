@@ -10,6 +10,8 @@ param appIdentityPrincipalId string
 param aiEvalIdentityPrincipalId string
 @description('The AI service\'s identity (AIV-P2-068); empty when the service is not deployed.')
 param aiServiceIdentityPrincipalId string = ''
+@description('Creates gpt-light (main.bicep aiLightModel).')
+param aiLightModel bool = false
 
 var location = 'uaenorth' // ADR-011: explicit, so a group created elsewhere cannot move the account.
 // The subdomain must equal the name: @ai-sdk/azure builds <AZURE_OPENAI_RESOURCE_NAME>.openai.azure.com.
@@ -78,6 +80,21 @@ resource gptJudge 'Microsoft.CognitiveServices/accounts/deployments@2024-10-01' 
     raiPolicyName: contentFilterPolicy
   }
   dependsOn: [embeddingMain] // Azure rejects concurrent deployment writes on one account.
+}
+
+// Short drafting tasks that feed no score (packages/ai config.ts, AIV-P1-791). Created only with aiLightModel, so an
+// apply never stops on a model UAE North does not offer, or adds a Global Standard deployment nobody accepted.
+// Not on the pilot: it needs an in-region model (ADR-017 point 4), and none is confirmed for this tier.
+resource gptLight 'Microsoft.CognitiveServices/accounts/deployments@2024-10-01' = if (env != 'pilot' && aiLightModel) {
+  parent: account
+  name: 'gpt-light'
+  sku: { name: env != 'pilot' ? 'GlobalStandard' : 'Standard', capacity: 50 } // the same form as above: pilot-params.test.mjs checks it
+  properties: {
+    model: { format: 'OpenAI', name: 'gpt-4.1-nano', version: '2025-04-14' }
+    versionUpgradeOption: 'NoAutoUpgrade'
+    raiPolicyName: contentFilterPolicy
+  }
+  dependsOn: [gptJudge] // Azure rejects concurrent deployment writes on one account.
 }
 
 // Cognitive Services OpenAI User: call deployments, nothing else. Scoped to this account only.

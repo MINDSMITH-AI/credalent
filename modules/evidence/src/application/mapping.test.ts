@@ -14,6 +14,7 @@ const link = (sourceId: string, excerpt: string, competencyId = LLM) => ({
   sourceId,
   provenance: 'submitted' as const,
   excerpt,
+  level: 3,
 });
 const compareWith = (answer: number[] | null) => vi.fn<Parameters<typeof comparePairs>[4]>(async () => answer);
 const run = (

@@ -135,6 +135,9 @@ const webEnvSchema = z
     // AIV-P2-182: the worker sends the 09:00 summary, so the emails it replaces are left to it. Set by the same Bicep
     // change on web and worker; unset, each of those emails goes alone, as before.
     NEEDS_YOU_SUMMARY: z.enum(['on', 'off']).default('off'),
+    // `on` only where the gpt-light deployment exists and its tasks passed the live eval on it (infra/modules/ai.bicep,
+    // AIV-P1-791); off, every task runs on gpt-main.
+    AI_LIGHT_DEPLOYMENT: z.enum(['on', 'off']).default('off'),
     // AIV-P5-014: Credalent's own team inbox, where the website's "Tell us the role you need" goes. Unset (or OUTBOUND
     // off), the button is hidden and nothing is sent.
     // shortcut: not in infra/modules/web.bicep yet, so an Azure environment shows no button; add it as a parameter there

@@ -1,7 +1,13 @@
 // Evidence mapped to a job's competencies (AIV-P1-027): the deterministic guards after the model. Pure. The model only
 // suggests a strength; these rules decide what is stored, and the lowest applicable cap wins. A gap is never negative
 // evidence: it lowers nothing and is never a reason to reject (AGENTS.md 1.6).
-import { NO_LOGIN_LIMIT, AUTHORSHIP_LIMIT, strengthCapOf, type AuthorshipClass } from './repository.ts';
+import {
+  NO_LOGIN_LIMIT,
+  AUTHORSHIP_LIMIT,
+  SHORT_HISTORY_LIMIT,
+  strengthCapOf,
+  type AuthorshipClass,
+} from './repository.ts';
 import type { Provenance, SourceKind, Strength } from './evidence.ts';
 import type { Citation, GradeReason, SkillGrade } from './skill-signals/classify.ts';
 
@@ -17,6 +23,9 @@ export const ANSWER_LINK_LIMIT =
 /** The limit of real work no second source has checked (AIV-P1-273), and the check that would make it Strong. */
 export const SECOND_SOURCE_LIMIT =
   'Real work with clear authorship, not yet checked by a second source: Medium until an independent source confirms it.';
+/** The limit of the candidate's own account where an independent source shows less than it claims (AIV-P1-790). */
+export const CONFIRMED_LEVEL_LIMIT =
+  "The candidate's own account: a claim above the level an independent source shows for this competency.";
 export const SECOND_SOURCE_CHANGE =
   'A second, independent source would make this Strong: a reference call from someone who saw the work, or a pull request another maintainer merged.';
 
@@ -68,6 +77,8 @@ export type MapSource = {
   authorship: AuthorshipClass | null;
   /** Whether the repository read matched commits by a GitHub login the candidate proved; false for other kinds. */
   hasLogin: boolean;
+  /** A repository whose whole history is SHORT_HISTORY_COMMITS commits or fewer (AIV-P1-790); false for other kinds. */
+  shortHistory: boolean;
   /**
    * A note the candidate wrote on the upload page (AIV-P1-286): their own words with nothing to inspect, so every link
    * from it is a claim whatever the model labels it, and never an origin that corroborates (AGENTS.md 1.6).
@@ -85,6 +96,8 @@ export type MapSource = {
   documentSpans: { start: number; end: number }[];
   /** Spans of the grade lines that say the scan found nothing or could not tell: quoting one is no evidence at all. */
   noEvidenceSpans: { start: number; end: number }[];
+  /** Spans of the comment lines in a repository's test files (AIV-P1-790): the candidate's own words, not code. */
+  commentSpans: { start: number; end: number }[];
   /** Spans of a repository's test files (AIV-P1-186): code, and comments in the candidate's own words. */
   fileSpans: { start: number; end: number; path?: string; competencyIds?: readonly string[] }[];
   /** Each skill-grade line by skill (`blockEnd`: the end of its file citations): for the skill's competencies only. */
@@ -128,7 +141,11 @@ export type RunSource = { sourceId: string; fingerprint: string; links: SourceLi
  */
 const REQUEST_SHAPE = 'one source a request';
 /** How links are asked for (AIV-P1-744): when it changes, everyone in play is mapped again (`createMappingRemapSweep`). */
-export const mappingMethod = (promptVersion: string) => `${promptVersion}, ${REQUEST_SHAPE}`;
+// Raised when a guard changes what a stored link counts (AIV-P1-790): not in the fingerprint, so the sweep's runs reuse
+// every unchanged source's links, with no mapping call, and only judge them again. A candidate whose links the guards
+// change gets new items, so a job with skills maps theirs to its skills once more (assessment's skill fingerprint).
+const GUARDS = 'guards 2';
+export const mappingMethod = (promptVersion: string) => `${promptVersion}, ${REQUEST_SHAPE}, ${GUARDS}`;
 export const sourceFingerprint = (
   hash: (input: string) => string,
   text: string,
@@ -254,11 +271,10 @@ export function guardLinks(input: {
       }
       // SAFETY: a repository's declaration (its name, a README or manifest line, a grade line below STRONG) shows no use:
       // a claim whatever the model labels it, so it is never an origin that corroborates and counts (AGENTS.md 1.6).
-      // Inside a test file the model's claim label stands: a comment there is the candidate's own prose. Any other
-      // repository line was read from the work: Candidate-submitted whatever the label (the prompt's rule 3). Touching
-      // a declaration at all is enough: a quote across two declaration lines is no more than either.
-      // shortcut: inside a test file, prose versus code rests on the model's label; split comments out deterministically
-      // if pilot data shows the model labels a candidate's comment as submitted.
+      // Inside a test file a comment is the candidate's own prose: a quote touching a comment line is a claim whatever
+      // the model labels it (AIV-P1-790), and the model's claim label stands for the rest. Any other repository line was
+      // read from the work: Candidate-submitted whatever the label (the prompt's rule 3). Touching a declaration or a
+      // comment at all is enough: a quote across two such lines is no more than either.
       const claim =
         cv ||
         source.claimOnly ||
@@ -273,6 +289,7 @@ export function guardLinks(input: {
               )) ||
             source.gradeLines.some((l) => citation.start < l.blockEnd && l.start < citation.end) ||
             overlaps(source.declarationSpans, citation.start, citation.end) ||
+            overlaps(source.commentSpans, citation.start, citation.end) ||
             (link.label === 'claim' && overlaps(source.fileSpans, citation.start, citation.end))
           : link.label === 'claim');
       const caps: Strength[] = [];
@@ -300,7 +317,13 @@ export function guardLinks(input: {
         // SAFETY: a test plan is the candidate's own description of their work: never Strong, whatever else it quotes.
         if (overlaps(source.documentSpans, citation.start, citation.end)) caps.push('medium');
       } else if (source.kind !== 'cv') caps.push(KINDS[source.kind].cap);
-      const ceiling = lowest(...caps, ...(claim ? (['supporting'] as const) : []));
+      // SAFETY: commit counts cannot show who wrote code that arrived in one or two commits: never Strong (AIV-P1-790).
+      // Outside `caps`: it bounds work that counts, never the level a claim may still widen "up to N" by.
+      const ceiling = lowest(
+        ...caps,
+        ...(claim ? (['supporting'] as const) : []),
+        ...(source.shortHistory ? (['medium'] as const) : []),
+      );
       // A model quote of a grade line already backed, in whole or in part, is the same evidence: one link.
       const duplicate = kept.some(
         (k) => k.competencyId === link.competencyId && k.sourceId === source.id && k.start === citation.start,
@@ -328,11 +351,13 @@ export function guardLinks(input: {
             ? source.answerLink
               ? ANSWER_LINK_LIMIT
               : CLAIM_LIMIT
-            : source.kind === 'repository' && source.authorship && citation.quote.startsWith('authored ')
-              ? source.hasLogin
-                ? AUTHORSHIP_LIMIT
-                : NO_LOGIN_LIMIT
-              : link.limit,
+            : source.shortHistory
+              ? SHORT_HISTORY_LIMIT
+              : source.kind === 'repository' && source.authorship && citation.quote.startsWith('authored ')
+                ? source.hasLogin
+                  ? AUTHORSHIP_LIMIT
+                  : NO_LOGIN_LIMIT
+                : link.limit,
         ceiling,
       };
       kept.push(stored);
@@ -342,7 +367,7 @@ export function guardLinks(input: {
 }
 
 /**
- * Provenance and strength once corroboration is known (AIV-P1-029, AIV-P1-087): a corroborated Candidate-submitted link becomes "Independently corroborated"; otherwise one from the candidate's own account is a
+ * Provenance and strength once corroboration is known (AIV-P1-029, AIV-P1-087): a corroborated Candidate-submitted link becomes "Independently corroborated" (the candidate's own account only where the level confirmed reaches its own, AIV-P1-790); otherwise one from the candidate's own account is a
  * claim, at most Supporting, so it counts zero in the backed score and only widens "up to N if claims hold" (AGENTS.md
  * 1.6). Then Strong is kept only by a corroborated link (AIV-P1-273, owner decision of 5 Dec 2026): the Rubric page's
  * Strong is "checked by a second source".
@@ -352,7 +377,8 @@ export function settleProvenance<
 >(
   links: readonly L[],
   sources: readonly Pick<MapSource, 'id' | 'kind' | 'answerLink' | 'limit' | 'issuerConfirmed'>[],
-  corroborated: ReadonlySet<L>,
+  /** `corroboratedItems`' answer: each corroborated link and the level it is confirmed at (Infinity: no bound). */
+  corroborated: ReadonlyMap<L, number>,
 ): L[] {
   const byId = new Map(sources.map((s) => [s.id, s]));
   const settle = (l: L): L => {
@@ -362,13 +388,20 @@ export function settleProvenance<
     // SAFETY: an interviewer's note or summary is one person's word about the candidate: other sources on the
     // competency never make it "Independently corroborated" (AGENTS.md 1.6, AIV-P1-115). A backstop: the mapping run
     // already keeps linked interview notes out.
-    if (corroborated.has(l) && kind !== 'interview_note') return { ...l, provenance: 'corroborated' };
-    if (!kind || kind === 'repository' || kind === 'cv' || !KINDS[kind].ownAccount || source?.issuerConfirmed) return l;
+    const own = !!kind && kind !== 'repository' && kind !== 'cv' && KINDS[kind].ownAccount && !source?.issuerConfirmed;
+    // SAFETY: what the candidate wrote about their own work is confirmed only when the independent source shows at
+    // least its level (AIV-P1-790, AGENTS.md 1.6). Above that it stays a claim: the independent source's own link
+    // already counts what it shows, and the account still widens "up to N", so a weak confirmation lowers nothing.
+    const above = own && (corroborated.get(l) ?? Infinity) < l.level;
+    if (corroborated.has(l) && kind !== 'interview_note' && !above) return { ...l, provenance: 'corroborated' };
+    if (!own) return l;
+    const limit = above ? CONFIRMED_LEVEL_LIMIT : source?.answerLink ? ANSWER_LINK_LIMIT : OWN_ACCOUNT_LIMIT;
     return {
       ...l,
       provenance: 'claim',
       strength: lowest(l.strength, 'supporting'),
-      limit: source?.limit ?? (source?.answerLink ? ANSWER_LINK_LIMIT : OWN_ACCOUNT_LIMIT),
+      // Beside the limit its kind keeps (AIV-P1-561), never in place of it.
+      limit: source?.limit ? (above ? `${source.limit} ${limit}` : source.limit) : limit,
     };
   };
   return links.map(settle).map((l) =>
@@ -519,12 +552,47 @@ export function rankChanges(input: {
   return { changes, uncited };
 }
 
+const COMMENT_LINE = /^(?:\/\/|#(?:\s|$)|--\s)/;
+const COMMENT_BLOCKS = [
+  ['/*', '*/'],
+  ['<!--', '-->'],
+] as const;
+
+/**
+ * The spans of a code file's comment lines, `offset` on: a line that opens with a line-comment mark, and every line of
+ * a block comment that opens a line.
+ */
+// shortcut: by the commonest marks, whatever the language, and whole lines only. Not found, so the model's label still
+// decides them: a comment after code on its line or inside JSX braces, `#comment` with no space (a private field's `#`
+// and a C directive open a line the same way), and a docstring (`"""` also opens and closes a string of data, and
+// taking the code after one for prose would cost a candidate real work). A `# ` or `-- ` line inside a multi-line string
+// is taken for a comment, and so is live code quoted where a commented-out copy of it comes first (a quote resolves to
+// its first place); so is code after a block comment closed on its own line (`/* a */ code()`), and every line after
+// a `/*` that opens a line of a multi-line string and never closes. Read comments per language if pilot repositories
+// show prose passing as code, or code as prose.
+export function commentLines(text: string, offset = 0): { start: number; end: number }[] {
+  const spans: { start: number; end: number }[] = [];
+  let close: string | null = null;
+  let at = offset;
+  for (const line of text.split('\n')) {
+    const code = line.trim();
+    const open: readonly [string, string] | undefined = close
+      ? undefined
+      : COMMENT_BLOCKS.find(([mark]) => code.startsWith(mark));
+    if (close || open || COMMENT_LINE.test(code)) spans.push({ start: at, end: at + line.length });
+    if (open) close = code.includes(open[1], open[0].length) ? null : open[1];
+    else if (close && code.includes(close)) close = null;
+    at += line.length + 1;
+  }
+  return spans;
+}
+
 /**
  * The text the model sees for one source: its label, its items' excerpts, then a repository's skill grades and their
  * file citations as measured facts, one per line, then a repository's test files as "<path>:" and their text (AIV-P1-186),
  * test plans first, so a sentence a candidate copied from her plan into a spec resolves to the plan (a quote is found at
  * its first occurrence). Returns the spans that show no use on their own (the label, grade lines below STRONG and
- * declaration-level citation lines), each file's span with its path, the spans of the documents among them, and the
+ * declaration-level citation lines), each file's span with its path, the comment lines of the code files (`commentSpans`), the spans of the documents among them, and the
  * spans of the grade lines with no ceiling (NO_EVIDENCE, UNABLE_TO_VERIFY), which are evidence of nothing.
  */
 export function sourceText(
@@ -536,6 +604,7 @@ export function sourceText(
   text: string;
   declarationSpans: { start: number; end: number }[];
   fileSpans: { start: number; end: number; path: string }[];
+  commentSpans: { start: number; end: number }[];
   documentSpans: { start: number; end: number }[];
   noEvidenceSpans: { start: number; end: number }[];
   gradeLines: { skill: string; quote: string; start: number; end: number; blockEnd: number }[];
@@ -544,6 +613,7 @@ export function sourceText(
   let text = [label, ...excerpts].join('\n');
   const declarationSpans: { start: number; end: number }[] = [{ start: 0, end: label.length }];
   const fileSpans: { start: number; end: number; path: string }[] = [];
+  const commentSpans: { start: number; end: number }[] = [];
   const documentSpans: { start: number; end: number }[] = [];
   const noEvidenceSpans: { start: number; end: number }[] = [];
   const gradeLines: { skill: string; quote: string; start: number; end: number; blockEnd: number }[] = [];
@@ -570,7 +640,9 @@ export function sourceText(
     const span = { start: text.length, end: text.length + f.path.length + 2 + f.text.length };
     fileSpans.push({ ...span, path: f.path });
     if (f.document) documentSpans.push(span);
+    // A plan is prose throughout, held to Medium above; in code, a comment is the only prose.
+    else commentSpans.push(...commentLines(f.text, span.start + f.path.length + 2));
     text += `${f.path}:\n${f.text}`;
   }
-  return { text, declarationSpans, fileSpans, documentSpans, noEvidenceSpans, gradeLines };
+  return { text, declarationSpans, fileSpans, commentSpans, documentSpans, noEvidenceSpans, gradeLines };
 }

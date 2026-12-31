@@ -2422,3 +2422,74 @@ describe('Feature: A reviewed work sample is never mapped again (AIV-P2-114)', (
     }
   });
 });
+
+describe('Feature: A score never rests on more than its evidence shows (AIV-P1-790)', () => {
+  // SAFETY: mutation check: left `shortHistory` out of the mapped source in mapEvidence -> this test failed (the link
+  // kept "not yet checked by a second source", and no second run was stored)
+  it('Scenario: A link stored before a guard is judged again by it, with no mapping call', async () => {
+    approved = { [JOB]: V1 };
+    const youssef = await newCandidate('Youssef Aziz', 'youssef.aziz.guards@example.com');
+    const repoLine = 'authored 96 of 101 commits';
+    const sourceId = await as(ALEX, w1, async (ctx) => {
+      const { sourceId: id } = await evidence.requestRepositoryRead(ctx, {
+        candidateId: youssef,
+        url: 'https://github.com/youssef-credalent-example/ledger-suite',
+        githubLogin: 'youssef-credalent-example',
+        emails: [],
+        synthetic: true,
+      });
+      await provenAccount(ctx.tx, w1, youssef, id, 'youssef-credalent-example', JOB, ALEX, NOW);
+      await ctx.tx
+        .execute(sql`update evidence.repository_read set status = 'read', total_commits = 101, login_matched=true,
+        authored_commits = 96, generated_only_commits = 0, generated_checked = 96, commits_truncated = false,
+        files_inspected = 12 where source_id = ${id}`);
+      await ctx.tx.execute(sql`insert into evidence.item (id, workspace_id, source_id, candidate_id, excerpt,
+        provenance, strength, limit_statement, synthetic, created_at) values (gen_random_uuid(), ${w1}, ${id},
+        ${youssef}, ${repoLine}, 'submitted', 'medium', 'Measured from the commit history.', true, ${NOW.toISOString()})`);
+      return id;
+    });
+    completion = JSON.stringify({
+      links: [
+        {
+          competencyId: RETRIEVAL,
+          strength: 'strong',
+          label: 'submitted',
+          level: 5,
+          limit: 'Shows the suite, not who reviewed it.',
+          citations: cite('S1', repoLine),
+        },
+      ],
+      changes: [],
+    });
+    await mapNow(w1, youssef, JOB);
+    // Clear authorship and a proven login, one source: Medium until a second source confirms it.
+    expect(await stored(youssef)).toMatchObject([{ excerpt: repoLine, strength: 'medium', level: 4 }]);
+    const [before] = await stored(youssef);
+    expect(before?.['limit_statement']).toMatch(/not yet checked by a second source/);
+
+    // The same source as the model saw it (the stored excerpt is unchanged), measured as a two-commit history: what a
+    // link stored before the short-history guard looks like to the run that judges it again.
+    await as(ALEX, w1, (ctx) =>
+      ctx.tx.execute(sql`update evidence.repository_read set total_commits = 2, authored_commits = 2,
+        generated_checked = 2 where source_id = ${sourceId}`),
+    );
+    const requestsBefore = modelRequests;
+    await mapNow(w1, youssef, JOB);
+    expect(modelRequests).toBe(requestsBefore);
+    expect(await stored(youssef)).toMatchObject([
+      {
+        excerpt: repoLine,
+        provenance: 'submitted',
+        strength: 'medium',
+        level: 4,
+        limit_statement:
+          'The whole history is one or two commits: it shows the code, not how or by whom it was written.',
+      },
+    ]);
+    expect(await runsFor(w1, youssef, JOB)).toBe(2);
+    // A redelivery stores nothing more and still asks no model.
+    await mapNow(w1, youssef, JOB);
+    expect(await runsFor(w1, youssef, JOB)).toBe(2);
+    expect(modelRequests).toBe(requestsBefore);
+  });
+});
