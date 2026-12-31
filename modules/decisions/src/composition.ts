@@ -40,15 +40,7 @@ import {
 import { packStore, shareStore } from './infrastructure/repository.ts';
 import { hashToken, newToken } from './infrastructure/token.ts';
 import { listWorkspacePacks } from './infrastructure/workspacePacks.ts';
-import {
-  decision,
-  hire as hireTable,
-  inbox,
-  outbox,
-  pack as packTable,
-  packMember,
-  packShare,
-} from './infrastructure/schema.ts';
+import { decision, inbox, outbox, pack as packTable, packMember, packShare } from './infrastructure/schema.ts';
 
 export { decisionsErasure as personErasure } from './infrastructure/erasure.ts';
 
@@ -397,17 +389,13 @@ export function createOverrideReads(db: Db): OverrideReads {
           .where(and(eq(decision.workspaceId, workspaceId), inArray(decision.packId, recent)));
         return overriddenByMonth(rows);
       }),
-    decidedFor: (workspaceId, since) =>
+    packsDecidedSince: (workspaceId, since) =>
       withWorkspace(db, workspaceId, async (tx) => {
         const [packs] = await tx
           .select({ n: sql<number>`count(distinct ${decision.packId})::int` })
           .from(decision)
           .where(and(eq(decision.workspaceId, workspaceId), gte(decision.decidedAt, since)));
-        const [hires] = await tx
-          .select({ n: sql<number>`count(*)::int` })
-          .from(hireTable)
-          .where(and(eq(hireTable.workspaceId, workspaceId), gte(hireTable.recordedAt, since)));
-        return { packs: packs?.n ?? 0, hires: hires?.n ?? 0 };
+        return packs?.n ?? 0;
       }),
   };
 }

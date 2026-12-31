@@ -88,7 +88,7 @@ export type OverrideCounts = {
 export type WorkspaceReleases = { id: string; name: string; releases: ReleaseMoves[]; overrides: OverrideCounts[] };
 export type WorkspaceCalls = { id: string; name: string; use: AiCallUse };
 export type WorkspaceQualityCalls = WorkspaceCalls & { feedback: Feedback; feedbackFromBefore: Feedback };
-export type WorkspaceCost = WorkspaceCalls & { assessed: number; packs: number; hires: number };
+export type WorkspaceCost = WorkspaceCalls & { assessed: number; packs: number };
 
 const only = <T extends { id: string }>(all: readonly T[], workspaceId: string | null) =>
   workspaceId ? all.filter((workspace) => workspace.id === workspaceId) : [...all];
@@ -121,7 +121,7 @@ const countedSince = (all: readonly WorkspaceCalls[], period: AiPeriod) => {
 export type QualityRow = {
   key: string;
   task: string;
-  /** `@9`; `none` for a task with fallbacks only. */
+  /** `@9`. A task with fallbacks only has no row: a fallback has no version. */
   version: string;
   requests: number;
   rejected: Rate;
@@ -134,7 +134,6 @@ export type QualityRow = {
     rejectedSchema: number;
     rejectedCitation: number;
     secondAsks: number;
-    wrongLines: number;
     contentFiltered: number;
     /** Templates shown in place of an answer, for the task (a fallback has no version). */
     fallbacks: number;
@@ -147,7 +146,7 @@ export type QualityView = {
   helpful: Tile;
   overridden: Tile;
   rejected: Tile;
-  /** Of the latest release with anyone compared. */
+  /** Of the newest release: 'few' when no workspace may show it. */
   moved: Tile;
   rows: QualityRow[];
   countedSince: string | null;
@@ -217,7 +216,6 @@ export function aiQualityView(
           rejectedSchema: sum(mine, (r) => r.rejectedSchema),
           rejectedCitation: sum(mine, (r) => r.rejectedCitation),
           secondAsks: sum(mine, (r) => r.secondAsks),
-          wrongLines: sum(mine, (r) => r.wrongLines),
           contentFiltered: sum(mine, (r) => r.contentFiltered),
           fallbacks: sum(
             now.filter((r) => r.task === task),
@@ -231,9 +229,15 @@ export function aiQualityView(
     })
     .toSorted((a, b) => b.requests - a.requests || a.key.localeCompare(b.key));
 
-  const mappingPrompts = new Set(rows.filter((r) => r.task === MAPPING_TASK).map((r) => r.key));
-  const overridden = released ? overriddenOf(released, mappingPrompts) : null;
-  const latest = released ? latestMoves(released) : null;
+  // The newest mapping prompt used in the period, alone: a release maps the same people again on the new version, so
+  // adding versions up would count a person once for each.
+  const newest = rows
+    .filter((r) => r.task === MAPPING_TASK)
+    .map((r) => r.key)
+    .toSorted((a, b) => b.localeCompare(a, 'en', { numeric: true }))
+    .at(0);
+  const overridden = released && newest ? overriddenOf(released, new Set([newest])) : null;
+  const latest = released ? latestMoves(aiReleaseView(released, null)) : null;
   return {
     helpful: tile(
       helpfulRate(feedback),
@@ -248,9 +252,12 @@ export function aiQualityView(
       sum(now, (r) => r.answers),
       since ? undefined : rejectedRate(was),
     ),
-    moved: latest
-      ? tile(rate(latest.moved, latest.compared), latest.moved, latest.compared)
-      : tile({ kind: 'none' }, 0, 0),
+    moved:
+      latest === 'few'
+        ? tile({ kind: 'few' }, 0, 0)
+        : latest
+          ? tile(rate(latest.moved, latest.compared), latest.moved, latest.compared)
+          : tile({ kind: 'none' }, 0, 0),
     rows,
     countedSince: since,
   };
@@ -294,22 +301,15 @@ export type ReleasePeople =
     };
 export type ReleaseRow = {
   key: string;
-  /** The UTC day the version first ran, or was first counted in the ledger. */
+  /** The UTC day the version first ran on the platform. */
   releasedOn: string;
   task: string;
   from: string;
   to: string;
-  /**
-   * Summed over the workspaces that may show it; 'too_few' when none may; null for a task that scores nobody again
-   * (its score effect is not yet available).
-   */
+  /** Summed over the workspaces that may show it; 'too_few' when none may. */
   people:
-    | { remapped: number; compared: number; moved: number; largest: { from: number; to: number } | null }
-    | 'too_few'
-    | null;
+    { remapped: number; compared: number; moved: number; largest: { from: number; to: number } | null } | 'too_few';
   workspaces: { id: string; name: string; people: ReleasePeople }[];
-  /** For a task that scores nobody again: its rejected answers and wrong lines on each version, where the ledger has them. */
-  ledger: { from: { rejected: Rate; wrongLines: number }; to: { rejected: Rate; wrongLines: number } } | null;
 };
 
 const releaseKey = (r: ReleaseMoves) => `${r.from.promptVersion} ${r.from.model} > ${r.to.promptVersion} ${r.to.model}`;
@@ -330,16 +330,28 @@ const peopleOf = (people: ReleaseMoves['people']): ReleasePeople =>
         largest: people.largestMove,
       };
 
-/** Moved and compared of the newest release, over the workspaces that may show them; null when there is none. */
-function latestMoves(releases: readonly WorkspaceReleases[]) {
-  const rows = mappingReleases(releases);
+/**
+ * Moved over compared for the newest release: every row released that day onto that version (people who skipped a
+ * version make a second row), over the workspaces that may show them. 'few' when none may; null with no release.
+ */
+function latestMoves(rows: readonly ReleaseRow[]): { moved: number; compared: number } | 'few' | null {
   const latest = rows.at(0);
-  return latest && latest.people && latest.people !== 'too_few' ? latest.people : null;
+  if (!latest) return null;
+  const shown = rows
+    .filter((row) => row.releasedOn === latest.releasedOn && row.to === latest.to)
+    .flatMap((row) => (row.people === 'too_few' ? [] : [row.people]));
+  return shown.length === 0 ? 'few' : { moved: sum(shown, (p) => p.moved), compared: sum(shown, (p) => p.compared) };
 }
 
-function mappingReleases(releases: readonly WorkspaceReleases[]): ReleaseRow[] {
+/**
+ * "After a release": each change of the mapping prompt or model with what it moved, newest first. Every release is
+ * listed, whatever period is shown: it is dated by its first run, and its figures are of the people it re-mapped.
+ * A new prompt version of any other task is not listed: such a task scores nobody again, and the ledger cannot tell a
+ * release from two versions that run side by side (a pasted summary and a transcript) or from a rollback.
+ */
+export function aiReleaseView(releases: readonly WorkspaceReleases[], workspaceId: string | null): ReleaseRow[] {
   const byKey = new Map<string, { release: ReleaseMoves; workspaces: ReleaseRow['workspaces'] }>();
-  for (const workspace of releases)
+  for (const workspace of only(releases, workspaceId))
     for (const release of workspace.releases) {
       const found = byKey.get(releaseKey(release)) ?? { release, workspaces: [] };
       byKey.set(releaseKey(release), found);
@@ -364,66 +376,9 @@ function mappingReleases(releases: readonly WorkspaceReleases[]): ReleaseRow[] {
                 largest: bands.at(0) ?? null,
               },
         workspaces: workspaces.toSorted((a, b) => a.name.localeCompare(b.name)),
-        ledger: null,
       };
     })
     .toSorted((a, b) => b.releasedOn.localeCompare(a.releasedOn) || a.key.localeCompare(b.key));
-}
-
-/**
- * "After a release": each change of the mapping prompt or model with what it moved, and each new prompt version of a
- * task that scores nobody again, found in the ledger (its first day after another version's), with its rejected answers
- * and wrong lines before and after. Newest first.
- */
-export function aiReleaseView(
-  releases: readonly WorkspaceReleases[],
-  calls: readonly WorkspaceCalls[] | null,
-  workspaceId: string | null,
-): ReleaseRow[] {
-  const shown = only(calls ?? [], workspaceId);
-  // A version's first day is the platform's, whatever workspace is shown.
-  const first = new Map<string, { task: string; prompt: string; day: string }>();
-  for (const { task, templateVersion, firstDay } of (calls ?? []).flatMap((w) => w.use.firstDays)) {
-    if (templateVersion === 'none' || task === MAPPING_TASK) continue;
-    const prompt = promptOf(templateVersion);
-    const seen = first.get(prompt);
-    if (!seen || firstDay < seen.day) first.set(prompt, { task, prompt, day: firstDay });
-  }
-  const rows = shown.flatMap((w) => w.use.rows);
-  const figures = (prompt: string) => {
-    const mine = rows.filter((r) => r.templateVersion !== 'none' && promptOf(r.templateVersion) === prompt);
-    return {
-      rejected: share(
-        sum(mine, rejectedOf),
-        sum(mine, (r) => r.answers),
-      ),
-      wrongLines: sum(mine, (r) => r.wrongLines),
-    };
-  };
-  const byTask = Map.groupBy(first.values(), (version) => version.task);
-  const others = [...byTask.values()].flatMap((versions) => {
-    const ordered = versions.toSorted((a, b) => a.day.localeCompare(b.day) || a.prompt.localeCompare(b.prompt));
-    return ordered.flatMap((to, i): ReleaseRow[] => {
-      const from = ordered[i - 1];
-      // The same first day: both were already running when the ledger began, so neither is a release it saw.
-      if (!from || from.day === to.day) return [];
-      return [
-        {
-          key: `${from.prompt} > ${to.prompt}`,
-          releasedOn: to.day,
-          task: to.task,
-          from: `@${from.prompt.split('@')[1] ?? ''}`,
-          to: `@${to.prompt.split('@')[1] ?? ''}`,
-          people: null,
-          workspaces: [],
-          ledger: { from: figures(from.prompt), to: figures(to.prompt) },
-        },
-      ];
-    });
-  });
-  return [...mappingReleases(only(releases, workspaceId)), ...others].toSorted(
-    (a, b) => b.releasedOn.localeCompare(a.releasedOn) || a.key.localeCompare(b.key),
-  );
 }
 
 /** An amount in USD micros, or why there is none: nothing counted yet, or too few people to divide by. */
@@ -434,6 +389,9 @@ const per = (micros: number, count: number, floor = 1): Money =>
     : count < floor
       ? { kind: 'few' }
       : { kind: 'micros', value: Math.round(micros / count) };
+
+/** A real cost too small for two decimals: shown as "under USD 0.01", never as free. */
+export const underACent = (micros: number) => micros > 0 && micros < 5_000;
 
 /** USD with two decimals from micro-dollars: 6,200,000 is "6.20". The page adds "USD". */
 export const usd = (micros: number) => (micros / 1_000_000).toFixed(2);
@@ -461,11 +419,12 @@ export type CostView = {
   costMicros: number | null;
   perPerson: Money;
   perPack: Money;
-  perHire: Money;
   cached: Rate;
   byTask: CostTaskRow[];
   byWorkspace: CostWorkspaceRow[];
   countedSince: string | null;
+  /** The ledger began inside the period: the cost covers fewer days than the people and packs do, so no average is given. */
+  partial: boolean;
 };
 
 const cachedShare = (rows: readonly AiCallEntry[]) =>
@@ -507,21 +466,26 @@ export function aiCostView(cost: readonly WorkspaceCost[], period: AiPeriod, wor
     // A task with fallbacks only made no request and cost nothing.
     .filter((row) => row.requests > 0)
     .toSorted((a, b) => b.costMicros - a.costMicros || a.task.localeCompare(b.task));
+  // A ledger that began inside the period holds part of its cost, while people and packs are counted over all of it:
+  // dividing one by the other would understate the cost of each, so the averages wait for a whole period.
+  const first = firstLedgerDay(cost);
+  const whole = first !== null && first <= period.from;
   return {
-    costMicros: rows.length === 0 ? null : total,
-    perPerson: per(
-      total,
-      sum(shown, (w) => w.assessed),
-      MIN_CELL,
-    ),
-    perPack: per(
-      total,
-      sum(shown, (w) => w.packs),
-    ),
-    perHire: per(
-      total,
-      sum(shown, (w) => w.hires),
-    ),
+    // Fallbacks alone make no request and cost nothing: that is nothing counted, not a cost of zero.
+    costMicros: sum(rows, (r) => r.requests) === 0 ? null : total,
+    perPerson: whole
+      ? per(
+          total,
+          sum(shown, (w) => w.assessed),
+          MIN_CELL,
+        )
+      : { kind: 'none' },
+    perPack: whole
+      ? per(
+          total,
+          sum(shown, (w) => w.packs),
+        )
+      : { kind: 'none' },
     cached: cachedShare(rows),
     byTask,
     byWorkspace: shown
@@ -533,12 +497,13 @@ export function aiCostView(cost: readonly WorkspaceCost[], period: AiPeriod, wor
           name: w.name,
           requests: sum(mine, (r) => r.requests),
           costMicros: micros,
-          perPerson: per(micros, w.assessed, MIN_CELL),
+          perPerson: whole ? per(micros, w.assessed, MIN_CELL) : { kind: 'none' },
           budgetDays: new Set(mine.filter((r) => r.budgetRefused > 0).map((r) => r.day)).size,
         };
       })
-      .filter((row) => row.requests > 0 || row.costMicros > 0)
+      .filter((row) => row.requests > 0)
       .toSorted((a, b) => b.costMicros - a.costMicros || a.name.localeCompare(b.name)),
     countedSince: countedSince(shown, period),
+    partial: first !== null && !whole,
   };
 }

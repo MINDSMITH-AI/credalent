@@ -327,6 +327,6 @@ export interface ClientShares {
 /** The operator console's read of overridden decisions (AIV-P5-024, ADR-012), for `/ops` only: counts per month. */
 export interface OverrideReads {
   overridesFor(workspaceId: string, since: Date): Promise<MonthOverrides[]>;
-  /** How many packs had a decision recorded, and how many hires were recorded, at or after `since` (AIV-P2-253). Counts only. */
-  decidedFor(workspaceId: string, since: Date): Promise<{ packs: number; hires: number }>;
+  /** How many packs had a decision recorded at or after `since` (AIV-P2-253): a count only. */
+  packsDecidedSince(workspaceId: string, since: Date): Promise<number>;
 }

@@ -248,7 +248,7 @@ const FACTS_NOT_RANKING_UNITS = new Set(['modules/assessment', 'modules/assistan
 // module that stores it, the apps' composition roots and the operator console (AIV-P2-253) name it; nothing that assesses
 // or ranks can read it.
 const AI_LEDGER =
-  /\baiCallDay\b|\bai_call_day\b|\bAiCallLedger\b|\bcreateAiCallLedger\b|\bAiLedger(?:Entry)?\b|\bAiCallEntry\b|\baddAiCalls\b/;
+  /\baiCallDay\b|\bai_call_day\b|\bAiCallLedger\b|\bcreateAiCallLedger\b|\bAiLedger(?:Entry)?\b|\bAiCallEntry\b|\baddAiCalls\b|\bcreateAiCallReads\b|\bAiCallReads\b|\bAiCallUse\b|\breadAiCalls\b/;
 const AI_LEDGER_FILE =
   /^(?:packages[/\\]ai[/\\]src[/\\](?:client|index)\.ts|modules[/\\]workspaces[/\\].*|apps[/\\]web[/\\]src[/\\]server[/\\](?:ai|operator)\.ts|apps[/\\]web[/\\]src[/\\](?:features[/\\]ops|app[/\\]\(ops\))[/\\].*|apps[/\\]backend[/\\]worker[/\\]src[/\\](?:main|reassess)\.ts)$/;
 // A client built in an app that charges a workspace's budget; the catalogue eval's, on its own budget, is not one.

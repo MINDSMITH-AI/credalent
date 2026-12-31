@@ -1586,13 +1586,14 @@ export async function aiQualityReads(period: { since: Date; before: Date }): Pro
 }
 
 /**
- * Every workspace's AI ledger rows since `before`, with how many people-and-jobs were mapped, packs decided and hires
- * recorded since `since`, for the cost section of /ops/ai (AIV-P2-253). Counts only, each workspace in its own withWorkspace(<it>) (ADR-012 point 6). Checks the policy itself too.
+ * Every workspace's AI ledger rows since `before`, with how many people-and-jobs were mapped and packs decided since
+ * `since`, for the cost section of /ops/ai (AIV-P2-253). Counts only, each workspace in its own withWorkspace(<it>)
+ * (ADR-012 point 6). Checks the policy itself too.
  */
 export async function aiCostReads(period: {
   since: Date;
   before: Date;
-}): Promise<{ id: string; name: string; use: AiCallUse; assessed: number; packs: number; hires: number }[]> {
+}): Promise<{ id: string; name: string; use: AiCallUse; assessed: number; packs: number }[]> {
   await platformOperator('quality.view');
   const ledger = createAiCallReads(getDb());
   const { runs } = (releases ??= {
@@ -1605,7 +1606,7 @@ export async function aiCostReads(period: {
     name,
     use: await ledger.useFor(id, utcDay(period.before)),
     assessed: await runs.assessedSince(id, period.since),
-    ...(await decided.decidedFor(id, period.since)),
+    packs: await decided.packsDecidedSince(id, period.since),
   }));
 }
 

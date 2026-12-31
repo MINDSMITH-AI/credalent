@@ -76,7 +76,7 @@ export default async function AiPage({ searchParams }: PageProps<'/ops/ai'>) {
           <QualitySection quality={quality} releases={releases} {...shown} />
         </Suspense>
         <Suspense fallback={<AiSectionLoading section="releases" />}>
-          <ReleasesSection quality={quality} releases={releases} workspaceId={address.workspaceId} />
+          <ReleasesSection releases={releases} workspaceId={address.workspaceId} />
         </Suspense>
         <Suspense fallback={<AiSectionLoading section="cost" />}>
           <CostSection cost={cost} {...shown} />
@@ -103,18 +103,10 @@ async function QualitySection({
   return <AiQuality view={aiQualityView(calls.value, released.ok ? released.value : null, period, workspaceId)} />;
 }
 
-async function ReleasesSection({
-  quality,
-  releases,
-  workspaceId,
-}: {
-  quality: Quality;
-  releases: Releases;
-  workspaceId: string | null;
-}) {
-  const [calls, released] = await Promise.all([quality, releases]);
+async function ReleasesSection({ releases, workspaceId }: { releases: Releases; workspaceId: string | null }) {
+  const released = await releases;
   if (!released.ok) return <AiSectionErrorClient section="releases" />;
-  return <AiReleases rows={aiReleaseView(released.value, calls.ok ? calls.value : null, workspaceId)} />;
+  return <AiReleases rows={aiReleaseView(released.value, workspaceId)} />;
 }
 
 async function CostSection({

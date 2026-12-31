@@ -313,6 +313,7 @@ describe('architecture boundaries (ADR-002, AGENTS.md 1.8 and 9)', () => {
   });
 
   // SAFETY: mutation check: removed the ai-ledger-not-ranking check -> this test failed
+  // SAFETY: mutation check: AIV-P2-253: left createAiCallReads, AiCallReads, AiCallUse and readAiCalls out of AI_LEDGER -> this test failed
   it('a file that scores, ranks or sits outside the composition roots naming the AI ledger is reported (AIV-P2-252)', () => {
     expect(
       findViolations(fixture('ai-ledger'))
@@ -323,6 +324,8 @@ describe('architecture boundaries (ADR-002, AGENTS.md 1.8 and 9)', () => {
       'apps/web/src/features/jobs/services/spend.ts',
       'modules/assessment/src/application/assessment.ts',
       'modules/evidence/src/infrastructure/spend.ts',
+      // AIV-P2-253: the console's read of the ledger is covered too.
+      'modules/intake/src/application/spend.ts',
       'modules/jobs/src/application/draft.ts',
     ]);
   });

@@ -6,6 +6,7 @@ import {
   aiQualityView,
   aiReleaseView,
   parseAiAddress,
+  underACent,
   usd,
   type ReleaseMoves,
   type WorkspaceCost,
@@ -158,7 +159,6 @@ describe('Scenario: Is the AI right, by task and prompt version', () => {
           rejectedSchema: 0,
           rejectedCitation: 1,
           secondAsks: 0,
-          wrongLines: 0,
           contentFiltered: 0,
           fallbacks: 2,
           notHelpful: { kind: 'percent', value: 13 },
@@ -227,7 +227,6 @@ describe('Scenario: Fewer than five people', () => {
         released({ releases: [release(moved(42, 18, 2))] }),
         released({ id: GULF, name: 'Gulf Talent Partners', releases: [release('too_few')] }),
       ],
-      [],
       null,
     );
     expect(rows).toHaveLength(1);
@@ -243,9 +242,7 @@ describe('Scenario: Fewer than five people', () => {
       ],
     });
     // Shown alone, the small workspace's release reads "too few", never a count.
-    expect(aiReleaseView([released({ id: GULF, releases: [release('too_few')] })], [], GULF)[0]?.people).toBe(
-      'too_few',
-    );
+    expect(aiReleaseView([released({ id: GULF, releases: [release('too_few')] })], GULF)[0]?.people).toBe('too_few');
   });
 
   it('the cost per person is withheld under 5 people-and-jobs, while requests and the total are shown', () => {
@@ -283,7 +280,6 @@ const cost = (assessed: number, packs = 7): WorkspaceCost => ({
   ]),
   assessed,
   packs,
-  hires: 0,
 });
 
 describe('Scenario: The cost says it is an estimate', () => {
@@ -295,8 +291,6 @@ describe('Scenario: The cost says it is an estimate', () => {
       '0.89',
     ]);
     expect(usd(view.costMicros ?? 0)).toBe('6.20');
-    // No hire yet: per hire is not yet available, never a zero.
-    expect(view.perHire).toEqual({ kind: 'none' });
     // 260,400 of 840,000: the calls with no cached count reported are not in the share.
     expect(view.cached).toEqual({ kind: 'percent', value: 31 });
   });
@@ -343,7 +337,7 @@ describe('Scenario: Nothing has happened yet', () => {
       byTask: [],
       byWorkspace: [],
     });
-    expect(aiReleaseView([released()], [], null)).toEqual([]);
+    expect(aiReleaseView([released()], null)).toEqual([]);
   });
 });
 
@@ -362,54 +356,101 @@ describe('Scenario: The ledger started inside the period', () => {
 });
 
 describe('Scenario: A release that scores nobody again', () => {
-  it('a new CV parsing prompt is found by its first day in the ledger, with no moves and its rates before and after', () => {
-    const parse = (version: number, day: string, over: Partial<AiCallEntry>) =>
-      calls({ task: 'evidence.parseCv', templateVersion: `evidence.parseCv@${version}${SUFFIX}`, day, ...over });
-    const rows = [
-      parse(7, '2026-12-20', { answers: 100, rejectedSchema: 6, wrongLines: 9 }),
-      parse(8, '2027-01-02', { answers: 50, rejectedSchema: 1, wrongLines: 2 }),
-    ];
-    const workspace = {
-      id: MERIDIAN,
-      name: 'Meridian Talent',
-      use: {
-        rows,
-        firstDays: [
-          { task: 'evidence.parseCv', templateVersion: `evidence.parseCv@7${SUFFIX}`, firstDay: '2026-12-20' },
-          { task: 'evidence.parseCv', templateVersion: `evidence.parseCv@8${SUFFIX}`, firstDay: '2027-01-02' },
-        ],
-      },
-    };
-    expect(aiReleaseView([released()], [workspace], null)).toEqual([
-      {
-        key: 'evidence.parseCv@7 > evidence.parseCv@8',
-        releasedOn: '2027-01-02',
-        task: 'evidence.parseCv',
-        from: '@7',
-        to: '@8',
-        people: null,
-        workspaces: [],
-        ledger: {
-          from: { rejected: { kind: 'percent', value: 6 }, wrongLines: 9 },
-          to: { rejected: { kind: 'percent', value: 2 }, wrongLines: 2 },
-        },
-      },
+  it('a new prompt version of another task is not listed: the ledger cannot tell a release from two versions run side by side', () => {
+    // Only mapping runs make a release row; the ledger's rows of other tasks make none, whatever their versions.
+    expect(aiReleaseView([released({ releases: [release(moved(42, 18))] })], null).map((r) => r.task)).toEqual([
+      'evidence.mapToCompetency',
     ]);
   });
+});
 
-  it('two versions first counted on the same day were both running when the ledger began: no release', () => {
-    const workspace = {
-      id: MERIDIAN,
-      name: 'Meridian Talent',
-      use: {
-        rows: [],
-        firstDays: [7, 8].map((n) => ({
-          task: 'evidence.parseCv',
-          templateVersion: `evidence.parseCv@${n}${SUFFIX}`,
-          firstDay: '2027-01-01',
-        })),
-      },
+/** A release onto @10 on 3 Jan 2027, after the one of 31 Dec. */
+const later = (people: ReleaseMoves['people'], from = 'evidence.mapToCompetency@9'): ReleaseMoves => ({
+  from: { promptVersion: from, model: 'gpt-4.1-mini' },
+  to: { promptVersion: 'evidence.mapToCompetency@10', model: 'gpt-4.1-mini' },
+  firstRunAt: new Date('2027-01-03T09:00:00Z'),
+  people,
+});
+/** The "Scores moved" tile for these releases of one workspace. */
+const movedTile = (releases: ReleaseMoves[]) =>
+  aiQualityView([quality()], [released({ releases })], period, null).moved;
+
+describe('Scenario: After the release of 31 Dec 2026', () => {
+  it('"Scores moved" is of the newest release', () => {
+    expect(movedTile([release(moved(42, 18)), later(moved(20, 5))])).toMatchObject({
+      rate: { kind: 'percent', value: 25 },
+      part: 5,
+      total: 20,
+    });
+  });
+
+  // SAFETY: mutation check: returned nothing for a newest release under the floor -> this test failed
+  it('a newest release no workspace may show reads "too few", never the release before it', () => {
+    expect(movedTile([release(moved(42, 18)), later('too_few')])).toMatchObject({ rate: { kind: 'few' }, part: null });
+  });
+
+  it('people who skipped a version make a second row of the same release: the tile adds both', () => {
+    expect(movedTile([later(moved(20, 5)), later(moved(10, 4), 'evidence.mapToCompetency@8')])).toMatchObject({
+      rate: { kind: 'percent', value: 30 },
+      part: 9,
+      total: 30,
+    });
+  });
+});
+
+/** A period's mapping calls on one prompt version. */
+const mappedOn = (version: number) =>
+  calls({
+    task: 'evidence.mapToCompetency',
+    templateVersion: `evidence.mapToCompetency@${version}${SUFFIX}`,
+    requests: 50,
+    answers: 50,
+  });
+
+describe('Overridden', () => {
+  // SAFETY: mutation check: added up every mapping version used in the period -> this test failed
+  it('counts the newest mapping prompt alone: a release maps the same people again on the new version', () => {
+    const view = aiQualityView(
+      [quality({ use: use([mappedOn(8), mappedOn(9)]) })],
+      [
+        released({
+          overrides: [8, 9].map((version) => ({
+            promptVersion: `evidence.mapToCompetency@${version}`,
+            people: { assessed: 50, overridden: 5, interviewChanged: 0 },
+          })),
+        }),
+      ],
+      period,
+      null,
+    );
+    expect(view.overridden).toMatchObject({ rate: { kind: 'percent', value: 10 }, part: 5, total: 50 });
+  });
+});
+
+describe('Scenario: The cost says it is an estimate, with a ledger that began inside the period', () => {
+  // SAFETY: mutation check: divided the cost by the people and packs of the whole period whenever the ledger held rows -> this test failed
+  it('gives no cost per person or per pack: the cost covers fewer days than the people and packs do', () => {
+    const started = { ...cost(124), use: use(cost(124).use.rows, '2027-01-03') };
+    const view = aiCostView([started], period, null);
+    expect(view).toMatchObject({
+      costMicros: 6_200_000,
+      perPerson: { kind: 'none' },
+      perPack: { kind: 'none' },
+      partial: true,
+    });
+    expect(view.byWorkspace[0]).toMatchObject({ costMicros: 6_200_000, perPerson: { kind: 'none' } });
+    expect(aiCostView([cost(124)], period, null).partial).toBe(false);
+  });
+
+  it('a period with templates shown but no request has no cost, not a cost of zero', () => {
+    const fallbacks = {
+      ...cost(124),
+      use: use([calls({ task: 'assessment.explainRanking', templateVersion: 'none', fallbacks: 3 })]),
     };
-    expect(aiReleaseView([released()], [workspace], null)).toEqual([]);
+    expect(aiCostView([fallbacks], period, null)).toMatchObject({ costMicros: null, byTask: [], byWorkspace: [] });
+  });
+
+  it('a real cost under a cent is told from none', () => {
+    expect([0, 1, 4_999, 5_000].map(underACent)).toEqual([false, true, true, false]);
   });
 });

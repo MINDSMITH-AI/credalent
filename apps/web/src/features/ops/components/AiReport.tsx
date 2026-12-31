@@ -16,6 +16,7 @@ import { ChevronDown, ChevronRight } from 'lucide-react';
 import { useState, type ReactNode } from 'react';
 import {
   AI_DAYS,
+  underACent,
   usd,
   type AiAddress,
   type AiPeriod,
@@ -41,17 +42,21 @@ import { FormSelect } from './FormSelect.tsx';
 // - "After a release" has no "Median" column: a median over workspaces cannot be worked out from each workspace's
 //   median, and the people's moves never leave the assessment module; it is given per workspace behind each row;
 // - a release's workspace lines show no "In play": the release read counts runs, not open applications;
-// - the period and workspace are applied with a "Show" button (a plain form, so the page works without scripts), not on
+// - the period and workspace are applied with a "Show" button on a plain form, as the audit log's filters are, not on
 //   change;
+// - "After a release" lists the mapping prompt and model only: a new prompt version of another task scores nobody
+//   again, and the ledger cannot tell its release from two versions run side by side or from a rollback; said once;
+// - "Wrong line numbers" is not shown: nothing counts it since the CV parsing prompt that cited lines was reverted;
 // - "By workspace" has no "No action recorded" and "Spent on them": opening a profile is not recorded and an action is
 //   filed under many kinds of record, so the count is said to be not yet available, once, above the table;
 // - "Per hire" is not shown (the wireframe keeps it for a row detail the cost tiles do not have);
 // - sections 3 to 5 are a "Still to come" list (AIV-P2-254, AIV-P2-255); the "Go to" line links the three built;
 // - no chart, as the ticket says; a figure on fewer than 5 people or verdicts reads "Too few to show".
 
+type Words = ReturnType<typeof useTranslations<'ops.ai'>>;
 const PAGE = 10;
 /** The column that heads a row's card on a phone, by table. */
-const CARD = { task: 'task', workspace: 'workspace' } as const;
+const CARD = { task: 'task', workspace: 'workspace', day: 'day' } as const;
 
 const Dash = ({ label }: { label: string }) => (
   <>
@@ -67,9 +72,12 @@ function RateCell({ rate }: { rate: Rate | null }) {
   return rate?.kind === 'few' ? t('tooFew') : <Dash label={t('notAvailable')} />;
 }
 
+/** An estimate in USD; a real cost under a cent says so, and never reads as free. */
+const usdOf = (t: Words, micros: number) => (underACent(micros) ? t('usdUnder') : t('usd', { value: usd(micros) }));
+
 function MoneyCell({ money }: { money: Money }) {
   const t = useTranslations('ops.ai');
-  if (money.kind === 'micros') return t('usd', { value: usd(money.value) });
+  if (money.kind === 'micros') return usdOf(t, money.value);
   return money.kind === 'few' ? t('tooFew') : <Dash label={t('notAvailable')} />;
 }
 
@@ -80,7 +88,6 @@ function useDay() {
 }
 
 type Column<Row> = Omit<DataTableColumn<Row>, 'sortable'> & { sortValue?: (row: Row) => number | string };
-type Words = ReturnType<typeof useTranslations<'ops.ai'>>;
 
 /** The arrow that opens a row's details, naming the row and saying whether it is open. */
 const arrowColumn = <Row,>(
@@ -357,13 +364,13 @@ function QualityDetail({ row }: { row: QualityRow }) {
   const { detail } = row;
   return (
     <dl className="grid gap-4 sm:grid-cols-3 xl:grid-cols-5">
-      {(
-        ['rejectedSchema', 'rejectedCitation', 'secondAsks', 'wrongLines', 'contentFiltered', 'fallbacks'] as const
-      ).map((counter) => (
-        <Line key={counter} label={t(counter)}>
-          {detail[counter]}
-        </Line>
-      ))}
+      {(['rejectedSchema', 'rejectedCitation', 'secondAsks', 'contentFiltered', 'fallbacks'] as const).map(
+        (counter) => (
+          <Line key={counter} label={t(counter)}>
+            {detail[counter]}
+          </Line>
+        ),
+      )}
       <Line label={t('notHelpful')}>
         <RateCell rate={detail.notHelpful} />
       </Line>
@@ -389,21 +396,29 @@ export function AiQuality({ view }: { view: QualityView }) {
   const tq = useTranslations('ops.ai.quality');
   const tile = useTile();
   const day = useDay();
+  // A column with nothing on any row is left out and said once above the table.
+  const rated = view.rows.some((row) => row.verdicts !== null);
+  const corrected = view.rows.some((row) => row.overridden !== null);
   const columns = qualityColumns(useTranslations('ops.ai.quality.table.columns'), {
     kind: 'observed',
     label: t('observed'),
-  });
+  }).filter(
+    (column) =>
+      (rated || (column.id !== 'verdicts' && column.id !== 'helpful')) && (corrected || column.id !== 'overridden'),
+  );
   return (
     <Section id="ai-quality" title={tq('title')} lead={tq('lead')}>
       {view.countedSince && (
         <p className="text-body text-text-2">{t('countedSince', { date: day(view.countedSince) })}</p>
       )}
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        {tile(tq('helpful'), tq('helpfulDetail'), view.helpful, true)}
+        {tile(tq('helpful'), tq('helpfulDetail'), view.helpful, !view.countedSince)}
         {tile(tq('overridden'), tq('overriddenDetail'), view.overridden, false)}
         {tile(tq('rejected'), tq('rejectedDetail'), view.rejected, !view.countedSince)}
         {tile(tq('moved'), tq('movedDetail'), view.moved, false)}
       </div>
+      {view.rows.length > 0 && !rated && <p className="text-body text-text-2">{tq('noVerdicts')}</p>}
+      {view.rows.length > 0 && !corrected && <p className="text-body text-text-2">{tq('noOverrides')}</p>}
       <ReportTable
         caption={tq('table.caption')}
         columns={columns}
@@ -419,23 +434,27 @@ export function AiQuality({ view }: { view: QualityView }) {
   );
 }
 
-function Band({ band }: { band: { from: number; to: number } | null }) {
-  const t = useTranslations('ops.ai');
-  return band ? t('band', band) : <Dash label={t('notAvailable')} />;
-}
-
 type WorkspaceLine = ReleaseRow['workspaces'][number];
-/** The figures that may be shown: none for a workspace or a release under the floor, or for a task with no moves. */
+/** The figures that may be shown: none for a workspace under the floor. */
 const linePeople = (people: ReleasePeople) => (people === 'too_few' ? null : people);
-const rowPeople = (people: ReleaseRow['people']) => (people === null || people === 'too_few' ? null : people);
 
 const withheld = <span aria-hidden="true">{emptyValue}</span>;
+
+/**
+ * A median or a largest move: given from 5 moves; with fewer it is withheld in words (it would be one person's move),
+ * and with nobody moved there is none.
+ */
+function MoveCell({ value, moved }: { value: string | null; moved: number }) {
+  const t = useTranslations('ops.ai');
+  if (value !== null) return value;
+  return moved > 0 ? t('tooFew') : <Dash label={t('notAvailable')} />;
+}
 
 /** One workspace's line of a release: under the floor it says so once and shows no count at all. */
 const lineColumns = (
   t: Words,
   tc: ReturnType<typeof useTranslations<'ops.ai.releases.workspaces.columns'>>,
-): DataTableColumn<WorkspaceLine>[] => {
+): Column<WorkspaceLine>[] => {
   const observed = { kind: 'observed' as const, label: t('observed') };
   const count = (of: (people: Exclude<ReleasePeople, 'too_few'>) => number) => (line: WorkspaceLine) => {
     const people = linePeople(line.people);
@@ -459,8 +478,10 @@ const lineColumns = (
       nowrap: true,
       basis: observed,
       cell: (line) => {
-        const median = linePeople(line.people)?.median ?? null;
-        return median === null ? withheld : t('points', { value: median });
+        const people = linePeople(line.people);
+        if (!people) return withheld;
+        const value = people.median === null ? null : t('points', { value: people.median });
+        return <MoveCell value={value} moved={people.moved} />;
       },
     },
     {
@@ -469,8 +490,9 @@ const lineColumns = (
       nowrap: true,
       basis: observed,
       cell: (line) => {
-        const largest = linePeople(line.people)?.largest ?? null;
-        return largest === null ? withheld : t('band', largest);
+        const people = linePeople(line.people);
+        if (!people) return withheld;
+        return <MoveCell value={people.largest && t('band', people.largest)} moved={people.moved} />;
       },
     },
   ];
@@ -480,30 +502,16 @@ function ReleaseDetail({ row }: { row: ReleaseRow }) {
   const t = useTranslations('ops.ai');
   const tr = useTranslations('ops.ai.releases');
   const tc = useTranslations('ops.ai.releases.workspaces.columns');
-  if (row.ledger)
-    return (
-      <div className="flex flex-col gap-3">
-        <p className="max-w-[72ch] text-body text-text-2">{tr('ledger.lead')}</p>
-        <dl className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-          <Line label={tr('ledger.rejectedFrom', { version: row.from })}>
-            <RateCell rate={row.ledger.from.rejected} />
-          </Line>
-          <Line label={tr('ledger.rejectedTo', { version: row.to })}>
-            <RateCell rate={row.ledger.to.rejected} />
-          </Line>
-          <Line label={tr('ledger.wrongFrom', { version: row.from })}>{row.ledger.from.wrongLines}</Line>
-          <Line label={tr('ledger.wrongTo', { version: row.to })}>{row.ledger.to.wrongLines}</Line>
-        </dl>
-      </div>
-    );
   return (
-    <DataTable<WorkspaceLine>
+    <ReportTable
       caption={tr('workspaces.caption', { task: row.task, from: row.from, to: row.to })}
-      plainRows
       columns={lineColumns(t, tc)}
       rows={row.workspaces}
-      getRowId={(line) => line.id}
-      emptyMessage={tr('table.empty')}
+      rowId={(line) => line.id}
+      rowName={(line) => line.name}
+      empty={tr('table.empty')}
+      pagerLabel={tr('workspaces.pager')}
+      cardColumn={CARD.workspace}
     />
   );
 }
@@ -516,11 +524,11 @@ const releaseColumns = (
   day: (day: string) => string,
 ): Column<ReleaseRow>[] => {
   const observed = { kind: 'observed' as const, label: t('observed') };
-  const figure = (of: (people: NonNullable<ReturnType<typeof rowPeople>>) => number) => (row: ReleaseRow) => {
-    const people = rowPeople(row.people);
-    if (people) return of(people);
-    return row.people === 'too_few' ? t('tooFew') : <Dash label={t('notAvailable')} />;
-  };
+  // A release no workspace may show reads "Too few to show" in every figure, never a count.
+  const figure =
+    (of: (people: Exclude<ReleaseRow['people'], 'too_few'>) => number) =>
+    ({ people }: ReleaseRow) =>
+      people === 'too_few' ? t('tooFew') : of(people);
   return [
     {
       id: 'released',
@@ -554,7 +562,12 @@ const releaseColumns = (
       header: tc('largest'),
       nowrap: true,
       basis: observed,
-      cell: (row) => <Band band={rowPeople(row.people)?.largest ?? null} />,
+      cell: ({ people }) =>
+        people === 'too_few' ? (
+          t('tooFew')
+        ) : (
+          <MoveCell value={people.largest && t('band', people.largest)} moved={people.moved} />
+        ),
     },
   ];
 };
@@ -567,7 +580,9 @@ export function AiReleases({ rows }: { rows: ReleaseRow[] }) {
   const day = useDay();
   return (
     <Section id="ai-releases" title={tr('title')} lead={tr('lead')}>
-      <p className="text-body text-text-2">{tr('medianNote')}</p>
+      <p className="max-w-[72ch] text-body text-text-2">
+        {tr('medianNote')} {tr('otherTasks')}
+      </p>
       <ReportTable
         caption={tr('table.caption')}
         columns={releaseColumns(t, tc, day)}
@@ -583,52 +598,56 @@ export function AiReleases({ rows }: { rows: ReleaseRow[] }) {
   );
 }
 
+const dayColumns = (
+  t: Words,
+  tc: ReturnType<typeof useTranslations<'ops.ai.cost.byDay'>>,
+  day: (day: string) => string,
+  number: (value: number) => string,
+): Column<CostTaskRow['days'][number]>[] => {
+  const observed = { kind: 'observed' as const, label: t('observed') };
+  return [
+    { id: 'day', header: tc('columns.day'), nowrap: true, cell: (d) => day(d.day) },
+    { id: 'requests', header: tc('columns.requests'), numeric: true, basis: observed, cell: (d) => number(d.requests) },
+    {
+      id: 'inputTokens',
+      header: tc('columns.inputTokens'),
+      numeric: true,
+      basis: observed,
+      cell: (d) => number(d.inputTokens),
+    },
+    {
+      id: 'outputTokens',
+      header: tc('columns.outputTokens'),
+      numeric: true,
+      basis: observed,
+      cell: (d) => number(d.outputTokens),
+    },
+    {
+      id: 'cost',
+      header: tc('columns.cost'),
+      numeric: true,
+      nowrap: true,
+      basis: { kind: 'projection', label: t('projection') },
+      cell: (d) => usdOf(t, d.costMicros),
+    },
+  ];
+};
+
 function CostDays({ row }: { row: CostTaskRow }) {
   const t = useTranslations('ops.ai');
   const tc = useTranslations('ops.ai.cost.byDay');
   const day = useDay();
   const format = useFormatter();
-  type Day = CostTaskRow['days'][number];
-  const observed = { kind: 'observed' as const, label: t('observed') };
   return (
-    <DataTable<Day>
+    <ReportTable
       caption={tc('caption', { task: row.task })}
-      plainRows
-      columns={[
-        { id: 'day', header: tc('columns.day'), nowrap: true, cell: (d) => day(d.day) },
-        {
-          id: 'requests',
-          header: tc('columns.requests'),
-          numeric: true,
-          basis: observed,
-          cell: (d) => format.number(d.requests),
-        },
-        {
-          id: 'inputTokens',
-          header: tc('columns.inputTokens'),
-          numeric: true,
-          basis: observed,
-          cell: (d) => format.number(d.inputTokens),
-        },
-        {
-          id: 'outputTokens',
-          header: tc('columns.outputTokens'),
-          numeric: true,
-          basis: observed,
-          cell: (d) => format.number(d.outputTokens),
-        },
-        {
-          id: 'cost',
-          header: tc('columns.cost'),
-          numeric: true,
-          nowrap: true,
-          basis: { kind: 'projection', label: t('projection') },
-          cell: (d) => t('usd', { value: usd(d.costMicros) }),
-        },
-      ]}
+      columns={dayColumns(t, tc, day, format.number)}
       rows={row.days}
-      getRowId={(d) => d.day}
-      emptyMessage={t('notAvailable')}
+      rowId={(d) => d.day}
+      rowName={(d) => d.day}
+      empty={t('notAvailable')}
+      pagerLabel={tc('pager')}
+      cardColumn={CARD.day}
     />
   );
 }
@@ -685,7 +704,7 @@ const costTaskColumns = (
       nowrap: true,
       basis: projection,
       sortValue: (row) => row.costMicros,
-      cell: (row) => t('usd', { value: usd(row.costMicros) }),
+      cell: (row) => usdOf(t, row.costMicros),
     },
   ];
 };
@@ -714,7 +733,7 @@ const costWorkspaceColumns = (
       nowrap: true,
       basis: projection,
       sortValue: (row) => row.costMicros,
-      cell: (row) => t('usd', { value: usd(row.costMicros) }),
+      cell: (row) => usdOf(t, row.costMicros),
     },
     {
       id: 'perPerson',
@@ -746,9 +765,7 @@ export function AiCost({ view }: { view: CostView }) {
   const money = (label: string, detail: string, value: Money) => (
     <Kpi
       label={label}
-      value={
-        value.kind === 'micros' ? t('usd', { value: usd(value.value) }) : value.kind === 'few' ? t('tooFew') : null
-      }
+      value={value.kind === 'micros' ? usdOf(t, value.value) : value.kind === 'few' ? t('tooFew') : null}
       basis="projection"
       basisLabel={t('projection')}
       notAvailableLabel={t('notAvailable')}
@@ -779,6 +796,7 @@ export function AiCost({ view }: { view: CostView }) {
           detail={tc('cachedDetail')}
         />
       </div>
+      {view.partial && <p className="max-w-[72ch] text-body text-text-2">{tc('partial')}</p>}
       <FilterTabs
         label={tc('tabs.label')}
         value={tab}

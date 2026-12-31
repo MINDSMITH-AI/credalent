@@ -38,7 +38,6 @@ const row = (n: number, over: Partial<QualityRow> = {}): QualityRow => ({
     rejectedSchema: n,
     rejectedCitation: 0,
     secondAsks: 0,
-    wrongLines: 0,
     contentFiltered: 0,
     fallbacks: 0,
     notHelpful: { kind: 'none' },
@@ -68,7 +67,7 @@ describe('AiFilters', () => {
         workspaces={[{ id: 'w1', name: 'Meridian Talent' }]}
       />,
     );
-    expect(screen.getByText('7 Dec 2026 to 5 Jan 2027, days in UTC. Compared with the 30 days before.')).toBeTruthy();
+    expect(screen.getByText('7 Dec 2026 to 5 Jan 2027, days in UTC.')).toBeTruthy();
     const form = screen.getByRole('form', { name: 'Period and workspace' });
     // A plain GET form: the address holds the days and the workspace's opaque id, never its name.
     expect(form.getAttribute('method')).toBe('get');
@@ -120,21 +119,34 @@ describe('AiQuality', () => {
     expect(tileOf('Overridden').textContent).toContain('Too few to show');
   });
 
-  it('Scenario: The ledger started inside the period: says since when, and the ledger tile shows no change', () => {
+  it('Scenario: The ledger started inside the period: says since when, and no tile shows a change', () => {
     draw(
       <AiQuality
         view={quality({
           countedSince: '2027-01-02',
+          // The verdicts are older than the ledger, but the page says nothing is compared: no tile shows a change.
+          helpful: { rate: { kind: 'percent', value: 78 }, part: 36, total: 46, change: { kind: 'points', value: 4 } },
           rejected: { rate: { kind: 'percent', value: 3 }, part: 21, total: 700, change: { kind: 'none' } },
         })}
       />,
     );
     expect(screen.getByText(/^Counted since 2 Jan 2027\./)).toBeTruthy();
     expect(tileOf('Rejected answers').textContent).not.toContain('period before');
+    expect(tileOf('Helpful').textContent).not.toContain('period before');
   });
 
   it('Scenario: A task nobody can rate: an em dash under "Helpful", read out as "Not yet available"', () => {
-    draw(<AiQuality view={quality({ rows: [row(4, { overridden: { kind: 'percent', value: 9 } })] })} />);
+    // A second task has verdicts, so the verdict columns are shown and the mapping row has nothing under them.
+    draw(
+      <AiQuality
+        view={quality({
+          rows: [
+            row(4, { overridden: { kind: 'percent', value: 9 } }),
+            row(3, { verdicts: 46, helpful: { kind: 'percent', value: 78 } }),
+          ],
+        })}
+      />,
+    );
     const cells = within(screen.getByRole('table', { name: 'AI quality by task and prompt version' })).getAllByRole(
       'cell',
     );
@@ -143,6 +155,20 @@ describe('AiQuality', () => {
     expect(within(helpful).getByText('Not yet available').className).toContain('sr-only');
     expect(cells[3]?.textContent).toBe('4%');
     expect(cells[6]?.textContent).toBe('9%');
+  });
+
+  it('leaves out the columns with nothing on any row, and says so once above the table', () => {
+    draw(<AiQuality view={quality({ rows: [row(4)] })} />);
+    const table = screen.getByRole('table', { name: 'AI quality by task and prompt version' });
+    expect(
+      within(table)
+        .getAllByRole('columnheader')
+        .map((h) => h.textContent?.replace('Observed', '')),
+    ).toEqual(['Task', 'Prompt', 'Requests', 'Rejected', 'Details']);
+    expect(
+      screen.getByText('No AI output was rated in this period, so the verdict columns are left out.'),
+    ).toBeTruthy();
+    expect(screen.getByText('No mapping ran in this period, so the overridden column is left out.')).toBeTruthy();
   });
 
   it('shows ten rows a page, sorts on a number column, and opens one row at a time behind an arrow that names it', () => {
@@ -188,7 +214,6 @@ const release = (over: Partial<ReleaseRow> = {}): ReleaseRow => ({
       people: { remapped: 44, compared: 42, moved: 18, median: 3, largest: { from: 10, to: 14 } },
     },
   ],
-  ledger: null,
   ...over,
 });
 
@@ -218,36 +243,56 @@ describe('AiReleases', () => {
     ).toEqual(['Meridian Talent', '44', '42', '18', '3 points', '10 to 14 points']);
   });
 
-  it('Scenario: A release that scores nobody again: "Not yet available" for moves, and its answers before and after', () => {
+  it('says once that a new prompt version of another task is not listed, and that the median is per workspace', () => {
+    draw(<AiReleases rows={[release()]} />);
+    expect(screen.getByText(/A new prompt version of any other task is not listed yet/)).toBeTruthy();
+    expect(screen.getByText(/The median move is given per workspace/)).toBeTruthy();
+  });
+
+  it('with fewer than 5 moved, the largest move and the median read "Too few to show"; with nobody moved, "Not yet available"', () => {
     draw(
       <AiReleases
         rows={[
           release({
-            task: 'evidence.parseCv',
-            from: '@7',
-            to: '@8',
-            people: null,
-            workspaces: [],
-            ledger: {
-              from: { rejected: { kind: 'percent', value: 6 }, wrongLines: 9 },
-              to: { rejected: { kind: 'percent', value: 2 }, wrongLines: 2 },
-            },
+            people: { remapped: 44, compared: 42, moved: 2, largest: null },
+            workspaces: [
+              {
+                id: 'w1',
+                name: 'Meridian Talent',
+                people: { remapped: 30, compared: 30, moved: 2, median: null, largest: null },
+              },
+              {
+                id: 'w3',
+                name: 'Sample Logistics LLC',
+                people: { remapped: 14, compared: 12, moved: 0, median: null, largest: null },
+              },
+            ],
           }),
         ]}
       />,
     );
     const table = screen.getByRole('table', { name: 'Prompt and model releases' });
-    expect(within(table).getAllByText('Not yet available')).toHaveLength(4);
-    fireEvent.click(screen.getByRole('button', { name: 'Show details: evidence.parseCv @7 @8' }));
-    expect(screen.getByText('Rejected answers on @7').nextElementSibling?.textContent).toBe('6%');
-    expect(screen.getByText('Rejected answers on @8').nextElementSibling?.textContent).toBe('2%');
-    expect(screen.getByText('Wrong line numbers on @8').nextElementSibling?.textContent).toBe('2');
+    expect(within(table).getAllByRole('cell')[7]?.textContent).toBe('Too few to show');
+    fireEvent.click(screen.getByRole('button', { name: 'Show details: evidence.mapToCompetency @8 @9' }));
+    const lines = within(screen.getByRole('table', { name: 'evidence.mapToCompetency @8 to @9, by workspace' }))
+      .getAllByRole('row')
+      .slice(1)
+      .map((r) =>
+        within(r)
+          .getAllByRole('cell')
+          .slice(4)
+          .map((c) => c.textContent),
+      );
+    expect(lines).toEqual([
+      ['Too few to show', 'Too few to show'],
+      ['—Not yet available', '—Not yet available'],
+    ]);
   });
 
   it('a release with every workspace under the floor reads "Too few to show", never a count', () => {
     draw(<AiReleases rows={[release({ people: 'too_few' })]} />);
     const table = screen.getByRole('table', { name: 'Prompt and model releases' });
-    expect(within(table).getAllByText('Too few to show')).toHaveLength(3);
+    expect(within(table).getAllByText('Too few to show')).toHaveLength(4);
     expect(within(table).queryByText('44')).toBeNull();
   });
 
@@ -263,7 +308,6 @@ const costs = (over: Partial<CostView> = {}): CostView => ({
   costMicros: 6_200_000,
   perPerson: { kind: 'micros', value: 50_000 },
   perPack: { kind: 'micros', value: 885_714 },
-  perHire: { kind: 'none' },
   cached: { kind: 'percent', value: 31 },
   byTask: [
     {
@@ -295,6 +339,7 @@ const costs = (over: Partial<CostView> = {}): CostView => ({
     },
   ],
   countedSince: null,
+  partial: false,
   ...over,
 });
 
@@ -349,6 +394,15 @@ describe('AiCost', () => {
       // Fewer than five people: the figure is withheld, the requests and the cost are shown.
       ['Gulf Talent Partners', '10', 'USD 0.20', 'Too few to show', '0'],
     ]);
+  });
+
+  it('a ledger that began inside the period says why there is no cost per person, and a cost under a cent never reads as free', () => {
+    const view = costs({ perPerson: { kind: 'none' }, perPack: { kind: 'none' }, partial: true });
+    view.byTask[0] = { ...(view.byTask[0] as CostView['byTask'][number]), costMicros: 4_000 };
+    draw(<AiCost view={view} />);
+    expect(screen.getByText(/^The cost per person and per pack are not yet available/)).toBeTruthy();
+    const cells = within(screen.getByRole('table', { name: 'Estimated cost by task' })).getAllByRole('cell');
+    expect(cells[5]?.textContent).toBe('under USD 0.01');
   });
 
   it('with nothing counted, every tile reads "Not yet available" and none reads USD 0.00', () => {

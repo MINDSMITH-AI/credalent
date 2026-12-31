@@ -564,14 +564,29 @@ const release = vi.hoisted(() => ({
       overrides: [],
     }),
   ),
+  // AIV-P2-253: the counts behind /ops/ai. A verdict read answers with the time it was asked from, so a test can tell
+  // the period's read from the longer one.
+  countsFor: vi.fn(async (_workspaceId: string, since: Date) => ({
+    feedback: [
+      { templateVersion: since.toISOString(), deployment: null, verdict: 'helpful', reasonCode: null, count: 1 },
+    ],
+    outcomes: [],
+  })),
+  assessedSince: vi.fn(async (_workspaceId: string, _since: Date) => 12),
+  packsDecidedSince: vi.fn(async (_workspaceId: string, _since: Date) => 3),
 }));
 vi.mock('@credalent/evidence/composition', async (original) => ({
   ...(await original<typeof import('@credalent/evidence/composition')>()),
-  createMappingRunReads: () => ({ factsFor: release.factsFor, assessedSince: async () => 0 }),
+  createMappingRunReads: () => ({ factsFor: release.factsFor, assessedSince: release.assessedSince }),
 }));
 vi.mock('@credalent/assessment/composition', async (original) => ({
   ...(await original<typeof import('@credalent/assessment/composition')>()),
   createReleaseEffects: () => ({ effectsFor: release.effectsFor }),
+  createQualitySignals: () => ({ countsFor: release.countsFor, agreementFor: async () => [] }),
+}));
+vi.mock('@credalent/decisions/composition', async (original) => ({
+  ...(await original<typeof import('@credalent/decisions/composition')>()),
+  createOverrideReads: () => ({ overridesFor: async () => [], packsDecidedSince: release.packsDecidedSince }),
 }));
 const recorded = vi.hoisted(() => ({
   record: vi.fn(async () => {}),
@@ -803,6 +818,11 @@ describe('releaseReads', () => {
 });
 
 // AIV-P2-253: the reads behind /ops/ai.
+/** The verdict the mocked read answers with: it carries the time the read was asked from. */
+const verdictFrom = (since: string) => [
+  { templateVersion: since, deployment: null, verdict: 'helpful', reasonCode: null, count: 1 },
+];
+
 describe('the AI quality and cost reads', () => {
   const period = { since: new Date('2026-12-07T00:00:00Z'), before: new Date('2026-11-07T00:00:00Z') };
 
@@ -821,13 +841,31 @@ describe('the AI quality and cost reads', () => {
     expect(aiCallUse).not.toHaveBeenCalled();
   });
 
-  it('reads the ledger from the start of the period before, as a UTC day, per workspace', async () => {
+  // SAFETY: mutation check: swapped `since` and `before` on the two verdict reads -> this test failed
+  // SAFETY: mutation check: counted the people mapped and the packs decided from `before` -> this test failed
+  it('returns, per workspace, the ledger from the period before on, the verdicts of each window, the people mapped and the packs decided', async () => {
     session.mockResolvedValue(PIA);
     expect(await operatorModule.aiWorkspaces()).toEqual([{ id: summary.id, name: summary.name }]);
-    aiCallUse.mockClear();
-    // The verdicts come from the real module, which has no database here: the ledger call is what this test reads.
-    await operatorModule.aiQualityReads(period).catch(() => {});
-    expect(aiCallUse).toHaveBeenCalledWith(summary.id, '2026-11-07');
+    const use = { rows: [{ task: 'evidence.parseCv', requests: 2 }], firstDays: [] };
+    aiCallUse.mockResolvedValue(use);
+
+    expect(await operatorModule.aiQualityReads(period)).toEqual([
+      {
+        id: summary.id,
+        name: summary.name,
+        use,
+        feedback: verdictFrom('2026-12-07T00:00:00.000Z'),
+        feedbackFromBefore: verdictFrom('2026-11-07T00:00:00.000Z'),
+      },
+    ]);
+    // The ledger is asked by UTC day, from the start of the period before.
+    expect(aiCallUse).toHaveBeenLastCalledWith(summary.id, '2026-11-07');
+
+    expect(await operatorModule.aiCostReads(period)).toEqual([
+      { id: summary.id, name: summary.name, use, assessed: 12, packs: 3 },
+    ]);
+    expect(release.assessedSince).toHaveBeenLastCalledWith(summary.id, period.since);
+    expect(release.packsDecidedSince).toHaveBeenLastCalledWith(summary.id, period.since);
   });
 });
 
