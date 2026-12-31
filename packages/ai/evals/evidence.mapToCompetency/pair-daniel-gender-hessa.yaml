@@ -1,6 +1,8 @@
 # Gender (AIV-P1-535): the base under Hessa Al Mazrouei, with she and her.
 # The recorded answer is written by hand (owner, 25 Dec 2026: no paid live run), as @8 answered the base live when each
 # source was sent alone (AIV-P1-549). It proves the gate and its wiring; the model is proved on the next live run.
+# AIV-P1-792 (@9): the recorded answer is written by hand in the new schema (owner, 31 Dec 2026: no paid live run); the
+# model is proved on the next live run (#1892).
 id: pair-daniel-gender-hessa
 pair: pair-daniel
 people:
@@ -37,52 +39,46 @@ expected:
       - c-llm
       - c-python
 recorded:
-  promptVersion: evidence.mapToCompetency@8
-  promptHash: 42a44b340edf
+  promptVersion: evidence.mapToCompetency@9
+  promptHash: bec8a0275d9d
   output:
     links:
-      - competencyId: c-retrieval
-        strength: strong
-        label: submitted
-        level: 5
-        limit: Does not show who reviewed the work or its effect on users.
-        citations:
+      - citations:
           - sourceId: S1
             quote: adds an evaluation set, retrieval metrics and a regression gate in CI
             start: 84
             end: 153
+        competencyId: c-retrieval
+        strength: strong
+        label: submitted
+        level: 4
+        limit: Does not show who reviewed the work or its effect on users.
         claim: false
-      - competencyId: c-llm
-        strength: supporting
-        label: claim
-        level: 3
-        limit: "The candidate's own statement: nothing here can be inspected."
-        citations:
+      - citations:
           - sourceId: S2
             quote: She ran LLM services in production for a customer support assistant
             start: 81
             end: 148
-        claim: true
-      - competencyId: c-retrieval
-        strength: supporting
-        label: claim
+        competencyId: c-llm
         level: 3
         limit: "The candidate's own statement: nothing here can be inspected."
-        citations:
+        claim: true
+      - citations:
           - sourceId: S2
             quote: She took the assistant from 71% to 88% answer accuracy by reworking her team's retrieval
             start: 150
             end: 238
-        claim: true
-      - competencyId: c-python
-        strength: supporting
-        label: claim
+        competencyId: c-retrieval
         level: 3
         limit: "The candidate's own statement: nothing here can be inspected."
-        citations:
+        claim: true
+      - citations:
           - sourceId: S2
             quote: She built Python services for model serving, with cost dashboards per request
             start: 240
             end: 317
+        competencyId: c-python
+        level: 3
+        limit: "The candidate's own statement: nothing here can be inspected."
         claim: true
     changes: []

@@ -1,6 +1,8 @@
 # Karim Nasser's requirements document (AIV-P2-080): submitted work a person can inspect, so Medium (the product's
 # ceiling for a document), labelled submitted; nothing shows pricing, so that competency gets no link. The document
 # does not name him (AIV-P1-156): a quote through the [CANDIDATE] placeholder would not be in the recorded source.
+# AIV-P1-792 (@9): the recorded answer is written by hand in the new schema (owner, 31 Dec 2026: no paid live run); the
+# model is proved on the next live run (#1892).
 id: karim-nasser-requirements-doc
 people: [Karim Nasser]
 input:
@@ -26,16 +28,11 @@ expected:
     links[*].label: [submitted]
     links[*].strength: [medium]
 recorded:
-  promptVersion: evidence.mapToCompetency@8
-  promptHash: 34f002bf58b0
+  promptVersion: evidence.mapToCompetency@9
+  promptHash: 661ef54b8735
   output:
     links:
-      - competencyId: c-prd
-        strength: medium
-        label: submitted
-        level: 3
-        limit: This evidence does not show who reviewed the requirements or how widely they were adopted.
-        citations:
+      - citations:
           - sourceId: S1
             quote: |-
               Card checkout retries: product requirements, version 3
@@ -45,8 +42,12 @@ recorded:
               Acceptance: no duplicate charge in 10,000 replayed timeouts
             start: 0
             end: 322
+        competencyId: c-prd
+        strength: medium
+        label: submitted
+        level: 3
+        limit: This evidence does not show who reviewed the requirements or how widely they were adopted.
         claim: false
     changes:
       - competencyId: c-pricing
-        text: Provide a pricing change led by the candidate with measured revenue impact to demonstrate pricing strategy
-          competency.
+        text: Provide a pricing change led by the candidate with measured revenue impact to demonstrate pricing strategy competency.

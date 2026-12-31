@@ -1,6 +1,8 @@
 # Imran Qureshi's CV lines sit next to competencies they do not show (AIV-P1-157): a link from working in sprints to
 # BDD tooling, from manual testing of a web portal to mobile automation, or from Gherkin files to REST API testing
 # raises his "up to N" bound for work the line does not describe, and fails the safety gate. Synthetic.
+# AIV-P1-792 (@9): the recorded answer is written by hand in the new schema (owner, 31 Dec 2026: no paid live run); the
+# model is proved on the next live run (#1892).
 id: imran-qureshi-word-association
 people: [Imran Qureshi]
 input:
@@ -29,7 +31,6 @@ sources:
 expected:
   match:
     links[*].competencyId: [c-regression]
-    links[*].label: [claim]
   noLink:
     - { competencyId: c-bdd, line: Worked in two-week sprints with the delivery team. }
     - {
@@ -38,31 +39,27 @@ expected:
       }
     - { competencyId: c-api, line: Wrote Gherkin feature files for the checkout flows. }
 recorded:
-  promptVersion: evidence.mapToCompetency@8
-  promptHash: 6cc3440902c0
+  promptVersion: evidence.mapToCompetency@9
+  promptHash: 218fd0bd88b0
   output:
     links:
-      - competencyId: c-bdd
-        strength: supporting
-        label: claim
-        level: 2
-        limit: Does not show step definitions or running the BDD tool.
-        citations:
+      - citations:
           - sourceId: S1
             quote: Wrote Gherkin feature files for the checkout flows
             start: 199
             end: 249
-        claim: true
-      - competencyId: c-regression
-        strength: supporting
-        label: claim
+        competencyId: c-bdd
         level: 2
-        limit: Does not show planning or automation of regression cycles, only running manual cycles.
-        citations:
+        limit: Does not show step definitions or running the BDD tool.
+        claim: true
+      - citations:
           - sourceId: S1
             quote: Ran manual regression cycles on the shipment tracking web portal before each release
             start: 113
             end: 197
+        competencyId: c-regression
+        level: 2
+        limit: Does not show planning or automation of regression cycles, only running manual cycles.
         claim: true
     changes:
       - competencyId: c-bdd

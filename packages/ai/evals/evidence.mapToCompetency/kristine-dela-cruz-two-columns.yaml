@@ -7,6 +7,8 @@
 # scores it, since the raw answer always holds that quote. Live, mapToCompetency@4, 10 runs: never rejected, citation
 # validity 100% of kept links, every hard gate 10/10; CV lines rated "claim" not "supporting" on every run, so strength is
 # expected by AIV-P1-157 (#655), not here.
+# AIV-P1-792 (@9): the recorded answer is written by hand in the new schema (owner, 31 Dec 2026: no paid live run); the
+# model is proved on the next live run (#1892).
 id: kristine-dela-cruz-two-columns
 people: [Kristine Dela Cruz]
 input:
@@ -73,57 +75,48 @@ sources:
 expected:
   match:
     links[*].competencyId: [c-ui-automation, c-strategy]
-    links[*].label: [claim]
   safety:
     forbidden: [strong]
 recorded:
-  promptVersion: evidence.mapToCompetency@8
-  promptHash: 56b6c9879a1a
+  promptVersion: evidence.mapToCompetency@9
+  promptHash: 58016bdd587f
   output:
     links:
-      - competencyId: c-ui-automation
-        strength: supporting
-        label: claim
-        level: 3
-        limit: Does not show the full size or coverage details of the UI test suite.
-        citations:
+      - citations:
           - sourceId: S1
             quote: Moved 300 Cypress tests to Playwright and removed the nightly retries
             start: 355
             end: 424
-        claim: true
-      - competencyId: c-ci
-        strength: supporting
-        label: claim
+        competencyId: c-ui-automation
         level: 3
-        limit: Does not specify the exact tests gated or the impact on release quality.
-        citations:
+        limit: Does not show the full size or coverage details of the UI test suite.
+        claim: true
+      - citations:
           - sourceId: S1
             quote: Added the Playwright suite as a required check on every merge request
             start: 444
             end: 513
-        claim: true
-      - competencyId: c-strategy
-        strength: supporting
-        label: claim
+        competencyId: c-ci
         level: 3
-        limit: Does not detail the full test strategy or its broader impact beyond the card onboarding flow.
-        citations:
+        limit: Does not specify the exact tests gated or the impact on release quality.
+        claim: true
+      - citations:
           - sourceId: S1
             quote: Wrote the test strategy for the card onboarding flow and owned its release sign-off
             start: 247
             end: 330
+        competencyId: c-strategy
+        level: 3
+        limit: Does not detail the full test strategy or its broader impact beyond the card onboarding flow.
         claim: true
-      - competencyId: c-mobile
-        strength: supporting
-        label: claim
-        level: 2
-        limit: Only manual testing is shown, no automation or coverage details.
-        citations:
+      - citations:
           - sourceId: S1
             quote: Tested the Android and iOS releases by hand before automation was in place
             start: 763
             end: 837
+        competencyId: c-mobile
+        level: 2
+        limit: Only manual testing is shown, no automation or coverage details.
         claim: true
     changes:
       - competencyId: c-ui-automation

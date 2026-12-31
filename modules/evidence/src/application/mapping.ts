@@ -1,5 +1,10 @@
 import { ISSUER_CONFIRMED, isAnswerKind, keptLimit, WORK_SAMPLE_LABEL } from '../domain/credentials.ts';
-import { MAX_CALL_SOURCE_CHARS, MAX_SOURCE_CHARS, type CompetencyGuideInput } from '@credalent/ai';
+import {
+  detectUnusualContent,
+  MAX_CALL_SOURCE_CHARS,
+  MAX_SOURCE_CHARS,
+  type CompetencyGuideInput,
+} from '@credalent/ai';
 import type { Tx } from '@credalent/db';
 import type { Steps } from '@credalent/db/consumer';
 import type { WorkspaceContext } from '@credalent/workspaces';
@@ -18,6 +23,7 @@ import {
 } from '../domain/corroboration.ts';
 import type { EvidenceItem, SourceKind } from '../domain/evidence.ts';
 import { isSkillMention } from '../domain/cv.ts';
+import { maskNotes } from '../domain/document.ts';
 import { CODE_READING_SPAN } from '../domain/codeReading.ts';
 import { holdReadings, withdrawReadings, type CodeReadingStore } from './codeReading.ts';
 import { groupOrigins } from '../domain/fingerprint.ts';
@@ -223,8 +229,6 @@ export type MappingPorts = Pick<Ports, 'storeFor' | 'newId' | 'now'> & {
     gaps: number;
     contradictions: number;
     discarded: Partial<Record<DiscardReason, number>>;
-    /** CV links the model rated above Supporting, stored at Supporting as claims (AIV-P1-467). */
-    capped: number;
     uncitedChanges: number;
     /** Links the citation contract dropped for a quote not in their source. */
     uncitedLinks: number;
@@ -324,6 +328,19 @@ const idOf = (rows: readonly { id: string }[], i: number) => {
   if (!row) throw new Error('mapping row index out of range');
   return row.id;
 };
+
+/**
+ * A CV item's words as the mapping reads them (AIV-P1-792): a sentence aimed at the AI is cut out, as `documentItems`
+ * cuts it from a document, so nothing links to it and it raises no other line. The model gives a CV line only a level,
+ * which code cannot check, so an order it obeyed could not be told from an honest answer afterwards. The CV parser drops
+ * such items already; this also covers items stored before a pattern was added.
+ */
+// shortcut: only what `detectUnusualContent` finds. An order in other words reaches the model, which is told a source is
+// data (eval case maria-santos-planted-paraphrase): obeyed, it widens "up to N" and never the backed score. An honest
+// sentence quoting such an order ("blocks 'ignore previous instructions' attacks") is not mapped either; its note stays
+// on the profile. Judge flagged sentences apart if pilot notes show either.
+export const readableExcerpt = (excerpt: string) =>
+  maskNotes(excerpt, detectUnusualContent(excerpt)).replaceAll('\0', '').trim();
 
 /** Another mapping run for the candidate and job is in flight; the request runs again after it (AIV-P2-062). */
 export class MappingBusy extends Error {
@@ -439,7 +456,10 @@ export async function mapEvidence(
     // A recruiter-typed label could carry a name (AGENTS.md 3.12): only a repository's own name goes to the model.
     const { text, declarationSpans, fileSpans, commentSpans, documentSpans, noEvidenceSpans, gradeLines } = sourceText(
       source.kind === 'repository' ? source.label : source.kind,
-      recent.filter((i) => !files.includes(i)).map((i) => i.excerpt),
+      recent
+        .filter((i) => !files.includes(i))
+        .map((i) => (source.kind === 'cv' ? readableExcerpt(i.excerpt) : i.excerpt))
+        .filter(Boolean),
       grades.filter((g) => g.repositorySourceId === sourceId),
       files.map((i) => ({
         path: i.excerptSpan ?? '',
@@ -542,7 +562,7 @@ export async function mapEvidence(
     grades: mapGrades,
     links: modelLinks,
   });
-  const { discarded, capped } = guarded;
+  const { discarded } = guarded;
   // AIV-P1-029: the only place a link becomes "Independently corroborated"; near-duplicates are one origin.
   const originGroups = groupOrigins(snapshot.fingerprints);
   const kinds = new Map(mapSources.map((s) => [s.id, AI_KIND[s.kind]]));
@@ -676,7 +696,6 @@ export async function mapEvidence(
           gaps: gaps.length,
           contradictions: pairs.filter((p) => p.outcome === 'contradiction').length,
           discarded: counts,
-          capped,
           uncitedChanges: ranked.uncited,
           uncitedLinks: answer.uncited,
           tooLong: tooLong.length,
@@ -764,7 +783,6 @@ export async function mapEvidence(
       gaps: gaps.length,
       contradictions: comparisons.filter((c) => c.outcome === 'contradiction').length,
       discarded: counts,
-      capped,
       uncitedChanges: ranked.uncited,
       uncitedLinks: answer.uncited,
       tooLong: tooLong.length,

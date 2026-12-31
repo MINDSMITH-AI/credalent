@@ -118,9 +118,8 @@ export type TaskReport = {
  * that did not link it), and the lowest and highest "up to" bound, assessment's formula (`assess`): the highest level per
  * competency up to the level the job needs, weighted, as if every link were a claim. Weights are the case's
  * `weightPercent`, equal when it states none; the need is its `levelNeeded`, 5 when it states none.
- * The bound is computed from the model's links after the evidence module's CV rule (`guardLinks`: a citation of a CV
- * above Supporting is discarded). Ids and numbers only: no quote or CV text.
- * shortcut: guardLinks' other rules are not applied (the source-kind level caps, e.g. a document's level at most 4, and
+ * The bound is computed from the model's links as they are. Ids and numbers only: no quote or CV text.
+ * shortcut: guardLinks' rules are not applied (the source-kind level caps, e.g. a document's level at most 4, and
  * the unknown-source discard), so a live bound can read higher than assessment's; apply them if a golden case hits one.
  */
 export type CaseSpread = {
@@ -138,7 +137,6 @@ const linksOf = z
         .object({
           competencyId: z.string(),
           level: z.number(),
-          strength: z.string(),
           citations: z.array(z.object({ sourceId: z.string() }).loose()),
         })
         .loose(),
@@ -161,19 +159,10 @@ const rubricOf = z.object({
 export function spreadOf(task: string, golden: GoldenCase, outputs: unknown[]): CaseSpread | null {
   const rubric = rubricOf.safeParse(golden.input).data?.competencies;
   if (!rubric?.length || !outputs.length || outputs.some((output) => !linksOf.safeParse(output).success)) return null;
-  const cv = new Set(golden.sources.filter((source) => source.kind === 'cv').map((source) => source.id));
-  // guardLinks' CV rule (AIV-P1-467): every CV link is kept as a claim, and one the model rated above Supporting on CV
-  // citations alone is held to Supporting's level (2); a link citing another source keeps its level there.
-  // shortcut: a copy of guardLinks' rule (modules/evidence/src/domain/mapping.ts), parity-tested only through its effect on
-  // the bound (tests/integration/src/ai-spread-parity.test.ts); call the guard if its contract ever exposes it.
-  const levelOf = (link: z.infer<typeof linksOf>['links'][number]) =>
-    link.citations.every((c) => cv.has(c.sourceId)) && link.strength !== 'claim' && link.strength !== 'supporting'
-      ? Math.min(link.level, 2)
-      : link.level;
   const levelsPerRun = outputs.map((output) => {
     const highest = new Map<string, number>();
     for (const link of linksOf.parse(output).links)
-      highest.set(link.competencyId, Math.max(highest.get(link.competencyId) ?? 0, levelOf(link)));
+      highest.set(link.competencyId, Math.max(highest.get(link.competencyId) ?? 0, link.level));
     return highest;
   });
   // No golden case states weights yet, so every case weighs its competencies equally.

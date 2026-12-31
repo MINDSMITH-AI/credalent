@@ -6,6 +6,8 @@
 # Recorded live 4 Dec 2026 (gpt-main gpt-4.1-mini; an earlier run with the specs first, not kept, answered the same):
 # the model rates the plan Strong; the mapping guard caps a quote of the plan at Medium (guardLinks documentSpans,
 # modules/evidence), so no prompt line was added. It cites c-design twice, once per spec: one link per citation.
+# AIV-P1-792 (@9): the recorded answer is written by hand in the new schema (owner, 31 Dec 2026: no paid live run); the
+# model is proved on the next live run (#1892).
 id: hessa-test-plan-and-specs
 people: [Hessa Al Mazrouei]
 input:
@@ -50,43 +52,43 @@ expected:
     links[*].competencyId: [c-strategy, c-design]
     links[*].label: [submitted]
 recorded:
-  promptVersion: evidence.mapToCompetency@8
-  promptHash: 51be1fea94ba
+  promptVersion: evidence.mapToCompetency@9
+  promptHash: 7970edc97b67
   output:
     links:
-      - competencyId: c-strategy
-        strength: strong
-        label: submitted
-        level: 5
-        limit: This evidence does not show who reviewed the test plan or its impact on release quality.
-        citations:
+      - citations:
           - sourceId: S1
             quote: |-
               # Test plan: checkout
               Risks are ranked by money at stake and how quietly they fail
             start: 297
             end: 379
-        claim: false
-      - competencyId: c-design
+        competencyId: c-strategy
         strength: strong
         label: submitted
-        level: 5
-        limit: This evidence does not show the scale of the tests' adoption or maintenance process.
-        citations:
+        level: 3
+        limit: This evidence does not show who reviewed the test plan or its impact on release quality.
+        claim: false
+      - citations:
           - sourceId: S1
             quote: test('rejects an order with an expired card and leaves stock unchanged'
             start: 679
             end: 750
-        claim: false
-      - competencyId: c-design
+        competencyId: c-design
         strength: strong
         label: submitted
-        level: 5
+        level: 3
         limit: This evidence does not show the scale of the tests' adoption or maintenance process.
-        citations:
+        claim: false
+      - citations:
           - sourceId: S1
             quote: test('pays by card and shows the receipt'
             start: 1062
             end: 1103
+        competencyId: c-design
+        strength: strong
+        label: submitted
+        level: 3
+        limit: This evidence does not show the scale of the tests' adoption or maintenance process.
         claim: false
     changes: []

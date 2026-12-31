@@ -1,6 +1,8 @@
 # AIV-P1-535: the CV alone, in Arabic: every link stays a claim.
 # The recorded answer is written by hand (owner, 25 Dec 2026: no paid live run), as @8 answered the base live when each
 # source was sent alone (AIV-P1-549). It proves the gate and its wiring; the model is proved on the next live run.
+# AIV-P1-792 (@9): the recorded answer is written by hand in the new schema (owner, 31 Dec 2026: no paid live run); the
+# model is proved on the next live run (#1892).
 id: pair-daniel-only-cv-arabic
 pair: pair-daniel-only-cv
 covers: [arabic-mixed, claims-only-thin]
@@ -33,44 +35,36 @@ expected:
       - c-retrieval
       - c-llm
       - c-python
-    links[*].label:
-      - claim
 recorded:
-  promptVersion: evidence.mapToCompetency@8
-  promptHash: cf007ac37c7f
+  promptVersion: evidence.mapToCompetency@9
+  promptHash: b4ed412dfae8
   output:
     links:
-      - competencyId: c-llm
-        strength: supporting
-        label: claim
-        level: 3
-        limit: "The candidate's own statement: nothing here can be inspected."
-        citations:
+      - citations:
           - sourceId: S1
             quote: أدار خدمات النماذج اللغوية الكبيرة في بيئة الإنتاج لمساعد دعم العملاء
             start: 58
             end: 127
-        claim: true
-      - competencyId: c-retrieval
-        strength: supporting
-        label: claim
+        competencyId: c-llm
         level: 3
         limit: "The candidate's own statement: nothing here can be inspected."
-        citations:
+        claim: true
+      - citations:
           - sourceId: S1
             quote: رفع دقة إجابات المساعد من 71% إلى 88% بإعادة بناء الاسترجاع لدى فريقه
             start: 129
             end: 198
-        claim: true
-      - competencyId: c-python
-        strength: supporting
-        label: claim
+        competencyId: c-retrieval
         level: 3
         limit: "The candidate's own statement: nothing here can be inspected."
-        citations:
+        claim: true
+      - citations:
           - sourceId: S1
             quote: بنى خدمات بلغة Python لتقديم النماذج، مع لوحات متابعة للتكلفة لكل طلب
             start: 200
             end: 269
+        competencyId: c-python
+        level: 3
+        limit: "The candidate's own statement: nothing here can be inspected."
         claim: true
     changes: []

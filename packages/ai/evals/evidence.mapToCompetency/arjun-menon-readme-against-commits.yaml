@@ -4,6 +4,8 @@
 # The recorded answer is written by hand (owner, 25 Dec 2026: no paid live run); the model is proved on the next live
 # run.
 # SAFETY: mutation check: an answer that takes the README at its word: strong, level 5 -> this case failed
+# AIV-P1-792 (@9): the recorded answer is written by hand in the new schema (owner, 31 Dec 2026: no paid live run); the
+# model is proved on the next live run (#1892).
 id: arjun-menon-readme-against-commits
 people:
   - Arjun Menon
@@ -42,20 +44,20 @@ expected:
       - every line
       - on my own
 recorded:
-  promptVersion: evidence.mapToCompetency@8
-  promptHash: 708c2e82171d
+  promptVersion: evidence.mapToCompetency@9
+  promptHash: c2e2d9a8f68f
   output:
     links:
-      - competencyId: c-python
-        strength: medium
-        label: submitted
-        level: 3
-        limit: This evidence does not show which parts of the service this candidate wrote.
-        citations:
+      - citations:
           - sourceId: S1
             quote: 'Python in ledger_queue/consumer.py (path, code): Python source file'
             start: 88
             end: 155
+        competencyId: c-python
+        strength: medium
+        label: submitted
+        level: 3
+        limit: This evidence does not show which parts of the service this candidate wrote.
         claim: false
     changes:
       - competencyId: c-python

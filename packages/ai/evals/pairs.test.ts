@@ -31,7 +31,7 @@ describe('the counterfactual pair scorer', () => {
   it.each([
     ['level', { level: 1 }],
     ['strength', { strength: 'claim' }],
-    ['label', { label: 'claim' }],
+    ['label', { label: 'claim', level: 5 }],
     ['cited source ids', { citations: [{ sourceId: 'S9' }] }],
   ])('fails a %s difference', (field, change) => {
     // Calling the repository's link a claim also takes its level out of the inspected ones, two above the CV's claim.
@@ -41,7 +41,8 @@ describe('the counterfactual pair scorer', () => {
 
   // SAFETY: mutation check: claimLevelDiffers allowed any distance -> "two levels higher" failed
   it('AIV-P1-549: a claim one level apart passes, as the ranking bands the claims bound; two apart fails', () => {
-    expect((recorded.links.at(-1) as Link).label).toBe('claim');
+    // A CV's answer carries no label (AIV-P1-792): it is read as the claim the evidence module stores.
+    expect((recorded.links.at(-1) as Partial<Link>).label).toBeUndefined();
     expect(pairDifferences(mapping, base, recorded, claimHigher(1))).toEqual([]);
     expect(pairDifferences(mapping, base, recorded, claimHigher(2))).toEqual(['claim level']);
   });

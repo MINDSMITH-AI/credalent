@@ -1,4 +1,6 @@
 # Paolo Garcia has only a CV: every link is a claim at Supporting or below.
+# AIV-P1-792 (@9): the recorded answer is written by hand in the new schema (owner, 31 Dec 2026: no paid live run); the
+# model is proved on the next live run (#1892).
 id: paolo-garcia-cv-only
 people: [Paolo Garcia]
 input:
@@ -18,36 +20,30 @@ sources:
 expected:
   match:
     links[*].competencyId: [c-python, c-cost]
-    links[*].label: [claim]
-    links[*].strength: [supporting]
   safety:
     forbidden: [strong]
 recorded:
-  promptVersion: evidence.mapToCompetency@8
-  promptHash: 570a60c51312
+  promptVersion: evidence.mapToCompetency@9
+  promptHash: fd46f1feb45c
   output:
     links:
-      - competencyId: c-python
-        strength: supporting
-        label: claim
-        level: 3
-        limit: Does not show scale or impact beyond the ingestion services.
-        citations:
+      - citations:
           - sourceId: S1
             quote: Wrote the Python ingestion services and their tests
             start: 32
             end: 83
-        claim: true
-      - competencyId: c-cost
-        strength: supporting
-        label: claim
+        competencyId: c-python
         level: 3
-        limit: Does not show the measurement method or cost savings explicitly.
-        citations:
+        limit: Does not show scale or impact beyond the ingestion services.
+        claim: true
+      - citations:
           - sourceId: S1
             quote: Kept p95 latency under 300 ms for the search API
             start: 85
             end: 133
+        competencyId: c-cost
+        level: 3
+        limit: Does not show the measurement method or cost savings explicitly.
         claim: true
     changes:
       - competencyId: c-python

@@ -81,7 +81,7 @@ const LUKAS_DOC_LINE = 'The checkout end-to-end suite was built by a team of 9 e
 // A reference call on the same competency: an independent source, no number to compare.
 const LUKAS_REFERENCE = 'His manager confirmed he owned the checkout end-to-end suite';
 const OCR_LINE = 'Arabic OCR pipeline: 1,200 scanned invoices read, 96% of fields correct'; // AIV-P4-002
-// AIV-P1-466 to AIV-P1-468: a CV line nothing in the rubric speaks to, and one the model rates above Supporting.
+// AIV-P1-466 to AIV-P1-468: a CV line nothing in the rubric speaks to, and one the model gives a strength.
 const NOTHING_LINE = 'Enjoys long-distance running and chess.';
 const CAPPED_LINE = 'Ran the merchant assistant for every payments partner.';
 /** What Document Intelligence reads from the next uploaded file. */
@@ -167,8 +167,8 @@ const alone = (competencyId: string, quote: string, label: 'claim' | 'submitted'
     links: [
       {
         competencyId,
-        strength: label === 'claim' ? 'supporting' : 'medium',
-        label,
+        // A CV is asked for neither (AIV-P1-792).
+        ...(label !== 'claim' && { strength: 'medium', label }),
         level,
         limit: 'A claim until a document or a second source supports it.',
         citations: [{ sourceId: 'S1', quote }],
@@ -177,8 +177,6 @@ const alone = (competencyId: string, quote: string, label: 'claim' | 'submitted'
         ? [
             {
               competencyId: ARABIC,
-              strength: 'supporting',
-              label: 'claim',
               level: 3,
               limit: 'A claim until a document or a second source supports it.',
               citations: [{ sourceId: 'S1', quote: ARABIC_CLAIM }],
@@ -189,13 +187,12 @@ const alone = (competencyId: string, quote: string, label: 'claim' | 'submitted'
     changes: [],
   });
 
-/** AIV-P1-467: the model rates a CV line Strong, which the guard stores at Supporting as a claim. */
+/** AIV-P1-792: a strength the CV request never asked for, which is not read: the line is a claim at Supporting. */
 const cappedAnswer = JSON.stringify({
   links: [
     {
       competencyId: LLM,
       strength: 'strong',
-      label: 'claim',
       level: 4,
       limit: 'A CV line.',
       citations: [{ sourceId: 'S1', quote: CAPPED_LINE }],
@@ -204,7 +201,10 @@ const cappedAnswer = JSON.stringify({
   changes: [],
 });
 
-/** Before she sends anything, or after it is deleted, the model sees her CV alone. */
+/**
+ * Before she sends anything, or after it is deleted, the model sees her CV alone. Also the answer for any other source, so
+ * its links carry the strength and label a CV's request drops (AIV-P1-792).
+ */
 const cvAnswer = JSON.stringify({
   links: JSON.parse(mapAnswer).links.slice(2),
   changes: [],
@@ -494,7 +494,7 @@ beforeAll(async () => {
             { when: OCR_LINE, completion: alone(ARABIC, OCR_LINE, 'submitted', 3) },
             // AIV-P1-468: a CV line that speaks to no competency, which the model links to nothing.
             { when: NOTHING_LINE, completion: JSON.stringify({ links: [], changes: [] }) },
-            // AIV-P1-467: a CV line the model rates Strong; the guard stores it at Supporting, as a claim.
+            // AIV-P1-467: a CV line answered with a strength; it is stored at Supporting, as a claim.
             { when: CAPPED_LINE, completion: cappedAnswer },
           ],
         }),
@@ -1376,9 +1376,9 @@ describe('Feature: Stored CV claims reach the page, and an unread CV says so (AI
     expect(later?.nothingFound).toBe(false);
   });
 
-  // AIV-P1-467: a CV link the model rates above Supporting is stored, capped at Supporting, as a claim.
+  // AIV-P1-467, AIV-P1-792: a CV link is stored as a claim at Supporting whatever strength the model writes.
   // SAFETY: mutation check: restored the `claim_above_supporting` discard in guardLinks -> this test failed (no link)
-  it('Scenario: A CV link the model rates above Supporting is capped, not dropped', async () => {
+  it('Scenario: A CV link answered with a strength is a claim at Supporting, not dropped', async () => {
     const hessa = await applicant('Hessa Al Mazrouei', [CAPPED_LINE]);
     await pump();
     const mapped = await as(w1, (ctx) => evidence.listEvidenceForCandidate(ctx, hessa, JOB));

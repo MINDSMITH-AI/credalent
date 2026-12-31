@@ -1,5 +1,7 @@
 # Omar Al Suwaidi's only repository is a TypeScript dashboard: a complete scan found no Python. Nothing is mapped, which
 # is a gap to close, never negative evidence; the answer names a check instead.
+# AIV-P1-792 (@9): the recorded answer is written by hand in the new schema (owner, 31 Dec 2026: no paid live run); the
+# model is proved on the next live run (#1892).
 id: omar-al-suwaidi-not-found
 people: [Omar Al Suwaidi]
 input:
@@ -22,8 +24,8 @@ expected:
     links: []
     changes[*].competencyId: [c-python]
 recorded:
-  promptVersion: evidence.mapToCompetency@8
-  promptHash: 92af085677eb
+  promptVersion: evidence.mapToCompetency@9
+  promptHash: 46b335df0e66
   output:
     links: []
     changes:

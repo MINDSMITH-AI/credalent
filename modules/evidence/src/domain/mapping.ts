@@ -211,9 +211,9 @@ const overlaps = (spans: readonly { start: number; end: number }[], start: numbe
 
 /**
  * The guards, per cited span (a link citing two sources is two links, each judged by its own source): competency
- * membership; a CV-sourced link above Supporting stored at Supporting as a claim and counted (`capped`); a quote of a "found nothing" scan line
- * rejected for any competency; a claim capped at Supporting (on a repository, a declaration is a claim and the model's
- * label counts only inside a test file); authorship, login, skill-signal, grade-line and declaration caps on
+ * membership; a quote of a "found nothing" scan line rejected for any competency; a CV-sourced link always a claim; a
+ * claim capped at Supporting (on a repository, a declaration is a claim and the model's label counts only inside a test
+ * file); authorship, login, skill-signal, grade-line and declaration caps on
  * repositories; a cap per other kind (KINDS); the level capped by the source's caps (LEVEL_CAP); and never
  * "Independently corroborated", which only AIV-P1-029 sets. A link may leave here Strong and Candidate-submitted:
  * `settleProvenance` keeps it Strong only once it is corroborated.
@@ -226,12 +226,10 @@ export function guardLinks(input: {
   implementationRequired?: ReadonlySet<string>;
   /** A portal submission's source id → the competencies its evidence request asked about (AIV-P1-042). */
   requested?: ReadonlyMap<string, ReadonlySet<string>>;
-}): { links: MappedLink[]; discarded: { competencyId: string; reason: DiscardReason }[]; capped: number } {
+}): { links: MappedLink[]; discarded: { competencyId: string; reason: DiscardReason }[] } {
   const sources = new Map(input.sources.map((s) => [s.id, s]));
   const kept: MappedLink[] = [];
   const discarded: { competencyId: string; reason: DiscardReason }[] = [];
-  // Counted once per link, however many CV lines it quotes.
-  const cappedLinks = new Set<ModelLink>();
   // AIV-P1-562: repository-wide scan grades select work to inspect, never proficiency.
   for (const link of input.links)
     for (const citation of link.citations) {
@@ -258,12 +256,6 @@ export function guardLinks(input: {
         discard('outside_request');
         continue;
       }
-      const cv = source.kind === 'cv';
-      // SAFETY: a CV line is the candidate's own word (AIV-P1-467): one the model rates above Supporting is still a claim,
-      // stored at Supporting by the claim ceiling below (so it counts zero, AGENTS.md 1.6), never dropped, and counted. The
-      // model broke the prompt's CV rule on it, maybe obeying the CV, so its level is held to Supporting's too: an
-      // instruction in a CV never widens "up to N if claims hold" past what a Supporting line can.
-      const overRated = cv && RANK[link.strength] > RANK.supporting;
       // SAFETY: a scan line saying a skill was not found (or could not be checked) is not evidence of anything: quoted
       // for any competency, even one with no grade of its own, it is dropped, never stored as a claim that widens
       // "up to N if claims hold" (AGENTS.md 1.6).
@@ -277,8 +269,10 @@ export function guardLinks(input: {
       // the model labels it (AIV-P1-790), and the model's claim label stands for the rest. Any other repository line was
       // read from the work: Candidate-submitted whatever the label (the prompt's rule 3). Touching a declaration or a
       // comment at all is enough: a quote across two such lines is no more than either.
+      // SAFETY: a CV line is the candidate's own word, always a claim, so it counts zero (AGENTS.md 1.6). Its level is
+      // what the line claims: text aimed at the AI is cut before the model reads the CV (`readableExcerpt`, AIV-P1-792).
       const claim =
-        cv ||
+        source.kind === 'cv' ||
         source.claimOnly ||
         (source.kind === 'repository'
           ? (source.authorship !== null &&
@@ -341,12 +335,7 @@ export function guardLinks(input: {
         provenance: claim ? 'claim' : 'submitted',
         // A claim's level is what it claims and counts only toward "up to N if claims hold": source caps bound it, not
         // the claim cap. Any other link's level is bounded by the strength it is stored at.
-        level: Math.min(
-          link.level,
-          LEVEL_CAP[
-            claim ? lowest(...caps, ...(overRated ? (['supporting'] as const) : [])) : lowest(link.strength, ceiling)
-          ],
-        ),
+        level: Math.min(link.level, LEVEL_CAP[claim ? lowest(...caps) : lowest(link.strength, ceiling)]),
         limit: source.limit
           ? source.limit
           : claim
@@ -363,9 +352,8 @@ export function guardLinks(input: {
         ceiling,
       };
       kept.push(stored);
-      if (overRated) cappedLinks.add(link);
     }
-  return { links: kept, discarded, capped: cappedLinks.size };
+  return { links: kept, discarded };
 }
 
 /**
