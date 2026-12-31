@@ -693,7 +693,7 @@ describe('Scenario: Each option states its effect, once (AIV-P1-387)', () => {
       'Not answered: Adds nothing and leaves a gap to close.',
     ]);
     // Before the person commits to a rating, "Not shown" says it lowers the evidence: outside the closed fold.
-    const consequence = document.getElementById('rating-not-shown') as HTMLElement;
+    const consequence = document.getElementById('rating-effect') as HTMLElement;
     expect(consequence.textContent).toMatch(/no longer counts/);
     expect(consequence.closest('[hidden]')).toBeNull();
     expect(document.querySelectorAll('[aria-describedby~="rating-scale"]')).toHaveLength(1);
@@ -751,6 +751,38 @@ describe('Scenario: Each option states its effect, once (AIV-P1-387)', () => {
     await user.keyboard('{Escape}');
     expect(screen.queryByRole('dialog', { name: 'Preview: submit this scorecard' })).toBeNull();
     expect(document.activeElement).toBe(submit);
+  });
+});
+
+describe('Scenario: The selected choice is clear, and small layout faults (AIV-P1-787)', () => {
+  it("the line beside the rating is the chosen rating's (F119)", () => {
+    show();
+    const group = rating('Retrieval and evaluation');
+    fireEvent.click(within(group).getByRole('radio', { name: 'Clearly shown' }));
+    expect(document.getElementById('rating-effect')?.textContent).toBe(
+      'Clearly shown: adds Medium interview evidence, at the level the job needs.',
+    );
+  });
+
+  it('"Questions by skill" is drawn once, inside the guide tab (F121)', () => {
+    render(
+      <IntlProvider {...intl}>
+        <ScorecardClient data={data()} skills={<p>Questions by skill</p>} />
+      </IntlProvider>,
+    );
+    expect(screen.getAllByText('Questions by skill')).toHaveLength(1);
+    expect(screen.getByText('Questions by skill').closest('[hidden]')).toBeNull();
+    review();
+    expect(screen.getByText('Questions by skill').closest('[hidden]')).not.toBeNull();
+  });
+
+  it('a finished earlier round says so with a tick and a word (F130)', () => {
+    show({ round: 3, doneRounds: [1] });
+    const [, one, two] = within(screen.getByRole('list', { name: 'Interview rounds' })).getAllByRole('listitem');
+    expect(one?.textContent).toBe('Round 1Completed');
+    expect(one?.querySelector('svg')).not.toBeNull();
+    expect(two?.textContent).toBe('Round 2Earlier round');
+    expect(two?.querySelector('svg')).toBeNull();
   });
 });
 

@@ -23,6 +23,7 @@ const fake = vi.hoisted(() => ({
   questions: vi.fn(),
   guide: vi.fn(),
   consent: vi.fn(async (): Promise<unknown> => null),
+  list: vi.fn(),
   rubric: vi.fn(),
   evidence: vi.fn(),
   notFound: vi.fn(() => {
@@ -52,6 +53,7 @@ vi.mock('@/server/interviews', () => ({
     getInterview: fake.interview,
     getGuide: fake.guide,
     getConsent: fake.consent,
+    listInterviews: fake.list,
     getRoundPlan: async () => ({ rounds: [{ name: 'Screen' }, { name: 'Technical' }], source: 'job' }),
   }),
 }));
@@ -166,7 +168,23 @@ function daniel() {
   });
 }
 
+const done = (candidateId: string, jobId: string, round: number) => ({ candidateId, jobId, round });
+
 describe('loadScorecard', () => {
+  it("counts an earlier round as done only from this person's completed interview for this job (AIV-P1-787)", async () => {
+    daniel();
+    fake.rows.mockResolvedValue([{ ...row, round: 3 }]);
+    fake.list.mockResolvedValue([
+      done('p-daniel', 'j-ai', 1),
+      done('p-other', 'j-ai', 2),
+      done('p-daniel', 'j-other', 2),
+      done('p-daniel', 'j-ai', 3),
+    ]);
+    const data = await loadScorecard(ID);
+    expect(data !== 'notFound' && data?.doneRounds).toEqual([1]);
+    expect(fake.list).toHaveBeenCalledWith(ctx, 'completed');
+  });
+
   it("gives the candidate's consent in force through the contract, with a withdrawal's time; none counts as no answer (AIV-P1-200)", async () => {
     daniel();
     const none = await loadScorecard(ID);

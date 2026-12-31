@@ -4,9 +4,10 @@
 // and interviewers among the member's own rows, so a job they cannot see is never offered.
 import { useTranslations } from '@credalent/i18n/react';
 import { Button, Input, Label, Select } from '@credalent/ui';
+import { SlidersHorizontal } from 'lucide-react';
 import type { Route } from 'next';
 import Link from 'next/link';
-import { useId } from 'react';
+import { useId, useState } from 'react';
 import { filterOptions, jobInterviewsPath, type InterviewFiltersView } from '../domain/filters.ts';
 import { INTERVIEW_STATUSES } from '@credalent/interviews';
 
@@ -26,12 +27,24 @@ export function InterviewFilters({
   const t = useTranslations('interviews');
   const id = useId();
   const { filters } = view;
+  // On a phone five stacked filters pushed the calendar off the screen, so they fold behind one button (AIV-P1-787).
+  const [open, setOpen] = useState(false);
   const job = showJob && options.jobs.find((option) => option.value === filters.job);
   const choose = (key: 'job' | 'interviewer' | 'round' | 'status') => (event: { target: { value: string } }) =>
     view.onFilter(key, event.target.value);
   return (
     <search aria-label={t('filters.label')} className="flex flex-col gap-3">
-      <div className="flex flex-wrap items-end gap-4">
+      <Button
+        type="button"
+        className="self-start md:hidden"
+        aria-expanded={open}
+        aria-controls={`${id}-fields`}
+        onClick={() => setOpen(!open)}
+      >
+        <SlidersHorizontal aria-hidden="true" className="size-4" />
+        {t(view.active ? 'filters.toggleActive' : 'filters.toggle')}
+      </Button>
+      <div id={`${id}-fields`} className={`flex flex-wrap items-end gap-4 ${open ? '' : 'max-md:hidden'}`}>
         {showJob && (
           <Field id={`${id}-job`} label={t('filters.job')}>
             <Select id={`${id}-job`} value={filters.job ?? ''} onChange={choose('job')}>

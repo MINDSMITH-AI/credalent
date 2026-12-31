@@ -16,7 +16,7 @@
 // - the score is "49 of 100" with "up to 60 if claims hold" and its bar under the name, not the artboard's ring and
 //   percentage (AIV-P1-328: one notation everywhere).
 import { useTranslations, zoneLabel } from '@credalent/i18n/react';
-import { Accordion, Button, buttonClassName, CardHead, Chip, IconButton } from '@credalent/ui';
+import { Accordion, Button, buttonClassName, CardHead, Chip } from '@credalent/ui';
 import { Play } from 'lucide-react';
 import type { Route } from 'next';
 import Link from 'next/link';
@@ -228,14 +228,15 @@ function Person({ row, view, schedule }: { row: InterviewRow; view: CalendarView
                 {c('another')}
               </Button>
               {start && (
-                <IconButton
-                  variant="ghost"
-                  label={t('start')}
-                  icon={<Play aria-hidden="true" className="size-4" />}
+                <Button
+                  size="compact"
                   disabled={start.pending}
                   onClick={() => start.onStart(row.id, row.from)}
                   aria-label={t('startFor', { name })}
-                />
+                >
+                  <Play aria-hidden="true" className="size-4" />
+                  {t('start')}
+                </Button>
               )}
             </div>
           </>

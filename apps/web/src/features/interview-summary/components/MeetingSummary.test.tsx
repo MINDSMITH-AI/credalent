@@ -333,6 +333,10 @@ describe('proposals from a stored transcript', () => {
       ]),
     );
     expect(screen.getByText('14:17 ·', { exact: false })).toBeTruthy();
+    // AIV-P1-787, F120: both quotation marks sit on the quote's own line, before the source line.
+    const line = screen.getByText('14:17 ·', { exact: false }).closest('p');
+    expect(line?.textContent).toMatch(/“[^”]+”[^“”]+$/);
+    expect(line?.querySelector('mark')?.previousSibling?.textContent).toBe('“');
     expect(screen.getByText('Cost and reliability: Answer led by the interviewer · not counted')).toBeTruthy();
     expect(screen.getByText('Python service engineering: Unclear in the transcript')).toBeTruthy();
     expect(screen.getAllByRole('checkbox')).toHaveLength(1);

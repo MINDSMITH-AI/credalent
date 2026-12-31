@@ -95,6 +95,11 @@ export async function loadScorecard(interviewId: string): Promise<ScorecardData 
         },
       };
     });
+    // Only what the member may see (`listInterviews`): an interviewer's colleague's round stays "Earlier round".
+    const completed = row.round > 1 ? await getInterviews().listInterviews(ctx, 'completed') : [];
+    const doneRounds = completed
+      .filter((i) => i.jobId === jobId && i.candidateId === candidateId && i.round < row.round)
+      .map((i) => i.round);
     const submitted = interview.status === 'completed' || interview.scorecardEarly;
     return {
       interviewId,
@@ -108,6 +113,7 @@ export async function loadScorecard(interviewId: string): Promise<ScorecardData 
       plan: ((await getInterviews().getRoundPlan(ctx, jobId))?.rounds ?? []).map((r, i) =>
         i + 1 === row.round ? row.roundName : r.name,
       ),
+      doneRounds,
       scheduledAt: row.scheduledAt,
       started: interview.status === 'in_progress',
       today: row.today,

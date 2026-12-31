@@ -1,7 +1,7 @@
 'use client';
 
 import { useTranslations } from '@credalent/i18n/react';
-import { MARKS, RATINGS } from '@credalent/interviews';
+import { MARKS, RATINGS, type Rating } from '@credalent/interviews';
 import { Accordion, Card } from '@credalent/ui';
 
 /**
@@ -46,18 +46,19 @@ export function RatingScale() {
 }
 
 /**
- * The scale beside a competency's rating (AIV-P1-714): what "Not shown" does is always visible before the choice
- * (it lowers the evidence and needs a note); the whole scale is one fold away. `rating-scale` describes the rating group.
+ * The scale beside a competency's rating (AIV-P1-714): the line says what the chosen rating does (AIV-P1-787), and
+ * before a choice what "Not shown" does, as it lowers the evidence and needs a note; the whole scale is one fold away.
+ * `rating-scale` describes the rating group.
  */
-export function RatingHelp() {
+export function RatingHelp({ rating }: { rating: Rating | null }) {
   const t = useTranslations();
   return (
     <div className="flex flex-col gap-2">
-      <p id="rating-not-shown" className="max-w-[72ch] text-meta text-text">
+      <p id="rating-effect" className="max-w-[72ch] text-meta text-text">
         <strong className="font-bold">
-          {t('scorecard.ratingLabel', { rating: t('scorecard.ratings.not_shown') })}
+          {t('scorecard.ratingLabel', { rating: t(`scorecard.ratings.${rating ?? 'not_shown'}`) })}
         </strong>{' '}
-        {t('scorecard.ratingEffects.not_shown')}
+        {t(`scorecard.ratingEffects.${rating ?? 'not_shown'}`)}
       </p>
       <Accordion title={t('scorecard.scale.title')}>
         <ScaleLines id="rating-scale" />

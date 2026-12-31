@@ -205,6 +205,8 @@ export type ScorecardData = {
   roundName: string | null;
   /** The job's plan, a name per round (null: "Round N"), for the round steps (AIV-P2-095). */
   plan: (string | null)[];
+  /** Earlier rounds this person has a completed interview for, among those the member may see (AIV-P1-787). */
+  doneRounds?: number[];
   /** ISO time; null while the interview has no time. */
   scheduledAt: string | null;
   /** A person has started the interview and its scorecard is not in yet. */

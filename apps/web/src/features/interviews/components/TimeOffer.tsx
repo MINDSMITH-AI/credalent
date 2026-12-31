@@ -10,7 +10,6 @@ import { INTERVIEW_MINUTES } from '@credalent/notifications';
 import {
   Button,
   Dialog,
-  IconButton,
   DialogFooter,
   Input,
   Label,
@@ -40,13 +39,10 @@ export function LetPickButton({ row, times }: { row: InterviewRow; times: string
   const { offer } = use(TimeOfferActions);
   if (!offer) return null;
   return (
-    <IconButton
-      variant="ghost"
-      className="self-start"
-      label={t('timeOffer.open', { name: firstNameOf(row.candidate) ?? t('timeOffer.them') })}
-      icon={<Clock aria-hidden="true" className="size-4" />}
-      onClick={() => offer.onOpen(row, times)}
-    />
+    <Button size="compact" className="self-start" onClick={() => offer.onOpen(row, times)}>
+      <Clock aria-hidden="true" className="size-4" />
+      {t('timeOffer.open', { name: firstNameOf(row.candidate) ?? t('timeOffer.them') })}
+    </Button>
   );
 }
 

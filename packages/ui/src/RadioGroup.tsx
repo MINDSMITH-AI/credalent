@@ -50,8 +50,9 @@ const radio: Look = {
 };
 
 // The radio input is visually hidden, so its option draws the focus ring (DESIGN.md: 2 px --focus, offset 2 px).
-// A checked option of a disabled group (a submitted scorecard) keeps readable text: ink on surface with a strong
-// border, since text-3 on the action ground is under 4.5:1. The stacked variant wins over has-disabled alone.
+// The checked segment is outlined as well as raised: in the dark theme surface on surface-subtle alone is near
+// invisible (AIV-P1-787). A checked option of a disabled group (a submitted scorecard) keeps readable ink on surface,
+// since text-3 is under 4.5:1. The stacked variant wins over has-disabled alone.
 const segmented: Look = {
   legend: visibleLegend,
   list: 'inline-flex flex-wrap gap-0.5 rounded-control bg-surface-subtle p-0.75',
@@ -59,10 +60,10 @@ const segmented: Look = {
     // 38px in a 3px track: 44 in all, the same text as a button. The ::before keeps the hit area at 44.
     'relative inline-flex min-h-9.5 cursor-pointer items-center gap-1.5 rounded-lg border border-transparent px-3 text-label ' +
     'before:absolute before:inset-x-0 before:-inset-y-0.75 text-text-2 transition-colors duration-motion ease-case motion-reduce:transition-none ' +
-    'hover:text-text has-checked:bg-surface has-checked:text-text has-checked:shadow-control ' +
+    'hover:text-text has-checked:border-text-2 has-checked:bg-surface has-checked:text-text has-checked:shadow-control ' +
     'has-focus-visible:outline-3 has-focus-visible:outline-offset-2 has-focus-visible:outline-focus ' +
     'has-disabled:cursor-not-allowed has-disabled:text-text-3 ' +
-    'has-checked:has-disabled:border-border-strong has-checked:has-disabled:bg-surface has-checked:has-disabled:text-text',
+    'has-checked:has-disabled:bg-surface has-checked:has-disabled:text-text',
   input: 'sr-only',
 };
 

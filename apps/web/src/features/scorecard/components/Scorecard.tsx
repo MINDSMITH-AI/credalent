@@ -185,6 +185,7 @@ export function Scorecard({
   view,
   layout,
   meeting,
+  skills,
   liveTask,
   effect,
   proposed = null,
@@ -214,6 +215,8 @@ export function Scorecard({
   findings?: ReadonlyMap<string, readonly Finding[]>;
   /** The Meeting notes tab: the meeting-summary panel (AIV-P1-115); absent for a member who may not act on it. */
   meeting?: ReactNode;
+  /** "Questions by skill" (AIV-P1-564), in the guide under the ratings only (AIV-P1-787). */
+  skills?: ReactNode;
   /** The live task panel, opened by "+ Add live task" (AIV-P1-715), or at once when tasks exist (`layout.taskOpen`). */
   liveTask?: ReactNode;
   /** "Score if you submit now" (AIV-P2-005), drawn in the review stage. */
@@ -322,7 +325,8 @@ export function Scorecard({
               </output>
             </div>
           )}
-          <div className="grid items-start gap-5 min-[1100px]:grid-cols-[250px_minmax(0,1fr)_300px]">
+          {/* One column must not grow to the longest competency name (AIV-P1-787). */}
+          <div className="grid grid-cols-1 items-start gap-5 min-[1100px]:grid-cols-[250px_minmax(0,1fr)_300px]">
             <div>
               {current && (
                 <CompetencyList
@@ -368,6 +372,7 @@ export function Scorecard({
                 </Button>
               </div>
               {taskOpen && liveTask}
+              {skills && <div className={part('questions')}>{skills}</div>}
             </div>
             <div className={`${part('guide')} min-[1100px]:sticky min-[1100px]:top-[calc(var(--sticky-offset)+1rem)]`}>
               <SummaryZone

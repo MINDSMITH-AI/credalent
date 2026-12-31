@@ -64,6 +64,8 @@ export function CalendarSection({
   const selected = useRef<HTMLElement>(null);
   const queue = useRef<HTMLElement>(null);
   const waiting = view.untimed.filter((row) => row.status === 'to_schedule');
+  // With nothing booked ahead and nothing drawn, "Up next" says so once: no second or third empty line (AIV-P1-787).
+  const nothing = !view.next && view.grid.shown.length === 0;
   const isList = view.show === 'list';
   const select = (id: string) => {
     view.onSelect(id);
@@ -103,7 +105,7 @@ export function CalendarSection({
               <div className="p-4">{use(ListBody)}</div>
             ) : (
               <>
-                {view.grid.shown.length === 0 && (
+                {view.grid.shown.length === 0 && !nothing && (
                   <div className="border-b border-border px-4 py-3">
                     <p className="text-body text-text-2">{c(`empty.${view.show}`)}</p>
                   </div>
@@ -144,33 +146,26 @@ export function CalendarSection({
           <div
             className={`grid grid-cols-1 items-start gap-4 ${isList ? 'md:grid-cols-2' : 'md:grid-cols-2 @min-[68rem]:grid-cols-1'}`}
           >
-            <Card
-              as="section"
-              ref={selected}
-              id={selectedId}
-              tabIndex={-1}
-              aria-labelledby={`${selectedId}-title`}
-              contentClassName="flex flex-col gap-3"
-            >
-              <h2 id={`${selectedId}-title`} className="font-display text-section text-text">
-                {c('selected.title')}
-              </h2>
-              <SelectedInterview key={view.selected?.id} view={view} schedule={schedule} />
-            </Card>
+            {(view.selected || view.bookedId || !nothing) && (
+              <Card
+                as="section"
+                ref={selected}
+                id={selectedId}
+                tabIndex={-1}
+                aria-labelledby={`${selectedId}-title`}
+                contentClassName="flex flex-col gap-3"
+              >
+                <h2 id={`${selectedId}-title`} className="font-display text-section text-text">
+                  {c('selected.title')}
+                </h2>
+                <SelectedInterview key={view.selected?.id} view={view} schedule={schedule} />
+              </Card>
+            )}
             {(schedule ||
               view.untimed.length > 0 ||
               view.waiting.length > 0 ||
               view.due.some((entry) => entry.rows.some((row) => row.status === 'scorecard_due'))) && (
-              // A long queue scrolls in its card beside the calendar, so it never leaves a blank page under it (AIV-P1-690).
-              <Card
-                as="section"
-                flush
-                ref={queue}
-                tabIndex={-1}
-                aria-label={c('queue.title')}
-                className={isList ? undefined : '@min-[68rem]:max-h-128 @min-[68rem]:overflow-y-auto'}
-                contentClassName="pb-2"
-              >
+              <Card as="section" flush ref={queue} tabIndex={-1} aria-label={c('queue.title')} contentClassName="pb-2">
                 <ToSchedule view={view} schedule={schedule} />
               </Card>
             )}
