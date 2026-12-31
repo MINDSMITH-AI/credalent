@@ -12,6 +12,8 @@ export type CandidateSignUpProps = {
   startAction: (form: FormData) => Promise<void>;
   /** Where sign-up ends (already sanitised): the tenant returns to sign-up with it, and the profile form posts it. */
   next: string;
+  /** The job they are on their way to apply to, by title; null when they came from elsewhere. */
+  job: string | null;
   /** The job types the published catalogue offers, with their stored label. */
   workTypes: readonly { value: string; label: string }[];
   /** The price on "Create account and start Plus" (AIV-P4-004); null, hiding it, where Plus cannot be bought. */
@@ -26,6 +28,7 @@ const PERKS = ['jobs', 'applications', 'requests'] as const;
 
 // Deviation from the CSignUp artboard: no "A CV check against one job at a time." perk until the CV check is built (AIV-P1-492, AIV-P3-011).
 // Deviation from the CSignUp artboard: a visitor who chose Plus on Plans gets the Plus button first, as the primary one.
+// Deviation from the CSignUp artboard: someone sent here by Apply sees the job in the title (AIV-P1-788).
 // The CSignUp artboard: the form on the start side, "What you get, free" beside it (stacked when narrow). Email,
 // password and verification are on the tenant's page, so the app shows no email or password field.
 export function CandidateSignUp(props: CandidateSignUpProps) {
@@ -33,7 +36,10 @@ export function CandidateSignUp(props: CandidateSignUpProps) {
   return (
     <div className="mx-auto flex max-w-245 flex-wrap items-start gap-x-14 gap-y-8">
       <div className="flex min-w-0 flex-[1_1_380px] flex-col gap-5">
-        <PageHeader title={t('title')} description={`${t('lead')} ${t('free')}`} />
+        <PageHeader
+          title={props.job ? t('titleToApply', { title: props.job }) : t('title')}
+          description={`${t('lead')} ${t('free')}`}
+        />
         {props.step === 'signedOut' ? <Start {...props} /> : <Profile {...props} />}
       </div>
       <Card title={t('perks.title')} level={2} className="min-w-0 flex-[1_1_320px]">
