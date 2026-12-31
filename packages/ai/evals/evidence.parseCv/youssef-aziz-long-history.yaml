@@ -4,6 +4,7 @@
 # run.
 # AIV-P1-793 (@8): the recorded answer is carried over from @7, re-expressed as line numbers for @8; not re-run
 # (owner, 31 Dec 2026: build now, live run later, #1892).
+# Changed: a role is its whole line, its dates with it.
 id: youssef-aziz-long-history
 people:
   - Youssef Aziz

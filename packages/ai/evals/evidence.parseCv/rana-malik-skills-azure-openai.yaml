@@ -3,6 +3,7 @@
 # it as a skill mention that is never mapped to "LLM system deployment" nor asked about. Synthetic.
 # AIV-P1-793 (@8): the recorded answer is carried over from @7, re-expressed as line numbers for @8; not re-run
 # (owner, 31 Dec 2026: build now, live run later, #1892).
+# The role check reads `text`, the words code cuts, as the model no longer writes `role`; its phrases are the same.
 id: rana-malik-skills-azure-openai
 people: ['Rana Malik']
 sources:

@@ -3,6 +3,7 @@
 # AIV-P1-793 (@8): the recorded answer is carried over from @7, re-expressed as line numbers for @8; not re-run
 # (owner, 31 Dec 2026: build now, live run later, #1892). Changed: the statement is now its whole line, so the
 # matcher's verdict on it is written by hand too.
+# Also changed: the role is its whole line, employer and dates with it.
 id: sara-al-qahtani-arabic
 people: ['سارة القحطاني']
 sources:
