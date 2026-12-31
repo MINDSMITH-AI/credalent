@@ -8717,6 +8717,7 @@
       "staysPublic": "The job is on the public Jobs page, and candidates see this version at once.",
       "keepOff": "Keep this job off the Jobs page",
       "keepOffNote": "You can show it later from the job’s apply link. Anyone with the link can still apply until the closing date.",
+      "keepOffNoteFrom": "You can show it later from the job’s apply link. Anyone with the link can apply once applications open on {day, date, fullDate}.",
       "evidenceShown": "Candidates who can see this job read each competency with its evidence, as written here.",
       "evidenceShownClient": "This is a client’s job, so candidates read a general sentence under each competency, not the evidence written in this guide.",
       "reason": "Reason, recorded in the audit log",

@@ -606,6 +606,9 @@ describe('unusedLines lists what of the description nothing accounts for', () =>
   it.each([
     ['Python, SQL and clear written English.', ['Python'], ['SQL, clear written English']],
     ['- Python and clear written English', ['Python'], ['clear written English']],
+    ['Python / SQL / Kafka.', ['Python'], ['SQL, Kafka']],
+    ['Python plus clear written English.', ['Python'], ['clear written English']],
+    ['Strong Python skills with clear written English.', ['Python'], ['clear written English']],
     ['You need Python (Kubernetes a plus).', ['Python'], ['Kubernetes a plus']],
   ])('%s cited for %s', (text, cited, expected) => expect(left(text, ...cited)).toEqual(expected));
 
@@ -614,6 +617,7 @@ describe('unusedLines lists what of the description nothing accounts for', () =>
     ['You will build models in Python, and more.', ['build models in Python']],
     ['You will design and build models, as well.', ['build models']],
     ['Strong experience with Python.', ['Python']],
+    ['Strong Python skills with the team.', ['Python']],
     ['Handle 10,000 requests a day', ['Handle 10,000 requests']],
   ])('says nothing of the joining words left in %s', (text, cited) => expect(left(text, ...cited)).toEqual([]));
 

@@ -681,7 +681,8 @@ const FILLER = new Set(
     'ability experience knowledge proficiency required skills strong'
   ).split(' '),
 );
-const SEPARATOR = /[;()]|,(?!\d)|\s(?:and|or|&)\s/g;
+// "a plus" is no joining word.
+const SEPARATOR = /[;()]|,(?!\d)|\s(?:and|or|&|\/|(?<!\ba )plus|with)\s/gi;
 
 /** The part of a line as it is listed, or null for a fragment: it needs two words that say something, or one name (SQL). */
 function meaningful(part: string): string | null {
@@ -697,7 +698,7 @@ function meaningful(part: string): string | null {
  * What of the description nothing accounts for, line by line (AIV-P1-781): a line no kept competency cites and nothing left
  * out, whole; of a line used in part, its listed items that are not ("SQL, clear written English" of "Python, SQL and
  * clear written English."). A heading alone ("Requirements:") asks for nothing and is not one.
- * shortcut: a line used in part is cut at commas, brackets, "and" and "or", and a lone lower-case word ("testing") is
+ * shortcut: a line used in part is cut at commas, brackets and joining words ("and", "plus", "with"), and a lone lower-case word ("testing") is
  * taken for a fragment; read the grammar if recruiters miss one.
  */
 export function unusedLines(

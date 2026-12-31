@@ -215,7 +215,7 @@ export function RubricDecisionActions({
                 onChange={(e) => decision.onKeepOff(e.target.checked)}
               />
               <p id={keepOffId} className="text-meta text-text-2">
-                {t('keepOffNote')}
+                {listing.from ? t('keepOffNoteFrom', { day: dayAsDate(listing.from) }) : t('keepOffNote')}
               </p>
             </div>
           )}
