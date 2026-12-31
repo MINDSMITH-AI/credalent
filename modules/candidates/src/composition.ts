@@ -397,9 +397,11 @@ export const displayNamesInWorkspace = (tx: Tx, workspaceId: string, personIds: 
  */
 // shortcut: reads every person per search; a names-only query or a cache when a workspace passes a few thousand people.
 export const workspaceNamesAsSystem = async (tx: Tx, workspaceId: string) =>
-  (await candidateStore(tx).listPeople(workspaceId))
-    .map((p) => p.displayName)
-    .filter((name) => name !== UNNAMED_APPLICANT);
+  (await namedPeopleAsSystem(tx, workspaceId)).map((p) => p.displayName);
+
+/** The same people with their ids: the evidence search leaves out anyone not named yet (AIV-P1-794). */
+export const namedPeopleAsSystem = async (tx: Tx, workspaceId: string) =>
+  (await candidateStore(tx).listPeople(workspaceId)).filter((p) => p.displayName !== UNNAMED_APPLICANT);
 
 /**
  * The candidate's own request to delete their data, through the signed link in an email (AIV-P2-090), in a transaction

@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { PostgreSqlContainer, type StartedPostgreSqlContainer } from '@testcontainers/postgresql';
 import { createAudit } from '@credalent/audit/composition';
-import { createCandidates, displayNamesInWorkspace, workspaceNamesAsSystem } from '@credalent/candidates/composition';
+import { createCandidates, displayNamesInWorkspace, namedPeopleAsSystem } from '@credalent/candidates/composition';
 import { createDb, migrateModules, MODULES, withWorkspace, type Db } from '@credalent/db';
 import { EvidenceError, type EvidenceContract } from '@credalent/evidence';
 import { createEvidence, createFilesInReach } from '@credalent/evidence/composition';
@@ -416,7 +416,7 @@ beforeAll(async () => {
     () => NOW,
     createCandidateJobResolver(jobs),
     undefined,
-    workspaceNamesAsSystem,
+    namedPeopleAsSystem,
     undefined,
     peopleInReach,
   );
@@ -737,7 +737,7 @@ describe("Feature: A recruiter in a group reaches only that group's evidence and
     });
   });
 
-  // SAFETY: mutation check: `asWholeWorkspace` removed from the search's `names` in createEvidence -> this test failed
+  // SAFETY: mutation check: `asWholeWorkspace` removed from the search's `namedPeople` in createEvidence -> this test failed
   // (Layla's query looked for "Mariam", so Sami Haddad's item was missed)
   // SAFETY: mutation check: `mayView` answering true in searchEvidence -> this test failed (Mariam Saleh's item was a hit)
   it('search: a hidden person is never a hit, and her name is still left out of what Layla types', async () => {

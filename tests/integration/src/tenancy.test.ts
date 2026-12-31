@@ -1373,8 +1373,17 @@ describe("Scenario: The app role cannot read or write another workspace's rows, 
     // W1's admin's request context, so the job-scope settings the jobs policies read are set as in production.
     const w1Modules = modulesOn(app);
     for (const { name } of tenantTables(await listTables(admin))) {
-      // Keeps no row, whoever writes (migration search/0004_drop_vectors, AIV-P1-794): nothing to leak.
-      if (name === 'search.chunk') continue;
+      if (name === 'search.chunk') {
+        // Keeps no row, whoever writes (migration search/0004_drop_vectors, AIV-P1-794): nothing to leak.
+        // SAFETY: mutation check: the insert rule removed from that migration -> this test failed (one row kept)
+        await withWorkspace(app, w2.workspaceId, (tx) =>
+          tx.execute(sql`insert into search.chunk (id, workspace_id, owner_module, owner_id, chunk_index, start_offset,
+            end_offset, text_hash, embedding, created_at) values (gen_random_uuid(), ${w2.workspaceId}, 'evidence',
+            gen_random_uuid(), 0, 0, 42, 'hash', array_fill(0.1, array[3072])::halfvec, now())`),
+        );
+        expect(await admin.execute(sql`select 1 from search.chunk`), name).toHaveLength(0);
+        continue;
+      }
       const [schema = '', table = ''] = name.split('.');
       const from = sql`${sql.identifier(schema)}.${sql.identifier(table)}`;
       const key = sql.identifier(keyOf(name));
