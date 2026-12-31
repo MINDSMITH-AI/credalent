@@ -332,7 +332,7 @@ describe('Scenario Outline: One event reaches the right people', () => {
   });
 
   // AIV-P1-786 (F154) and AIV-P1-788 (F43).
-  it('"You can add CVs now" skips who approved, closes with the first CV and is not told once CVs are in', async () => {
+  it('"You can add CVs now" skips who approved, closes with the first CV and is news once CVs are in', async () => {
     const competencies = [60, 40].map((weightPercent, i) => ({
       name: `Competency ${i + 1}`,
       evidenceExpected: 'A repository',
@@ -353,9 +353,20 @@ describe('Scenario Outline: One event reaches the right people', () => {
     await send(ApplicationReceivedV1, await arrival(elsewhere));
     expect(await as(AYESHA, (ctx) => feed.count(ctx))).toBe(0);
 
+    // With CVs already in, the approval is still told, as news, and a later CV leaves it.
     await admin.execute(sql`delete from notifications.notification`);
     await send(RubricApprovedV1, approved);
-    expect(await rows('guide_approved')).toEqual([]);
+    expect(await told('guide_approved')).toEqual([[AYESHA, 'good_to_know', 1, elsewhere]]);
+    await send(ApplicationReceivedV1, await arrival(elsewhere));
+    expect(await listed(AYESHA)).toContainEqual(expect.objectContaining({ subject: 'guide_approved', closedAt: null }));
+
+    // A row stored before the release carries no refId: the job id closes it.
+    await admin.execute(sql`delete from notifications.notification`);
+    await forgetArrivals();
+    await send(RubricApprovedV1, approved);
+    await admin.execute(sql`update notifications.notification set ref_id = null`);
+    await send(ApplicationReceivedV1, await arrival(elsewhere));
+    expect(await as(AYESHA, (ctx) => feed.count(ctx))).toBe(0);
   });
 
   it('a new CV: the recruiters, Good to know; a link added by hand tells nobody', async () => {

@@ -299,7 +299,7 @@ describe('Scenario: Waiting work is on the desk (AIV-P1-786)', () => {
       { kind: 'undecided', key: 'u', jobId: 'qa', job: 'QA Automation Engineer', count: 6, since, age: 2 },
     ]);
     expect(screen.getByText('QA Automation Engineer. 1 person has no time yet.')).toBeTruthy();
-    expect(screen.getByText('QA Automation Engineer. 6 people have no decision.')).toBeTruthy();
+    expect(screen.getByText('QA Automation Engineer. 6 people have no final decision.')).toBeTruthy();
     expect(screen.getByRole('link', { name: 'Set 1 interview time: QA Automation Engineer' })).toBeTruthy();
     expect(screen.getByRole('link', { name: 'Review 6 people: QA Automation Engineer' }).getAttribute('href')).toBe(
       '/app/jobs/qa/candidates',

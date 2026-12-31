@@ -545,6 +545,7 @@ export function undecidedItem(
 
 /** A request still with the candidate: sent, and neither answered nor closed. */
 const WAITING_STATUSES: readonly string[] = ['sent', 'opened', 'quiet'];
+export const isWaiting = (status: string) => WAITING_STATUSES.includes(status);
 
 /** The job's evidence requests still with candidates as one card, since the first was sent; null with none. */
 export function proofItem(

@@ -54,10 +54,15 @@ async function inWords(ctx: WorkspaceContext, rows: InboxNotification[]): Promis
         action: { label: message.button, href: TARGETS[message.target] },
       };
     }
+    // The guide told as news, its CVs already in, asks for none (AIV-P1-786).
+    const words =
+      row.subject === 'guide_approved' && row.kind === 'good_to_know'
+        ? 'bell.approvedWithCvs'
+        : (`bell.subject.${row.subject}` as const);
     return {
       title: row.words ? fillWords(row.words, values) : t(`bell.subject.${row.subject}.title`, values),
-      line: t(`bell.subject.${row.subject}.line`, values),
-      action: { label: t(`bell.subject.${row.subject}.action`), href: pathOf(row) },
+      line: t(`${words}.line`, values),
+      action: { label: t(`${words}.action`), href: pathOf(row) },
     };
   };
   return rows.map((row) => {

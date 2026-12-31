@@ -4,6 +4,16 @@ import { daysBefore, leftOf, noticeFor, pathOf, SUBJECTS, subjectsFor, type Happ
 const jobId = 'job-1';
 const sara = 'candidate-sara';
 
+describe('an approved guide on a job with CVs (AIV-P1-786)', () => {
+  it('is good to know and opens the candidates, never the page that adds CVs', () => {
+    expect(noticeFor({ event: 'guide_approved', jobId: 'job-1', hasCvs: true }).kind).toBe('good_to_know');
+    expect(noticeFor({ event: 'guide_approved', jobId: 'job-1' }).kind).toBeUndefined();
+    const place = { subject: 'guide_approved', jobId: 'job-1', candidateId: null, refId: 'job-1' } as const;
+    expect(pathOf({ ...place, kind: 'good_to_know' })).toBe('/app/jobs/job-1/candidates');
+    expect(pathOf({ ...place, kind: 'needs_you' })).toBe('/app/jobs/job-1/import');
+  });
+});
+
 describe('notification rules (AIV-P2-179)', () => {
   it.each<[Happened, string, object, string, string]>([
     [

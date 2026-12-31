@@ -87,6 +87,8 @@ describe('PacksList', () => {
   it('Scenario: Empty workspace: says how packs are made and links to the jobs', () => {
     show({ status: 'ready', rows: [] });
     expect(screen.getByText('No decision packs yet.')).toBeTruthy();
+    // AIV-P1-786 (F62): what goes there.
+    expect(screen.getByText(/A pack holds the people you shortlist on a job/)).toBeTruthy();
     expect(screen.getByRole('link', { name: 'Go to jobs' }).getAttribute('href')).toBe('/app/jobs');
   });
 

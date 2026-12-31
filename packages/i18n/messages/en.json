@@ -8219,7 +8219,7 @@
       "defaultReason": "Closed {job}",
       "defaultReasonHired": "Closed {job} after the hire",
       "required": "Say why the job is closing.",
-      "consequence": "The job moves to Closed. Any listing on Credalent jobs is taken down. Open evidence requests are closed, so no reminders go out. Client links stop working. Interviews not yet held stay on the calendar until you cancel them.",
+      "consequence": "The job moves to Closed. Any listing on Credalent jobs is taken down. Evidence requests still waiting for an answer are closed, so no reminders go out. Answered ones stay until you have read them. Client links stop working. Interviews not yet held stay on the calendar until you cancel them.",
       "undecided": {
         "loading": "Checking who still waits for a decision…",
         "failed": "We could not check who still waits for a decision. See the ranking before you close.",
@@ -10543,8 +10543,8 @@
       "toSchedule": "Waiting for an interview time",
       "toScheduleContext": "{job}. {count, plural, one {# person has} other {# people have}} no time yet.",
       "setTimes": "Set {count, plural, one {# interview time} other {# interview times}}",
-      "undecided": "No decision yet",
-      "undecidedContext": "{job}. {count, plural, one {# person has} other {# people have}} no decision.",
+      "undecided": "No final decision yet",
+      "undecidedContext": "{job}. {count, plural, one {# person has} other {# people have}} no final decision.",
       "reviewPeople": "Review {count, plural, one {# person} other {# people}}",
       "stage": {
         "toAssess": "Not yet assessed",
@@ -15979,6 +15979,10 @@
       "digestLine": "A summary in place of many emails.",
       "failed": "That change was not saved.",
       "retry": "Save again"
+    },
+    "approvedWithCvs": {
+      "line": "{job}. CVs for this job are already in.",
+      "action": "See candidates"
     }
   },
   "listingAppeal": {
