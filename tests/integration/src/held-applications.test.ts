@@ -135,7 +135,18 @@ let mappingCalls = 0;
 let budgetLeft = Infinity;
 /** The model's CV parses, and whether today's budget has room for one. */
 let parseCalls = 0;
+/** The contact the model reads in a CV. */
+let modelContact: { emails: string[]; phones: string[] } = { emails: [], phones: [] };
 let parseBudgetSpent = false;
+const parser = () =>
+  fakeProvider({
+    completion: JSON.stringify({
+      contact: modelContact,
+      workHistory: [],
+      skills: [],
+      statements: [{ text: STATEMENT, citations: [{ sourceId: 'S1', quote: STATEMENT }] }],
+    }),
+  });
 const interviews: string[] = [];
 const stored = new Map<string, { data: Buffer; contentType: string }>();
 const blobs: BlobStore = {
@@ -246,8 +257,8 @@ async function drain(): Promise<Envelope[]> {
   return all;
 }
 
-async function cv(): Promise<string> {
-  const data = Buffer.from(`%PDF-1.7 ${randomUUID()} synthetic`);
+async function cv(bytes: string = randomUUID()): Promise<string> {
+  const data = Buffer.from(`%PDF-1.7 ${bytes} synthetic`);
   const ticket = await as(w1, (ctx) =>
     files.requestUpload(ctx, { purpose: 'cv', fileName: 'cv.pdf', contentType: 'application/pdf', size: data.length }),
   );
@@ -322,14 +333,6 @@ beforeAll(async () => {
     approvedRubric,
   );
   files = createFiles({ db: app, workspaces, audit, blobs, malwareScanning: false, now: () => NOW });
-  const parser = fakeProvider({
-    completion: JSON.stringify({
-      contact: { emails: [], phones: [] },
-      workHistory: [],
-      skills: [],
-      statements: [{ text: STATEMENT, citations: [{ sourceId: 'S1', quote: STATEMENT }] }],
-    }),
-  });
   const tokenBudget = createAiTokenBudget(app);
   const scheduler = { schedule: async () => '1', cancel: async () => undefined };
   handlers = [
@@ -345,9 +348,9 @@ beforeAll(async () => {
       documentIntelligence: { endpoint: DI, token: async () => 'synthetic-entra-token', wait: async () => undefined },
       ai: createAiClient({
         provider: {
-          ...parser,
+          ...parser(),
           languageModel: (d) => {
-            const model = parser.languageModel(d) as MockLanguageModelV4;
+            const model = parser().languageModel(d) as MockLanguageModelV4;
             const generate = model.doGenerate.bind(model);
             return Object.assign(model, {
               doGenerate: (options: Parameters<typeof generate>[0]) => {
@@ -498,34 +501,46 @@ const recordOf = async (personId: string) => ({
 });
 
 describe('Scenario: What arrival must still give', () => {
-  it('the contact directly under the name on record is stored; under a name the CV gave it is not, read twice or not', async () => {
+  // SAFETY: mutation check: the arrival recorded the addresses in the CV -> this test failed
+  it('no contact from the CV is recorded before the pick, whatever job or name it comes with; the model records it once', async () => {
     served = structuredClone(layout);
     const header = (name: string, email: string) =>
       layout.analyzeResult.content.replace('Maria Santos,', `${name}\n${email}\n+971 50 000 0002\nMaria Santos,`);
     try {
       served.analyzeResult.content = header('Lamia Haddad', 'lamia.cv@example.com');
-      const known = await arrive('Lamia Haddad', { fileIds: [await cv()] });
+      const lamia = await arrive('Lamia Haddad', { fileIds: [await cv()] });
       await drain();
-      expect(await recordOf(known.personId)).toMatchObject({
-        emails: expect.arrayContaining(['lamia.cv@example.com']),
+      const typed = { emails: ['lamia.haddad@example.com'], phones: [] };
+      expect(await recordOf(lamia.personId)).toMatchObject(typed);
+      modelContact = { emails: ['lamia.cv@example.com'], phones: ['+971 50 000 0002'] };
+      await assessFully(lamia.applicationId);
+      await drain();
+      expect(await recordOf(lamia.personId)).toMatchObject({
+        emails: [...typed.emails, 'lamia.cv@example.com'],
         phones: ['+971500000002'],
       });
 
-      // SAFETY: mutation check: contact recorded for an applicant with no name on record, or on a second read -> failed
+      // Named from an agency's header, then the same file for a second job.
       served.analyzeResult.content = header('Gulf Talent', 'info@gulftalent.example');
       const email = `unnamed.${randomUUID()}@example.com`;
-      const { personId } = await arrive(UNNAMED_APPLICANT, {
-        person: { displayName: UNNAMED_APPLICANT, identifiers: [{ type: 'email', value: email }], synthetic: true },
-        fileIds: [await cv()],
-      });
+      const unnamed = {
+        person: {
+          displayName: UNNAMED_APPLICANT,
+          identifiers: [{ type: 'email' as const, value: email }],
+          synthetic: true,
+        },
+      };
+      const file = randomUUID();
+      const { personId } = await arrive(UNNAMED_APPLICANT, { ...unnamed, fileIds: [await cv(file)] });
       await drain();
-      const unnamed = { display_name: 'Gulf Talent', emails: [email], phones: [] };
-      expect(await recordOf(personId)).toMatchObject(unnamed);
-      await as(w1, (ctx) => evidence.rereadCv(ctx, { candidateId: personId, jobId: job }));
+      const again = await arrive(UNNAMED_APPLICANT, { ...unnamed, fileIds: [await cv(file)] }, 'recruiter', otherJob);
       await drain();
-      expect(await recordOf(personId)).toMatchObject(unnamed);
+      expect(again.personId).toBe(personId);
+      expect(await cvStatus(personId)).toEqual(['read', 'read']);
+      expect(await recordOf(personId)).toMatchObject({ display_name: 'Gulf Talent', emails: [email], phones: [] });
     } finally {
       served = layout;
+      modelContact = { emails: [], phones: [] };
     }
   });
 
@@ -543,7 +558,6 @@ describe('Scenario: What arrival must still give', () => {
     const arrival = await recordOf(personId);
     expect(arrival).toMatchObject({
       display_name: 'Maria Santos',
-      // No name on the record, so the CV's contact waits for the model.
       emails: [expect.stringMatching(/^unnamed\./)],
       phones: [],
     });

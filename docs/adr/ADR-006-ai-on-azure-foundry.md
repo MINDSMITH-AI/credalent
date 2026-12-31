@@ -24,7 +24,7 @@ Credalent uses language models to draft rubrics, read evidence, score competenci
 
 **AIV-P2-160 (owner decision, 20 Dec 2026).** An arrival costs the CV parse only. Repository, link and profile reads, evidence mapping, scoring and the first pass run only for people a recruiter picks ("Assess fully"). Applications from a team upload, a sheet import or the careers page are held until then; CV parsing and the search index are unchanged.
 
-**AIV-P2-251** (built on the owner's word, 31 Dec 2026) amends this: a held arrival costs no model call (embeddings ended for everyone in AIV-P1-794). Code reads the CV and checks its must-have mentions; the model parses it once a person picks the application. A file the free reader is not sure of (a scan, two columns, Arabic) is still read by Document Intelligence on arrival, a paid read and not a model call: decided as a recruiter on the owner's word to build this (31 Dec 2026); the owner may overrule it.
+**AIV-P2-251** (built on the owner's word, 31 Dec 2026) amends this: a held arrival costs no model call (embeddings ended for everyone in AIV-P1-794). Code reads the CV and checks its must-have mentions; the model parses it, and records the contact it gives, once a person picks the application. A file the free reader is not sure of (a scan, two columns, Arabic) is still read by Document Intelligence on arrival, a paid read and not a model call: decided as a recruiter on the owner's word to build this (31 Dec 2026); the owner may overrule it.
 
 ## Consequences
 
