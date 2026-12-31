@@ -16,7 +16,7 @@
 // - the score is "49 of 100" with "up to 60 if claims hold" and its bar under the name, not the artboard's ring and
 //   percentage (AIV-P1-328: one notation everywhere).
 import { useTranslations, zoneLabel } from '@credalent/i18n/react';
-import { Accordion, Button, buttonClassName, CardHead, Chip, IconButton } from '@credalent/ui';
+import { Accordion, Button, buttonClassName, CardHead, Chip } from '@credalent/ui';
 import { Play } from 'lucide-react';
 import type { Route } from 'next';
 import Link from 'next/link';
@@ -129,7 +129,8 @@ function Due({ row, onSelect }: { row: InterviewRow; onSelect: (id: string) => v
       <button
         type="button"
         onClick={() => onSelect(row.id)}
-        className="min-w-0 flex-1 basis-40 cursor-pointer text-start"
+        // Its own line, so the name and job are not squeezed by the chip and button (AIV-P1-787).
+        className="min-w-0 basis-full cursor-pointer text-start"
       >
         <b className="block">{name}</b>
         <span className="block text-meta text-text-2">
@@ -189,15 +190,16 @@ function Person({ row, view, schedule }: { row: InterviewRow; view: CalendarView
                 })}
             <Match row={row} />
             <OfferStatus row={row} />
+            {/* Under the name, not beside it, where it wrapped the text in the narrow column (AIV-P1-787). An offer
+                waiting for the candidate's choice says so above: not "To schedule" as well (AIV-P1-784). */}
+            {!offered && (
+              <span className="mt-1 flex">
+                <Chip tone="info" icon={<ClockIcon className="size-3.5" />}>
+                  {c('chip')}
+                </Chip>
+              </span>
+            )}
           </>
-        }
-        action={
-          // An offer waiting for the candidate's choice says so under the name: not "To schedule" as well (AIV-P1-784).
-          !offered && (
-            <Chip tone="info" icon={<ClockIcon className="size-3.5" />}>
-              {c('chip')}
-            </Chip>
-          )
         }
       >
         {times && (
@@ -228,14 +230,15 @@ function Person({ row, view, schedule }: { row: InterviewRow; view: CalendarView
                 {c('another')}
               </Button>
               {start && (
-                <IconButton
-                  variant="ghost"
-                  label={t('start')}
-                  icon={<Play aria-hidden="true" className="size-4" />}
+                <Button
+                  size="compact"
                   disabled={start.pending}
                   onClick={() => start.onStart(row.id, row.from)}
                   aria-label={t('startFor', { name })}
-                />
+                >
+                  <Play aria-hidden="true" className="size-4" />
+                  {t('start')}
+                </Button>
               )}
             </div>
           </>

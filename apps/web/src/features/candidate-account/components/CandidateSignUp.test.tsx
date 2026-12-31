@@ -21,6 +21,7 @@ describe('CandidateSignUp', () => {
           step="signedOut"
           startAction={vi.fn()}
           next="/candidates"
+          job={null}
           workTypes={[]}
           plusPrice={null}
           action={vi.fn()}
@@ -45,6 +46,7 @@ const mount = (over: Partial<CandidateSignUpProps>) => {
         step="signedOut"
         startAction={post}
         next="/candidates/me"
+        job={null}
         workTypes={[]}
         plusPrice="AED 49"
         action={post}
@@ -81,5 +83,20 @@ describe('Scenario: Sign-up with Plus (AIV-P4-004)', () => {
   it('is not offered where Plus cannot be bought', () => {
     mount({ plusPrice: null, next: CHECKOUT });
     expect(screen.queryByRole('button', { name: /Plus/ })).toBeNull();
+  });
+});
+
+describe('Scenario: A new applicant knows where they are (AIV-P1-788, F49)', () => {
+  const next = '/jobs/qa-automation-engineer-000000000001/apply';
+  it('names the job, offers an account first with sign-in beside it, and both come back to its application', async () => {
+    const press = mount({ next, job: 'QA Automation Engineer', plusPrice: null });
+    expect(
+      screen.getByRole('heading', { level: 1, name: 'Create a free account to apply for QA Automation Engineer' }),
+    ).toBeTruthy();
+    expect(screen.getAllByRole('button')[0]?.textContent).toBe('Create free account');
+    expect(screen.getByRole('link', { name: 'Sign in' }).getAttribute('href')).toBe(
+      `/candidates/sign-in?next=${encodeURIComponent(next)}`,
+    );
+    expect(await press('Create free account')).toEqual([`/candidates/signup?next=${encodeURIComponent(next)}`]);
   });
 });

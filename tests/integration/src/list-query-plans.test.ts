@@ -834,21 +834,23 @@ describe('AIV-P1-574: the pages read in batches', () => {
       expect(theirs).toEqual([]);
     }, 120_000);
 
-    // SAFETY: mutation check: listOpenRequests looked its one job up by the id as asked -> this test failed (4 still open)
+    // SAFETY: mutation check: closeUnansweredRequests looked its one job up by the id as asked -> this test failed (4 still open)
     it('closing a job named by an upper-case id still closes its open evidence requests', async () => {
       const [job] = await half.admin.execute<{ id: string }>(
         sql`select id from jobs.job where title = 'Synthetic role 9'`,
       );
       const open = async () =>
         (
-          await half.admin.execute(
-            sql`select id from evidence.request where job_id = ${job?.id ?? ''} and status <> 'closed'`,
+          await half.admin.execute<{ status: string }>(
+            sql`select status from evidence.request where job_id = ${job?.id ?? ''} and status <> 'closed'
+              order by status`,
           )
-        ).length;
-      expect(await open()).toBe(4);
+        ).map((r) => r.status);
+      expect(await open()).toEqual(['answered', 'opened', 'sent', 'sent']);
       const input = { jobId: job?.id.toUpperCase(), reopen: false, reason: 'Synthetic: role filled.' };
       expect(await run('features/job-header/services/closeJob.ts', 'closeJob', input)).toEqual({ ok: true });
-      expect(await open()).toBe(0);
+      // The answered one stays: nobody has read it (AIV-P1-786).
+      expect(await open()).toEqual(['answered']);
     });
 
     it('Scenario Outline: a hiring owner has no Inbox, and a paused workspace lists nothing', async () => {

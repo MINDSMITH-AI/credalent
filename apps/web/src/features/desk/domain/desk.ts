@@ -3,6 +3,7 @@ import { ageInDays, oldestFirst, type MetricValue } from '@credalent/insights';
 import { chosenOrDecided, type Stage } from '@credalent/intake';
 import type { RubricApproval, RubricToApprove } from '@credalent/jobs';
 import type { MyWorkspace } from '@credalent/workspaces';
+import { offJob } from '@/features/ranking/domain/ranking.ts';
 import type { ScoreFigures } from '@/features/ranking/domain/score.ts';
 import { packHref } from '@/features/ranking/domain/pack.ts';
 import { SUGGESTIONS, suggestion, type Suggestion } from '@/features/ranking/domain/simple.ts';
@@ -38,6 +39,10 @@ export type YouItem = Queued &
   /** Interview-bucket candidates not yet chosen: "Invite all N" opens the choose preview for these applications. */
   (
     | { kind: 'interview'; jobId: string; applicationIds: string[] }
+    /** Chosen for interview, with no time booked and none offered (AIV-P1-786). */
+    | { kind: 'toSchedule'; jobId: string; count: number }
+    /** People past the Inbox with no decision, whom no other card names (AIV-P1-786). */
+    | { kind: 'undecided'; jobId: string; count: number }
     /** Evidence requests still with candidates, since the first was sent. */
     | { kind: 'proof'; jobId: string; count: number }
     | { kind: 'rubric'; jobId: string; version: number; returned: boolean }
@@ -147,9 +152,36 @@ export type JobCard = {
   /** The highest backed score among its applicants, with its claim range ("82 of 100", AIV-P1-328); null with nobody assessed. */
   best: ScoreFigures | null;
   counts: Record<Suggestion, number>;
+  /** Its applications by where each stands (AIV-P1-786); someone removed from the job is counted nowhere. */
+  stages: Record<PipelineStage, number>;
   /** Its assessed applicants' competency scores by what backs them (`coverageOf`). */
   coverage: Coverage;
   next: NextStep;
+};
+
+/** The pipeline's rows, in order. "Hired" is a recorded hire; the others are the application's stage. */
+export const PIPELINE_STAGES = [
+  'toAssess',
+  'assessing',
+  'interview',
+  'round2',
+  'hired',
+  'notAdvanced',
+  'saved',
+  'withdrawn',
+] as const;
+export type PipelineStage = (typeof PIPELINE_STAGES)[number];
+
+const STAGE_ROW: Record<Exclude<Stage, 'removed'>, PipelineStage> = {
+  new: 'toAssess',
+  first_pass_done: 'toAssess',
+  assessing: 'assessing',
+  interview: 'interview',
+  in_process: 'interview',
+  round2_shortlist: 'round2',
+  not_advanced: 'notAdvanced',
+  in_pool: 'saved',
+  withdrawn: 'withdrawn',
 };
 
 /** Competency scores backed by evidence, resting on a claim only, or unknown: a claim counts zero (AGENTS.md 1.6). */
@@ -207,6 +239,10 @@ export type Desk = {
   clientsReceived: ClientLinkItem[];
   /** Null for an interviewer, who sees the candidates they interview, not a job's whole field (`permissions.ts`). */
   jobs: JobCard[] | null;
+  /** The workspace has no job at all, closed ones included: a recruiter's desk shows the first steps (AIV-P1-786). */
+  noJob: boolean;
+  /** The owner and admins invite colleagues (`member.invite`). */
+  canInvite: boolean;
   /** Admins and recruiters add jobs and CVs (`job.create`); the server refuses the rest. */
   canAddJob: boolean;
   /** Admins and recruiters only (`insights.view`); null for the rest. */
@@ -326,9 +362,15 @@ export function jobCard(
   ranking: JobRanking | undefined,
   packs: readonly PackFacts[],
   acts: boolean,
+  /** Recorded hires on the job's packs. */
+  // shortcut: a count taken out of Round 2, so one off while the worker has not yet moved the stage, or after a hired
+  // person withdraws; upgrade by reading the hired ids for several jobs in one statement.
+  hired = 0,
 ): { card: JobCard; toInvite: string[]; readySince: Date | null } {
-  // Someone removed from the job (AIV-P1-465) is off it: neither counted nor offered.
-  const byPerson = new Map(applications.filter((a) => a.stage !== 'removed').map((a) => [a.personId, a]));
+  // Someone removed from the job (AIV-P1-465) or withdrawn is off it: neither counted nor offered. The pipeline alone still
+  // says how many withdrew.
+  const standing = new Map(applications.filter((a) => a.stage !== 'removed').map((a) => [a.personId, a]));
+  const byPerson = new Map([...standing].filter(([, a]) => !offJob(a.stage)));
   const rows = ranking?.status === 'ranked' ? ranking.rows.filter((r) => byPerson.has(r.candidateId)) : [];
   const counts = Object.fromEntries(
     SUGGESTIONS.map((s) => [s, rows.filter((r) => suggestion(r) === s).length]),
@@ -340,16 +382,21 @@ export function jobCard(
       : [];
   });
   const toInvite = invite.map((i) => i.id);
+  const stages = Object.fromEntries(PIPELINE_STAGES.map((s) => [s, 0])) as Record<PipelineStage, number>;
+  for (const a of standing.values()) if (a.stage !== 'removed') stages[STAGE_ROW[a.stage]]++;
+  stages.hired = Math.min(hired, stages.round2);
+  stages.round2 -= stages.hired;
   const ready = packs.filter((p) => p.status === 'ready');
   return {
     card: {
       jobId: job.id,
       title: job.title,
       client: job.client,
-      cvs: applications.length,
+      cvs: byPerson.size,
       assessed: rows.length,
       best: bestOf(rows),
       counts,
+      stages,
       coverage: coverageOf(rows),
       next: nextAction({
         shortlistToSend: ready.find((p) => !isShared(p))?.id ?? null,
@@ -456,8 +503,56 @@ export const undeliveredItems = (
         ];
   });
 
+/**
+ * The job's people chosen for interview with no time booked and none offered to them (`offered`, interview ids), as one
+ * card since the first was planned; null with none. An offer has its own card, or waits on the candidate.
+ */
+export function toScheduleItem(
+  job: { id: string; title: string },
+  interviews: readonly { id: string; status: string; createdAt: Date }[],
+  offered: ReadonlySet<string>,
+): Unaged<YouItem> | null {
+  const waiting = interviews.filter((i) => i.status === 'to_schedule' && !offered.has(i.id));
+  return waiting.length
+    ? {
+        kind: 'toSchedule',
+        key: `to-schedule-${job.id}`,
+        jobId: job.id,
+        job: job.title,
+        count: waiting.length,
+        since: new Date(Math.min(...waiting.map((i) => i.createdAt.getTime()))),
+      }
+    : null;
+}
+
+// Past the Inbox and before a decision: `new` and `first_pass_done` are the triage card's.
+const UNDECIDED: readonly Stage[] = ['assessing', 'interview', 'in_process'];
+
+/**
+ * The job's people with no decision whom no other card names (`named`, person ids), as one card since the first applied;
+ * null with none. A "Hold" keeps its stage, so those stay listed until decided (AGENTS.md 1.5: nothing is dropped).
+ */
+export function undecidedItem(
+  job: { id: string; title: string },
+  applications: readonly { personId: string; stage: Stage; receivedAt: Date; archivedAt?: Date | null }[],
+  named: ReadonlySet<string>,
+): Unaged<YouItem> | null {
+  const left = applications.filter((a) => UNDECIDED.includes(a.stage) && !a.archivedAt && !named.has(a.personId));
+  return left.length
+    ? {
+        kind: 'undecided',
+        key: `undecided-${job.id}`,
+        jobId: job.id,
+        job: job.title,
+        count: new Set(left.map((a) => a.personId)).size,
+        since: new Date(Math.min(...left.map((a) => a.receivedAt.getTime()))),
+      }
+    : null;
+}
+
 /** A request still with the candidate: sent, and neither answered nor closed. */
 const WAITING_STATUSES: readonly string[] = ['sent', 'opened', 'quiet'];
+export const isWaiting = (status: string) => WAITING_STATUSES.includes(status);
 
 /** The job's evidence requests still with candidates as one card, since the first was sent; null with none. */
 export function proofItem(

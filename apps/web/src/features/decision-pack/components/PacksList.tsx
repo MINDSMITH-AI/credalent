@@ -94,7 +94,9 @@ export function PacksList({
               {t('toJobs')}
             </Link>
           }
-        />
+        >
+          {t('emptyBody')}
+        </Empty>
       </Card>
     );
   return (

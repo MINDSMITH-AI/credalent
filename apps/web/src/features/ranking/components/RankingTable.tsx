@@ -8,6 +8,8 @@
 //   arrow in a row's # cell (AIV-P1-692) opens what the ranked list's row did (cited reason, competencies as tags
 //   with their points, open profile, invite, duplicates);
 // - the toolbar (suggestion buckets, search, stage, missing evidence, Columns, Export CSV) sits above the table;
+// - every closed row is one height (AIV-P1-787): the candidate cell holds the name and one line under it (tags, the
+//   address that tells two names apart), and the actions column sticks to the end of a table wider than its card;
 // - every row is one line (AIV-P1-685, #1692, owner 19 Dec 2026): the table opens on #, candidate (avatar, name), score
 //   (the shared ScoreWithUncertainty: "68 of 100", solid backed, hatched claim and "up to 84 if claims hold"),
 //   evidence coverage (headed "At the needed level", "4 of 6": the copy rules ban the words "evidence coverage",
@@ -117,6 +119,8 @@ export type RankingTableView =
       /** Every assessed candidate: the table's whole, "Showing N of {assessed}" (AIV-P1-322). */
       assessed: number;
       counted: number;
+      /** In the table and not counted: already chosen or in a shortlist, with nothing assessed (AIV-P1-782). */
+      uncounted: number;
       /** Applicants not assessed yet, named under the table (AGENTS.md 1.5). */
       notAssessed: CandidateRow[];
       /** Every row whose CV is being read or assessed: "Assessing N CVs". */
@@ -339,7 +343,7 @@ export function RankingTable({
         column.id === 'lastScored' ? t('lastScoredIn', { timeZone: zoneLabel(timeZone) }) : t(`columns.${column.id}`),
     }));
 
-  const notAssessed = ready && ready.notAssessed.length > 0 && (
+  const notAssessed = ready && (ready.notAssessed.length > 0 || ready.uncounted > 0) && (
     <NotAssessed rows={ready.notAssessed} view={ready} duplicates={duplicates} retry={retry} assess={assess} />
   );
   return (
@@ -593,25 +597,30 @@ function NotAssessed({
     <section aria-labelledby="not-assessed" className="flex flex-col gap-2">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h2 id="not-assessed" className="font-display text-section text-text">
-          {t('notAssessed.count', { count: rows.length })}
+          {t('notAssessed.count', { count: rows.length + view.uncounted })}
         </h2>
         {/* shortcut: over ASSESS_MAX the button takes the first ASSESS_MAX (and says so); batch them if a job holds more. */}
         {assess && held.length > 1 && <AssessAll targets={held.slice(0, ASSESS_MAX)} view={assess} />}
       </div>
-      <DataTable
-        caption={t('notAssessed.label')}
-        columns={columns}
-        rows={rows}
-        getRowId={(row) => row.id}
-        emptyMessage={null}
-        stackBelow={{
-          title: 'candidate',
-          action: 'actions',
-          sortLabel: tc('sortLabel'),
-          ascendingLabel: tc('ascending'),
-          descendingLabel: tc('descending'),
-        }}
-      />
+      {view.uncounted > 0 && (
+        <p className="text-body text-text-2">{t('notAssessed.inTable', { count: view.uncounted })}</p>
+      )}
+      {rows.length > 0 && (
+        <DataTable
+          caption={t('notAssessed.label')}
+          columns={columns}
+          rows={rows}
+          getRowId={(row) => row.id}
+          emptyMessage={null}
+          stackBelow={{
+            title: 'candidate',
+            action: 'actions',
+            sortLabel: tc('sortLabel'),
+            ascendingLabel: tc('ascending'),
+            descendingLabel: tc('descending'),
+          }}
+        />
+      )}
     </section>
   );
 }

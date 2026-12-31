@@ -70,6 +70,7 @@ import {
   daysBefore,
   KEPT_DAYS,
   noticeFor,
+  type NotificationKind,
   pathOf,
   SCORECARD_DUE_DAYS,
   type Happened,
@@ -1022,7 +1023,7 @@ export const storeNotification = async (
 /** What a "Needs you" row asked for is no longer open (support access answered or lapsed): closed for every member. */
 export const closeNotifications = async (
   ctx: { tx: Tx; workspaceId: string },
-  { subject, refId, at }: { subject: NotificationSubject; refId: string; at: Date },
+  { subject, kind, refId, at }: { subject: NotificationSubject; kind?: NotificationKind; refId: string; at: Date },
 ): Promise<void> =>
   void (await ctx.tx
     .update(notification)
@@ -1031,7 +1032,9 @@ export const closeNotifications = async (
       and(
         eq(notification.workspaceId, ctx.workspaceId),
         eq(notification.subject, subject),
-        eq(notification.refId, refId),
+        // A row stored before its subject had a `refId` is about its job (AIV-P1-786).
+        or(eq(notification.refId, refId), and(isNull(notification.refId), eq(notification.jobId, refId))),
+        kind && eq(notification.kind, kind),
         isNull(notification.closedAt),
       ),
     ));
@@ -1081,7 +1084,9 @@ async function record(
   cause?: { id: string; occurredAt: Date },
 ) {
   const notice = noticeFor(happened);
-  const userIds = await recipientsOf(reads, tx, workspaceId, notice);
+  // Nobody is told of their own approval (AIV-P1-788).
+  const approver = happened.event === 'guide_approved' ? happened.approvedBy : null;
+  const userIds = (await recipientsOf(reads, tx, workspaceId, notice)).filter((id) => id !== approver);
   const { to: _to, ...row } = notice;
   // Whose own email was queued, in the action's transaction, before this event was relayed.
   const template = SPOKEN_BY[notice.subject];
@@ -1111,6 +1116,10 @@ export type InboxReads = RecipientReads & {
     workspaceId: string,
     requestId: string,
   ): Promise<{ requestedBy: string; jobId: string; candidateId: string } | null>;
+  /** Who approved the scoring guide version; null when nobody is on record. */
+  approver(tx: Tx, workspaceId: string, rubricVersionId: string): Promise<string | null>;
+  /** Whether any application has reached the job. */
+  hasCvs(tx: Tx, workspaceId: string, jobId: string): Promise<boolean>;
   arrival(
     tx: Tx,
     workspaceId: string,
@@ -1197,11 +1206,23 @@ export function createInboxHandlers(config: {
     handler(
       'guide-approved',
       events.rubricApproved,
-      async (_tx, _w, { jobId }) => ({ event: 'guide_approved', jobId }),
+      async (tx, w, { jobId, rubricVersionId }) => ({
+        event: 'guide_approved',
+        jobId,
+        approvedBy: await reads.approver(tx, w, rubricVersionId),
+        hasCvs: await reads.hasCvs(tx, w, jobId),
+      }),
       (p) => p.rubricVersionId,
     ),
     handler('cv-arrived', events.applicationReceived, async (tx, w, { sourceId }) => {
       const found = await reads.arrival(tx, w, sourceId);
+      // CVs are in: "You can add CVs now" no longer needs anyone (AIV-P1-786).
+      if (found)
+        // Only what asked for CVs: an approval told as news stays.
+        await closeNotifications(
+          { tx, workspaceId: w },
+          { subject: 'guide_approved', kind: 'needs_you', refId: found.jobId, at: now() },
+        );
       // A link a member added by hand is not a CV that came in.
       return found && !found.addedBy ? { event: 'cv_arrived', jobId: found.jobId, candidateId: found.personId } : null;
     }),

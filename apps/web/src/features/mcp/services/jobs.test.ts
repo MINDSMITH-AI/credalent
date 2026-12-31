@@ -48,6 +48,11 @@ vi.mock('@/server/workspace', () => ({
     getSettings: async () => ({ connectorEnabled: true }),
   }),
 }));
+vi.mock('@/server/intake', () => ({
+  getIntake: () => ({
+    peopleOnJobs: async (_ctx: unknown, ids: string[]) => new Map(ids.map((id) => [id, new Set(['sara', 'karim'])])),
+  }),
+}));
 vi.mock('@/server/jobs', () => ({ getJobs: () => jobs }));
 const assessment = vi.hoisted(() => ({ listApplicantRankings: vi.fn(async (): Promise<object> => ({})) }));
 vi.mock('@/server/assessment', () => ({ getAssessment: () => assessment }));

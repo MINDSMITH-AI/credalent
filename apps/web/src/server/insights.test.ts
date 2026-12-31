@@ -7,6 +7,11 @@ vi.mock('@credalent/audit/composition', () => ({ createAudit: vi.fn() }));
 vi.mock('@credalent/insights/composition', () => ({ createInsights: vi.fn() }));
 vi.mock('./db', () => ({ getDb: vi.fn() }));
 vi.mock('./workspace', () => ({ getWorkspaces: vi.fn() }));
+vi.mock('./intake', () => ({
+  getIntake: () => ({
+    peopleOnJobs: async (_ctx: unknown, ids: string[]) => new Map(ids.map((id) => [id, new Set(['sara', 'karim'])])),
+  }),
+}));
 vi.mock('./jobs', () => ({
   getJobs: () => ({
     listJobsForDesk: async () => [

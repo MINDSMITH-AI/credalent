@@ -139,7 +139,9 @@ function Rounds({ view, submitted }: { view: Ready; submitted: boolean }) {
       </li>
       {plan.map((name, i) => {
         // This interview's round, once its scorecard is in, is done for this candidate (AIV-P1-279).
-        const done = i === current && submitted;
+        // An earlier round is done once its interview is in (AIV-P1-787).
+        const finished = view.doneRounds?.includes(i + 1) ?? false;
+        const done = i === current ? submitted : finished;
         return (
           <li
             key={i}
@@ -154,7 +156,9 @@ function Rounds({ view, submitted }: { view: Ready; submitted: boolean }) {
               <span className="text-meta text-text-2">
                 {t(
                   done
-                    ? 'scorecard.roundDone'
+                    ? i === current
+                      ? 'scorecard.roundDone'
+                      : 'scorecard.roundComplete'
                     : i === current
                       ? 'scorecard.current'
                       : i < current

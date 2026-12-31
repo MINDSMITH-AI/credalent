@@ -21,7 +21,7 @@ import Link from 'next/link';
 import type { ReactNode } from 'react';
 import { readTally } from '@/features/evidence-profile/domain/cvStatus.ts';
 import { claimsBandOf } from '../domain/order.ts';
-import { rowName, type CandidateRow } from '../domain/ranking.ts';
+import { isCounted, rowName, type CandidateRow } from '../domain/ranking.ts';
 import { headline } from '../domain/review.ts';
 import { MAX_REQUEST } from '../domain/selection.ts';
 import { backedShare, openClaims, scored, suggestionCounts, topPick } from '../domain/simple.ts';
@@ -60,7 +60,7 @@ export function RankingSummary({
   const counts = suggestionCounts(rows);
   const competencies = ranked[0]?.score.competencyCount ?? skills ?? 0;
   // One tally for the figure and its line, so an unreadable CV is counted in neither (AIV-P1-776).
-  const tally = readTally(rows.map((row) => ({ read: row.score !== null || !!row.noEvidence, cv: row.cv?.state })));
+  const tally = readTally(rows.map((row) => ({ read: isCounted(row), cv: row.cv?.state })));
   const share = backedShare(rows);
   const state = headline(rows);
   const band = claimsBandOf(rows);

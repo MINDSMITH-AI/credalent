@@ -1,18 +1,22 @@
 import { recording } from '../domain/pack.ts';
 import { personLabel } from '@credalent/identity';
 import 'server-only';
+import { verifiedScore, type HistoryStep } from '@credalent/assessment';
 import { PackError, type PackView } from '@credalent/decisions';
+import { defaultLocale, defaultTimeZone, getTranslations } from '@credalent/i18n';
 import { IntakeError } from '@credalent/intake';
 import { isAdmin, ForbiddenError, type WorkspaceContext } from '@credalent/workspaces';
 import { forbidden } from 'next/navigation';
 import { z } from 'zod';
 import { needRows, type NeedRow } from '@/features/evidence-profile/domain/needs.ts';
 import { assessedResults } from '@/features/evidence-profile/domain/cvStatus.ts';
+import { onJobRanking } from '@/features/ranking/domain/ranking.ts';
+import { verifiedPercent } from '@/features/ranking/domain/simple.ts';
 import { questionsView } from '@/features/evidence-profile/domain/questions.ts';
 import { getAssessment, readSnapshotAsSystem } from '@/server/assessment';
 import { getIdentity } from '@/server/auth';
 import { getDecisions } from '@/server/decisions';
-import { getEvidence, readInspectedItemIds } from '@/server/evidence';
+import { getEvidence, readInspectedItemIds, readItemIdsButNotes } from '@/server/evidence';
 import { getIntake } from '@/server/intake';
 import { getInterviews } from '@/server/interviews';
 import { getApprovedRubricReads, getJobs } from '@/server/jobs';
@@ -21,6 +25,8 @@ import { emailsByCause, type CandidateEmail } from '@/server/notifications';
 import { clientName, getWorkspaces, inActiveWorkspace } from '@/server/workspace';
 import {
   byBackedScore,
+  membersBySource,
+  mayHire,
   packNextRound,
   scoreNow,
   byNeed,
@@ -31,7 +37,15 @@ import {
   type PackPage,
   type PackPreview,
   type PackQuestions,
+  type SourcedRow,
 } from '../domain/pack.ts';
+import {
+  countsInterview,
+  interviewFindings,
+  shownInInterview,
+  withInterviews,
+  type Round,
+} from '../domain/interviewFindings.ts';
 
 const isId = (id: string) => z.uuid().safeParse(id).success;
 
@@ -69,14 +83,14 @@ export const previewIn = (ctx: WorkspaceContext, jobId: string, packId: string):
  * "Preparing summary". Throws what `getPack` throws.
  */
 export const resultsIn = (ctx: WorkspaceContext, jobId: string, packId: string): Promise<PackPage | 'notFound'> =>
-  openPack(ctx, jobId, packId, async (_ctx, page, { pack, rubric }) => {
+  openPack(ctx, jobId, packId, async (_ctx, page, { pack, rubric, roundOf, t }) => {
     const names = new Map(rubric?.competencies.map((c) => [c.id, c.name] as const) ?? []);
     const joined = new Map(pack.members.map((m) => [m.candidateId, m.assessmentId] as const));
     const members: PackPage['members'] = [];
     for (const m of page.members)
       members.push(
         m.summary.status === 'preparing'
-          ? { ...m, summary: await withoutSummary(ctx, joined.get(m.candidateId) ?? '', names) }
+          ? { ...m, summary: await withoutSummary(ctx, joined.get(m.candidateId) ?? '', names, roundOf, t) }
           : m,
       );
     return { ...page, members };
@@ -85,7 +99,7 @@ export const resultsIn = (ctx: WorkspaceContext, jobId: string, packId: string):
 const readPreview = async (
   ctx: WorkspaceContext,
   page: PackPage,
-  { pack, header, rubric, applicants }: Opened,
+  { pack, header, rubric, applicants, quotable }: Opened,
 ): Promise<PackPreview> => {
   const { jobId } = page;
   const workspace = await getWorkspaces().getWorkspace(ctx);
@@ -96,14 +110,22 @@ const readPreview = async (
   const statuses = await getEvidence().listCvStatuses(ctx, jobId, [...new Set(applicants.map((a) => a.personId))]);
   // AIV-P1-776: the ranking's rows, so an empty result on an unreadable CV is not counted.
   const ranking = await assessment.listRanking(ctx, jobId);
-  const assessed = ranking.status === 'ranked' ? assessedResults(ranking.rows, statuses).length : 0;
+  const assessed =
+    ranking.status === 'ranked' ? onJobRanking(assessedResults(ranking.rows, statuses), applicants).length : 0;
   const names = new Map(rubric?.competencies.map((c) => [c.id, c.name] as const) ?? []);
   const levels = new Map<string, NeedRow[] | null>();
   const questions = new Map<string, PackQuestions>();
+  const verified = new Map<string, number | null>();
   for (const m of pack.members) {
     const latest = rubric ? await visible(() => assessment.getLatestAssessment(ctx, m.candidateId, jobId)) : null;
     // SAFETY: only the assessment the member joined with; once a newer one replaced it, "Not yet available".
     levels.set(m.candidateId, latest && latest.id === m.assessmentId ? needRows(latest.competencies, names) : null);
+    // The share of the score the pack shows, by the ranking's own rule, so both read the same figure (AIV-P1-785).
+    const snapshot = await readSnapshotAsSystem(ctx, m.assessmentId);
+    verified.set(
+      m.candidateId,
+      snapshot && verifiedPercent({ backedScore: m.backedScore, verifiedScore: verifiedScore(snapshot) }),
+    );
     const stored = rubric ? await visible(() => assessment.getSuggestedQuestions(ctx, m.candidateId, jobId)) : null;
     // The evidence names the sources; stale questions are not shown, so it is read only for a current set.
     const fresh = stored?.status === 'suggested' && !stored.stale;
@@ -133,17 +155,37 @@ const readPreview = async (
           required: c.type === 'mandatory',
         })) ?? null,
     counts: { cvsRead: statuses.filter((s) => s.cv?.status === 'parsed').length, assessed, asOf: new Date() },
-    members: page.members.map(({ candidateId, name, backedScore, upperBound, summary, facts, decision }) => ({
-      candidateId,
-      name,
-      backedScore,
-      upperBound,
-      summary,
-      facts,
-      decision,
-      levels: levels.get(candidateId) ?? null,
-      questions: questions.get(candidateId) ?? { status: 'not_suggested' },
-    })),
+    // SAFETY: named fields only, and the sources by label (`membersBySource`): an interviewer's name, words and
+    // recommendation stay on the recruiter's page.
+    members: membersBySource(page.members, quotable).map(
+      ({
+        candidateId,
+        name,
+        backedScore,
+        upperBound,
+        summary,
+        facts,
+        decision,
+        findings,
+        countsInterviews,
+        scorecards,
+        early,
+      }) => ({
+        candidateId,
+        name,
+        backedScore,
+        upperBound,
+        summary,
+        facts,
+        decision,
+        findings,
+        countsInterviews,
+        interviewed: scorecards.length + early.length > 0,
+        verified: verified.get(candidateId) ?? null,
+        levels: levels.get(candidateId) ?? null,
+        questions: questions.get(candidateId) ?? { status: 'not_suggested' },
+      }),
+    ),
   };
 };
 
@@ -170,10 +212,38 @@ async function cardOf(
   member: PackView['members'][number],
   stored: PackView['summaries'][number] | undefined,
   names: ReadonlyMap<string, string>,
+  roundOf: RoundOf,
+  t: Translator,
 ): Promise<CardSummary> {
   if (!stored) return { status: 'preparing' };
-  if (stored.summary) return { status: 'ready', summary: stored.summary };
-  return withoutSummary(ctx, member.assessmentId, names);
+  if (!stored.summary) return withoutSummary(ctx, member.assessmentId, names, roundOf, t);
+  const snapshot = roundOf.size && names.size ? await readSnapshotAsSystem(ctx, member.assessmentId) : null;
+  return {
+    status: 'ready',
+    summary: withInterviews(
+      stored.summary,
+      await interviewLabels(ctx, snapshot?.competencies ?? [], names, roundOf, t),
+      names.values(),
+    ),
+  };
+}
+
+/** "Round 2 interview" by the name of each competency whose level rests on interviews alone (AIV-P1-785). */
+async function interviewLabels(
+  ctx: WorkspaceContext,
+  competencies: Parameters<typeof shownInInterview>[0],
+  names: ReadonlyMap<string, string>,
+  roundOf: RoundOf,
+  t: Translator,
+) {
+  const cited = roundOf.size ? competencies.flatMap((c) => c.proven.itemIds) : [];
+  const shown = shownInInterview(competencies, names, roundOf, await readItemIdsButNotes(ctx, cited));
+  return new Map(
+    [...shown].map(([name, r]) => [
+      name,
+      t('decisionPack.summary.interviewSource', { round: r.roundName ?? t('interviews.roundNumber', { n: r.round }) }),
+    ]),
+  );
 }
 
 /** An unavailable card: the competencies meeting the job's need and those short of it, from the named assessment. */
@@ -181,10 +251,20 @@ async function withoutSummary(
   ctx: WorkspaceContext,
   assessmentId: string,
   names: ReadonlyMap<string, string>,
+  roundOf: RoundOf,
+  t: Translator,
 ): Promise<CardSummary> {
   // The snapshot the member joined with, never a newer result. Not authorised itself: `getPack` authorised this job.
   const snapshot = names.size ? await readSnapshotAsSystem(ctx, assessmentId) : null;
-  const rows = snapshot ? byNeed(needRows(snapshot.competencies, names)) : null;
+  const labels = await interviewLabels(ctx, snapshot?.competencies ?? [], names, roundOf, t);
+  const rows = snapshot
+    ? byNeed<SourcedRow>(
+        needRows(snapshot.competencies, names).map((row) => {
+          const interview = labels.get(row.name);
+          return interview ? { ...row, interview } : row;
+        }),
+      )
+    : null;
   return { status: 'unavailable', strengths: rows?.strengths ?? [], risks: rows?.risks ?? [] };
 }
 
@@ -198,11 +278,12 @@ async function nowOf(
   member: PackView['members'][number],
   jobId: string,
   rubricVersionId: string,
-  roundOf: ReadonlyMap<string, { round: number; roundName: string | null }>,
+  roundOf: RoundOf,
+  scoreHistory: () => Promise<HistoryStep[] | null>,
 ) {
   const latest = await visible(() => getAssessment().getLatestAssessment(ctx, member.candidateId, jobId));
   if (!scoreNow(member, latest, rubricVersionId, undefined, roundOf)) return null;
-  const history = await visible(() => getAssessment().scoreHistory(ctx, member.candidateId, jobId));
+  const history = await scoreHistory();
   // The newest step that moved the score: a re-assessment that changed nothing is not its cause.
   return scoreNow(
     member,
@@ -221,7 +302,14 @@ type Opened = {
   /** The approved rubric version, only while it is the pack's. */
   rubric: Awaited<ReturnType<ReturnType<typeof getApprovedRubricReads>['approvedRubric']>>;
   applicants: Awaited<ReturnType<ReturnType<typeof getIntake>['listApplicationsForJob']>>;
+  roundOf: RoundOf;
+  t: Translator;
+  /** The items the summaries cite whose words a client may read quoted (`readItemIdsButNotes`). */
+  quotable: ReadonlySet<string>;
 };
+type Translator = Awaited<ReturnType<typeof getTranslations>>;
+/** The pack members' interviews on the job with a submitted scorecard, by id. */
+type RoundOf = ReadonlyMap<string, Round>;
 
 /** Opens the job's pack for the member as `loadPack` describes, then `read`s from it in the same context. */
 async function withPack<T>(
@@ -303,28 +391,39 @@ async function openPack<T>(
   const onPack = rubric?.id === pack.rubricVersionId && header?.approved?.id === rubric.id ? rubric : null;
   const competencies = new Map(onPack?.competencies.map((c) => [c.id, c.name] as const) ?? []);
   // SAFETY: what is only a candidate's word is labelled a claim on every read, whatever the stored summary says.
-  const inspected = await readInspectedItemIds(ctx, [
-    ...new Set(pack.summaries.flatMap((s) => (s.summary ? citedItemIds(s.summary) : []))),
-  ]);
+  const citedIds = [...new Set(pack.summaries.flatMap((s) => (s.summary ? citedItemIds(s.summary) : [])))];
+  const inspected = await readInspectedItemIds(ctx, citedIds);
+  const quotable = await readItemIdsButNotes(ctx, citedIds);
   const summaries = new Map(
     pack.summaries.map(
       (s) => [s.candidateId, { ...s, summary: s.summary && withClaims(s.summary, inspected) }] as const,
     ),
   );
-  const decisions = new Map(pack.decisions.map((d) => [d.candidateId, d.decision] as const));
+  const hired = new Set(pack.hires.map((h) => h.candidateId));
+  // A hired person reads "Hire" everywhere (AIV-P1-785), never "Advance to Round 3".
+  const decisions = new Map(
+    pack.decisions.map((d) => [d.candidateId, hired.has(d.candidateId) ? 'hire' : d.decision] as const),
+  );
   const facts = new Map(pack.facts.map(({ candidateId, ...known }) => [candidateId, known] as const));
+  const t = await getTranslations(defaultLocale, defaultTimeZone);
   const members: PackPage['members'] = [];
   // In reading order: highest backed score first (AIV-P1-165).
   for (const m of byBackedScore(pack.members)) {
     const by = m.addedBy && adders.get(m.addedBy);
+    // Read once, and only for someone interviewed or whose score moved.
+    let steps: Promise<HistoryStep[] | null> | undefined;
+    const history = () => (steps ??= visible(() => getAssessment().scoreHistory(ctx, m.candidateId, jobId)));
+    const interviewed = [...submitted, ...early].some((i) => i.candidateId === m.candidateId);
     members.push({
       candidateId: m.candidateId,
       name: names.get(m.candidateId) ?? null,
       backedScore: m.backedScore,
       upperBound: m.upperBound,
       added: by && m.addedAt ? { by, at: m.addedAt } : null,
-      summary: await cardOf(ctx, m, summaries.get(m.candidateId), competencies),
+      summary: await cardOf(ctx, m, summaries.get(m.candidateId), competencies, roundOf, t),
       decision: decisions.get(m.candidateId) ?? null,
+      mayHire:
+        hired.size === 0 && mayHire(submitted.filter((i) => i.candidateId === m.candidateId).map((i) => i.round)),
       facts: facts.get(m.candidateId) ?? null,
       // One line a round, whatever the size of its panel.
       early: [
@@ -337,7 +436,10 @@ async function openPack<T>(
       ],
       // Their current score beside the snapshot, and what changed it (AIV-P1-287); the snapshot is never rewritten.
       // Only on the pack's rubric version, and not for a member the reader may no longer see.
-      now: onPack ? await nowOf(ctx, m, jobId, pack.rubricVersionId, roundOf) : null,
+      now: onPack ? await nowOf(ctx, m, jobId, pack.rubricVersionId, roundOf, history) : null,
+      findings: interviewed ? interviewFindings((await history()) ?? [], competencies, roundOf) : [],
+      // They joined with the latest result then, which counts every rating applied by then that moved it.
+      countsInterviews: interviewed && countsInterview((await history()) ?? [], m.addedAt ?? pack.preparedAt),
       // Their submitted scorecards, by round (AIV-P1-287): the interview result next to the decision. SAFETY: the
       // recommendation comes from `submittedRecommendations` (`pack.prepare`: admins and recruiters on the job) or
       // `getScorecard`, which returns the scorecard only to its interviewer and admins; never to a hiring owner.
@@ -374,7 +476,8 @@ async function openPack<T>(
           .filter((c) => c.type === 'mandatory')
           .map(({ name, levelNeeded }) => ({ name, levelNeeded })),
       },
-      members,
+      // A hiring owner reads the pack as the client does: sources by label (AGENTS.md 1.9).
+      members: pack.mayPrepare ? members : membersBySource(members, quotable),
       note: pack.note,
       mayPrepare: pack.mayPrepare,
       others: new Set(applicants.map((a) => a.personId)).size - pack.members.length,
@@ -392,6 +495,6 @@ async function openPack<T>(
       })),
       nextRound: packNextRound(await getInterviews().getRoundPlan(ctx, jobId), submitted, recorded?.decidedAt),
     },
-    { pack, header, rubric: onPack, applicants },
+    { pack, header, rubric: onPack, applicants, roundOf, t, quotable },
   );
 }

@@ -16,7 +16,6 @@ import {
   Input,
   Label,
   PageHeader,
-  PreviewBanner,
   PreviewConfirmCard,
   SegmentedControl,
   SuccessBanner,
@@ -25,6 +24,7 @@ import {
 } from '@credalent/ui';
 import type { Route } from 'next';
 import Link from 'next/link';
+import { useRef } from 'react';
 import { WHEN, type Kind, type MessagePage, type MessageView, type When } from '../domain/message.ts';
 import { MessagePreview } from './MessagePreview.tsx';
 import { Recipients } from './Recipients.tsx';
@@ -167,7 +167,9 @@ function Groups({ page, view, sender }: { page: MessagePage; view: MessageView; 
         id="message-groups"
         title={t('groups.title', { messages: groups.length, people: groups.reduce((n, g) => n + g.people.length, 0) })}
         action={
-          all.canSend && (
+          // Several people only: one is sent by "Review and send" below (AIV-P1-787).
+          all.canSend &&
+          all.count > 1 && (
             <PreviewConfirmCard
               open={all.open}
               onOpenChange={all.onOpenChange}
@@ -231,6 +233,7 @@ function Form({ page, view, back }: { page: MessagePage; view: MessageView; back
   const zone = zoneLabel(useTimeZone());
   const own = view.kind === 'own';
   const later = view.when === 'tomorrow';
+  const checks = useRef<HTMLHeadingElement>(null);
   return (
     <div className="flex flex-col gap-6">
       <Card>
@@ -307,7 +310,7 @@ function Form({ page, view, back }: { page: MessagePage; view: MessageView; back
           </Card>
           <Card>
             <section aria-labelledby="checks" className="flex flex-col gap-4">
-              <h2 id="checks" className="font-display text-section text-text">
+              <h2 ref={checks} id="checks" tabIndex={-1} className="font-display text-section text-text">
                 {t('checks.title')}
               </h2>
               <ul className="flex flex-col gap-2">
@@ -323,7 +326,7 @@ function Form({ page, view, back }: { page: MessagePage; view: MessageView; back
                   </li>
                 ))}
               </ul>
-              {page.outbound && !view.sent && !view.open && (
+              {page.outbound && !view.sent && (
                 <SegmentedControl
                   legend={t('when.legend')}
                   options={WHEN.map((w) => ({ value: w, label: t(`when.${w}`, { zone }) }))}
@@ -344,30 +347,49 @@ function Form({ page, view, back }: { page: MessagePage; view: MessageView; back
                   )}
                 </SuccessBanner>
               )}
-              {view.open ? (
-                <PreviewBanner
-                  title={t('confirm.title')}
-                  consequence={t('confirm.consequence', { sender: page.sender, workspace: page.workspace })}
-                  confirmLabel={t('confirm.send')}
-                  pendingLabel={t('confirm.pending')}
-                  cancelLabel={t('confirm.back')}
-                  errorMessage={t(`errors.${view.error ?? 'failed'}`)}
-                  onConfirm={view.onSend}
-                  onCancel={() => view.onOpenChange(false)}
+              {!view.sent && (
+                <ButtonRow
+                  cancel={back}
+                  main={
+                    page.outbound && (
+                      <PreviewConfirmCard
+                        title={t('confirm.title')}
+                        trigger={
+                          <Button variant="primary" disabled={!view.canReview}>
+                            {t('review')}
+                          </Button>
+                        }
+                        open={view.open}
+                        onOpenChange={view.onOpenChange}
+                        closeLabel={t('confirm.close')}
+                        doneFocusRef={checks}
+                        consequence={t('confirm.consequence', { sender: page.sender, workspace: page.workspace })}
+                        confirmLabel={t('confirm.send')}
+                        pendingLabel={t('confirm.pending')}
+                        cancelLabel={t('confirm.back')}
+                        errorMessage={t(`errors.${view.error ?? 'failed'}`)}
+                        onConfirm={view.onSend}
+                        onCancel={() => undefined}
+                      >
+                        {/* Over the page, the dialog itself says who gets what, and when. */}
+                        <div className="flex flex-col gap-1">
+                          <p>
+                            {t('groups.recipients', {
+                              names: view.people
+                                .filter((p) => p.reachable && !p.delivery)
+                                .map((p) => p.name ?? t('unnamed'))
+                                .join(' · '),
+                            })}
+                          </p>
+                          <p>{view.subject}</p>
+                          <p className="text-meta text-text-2">
+                            {t('groups.sendAllWhen', { when: t(`when.${view.when}`, { zone }) })}
+                          </p>
+                        </div>
+                      </PreviewConfirmCard>
+                    )
+                  }
                 />
-              ) : (
-                !view.sent && (
-                  <ButtonRow
-                    cancel={back}
-                    main={
-                      page.outbound && (
-                        <Button variant="primary" disabled={!view.canReview} onClick={() => view.onOpenChange(true)}>
-                          {t('review')}
-                        </Button>
-                      )
-                    }
-                  />
-                )
               )}
               {!view.open && view.error && (
                 <p role="alert" className="text-meta text-err-text">

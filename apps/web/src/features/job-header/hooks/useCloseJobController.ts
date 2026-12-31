@@ -1,7 +1,8 @@
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 import { closeJobSchema, type CloseJobView } from '../domain/closeJob.ts';
-import * as actions from '../services/closeJob.ts';
+import { closeJob } from '../services/closeJob.ts';
+import { loadUndecided } from '../services/undecided.ts';
 
 /**
  * "Close job" or "Reopen job" in the job header (AIV-P1-206): the required reason, then Confirm, the only thing that
@@ -15,7 +16,7 @@ export function useCloseJobController(
   reopen: boolean,
   defaultReason = '',
   closeDay = '',
-  services = actions,
+  services = { closeJob, loadUndecided },
 ): CloseJobView {
   const router = useRouter();
   const [open, setOpen] = useState(false);
@@ -25,6 +26,7 @@ export function useCloseJobController(
   const [reasonError, setReasonError] = useState(false);
   const [atLimit, setAtLimit] = useState(false);
   const [closeOn, setCloseOn] = useState(closeDay);
+  const [undecided, setUndecided] = useState<CloseJobView['undecided']>('loading');
   const [dayError, setDayError] = useState<CloseJobView['dayError']>(null);
 
   return {
@@ -35,8 +37,17 @@ export function useCloseJobController(
       setAtLimit(false);
       setDayError(null);
       if (next) setCloseOn(closeDay);
+      if (next && !reopen) {
+        // Read at each opening, so the count is the one she closes on.
+        setUndecided('loading');
+        void services.loadUndecided(jobId).then(
+          (read) => setUndecided(read ?? 'failed'),
+          () => setUndecided('failed'),
+        );
+      }
       if (next && !typed?.trim()) setTyped(null);
     },
+    undecided,
     reason,
     onReasonChange: setTyped,
     // Gone as soon as a reason is typed (AIV-P1-775).

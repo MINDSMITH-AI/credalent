@@ -411,10 +411,10 @@ export function requestUseCases(ports: RequestPorts) {
       const { requestId, message, followUp, channel, reason } = send;
       let found = await load(ctx, requestId);
       // A closed job sends nothing (AIV-P1-478): its drafts stay drafts.
-      // shortcut: the job is read, not held, so a send committing while the job closes makes the close's closeRequest
-      // refuse (request_status) and the close rolls back, to be tried again; hold the job (`holdOpen`) through the
-      // candidate job resolver if pilots close jobs while sending. A request email queued just before a close still
-      // leaves: its message carries no job for the worker's re-check.
+      // shortcut: the job is read, not held, so a send can commit while the job closes: the close then reads the request
+      // again and closes it (`closeOne`), but its queued email still leaves, as one queued just before a close does: the
+      // message carries no job for the worker's re-check. Hold the job (`holdOpen`) through the candidate job resolver if
+      // pilots close jobs while sending.
       const candidateOn = await candidateJob(ctx, found.candidateId, found.jobId);
       assertJobOpen(candidateOn);
       const hadListedProfile = found.listedProfile !== null;
@@ -526,6 +526,35 @@ export function requestUseCases(ports: RequestPorts) {
       createdAt: now(),
       loginSourceId,
     }) satisfies EvidenceRequest;
+
+  /**
+   * Closes one request, authorised and audited. The move is compare-and-set on the status just read, so a request that
+   * changed meanwhile is read again. `keepAnswered` (a job closing) leaves an answered or closed one as it is: an
+   * answer that arrives during the close stays unread, never closed (AIV-P1-786).
+   */
+  const closeOne = async (ctx: WorkspaceContext, requestId: string, keepAnswered: boolean) => {
+    // A recruiter in a group is checked on the stored request's job (ADR-029 point 11): one outside their reach, or
+    // no such request, is refused alike.
+    const mine = await reachOf(ctx);
+    const stored = mine && (await requestStoreFor(ctx.tx).get(ctx.workspaceId, requestId));
+    await authorize(ctx, 'candidate.create', (stored && mine?.get(stored.jobId.toLowerCase())) ?? undefined);
+    for (;;) {
+      const found = await load(ctx, requestId);
+      // SAFETY: mutation check: removed this return -> client-share.test.ts "answer that arrives during a close" failed
+      if (keepAnswered && (found.status === 'answered' || found.status === 'closed')) return;
+      if (!canMove(found.status, 'closed', 'user')) throw new EvidenceError('request_status');
+      if (await requestStoreFor(ctx.tx).setStatus(ctx.workspaceId, requestId, found.status, 'closed')) {
+        await audit(ctx, {
+          action: 'evidence_request.closed',
+          subject: { type: 'evidence_request', id: requestId },
+          before: { status: found.status },
+          after: { status: 'closed', jobId: found.jobId, candidateId: found.candidateId },
+        });
+        return;
+      }
+      if (!keepAnswered) throw new EvidenceError('request_status');
+    }
+  };
 
   /**
    * A draft with nothing about the work in it (AIV-P2-163), for the recruiter's own questions and the "Practical facts"
@@ -931,21 +960,7 @@ export function requestUseCases(ports: RequestPorts) {
 
     /** A person closes the request. Audited. Throws `EvidenceError('request_status')` when it is already closed. */
     async closeRequest(ctx: WorkspaceContext, requestId: string): Promise<void> {
-      // A recruiter in a group is checked on the stored request's job (ADR-029 point 11): one outside their reach, or
-      // no such request, is refused alike.
-      const mine = await reachOf(ctx);
-      const stored = mine && (await requestStoreFor(ctx.tx).get(ctx.workspaceId, requestId));
-      await authorize(ctx, 'candidate.create', (stored && mine?.get(stored.jobId.toLowerCase())) ?? undefined);
-      const found = await load(ctx, requestId);
-      if (!canMove(found.status, 'closed', 'user')) throw new EvidenceError('request_status');
-      if (!(await requestStoreFor(ctx.tx).setStatus(ctx.workspaceId, requestId, found.status, 'closed')))
-        throw new EvidenceError('request_status');
-      await audit(ctx, {
-        action: 'evidence_request.closed',
-        subject: { type: 'evidence_request', id: requestId },
-        before: { status: found.status },
-        after: { status: 'closed', jobId: found.jobId, candidateId: found.candidateId },
-      });
+      await closeOne(ctx, requestId, false);
     },
 
     /** Admins (`member.invite`, AIV-P2-213): the requests this member made that wait for an answer, drafts included. */
@@ -1013,6 +1028,15 @@ export function requestUseCases(ports: RequestPorts) {
     },
 
     listOpenRequestsForJobs: openRequestsOf,
+
+    /**
+     * What closing a job ends (AIV-P1-478): every open request but the answered ones, which wait for a person to read
+     * them, so a close never marks an unread answer as done (AIV-P1-786). Each close authorises and audits itself.
+     */
+    async closeUnansweredRequests(ctx: WorkspaceContext, jobId: string): Promise<void> {
+      const [open = []] = (await openRequestsOf(ctx, [jobId])).values();
+      for (const { id } of open) await closeOne(ctx, id, true);
+    },
 
     /**
      * The parts of a draft's message (AIV-P1-038): the model's phrase for each item and its examples, from the items

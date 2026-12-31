@@ -244,6 +244,21 @@ describe('suggestTimes', () => {
     expect(times(full)[0]).toBe(at(18, '10:00'));
   });
 
+  it('Scenario: a public holiday is not suggested, in a UAE workspace only (F25)', () => {
+    // Thursday 31 Dec 2026, 09:40 in Dubai; Friday 1 January 2027 is New Year's Day.
+    const eve = new Date('2026-12-31T05:40:00.000Z');
+    const days = (zone: string, who = huda) =>
+      suggestTimes(who, [who], eve, zone, 'mon_fri').map(({ start }) => dayIn(new Date(start), zone));
+    expect(days(ZONE)).toEqual(['2027-01-04', '2027-01-05', '2027-01-06']);
+    expect(days('Asia/Riyadh')).toEqual(['2027-01-01', '2027-01-04', '2027-01-05']);
+    // Nor when the client offered that day.
+    const start = '2027-01-01T06:00:00.000Z';
+    const joined = person('huda', null, {
+      ownerJoin: { client: 'Falcon Pay', userId: RAMI, times: [offered(start, '2027-01-01T08:00:00.000Z')] },
+    });
+    expect(days(ZONE, joined)).not.toContain('2027-01-01');
+  });
+
   // SAFETY: mutation check: the busy check dropped from suggestTimes -> this test failed (10:00 offered on a clash)
   it("leaves out a time within the hour of the interviewer's other interview, and only theirs", () => {
     expect(times([person('x', at(17, '10:30'))])[0]).toBe(at(17, '14:00'));

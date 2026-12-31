@@ -165,6 +165,11 @@ export type PreviewConfirmCardProps = PreviewConfirmProps & {
   onCloseAutoFocus?: DialogProps['onCloseAutoFocus'];
   /** Accessible name of the dialog's close button. */
   closeLabel: string;
+  /**
+   * Where focus goes when the dialog closes after a confirmed change, whose opener is often gone with it (a recorded
+   * decision's button); give it a tabIndex of -1. A cancel still returns to the opener.
+   */
+  doneFocusRef?: RefObject<HTMLElement | null>;
 };
 
 /**
@@ -180,9 +185,15 @@ export function PreviewConfirmCard({
   onCloseAutoFocus,
   closeLabel,
   onCancel,
+  doneFocusRef,
   ...body
 }: PreviewConfirmCardProps) {
-  const { rearm, ...state } = usePreviewConfirm(onConfirm, open);
+  const done = useRef(false);
+  const { rearm, ...state } = usePreviewConfirm(async () => {
+    const result = await onConfirm();
+    done.current = result !== false;
+    return result;
+  }, open);
   const cancelRef = useRef<HTMLButtonElement>(null);
   const requestClose = () => {
     if (state.pending) return; // the change may still land; cancelling now would be a false promise
@@ -200,9 +211,15 @@ export function PreviewConfirmCard({
       onOpenAutoFocus={(e) => {
         e.preventDefault();
         rearm();
+        done.current = false;
         cancelRef.current?.focus();
       }}
-      {...(onCloseAutoFocus ? { onCloseAutoFocus } : {})}
+      onCloseAutoFocus={(event) => {
+        const to = done.current ? doneFocusRef?.current : null;
+        if (!to) return onCloseAutoFocus?.(event);
+        event.preventDefault();
+        to.focus();
+      }}
     >
       <PreviewBody {...body} {...state} onCancel={requestClose} cancelRef={cancelRef} pinned />
     </Dialog>

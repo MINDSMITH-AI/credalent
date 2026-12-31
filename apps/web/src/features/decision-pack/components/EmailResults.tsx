@@ -3,7 +3,7 @@
 import { useTranslations } from '@credalent/i18n/react';
 import type { PackResultsData } from '@credalent/notifications';
 import { Button, Card, Chip, ClockIcon, PreviewConfirmCard } from '@credalent/ui';
-import type { ClientLinks } from '../domain/pack.ts';
+import { addressed, type ClientLinks } from '../domain/pack.ts';
 import type { ResultsError, ResultsView, SentResult } from '../domain/resultsReport.ts';
 import { EmailPreview } from './EmailPreview.tsx';
 import { RecipientFields } from './RecipientFields.tsx';
@@ -35,7 +35,8 @@ export function EmailResults({ view, links }: { view: ResultsView; links: Client
         <>
           {outbound ? (
             <>
-              {t('consequence', { count: view.recipients.length })} <strong className="text-text">{t('unsend')}</strong>
+              {t('consequence', { count: addressed(view.recipients) })}{' '}
+              <strong className="text-text">{t('unsend')}</strong>
             </>
           ) : (
             t('consequenceOff')

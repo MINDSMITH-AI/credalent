@@ -43,13 +43,13 @@ test('Scenario: Three compared, one row per competency, with computed stars and 
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Senior AI Engineer');
   await expect(page.getByRole('navigation', { name: 'Stages of this job' })).toBeVisible();
   await expect(page.getByRole('navigation', { name: 'Breadcrumb' })).toHaveCount(1);
-  // Each column (AIV-P1-513): the Ring of the backed score, named in the one notation (AIV-P1-328), the name, "Top pick"
+  // Each column (AIV-P1-513): the name first (AIV-P1-787), the Ring of the backed score, named in the one notation (AIV-P1-328), "Top pick"
   // or "Meets N of M", and the suggestion. Sara's checked repository verifies most of her match.
   await expect(grid(page).getByRole('columnheader')).toHaveText([
     'CompetencyBacked by evidenceRests on a claimUnknown',
-    `${sara.backed}backedSara Al Qahtani★Top pickInterview`,
-    new RegExp(`^${arjun.backed}backedArjun MenonMeets \\d+ of 6Needs evidence$`),
-    new RegExp(`^${huda.backed}backedHuda Al MansooriMeets \\d+ of 6Needs evidence$`),
+    `Sara Al Qahtani${sara.backed}backed★Top pickInterview`,
+    new RegExp(`^Arjun Menon${arjun.backed}backedMeets \\d+ of 6Needs evidence$`),
+    new RegExp(`^Huda Al Mansoori${huda.backed}backedMeets \\d+ of 6Needs evidence$`),
   ]);
   await expect(lines(page)).toContainText('Sara Al Qahtani is the safest pick');
   await expect(lines(page)).toContainText(

@@ -835,6 +835,8 @@ export interface EvidenceContract {
   ): Promise<void>;
   /** A person closes the request. Audited. Throws `EvidenceError('request_status')` when already closed. */
   closeRequest(ctx: WorkspaceContext, requestId: string): Promise<void>;
+  /** Closes the job's open requests that have no answer yet, as closing the job does (AIV-P1-786). */
+  closeUnansweredRequests(ctx: WorkspaceContext, jobId: string): Promise<void>;
   /** The request with its items, or null when the workspace has none. Admins and recruiters. */
   getRequest(ctx: WorkspaceContext, requestId: string): Promise<EvidenceRequestView | null>;
   /** The candidate's open (not closed) request for the job, or null. Admins and recruiters. */

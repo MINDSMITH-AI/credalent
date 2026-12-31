@@ -11,7 +11,7 @@ import { createCandidates, displayNamesInWorkspace } from '@credalent/candidates
 import { createDb, withWorkspace, type Db, type Envelope } from '@credalent/db';
 import { createConsumer, type Delivery } from '@credalent/db/consumer';
 import { DecisionChangedV1, DecisionsRecordedV1, HireCompletedV1, type DecisionsContract } from '@credalent/decisions';
-import { createDecisions, readDecisionsAsSystem } from '@credalent/decisions/composition';
+import { createDecisions, latestDecisionAsSystem, readDecisionsAsSystem } from '@credalent/decisions/composition';
 import type { EvidenceContract } from '@credalent/evidence';
 import { createEvidence } from '@credalent/evidence/composition';
 import type { IntakeContract } from '@credalent/intake';
@@ -626,5 +626,98 @@ describe('Scenario: A held candidate gets a final decision', () => {
     expect(await shortlistRow()).toEqual([
       { accepted: winner === 'advance', held: false, decided_at: first?.decided_at },
     ]);
+  });
+});
+
+// AIV-P1-785 (F136): Huda finished Round 2 and is hired with no Round 3 decision first.
+describe('Scenario: Hire after two rounds', () => {
+  const OFFER = 'Offer accepted after Round 2.';
+  let finalPack: string;
+  const input = (arjunToo = false) => ({
+    packId: finalPack,
+    decisions: [
+      { candidateId: huda, decision: 'hire' as const, note: OFFER },
+      { candidateId: arjun, decision: arjunToo ? ('hire' as const) : ('hold' as const), note: ARJUN_WHY },
+    ],
+  });
+  /** What the final pack holds: its status, its decisions, its hires and its audit entries, in the order written. */
+  const state = async () => ({
+    status: (await as(ZAID, w1, (ctx) => decisions.getPack(ctx, finalPack)))?.status,
+    decisions: await admin.execute(
+      sql`select candidate_id, decision, note from decisions.decision where pack_id = ${finalPack} order by decision`,
+    ),
+    hires: await admin.execute(
+      sql`select candidate_id, recorded_by, note from decisions.hire where pack_id = ${finalPack}`,
+    ),
+    audited: await admin.execute(
+      sql`select action, actor_id, subject_id, coalesce(note, (select n.text from audit.note n where n.id = note_id)) as note
+        from audit.entry where after->>'packId' = ${finalPack} and action in ('decision.recorded', 'hire.recorded')
+        order by seq`,
+    ),
+  });
+  const nothing = { status: 'ready', decisions: [], hires: [], audited: [] };
+
+  beforeAll(async () => {
+    // Sara's hire above took the job's one opening; the suite's superuser frees it for this scenario.
+    await admin.execute(sql`delete from decisions.hire`);
+    ({ packId: finalPack } = await as(ZAID, w1, (ctx) =>
+      decisions.createPack(ctx, {
+        reason: 'After Round 2',
+        jobId,
+        name: 'After Round 2',
+        members: [{ candidateId: huda }, { candidateId: arjun }],
+      }),
+    ));
+  });
+
+  // SAFETY: mutation check: removed authorize(ctx, 'decision.record', job) from recordDecisions -> this test failed (Hassan's hire stored)
+  it('the hiring owner, an interviewer and another workspace are refused and nothing is stored', async () => {
+    for (const userId of [HASSAN, LINA])
+      await expect(as(userId, w1, (ctx) => decisions.recordDecisions(ctx, input()))).rejects.toThrow(ForbiddenError);
+    await expect(as(OMAR, w2, (ctx) => decisions.recordDecisions(ctx, input()))).rejects.toMatchObject({
+      code: 'pack_not_found',
+    });
+    expect(await state()).toEqual(nothing);
+  });
+
+  it('two hires for the one opening are refused whole', async () => {
+    await expect(as(ZAID, w1, (ctx) => decisions.recordDecisions(ctx, input(true)))).rejects.toMatchObject({
+      code: 'hire_recorded',
+    });
+    expect(await state()).toEqual(nothing);
+  });
+
+  it('the recruiter’s hire is stored with its reason and audited last, and nothing reaches Huda', async () => {
+    const before = await sideEffects();
+    await as(ZAID, w1, (ctx) => decisions.recordDecisions(ctx, input()));
+    expect(await state()).toEqual({
+      status: 'decided',
+      decisions: [
+        { candidate_id: huda, decision: 'advance', note: OFFER },
+        { candidate_id: arjun, decision: 'hold', note: ARJUN_WHY },
+      ],
+      hires: [{ candidate_id: huda, recorded_by: ZAID, note: OFFER }],
+      audited: [
+        { action: 'decision.recorded', actor_id: ZAID, subject_id: arjun, note: ARJUN_WHY },
+        { action: 'hire.recorded', actor_id: ZAID, subject_id: huda, note: OFFER },
+      ],
+    });
+    expect(await sideEffects()).toEqual(before);
+    // SAFETY: mutation check: dropped the hire read from latestDecisionAsSystem -> this test failed ('advance': a
+    // scheduled "through to the next round" email would still go)
+    expect(await withWorkspace(app, w1, (tx) => latestDecisionAsSystem(tx, w1, huda, jobId))).toBe('hire');
+  });
+
+  it('someone held is hired the same way, once the job has no hire', async () => {
+    const hireArjun = { packId: finalPack, candidateId: arjun, decision: 'hire' as const, reason: OFFER };
+    await expect(as(ZAID, w1, (ctx) => decisions.decideHold(ctx, hireArjun))).rejects.toMatchObject({
+      code: 'hire_recorded',
+    });
+    expect((await state()).decisions[1]).toMatchObject({ candidate_id: arjun, decision: 'hold' });
+    await admin.execute(sql`delete from decisions.hire`);
+    await as(ZAID, w1, (ctx) => decisions.decideHold(ctx, hireArjun));
+    const after = await state();
+    expect(after.hires).toEqual([{ candidate_id: arjun, recorded_by: ZAID, note: OFFER }]);
+    expect(after.audited.at(-1)).toMatchObject({ action: 'hire.recorded', subject_id: arjun, note: OFFER });
   });
 });

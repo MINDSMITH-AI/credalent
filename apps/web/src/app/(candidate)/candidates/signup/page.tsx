@@ -4,6 +4,7 @@ import type { Metadata, Route } from 'next';
 import { redirect } from 'next/navigation';
 import { signUpNext, signUpStep } from '@/features/candidate-account/domain/signup.ts';
 import { startCandidateSignIn } from '@/features/candidate-sign-in/services/startCandidateSignIn.ts';
+import { applyingTo } from '@/server/apply';
 import { getCandidateAccounts, identityDisplayName } from '@/server/candidateAccounts';
 import { getCandidateSessionUserId } from '@/server/candidateAuth';
 import { plusPrice } from '@/server/candidateBilling';
@@ -43,6 +44,7 @@ export default async function CandidateSignUpPage({ searchParams }: PageProps<'/
       step={step}
       startAction={startCandidateSignIn}
       next={next}
+      job={await applyingTo(next)}
       workTypes={workTypes}
       plusPrice={getPlusPayments() && plusPrice()}
       fullName={fullName}

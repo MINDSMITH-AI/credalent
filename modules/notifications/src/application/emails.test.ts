@@ -491,6 +491,7 @@ const reads = (
     records: vi.fn(async () => []),
     requestWaits: vi.fn(async () => true),
     requestAsks: vi.fn(async () => true),
+    shareWaits: vi.fn(async () => true),
     supportAccessWaits: vi.fn(async () => true),
   } satisfies RecheckReads;
 };
@@ -540,6 +541,16 @@ describe('stillDue: the send-time check (AIV-P2-075)', () => {
     const asked = reads({});
     asked.requestAsks.mockResolvedValue(false);
     expect(await stillDue(asked, ctx.tx, row)).toBe(false);
+  });
+
+  // SAFETY: mutation check: removed the pack-reminder line from stillDue -> this test failed (it was due)
+  it('a shortlist reminder is due only while the shortlist waits on its client (AIV-P1-788)', async () => {
+    const row: MessageRow = { ...original, status: 'queued', template: 'pack-reminder' };
+    expect(await stillDue(reads({}), ctx.tx, row)).toBe(true);
+    const decided = reads({});
+    decided.shareWaits.mockResolvedValue(false);
+    expect(await stillDue(decided, ctx.tx, row)).toBe(false);
+    expect(decided.shareWaits).toHaveBeenCalledWith(ctx.tx, row.workspaceId, row.causedBy);
   });
 
   // Dropping one would hold mail a suspended customer is still owed; adding one sends from a suspended workspace.

@@ -40,7 +40,7 @@ describe('pack-shared template', () => {
         '',
         'Hello,',
         '',
-        'Layla Haddad at Gulf Talent Partners prepared a shortlist of 3 for Senior AI Engineer. Open it to choose who to interview.',
+        'Layla Haddad at Gulf Talent Partners prepared a shortlist of 3 for Senior AI Engineer. Open it to give your answer on each person.',
         '',
         'For each candidate you will see what their work shows against the 6 competencies, and what still rests on their word.',
         '',
@@ -141,7 +141,7 @@ describe('pack-reminder template', () => {
   it('names the job and the workspace, never a candidate, and marks the answer-by day as what to do', async () => {
     const { subject, text, html } = await renderEmail('pack-reminder', { ...data, answerBy: '2026-12-08' }, ctx);
     expect(subject).toBe('A reminder: your answer on the shortlist for Senior AI Engineer');
-    expect(text).toContain('*Answer by Tue 8 Dec.* The recruiter books the interviews you choose.');
+    expect(text).toContain('*Answer by Tue 8 Dec.* The recruiter acts on your answers.');
     expect(text).toContain('Layla Haddad at Gulf Talent Partners asked for your answer on the shortlist for Senior AI');
     expect(html).toContain('Answer by Tue 8 Dec.');
   });

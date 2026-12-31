@@ -94,7 +94,7 @@ describe('Scenario: Review and send the advance emails', () => {
     expect(await screen.findByText('Dear Sara,')).toBeTruthy();
     expect(fake.preview).toHaveBeenCalledWith(expect.objectContaining({ applicationId: app(1), kind: 'advance' }));
     await userEvent.click(screen.getByRole('button', { name: 'Review and send' }));
-    const card = screen.getByRole('region', { name: 'Send these emails?' });
+    const card = screen.getByRole('dialog', { name: 'Send these emails?' });
     expect(card.textContent).toContain('Each person gets their own email from Ayesha Perera via Meridian Talent.');
     expect(fake.send).not.toHaveBeenCalled();
     // Two presses of their own, before the answer: a double click's second never gets this far (AIV-P1-767).
@@ -307,7 +307,7 @@ describe('Scenario: Schedule for tomorrow', () => {
     await userEvent.click(within(when).getByRole('radio', { name: 'Tomorrow at 09:00, Gulf time' }));
     await userEvent.click(screen.getByRole('button', { name: 'Review and send' }));
     await userEvent.click(
-      within(screen.getByRole('region', { name: 'Send these emails?' })).getByRole('button', { name: 'Send' }),
+      within(screen.getByRole('dialog', { name: 'Send these emails?' })).getByRole('button', { name: 'Send' }),
     );
     expect(fake.send).toHaveBeenCalledWith(expect.objectContaining({ when: 'tomorrow', sendId: SEND }));
     expect(screen.getByRole('status').textContent).toBe(

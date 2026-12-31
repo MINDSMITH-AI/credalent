@@ -49,3 +49,17 @@ describe('a listing that asks applicants to pay is held from search engines unti
     expect(JSON.parse(cleared.posting ?? '{}')).toMatchObject({ '@type': 'JobPosting', title: listing.title });
   });
 });
+
+// AIV-P1-785 (F150): the public link of a job taken down. A job never public is null here and stays the 404; the read that
+// keeps the two apart is in tests/integration/src/public-jobs.test.ts.
+it('a closed job says it is closed, shows nothing else about it and is not offered to search engines', async () => {
+  findPublicJob.mockResolvedValue({ open: false });
+  const props = { params: Promise.resolve({ slug: listing.slug }) } as never;
+  const { container } = render(await JobPage(props));
+  expect(container.querySelector('h1')?.textContent).toBe('This job is closed');
+  expect(container.textContent).not.toContain(listing.title);
+  expect(await generateMetadata(props)).toEqual({ title: 'This job is closed', robots: { index: false } });
+  findPublicJob.mockResolvedValue(null);
+  expect(await generateMetadata(props)).toEqual({ title: 'Job not found' });
+  await expect(JobPage(props)).rejects.toThrow('NEXT_HTTP_ERROR_FALLBACK;404');
+});

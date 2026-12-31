@@ -19,10 +19,10 @@ import {
 } from '../domain/facts.ts';
 import {
   coversMembers,
-  DECISIONS,
   NAME_MAX,
   newMembers,
   NOTE_MAX,
+  OUTCOMES,
   PackError,
   type Decision,
   type DecisionPack,
@@ -160,7 +160,7 @@ export const recordDecisionsInputSchema = z.strictObject({
     .array(
       z.strictObject({
         candidateId: z.uuid(),
-        decision: z.enum(DECISIONS),
+        decision: z.enum(OUTCOMES),
         note: z.string().trim().min(1).max(NOTE_MAX),
       }),
     )
@@ -172,7 +172,7 @@ export type RecordDecisionsInput = z.input<typeof recordDecisionsInputSchema>;
 export const decideHoldInputSchema = z.strictObject({
   packId: z.uuid(),
   candidateId: z.uuid(),
-  decision: z.enum(DECISIONS).exclude(['hold']),
+  decision: z.enum(OUTCOMES).exclude(['hold']),
   reason: reasonInput,
 });
 export type DecideHoldInput = z.input<typeof decideHoldInputSchema>;
@@ -224,6 +224,22 @@ export function packUseCases(ports: Ports) {
     for (const { jobId, ...pack } of await storeFor(ctx.tx).listForJobs(ctx.workspaceId, jobIds))
       byJob.get(jobId)?.push(pack);
     return byJob;
+  }
+
+  /** Stores a decided member's hire and its event; the caller audits it last. */
+  async function storeHire(ctx: WorkspaceContext, pack: DecisionPack, { candidateId, decidedAt, note }: Decision) {
+    const hire: Hire = {
+      workspaceId: ctx.workspaceId,
+      packId: pack.id,
+      jobId: pack.jobId,
+      candidateId,
+      recordedBy: ctx.userId,
+      recordedAt: decidedAt,
+      note,
+    };
+    if (!(await storeFor(ctx.tx).insertHire(hire))) throw new PackError('hire_recorded');
+    await ports.publishHireCompleted(ctx.tx, hire);
+    return hire;
   }
 
   /** A member per candidate, each with the scores of their latest assessment on the pack's rubric version, read now. */
@@ -430,7 +446,10 @@ export function packUseCases(ports: Ports) {
       await ports.auditFactsUpdated(ctx, pack, candidateId, fields);
     },
 
-    /** Stores the decisions and one event. It moves no stage and contacts nobody (AGENTS.md 1.5). */
+    /**
+     * Stores the decisions and one event, and with `hire` the hire too (AIV-P1-785), whose `hire.recorded` is that
+     * person's one audit entry. It moves no stage and contacts nobody (AGENTS.md 1.5).
+     */
     async recordDecisions(ctx: WorkspaceContext, raw: RecordDecisionsInput): Promise<{ decidedAt: Date }> {
       const input = recordDecisionsInputSchema.parse(raw);
       const found = await visible(ctx, input.packId, true);
@@ -448,15 +467,19 @@ export function packUseCases(ports: Ports) {
         workspaceId: ctx.workspaceId,
         packId: pack.id,
         candidateId: d.candidateId,
-        decision: d.decision,
+        decision: d.decision === 'hire' ? 'advance' : d.decision,
         decidedBy: ctx.userId,
         decidedAt,
         note: d.note,
       }));
+      const hired = new Set(input.decisions.filter((d) => d.decision === 'hire').map((d) => d.candidateId));
       await store.insertDecisions(decisions);
       await store.setStatus(ctx.workspaceId, pack.id, 'decided');
       await ports.publishDecisionsRecorded(ctx.tx, pack, decidedAt);
-      for (const decision of decisions) await ports.auditDecision(ctx, job.jobId, decision);
+      const hires: Hire[] = [];
+      for (const d of decisions) if (hired.has(d.candidateId)) hires.push(await storeHire(ctx, pack, d));
+      for (const d of decisions) if (!hired.has(d.candidateId)) await ports.auditDecision(ctx, job.jobId, d);
+      for (const hire of hires) await ports.auditHire(ctx, hire);
       return { decidedAt };
     },
 
@@ -473,14 +496,15 @@ export function packUseCases(ports: Ports) {
         workspaceId: ctx.workspaceId,
         packId: pack.id,
         candidateId: input.candidateId,
-        decision: input.decision,
+        decision: input.decision === 'hire' ? 'advance' : input.decision,
         decidedBy: ctx.userId,
         decidedAt: now(),
         note: input.reason,
       };
       if (!(await storeFor(ctx.tx).replaceHold(decision))) throw new PackError('not_held');
       await ports.publishDecisionChanged(ctx.tx, pack, decision.candidateId, decision.decidedAt);
-      await ports.auditDecision(ctx, job.jobId, decision, 'hold');
+      if (input.decision === 'hire') await ports.auditHire(ctx, await storeHire(ctx, pack, decision));
+      else await ports.auditDecision(ctx, job.jobId, decision, 'hold');
       return { decidedAt: decision.decidedAt };
     },
 
@@ -492,22 +516,11 @@ export function packUseCases(ports: Ports) {
       // SAFETY: admins and recruiters alone record a hire, as they record the decisions (AIV-P1-217).
       await authorize(ctx, 'decision.record', job);
       if (pack.status !== 'decided') throw new PackError('pack_not_ready');
-      const store = storeFor(ctx.tx);
-      const decided = (await store.listDecisions(ctx.workspaceId, pack.id)).find(
+      const decided = (await storeFor(ctx.tx).listDecisions(ctx.workspaceId, pack.id)).find(
         (d) => d.candidateId === input.candidateId,
       );
       if (decided?.decision !== 'advance') throw new PackError('not_advanced');
-      const hire: Hire = {
-        workspaceId: ctx.workspaceId,
-        packId: pack.id,
-        jobId: pack.jobId,
-        candidateId: input.candidateId,
-        recordedBy: ctx.userId,
-        recordedAt: now(),
-        note: input.reason,
-      };
-      if (!(await store.insertHire(hire))) throw new PackError('hire_recorded');
-      await ports.publishHireCompleted(ctx.tx, hire);
+      const hire = await storeHire(ctx, pack, { ...decided, decidedAt: now(), note: input.reason });
       await ports.auditHire(ctx, hire);
       return { recordedAt: hire.recordedAt };
     },

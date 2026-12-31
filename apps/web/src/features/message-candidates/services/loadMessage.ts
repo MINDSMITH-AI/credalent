@@ -14,6 +14,7 @@ import {
   DECISION_OF,
   DECISION_TEMPLATES,
   deliveryOf,
+  isHired,
   type Kind,
   type MessagePage,
   type Recipient,
@@ -62,7 +63,7 @@ export const loadMessage = (jobId: string, query: Query): Promise<MessagePage | 
     });
     const decidedAs = async (kind: 'advance' | 'not_advanced' | 'hold') => {
       const value = kind === 'hold' ? 'hold' : DECISION_OF[kind];
-      const people = decided?.decisions.filter((d) => d.decision === value) ?? [];
+      const people = decided?.decisions.filter((d) => d.decision === value && !isHired(decided, d.candidateId)) ?? [];
       const rows: Recipient[] = [];
       for (const d of people) {
         const a = byPerson.get(d.candidateId);

@@ -1,6 +1,6 @@
 'use client';
 // AIV-P1-564: "Questions by skill" under an interview's scorecard. The Interview artboard draws the guide per competency
-// only; this card is beside it, not inside it.
+// only; this card is under the competency in the guide tab (AIV-P1-787), not inside its card.
 
 import { useTranslations } from '@credalent/i18n/react';
 import { Button, Card, StatusBadge } from '@credalent/ui';

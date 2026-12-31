@@ -39,7 +39,7 @@ export function Competency({
   if (!draft) return null;
   const untested = notAssessed(draft);
   const noNote = view.noNote.includes(id);
-  const scaleIds = withScale ? 'rating-not-shown rating-scale' : 'rating-scale';
+  const scaleIds = withScale ? 'rating-effect rating-scale' : 'rating-scale';
   return (
     <Card>
       <section aria-labelledby={`competency-${id}`} className="flex flex-col gap-4">
@@ -175,7 +175,7 @@ export function Competency({
               disabled={untested || !view.canEdit}
               aria-describedby={untested ? `untested-${id} ${scaleIds}` : scaleIds}
             />
-            {withScale && <RatingHelp />}
+            {withScale && <RatingHelp rating={untested ? null : draft.rating} />}
             {untested && (
               <p id={`untested-${id}`} className="text-body font-normal text-text">
                 {t('scorecard.notAssessed')}

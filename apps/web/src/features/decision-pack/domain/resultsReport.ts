@@ -3,8 +3,7 @@ import type { getTranslations } from '@credalent/i18n';
 import type { PackResultsData } from '@credalent/notifications';
 import { z } from 'zod';
 import type { RenderedEmail } from './emailPreview.ts';
-import type { NeedRow } from '@/features/evidence-profile/domain/needs.ts';
-import { isAssessment, numberedSources, type PackPage, type ShareView } from './pack.ts';
+import { isAssessment, numberedSources, type PackPage, type ShareView, type SourcedRow } from './pack.ts';
 
 // AIV-P1-306: a decided pack's results as one report. The email's body, its preview and "Copy report" all come from
 // `resultsReport` (and notifications' `resultsText` for plain text), so what the recruiter checks is what leaves.
@@ -65,7 +64,7 @@ export function resultsReport(
       })
       .join(' · '),
   });
-  const level = ({ name, proven, claimed, needed }: NeedRow) => {
+  const level = ({ name, proven, claimed, needed, interview }: SourcedRow) => {
     const short = needed - proven;
     const line = [
       t('score.level', { proven, levels: LEVELS, needed: t('proficiency.level', { level: needed }) }),
@@ -81,7 +80,7 @@ export function resultsReport(
     ].join(' · ');
     return {
       text: t('emails.packResults.level', { name, level: line }),
-      source: t('decisionPack.summary.assessment'),
+      source: interview ? t('decisionPack.summary.source', { label: interview }) : t('decisionPack.summary.assessment'),
     };
   };
 
@@ -109,7 +108,7 @@ export function resultsReport(
         ];
   };
 
-  const interviews = ({ scorecards, early }: Member): Section => {
+  const interviews = ({ scorecards, early, findings }: Member): Section => {
     const rounds = [...new Set(scorecards.map((s) => s.round))];
     return section(
       t('decisionPack.interviews.label'),
@@ -131,6 +130,13 @@ export function resultsReport(
           text: t('decisionPack.interviews.early', { round: roundName(e.round, e.roundName) }),
           source: null,
         })),
+        ...findings.map((f) => {
+          const round = roundName(f.round, f.roundName);
+          return {
+            text: t('decisionPack.findings.line', { name: f.competency, rating: f.rating, round }),
+            source: t('decisionPack.summary.source', { label: t('decisionPack.summary.interviewSource', { round }) }),
+          };
+        }),
       ],
       t('decisionPack.interviews.none'),
     );
@@ -157,7 +163,12 @@ export function resultsReport(
       ],
       sections: [interviews(m), ...evidence(m)],
     })),
-    closing: [t('emails.packResults.basis'), t('emails.packResults.closing')],
+    closing: [
+      t('emails.packResults.basis', {
+        interviews: pack.members.some((m) => m.countsInterviews || (m.now && m.findings.length)) ? 'yes' : 'no',
+      }),
+      t('emails.packResults.closing'),
+    ],
   });
 }
 

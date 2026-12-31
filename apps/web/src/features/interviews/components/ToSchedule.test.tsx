@@ -64,6 +64,19 @@ describe('Scenario: a person choosing between offered times', () => {
   });
 });
 
+describe('Scenario: nothing waits for a time (AIV-P1-786, F63)', () => {
+  it('says nobody is waiting, never that everyone has a time', () => {
+    const view = { untimed: [], waiting: [], timeZone: 'Asia/Dubai', onSelect: () => {} } as unknown as CalendarView;
+    render(
+      <IntlProvider {...intl}>
+        <ToSchedule view={view} schedule={null} />
+      </IntlProvider>,
+    );
+    expect(screen.getByText('Nobody is waiting for a time.')).toBeTruthy();
+    expect(screen.queryByText('Everyone has a time.')).toBeNull();
+  });
+});
+
 describe('An untimed interview of the viewer whose scorecard is due', () => {
   // SAFETY: mutation check: dropped the dueIds filter from the records groups -> this test failed (listed twice)
   it('is listed once, under "Scorecards due", not again as started without a booked time', () => {

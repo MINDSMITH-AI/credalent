@@ -106,6 +106,20 @@ describe('RadioGroup', () => {
   });
 });
 
+// AIV-P1-787, F160: the dark theme's raised segment alone could not be told from its track.
+describe('SegmentedControl selected state', () => {
+  // SAFETY: mutation check: removed has-checked:border-text-2 -> failed
+  it.each<Theme>(['light', 'dark'])('the checked segment is outlined at 3:1 or more in %s', (theme) => {
+    render(<SegmentedControl legend="Shown in evidence" options={shown} value="clearly" />);
+    const border = segmentClasses('Clearly shown')
+      .find((c) => c.startsWith('has-checked:border-'))
+      ?.replace('has-checked:', '');
+    expect(border).toBeTruthy();
+    const ratio = contrast(resolveColour(border ?? '', theme) ?? '', resolveColour('bg-surface-subtle', theme) ?? '');
+    expect(ratio).toBeGreaterThanOrEqual(3);
+  });
+});
+
 describe('RadioGroup size', () => {
   // SAFETY: mutation check: size-4.5 -> size-4 -> failed
   it('the radio input is 18 px', () => {

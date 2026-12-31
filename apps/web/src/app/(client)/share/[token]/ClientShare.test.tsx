@@ -7,7 +7,7 @@ import userEvent from '@testing-library/user-event';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { ClientLinkLocked } from '@/features/decision-pack/components/ClientPack.tsx';
 import { clientBrand, type ClientBrand } from '@/features/decision-pack/domain/client.ts';
-import type { ClientView } from '@/features/decision-pack/domain/pack.ts';
+import { clientViewFrom, type ClientView } from '@/features/decision-pack/domain/pack.ts';
 import { shareMessages } from '../../shareMessages.ts';
 import { ClientShare } from './ClientShare.tsx';
 
@@ -162,7 +162,11 @@ describe('Feature: The client’s shortlist as an agency-branded report (AIV-P1-
     expect(note.textContent).toContain('Layla Haddad · Recruitment partner / Recruiter’s assessment');
     expect(screen.getByRole('heading', { level: 2, name: '3 candidates for review' })).toBeTruthy();
     expect(document.body.textContent).toContain('Observed· At pack creation');
-    for (const text of ['Solid: backed by work', 'Stripes: potential if claims hold', 'Unverified claims count zero'])
+    for (const text of [
+      'Solid: backed by evidence',
+      'Stripes: potential if claims hold',
+      'Unverified claims count zero',
+    ])
       expect(document.body.textContent).toContain(text);
     expect(screen.getByRole('img', { name: '82 of 100 backed by evidence · up to 90 if claims hold' })).toBeTruthy();
     // The strongest line rests on inspected work: Priya's cited statement, the others' inspected strength.
@@ -336,7 +340,7 @@ describe('Feature: The client’s shortlist as an agency-branded report (AIV-P1-
 
   it('the snapshot is labelled "At pack creation" and no later score is mentioned', () => {
     show();
-    expect(screen.getByText('Score backed by work · at pack creation')).toBeTruthy();
+    expect(screen.getByText('Score backed by evidence · at pack creation')).toBeTruthy();
     expect(document.body.textContent).not.toMatch(/\bnow\b.*of 100|when added/);
   });
 
@@ -424,6 +428,94 @@ describe('Feature: The client view says only what is true', () => {
     show(view({ members: MEMBERS.slice(0, 1), applicants: 4, notAssessed: 3 }));
     expect(screen.getByText('1 person on this shortlist, from 4 applicants · 3 not assessed yet')).toBeTruthy();
     expect(document.body.textContent).not.toContain('worth interviewing');
+  });
+});
+
+const after = (withSimple = true) => {
+  const value = view(withSimple ? {} : null);
+  const [priya, ...rest] = value.members;
+  if (!priya) throw new Error('No member');
+  return {
+    ...value,
+    members: [
+      {
+        ...priya,
+        interviewed: true,
+        countsInterviews: true,
+        verified: 0,
+        findings: [
+          // What a finding never carries reaches nothing drawn, whatever the stored view holds.
+          { competency: 'Retrieval pipelines', rating: 'not_shown', round: 2, roundName: null, note: 'Raw note' },
+          { competency: 'Test data', rating: 'clearly_shown', round: 2, roundName: 'Panel' },
+        ],
+      },
+      ...rest,
+    ],
+  } as unknown as ClientView;
+};
+
+// AIV-P1-785 (F131, F132, F133, F134): Priya had two rounds; Daniel none.
+describe('Scenario: The client sees the interviewer’s finding', () => {
+  it('says what was asked and not shown, and names the interview as the source of what only it showed', async () => {
+    show(after());
+    await review('Priya Nair');
+    const found = within(details('Priya Nair')).getByRole('list', { name: 'What the interviews found' });
+    expect(
+      within(found)
+        .getAllByRole('listitem')
+        .map((li) => li.textContent),
+    ).toEqual([
+      'Retrieval pipelines: asked in Round 2, not shown. Source: Round 2 interview',
+      'Test data: clearly shown in Panel. Source: Panel interview',
+    ]);
+    expect(within(details('Priya Nair')).getByText('Shown in their work or in an interview')).toBeTruthy();
+    expect(screen.getByText(/counting work we could inspect and what interviewers saw/)).toBeTruthy();
+    expect(document.body.textContent).not.toContain('Raw note');
+    expect(document.body.textContent).not.toContain('Backed by their work');
+  });
+
+  it('a source with nothing to quote is its label alone, and a score from before the interview says inspected work', async () => {
+    const value = after();
+    const [priya] = value.members;
+    if (priya?.summary?.status !== 'ready') throw new Error('No summary');
+    priya.summary.summary.round1 = {
+      text: 'She defended the design.',
+      citations: [{ itemId: id(21), label: 'Interviewer’s scorecard, 26 Nov', quote: '', claim: false }],
+    };
+    priya.countsInterviews = false;
+    show(value);
+    await review('Priya Nair');
+    const finding = within(details('Priya Nair')).getByText('She defended the design.').closest('div');
+    expect(finding?.querySelector('mark')).toBeNull();
+    expect(within(details('Priya Nair')).getByText(/Interviewer’s scorecard, 26 Nov/)).toBeTruthy();
+    expect(within(details('Priya Nair')).getByText('Backed by their work')).toBeTruthy();
+    expect(screen.getByText(/counting only work we could inspect/)).toBeTruthy();
+  });
+
+  it('offers "Move forward" to who was interviewed, with no interview to join, and "Interview" to who was not', async () => {
+    show(after());
+    await review('Priya Nair');
+    await userEvent.click(answer('Priya Nair', 'Move forward'));
+    expect(within(details('Priya Nair')).queryByText(/join the interview/)).toBeNull();
+    expect(within(details('Priya Nair')).queryByText(/ask in the interview/)).toBeNull();
+    await review('Daniel Novak');
+    expect(answer('Daniel Novak', 'Interview')).toBeTruthy();
+  });
+
+  it('a person stored with no summary and no questions is drawn without them', async () => {
+    const value = view();
+    const { summary: _summary, questions: _questions, ...bare } = value.members[0] ?? {};
+    const stored = { ...value, members: [bare, ...value.members.slice(1)] };
+    show(clientViewFrom(JSON.parse(JSON.stringify(stored)) as Record<string, unknown>, new Set()));
+    await review('Priya Nair');
+    expect(within(details('Priya Nair')).getByText('No questions suggested yet.')).toBeTruthy();
+    expect(within(details('Priya Nair')).queryByText('Credalent suggests')).toBeNull();
+  });
+
+  it('a link sent from the pack page reads the recruiter’s own second-source words, 0% included', async () => {
+    show(after(false));
+    await review('Priya Nair');
+    expect(within(details('Priya Nair')).getByText(/^0% confirmed by a second source/)).toBeTruthy();
   });
 });
 

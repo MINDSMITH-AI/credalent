@@ -658,13 +658,15 @@ export function RowAction({ row }: { row: InterviewRow }) {
   const action = row.early ? null : rowAction(row, onSchedule !== null);
   const name = row.candidate ?? t('unnamed');
   const starts = start && !row.early && startable(row, onSchedule !== null) && (
-    <IconButton
-      label={t('start')}
-      icon={<Play aria-hidden="true" className="size-4" />}
+    // "Start interview" is a main action, so it keeps its words here (AIV-P1-787).
+    <Button
       disabled={start.pending}
       onClick={() => start.onStart(row.id, row.from)}
       aria-label={t('startFor', { name })}
-    />
+    >
+      <Play aria-hidden="true" className="size-4" />
+      {t('start')}
+    </Button>
   );
   // The guide (AIV-P2-003) opens on the scorecard page, beside "Start interview".
   const guideLink =

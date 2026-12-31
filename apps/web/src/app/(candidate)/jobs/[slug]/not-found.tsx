@@ -12,7 +12,8 @@ export async function generateMetadata(): Promise<Metadata> {
   return { title: { absolute: t('shell.titleTemplate').replace('%s', t('candidate.job.notFoundTitle')) } };
 }
 
-// A job that was taken down, or a link no job ever had: the same 404 for both, so a slug says nothing about history.
+// A link no job ever had, or a job never open to the public: the same 404 for both. A job taken down says it is closed
+// (page.tsx, AIV-P1-785).
 export default async function JobNotFound() {
   const t = await getTranslations(defaultLocale, defaultTimeZone);
   return (

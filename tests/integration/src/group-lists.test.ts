@@ -23,7 +23,12 @@ import {
 import { InterviewScheduledV1 } from '@credalent/interviews';
 import { createInterviews, readInterviewAsSystem, readTimeOfferAsSystem } from '@credalent/interviews/composition';
 import { assertJobOpen, RubricApprovedV1, RubricSubmittedV1, type JobsContract } from '@credalent/jobs';
-import { createApprovedRubricReads, createJobs, readJobAsSystem } from '@credalent/jobs/composition';
+import {
+  createApprovedRubricReads,
+  createJobs,
+  readJobAsSystem,
+  readRubricApproverAsSystem,
+} from '@credalent/jobs/composition';
 import { EmailQueuedV1, type NotificationFeed } from '@credalent/notifications';
 import {
   createEmailHandler,
@@ -218,6 +223,9 @@ beforeAll(async () => {
         canSee: canSeeJobAsSystem,
         job: readJobAsSystem,
         request: readRequestAsSystem,
+        approver: readRubricApproverAsSystem,
+        // These jobs hold people already; what is tested is who may be told (hasCvs: notification-inbox.test.ts).
+        hasCvs: async () => false,
         arrival: readApplicationSourceAsSystem,
         interview: readInterviewAsSystem,
         timeOffer: readTimeOfferAsSystem,

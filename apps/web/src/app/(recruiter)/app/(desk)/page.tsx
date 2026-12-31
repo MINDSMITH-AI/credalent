@@ -14,6 +14,7 @@ import { screenMetadata } from '../Placeholder.tsx';
 import { DeskAgentStrip } from './DeskAgentStrip.tsx';
 import { DeskKpisView } from './DeskKpisView.tsx';
 import { DeskActionCards } from './DeskActionCards.tsx';
+import { FirstSteps } from '@/features/desk/components/FirstSteps.tsx';
 
 export const generateMetadata = screenMetadata('desk');
 
@@ -28,7 +29,8 @@ export const generateMetadata = screenMetadata('desk');
 // - three charts (pipeline, evidence by job, how long things have waited) sit above the lists, and from 1280 px the two
 //   lists sit side by side (owner, 15 Dec 2026); the charts are not on the artboard;
 // - what waits on others has no artboard place: it sits under "Needs you" as "Moving on its own", collapsed;
-// - an empty desk points to the demo workspace under "No open jobs yet." (AIV-P1-295, the owner's decision on #1027).
+// - an empty desk points to the demo workspace under "No open jobs yet." (AIV-P1-295, the owner's decision on #1027);
+// - with no job at all, who adds jobs sees their first steps in place of the empty cards (AIV-P1-786).
 // Each card's own deviations are in its component's header.
 export default async function DeskPage() {
   const member = await requireScreen('desk');
@@ -60,25 +62,35 @@ export default async function DeskPage() {
       }
       agent={<DeskAgentStrip />}
     >
-      <DeskKpisView
-        needsYou={needsYou(desk)}
-        oldest={you.length ? Math.max(...you) : null}
-        coverage={desk.jobs ? mix : null}
-        hires={desk.hires}
-      />
-      {/* Charts first, then the two lists side by side from 1280 px; the page scrolls as a whole (owner, 15 Dec 2026). */}
-      <div className="grid gap-6 md:grid-cols-2 xl:grid-cols-3">
-        <PipelineChart jobs={jobs} />
-        <EvidenceByJob jobs={jobs} />
-        <WaitingChart ages={you} />
-      </div>
-      <div className="grid items-start gap-6 xl:grid-cols-[minmax(0,1fr)_26rem]">
-        <div className="flex min-w-0 flex-col gap-6">
-          <DeskActionCards items={desk.you} clients={desk.clientsReceived} answered={desk.answered} />
-          <MovingOnItsOwn items={desk.others} />
-        </div>
-        {desk.jobs && <JobCards jobs={desk.jobs} demo={desk.demo} switchTo={switchWorkspace} addJob={desk.canAddJob} />}
-      </div>
+      {desk.noJob && desk.canAddJob ? (
+        <FirstSteps canInvite={desk.canInvite} demo={desk.demo} switchTo={switchWorkspace} />
+      ) : (
+        <>
+          <DeskKpisView
+            needsYou={needsYou(desk)}
+            oldest={you.length ? Math.max(...you) : null}
+            coverage={desk.jobs ? mix : null}
+            hires={desk.hires}
+          />
+          {/* Charts first, then the two lists side by side from 1280 px; the page scrolls as a whole (owner, 15 Dec 2026). */}
+          {/* A chart with nothing to draw leaves no hole in the row. */}
+          <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,300px),1fr))] gap-6 empty:hidden">
+            <PipelineChart jobs={jobs} />
+            <EvidenceByJob jobs={jobs} />
+            <WaitingChart ages={you} />
+          </div>
+          {/* R-Desk's split, 1.76 to 1; with no jobs card the lists take the whole width (AIV-P1-787). */}
+          <div className={`grid items-start gap-6 ${desk.jobs ? 'xl:grid-cols-[minmax(0,1.76fr)_minmax(0,1fr)]' : ''}`}>
+            <div className="flex min-w-0 flex-col gap-6">
+              <DeskActionCards items={desk.you} clients={desk.clientsReceived} answered={desk.answered} />
+              <MovingOnItsOwn items={desk.others} />
+            </div>
+            {desk.jobs && (
+              <JobCards jobs={desk.jobs} demo={desk.demo} switchTo={switchWorkspace} addJob={desk.canAddJob} />
+            )}
+          </div>
+        </>
+      )}
     </PageLayout>
   );
 }

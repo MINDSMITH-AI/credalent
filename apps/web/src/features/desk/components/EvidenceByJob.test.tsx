@@ -23,6 +23,7 @@ const job = (over: Partial<JobCard>): JobCard => ({
   assessed: 0,
   best: null,
   counts: { interview: 0, verifyFirst: 0, maybe: 0, moreEvidence: 0 },
+  stages: { toAssess: 0, assessing: 0, interview: 0, round2: 0, hired: 0, notAdvanced: 0, saved: 0, withdrawn: 0 },
   coverage: { backed: 0, claim: 0, unknown: 0 },
   next: { kind: 'addCvs' },
   ...over,

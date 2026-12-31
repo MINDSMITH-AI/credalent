@@ -20,6 +20,7 @@ export function useShareController(
   const [open, setOpen] = useState(false);
   const [rawData, setRawData] = useState(false);
   const [reason, setReason] = useState('');
+  const [sentTo, setSentTo] = useState<ShareView['sentTo']>(null);
   const [linked, setLinked] = useState<ShareView['linked']>(null);
   const [revoking, setRevoking] = useState<string | null>(null);
   const [revokeFailed, setRevokeFailed] = useState(false);
@@ -46,12 +47,14 @@ export function useShareController(
         throw new Error(result.error);
       }
       if (result.status === 'linked') setLinked(result.links);
+      setSentTo(result.status === 'sent' ? recipients.map((r) => r.email) : null);
       setOpen(false);
       reset();
       setReason('');
       router.refresh();
       return true;
     },
+    sentTo,
     linked,
     onDismissLinked: () => setLinked(null),
     revoking,

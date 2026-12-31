@@ -42,7 +42,8 @@ export function DeskKpis({ needsYou, oldest, coverage, hires, onRetry }: Props) 
   const notYet = basis('not_yet_available');
   const total = coverage ? coverage.backed + coverage.claim + coverage.unknown : 0;
   return (
-    <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,300px),1fr))] items-start gap-4">
+    // One height for the row's cards (AIV-P1-787).
+    <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,300px),1fr))] gap-4">
       <FigureCard
         label={t('ready')}
         value={String(needsYou)}
@@ -178,13 +179,16 @@ function HiresCard({
       : [{ ...r, text, number: r.value.value, basis: r.value.basis, note: r.value.note }];
   });
   return (
-    <Card level={2} title={title} contentClassName="flex flex-col gap-3">
-      <Vbar
-        max={Math.max(...rows.map((r) => r.number))}
-        unavailableLabel={basis('not_yet_available')}
-        bars={rows.map((r) => ({ label: r.label, value: r.number, text: r.text, tone: r.tone }))}
-      />
-      <ul className="flex flex-col gap-2 text-meta text-text-2">
+    // The artboard's layout: the small chart with its figures beside it, never spread over an empty card (AIV-P1-788).
+    <Card level={2} title={title} contentClassName="flex flex-wrap items-start gap-5">
+      <div className="w-36 shrink-0">
+        <Vbar
+          max={Math.max(...rows.map((r) => r.number))}
+          unavailableLabel={basis('not_yet_available')}
+          bars={rows.map((r) => ({ label: r.label, value: r.number, text: r.text, tone: r.tone }))}
+        />
+      </div>
+      <ul className="flex min-w-0 flex-1 basis-40 flex-col gap-2 text-meta text-text-2">
         {rows.map((r) => (
           <li key={r.key} className="flex flex-wrap items-center gap-2">
             <span className="font-bold text-text">{`${r.label} ${r.text}`}</span>

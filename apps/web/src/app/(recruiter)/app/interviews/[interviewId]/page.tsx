@@ -43,6 +43,7 @@ export default async function ScorecardPage({ params, searchParams }: PageProps<
   return (
     <>
       <ScorecardClient
+        skills={<SkillQuestionsClient questions={skillQuestions} />}
         key={interviewId}
         data={scorecard}
         summary={summary}
@@ -53,7 +54,6 @@ export default async function ScorecardPage({ params, searchParams }: PageProps<
         {...(origin && !trail.fallback && { from: encodeOrigin(origin) })}
         {...(query.tab === 'review' && { tab: query.tab })}
       />
-      <SkillQuestionsClient questions={skillQuestions} />
     </>
   );
 }

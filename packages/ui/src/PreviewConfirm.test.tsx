@@ -1,6 +1,6 @@
-import { act, cleanup, createEvent, fireEvent, render, screen, within } from '@testing-library/react';
+import { act, cleanup, createEvent, fireEvent, render, screen, within, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi, type MockInstance } from 'vitest';
 import { contrast, resolveColour, type Theme } from '../test/theme.ts';
 import { AssistantDrawer } from './AssistantDrawer.tsx';
@@ -74,6 +74,35 @@ function Reused() {
       onConfirm={async () => setOpen(false)}
       onCancel={() => {}}
     />
+  );
+}
+
+function Records() {
+  const [open, setOpen] = useState(false);
+  const [done, setDone] = useState(false);
+  const heading = useRef<HTMLHeadingElement>(null);
+  return (
+    <>
+      <h3 ref={heading} tabIndex={-1}>
+        Decision
+      </h3>
+      {!done && (
+        <PreviewConfirmCard
+          {...labels}
+          title="Preview: record 1 decision"
+          closeLabel="Close"
+          trigger={<Button>Record decisions</Button>}
+          open={open}
+          onOpenChange={setOpen}
+          doneFocusRef={heading}
+          onConfirm={async () => {
+            setOpen(false);
+            setDone(true);
+          }}
+          onCancel={() => {}}
+        />
+      )}
+    </>
   );
 }
 
@@ -233,6 +262,18 @@ describe('PreviewConfirmCard', () => {
     expect(screen.getByRole('dialog')).toBeTruthy();
     expect(onCancel).not.toHaveBeenCalled();
     expect((screen.getByRole('button', { name: 'Close' }) as HTMLButtonElement).disabled).toBe(true);
+  });
+
+  // AIV-P1-787: the opener is gone with the recorded change, so focus would fall to the page.
+  it('moves focus to doneFocusRef after a confirm, and back to the opener after Cancel', async () => {
+    render(<Records />);
+    const trigger = screen.getByRole('button', { name: 'Record decisions' });
+    await userEvent.click(trigger);
+    await userEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+    await waitFor(() => expect(document.activeElement).toBe(trigger));
+    await userEvent.click(trigger);
+    await userEvent.click(screen.getByRole('button', { name: 'Confirm move' }));
+    await waitFor(() => expect(document.activeElement).toBe(screen.getByRole('heading', { name: 'Decision' })));
   });
 
   // SAFETY: mutation check: removed the reopen state reset -> this test failed (Cancel disabled on reopen)

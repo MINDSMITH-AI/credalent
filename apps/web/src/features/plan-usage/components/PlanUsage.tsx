@@ -100,14 +100,21 @@ export function PlanUsage({ view }: { view: PlanUsageView }) {
           </p>
           <h3 className="text-label font-bold text-text">{t('plan.includes')}</h3>
           <ul className="flex flex-col gap-2 text-body text-text">
-            {view.includes.map(({ key, label, limit, monthly }) => (
+            {view.includes.map(({ key, label, limit, monthly, notSetUp }) => (
               <li key={key} className="flex items-start gap-2">
-                <Check aria-hidden="true" className="mt-1 size-4 shrink-0 text-ok-text" />
-                {limit === null
-                  ? label
-                  : limit === 'unlimited'
-                    ? t('plan.unlimited', { feature: label })
-                    : t(monthly ? 'plan.monthly' : 'plan.upTo', { feature: label, limit })}
+                {notSetUp ? (
+                  <Info aria-hidden="true" className="mt-1 size-4 shrink-0 text-text-2" />
+                ) : (
+                  <Check aria-hidden="true" className="mt-1 size-4 shrink-0 text-ok-text" />
+                )}
+                <span>
+                  {limit === null
+                    ? label
+                    : limit === 'unlimited'
+                      ? t('plan.unlimited', { feature: label })
+                      : t(monthly ? 'plan.monthly' : 'plan.upTo', { feature: label, limit })}
+                  {notSetUp && <span className="block text-meta text-text-2">{t('plan.notSetUp')}</span>}
+                </span>
               </li>
             ))}
           </ul>

@@ -1,6 +1,7 @@
 import { effectiveStatus, scorecardDueDays, type InterviewStatus } from '@credalent/interviews';
 import type { WorkWeek } from '@credalent/workspaces';
 import { z } from 'zod';
+import { isPublicHoliday } from './holidays.ts';
 import type { InterviewRow } from './interviews.ts';
 import { zonedParts, zonedToUtc } from './schedule.ts';
 
@@ -274,8 +275,8 @@ const SUGGESTIONS = 3;
 const HORIZON = 28;
 
 /**
- * Up to three times for an interview with none, from the interviews in Credalent only: on a working day, in working
- * hours, outside lunch, still to come, and with no other interview of its interviewer (or of the hiring owner who said
+ * Up to three times for an interview with none, from the interviews in Credalent only: on a working day that is no
+ * public holiday, in working hours, outside lunch, still to come, and with no other interview of its interviewer (or of the hiring owner who said
  * they will join) within the hour. The client's own times come first, then one a day from tomorrow. It books nothing.
  */
 export function suggestTimes(
@@ -295,6 +296,7 @@ export function suggestTimes(
     return (
       at > now &&
       WORK_DAYS[workWeek].includes(weekday(date)) &&
+      !isPublicHoliday(date, timeZone) &&
       time >= WORKDAY.start &&
       time < WORKDAY.end &&
       ends <= WORKDAY.end &&

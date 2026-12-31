@@ -80,6 +80,8 @@ const pack = (backedScore = 75) => ({
       decision: 'advance',
       scorecards: [],
       early: [],
+      findings: [],
+      countsInterviews: false,
       summary: {
         status: 'ready',
         summary: { strengths: [{ text: 'Built it.', citations: [quote] }], risks: [], round1: null },

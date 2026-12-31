@@ -157,6 +157,7 @@ const {
   createPackReminderSweep,
   createPackSummaryHandlers,
   latestDecisionAsSystem,
+  shareWaitsAsSystem,
   PACK_SUMMARY_QUEUE,
   readDecisionsAsSystem,
 } = await import('@credalent/decisions/composition');
@@ -198,6 +199,7 @@ const {
   readApplicationsInPlayAsSystem,
   readApplicationIdAsSystem,
   readApplicationSourceAsSystem,
+  readJobHasApplicationsAsSystem,
   readApplicationStageAsSystem,
 } = await import('@credalent/intake/composition');
 const {
@@ -241,6 +243,7 @@ const {
   createListingModeration,
   createSkillReview,
   readJobAsSystem,
+  readRubricApproverAsSystem,
   readJobDomainAsSystem,
   readJobHiringOwnerAsSystem,
 } = await import('@credalent/jobs/composition');
@@ -562,6 +565,7 @@ const CONSUMERS: Record<string, Parameters<typeof createConsumer>[0]['handlers']
         requestCandidate: async (tx, workspaceId, requestId) =>
           (await readRequestAsSystem(tx, workspaceId, requestId))?.candidateId ?? null,
         decision: latestDecisionAsSystem,
+        shareWaits: shareWaitsAsSystem,
         stage: async (tx, workspaceId, personId, jobId) =>
           (await readApplicationStageAsSystem(tx, workspaceId, personId, jobId))?.stage ?? null,
         person: contactableAsSystem,
@@ -932,6 +936,8 @@ const inboxReads = {
   canSee: canSeeJobAsSystem,
   job: readJobAsSystem,
   request: readRequestAsSystem,
+  approver: readRubricApproverAsSystem,
+  hasCvs: readJobHasApplicationsAsSystem,
   arrival: readApplicationSourceAsSystem,
   interview: readInterviewAsSystem,
   timeOffer: readTimeOfferAsSystem,

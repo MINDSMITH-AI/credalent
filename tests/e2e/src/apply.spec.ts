@@ -28,7 +28,7 @@ test.beforeEach(async ({ page, baseURL }) => {
 
 const formHeading = (page: Page, title: string) => page.getByRole('heading', { level: 1, name: `Apply for ${title}` });
 
-/** The job from the list, and Apply on it: the form when signed in, candidate sign-in when not. */
+/** The job from the list, and Apply on it: the form when signed in, candidate sign-up when not. */
 const chooseApply = async (page: Page, title: string) => {
   await page.goto(`/jobs?q=${encodeURIComponent(title)}`);
   await page.getByRole('link', { name: title, exact: true }).click();
@@ -36,10 +36,9 @@ const chooseApply = async (page: Page, title: string) => {
   await page.getByRole('link', { name: 'Apply' }).click();
 };
 
-/** The form for `title`, reached as a new candidate reaches it: Apply, Create free account, back to the same job. */
+/** The form for `title`, reached as a new candidate reaches it: Apply, sign-up, back to the same job. */
 const openApply = async (page: Page, title: string, fullName = 'Omar Rahman', email = newAddress('apply')) => {
   await chooseApply(page, title);
-  await page.getByRole('main').getByRole('link', { name: 'Create free account' }).click();
   await completeCandidateSignUp(page, fullName, email);
   await expect(page).toHaveURL(/\/jobs\/[a-z0-9-]+\/apply$/);
   await expect(formHeading(page, title)).toBeVisible();
@@ -153,7 +152,6 @@ test('AIV-P3-018 Scenario: A LinkedIn-tagged link keeps its source through sign-
   const href = await page.getByRole('link', { name: 'Apply' }).getAttribute('href');
   // The tag rides in the page's own address through sign-up, so it belongs to this job's form only.
   await page.goto(`${href}?source=linkedin`);
-  await page.getByRole('main').getByRole('link', { name: 'Create free account' }).click();
   await completeCandidateSignUp(page, name, email);
   await expect(page).toHaveURL(/\/jobs\/[a-z0-9-]+\/apply\?source=linkedin$/);
   await expect(formHeading(page, 'Senior AI Engineer')).toBeVisible();
@@ -178,6 +176,8 @@ test('AIV-P3-018 Scenario: A LinkedIn-tagged link keeps its source through sign-
 
 test('Scenario: A failed sign-in keeps the job chosen, and signing in returns to its form', async ({ page }) => {
   await chooseApply(page, 'QA Automation Engineer');
+  await expect(page).toHaveURL(/\/candidates\/signup\?next=%2Fjobs%2Fqa-automation-engineer-[0-9a-f]+%2Fapply$/);
+  await page.getByRole('main').getByRole('link', { name: 'Sign in', exact: true }).click();
   await expect(page).toHaveURL(/\/candidates\/sign-in\?next=%2Fjobs%2Fqa-automation-engineer-[0-9a-f]+%2Fapply$/);
   const email = newAddress('huda');
   await signIn(page, { email, verified: false });

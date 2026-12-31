@@ -101,6 +101,25 @@ describe('what it includes', () => {
   });
 });
 
+describe('Scenario: The plan promises only what can be used (F67)', () => {
+  it('marks a feature whose integration is not set up here, and only that one', () => {
+    const on: Entitlement = { kind: 'on', source: 'plan' };
+    const features = (['intake.outlook', 'brand.workspace'] as const).map((key) => ({
+      key,
+      label: `L ${key}`,
+      entitlement: on,
+    }));
+    const { includes } = planUsageView(
+      { name: 'Team', subscribed: true, features, used: {} },
+      { ...at, notSetUp: ['intake.outlook'] },
+    );
+    expect(includes.map((i) => [i.key, i.notSetUp ?? false])).toEqual([
+      ['intake.outlook', true],
+      ['brand.workspace', false],
+    ]);
+  });
+});
+
 describe('when the month’s counts start again', () => {
   it.each([
     // Already December in the Gulf, still November in UTC.
