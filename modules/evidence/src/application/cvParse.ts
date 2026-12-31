@@ -30,7 +30,6 @@ import {
   PARSE_GIVE_UP_MS,
   type SourceNote,
 } from '../domain/cv.ts';
-import { contactInCv } from '../domain/cvContact.ts';
 import { linksInCv, type CvLink } from '../domain/cvLinks.ts';
 import { EvidenceError, type EvidenceItem, type EvidenceSource } from '../domain/evidence.ts';
 import { LINK_LABEL, type LinkVia } from '../domain/link.ts';
@@ -700,7 +699,7 @@ const PERMANENT_AI_FAILURES = [SchemaMismatch, UncitedOutput, InvalidCitation, S
  * (AIV-P1-754), the free reader (AIV-P1-753) or Document Intelligence, in that order,
  * asks the model for its statements under the citation contract, and stores every statement as a claim with the CV's
  * "Unusual content in this source" notes, all in `tx`. A held person's CV stops before the model (AIV-P2-251): its text,
- * notes, links, contact and name are kept, and it ends `read` until a person picks them. A file still in quarantine leaves the parse pending (FileClean.v1
+ * notes, links and name are kept, and it ends `read` until a person picks them. A file still in quarantine leaves the parse pending (FileClean.v1
  * runs it again). A `failed` parse runs again on a redelivery, and a `waiting` one when its scheduled time comes. Throws what another delivery may fix (a timeout, throttling, an outage); on the last one the worker records "We could not read this CV. Try again.". Returns the
  * status and the number of notes, or null when there was nothing to do.
  */
@@ -829,7 +828,8 @@ export async function parseCv(
     excerptSpan: pageSpan(layout, n.start),
   }));
   // SAFETY: mutation check: dropped this branch -> held-applications.test.ts "Arrival reads the CV only" failed (one model call each)
-  if (held && !reread && !found.parse.picked) {
+  let { picked } = found.parse;
+  if (held && !reread && !picked) {
     // A plain step: picked while the CV was being read, the parse goes on to the model below, in this delivery.
     const stored = await steps.read(async (tx) => {
       const store = cvStoreFor(tx);
@@ -842,20 +842,14 @@ export async function parseCv(
       await queueLinks(tx, READ_VERSION);
       // A CV read again keeps the notes its first read stored.
       if ((await store.notes(workspaceId, sourceId)).length === 0) await store.insertItems([], notes);
-      await recordContact(
-        tx,
-        workspaceId,
-        source.candidateId,
-        contactInCv(layout.content, (applicant.unnamed ? name : applicant.displayName) ?? '', [
-          ...instructions,
-          ...hidden,
-        ]),
-      );
+      // SAFETY: no contact from the CV here: an address in it may be a relative's, a referee's or an agency's, and the first
+      // on record is where every email to the candidate goes (AGENTS.md 1.2). The model reads it at the pick.
       // The audit write is the last statement before commit (AGENTS.md 3.6).
       if (name && applicant.unnamed) await nameApplicant(tx, workspaceId, source.candidateId, name);
       return true;
     });
     if (stored === null) return null;
+    picked = !stored;
     if (stored) {
       parseOutcome('ok');
       return { status: 'read', notes: notes.length, candidateId: source.candidateId };
@@ -864,7 +858,7 @@ export async function parseCv(
   if (applicant.unnamed && !name) {
     log.info({ 'evidence.source_id': sourceId, reason: 'name_not_found' }, 'cv parse ended: no name in the CV');
     // SAFETY: the CV was read, so someone picked is told a name is needed, never that it could not be read.
-    return end(found.parse.picked ? 'needs_name' : 'unreadable');
+    return end(picked ? 'needs_name' : 'unreadable');
   }
   let extraction: CvExtraction;
   try {

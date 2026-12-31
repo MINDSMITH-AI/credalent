@@ -3,7 +3,7 @@ import { defaultLocale, defaultTimeZone, getTranslations } from '@credalent/i18n
 import { countProgress, getJobProgressResult } from './progress.ts';
 
 // AIV-P1-246: the counting rules behind get_job_progress and the ranking’s "still being assessed" line.
-type Status = 'pending' | 'waiting' | 'parsed' | 'unreadable' | 'refused' | 'failed';
+type Status = 'pending' | 'waiting' | 'parsed' | 'needs_name' | 'unreadable' | 'refused' | 'failed';
 /** `n` scored results. */
 const done = (n: number) => Array.from({ length: n }, (_, i) => ({ candidateId: `r${i}`, notYetScored: false }));
 const cv = (status: Status | null, mappingFailed: 'failed' | 'refused' | null = null) => ({
@@ -22,6 +22,14 @@ describe('countProgress', () => {
   it('a mapping that failed for good counts as failed, whatever the CV parse said, and once', () => {
     const p = countProgress(3, [cv('parsed', 'failed'), cv('failed'), cv('unreadable', 'refused')], done(0), 0);
     expect(p).toMatchObject({ failed: 3, unreadable: 0, beingRead: 0, stillAssessing: 0 });
+  });
+
+  it('a CV with no name is counted apart, never as unreadable or being assessed (AIV-P2-251)', () => {
+    expect(countProgress(2, [cv('needs_name'), cv('unreadable')], done(0), 0)).toMatchObject({
+      unidentified: 1,
+      unreadable: 1,
+      stillAssessing: 0,
+    });
   });
 
   it('a CV refused by the content filter is read by a person, as an unreadable one', () => {

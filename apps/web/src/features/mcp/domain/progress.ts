@@ -16,6 +16,8 @@ export type JobProgress = {
   waiting: number;
   /** "This CV could not be read.": a person reads it. */
   unreadable: number;
+  /** Read, and showing no name (AIV-P2-251): a person types it, then re-assesses. */
+  unidentified: number;
   /** The parse or the mapping failed: a person retries it in Credalent. */
   failed: number;
   assessed: number;
@@ -30,14 +32,14 @@ type Status = Pick<CvStatusView, 'cv' | 'mappingFailed'> & { candidateId?: strin
 /** Where one applicant's CV stands; a mapping that failed for good is failed, whatever the parse said. */
 function stateOf({ cv, mappingFailed }: Status) {
   if (mappingFailed !== null || cv?.status === 'failed') return 'failed';
-  // `refused`: Azure's content filter refused the CV's text, so a person reads it, as an unreadable one. `needs_name`:
-  // a person types the name.
-  if (cv && ['unreadable', 'refused', 'needs_name'].includes(cv.status)) return 'unreadable';
+  // `refused`: Azure's content filter refused the CV's text, so a person reads it, as an unreadable one.
+  if (cv?.status === 'unreadable' || cv?.status === 'refused') return 'unreadable';
+  if (cv?.status === 'needs_name') return 'unidentified';
   return cv?.status === 'pending' || cv?.status === 'waiting' ? cv.status : 'other';
 }
 
-/** A CV a person must handle: unreadable or failed (the Inbox's "CV needs a look", AIV-P1-267). */
-export const needsPerson = (status: Status) => ['unreadable', 'failed'].includes(stateOf(status));
+/** A CV a person must handle: unreadable, failed or showing no name (the Inbox's "CV needs a look", AIV-P1-267). */
+export const needsPerson = (status: Status) => ['unreadable', 'unidentified', 'failed'].includes(stateOf(status));
 
 /**
  * The job's progress from its applications, each applicant's CV status (`listCvStatuses`), the ranking's results and the
@@ -57,19 +59,25 @@ export function countProgress(
     .filter((s) => !(s.candidateId && counted.has(s.candidateId) && !s.mappingFailed && needsPerson(s)))
     .map(stateOf);
   const of = (state: ReturnType<typeof stateOf>) => states.filter((s) => s === state).length;
-  const [waiting, unreadable, failed] = [of('waiting'), of('unreadable'), of('failed')];
+  const [waiting, unreadable, unidentified, failed] = [
+    of('waiting'),
+    of('unreadable'),
+    of('unidentified'),
+    of('failed'),
+  ];
   const notAssessed = statuses.filter((s) => s.candidateId && held.has(s.candidateId) && !needsPerson(s)).length;
   return {
     received,
     beingRead: waiting + of('pending'),
     waiting,
     unreadable,
+    unidentified,
     failed,
     assessed,
     // A reassessment can count someone both assessed and failed; never below zero.
     notAssessed,
     // SAFETY: a held person is never counted as being assessed (AIV-P2-161).
-    stillAssessing: Math.max(0, received - assessed - unreadable - failed - notAssessed),
+    stillAssessing: Math.max(0, received - assessed - unreadable - unidentified - failed - notAssessed),
     evidenceStillCollecting,
   };
 }
@@ -82,6 +90,7 @@ export const getJobProgressOutput = z.object({
   beingRead: count,
   waiting: count,
   unreadable: count,
+  unidentified: count,
   failed: count,
   assessed: count,
   notAssessed: count,
@@ -118,9 +127,10 @@ function progressText(t: T, link: string, p: JobProgress): string {
         .join(' '),
     p.notAssessed > 0 && t('mcp.progress.notAssessed', { count: p.notAssessed }),
     p.unreadable > 0 && t('mcp.progress.unreadable', { count: p.unreadable }),
+    p.unidentified > 0 && t('mcp.progress.unidentified', { count: p.unidentified }),
     p.failed > 0 && t('mcp.progress.failed', { count: p.failed }),
   ].filter(Boolean);
-  const needPerson = p.unreadable + p.failed;
+  const needPerson = p.unreadable + p.unidentified + p.failed;
   return [
     `${t('mcp.progress.received', { count: p.received })} ${parts.join(', ')}.`,
     p.evidenceStillCollecting > 0 && t('mcp.progress.collecting', { count: p.evidenceStillCollecting }),

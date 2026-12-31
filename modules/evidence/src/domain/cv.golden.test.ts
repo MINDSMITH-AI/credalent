@@ -162,10 +162,9 @@ describe("the mention check on a CV's text against the same check on its parsed 
   const terms = skills.map((id) => ({ id, name: 'Delivery', evidenceExpected: '', skills: [id] }));
   const found = cases.flatMap((golden) => {
     const text = golden.sources[0]?.text ?? '';
-    const { claims, loose } = claimsInText(text, detectUnusualContent(text));
     const excerpts = claimsOf(golden).map((c) => c.excerpt);
     const parsed = matchMentions(terms, excerpts);
-    const read = matchMentions(terms, claims, loose);
+    const read = matchMentions(terms, [], [claimsInText(text, detectUnusualContent(text))]);
     return terms.map(({ id: skill }, i) => ({
       id: golden.id,
       skill,

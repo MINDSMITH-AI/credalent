@@ -692,13 +692,12 @@ export function evidenceUseCases({
               // Stored ids come back lowercase, as in `listCvStatuses`.
               const found = claims.get(id.toLowerCase()) ?? [];
               const cvs = read.get(id.toLowerCase()) ?? [];
-              const claimed = [...found.map((c) => c.excerpt), ...cvs.flatMap((cv) => cv.claims)];
-              const loose = cvs.flatMap((cv) => cv.loose);
+              const excerpts = found.map((c) => c.excerpt);
               return [
                 id,
                 {
                   fromCv: found.length > 0 || cvs.length > 0,
-                  mustHaves: matchMentions(mustHaves, claimed, loose),
+                  mustHaves: matchMentions(mustHaves, excerpts, cvs),
                 },
               ];
             }),

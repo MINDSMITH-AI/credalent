@@ -122,6 +122,7 @@ export function addCvsView(
   receivedAt: readonly Date[],
   progress: Pick<JobProgress, 'received' | 'assessed' | 'unreadable' | 'failed' | 'stillAssessing'> & {
     withoutCv: number;
+    unidentified?: number;
     /** Held people (AIV-P2-160), and those of them whose CV is still being read. */
     notAssessed?: number;
     heldReading?: number;
@@ -149,7 +150,7 @@ export function addCvsView(
     percentDone: working > 0 ? Math.min(99, percent) : Math.min(100, percent),
     notAssessed,
     finished,
-    needLook: progress.unreadable + progress.failed,
+    needLook: progress.unreadable + (progress.unidentified ?? 0) + progress.failed,
     justScored: latest
       .slice(0, JUST_SCORED)
       .map((row) => ({ id: row.id, name: row.name, match: matchPercent(row.score) })),
