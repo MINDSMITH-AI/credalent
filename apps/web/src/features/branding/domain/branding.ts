@@ -148,7 +148,7 @@ export type BrandingSectionView = {
   onName(name: string): void;
   onAccent(accent: Accent): void;
   onBrandColor(typed: string): void;
-  /** Back to the default look: the ink accent and no brand colour. The logo and name are kept. */
+  /** No agency colour: the accent, logo and name are kept (AIV-P1-786). */
   onReset(): void;
   onLogo(file: File): void;
   onSave(): Promise<void>;

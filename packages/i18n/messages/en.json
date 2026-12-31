@@ -7667,7 +7667,7 @@
       "text": "Text on this colour is {tone}, contrast {ratio} to 1.",
       "dark": "dark",
       "light": "light",
-      "reset": "Reset to defaults"
+      "reset": "Remove agency colour"
     },
     "preview": {
       "client": "Preview: what the hiring owner sees",

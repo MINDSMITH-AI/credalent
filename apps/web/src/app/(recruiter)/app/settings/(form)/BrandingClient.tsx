@@ -14,7 +14,9 @@ export function BrandingClient({
   branding,
   canEdit,
   locked = false,
+  agency,
 }: {
+  agency: boolean;
   branding: Branding;
   canEdit: boolean;
   /** The plan has no workspace branding (AIV-P5-070): what was saved is kept, emails use the default look. */
@@ -28,6 +30,7 @@ export function BrandingClient({
       <BrandingSection
         view={view}
         canEdit={canEdit && !locked}
+        clientPacks={agency}
         lockedNote={
           locked ? (
             <div className="mb-4">
