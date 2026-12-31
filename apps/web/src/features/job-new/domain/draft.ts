@@ -673,20 +673,52 @@ export function descriptionMarks(
   return { numbers: Object.fromEntries(numbered.map((row, i) => [row.id, i + 1])), citations };
 }
 
+// Words that ask for nothing on their own: a part holding no other word is a joining fragment ("You will", "as well").
+const FILLER = new Set(
+  (
+    'a an and any are as at be both by can do for from has have in is it its job more must need needs of on or our role ' +
+    'should so such than that the their them these they this those to us we well who will with work working you your ' +
+    'ability experience knowledge proficiency required skills strong'
+  ).split(' '),
+);
+// "a plus" is no joining word.
+const SEPARATOR = /[;()]|,(?!\d)|\s(?:and|or|&|\/|(?<!\ba )plus|with)\s/gi;
+
+/** The part of a line as it is listed, or null for a fragment: it needs two words that say something, or one name (SQL). */
+function meaningful(part: string): string | null {
+  const said = (part.match(/[\p{L}\p{N}][\p{L}\p{N}+#./-]*/gu) ?? [])
+    .map((word) => word.replace(/[./-]+$/, ''))
+    .filter((word) => word && !FILLER.has(word.toLowerCase()));
+  return said.length > 1 || said.some((word) => /[\p{Lu}\p{N}]/u.test(word))
+    ? part.replace(/[\s.!?]+$/, '').trim()
+    : null;
+}
+
 /**
- * The description's lines that nothing accounts for (AIV-P1-781): no kept competency cites any of the line, and none of it
- * was left out. A heading alone ("Requirements:") asks for nothing and is not one.
- * shortcut: a line cited in part ("Python, SQL and clear English" cited for Python) counts as used; the page highlights
- * the cited part only, so list the rest too if recruiters miss it.
+ * What of the description nothing accounts for, line by line (AIV-P1-781): a line no kept competency cites and nothing left
+ * out, whole; of a line used in part, its listed items that are not ("SQL, clear written English" of "Python, SQL and
+ * clear written English."). A heading alone ("Requirements:") asks for nothing and is not one.
+ * shortcut: a line used in part is cut at commas, brackets and joining words ("and", "plus", "with"), and a lone lower-case word ("testing") is
+ * taken for a fragment; read the grammar if recruiters miss one.
  */
 export function unusedLines(
   description: string,
   used: readonly { start: number; end: number }[],
 ): { line: string; start: number }[] {
+  const taken = (start: number, end: number) => used.some((u) => u.start < end && start < u.end);
   return [...sentences.segment(description)].flatMap(({ segment, index }) => {
     const line = segment.replace(/^\s*(?:[-*•]|\d+[.)])\s+/, '').trim();
-    const taken = used.some((u) => u.start < index + segment.trimEnd().length && index < u.end);
-    return !line || line.endsWith(':') || taken ? [] : [{ line, start: index }];
+    if (!line || line.endsWith(':')) return [];
+    if (!taken(index, index + segment.trimEnd().length)) return [{ line, start: index }];
+    const left: string[] = [];
+    let from = 0;
+    for (const to of [...segment.matchAll(SEPARATOR), null]) {
+      const end = to?.index ?? segment.length;
+      const part = taken(index + from, index + end) ? null : meaningful(segment.slice(from, end));
+      if (part) left.push(part);
+      from = end + (to?.[0].length ?? 0);
+    }
+    return left.length ? [{ line: left.join(', '), start: index }] : [];
   });
 }
 

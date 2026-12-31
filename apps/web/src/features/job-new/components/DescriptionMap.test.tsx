@@ -98,7 +98,7 @@ describe('Scenario: Every line is accounted for', () => {
       drafted({ guardNotes: [{ kind: 'left_out', line: '5+ years experience.', reason: 'years' }] }),
       `${text}\n${extra}`,
     );
-    expect(screen.getByText('2 lines not used')).toBeTruthy();
+    expect(screen.getByText('2 lines not used, in full or in part')).toBeTruthy();
     expect([...(container.querySelector('details')?.querySelectorAll('li') ?? [])].map((li) => li.textContent)).toEqual(
       ['Clear written English', 'SQL for reports'],
     );

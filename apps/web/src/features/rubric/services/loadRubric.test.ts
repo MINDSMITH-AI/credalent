@@ -6,7 +6,9 @@ import { loadRubric } from './loadRubric.ts';
 const JOB = '0190d4a2-0000-7000-8000-000000000725';
 const fake = vi.hoisted(() => ({ stage: 'decision', role: 'recruiter' }));
 vi.mock('@/server/auth', () => ({ getIdentity: () => ({ getUser: async () => null }) }));
+vi.mock('@/server/notifications', () => ({ outboundOn: () => true }));
 vi.mock('@/server/workspace', () => ({
+  getWorkspaces: () => ({ getWorkspace: async () => ({ name: 'Demo Hiring Co' }), clientName: async () => null }),
   inActiveWorkspace: async (fn: (c: object) => unknown) => ({ value: await fn({ role: fake.role, userId: 'u1' }) }),
 }));
 vi.mock('@/server/jobs', () => ({
@@ -29,7 +31,13 @@ vi.mock('@/server/jobs', () => ({
     competencyGuidesFor: async () => [],
     listRubricSkills: async () => [],
     previewSkillUpgrade: async () => null,
-    getJob: async () => ({ id: JOB, stage: fake.stage, hiringOwnerUserId: 'u1' }),
+    getJob: async () => ({
+      id: JOB,
+      stage: fake.stage,
+      hiringOwnerUserId: 'u1',
+      title: 'QA Engineer',
+      description: '',
+    }),
   }),
 }));
 

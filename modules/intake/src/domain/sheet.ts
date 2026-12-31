@@ -137,17 +137,21 @@ export function readRows(
 
 /**
  * The rows that are a person of an earlier row, by one email or phone (AIV-P1-782), each with that person's first row:
- * what adding them files as one person.
+ * what adding them files as one person. A row that has the email of one and the phone of another makes the two one.
  */
 export function repeatsIn(rows: readonly SheetRow[]): Map<number, number> {
-  const first = new Map<string, number>();
+  const personOf = new Map<string, number>();
   const repeats = new Map<number, number>();
   for (const r of rows) {
     if (r.problem !== null) continue;
     const keys = r.phone ? [r.email, r.phone] : [r.email];
-    const earlier = keys.flatMap((k) => first.get(k) ?? [])[0];
-    if (earlier !== undefined) repeats.set(r.row, earlier);
-    for (const k of keys) if (!first.has(k)) first.set(k, earlier ?? r.row);
+    const known = keys.flatMap((k) => personOf.get(k) ?? []);
+    const first = Math.min(r.row, ...known);
+    for (const row of [...known, r.row]) if (row !== first) repeats.set(row, first);
+    // Whoever was a joined row's person is the first row's now.
+    for (const [row, of] of repeats) if (known.includes(of)) repeats.set(row, first);
+    for (const [k, of] of personOf) if (known.includes(of)) personOf.set(k, first);
+    for (const k of keys) personOf.set(k, first);
   }
   return repeats;
 }

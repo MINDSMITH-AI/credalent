@@ -599,6 +599,29 @@ export function autoListDescriptor(
   return { descriptor, namesClient: false };
 }
 
+/**
+ * What approving a job's guide does to its place on the public Jobs page; null when it is not on it afterwards. `from`: the
+ * later day its applications open, when it first shows there; null for at once.
+ */
+export type ApprovalListing = { place: 'goesPublic' | 'staysPublic'; from: string | null } | null;
+
+/** What the approval preview says about the Jobs page (AIV-P1-781), by the rules the approval itself then applies. */
+export function approvalListing(
+  job: Job,
+  competencies: readonly Competency[],
+  o: { autoListing: boolean; workspaceName: string; clientName: string | null; today: string },
+): ApprovalListing {
+  if (job.hiddenFromCandidates) return null;
+  // A job already listed keeps its own descriptor, and is hidden if its text now names the client.
+  const workspaceName = job.published ? (job.publicDescriptor ?? '') : o.workspaceName;
+  const shown = toPublicListing(job, competencies);
+  const { descriptor } = autoListDescriptor(job, { ...o, workspaceName, shown });
+  if (!descriptor) return null;
+  const opens = job.applicationsOpenOn;
+  const from = opens !== null && opens > o.today ? opens : null;
+  return job.published ? { place: 'staysPublic', from } : o.autoListing ? { place: 'goesPublic', from } : null;
+}
+
 /** Throws unless the descriptor is 1 to 80 characters after trimming; returns it trimmed. */
 export function validPublicDescriptor(value: string): string {
   const descriptor = value.trim();

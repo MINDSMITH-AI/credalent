@@ -415,7 +415,7 @@ describe('Scenario: Drafting failed: "Try again"', () => {
     expect(redraft).toHaveBeenCalledWith({ requestId: 'r1' });
     expect(result.current.people[0]).toMatchObject({ source: 'model', templateAsk: null });
     expect(result.current.people[0]?.message).toContain('(1) the cost-per-request reduction');
-    expect(result.current.redraft).toBeNull();
+    expect(result.current.redraft).toEqual({});
   });
 
   it('says so when it fails again, and can be pressed again', async () => {
@@ -424,9 +424,33 @@ describe('Scenario: Drafting failed: "Try again"', () => {
     for (const times of [1, 2]) {
       await act(async () => expect(await result.current.onTryAgain('r1')).toBe(false));
       expect(redraft).toHaveBeenCalledTimes(times);
-      expect(result.current.redraft).toEqual({ requestId: 'r1', failed: true });
+      expect(result.current.redraft).toEqual({ r1: 'failed' });
     }
     expect(result.current.people[0]?.source).toBe('template');
+  });
+
+  // SAFETY: mutation check: refused a second request while any was drafting -> this test failed (Arjun was never asked for)
+  it('in a bulk preview each person is drafted on their own, while another still is', async () => {
+    const landings = new Map<string, (outcome: { drafted: DraftPreview['drafted'] }) => void>();
+    const { result } = renderHook(
+      () =>
+        useEvidenceRequestController({ jobId: 'job', jobTitle: 'Senior AI Engineer', canSend: true, policy }, {
+          openEvidenceRequest: async ({ candidateId }: { candidateId: string }) =>
+            ready({ requestId: candidateId, drafted: null }),
+          redraftEvidenceRequest: ({ requestId }: { requestId: string }) =>
+            new Promise((land) => landings.set(requestId, land)),
+        } as never),
+      { wrapper },
+    );
+    await act(() => result.current.onOpen([...SARA, { candidateId: 'arjun', name: 'Arjun Menon' }]));
+    act(() => void result.current.onTryAgain('sara'));
+    act(() => void result.current.onTryAgain('arjun'));
+    expect(result.current.redraft).toEqual({ sara: 'drafting', arjun: 'drafting' });
+    await act(async () => landings.get('arjun')?.({ drafted: phrases }));
+    expect(result.current.redraft).toEqual({ sara: 'drafting' });
+    await act(async () => landings.get('sara')?.({ drafted: null }));
+    expect(result.current.redraft).toEqual({ sara: 'failed' });
+    expect(result.current.people.map((p) => p.source)).toEqual(['template', 'model']);
   });
 
   it('never replaces what the person wrote while it was drafting', async () => {

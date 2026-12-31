@@ -76,7 +76,6 @@ import {
   type SkillUpgradePreview,
 } from './rubric-skills.ts';
 
-/** A job as another module needs it to authorise and join a batch of its own rows (AIV-P1-574). */
 /** What an approver confirmed besides the version itself (AIV-P1-781). */
 export type ApproveOptions = {
   /** The copy the approver read; an older one is `JobError('stale')`. */
@@ -85,11 +84,14 @@ export type ApproveOptions = {
   alongside?: () => Promise<void>;
   /** Hides the job in the same transaction, so it is never listed, not even for a moment. Needs `job.publish`. */
   keepOffJobsPage?: boolean | undefined;
-  /** The preview showed them that candidates read each competency's evidence as written: only then does it reach them. Nothing for
-   * an agency client's job, which keeps the general sentence. */
+  /**
+   * The preview showed them that candidates read each competency's evidence as written: only then does it reach them.
+   * Nothing for an agency client's job, which keeps the general sentence.
+   */
   evidenceShown?: boolean | undefined;
 };
 
+/** A job as another module needs it to authorise and join a batch of its own rows (AIV-P1-574). */
 export type JobAccess = JobResource & {
   clientId: string | null;
   stage: JobStage;

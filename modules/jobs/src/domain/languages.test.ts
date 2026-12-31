@@ -21,6 +21,7 @@ describe('Scenario: A language the product uses is not asked of the person', () 
 
   it.each([
     'You will answer merchants in Arabic and English.',
+    'Our team and platform work in English. Our staff and the app support users in Arabic.',
     'Our models answer merchants in Arabic. You speak Arabic and English.',
     'Our models answer merchants in Arabic, Arabic is required, English too.',
     'Fluent Arabic and English required.',

@@ -1955,8 +1955,8 @@
       "legendLeftOut": "Left out",
       "goToGap": "Go to competency {number}, {name}, no skills yet",
       "hint": "Highlighted lines became competencies. The number shows which one. Select it to go there.",
-      "unused": "{count, plural, one {# line not used} other {# lines not used}}",
-      "unusedNote": "No competency rests on these lines. If one is something the job needs, add a competency for it.",
+      "unused": "{count, plural, one {# line not used, in full or in part} other {# lines not used, in full or in part}}",
+      "unusedNote": "No competency rests on these words. If any is something the job needs, add a competency for it.",
       "goTo": "Go to competency {number}, {name}",
       "leftOut": "Left out, and why"
     },
@@ -8726,9 +8726,11 @@
       "previewTitle": "Preview: approve scoring guide version {version}",
       "previewConsequence": "Assessment can start for this job once you confirm.",
       "goesPublic": "The job also appears on the public Jobs page at once.",
+      "publicFrom": "The job appears on the public Jobs page from {day, date, fullDate}, when its applications open.",
       "staysPublic": "The job is on the public Jobs page, and candidates see this version at once.",
       "keepOff": "Keep this job off the Jobs page",
       "keepOffNote": "You can show it later from the job’s apply link. Anyone with the link can still apply until the closing date.",
+      "keepOffNoteFrom": "You can show it later from the job’s apply link. Anyone with the link can apply once applications open on {day, date, fullDate}.",
       "evidenceShown": "Candidates who can see this job read each competency with its evidence, as written here.",
       "evidenceShownClient": "This is a client’s job, so candidates read a general sentence under each competency, not the evidence written in this guide.",
       "reason": "Reason, recorded in the audit log",
@@ -10677,7 +10679,7 @@
     "confirmationRequired": "Confirm you are responsible for the right to process these CVs.",
     "done": "Done",
     "goToRanking": "Go to ranking",
-    "added": "{count, plural, =0 {No new applications: each person was already on this job.} one {# person added to {title}. Credalent reads the CV now. Nobody is assessed until you choose Assess fully.} other {# people added to {title}. Credalent reads each CV now. Nobody is assessed until you choose Assess fully.}}",
+    "added": "{count, plural, =0 {No new applications: each CV was added to an application this job already has.} one {# person added to {title}. Credalent reads the CV now. Nobody is assessed until you choose Assess fully.} other {# people added to {title}. Credalent reads each CV now. Nobody is assessed until you choose Assess fully.}}",
     "jobNotFound": "This job does not exist or you do not have access.",
     "alreadyAdded": "These CVs were already added to this job.",
     "check": {
@@ -10690,6 +10692,14 @@
       "onJob": "Already on this job",
       "onJobDetail": "This CV adds a source to the existing application, not a second one.",
       "onJobByEmail": "The email and name in this CV match. It is added to their application: no second person.",
+      "offJob": {
+        "removed": "Removed from this job",
+        "withdrawn": "Withdrew from this job"
+      },
+      "offJobDetail": {
+        "removed": "The CV is added to their application, and they stay off the job. To bring them back, open Ranking, choose Stage: Removed, then Restore to job.",
+        "withdrawn": "The CV is added to their application, and they stay off the job, as the candidate withdrew."
+      },
       "existing": "Existing candidate in this workspace",
       "alsoIn": "Also in {title}.",
       "crossJob": "This is a cross-job match, not a duplicate within this upload.",

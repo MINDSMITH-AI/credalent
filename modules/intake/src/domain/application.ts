@@ -218,6 +218,8 @@ export type CvCheck = {
   /** Their name on the record, or null when new or still unnamed. */
   displayName: string | null;
   onJob: boolean;
+  /** Set when they were on this job and left it (AIV-P1-782): a new CV joins that application, which stays off the job. */
+  offJob?: 'removed' | 'withdrawn';
   /** The titles of the person's other jobs. */
   alsoIn: string[];
   /** Their latest submission to this job's client, on any of its jobs: a warning, never a block. */
@@ -225,14 +227,14 @@ export type CvCheck = {
 };
 
 /**
- * Where a person already is, from their applications: on this job, the titles of their other jobs, and when they were
+ * Where a person already is, from their applications: on this job or off it again, the titles of their other jobs, and when they were
  * last submitted to this job's client (none for a team's own job). Jobs the context cannot see are skipped.
  */
 export function placesOf(
   job: { jobId: string; clientId: string | null },
-  applications: { jobId: string; submittedToClientAt: Date | null }[],
+  applications: { jobId: string; stage: Stage; submittedToClientAt: Date | null }[],
   jobs: Map<string, { title: string; clientId: string | null }>,
-): { onJob: boolean; alsoIn: string[]; submittedAt: Date | null } {
+): { onJob: boolean; offJob?: 'removed' | 'withdrawn'; alsoIn: string[]; submittedAt: Date | null } {
   let submittedAt: Date | null = null;
   const alsoIn: string[] = [];
   for (const a of applications) {
@@ -243,7 +245,9 @@ export function placesOf(
     if (sameClient && a.submittedToClientAt && (!submittedAt || a.submittedToClientAt > submittedAt))
       submittedAt = a.submittedToClientAt;
   }
-  return { onJob: applications.some((a) => a.jobId === job.jobId), alsoIn, submittedAt };
+  const here = applications.find((a) => a.jobId === job.jobId)?.stage;
+  const offJob = here === 'removed' || here === 'withdrawn' ? here : undefined;
+  return { onJob: here !== undefined && !offJob, ...(offJob && { offJob }), alsoIn, submittedAt };
 }
 
 /**

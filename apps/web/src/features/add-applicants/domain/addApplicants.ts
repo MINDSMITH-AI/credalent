@@ -87,6 +87,8 @@ export type CvCheck = {
   known: boolean;
   name: string | null;
   onJob: boolean;
+  /** They left this job (AIV-P1-782): the CV joins their application, which stays off it until a person acts. */
+  offJob?: 'removed' | 'withdrawn';
   alsoIn: string[];
   submitted: { client: string; at: Date } | null;
 };
@@ -139,23 +141,12 @@ export function soleEmails<T extends { sha256: string; emails: readonly string[]
  */
 export function settleMatches(rows: readonly CvRow[]): CvRow[] {
   const sole = soleEmails(rows.flatMap((r) => (r.check ? [r.check] : [])));
-  return rows.map((row) =>
-    row.check?.byEmail && !row.added && !sole.has(row.check)
-      ? {
-          ...row,
-          check: {
-            ...row.check,
-            key: row.check.sha256,
-            known: false,
-            byEmail: false,
-            name: null,
-            onJob: false,
-            alsoIn: [],
-            submitted: null,
-          },
-        }
-      : row,
-  );
+  return rows.map((row) => {
+    if (!row.check?.byEmail || row.added || sole.has(row.check)) return row;
+    const { offJob: _left, ...check } = row.check;
+    const nobody = { known: false, byEmail: false, name: null, onJob: false, alsoIn: [], submitted: null };
+    return { ...row, check: { ...check, ...nobody, key: check.sha256 } };
+  });
 }
 
 /**
@@ -175,7 +166,7 @@ export function summariseCheck(rows: readonly CvRow[]) {
     else people.set(row.check.key, row.check);
   }
   const submitted = [...people.values()].filter((c) => c.submitted).length;
-  const adds = [...people.values()].filter((c) => !c.onJob).length;
+  const adds = [...people.values()].filter((c) => !c.onJob && !c.offJob).length;
   return { files, people: people.size, adds, merged: repeats.size, submitted, repeats };
 }
 
@@ -203,7 +194,7 @@ export function inSaves<T>(items: readonly T[]): T[][] {
 export function alreadyFiled(part: readonly CvRow[]) {
   const seen = new Set<string>();
   return part.map(({ check }) => {
-    const created = !check?.onJob && !seen.has(check?.key ?? '');
+    const created = !check?.onJob && !check?.offJob && !seen.has(check?.key ?? '');
     if (check) seen.add(check.key);
     return { applicationId: '', created };
   });

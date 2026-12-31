@@ -788,8 +788,8 @@ describe('checkBatch', () => {
     };
     const findPerson = vi.fn<Ports['findPerson']>(async (_ctx, i) => people[i.value] ?? null);
     const listForPeople = vi.fn<IntakeStore['listForPeople']>(async () => [
-      { personId: 'anna', jobId: OTHER_JOB, submittedToClientAt: new Date('2026-11-03T10:00:00.000Z') },
-      { personId: 'unnamed', jobId: JOB.jobId, submittedToClientAt: null, held: false },
+      { personId: 'anna', jobId: OTHER_JOB, stage: 'new', submittedToClientAt: new Date('2026-11-03T10:00:00.000Z') },
+      { personId: 'unnamed', jobId: JOB.jobId, stage: 'new', submittedToClientAt: null, held: false },
     ]);
     const useCases = applicationUseCases({
       storeFor: () => ({ listForPeople }) as unknown as IntakeStore,

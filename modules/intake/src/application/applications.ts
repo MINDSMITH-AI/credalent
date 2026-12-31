@@ -50,7 +50,7 @@ export type IntakeStore = {
   listForPeople(
     workspaceId: string,
     personIds: string[],
-  ): Promise<{ personId: string; jobId: string; submittedToClientAt: Date | null }[]>;
+  ): Promise<{ personId: string; jobId: string; stage: Stage; submittedToClientAt: Date | null }[]>;
   /** The source filed from the apply form with this key, or null: one form is one application (AIV-P3-008). */
   findSourceByApplyKey(workspaceId: string, applyKey: string): Promise<{ id: string } | null>;
   /** Whether any arrival of the application came from the careers page. */
@@ -641,6 +641,7 @@ export function applicationUseCases({
             personId: person.id,
             displayName: person.displayName === UNNAMED_APPLICANT ? null : person.displayName,
             onJob: places.onJob,
+            ...(places.offJob && { offJob: places.offJob }),
             alsoIn: places.alsoIn,
             submitted: places.submittedAt && client ? { client, at: places.submittedAt } : null,
           },

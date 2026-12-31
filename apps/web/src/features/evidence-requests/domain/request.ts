@@ -272,8 +272,8 @@ export type RequestPreviewView = {
   onMessageChange: (requestId: string, message: string) => void;
   /** Saves an edited message on its draft. */
   onMessageBlur: (requestId: string) => void;
-  /** Whose message is being drafted again, or still could not be (AIV-P1-783); null before "Try again". */
-  redraft: { requestId: string; failed: boolean } | null;
+  /** Each request whose message is being drafted again, or still could not be (AIV-P1-783), by its id. */
+  redraft: Readonly<Record<string, 'drafting' | 'failed'>>;
   /** "Try again" on the unedited template: resolves true once the drafted message is shown. Nothing is sent. */
   onTryAgain: (requestId: string) => Promise<boolean>;
   onFollowUpChange: (followUp: boolean) => void;

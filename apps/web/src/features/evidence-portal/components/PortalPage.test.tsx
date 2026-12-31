@@ -643,6 +643,17 @@ describe('the portal page: a short way to answer', () => {
     expect(screen.queryByRole('button', { name: /^I have nothing/ })).toBeNull();
   });
 
+  // SAFETY: mutation check: counted the items alone in `declinable` -> this test failed ("for these 2 things")
+  it('counts a required work sample with the items: one item answered is not "nothing to share"', () => {
+    const work = { id: 'q-work', type: 'work_sample', required: true, options: [] };
+    const withWork = { ...two, questions: [work] } as unknown as PortalView;
+    show(model({ items, rest: { open: 2, declined: 0, onDecline: vi.fn() } }), withWork);
+    screen.getByRole('button', { name: 'I have nothing to add for the other 2' });
+    cleanup();
+    show(model({ items, rest: { open: 3, declined: 0, onDecline: vi.fn() } }), withWork);
+    screen.getByRole('button', { name: 'I have nothing to share for these 3 things' });
+  });
+
   it('shows the recruiter’s message as sent; the recruiter’s preview of a draft says where it goes', () => {
     show(model({}), { ...page, message: 'Hi Youssef,\n\nCould you share the caching work?' });
     const message = screen.getByRole('region', { name: 'Message from the hiring team' });

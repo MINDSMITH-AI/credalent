@@ -154,7 +154,7 @@ describe('Scenario: Approve (AIV-P1-014)', () => {
   // AIV-P1-781 Scenario: Approval says the job goes public (F77).
   it('says the job goes on the public Jobs page at once, and offers to keep it off', async () => {
     const d = decision({ approving: true, reason: 'Ready' });
-    show({ decision: d, listing: 'goesPublic' });
+    show({ decision: d, listing: { place: 'goesPublic', from: null } });
     const card = screen.getByRole('dialog', { name: 'Preview: approve scoring guide version 2' });
     expect(card.textContent).toContain('The job also appears on the public Jobs page at once.');
     await userEvent.click(within(card).getByRole('checkbox', { name: 'Keep this job off the Jobs page' }));
@@ -162,12 +162,24 @@ describe('Scenario: Approve (AIV-P1-014)', () => {
     expect(d.onApprove).not.toHaveBeenCalled();
     expect((await axe.run(card)).violations).toEqual([]);
     cleanup();
-    show({ decision: decision({ approving: true, keepOff: true }), listing: 'goesPublic' });
+    show({ decision: decision({ approving: true, keepOff: true }), listing: { place: 'goesPublic', from: null } });
     expect(screen.queryByText(/appears on the public Jobs page/)).toBeNull();
   });
 
+  it('names the day the job appears from when its applications open later, not "at once"', () => {
+    show({ decision: decision({ approving: true }), listing: { place: 'goesPublic', from: '2027-01-10' } });
+    const card = screen.getByRole('dialog', { name: 'Preview: approve scoring guide version 2' });
+    expect(card.textContent).toContain(
+      'The job appears on the public Jobs page from 10 January 2027, when its applications open.',
+    );
+    expect(card.textContent).not.toContain('at once');
+    expect(card.textContent).toContain('Anyone with the link can apply once applications open on 10 January 2027.');
+    expect(card.textContent).not.toContain('can still apply');
+    expect(within(card).getByRole('checkbox', { name: 'Keep this job off the Jobs page' })).toBeTruthy();
+  });
+
   it('tells a hiring owner, who may not hide a job, without the choice; and says nothing when it is not listed', () => {
-    show({ decision: decision({ approving: true }), listing: 'goesPublic', canKeepOff: false });
+    show({ decision: decision({ approving: true }), listing: { place: 'goesPublic', from: null }, canKeepOff: false });
     expect(screen.getByText(/appears on the public Jobs page at once/)).toBeTruthy();
     expect(screen.queryByRole('checkbox')).toBeNull();
     cleanup();

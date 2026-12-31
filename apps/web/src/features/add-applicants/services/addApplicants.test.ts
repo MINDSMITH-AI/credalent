@@ -17,6 +17,9 @@ const fake = vi.hoisted(() => ({
   receiveBatch: vi.fn(),
   checkBatch: vi.fn(),
   checkCvEmails: vi.fn(async () => new Map()),
+  readCvTexts: vi.fn<(...args: unknown[]) => Promise<Map<string, unknown>>>(async () => new Map()),
+  // Transactions open now.
+  open: 0,
   useUploadLink: vi.fn(),
   openUploadLink: vi.fn(),
   attachedFiles: vi.fn(),
@@ -42,6 +45,7 @@ vi.mock('@credalent/workspaces/composition', () => ({
   createWorkspaces: () => ({
     activeWorkspace: async () => W1,
     withWorkspace: async (_s: unknown, _w: string, fn: (c: WorkspaceContext) => unknown) => {
+      fake.open++;
       try {
         const result = await fn(ctx);
         fake.ended.push('committed');
@@ -49,6 +53,8 @@ vi.mock('@credalent/workspaces/composition', () => ({
       } catch (error) {
         fake.ended.push('rolled back');
         throw error;
+      } finally {
+        fake.open--;
       }
     },
     authorize: fake.authorize,
@@ -56,7 +62,7 @@ vi.mock('@credalent/workspaces/composition', () => ({
   }),
 }));
 vi.mock('@/server/files', () => ({
-  readCvText: async () => null,
+  readCvTexts: fake.readCvTexts,
   getFiles: () => ({ files: { findCleanUpload: fake.findCleanUpload, discardUploads: fake.discardUploads } }),
 }));
 vi.mock('@/server/jobs', () => ({ getJobs: () => ({ getJob: fake.getJob }) }));
@@ -167,6 +173,33 @@ describe('addApplicants', () => {
     });
     expect(fake.checkBatch).toHaveBeenCalledWith(ctx, { jobId: JOB, cvHashes: [SHA] });
     expect(fake.receiveBatch).not.toHaveBeenCalled();
+  });
+
+  // AIV-P1-782: a file waits its turn and is read with no connection held, before the check and before a save.
+  it('CVs are read with no transaction open, by a member who may, and only the matched ones for a save', async () => {
+    const open: number[] = [];
+    fake.readCvTexts.mockImplementation(async () => {
+      open.push(fake.open);
+      return new Map();
+    });
+    fake.checkBatch.mockResolvedValue([
+      { personId: null, displayName: null, onJob: false, alsoIn: [], submitted: null },
+    ]);
+    await checkCvs({ jobId: JOB, fileIds: [F1] });
+    expect(await addApplicants({ ...input, matched: [{ fileId: F1, personId: W1 }] })).toEqual({
+      ok: false,
+      error: 'failed',
+    });
+    expect(open).toEqual([0, 0]);
+    expect(fake.readCvTexts).toHaveBeenLastCalledWith(expect.any(Function), W1, [F1]);
+    fake.readCvTexts.mockClear();
+    fake.receiveBatch.mockResolvedValue({ batchId: 'b', applications: [] });
+    await addApplicants(input);
+    expect(fake.readCvTexts).not.toHaveBeenCalled();
+    // SAFETY: a file that is not the member's own clean CV is never opened.
+    fake.findCleanUpload.mockResolvedValue(null);
+    await checkCvs({ jobId: JOB, fileIds: [F1] });
+    expect(fake.readCvTexts).not.toHaveBeenCalled();
   });
 
   // Scenario: No candidate data outside the database: a refused check logs its code only, never a file or a name.

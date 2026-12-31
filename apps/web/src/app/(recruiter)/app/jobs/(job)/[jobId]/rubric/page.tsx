@@ -1,11 +1,11 @@
 import { defaultLocale, defaultTimeZone, getTranslations } from '@credalent/i18n';
-import { APPLICATIONS_TIME_ZONE, dayIn, listedLines, protectedLines, roleLabel } from '@credalent/jobs';
+import { listedLines, protectedLines, roleLabel } from '@credalent/jobs';
 import type { Route } from 'next';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import type { ReactNode } from 'react';
 import { Rubric } from '@/features/rubric/components/Rubric.tsx';
-import { listingOnApproval, reviewLink } from '@/features/rubric/domain/rubric.ts';
+import { reviewLink } from '@/features/rubric/domain/rubric.ts';
 import { loadRubric } from '@/features/rubric/services/loadRubric.ts';
 import { getCatalogue } from '@/server/jobs';
 import { outboundOn } from '@/server/notifications';
@@ -99,16 +99,7 @@ export default async function RubricPage({ params, searchParams }: PageProps<'/a
             ]
           : []
       }
-      listing={
-        header
-          ? listingOnApproval(header.job, {
-              autoListing: outboundOn(),
-              today: dayIn(new Date(), APPLICATIONS_TIME_ZONE),
-              client: loadedJob?.client ?? null,
-              competencies: deciding?.competencies ?? [],
-            })
-          : null
-      }
+      listing={loaded.listing}
       forClient={header ? header.job.clientId !== null : false}
       outbound={outboundOn()}
     />,
