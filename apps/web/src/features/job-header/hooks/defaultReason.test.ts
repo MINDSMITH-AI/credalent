@@ -10,6 +10,7 @@ const JOB = '0190d4a2-0000-7000-8000-000000001023';
 const OWNER = '0190d4a2-0000-7000-8000-000000001024';
 const TITLE = 'Senior QA Automation Engineer (E2E run 6 Dec)';
 const refresh = vi.fn();
+const loadUndecided = async () => null;
 const closeJob = vi.fn();
 const changeHiringOwner = vi.fn();
 vi.mock('next/navigation', () => ({ useRouter: () => ({ refresh }) }));
@@ -29,14 +30,16 @@ describe('Scenario Outline: The reason is pre-filled and editable', () => {
     expect(t('jobHeader.reopen.defaultReason', { job: TITLE })).toBe(`Reopened ${TITLE}`);
     expect(t('decisionPack.hire.preview.defaultReason', { job: TITLE })).toBe(`Hired for ${TITLE}`);
     expect(t('ranking.pack.defaultName', { job: TITLE })).toBe(
-      'Senior QA Automation Engineer (E2E run 6 Dec) shortlist',
+      'Senior QA Automation Engineer (E2E run 6 Dec) decision pack',
     );
   });
 
   // SAFETY: mutation check: sent defaultReason instead of the reason state from onConfirm -> this test failed (sent the default)
   it('close: the default fills an empty reason on open; the edited text is what is sent', async () => {
     closeJob.mockResolvedValue({ ok: true });
-    const { result } = renderHook(() => useCloseJobController(JOB, false, `Closed ${TITLE}`, '', { closeJob }));
+    const { result } = renderHook(() =>
+      useCloseJobController(JOB, false, `Closed ${TITLE}`, '', { closeJob, loadUndecided }),
+    );
     act(() => result.current.onOpenChange(true));
     expect(result.current.reason).toBe(`Closed ${TITLE}`);
     act(() => result.current.onReasonChange('Position filled by an internal move'));
@@ -53,7 +56,9 @@ describe('Scenario Outline: The reason is pre-filled and editable', () => {
   });
 
   it('close: a cleared default is still refused, nothing sent', async () => {
-    const { result } = renderHook(() => useCloseJobController(JOB, false, `Closed ${TITLE}`, '', { closeJob }));
+    const { result } = renderHook(() =>
+      useCloseJobController(JOB, false, `Closed ${TITLE}`, '', { closeJob, loadUndecided }),
+    );
     act(() => result.current.onOpenChange(true));
     act(() => result.current.onReasonChange(''));
     await act(() => result.current.onConfirm());

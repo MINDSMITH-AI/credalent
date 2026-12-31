@@ -1,9 +1,19 @@
 'use client';
 
-import { useTimeZone, useTranslations, zoneLabel } from '@credalent/i18n/react';
-import { Accordion, Button, Card, Chip, Input, Label, LockedButton, PreviewConfirmCard } from '@credalent/ui';
+import { useFormatter, useTimeZone, useTranslations, zoneLabel } from '@credalent/i18n/react';
+import {
+  Accordion,
+  Button,
+  Card,
+  Chip,
+  Input,
+  Label,
+  LockedButton,
+  PreviewConfirmCard,
+  SuccessBanner,
+} from '@credalent/ui';
 import { useId } from 'react';
-import { linkAccess, type ClientLinks, type ShareView } from '../domain/pack.ts';
+import { addressed, linkAccess, shownChoice, type ClientLinks, type ShareView } from '../domain/pack.ts';
 import { SentResults } from './EmailResults.tsx';
 import { ReasonField } from './ReasonField.tsx';
 import { RecipientFields } from './RecipientFields.tsx';
@@ -26,7 +36,7 @@ export function ShareWithClient({ view, links, pack }: { view: ShareView; links:
   const t = useTranslations('decisionPack.share');
   const tEmail = useTranslations('emails.packShared');
   const tAsks = useTranslations(pack.decided ? 'emails.packShared.decided' : 'emails.packShared');
-  const count = view.recipients.length;
+  const count = addressed(view.recipients);
   const { expiresAt } = links;
   const tl = useTranslations('featureLock');
   if (links.locked) return <LockedButton reason={tl('reason')}>{t('open')}</LockedButton>;
@@ -74,6 +84,19 @@ export function ShareWithClient({ view, links, pack }: { view: ShareView; links:
         )}
       </div>
     </PreviewConfirmCard>
+  );
+}
+
+/** Where the last share went (AIV-P1-785): each address, as the person typed it; never in the address bar or a log. */
+export function LinkSent({ view }: { view: ShareView }) {
+  const t = useTranslations('decisionPack.share');
+  const format = useFormatter();
+  // Mounted empty first, so the confirmation is announced when it arrives.
+  return (
+    <SuccessBanner>
+      {view.sentTo &&
+        t('sentTo', { count: view.sentTo.length, emails: format.list(view.sentTo, { type: 'conjunction' }) })}
+    </SuccessBanner>
   );
 }
 
@@ -192,7 +215,11 @@ export function ClientSaid({ links, candidateId }: { links: ClientLinks; candida
   if (!said) return null;
   return (
     <div className="flex flex-col gap-1 border-t border-border pt-4">
-      <span className="text-body font-bold text-text">{t('clientSaid', { choice: said.choice })}</span>
+      <span className="text-body font-bold text-text">
+        {t('clientSaid', {
+          choice: shownChoice(said.choice, said.link.interviewed?.includes(candidateId) ?? false),
+        })}
+      </span>
       <span className="text-meta text-text-2">
         {t('clientSaidBy', { client: said.link.clientName, date: said.link.respondedAt ?? said.link.sharedAt })}
       </span>

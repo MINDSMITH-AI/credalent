@@ -3,6 +3,7 @@ import type { MemberSummary } from '@credalent/decisions';
 import { intlConfig } from '@credalent/i18n';
 import { IntlProvider } from '@credalent/i18n/react';
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import type { ComponentProps } from 'react';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import {
   factsForm,
@@ -11,8 +12,10 @@ import {
   type FactsView,
   type NoteView,
   type PackPage,
+  type RecordView,
   type ShareView,
 } from '../domain/pack.ts';
+import type { ResultsView } from '../domain/resultsReport.ts';
 import { DecisionPack } from './DecisionPack.tsx';
 import { LinksAndAccess } from './ShareWithClient.tsx';
 import { TopSummary } from './TopSummary.tsx';
@@ -76,6 +79,8 @@ const member = (
   facts: null,
   scorecards: [] as PackPage['members'][number]['scorecards'],
   early: [] as PackPage['members'][number]['early'],
+  mayHire: false,
+  findings: [] as PackPage['members'][number]['findings'],
   now: null as PackPage['members'][number]['now'],
 });
 const page = (members: PackPage['members'], client: string | null = null): PackPage => ({
@@ -678,6 +683,7 @@ const shareView = (onRevoke: ShareView['onRevoke']): ShareView => ({
   reason: '',
   onReasonChange: () => {},
   onConfirm: async () => true,
+  sentTo: null,
   linked: null,
   onDismissLinked: () => {},
   revoking: null,
@@ -738,5 +744,88 @@ describe('Links and access', () => {
     expect(screen.queryByRole('button', { name: 'Revoke link for Client 3' })).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: 'Revoke link for Client 2' }));
     expect(onRevoke).toHaveBeenCalledExactlyOnceWith(id(42));
+  });
+});
+
+const record = (over: Partial<RecordView> = {}): RecordView => ({
+  choices: {},
+  ownerChose: {},
+  onChoose: () => {},
+  missing: [],
+  onRecord: () => {},
+  previewing: false,
+  reasons: {},
+  onReasonChange: () => {},
+  starting: '',
+  onStartingChange: () => {},
+  onCopy: () => {},
+  unreasoned: [],
+  focusReason: null,
+  error: null,
+  recordedAt: null,
+  onConfirm: async () => true,
+  onCancel: () => {},
+  ...over,
+});
+
+const draw = (pack: PackPage, more: Partial<ComponentProps<typeof DecisionPack>> = {}) =>
+  render(
+    <IntlProvider {...intl}>
+      <DecisionPack view={{ status: 'ready', pack }} {...more} />
+    </IntlProvider>,
+  );
+
+const choicesOf = (name: string) =>
+  within(screen.getByRole('radiogroup', { name: `Your decision for ${name}` }))
+    .getAllByRole('radio')
+    .map((r) => r.closest('label')?.textContent ?? r.getAttribute('aria-label'));
+
+// AIV-P1-785: the hire straight from Round 2 (F136), the sent link (F147) and who gets it (F143).
+describe('Record a hire directly, and say where a link went', () => {
+  const huda = { ...scored(id(50), 'Huda Al Mansoori', 80, 90), mayHire: true };
+  const omar = scored(id(51), 'Omar Farouk', 60, 70);
+
+  it('Hire stands beside the three choices after Round 2 only, and its preview says no email is prepared', () => {
+    const pack = { ...page([huda, omar]), mayDecide: true, nextRound: { n: 3, name: null } };
+    draw(pack, { record: record({ previewing: true, choices: { [id(50)]: 'hire', [id(51)]: 'hold' } }) });
+    expect(choicesOf('Huda Al Mansoori')).toEqual(['Advance to Round 3', 'Hire', 'Hold', 'Do not advance']);
+    expect(choicesOf('Omar Farouk')).toEqual(['Advance to Round 3', 'Hold', 'Do not advance']);
+    expect(screen.getByText(/^Hire\. .*No email is prepared, so tell them yourself\.$/)).toBeTruthy();
+  });
+
+  it('a hired person leaves no decision email to send', () => {
+    const pack = {
+      ...page([{ ...huda, mayHire: false, decision: 'hire' as const }]),
+      mayDecide: true,
+      nextRound: { n: 3, name: null },
+      decided: { by: 'Ayesha Perera', at },
+      hires: [{ candidateId: id(50), by: 'Ayesha Perera', at }],
+    };
+    draw(pack, { record: record() });
+    expect(screen.queryByText(/decision email/)).toBeNull();
+    expect(screen.getByText(/^Huda Al Mansoori: hired\./)).toBeTruthy();
+  });
+
+  it('says the link is on its way and to which address; with none typed, nobody gets one', () => {
+    const results = { recipients: [], errors: [], preview: { status: 'loading' } } as unknown as ResultsView;
+    const links = {
+      links: [],
+      results: [],
+      days: 14,
+      expiresAt: at,
+      outbound: true,
+      sender: '',
+      workspace: '',
+      hiringOwner: null,
+    };
+    const shown = { ...shareView(() => {}), sentTo: ['huda.client@example.com'] };
+    draw(page([omar]), { share: { view: shown, links, results } });
+    expect(screen.getByText('The link is on its way to huda.client@example.com.')).toBeTruthy();
+    cleanup();
+    const row = { key: 0, name: 'Huda', email: '', owner: false };
+    draw(page([omar]), {
+      share: { view: { ...shareView(() => {}), open: true, recipients: [row] }, links, results },
+    });
+    expect(screen.getByText('Nobody gets a link until you enter an email address.')).toBeTruthy();
   });
 });

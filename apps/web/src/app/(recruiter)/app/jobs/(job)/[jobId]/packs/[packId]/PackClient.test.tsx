@@ -66,6 +66,8 @@ const pack = (over: Partial<PackPage> = {}): PackPage => ({
       },
     },
     decision: null,
+    mayHire: false,
+    findings: [],
     facts: null,
     scorecards: [],
     early: [],

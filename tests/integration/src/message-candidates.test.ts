@@ -307,6 +307,18 @@ describe('Scenario Outline: Only people with that recorded decision', () => {
   });
 });
 
+// AIV-P1-785 (F136): a hired person's stored decision is an advance, and they are never told of a next round.
+describe('Scenario: Hire after two rounds: no prepared email says she is through', () => {
+  // SAFETY: mutation check: dropped the isHired condition in recipientsOf -> this test failed (Huda's email was queued)
+  it('refuses the advance email for someone hired, and queues nothing', async () => {
+    await as(AYESHA, w1, (ctx) =>
+      decisions.recordHire(ctx, { packId, candidateId: String(people['Huda']), reason: 'Offer accepted.' }),
+    );
+    await refuses(() => send(message({ applicationIds: [String(apps['Huda'])] })), 'recipients');
+    await admin.execute(sql`delete from decisions.hire`);
+  });
+});
+
 describe('Scenario: Someone not on this job', () => {
   // SAFETY: mutation check: dropped the recipient-on-job check in recipientsOf -> this test failed
   it('refuses the whole own message when one person has no application on the job', async () => {

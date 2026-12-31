@@ -11,7 +11,10 @@ const PACK = id(2);
 const [SARA, HUDA] = [id(21), id(22)];
 const WHY = 'Strong on the two heaviest competencies.';
 const NOW = new Date('2026-11-18T09:30:00.000Z');
-const decisions = { recordDecisions: vi.fn() };
+const [JOB, OTHER_JOB] = [id(1), id(9)];
+const decisions = { recordDecisions: vi.fn(), getPack: async () => ({ jobId: JOB }) };
+const interviews = vi.hoisted(() => ({ held: [] as { jobId: string; candidateId: string; round: number }[] }));
+vi.mock('@/server/interviews', () => ({ getInterviews: () => ({ listInterviews: async () => interviews.held }) }));
 vi.mock('@/server/decisions', () => ({ getDecisions: () => decisions }));
 vi.mock('@/server/workspace', () => ({
   inActiveWorkspace: async (fn: (ctx: object) => unknown) => ({ value: await fn({}) }),
@@ -61,6 +64,22 @@ describe('recordDecisions', () => {
         ],
       },
     );
+  });
+
+  // AIV-P1-785 (F136). SAFETY: mutation check: dropped assertMayHire from the action -> this test failed (hired after Round 1)
+  it('Scenario: Hire after two rounds: passed on once Round 2 is held on this job, refused before it', async () => {
+    const hire = { packId: PACK, decisions: [{ candidateId: SARA, decision: 'hire', reason: WHY }] };
+    interviews.held = [
+      { jobId: JOB, candidateId: SARA, round: 1 },
+      { jobId: OTHER_JOB, candidateId: SARA, round: 2 },
+      { jobId: JOB, candidateId: HUDA, round: 2 },
+    ];
+    expect(await recordDecisions(hire)).toEqual({ ok: false, error: 'invalid' });
+    expect(decisions.recordDecisions).not.toHaveBeenCalled();
+    interviews.held.push({ jobId: JOB, candidateId: SARA, round: 2 });
+    expect(await recordDecisions(hire)).toEqual({ ok: true, decidedAt: NOW });
+    decisions.recordDecisions.mockRejectedValueOnce(new PackError('hire_recorded'));
+    expect(await recordDecisions(hire)).toEqual({ ok: false, error: 'hired' });
   });
 
   it('Scenario: The old one-reason request is refused, and so is a decision with no reason of its own', async () => {

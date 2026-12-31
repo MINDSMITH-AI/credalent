@@ -433,6 +433,19 @@ describe('Feature: Application open and close dates on a job', () => {
     expect(await site.findPublicJob(slug)).toMatchObject({ open: true, job: { slug } });
   });
 
+  // AIV-P1-785 (F150): a closed job's link says closed; one closed before anyone could see it stays unknown.
+  // SAFETY: mutation check: read `open` before the opening day in findBySlug -> this test failed ({ open: false } on 13 December)
+  it('a job taken down before its opening day reads as no job, never as a closed one', async () => {
+    const setOpen = (open: boolean) =>
+      admin.execute(sql`update jobs.public_job set open = ${open} where slug = ${slug}`);
+    await setOpen(false);
+    now = dubai('2026-12-13T10:00:00');
+    expect(await site.findPublicJob(slug)).toBeNull();
+    now = dubai('2026-12-20T10:00:00');
+    expect(await site.findPublicJob(slug)).toEqual({ open: false });
+    await setOpen(true);
+  });
+
   it('Scenario Outline: Dates that make no sense: a close day before the open day, and a past one when publishing', async () => {
     now = dubai('2027-01-02T10:00:00');
     const before = await entries();

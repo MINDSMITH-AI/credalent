@@ -4,7 +4,7 @@ import {
   ownerAnswers,
   undecided,
   unreasoned,
-  type DecisionValue,
+  type Outcome,
   type PackPage,
   type RecordView,
   type ShareSummaryLike,
@@ -26,7 +26,7 @@ export function useRecordDecisionsController(
   links: readonly ShareSummaryLike[] = [],
 ): RecordView {
   const [owner] = useState(() => ownerAnswers(links));
-  const [choices, setChoices] = useState<Record<string, DecisionValue>>(owner.choices);
+  const [choices, setChoices] = useState<Record<string, Outcome>>(owner.choices);
   const [checked, setChecked] = useState(false);
   const [previewing, setPreviewing] = useState(false);
   const [reasons, setReasons] = useState<Record<string, string>>({});
@@ -86,7 +86,7 @@ export function useRecordDecisionsController(
         })),
       });
       if (!result.ok) {
-        setError(result.error === 'decided' ? 'decided' : 'failed');
+        setError(result.error === 'invalid' ? 'failed' : result.error);
         // Rejecting shows the card's "Nothing was recorded" message and keeps the preview open.
         throw new Error(result.error);
       }

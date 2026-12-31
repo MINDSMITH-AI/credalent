@@ -74,9 +74,11 @@ export async function findBySlug(tx: Tx, slug: string, at: Date): Promise<Public
     .where(eq(publicJob.slug, slug));
   if (!row) return null;
   const { open, paused, ...listing } = row;
-  if (!open || paused) return { open: false };
   const state = applicationsState(listing, APPLICATIONS_TIME_ZONE, at);
+  // SAFETY: first, so a job closed before its opening day, never shown to anyone, reads as no job (AIV-P1-785).
+  // shortcut: once that day has passed it reads "closed"; keep the day it was taken down if that must stay hidden.
   if (state === 'not_open_yet') return null;
+  if (!open || paused) return { open: false };
   return state === 'open' ? { open: true, job: toPublicJob(listing) } : { open: false, job: toPublicJob(listing) };
 }
 

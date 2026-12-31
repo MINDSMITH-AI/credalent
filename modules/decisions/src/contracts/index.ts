@@ -28,7 +28,7 @@ import type { WorkspacePack } from '../application/workspacePacks.ts';
 
 export { PackError } from '../domain/pack.ts';
 export type { MonthOverrides } from '../domain/override.ts';
-export type { Decision, DecisionPack, DecisionValue, Hire, PackMember, PackStatus } from '../domain/pack.ts';
+export type { Decision, DecisionPack, DecisionValue, Hire, Outcome, PackMember, PackStatus } from '../domain/pack.ts';
 export type { CitedStatement, MemberSummary, StoredMemberSummary } from '../domain/summary.ts';
 export type {
   CreatePackInput,
@@ -51,7 +51,7 @@ export {
   packNoteSchema,
   SALARY_CURRENCIES,
 } from '../domain/facts.ts';
-export { DECISIONS, NAME_MAX, NOTE_MAX } from '../domain/pack.ts';
+export { DECISIONS, NAME_MAX, NOTE_MAX, OUTCOMES } from '../domain/pack.ts';
 export {
   CLIENT_CHOICES,
   JOIN_TIMES_MAX,
@@ -184,15 +184,17 @@ export interface DecisionsContract {
    * Records one decision with its reason for every member, once: the pack becomes `decided`, one
    * `DecisionsRecorded.v1` is written, and each decision is audited (`decision.recorded`: who, when, why). Admins and
    * recruiters on the job (`decision.record`, AIV-P1-217): `ForbiddenError` (HTTP 403) for anyone else, storing nothing. It changes
-   * no stage itself (intake's consumer of the event does, AIV-P2-012) and contacts no candidate. Throws `PackError` `pack_not_found`, `pack_decided`, `pack_not_ready`,
+   * no stage itself (intake's consumer of the event does, AIV-P2-012) and contacts no candidate. `hire` (AIV-P1-785)
+   * stores an advance and the hire at once, with `HireCompleted.v1`, audited `hire.recorded` last in place of
+   * `decision.recorded`. Throws `PackError` `pack_not_found`, `pack_decided`, `pack_not_ready`, `hire_recorded`,
    * `decisions_incomplete` (a member missing, named twice, or a candidate not in the pack). Returns when they were
    * recorded, for the page's confirmation.
    */
   recordDecisions(ctx: WorkspaceContext, input: RecordDecisionsInput): Promise<{ decidedAt: Date }>;
   /**
-   * Gives a candidate held on a decided pack their final decision, `advance` or `do_not_advance`, with a required
+   * Gives a candidate held on a decided pack their final decision, `advance`, `hire` or `do_not_advance`, with a required
    * reason: the only recorded decision that ever changes, once. Writes `DecisionChanged.v1` and audits
-   * `decision.recorded` with the previous decision last. It moves no stage and contacts nobody. Admins and recruiters
+   * `decision.recorded` with the previous decision last (`hire` as in `recordDecisions`). It moves no stage and contacts nobody. Admins and recruiters
    * on the job (`decision.record`). Throws `PackError` `pack_not_found`, `pack_not_ready` (not decided), `not_held`;
    * a zod error for a malformed input.
    */

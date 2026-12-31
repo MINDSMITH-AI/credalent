@@ -13,7 +13,9 @@ describe('useCloseJobController', () => {
     [{ ok: false, error: 'failed' } as const, false],
   ])('a refused reopen (%o) marks the card at the limit: %s', async (answer, atLimit) => {
     const closeJob = vi.fn(async () => answer);
-    const hook = renderHook(() => useCloseJobController(JOB, true, 'One more place.', '', { closeJob }));
+    const hook = renderHook(() =>
+      useCloseJobController(JOB, true, 'One more place.', '', { closeJob, loadUndecided: vi.fn() }),
+    );
     await act(async () => {
       await expect(hook.result.current.onConfirm()).rejects.toThrow();
     });
@@ -22,10 +24,29 @@ describe('useCloseJobController', () => {
 
   // AIV-P1-775 (F2)
   it('drops the reason error as soon as a reason is typed', async () => {
-    const hook = renderHook(() => useCloseJobController(JOB, false, '', '', { closeJob: vi.fn() }));
+    const hook = renderHook(() =>
+      useCloseJobController(JOB, false, '', '', { closeJob: vi.fn(), loadUndecided: vi.fn() }),
+    );
     await act(async () => void (await hook.result.current.onConfirm()));
     expect(hook.result.current.reasonError).toBe(true);
     act(() => hook.result.current.onReasonChange('The role is filled.'));
     expect(hook.result.current.reasonError).toBe(false);
+  });
+
+  // AIV-P1-785 (F149)
+  it('reads who still waits each time "Close job" opens, says so when it cannot, and never for a reopen', async () => {
+    const loadUndecided = vi.fn(async (): Promise<{ applicationIds: string[] } | null> => ({ applicationIds: ['a1'] }));
+    const services = { closeJob: vi.fn(), loadUndecided };
+    const hook = renderHook(() => useCloseJobController(JOB, false, 'Filled', '', services));
+    expect(loadUndecided).not.toHaveBeenCalled();
+    await act(async () => hook.result.current.onOpenChange(true));
+    expect(hook.result.current.undecided).toEqual({ applicationIds: ['a1'] });
+    loadUndecided.mockResolvedValue(null);
+    await act(async () => hook.result.current.onOpenChange(true));
+    expect(hook.result.current.undecided).toBe('failed');
+    expect(services.closeJob).not.toHaveBeenCalled();
+    const reopen = renderHook(() => useCloseJobController(JOB, true, 'More', '', services));
+    await act(async () => reopen.result.current.onOpenChange(true));
+    expect(loadUndecided).toHaveBeenCalledTimes(2);
   });
 });

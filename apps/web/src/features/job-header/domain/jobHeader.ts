@@ -176,20 +176,23 @@ export const currentStep = (f: JobFacts): JobPage | null => {
 };
 
 /**
- * The latest round of a job's interviews (`listInterviews` leaves cancelled ones out), its submitted scorecards and
- * whether all are in: `JobFacts.round` (AIV-P1-279).
- * shortcut: judges the latest round only, so an earlier round's scorecard still out does not hold it up; count every
- * round if recruiters plan Round 2 before Round 1's scorecards are in.
+ * The latest round of a job's interviews (`listInterviews` leaves cancelled ones out) and its submitted scorecards:
+ * `JobFacts.round` (AIV-P1-279). `done` when every person's own latest round has all its scorecards in, so someone still
+ * waiting for Round 1 keeps the step open (AIV-P1-785); an earlier scorecard of someone already further does not.
  */
 export function latestRound(
-  interviews: readonly { round: number; roundName: string | null; status: string }[],
+  interviews: readonly { applicationId: string; round: number; roundName: string | null; status: string }[],
 ): JobFacts['round'] {
   const n = Math.max(0, ...interviews.map((i) => i.round));
   const inRound = interviews.filter((i) => i.round === n);
   const first = inRound[0];
   if (!first) return null;
   const submitted = inRound.filter((i) => i.status === 'completed').length;
-  return { n, name: first.roundName, submitted, done: submitted === inRound.length };
+  const waits = interviews.some(
+    (i) =>
+      i.status !== 'completed' && !interviews.some((o) => o.applicationId === i.applicationId && o.round > i.round),
+  );
+  return { n, name: first.roundName, submitted, done: !waits };
 }
 
 /**

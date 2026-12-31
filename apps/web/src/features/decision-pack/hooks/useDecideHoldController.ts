@@ -41,7 +41,7 @@ export function useDecideHoldController(
       }
       const result = await services.decideHold({ packId, candidateId: choosing, decision: choice, reason });
       if (!result.ok) {
-        setError(result.error === 'not_held' ? 'not_held' : 'failed');
+        setError(result.error === 'invalid' ? 'failed' : result.error);
         throw new Error(result.error);
       }
       setChoosing(null);

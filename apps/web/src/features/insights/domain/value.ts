@@ -160,7 +160,10 @@ export function nextStep(
       };
     }
     default:
-      return reading.actual.basis === 'not_yet_available' ? { key: 'afterFirstHire' } : { key: 'none' };
+      // With no hiring owner interview on the hire, the figure is missing after a hire too (AIV-P1-785).
+      return reading.actual.basis === 'not_yet_available' && reading.actual.note !== 'no_owner_interview'
+        ? { key: 'afterFirstHire' }
+        : { key: 'none' };
   }
 }
 

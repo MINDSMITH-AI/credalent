@@ -141,6 +141,8 @@ export type ShareSummary = Pick<
   state: ShareState;
   /** What the client chose through this link (AIV-P2-015), empty until they sent it. */
   responses: ClientResponse[];
+  /** Who already had an interview when this link was made (AIV-P1-785): the client was asked to move them forward. */
+  interviewed?: string[];
 };
 
 /** One of the member's own client links across the workspace, for My desk (AIV-P2-015). */
@@ -154,6 +156,19 @@ export type Alongside = (
   share: { id: string; clientEmail: string; sharedAt: Date; expiresAt: Date },
   token: string,
 ) => Promise<void>;
+
+/** The stored view's members marked interviewed; none on links shared before the mark. */
+const interviewedIn = (view: ClientView): string[] =>
+  z
+    .array(
+      z
+        .object({ candidateId: z.string(), interviewed: z.literal(true) })
+        .nullable()
+        .catch(null),
+    )
+    .catch([])
+    .parse(view['members'])
+    .flatMap((m) => m?.candidateId ?? []);
 
 export function shareUseCases(ports: SharePorts) {
   const { storeFor, shareStoreFor, authorize, now } = ports;
@@ -251,6 +266,7 @@ export function shareUseCases(ports: SharePorts) {
           respondedAt: s.respondedAt,
           state: shareState(s, at),
           responses: s.respondedAt ? await store.listResponses(ctx.workspaceId, s.id) : [],
+          interviewed: interviewedIn(s.view),
         });
       return summaries;
     },
