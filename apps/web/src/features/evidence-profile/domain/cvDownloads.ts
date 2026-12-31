@@ -22,6 +22,7 @@ export type CvDownload = {
 
 const READ: Record<CandidateCv['status'], CvReadState> = {
   read: 'read',
+  needs_name: 'read',
   parsed: 'read',
   pending: 'reading',
   waiting: 'notRead',

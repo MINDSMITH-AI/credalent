@@ -154,7 +154,11 @@ const readPreview = async (
           needed: c.levelNeeded,
           required: c.type === 'mandatory',
         })) ?? null,
-    counts: { cvsRead: statuses.filter((s) => s.cv?.status === 'parsed').length, assessed, asOf: new Date() },
+    counts: {
+      cvsRead: statuses.filter((s) => ['read', 'needs_name', 'parsed'].includes(s.cv?.status ?? '')).length,
+      assessed,
+      asOf: new Date(),
+    },
     // SAFETY: named fields only, and the sources by label (`membersBySource`): an interviewer's name, words and
     // recommendation stay on the recruiter's page.
     members: membersBySource(page.members, quotable).map(

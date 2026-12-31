@@ -97,7 +97,7 @@ export function cvParseStore(tx: Tx): CvParseStore {
       const rows = await tx
         .update(cvParse)
         .set({ status: 'pending', picked: true, requestedAt: at })
-        .where(and(theirs, inArray(cvParse.status, ['read', 'waiting'])))
+        .where(and(theirs, inArray(cvParse.status, ['read', 'waiting', 'needs_name'])))
         .returning({ sourceId: cvParse.sourceId });
       return rows.map((r) => r.sourceId);
     },
@@ -162,7 +162,7 @@ export function cvParseStore(tx: Tx): CvParseStore {
             eq(cvParse.workspaceId, workspaceId),
             eq(cvParse.sourceId, sourceId),
             or(
-              inArray(cvParse.status, ['read', 'parsed', 'unreadable', 'waiting', 'failed']),
+              inArray(cvParse.status, ['read', 'needs_name', 'parsed', 'unreadable', 'waiting', 'failed']),
               and(eq(cvParse.status, 'pending'), lt(cvParse.requestedAt, staleBefore)),
             ),
           ),

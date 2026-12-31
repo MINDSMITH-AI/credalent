@@ -110,7 +110,10 @@ export function evidenceStore(tx: Tx): EvidenceStore {
           and(
             eq(cvParse.workspaceId, workspaceId),
             anyOf(cvParse.candidateId, candidateIds),
-            eq(cvParse.status, 'read'),
+            // Not parsed by the model yet, whatever it waits for: a person's pick, the budget or a name.
+            ne(cvParse.status, 'parsed'),
+            isNotNull(cvParse.read),
+            sql`${cvParse.read} -> 'extraction' is null`,
           ),
         );
     },
@@ -580,7 +583,8 @@ const fileOwners = async (
 
 /**
  * Per person, a value that changes when their evidence does (AIV-P2-021): the count and newest time of what a mapping
- * reads. Items a mapping wrote and structured references are left out; nobody with nothing.
+ * reads, and their newest CV the model has still to parse (AIV-P2-251). Items a mapping wrote and structured references
+ * are left out; nobody with nothing.
  */
 export async function evidenceSignatures(tx: Tx, workspaceId: string, candidateIds: readonly string[]) {
   if (candidateIds.length === 0) return new Map<string, string>();
@@ -604,7 +608,17 @@ export async function evidenceSignatures(tx: Tx, workspaceId: string, candidateI
       )
       .groupBy(item.candidateId),
   );
-  return new Map(rows.map((r) => [r.candidateId, `${r.count}:${r.latest}`]));
+  const unparsed = await tx
+    .select({ candidateId: cvParse.candidateId, newest: sql<string>`max(${cvParse.sourceId}::text)` })
+    .from(cvParse)
+    .where(
+      and(eq(cvParse.workspaceId, workspaceId), anyOf(cvParse.candidateId, candidateIds), eq(cvParse.status, 'read')),
+    )
+    .groupBy(cvParse.candidateId);
+  const signatures = new Map(rows.map((r) => [r.candidateId, `${r.count}:${r.latest}`]));
+  // SAFETY: mutation check: left these out -> match-run.test.ts "a new CV" failed (still "checked")
+  for (const cv of unparsed) signatures.set(cv.candidateId, `${signatures.get(cv.candidateId) ?? ''}+cv:${cv.newest}`);
+  return signatures;
 }
 
 /** Whether a read or CV parse of the person is still to come (AIV-P2-021): a match run waits for it. */

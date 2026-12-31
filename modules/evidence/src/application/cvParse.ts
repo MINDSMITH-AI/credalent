@@ -102,7 +102,7 @@ export type CvParseStore = {
    */
   finish(workspaceId: string, sourceId: string, status: Exclude<CvParseStatus, 'pending'>): Promise<boolean>;
   /**
-   * A person picked the candidate (AIV-P2-251): their CVs kept as `read`, or `waiting` for the budget, are pending again as
+   * A person picked the candidate (AIV-P2-251): their CVs kept as `read`, `waiting` for the budget or for a name, are pending again as
    * asked for `at`. Returns those, each once.
    */
   pick(workspaceId: string, candidateId: string, at: Date): Promise<string[]>;
@@ -681,6 +681,9 @@ export type ParsePorts = Pick<CvPorts, 'cvStoreFor' | 'newId' | 'now'> &
     ): Promise<void>;
   };
 
+/** The statuses a parse still runs from. */
+const OPEN: readonly CvParseStatus[] = ['pending', 'waiting', 'failed'];
+
 /** How one CV parse or document read ended, on its span (AIV-P1-125): a listed word, never the file or its text. */
 export const parseOutcome = (outcome: ListedValue<'credalent.evidence.parse_outcome'>) =>
   annotateSpan({ 'credalent.evidence.parse_outcome': outcome });
@@ -729,8 +732,7 @@ export async function parseCv(
     now,
   } = ports;
   const found = await steps.read((tx) => cvStoreFor(tx).find(workspaceId, sourceId));
-  const open = ['pending', 'waiting', 'failed'].includes(found?.parse.status ?? '');
-  if (!found || !open || !found.source.blobFileId) return null;
+  if (!found || !OPEN.includes(found.parse.status) || !found.source.blobFileId) return null;
   const { source } = found;
   const file = await fetchCleanFile(steps.read, workspaceId, found.source.blobFileId);
   if (file === 'pending') return null;
@@ -832,8 +834,10 @@ export async function parseCv(
     const stored = await steps.read(async (tx) => {
       const store = cvStoreFor(tx);
       // Another copy of the message finished it: nothing more to do, and nothing to pay for.
-      if (!(await store.finish(workspaceId, sourceId, 'read')))
-        return (await store.find(workspaceId, sourceId))?.parse.picked ? false : null;
+      if (!(await store.finish(workspaceId, sourceId, 'read'))) {
+        const latest = (await store.find(workspaceId, sourceId))?.parse;
+        return latest?.picked && OPEN.includes(latest.status) ? false : null;
+      }
       await store.keepRead(workspaceId, sourceId, readKey, { layout });
       await queueLinks(tx, READ_VERSION);
       // A CV read again keeps the notes its first read stored.
@@ -842,7 +846,10 @@ export async function parseCv(
         tx,
         workspaceId,
         source.candidateId,
-        contactInCv(layout.content, [...instructions, ...hidden]),
+        contactInCv(layout.content, (applicant.unnamed ? name : applicant.displayName) ?? '', [
+          ...instructions,
+          ...hidden,
+        ]),
       );
       // The audit write is the last statement before commit (AGENTS.md 3.6).
       if (name && applicant.unnamed) await nameApplicant(tx, workspaceId, source.candidateId, name);
@@ -856,7 +863,8 @@ export async function parseCv(
   }
   if (applicant.unnamed && !name) {
     log.info({ 'evidence.source_id': sourceId, reason: 'name_not_found' }, 'cv parse ended: no name in the CV');
-    return end('unreadable');
+    // SAFETY: the CV was read, so someone picked is told a name is needed, never that it could not be read.
+    return end(found.parse.picked ? 'needs_name' : 'unreadable');
   }
   let extraction: CvExtraction;
   try {

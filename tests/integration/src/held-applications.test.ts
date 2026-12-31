@@ -55,7 +55,6 @@ import type { WorkspaceContext, WorkspacesContract } from '@credalent/workspaces
 import { createAiTokenBudget, createWorkspaces } from '@credalent/workspaces/composition';
 import { PostgreSqlContainer, type StartedPostgreSqlContainer } from '@testcontainers/postgresql';
 import { sql, type SQL } from 'drizzle-orm';
-
 import { http, HttpResponse } from 'msw';
 import { setupServer } from 'msw/node';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -514,7 +513,8 @@ describe('Scenario: What arrival must still give', () => {
     expect(arrival).toMatchObject({
       display_name: 'Maria Santos',
       emails: expect.arrayContaining(['maria.santos@example.com']),
-      phones: ['+971500000001'],
+      // Not under the name, so it waits for the model.
+      phones: [],
     });
     expect(arrival.notes).toBeGreaterThan(0);
     expect(await kept(personId)).toBe(3);
@@ -545,8 +545,17 @@ describe('Scenario: What arrival must still give', () => {
       expect(await mentionsOf(personId)).toMatchObject({ fromCv: true });
       await assessFully(applicationId);
       await drain();
-      expect(await cvStatus(personId)).toEqual(['unreadable']);
+      expect(await cvStatus(personId)).toEqual(['needs_name']);
       expect(parseCalls).toBe(parses);
+
+      // A person types the name, then "Re-assess": parsed and scored.
+      await as(w1, (ctx) => nameUnnamedPerson(ctx.tx, w1, personId, 'Mona Farah'));
+      await as(w1, (ctx) => evidence.reassess(ctx, personId, job));
+      await drain();
+      expect(await cvStatus(personId)).toEqual(['parsed']);
+      expect(parseCalls).toBe(parses + 1);
+      expect(await cvItems(personId)).toBe(1);
+      expect(await results(personId)).toBeGreaterThan(0);
     } finally {
       served = layout;
     }
@@ -589,11 +598,33 @@ describe('Scenario: The model reads the CV of whoever is picked, however they ar
     // What a mapping without the CV would have scored.
     await consume(await relay());
     expect([mappingCalls, await results(personId)]).toEqual([calls, 0]);
+    const [status] = await as(w1, (ctx) => evidence.listCvStatuses(ctx, job, [personId]));
+    expect(status).toMatchObject({ mappingFailed: null, cv: { status: 'pending' } });
     await consume(next.filter((e) => !isMapping(e)));
     await drain();
     expect(await cvStatus(personId)).toEqual(['parsed']);
     // One parse, from the kept text: the file is not paid for again.
     expect([parseCalls, mappingCalls, analyzeCalls]).toEqual([parses + 1, calls + 1, read]);
+    expect(await results(personId)).toBe(1);
+  });
+
+  it('a parse that outlasts the wait is a failure with "Try again", never a score without the CV', async () => {
+    const { personId, applicationId } = await arrive('Nour Hamdan', { fileIds: [await cv()] });
+    await drain();
+    const calls = mappingCalls;
+    await assessFully(applicationId);
+    await consume(await relay());
+    const next = await relay();
+    const late = new Date(NOW.getTime() - 31 * 60_000).toISOString();
+    await consume(next.filter(isMapping).map((e) => ({ ...e, occurredAt: late })));
+    await consume(await relay());
+    const statusOf = async () => (await as(w1, (ctx) => evidence.listCvStatuses(ctx, job, [personId])))[0];
+    expect(await statusOf()).toMatchObject({ mappingFailed: 'failed' });
+    expect([mappingCalls, await results(personId)]).toEqual([calls, 0]);
+    // The parse ends after all: assessed, with no one asking again.
+    await consume(next.filter((e) => !isMapping(e)));
+    await drain();
+    expect(await statusOf()).toMatchObject({ mappingFailed: null });
     expect(await results(personId)).toBe(1);
   });
 
@@ -627,6 +658,9 @@ describe('Scenario: The model reads the CV of whoever is picked, however they ar
     const match = createMatchEvidence(() => NOW);
     await as(w1, (ctx) => match.release(ctx.tx, w1, personId));
     await as(w1, (ctx) => match.release(ctx.tx, w1, personId));
+    // Their mentions stay on the row until the parse has run.
+    expect(await cvStatus(personId)).toEqual(['pending']);
+    expect(await mentionsOf(personId)).toMatchObject({ fromCv: true });
     await drain();
     expect(await held(applicationId)).toMatchObject({ held: true });
     expect(await cvStatus(personId)).toEqual(['parsed']);

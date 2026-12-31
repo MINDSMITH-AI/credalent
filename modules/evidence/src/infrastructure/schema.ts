@@ -994,7 +994,7 @@ export const evidenceGap = evidence
   )
   .enableRLS();
 
-// A CV parse (AIV-P1-025): pending until the worker has read the clean file; then waiting, read, parsed, unreadable, refused or failed.
+// A CV parse (AIV-P1-025): pending until the worker has read the clean file; then waiting, read, needs_name, parsed, unreadable, refused or failed.
 export const cvParse = evidence
   .table(
     'cv_parse',
@@ -1035,7 +1035,7 @@ export const cvParse = evidence
       // Must list exactly CV_PARSE_STATUSES (domain/cv.ts); changing it needs a new migration.
       check(
         'cv_parse_status_check',
-        sql`${t.status} in ('pending', 'waiting', 'read', 'parsed', 'unreadable', 'refused', 'failed')`,
+        sql`${t.status} in ('pending', 'waiting', 'read', 'needs_name', 'parsed', 'unreadable', 'refused', 'failed')`,
       ),
       tenantPolicy('cv_parse_tenant_isolation', t.workspaceId),
     ],

@@ -185,6 +185,30 @@ describe('loadInbox', () => {
   });
 
   // AIV-P2-159: what an unassessed CV says; a person with a first pass keeps today's row and is not asked about.
+  it('someone held keeps their mentions while the model has still to parse their CV (AIV-P2-251)', async () => {
+    fake.workspace.mockImplementation(async (fn: (c: typeof ctx) => Promise<unknown>) => ({ value: await fn(ctx) }));
+    fake.jobs.mockResolvedValue([{ id: 'j-qa', title: 'QA Automation Engineer', stage: 'collecting_evidence' }]);
+    const people = ['p-held', 'p-new', 'p-picked'];
+    fake.list.mockResolvedValue(people.map((id) => ({ ...person(id), held: id !== 'p-picked' })));
+    fake.firstPasses.mockResolvedValue({ status: 'ready', firstPasses: [] });
+    fake.cvs.mockResolvedValueOnce(
+      people.map((id) => ({
+        candidateId: id,
+        cv: cv(id, { status: id === 'p-held' ? 'waiting' : 'pending' }),
+        mappingFailed: null,
+      })),
+    );
+    fake.terms.mockResolvedValue([{ id: 'c1' }] as never);
+    const mustHaves = [{ competencyId: 'c1', name: 'Test automation design', mention: 'mentioned' }];
+    fake.mentions.mockResolvedValue(new Map(people.map((id) => [id, { fromCv: id !== 'p-new', mustHaves }])) as never);
+    const data = await loadInbox({ needsLook: true });
+    expect(Object.fromEntries(data?.rows.map((r) => [r.personId, r.cv?.status]) ?? [])).toEqual({
+      'p-held': 'mentions',
+      'p-new': 'reading',
+      'p-picked': 'reading',
+    });
+  });
+
   it('says what each unassessed CV mentions, reading and unreadable first, nothing with no CV', async () => {
     fake.workspace.mockImplementation(async (fn: (c: typeof ctx) => Promise<unknown>) => ({ value: await fn(ctx) }));
     fake.jobs.mockResolvedValue([{ id: 'j-qa', title: 'QA Automation Engineer', stage: 'collecting_evidence' }]);

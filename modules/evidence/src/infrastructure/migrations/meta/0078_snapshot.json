@@ -1,5 +1,5 @@
 {
-  "id": "ae1a53ee-f257-430e-be58-f82b534675ec",
+  "id": "a9ef79bb-d8a8-44f9-b71e-bf757b5e891e",
   "prevId": "67382061-81d2-4ad7-bad5-dd77f70da523",
   "version": "7",
   "dialect": "postgresql",
@@ -904,7 +904,7 @@
       "checkConstraints": {
         "cv_parse_status_check": {
           "name": "cv_parse_status_check",
-          "value": "\"evidence\".\"cv_parse\".\"status\" in ('pending', 'waiting', 'read', 'parsed', 'unreadable', 'refused', 'failed')"
+          "value": "\"evidence\".\"cv_parse\".\"status\" in ('pending', 'waiting', 'read', 'needs_name', 'parsed', 'unreadable', 'refused', 'failed')"
         }
       },
       "isRLSEnabled": true

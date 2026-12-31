@@ -127,8 +127,11 @@ export async function loadInbox({ needsLook = false } = {}): Promise<InboxData |
             ];
           }
           const read = status?.cv?.status;
-          if (read === 'pending' || read === 'waiting') return [[id, { status: 'reading', ...titled(jobId, id) }]];
           const found = mentions?.get(jobId)?.get(id);
+          // Someone held keeps what their CV mentions while a match run's parse of it waits (AIV-P2-251).
+          const held = (applied.get(jobId) ?? []).some((a) => a.personId === id && a.held);
+          if ((read === 'pending' || read === 'waiting') && !(held && found?.fromCv && found.mustHaves.length))
+            return [[id, { status: 'reading', ...titled(jobId, id) }]];
           // No CV at all reads as today's row, never as "Not mentioned".
           if (found?.mustHaves.length && (found.fromCv || read === 'parsed' || read === 'read'))
             return [[id, { status: 'mentions', mustHaves: found.mustHaves }]];

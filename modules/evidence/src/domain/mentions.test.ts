@@ -113,9 +113,25 @@ describe("AIV-P2-251: a CV's own text, no model", () => {
     ['in a line about a referee', 'Referee: Arjun Menon, Playwright lead', 'cannot_tell'],
     ['under a references heading', 'References\nHuda Al Mansoori\nPlaywright lead, Dune Logistics', 'cannot_tell'],
     ['in a heading', 'PLAYWRIGHT AUTOMATION', 'cannot_tell'],
+    ['after zero', 'Zero experience in Playwright', 'cannot_tell'],
+    ['after except', 'Used everything except Playwright', 'cannot_tell'],
     ['in an address', 'playwright@example.com https://playwright.credalent.example', 'cannot_tell'],
   ])('%s: %j is %s', (_, text, mention) => {
     expect(read(text)).toBe(mention);
+  });
+
+  // SAFETY: mutation check: looked for whole words only in `loose` -> every row here failed ("not mentioned")
+  it.each([
+    ['Playwright', 'Built suites in Playwright.Led a team'],
+    ['Cypress', 'Tools: Playwright.Cypress.Selenium'],
+    ['Python', 'Java8, Python3'],
+    ['C#', 'C#.NET, SQL'],
+    ['Spring', 'Java+Spring'],
+    ['Playwright', 'خبرة في بلايرايت وPlaywright'],
+    ['Playwright', 'Built suites in Play\nwright for payments'],
+    ['Java', 'JavaScript'],
+  ])('cannot tell %s, glued or broken, in %j', (wanted, text) => {
+    expect(read(text, wanted)).toBe('cannot_tell');
   });
 
   it('a claim beside a denial still counts, and a sentence ends the denial', () => {

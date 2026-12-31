@@ -606,7 +606,7 @@ export interface EvidenceContract {
   requestCvParse(ctx: WorkspaceContext, input: RequestCvParseInput): Promise<{ sourceId: string }>;
   /**
    * The parse's status (`pending` "Reading the CV", `unreadable` "This CV could not be read.", `waiting` "Waiting for tomorrow's AI allowance", `failed` "Parsing failed,
-   * retry", `read` a held person's CV, kept for the model until they are picked, `parsed`) and the CV's "Unusual content in this source" notes, each quoting the CV with "page N", for the
+   * retry", `read` a held person's CV, kept for the model until they are picked, `needs_name` picked with no name to hide, `parsed`) and the CV's "Unusual content in this source" notes, each quoting the CV with "page N", for the
    * Candidate screen (AIV-P1-045). Null when the workspace has no such parse. Admins and recruiters.
    */
   getCvParse(ctx: WorkspaceContext, sourceId: string): Promise<CvParseView | null>;

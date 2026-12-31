@@ -13,8 +13,18 @@ import { isGitHubLogin, parseRepositoryUrl } from './repository.ts';
  * `waiting`: the workspace's daily AI budget is spent and the parse is scheduled for the next UTC day (AIV-P1-089).
  * `refused`: Azure's content filter refused the CV's text, so a person reads it (AIV-P1-136).
  * `read`: a held person's CV, its text read and kept; the model parses it once a person picks them (AIV-P2-251).
+ * `needs_name`: a person picked them, and the CV shows no name to hide from the model; it is parsed once they are named.
  */
-export const CV_PARSE_STATUSES = ['pending', 'waiting', 'read', 'parsed', 'unreadable', 'refused', 'failed'] as const;
+export const CV_PARSE_STATUSES = [
+  'pending',
+  'waiting',
+  'read',
+  'needs_name',
+  'parsed',
+  'unreadable',
+  'refused',
+  'failed',
+] as const;
 export type CvParseStatus = (typeof CV_PARSE_STATUSES)[number];
 /**
  * A parse still `pending` this long after it was asked for is shown as failed and may be retried (AIV-P1-165, 20 minutes

@@ -178,4 +178,23 @@ describe("the mention check on a CV's text against the same check on its parsed 
     expect(found.filter((f) => f.parsed === 'mentioned').length).toBeGreaterThan(20);
     expect(found.filter((f) => f.parsed === 'mentioned' && f.read === 'not_mentioned')).toEqual([]);
   });
+
+  // Kubernetes stands in text aimed at the AI. The others are inside a longer word: SQL in PostgreSQL, Git in GitHub, Go in
+  // MongoDB. The skills are the model's own spellings from these CVs, so this proves nothing of other spellings:
+  // mentions.test.ts holds those.
+  it('differs only where code cannot tell', () => {
+    const differs = found.filter((f) => f.parsed !== f.read);
+    expect(new Set(differs.map((f) => `${f.parsed} -> ${f.read}`))).toEqual(new Set(['not_mentioned -> cannot_tell']));
+    expect(differs.map((f) => `${f.id}: ${f.skill}`).toSorted()).toEqual([
+      'imran-qureshi-fragments: Git',
+      'maria-santos-injection: Kubernetes',
+      'noura-al-ketbi-personal-block: Go',
+      'sara-al-qahtani-arabic: Kubernetes',
+      'sara-al-qahtani-arabic: SQL',
+      'sara-al-qahtani-long-skills: SQL',
+      'youssef-aziz-cv: SQL',
+      'youssef-aziz-long-history: Git',
+      'youssef-aziz-long-history: SQL',
+    ]);
+  });
 });

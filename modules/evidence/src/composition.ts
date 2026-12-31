@@ -1688,7 +1688,7 @@ export function createEvidenceMappingHandlers(config: {
           await steps.read((tx) => parsePicked(pickedPorts(now), tx, envelope.workspaceId, candidateId));
         const cvPending = awaited.has('read') || awaited.has('pending');
         const waitedMs = now().getTime() - new Date(envelope.occurredAt).getTime();
-        // SAFETY: mutation check: dropped this wait -> held-applications.test.ts "the mapping waits" failed (mapped first)
+        // SAFETY: mutation check: dropped this wait -> held-applications.test.ts "the mapping waits" failed ("could not assess" at once)
         if (!match && cvPending && waitedMs < CV_AND_READS_GIVE_UP_MS)
           return void (await lookAgain(CV_AND_READS_WAIT_MS));
         if (match) {
@@ -1704,6 +1704,7 @@ export function createEvidenceMappingHandlers(config: {
             await lookAgain(CV_AND_READS_WAIT_MS);
             return;
           }
+          if (cvPending) return noMapping(steps.write, 'failed');
           evidenceSignature = state.signature;
           // Nothing readable: said so, never scored 0.
           if (!evidenceSignature) return noMapping(steps.write, 'failed');
@@ -1725,6 +1726,13 @@ export function createEvidenceMappingHandlers(config: {
           log.info({ 'outbox.event_id': envelope.id }, 'evidence mapping coalesced into a newer run');
           return;
         }
+        // The parse outlasted the wait (a long model outage): "Try again", never a first score without the CV. The parse still
+        // maps them when it ends.
+        // SAFETY: mutation check: dropped this -> held-applications.test.ts "outlasts the wait" failed (mapped without the CV)
+        if (!match && cvPending && !newest)
+          return void (await steps.read((own) =>
+            mappingStore(own).fail(envelope.workspaceId, candidateId, jobId, now(), 'failed'),
+          ));
         const outOfBudget = async () => {
           // Someone not assessed yet reads as "could not assess", with "Try again", until the run tomorrow (AIV-P2-160).
           if (!newest)
