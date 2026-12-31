@@ -8714,7 +8714,7 @@
       "keepOff": "Keep this job off the Jobs page",
       "keepOffNote": "You can show it later from the job’s apply link. Anyone with the link can still apply until the closing date.",
       "evidenceShown": "Candidates who can see this job read each competency with its evidence, as written here.",
-      "evidenceShownClient": "Candidates who can see this job read each competency with its evidence, as written here. Evidence that names the client is not shown to them.",
+      "evidenceShownClient": "This is a client’s job, so candidates read a general sentence under each competency, not the evidence written in this guide.",
       "reason": "Reason, recorded in the audit log",
       "defaultReason": "Approved scoring guide version {version} for {job}",
       "confirmApprove": "Confirm approval",

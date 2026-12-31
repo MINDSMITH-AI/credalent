@@ -39,7 +39,7 @@ type Props = {
   listing: ApprovalListing;
   /** Only an admin or recruiter may keep the job off it (`job.publish`); a hiring owner is told, not asked. */
   canKeepOff: boolean;
-  /** An agency client's job: evidence that names the client stays off the candidate site (AGENTS.md 1.9). */
+  /** An agency client's job: candidates read a general sentence, never the guide's evidence (owner, 31 Dec 2026). */
   forClient: boolean;
 };
 
@@ -218,7 +218,7 @@ export function RubricDecisionActions({
                     tr(`type.${c.type}`),
                   ].join(tr('separator'))}
                 </span>
-                {c.evidenceExpected && (
+                {!forClient && c.evidenceExpected && (
                   <span className="text-meta text-text-2">{c.candidateEvidence ?? c.evidenceExpected}</span>
                 )}
                 <LevelConflicts skills={review.skills ?? []} competency={c} />

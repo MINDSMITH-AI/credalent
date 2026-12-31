@@ -425,6 +425,12 @@ describe('toPublicListing (AIV-P1-015)', () => {
     }
   });
 
+  // SAFETY: mutation check: dropped `job.clientId ? null :` from candidateEvidence -> this test failed (AIV-P1-781)
+  it("publishes no evidence wording of a client's job, whatever is stored", () => {
+    const stored = rubric([60, 40], 4).map((c) => ({ ...c, candidateEvidence: 'A search system you built' }));
+    expect(toPublicListing(job, stored).competencies.map((c) => c.candidateEvidence)).toEqual([null, null]);
+  });
+
   it("publishes the team's own job description and the candidate-facing evidence text (AIV-P1-374)", () => {
     const own = { ...job, clientId: null, description: 'Build the assistant merchants ask.' };
     const competencies = rubric([60, 40], 4).map((c, i) =>

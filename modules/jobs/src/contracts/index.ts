@@ -582,7 +582,8 @@ export interface JobsContract {
    * `reason` is required: the approver's own words (AIV-P1-165), trimmed, then 1 to 500 characters, or `JobError('approve_reason')`
    * before any write, recorded as the audit entry's note (AIV-P2-132).
    * `options.keepOffJobsPage` hides the job in the same transaction (`job.publish`); `options.evidenceShown` lets candidates
-   * read each competency's evidence, which the approver saw in the preview (AIV-P1-781).
+   * read each competency's evidence, which the approver saw in the preview, and does nothing
+   * for a client's job (AIV-P1-781).
    */
   approveRubric(
     ctx: WorkspaceContext,

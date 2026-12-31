@@ -88,12 +88,14 @@ export default async function RubricPage({ params, searchParams }: PageProps<'/a
       // An approved job may be listed with its title and description as written: the approval preview quotes each line
       // that asks for a gender, an age, a marital status, a nationality or a photo (AIV-P1-773). A warning: nothing is
       // blocked.
-      // The evidence reaches candidates with the approval (AIV-P1-781), so its lines are read too.
+      // The evidence reaches candidates with the approval (AIV-P1-781), except a client's job's, so its lines are read too.
       flagged={
         header
           ? [
               ...listedLines(header.job.title, header.job.description, header.job.clientId !== null),
-              ...protectedLines((deciding?.competencies ?? []).map((c) => c.evidenceExpected).join('\n')),
+              ...(header.job.clientId === null
+                ? protectedLines((deciding?.competencies ?? []).map((c) => c.evidenceExpected).join('\n'))
+                : []),
             ]
           : []
       }

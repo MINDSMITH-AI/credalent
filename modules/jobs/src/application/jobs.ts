@@ -85,7 +85,8 @@ export type ApproveOptions = {
   alongside?: () => Promise<void>;
   /** Hides the job in the same transaction, so it is never listed, not even for a moment. Needs `job.publish`. */
   keepOffJobsPage?: boolean | undefined;
-  /** The preview showed them that candidates read each competency's evidence as written: only then does it reach them. */
+  /** The preview showed them that candidates read each competency's evidence as written: only then does it reach them. Nothing for
+   * an agency client's job, which keeps the general sentence. */
   evidenceShown?: boolean | undefined;
 };
 
@@ -182,10 +183,10 @@ export type JobStore = SkillStore & {
    * kept on an unanswered "Remove", so an accepted appeal puts the job back that way (AIV-P5-062). */
   setHidden(workspaceId: string, jobId: string, hidden: boolean): Promise<void>;
   /**
-   * Gives candidates each competency's evidence as the version words it, where it has no wording of their own yet; a
-   * competency whose evidence names `client` is left with the fallback (AGENTS.md 1.9). Before the approval freezes it.
+   * Gives candidates each competency's evidence as the version words it, where it has no wording of their own yet.
+   * Before the approval freezes it.
    */
-  showEvidenceToCandidates(workspaceId: string, versionId: string, client: string | null): Promise<void>;
+  showEvidenceToCandidates(workspaceId: string, versionId: string): Promise<void>;
   /** Sets the job's own public slug (AIV-P1-668). */
   setPublicSlug(workspaceId: string, jobId: string, slug: string): Promise<void>;
   /** Puts the job's open public listing on the candidate site's list, or takes it off without closing it. */
@@ -1323,12 +1324,9 @@ export function jobsUseCases({
       const hiding = keepOffJobsPage && !found.hiddenFromCandidates;
       if (hiding) await hide(ctx, found);
       const job = hiding ? { ...found, hiddenFromCandidates: true } : found;
-      if (evidenceShown)
-        await store.showEvidenceToCandidates(
-          ctx.workspaceId,
-          versionId,
-          job.clientId ? await clientName(ctx, resourceOf(job)) : null,
-        );
+      // SAFETY: a client's job keeps the general sentence (owner, 31 Dec 2026), as `toPublicListing` does too: its approver
+      // confirmed no wording for candidates, so none is kept as theirs.
+      if (evidenceShown && !job.clientId) await store.showEvidenceToCandidates(ctx.workspaceId, versionId);
       const previous = await store.approvedVersion(ctx.workspaceId, job.id);
       // The skills pinned as they are today, while the version is still open: an approved one is frozen (AIV-P1-560).
       const pinned = await snapshotSkills(
