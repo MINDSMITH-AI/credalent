@@ -79,8 +79,8 @@ export function searchUseCases({ storeFor, authorize, candidateJob, peopleInReac
         (a) => a.candidateId,
       );
       if (jobsOf.size === 0) return [];
-      // SAFETY: a hiring owner or interviewer searches only the evidence linked to the job: a whole page may open with an
-      // email or phone, and another job's note, answer or reference is not theirs to find.
+      // SAFETY: a hiring owner or interviewer searches only the evidence linked to the job, from its newest mapping run: a
+      // whole page may open with an email or phone, and another job's note, answer or reference is not theirs to find.
       const scoped = JOB_SCOPED_ROLES.includes(ctx.role);
       const store = storeFor(ctx.tx);
       const found = await store.search(ctx.workspaceId, {
@@ -112,7 +112,7 @@ export function searchUseCases({ storeFor, authorize, candidateJob, peopleInReac
           if (!visible) continue;
           if (!scoped) return { jobId, line: id };
           const linked = (await profileOf(candidateId, jobId)).find((i) => i.id === id && i.competencies.length > 0);
-          if (linked) return { jobId, line: `${linked.sourceId} ${linked.excerpt}` };
+          if (linked) return { jobId, line: `${linked.sourceId} ${linked.provenance} ${linked.excerpt}` };
         }
         return undefined;
       };
@@ -121,7 +121,8 @@ export function searchUseCases({ storeFor, authorize, candidateJob, peopleInReac
       for (const { id, candidateId, sourceId } of found) {
         if (hidden.has(sourceId)) continue;
         const place = await placeOf(id, candidateId);
-        // A mapping run stores a line once for each competency it backs: shown once, or it would fill the five results.
+        // A mapping run stores a line once for each competency it backs: shown once, or it would fill the five results, but
+        // again where its status differs, so a claim or a contradiction is never hidden behind a backed copy.
         if (!place || lines.has(place.line)) continue;
         lines.add(place.line);
         shown.push({ id, jobId: place.jobId });

@@ -147,19 +147,26 @@ describe('Scenario: A hiring owner finds only what is linked to the job', () => 
   });
 
   // SAFETY: mutation check: the `lines.has` test removed from searchEvidence -> this test failed (one line filled all five)
-  it('a line stored once for each of six competencies is one result, and leaves room for the next line', async () => {
+  // SAFETY: mutation check: provenance left out of `line` -> this test failed (the claim hidden behind the backed copy)
+  it('a line stored for each of six competencies is one result for each provenance, and leaves room for the next line', async () => {
     const before = saraProfile;
     const copies = Array.from({ length: 6 }, (_, n) => ({
       ...itemOf(`i-copy-${n}`, 'p-sara', true),
       sourceId: 's-cv',
       excerpt: 'Led the migration.',
+      // Settled per competency: a claim for the last three.
+      provenance: n < 3 ? ('corroborated' as const) : ('claim' as const),
     }));
     const other = { ...itemOf('i-other-line', 'p-sara', true), sourceId: 's-cv' };
     items.push(...copies, other);
     matching = [...copies, other].map((i) => i.id);
     saraProfile = [...copies, other];
     try {
-      expect((await search({}, 'hiring_owner')).map((h) => h.itemId)).toEqual(['i-copy-0', 'i-other-line']);
+      expect((await search({}, 'hiring_owner')).map((h) => [h.itemId, h.provenance])).toEqual([
+        ['i-copy-0', 'corroborated'],
+        ['i-copy-3', 'claim'],
+        ['i-other-line', 'corroborated'],
+      ]);
     } finally {
       items.splice(-7);
       saraProfile = before;

@@ -517,6 +517,21 @@ describe('Scenario Outline: Only what the member may see', () => {
       ]),
     );
     expect(await idsOf(HASSAN, meridian, 'sharded archive')).toEqual([payroll]);
+
+    // One line of one source, linked to both jobs by a copy each, is one result; another source's same words are another.
+    // SAFETY: mutation check: `jobId` added to `line` in searchEvidence -> this test failed (both copies shown)
+    // SAFETY: mutation check: `sourceId` left out of `line` -> this test failed (the other source's item hidden)
+    const same = item(sara, source, 'Compacted the audit backlog.');
+    const { itemIds: copies } = await as(AYESHA, meridian, (ctx) =>
+      evidence.recordEvidence(ctx, { ...same, items: [...same.items, ...same.items] }),
+    );
+    const elsewhere = await record(AYESHA, meridian, same);
+    await link(copies[0] ?? '', sae);
+    await link(copies[1] ?? '', data);
+    await link(elsewhere, sae);
+    const lines = await idsOf(CAMILLE, meridian, 'compacted backlog');
+    expect(lines).toHaveLength(2);
+    expect(lines).toContain(elsewhere);
   });
 
   it('Hassan Barakat, hiring owner granted "Senior AI Engineer", finds the harness', async () => {
