@@ -6,7 +6,7 @@ import * as actions from '../services/recordHire.ts';
  * "Record hire" on a decided pack (AIV-P2-032): the recruiter opens the preview for one advanced member, gives the
  * required reason and confirms; confirm is the only thing that writes. A refused or failed record keeps the preview and
  * the reason; once recorded, the page is read again and shows who recorded the hire and when. Each preview's reason
- * starts from the editable `defaultReason` (AIV-P1-290).
+ * starts from the editable `defaultReason` (AIV-P1-290); reopened for the same person it keeps what was typed.
  */
 export function useRecordHireController(
   { packId }: Pick<PackPage, 'packId'>,
@@ -18,15 +18,20 @@ export function useRecordHireController(
   const [edited, setEdited] = useState(false);
   const [reasonChecked, setReasonChecked] = useState(false);
   const [error, setError] = useState<HireView['error']>(null);
+  const [last, setLast] = useState<string | null>(null);
   const reasonValid = recordHireSchema.shape.reason.safeParse(reason).success;
 
   return {
     choosing,
     onOpen(candidateId) {
       setChoosing(candidateId);
-      setReason(defaultReason);
-      setEdited(false);
       setReasonChecked(false);
+      // A click outside closes the dialog, so what was typed for the same person is kept (AIV-P1-787).
+      if (candidateId !== last) {
+        setReason(defaultReason);
+        setEdited(false);
+      }
+      setLast(candidateId);
       setError(null);
     },
     onCancel: () => setChoosing(null),

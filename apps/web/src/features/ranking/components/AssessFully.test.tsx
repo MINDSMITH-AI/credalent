@@ -69,6 +69,16 @@ describe('Assess fully', () => {
     expect(v.onConfirm).toHaveBeenCalledOnce();
   });
 
+  it('AIV-P1-782: once done, the message links to them where the page lists them', () => {
+    render(
+      <IntlProvider {...intl}>
+        <AssessPreview view={view({ done: 7 })} themHref="#not-assessed" />
+      </IntlProvider>,
+    );
+    expect(screen.getByRole('status').textContent).toBe('7 people moved to full assessment. See them');
+    expect(screen.getByRole('link', { name: 'See them' }).getAttribute('href')).toBe('#not-assessed');
+  });
+
   it('opened from an evidence request, it says she must be assessed first', () => {
     show(view({ preview: { targets: [fatima], why: 'request' } }));
     expect(screen.getByText(/Fatima Al Hammadi must be assessed first: the request asks/)).toBeTruthy();

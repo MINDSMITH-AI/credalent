@@ -1,11 +1,11 @@
 import { defaultLocale, defaultTimeZone, getTranslations } from '@credalent/i18n';
-import { listedLines, roleLabel } from '@credalent/jobs';
+import { APPLICATIONS_TIME_ZONE, dayIn, listedLines, protectedLines, roleLabel } from '@credalent/jobs';
 import type { Route } from 'next';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import type { ReactNode } from 'react';
 import { Rubric } from '@/features/rubric/components/Rubric.tsx';
-import { reviewLink } from '@/features/rubric/domain/rubric.ts';
+import { listingOnApproval, reviewLink } from '@/features/rubric/domain/rubric.ts';
 import { loadRubric } from '@/features/rubric/services/loadRubric.ts';
 import { getCatalogue } from '@/server/jobs';
 import { outboundOn } from '@/server/notifications';
@@ -71,6 +71,7 @@ export default async function RubricPage({ params, searchParams }: PageProps<'/a
       />,
     );
   const header = loadedJob?.header;
+  const deciding = loaded.rubric.review ?? loaded.rubric.approvable;
   return withDescription(
     <RubricEditable
       jobId={jobId}
@@ -87,7 +88,28 @@ export default async function RubricPage({ params, searchParams }: PageProps<'/a
       // An approved job may be listed with its title and description as written: the approval preview quotes each line
       // that asks for a gender, an age, a marital status, a nationality or a photo (AIV-P1-773). A warning: nothing is
       // blocked.
-      flagged={header ? listedLines(header.job.title, header.job.description, header.job.clientId !== null) : []}
+      // The evidence reaches candidates with the approval (AIV-P1-781), except a client's job's, so its lines are read too.
+      flagged={
+        header
+          ? [
+              ...listedLines(header.job.title, header.job.description, header.job.clientId !== null),
+              ...(header.job.clientId === null
+                ? protectedLines((deciding?.competencies ?? []).map((c) => c.evidenceExpected).join('\n'))
+                : []),
+            ]
+          : []
+      }
+      listing={
+        header
+          ? listingOnApproval(header.job, {
+              autoListing: outboundOn(),
+              today: dayIn(new Date(), APPLICATIONS_TIME_ZONE),
+              client: loadedJob?.client ?? null,
+              competencies: deciding?.competencies ?? [],
+            })
+          : null
+      }
+      forClient={header ? header.job.clientId !== null : false}
       outbound={outboundOn()}
     />,
   );

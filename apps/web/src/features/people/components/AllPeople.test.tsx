@@ -79,7 +79,29 @@ const show = (v: AllPeopleView, a: ArchiveView = archive()) =>
 
 const cell = (name: string) => screen.getByRole('row', { name: new RegExp(name) });
 
+const twin = (id: string, email: string) => ({ ...row(id, 'Omar Haddad', []), apart: { email } });
+
 describe('AllPeople', () => {
+  it('AIV-P1-782: offers no "Archived" filter while archiving is off and nobody is archived, and tells two people of one name apart', () => {
+    show(
+      view({ data: { total: 2, rows: [twin('p-1', 'omar.haddad@example.com'), twin('p-2', 'o.haddad@example.com')] } }),
+    );
+    expect(screen.queryByRole('combobox', { name: 'People' })).toBeNull();
+    cleanup();
+    show(view({ data: { total: 1, rows: [twin('p-1', 'omar.haddad@example.com')], anyArchived: true } }));
+    expect(screen.getByRole('combobox', { name: 'People' })).toBeTruthy();
+    cleanup();
+    show(
+      view({ data: { total: 2, rows: [twin('p-1', 'omar.haddad@example.com'), twin('p-2', 'o.haddad@example.com')] } }),
+    );
+    expect(
+      screen
+        .getAllByRole('row')
+        .slice(1)
+        .map((r) => r.textContent?.match(/\S+@example\.com/)?.[0]),
+    ).toEqual(['Haddadomar.haddad@example.com', 'Haddado.haddad@example.com']);
+  });
+
   it('reads where each person is, in words, with no score or rank', () => {
     show(
       view({
@@ -187,7 +209,10 @@ describe('AllPeople', () => {
   it('says when a new application brought a person back, and switches the filter', async () => {
     const onArchivedChange = vi.fn();
     show(
-      view({ onArchivedChange, data: { total: 1, rows: [{ ...row('p-3', 'Hala Saleh', []), wasArchivedAt: at }] } }),
+      view({
+        onArchivedChange,
+        data: { total: 1, anyArchived: true, rows: [{ ...row('p-3', 'Hala Saleh', []), wasArchivedAt: at }] },
+      }),
     );
     expect(cell('Hala').textContent).toContain('Was archived on 14 November 2026');
     await chooseOption(userEvent, screen.getByRole('combobox', { name: 'People' }), 'archived');

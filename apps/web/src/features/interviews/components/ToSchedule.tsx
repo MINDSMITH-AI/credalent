@@ -129,7 +129,8 @@ function Due({ row, onSelect }: { row: InterviewRow; onSelect: (id: string) => v
       <button
         type="button"
         onClick={() => onSelect(row.id)}
-        className="min-w-0 flex-1 basis-40 cursor-pointer text-start"
+        // Its own line, so the name and job are not squeezed by the chip and button (AIV-P1-787).
+        className="min-w-0 basis-full cursor-pointer text-start"
       >
         <b className="block">{name}</b>
         <span className="block text-meta text-text-2">
@@ -189,15 +190,16 @@ function Person({ row, view, schedule }: { row: InterviewRow; view: CalendarView
                 })}
             <Match row={row} />
             <OfferStatus row={row} />
+            {/* Under the name, not beside it, where it wrapped the text in the narrow column (AIV-P1-787). An offer
+                waiting for the candidate's choice says so above: not "To schedule" as well (AIV-P1-784). */}
+            {!offered && (
+              <span className="mt-1 flex">
+                <Chip tone="info" icon={<ClockIcon className="size-3.5" />}>
+                  {c('chip')}
+                </Chip>
+              </span>
+            )}
           </>
-        }
-        action={
-          // An offer waiting for the candidate's choice says so under the name: not "To schedule" as well (AIV-P1-784).
-          !offered && (
-            <Chip tone="info" icon={<ClockIcon className="size-3.5" />}>
-              {c('chip')}
-            </Chip>
-          )
         }
       >
         {times && (

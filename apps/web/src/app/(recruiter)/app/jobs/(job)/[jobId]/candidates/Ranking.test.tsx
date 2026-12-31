@@ -131,6 +131,12 @@ const six = [
   unscored(6, { state: 'assessing', retry: null }, 'cv-f.pdf'),
 ];
 
+const rankingPage = (rows: CandidateRow[]) => (
+  <IntlProvider {...intl}>
+    <Ranking canSendEvidence followUpPolicy={POLICY} jobId={JOB} awaitingRubric={false} rows={rows} bulkActions={[]} />
+  </IntlProvider>
+);
+
 const showRanking = (rows: CandidateRow[], awaitingRubric = false, bulkActions: BulkActionId[] = []) =>
   render(
     <IntlProvider {...intl}>
@@ -665,6 +671,7 @@ const omarSurvivor = {
     { job: 'Staff Backend Engineer', stage: 'in_process' as const, sources: ['linkedin' as const], keepsStage: null },
   ],
   evidenceSources: 2,
+  score: null,
 };
 const possibleOmar: RowDuplicates = {
   personId: OMAR_2,
@@ -687,6 +694,7 @@ const possibleOmar: RowDuplicates = {
           { job: 'Staff Backend Engineer', stage: 'new', sources: ['whatsapp'], keepsStage: 'in_process' },
         ],
         evidenceSources: 1,
+        score: null,
       },
     },
   ],
@@ -724,6 +732,19 @@ describe('Scenario: A likely duplicate needs a person (AIV-P1-018)', () => {
     if (!possible) throw new Error('possibleOmar has a possible duplicate');
     showRanking([{ ...omarRow, duplicates: { ...possibleOmar, possible: [{ ...possible, from: null }] } }]);
     expect(notAssessed().textContent).toContain('Possible duplicate of Omar Al Suwaidi: same name.Merge?');
+  });
+
+  it('AIV-P1-782: before anything changes the preview states both scores and that the one who stays is assessed again', async () => {
+    const [possible] = possibleOmar.possible;
+    if (!possible || !('survivor' in possible)) throw new Error('possibleOmar has a possible duplicate');
+    const survivor = { ...possible.survivor, score: { backed: 62, upTo: 80 } };
+    showRanking([{ ...omarRow, duplicates: { ...possibleOmar, possible: [{ ...possible, survivor }] } }]);
+    await userEvent.click(screen.getByRole('button', { name: 'Merge?' }));
+    const dialog = screen.getByRole('dialog').textContent;
+    expect(dialog).toContain('Score on this job62 of 100 backed by evidence · up to 80 if claims hold');
+    expect(dialog).toContain('Score on this jobNot assessed for this job');
+    expect(dialog).toContain('Omar Al Suwaidi is assessed again on the combined evidence, so the score can change.');
+    expect(fake.merge).not.toHaveBeenCalled();
   });
 
   // AIV-P1-474: every earlier record is named, the one sharing contact first, each with its own "Merge?".
@@ -812,10 +833,10 @@ describe('Scenario: Merge preview', () => {
     // AIV-P1-475: each record's name, emails, phones and files, side by side; what does not match is marked.
     expect(dialog.textContent).toContain(
       'Omar Al Suwaidi (stays)NameOmar Al SuwaidiEmailomar.alsuwaidi@example.comDifferentPhone+971500000101' +
-        'CV and filesomar-al-suwaidi.pdf (opens in a new tab) added 3 November 2026Staff Backend EngineerStage: In processLinkedIn2 evidence sources',
+        'Score on this jobNot assessed for this jobCV and filesomar-al-suwaidi.pdf (opens in a new tab) added 3 November 2026Staff Backend EngineerStage: In processLinkedIn2 evidence sources',
     );
     expect(dialog.textContent).toContain(
-      'Omar Alsuwaidi (merged in)NameOmar AlsuwaidiEmailo.suwaidi@example.comDifferentPhoneNone on fileCV and filesFile (opens in a new tab) added 12 November 2026',
+      'Omar Alsuwaidi (merged in)NameOmar AlsuwaidiEmailo.suwaidi@example.comDifferentPhoneNone on fileScore on this jobNot assessed for this jobCV and filesFile (opens in a new tab) added 12 November 2026',
     );
     // The file opens through the 5-minute link route by its opaque id, in a new tab, never a URL holding the file.
     const file = within(dialog).getByRole('link', { name: /^omar-al-suwaidi\.pdf\s*\(opens in a new tab\)$/ });
@@ -871,10 +892,10 @@ describe('Scenario: Merge preview', () => {
     const dialog = screen.getByRole('dialog', { name: 'Preview: merge Arjun Menon into Kristine Dela Cruz' });
     expect(within(dialog).getByText('Same phone')).toBeTruthy();
     expect(dialog.textContent).toContain(
-      'NameKristine Dela CruzDifferentEmailkristine.delacruz@example.comDifferentPhone+447700900202CV and filesNone on file',
+      'NameKristine Dela CruzDifferentEmailkristine.delacruz@example.comDifferentPhone+447700900202Score on this jobNot assessed for this jobCV and filesNone on file',
     );
     expect(dialog.textContent).toContain(
-      'NameArjun MenonDifferentEmailarjun.menon@example.comDifferentPhone+447700900202CV',
+      'NameArjun MenonDifferentEmailarjun.menon@example.comDifferentPhone+447700900202Score on this jobNot assessed for this jobCV',
     );
     expect(within(dialog).getByRole('button', { name: 'Merge' }).hasAttribute('disabled')).toBe(true);
   });
@@ -1759,6 +1780,39 @@ describe('Feature: CV reading status (AIV-P1-165 §7)', () => {
 
   // mutation check: useLiveRefresh(true) -> this test failed (refreshed with nothing in progress); useLiveRefresh(false) ->
   // this test failed (no refresh)
+  // SAFETY: mutation check: dropped the read after the last score -> this test failed (no refresh)
+  it('AIV-P1-782: once the last is assessed the page is read once more, so the header agrees, and the stage reads "Assessed"', () => {
+    const last = { ...scoredRow(2, 'Arjun Menon', 62, 80, []), stage: 'assessing' as const };
+    const { rerender } = render(rankingPage([unscored(2, { state: 'assessing', retry: null }, 'cv-a.pdf')]));
+    expect(fake.refresh).not.toHaveBeenCalled();
+    rerender(rankingPage([last]));
+    expect(fake.refresh).toHaveBeenCalledTimes(1);
+    rerender(rankingPage([last]));
+    expect(fake.refresh).toHaveBeenCalledTimes(1);
+    expect(bodyRows()[0]?.textContent).toContain('Assessed');
+    expect(bodyRows()[0]?.textContent).not.toContain('Assessing');
+  });
+
+  it('AIV-P1-782: someone with no CV gets "Add CV" on the job’s Add CVs page; equal scores say which comes first', () => {
+    showRanking([
+      scoredRow(1, 'Sara Al Qahtani', 68, 90, []),
+      scoredRow(2, 'Arjun Menon', 68, 84, []),
+      {
+        ...unscored(3, { state: 'noCv', retry: null }, ''),
+        name: 'Rana Malik',
+        fileName: undefined,
+        addCv: true,
+      } as never,
+    ]);
+    expect(screen.getByRole('link', { name: 'Add CV: Rana Malik' }).getAttribute('href')).toBe(
+      `/app/jobs/${JOB}/import`,
+    );
+    expect(screen.queryByRole('button', { name: /Assess fully/ })).toBeNull();
+    expect(
+      screen.getByText('When two scores backed by evidence are equal, the higher “up to” score comes first.'),
+    ).toBeTruthy();
+  });
+
   it('refreshes itself every few seconds while any CV is read or assessed, and stops when none is', () => {
     vi.useFakeTimers();
     try {

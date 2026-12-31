@@ -56,7 +56,10 @@ vi.mock('@/server/files', () => ({ getFiles: () => storage }));
 vi.mock('@/server/jobs', () => ({
   getJobs: () => ({ createJobWithDraftRubric, savedForRequest }),
   getCatalogue: () => ({
-    getPublishedCatalogue: async () => (await import('@/test/catalogue-v1.ts')).CATALOGUE_V1,
+    getPublishedCatalogue: async () => ({
+      ...(await import('@/test/catalogue-v1.ts')).CATALOGUE_V1,
+      skills: [{ key: 'rag_evaluation', name: 'RAG evaluation', aliases: [{ alias: 'RAG evals' }] }],
+    }),
   }),
 }));
 vi.mock('next/cache', () => ({ revalidatePath: () => undefined }));
@@ -170,6 +173,17 @@ describe('addJob (server action)', () => {
           },
         ],
       }),
+    );
+  });
+
+  // AIV-P1-781 (F75): one need has one level.
+  it('starts a skill its competency names at that competency’s level and importance', async () => {
+    const named = { ...competency, name: 'Strong RAG evals', levelNeeded: 4, type: 'mandatory' };
+    const skills = JSON.stringify([{ key: 'rag_evaluation', source: 'platform', competencies: [named.name] }]);
+    await submit({ ...job, rubric: JSON.stringify([named]), skills });
+    expect(createJobWithDraftRubric).toHaveBeenCalledWith(
+      expect.anything(),
+      expect.objectContaining({ skills: [expect.objectContaining({ levelNeeded: 4, type: 'mandatory' })] }),
     );
   });
 

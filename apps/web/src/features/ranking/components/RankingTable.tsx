@@ -8,6 +8,8 @@
 //   arrow in a row's # cell (AIV-P1-692) opens what the ranked list's row did (cited reason, competencies as tags
 //   with their points, open profile, invite, duplicates);
 // - the toolbar (suggestion buckets, search, stage, missing evidence, Columns, Export CSV) sits above the table;
+// - every closed row is one height (AIV-P1-787): the candidate cell holds the name and one line under it (tags, the
+//   address that tells two names apart), and the actions column sticks to the end of a table wider than its card;
 // - every row is one line (AIV-P1-685, #1692, owner 19 Dec 2026): the table opens on #, candidate (avatar, name), score
 //   (the shared ScoreWithUncertainty: "68 of 100", solid backed, hatched claim and "up to 84 if claims hold"),
 //   evidence coverage (headed "At the needed level", "4 of 6": the copy rules ban the words "evidence coverage",
@@ -43,6 +45,7 @@
 import { useTimeZone, useTranslations, zoneLabel } from '@credalent/i18n/react';
 import {
   Button,
+  buttonClassName,
   DataTable,
   Note,
   Pager,
@@ -64,6 +67,7 @@ import { removable } from '@/features/remove-from-job';
 import type { ChooseView } from '../domain/choose.ts';
 import type { DuplicatesView } from '../domain/duplicates.ts';
 import { SORT_COLUMNS, type RankingSort } from '../domain/listState.ts';
+import { tiedOnBacked } from '../domain/order.ts';
 import { nextAction } from '../domain/nextAction.ts';
 import { packHref, type PackView } from '../domain/pack.ts';
 import {
@@ -362,6 +366,7 @@ export function RankingTable({
       </div>
       {/* AIV-P1-263: each bucket narrows the list shown; every row keeps its overall rank and nothing changes. */}
       {ready && ready.assessed > 0 && <RankingToolbar view={ready} />}
+      {ready && tiedOnBacked(ready.matching) && <p className="text-body text-text-2">{t('tiedOnBacked')}</p>}
       {choose && <ChooseOutcome view={choose} />}
       {choose && <ChooseForInterview view={choose} />}
       {pack && ready && (
@@ -515,9 +520,30 @@ const notAssessedColumns = (
     id: 'actions',
     header: actions,
     actions: true,
-    cell: (row) => (row.assess && assess ? <AssessRow row={row} view={assess} /> : null),
+    cell: (row) =>
+      row.addCv ? (
+        <AddCvLink row={row} jobId={jobId} />
+      ) : row.assess && assess ? (
+        <AssessRow row={row} view={assess} />
+      ) : null,
   },
 ];
+
+/** Someone with no CV: it is added on the job's Add CVs page, which knows them by the address in it (AIV-P1-782). */
+function AddCvLink({ row, jobId }: { row: CandidateRow; jobId: string }) {
+  const t = useTranslations('ranking');
+  const name = labelName(row, t('unnamed'), t('nameNotReadFile', { file: row.fileName ?? '' }));
+  return (
+    // jobPageHref builds the path from the job id, which typed routes cannot check.
+    <Link
+      href={jobPageHref(jobId, 'import') as Route}
+      aria-label={t('addCvFor', { name })}
+      className={buttonClassName('secondary')}
+    >
+      {t('addCv')}
+    </Link>
+  );
+}
 
 /** "1 of 3 must-haves mentioned in CV: …" (AIV-P2-159): the person's claim, never a score (AGENTS.md 1.6). */
 function Mentions({ mentions }: { mentions: NonNullable<CandidateRow['mentions']> }) {

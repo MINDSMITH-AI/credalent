@@ -9,7 +9,7 @@ import { useAskAssistant } from '@/features/assistant';
 import { Rubric } from '@/features/rubric/components/Rubric.tsx';
 import { CodeReadingSwitch } from '@/features/rubric/components/CodeReadingSwitch.tsx';
 import { RubricDecision, RubricDecisionActions } from '@/features/rubric/components/RubricDecision.tsx';
-import { approverView, decisionPanel, type RubricView } from '@/features/rubric/domain/rubric.ts';
+import { approverView, decisionPanel, type ApprovalListing, type RubricView } from '@/features/rubric/domain/rubric.ts';
 import { useCodeReadingController } from '@/features/rubric/hooks/useCodeReadingController.ts';
 import { useRubricDecisionController } from '@/features/rubric/hooks/useRubricDecisionController.ts';
 import { useRubricEditController } from '@/features/rubric/hooks/useRubricEditController.ts';
@@ -33,6 +33,10 @@ type Props = {
   saved: boolean;
   /** Title and description lines that ask for a protected trait, quoted in the approval preview (AIV-P1-773). */
   flagged: Pick<ProtectedLine, 'line' | 'asks'>[];
+  /** What approving does to the job's place on the public Jobs page, said in the preview (AIV-P1-781). */
+  listing: ApprovalListing;
+  /** An agency client's job. */
+  forClient: boolean;
 };
 
 /**
@@ -54,6 +58,8 @@ export function RubricEditable({
   saved,
   codeReading,
   flagged,
+  listing,
+  forClient,
 }: Props) {
   const justSaved = useJobSavedNotice(saved);
   const editor = useRubricEditController(jobId, rubric.edit, rubric.skillOptions);
@@ -94,6 +100,9 @@ export function RubricEditable({
               canReturn={canReturn}
               canSend={canSend}
               flagged={flagged}
+              listing={listing}
+              canKeepOff={canEdit}
+              forClient={forClient}
             />
           ) : undefined
         }

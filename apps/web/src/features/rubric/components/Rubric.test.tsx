@@ -199,6 +199,7 @@ describe('Approved version line', () => {
     expect(screen.getByText('Approved')).toBeTruthy();
     // Nothing is open, so an edit makes the next version; a pending owner reads as invited.
     expect(screen.getByText('Editing a weight creates version 2')).toBeTruthy();
+    expect(screen.getByText('Editing a weight creates a new version that needs approval again.')).toBeTruthy();
     expect(screen.getByRole('heading', { name: 'Hiring owner: invited Huda Client, not yet accepted' })).toBeTruthy();
   });
 
@@ -232,6 +233,8 @@ describe('Approved version line', () => {
     expect(screen.getByText('Approved')).toBeTruthy();
     expect(screen.queryByText('Draft, needs approval')).toBeNull();
     expect(screen.getByText('Edits go into version 3, not yet approved')).toBeTruthy();
+    // AIV-P1-781 (F76): one statement about versions while one is open.
+    expect(screen.queryByText(/creates (a new )?version/)).toBeNull();
   });
 
   it('keeps the version line on screen while editing', () => {

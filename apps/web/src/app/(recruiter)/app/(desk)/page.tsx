@@ -73,12 +73,14 @@ export default async function DeskPage() {
             hires={desk.hires}
           />
           {/* Charts first, then the two lists side by side from 1280 px; the page scrolls as a whole (owner, 15 Dec 2026). */}
-          <div className="grid gap-6 md:grid-cols-2 xl:grid-cols-3">
+          {/* A chart with nothing to draw leaves no hole in the row. */}
+          <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,300px),1fr))] gap-6 empty:hidden">
             <PipelineChart jobs={jobs} />
             <EvidenceByJob jobs={jobs} />
             <WaitingChart ages={you} />
           </div>
-          <div className="grid items-start gap-6 xl:grid-cols-[minmax(0,1fr)_26rem]">
+          {/* R-Desk's split, 1.76 to 1; with no jobs card the lists take the whole width (AIV-P1-787). */}
+          <div className={`grid items-start gap-6 ${desk.jobs ? 'xl:grid-cols-[minmax(0,1.76fr)_minmax(0,1fr)]' : ''}`}>
             <div className="flex min-w-0 flex-col gap-6">
               <DeskActionCards items={desk.you} clients={desk.clientsReceived} answered={desk.answered} />
               <MovingOnItsOwn items={desk.others} />

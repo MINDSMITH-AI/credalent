@@ -43,11 +43,14 @@ const saved = (count: number, created = true) => ({
 });
 
 /** The check before adding (AIV-P1-102): every CV someone new, unless `known` names its person. */
-const checkOf = (known: Record<string, string> = {}) =>
+const checkOf = (known: Record<string, string> = {}, emails: Record<string, string[]> = {}) =>
   vi.fn(async (input: { fileIds: string[] }) => ({
     ok: true as const,
     checks: input.fileIds.map((fileId) => ({
       fileId,
+      sha256: fileId,
+      emails: emails[fileId] ?? [],
+      byEmail: fileId in emails && fileId in known,
       key: known[fileId] ?? fileId,
       known: fileId in known,
       name: null,
@@ -322,6 +325,35 @@ describe('Scenario: Nothing is added until I confirm', () => {
     expect([files, people, merged, [...repeats]]).toEqual([3, 2, 1, [result.current.rows[1]?.key]]);
   });
 
+  // AIV-P1-782: the list is checked ten at a time, so the rule "no other CV holds the address" is finished here.
+  it('a CV known by its address is sent with the person shown; one whose address a later CV holds is someone new', async () => {
+    const arjun = '0190d4a2-0000-7000-8000-00000000a001';
+    const address = 'arjun.menon@example.com';
+    const known = { [idOf('cv-sample-1.pdf')]: arjun };
+    const alone = setup(undefined, undefined, checkOf(known, { [idOf('cv-sample-1.pdf')]: [address] }));
+    await pick(alone.result, [pdf(1), pdf(2)]);
+    act(() => alone.result.current.onSourceChange('email'));
+    act(() => alone.result.current.onConfirmedChange(true));
+    await act(async () => alone.result.current.onSubmit());
+    expect(alone.addApplicants).toHaveBeenCalledWith(
+      expect.objectContaining({ matched: [{ fileId: idOf('cv-sample-1.pdf'), personId: arjun }] }),
+    );
+
+    // An agency's address: on the 1st CV and, a call later, on the 12th.
+    const agency = { [idOf('cv-sample-1.pdf')]: [address], [idOf('cv-sample-12.pdf')]: [address] };
+    const shared = setup(undefined, undefined, checkOf(known, agency));
+    await pick(
+      shared.result,
+      Array.from({ length: 12 }, (_, i) => pdf(i + 1)),
+    );
+    await waitFor(() => expect(shared.result.current.check.files).toBe(12));
+    expect(shared.result.current.rows[0]?.check).toMatchObject({ known: false, byEmail: false, onJob: false });
+    act(() => shared.result.current.onSourceChange('email'));
+    act(() => shared.result.current.onConfirmedChange(true));
+    await act(async () => shared.result.current.onSubmit());
+    expect(shared.addApplicants.mock.calls[0]?.[0]).not.toHaveProperty('matched');
+  });
+
   it('a refused check is shown, not retried by itself, and nothing can be added', async () => {
     const refused = vi.fn(async () => ({ ok: false as const, error: 'notAccepted' as const }));
     const { result } = setup(undefined, undefined, refused as never);
@@ -586,10 +618,10 @@ describe('A zip, a folder and more than one save (AIV-P2-166)', () => {
     expect(result.current.leftOut).toEqual([]);
   });
 
-  it('300 CVs: checked in calls of at most 200, one person merged across them', async () => {
+  it('300 CVs: checked in calls of at most 10, one person merged across them', async () => {
     const checkCvs = checkOf({ [idOf('cv-sample-1.pdf')]: 'p1', [idOf('cv-sample-300.pdf')]: 'p1' });
     const { result } = await ready(vi.fn<Save>(), 300, checkCvs);
-    expect(Math.max(...checkCvs.mock.calls.map(([input]) => input.fileIds.length))).toBe(200);
+    expect(Math.max(...checkCvs.mock.calls.map(([input]) => input.fileIds.length))).toBe(10);
     expect(result.current.check).toMatchObject({ files: 300, people: 299, merged: 1 });
   });
 

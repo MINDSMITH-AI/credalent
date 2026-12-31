@@ -12,6 +12,9 @@ const checked = (n: string, person: string, check: Partial<NonNullable<CvRow['ch
   check: {
     fileId: `0190d4a2-0000-7000-8000-00000000000${n}`,
     key: person,
+    sha256: n,
+    emails: [],
+    byEmail: false,
     known: true,
     name: null,
     onJob: false,

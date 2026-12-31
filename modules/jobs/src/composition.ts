@@ -218,11 +218,15 @@ export function createApplyReads(db: Db, now: () => Date = () => new Date()): Ap
         if (state !== 'open')
           return state === 'closed' && applicationsCloseOn ? { closedOn: applicationsCloseOn } : null;
         const rubric = await approvedRubric(tx, workspaceId, found.jobId);
+        const forClient = Boolean((await jobAsSystem(tx, workspaceId, found.jobId))?.clientId);
         return rubric
           ? {
               workspaceId,
               ...found,
-              competencies: heaviestTwo(rubric.competencies),
+              // SAFETY: read from the guide, not the listing, so a client's job is given the general sentence here too (AIV-P1-781).
+              competencies: heaviestTwo(rubric.competencies).map((c) =>
+                forClient ? { ...c, candidateEvidence: null } : c,
+              ),
               competencyCount: rubric.competencies.length,
             }
           : null;

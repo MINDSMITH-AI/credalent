@@ -28,6 +28,7 @@ import {
   FIELDS,
   onJobOf,
   peopleOf,
+  usableRows,
   type Added,
   type SheetActionError,
   type SheetField,
@@ -43,7 +44,8 @@ import {
 //   unusable row by its number only; AIV-P1-214 adds the artboard's "Duplicates and submissions" column with the Add
 //   CVs check's "Also in" and "Submitted to" flags, and the caption's "already submitted to this client" clause;
 // - no "New" or "Duplicate merged" in that column: a row is matched by its email only, so a person with no other job
-//   reads the same as someone new, and nothing in a sheet is merged; the column is empty for both;
+//   reads the same as someone new; the column is empty for both. A row of a person listed above it reads "Same person as
+//   row 2" and is not counted again (AIV-P1-782);
 // - no "Work found" and "Consent" columns: no CV is read before the add, and nobody is held back one by one
 //   (AIV-P1-104), as in "Add applicants";
 // - a row whose person is already on this job (AIV-P1-172) is one of those rows, "Already on this job", not a table row;
@@ -210,13 +212,19 @@ function Mapping(p: Exclude<Props, { readOnly: true }> & { view: SheetImportView
   );
 }
 
-type Person = Extract<SheetImportView['rows'][number], { problem: null }>;
+type Person = ReturnType<typeof usableRows>[number];
 
 /** A row's flags from the Add CVs check (AIV-P1-214), the same words and icons; a warning, never a block. */
 function FlagsCell({ person }: { person: Person }) {
   const t = useTranslations('addApplicants.check');
+  const ts = useTranslations('sheetImport.check');
   return (
     <span className="flex flex-wrap items-center gap-1">
+      {person.repeatOf !== null && (
+        <Chip tone="info" icon={<PeopleIcon />}>
+          {ts('repeat', { row: person.repeatOf })}
+        </Chip>
+      )}
       {person.alsoIn.map((title) => (
         <Chip key={title} tone="info" icon={<PeopleIcon />}>
           {t('alsoInChip', { title })}
@@ -236,7 +244,7 @@ function Check(p: Exclude<Props, { readOnly: true }> & { view: SheetImportView }
   const t = useTranslations('sheetImport.check');
   const tSheet = useTranslations('sheetImport');
   const tc = useTranslations();
-  const people = peopleOf(p.view) as Person[];
+  const people = peopleOf(p.view);
   const onJob = onJobOf(p.view);
   const submitted = people.filter((r) => r.submitted).length;
   const notes = p.view.rows.flatMap((r): { row: number; message: ReactNode }[] =>
@@ -271,7 +279,7 @@ function Check(p: Exclude<Props, { readOnly: true }> & { view: SheetImportView }
           ascendingLabel: tCards('ascending'),
           descendingLabel: tCards('descending'),
         }}
-        rows={people}
+        rows={usableRows(p.view)}
         getRowId={(r) => String(r.row)}
         emptyMessage={t('nobody')}
       />

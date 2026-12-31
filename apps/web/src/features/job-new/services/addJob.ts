@@ -8,7 +8,7 @@ import { z } from 'zod';
 import { getFiles } from '@/server/files';
 import { getCatalogue, getJobs } from '@/server/jobs';
 import { inActiveWorkspace } from '@/server/workspace';
-import { nameKey } from '@credalent/jobs';
+import { askedByCompetencies, nameKey } from '@credalent/jobs';
 import { parseRubric, parseSkills } from '../domain/draft.ts';
 import { CONTENT_TYPE_OF, fileKind, MAX_JOB_FILE_BYTES } from '../domain/jobFile.ts';
 import { formValues, parseNewJobForm, type NewJobState } from '../domain/jobNew.ts';
@@ -51,13 +51,18 @@ export async function addJob(_previous: NewJobState, form: FormData): Promise<Ne
   const first = competencies[0]?.name ?? '';
   const skills = kept.map((s) => {
     const under = competencies.filter((c) => s.competencies.some((n) => nameKey(n) === nameKey(c.name)));
+    const known = s.source === 'platform' ? catalogue.skills.find((k) => k.key === s.key) : undefined;
     return {
       skillKey: s.key,
       source: s.source,
       competencies: under.length ? under.map((c) => c.name) : [first],
-      // shortcut: every kept skill starts at level 3, desirable, no weight; the recruiter adjusts it on the rubric, let the draft set them if that is a chore.
-      levelNeeded: 3,
-      type: 'desirable' as const,
+      // One need has one level (AIV-P1-781): a skill its competency names starts at that competency's.
+      // shortcut: any other kept skill, and a workspace's own one, starts at level 3, desirable; the recruiter adjusts it on
+      // the guide, which points out a competency that asks otherwise. Let the draft set them if that is a chore.
+      ...((known && askedByCompetencies([known.name, ...known.aliases.map((a) => a.alias)], under)) ?? {
+        levelNeeded: 3,
+        type: 'desirable' as const,
+      }),
       weightPercent: null,
     };
   });

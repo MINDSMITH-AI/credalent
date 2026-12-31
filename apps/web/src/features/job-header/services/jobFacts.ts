@@ -35,21 +35,20 @@ export async function loadJobFacts(ctx: WorkspaceContext, jobIds: readonly strin
     (p) => p.jobId,
   );
   const rankings = await getAssessment().listApplicantRankings(ctx, jobIds);
-  const imported = await getIntake().countApplicationsForJobs(ctx, jobIds);
+  const people = await getIntake().peopleOnJobs(ctx, jobIds);
   const assessed = await assessedRankings(ctx, rankings);
   for (const id of jobIds) {
     // The ranking lists the candidates assessed on the approved version who still apply (`countAssessed`'s count), so
     // "N of M" never exceeds M; `listRankings` does not filter by applicants. "People with evidence" is `evidenceFound`'s,
     // as Value counts it (AIV-P1-326).
-    // shortcut: these counts still include anyone removed from the job (AIV-P1-465), which the ranking page leaves out;
-    // read the job's applicants here too if the stepper's figure and the ranking's heading must agree.
+    // Without anyone removed or withdrawn, as the ranking page counts (AIV-P1-782).
     const ranking = rankings[id];
     if (!ranking) throw new ForbiddenError();
-    const rows = assessed.get(id) ?? [];
+    const rows = (assessed.get(id) ?? []).filter((r) => people.get(id)?.has(r.candidateId));
     const jobPacks = packs.get(id) ?? [];
     facts.set(id, {
       ...evidenceFound(rows),
-      imported: imported.get(id) ?? 0,
+      imported: people.get(id)?.size ?? 0,
       round: latestRound(interviews.get(id) ?? []),
       interviews: interviewCounts(interviews.get(id) ?? [], ctx.userId, isAdmin(ctx.role)),
       packReady: jobPacks.some((p) => p.status === 'ready'),

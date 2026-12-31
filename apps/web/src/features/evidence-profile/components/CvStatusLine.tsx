@@ -70,7 +70,10 @@ export function CvStatusLine({
   const problem = target && retry?.problemFor(target);
   return (
     <span className="inline-flex flex-wrap items-center gap-2">
-      <StatusBadge status={BADGE[cv.state]} label={reading ?? t(WORDS[cv.state])} />
+      <StatusBadge
+        status={BADGE[cv.state]}
+        label={reading ?? (cv.uncited ? t('uncited', { count: cv.uncited }) : t(WORDS[cv.state]))}
+      />
       {target && retry && (
         <IconButton
           icon={<RefreshCw className="size-4" aria-hidden="true" />}

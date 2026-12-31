@@ -4,6 +4,7 @@ import {
   approverView,
   canSave,
   decisionPanel,
+  listingOnApproval,
   newCompetency,
   reviewLink,
   reviewPath,
@@ -243,4 +244,32 @@ describe('skillIssue', () => {
     expect(skillIssue([skill(null, [])], comps)).toBe('competency');
     expect(skillIssue([skill(null, ['Removed one'])], comps)).toBe('competency');
   });
+});
+
+// AIV-P1-781 (F77): the preview says what the jobs module's automatic listing will do.
+describe('listingOnApproval', () => {
+  const job = {
+    stage: 'defining_rubric' as const,
+    hiddenFromCandidates: false,
+    published: false,
+    applicationsCloseOn: null,
+    title: 'Platform Engineer',
+    location: 'Dubai',
+  };
+  const o = { autoListing: true, today: '2026-12-31', client: null, competencies: [{ name: 'API design' }] };
+
+  it('an open job goes public, on its close day too; one already listed stays', () => {
+    expect(listingOnApproval(job, o)).toBe('goesPublic');
+    expect(listingOnApproval({ ...job, applicationsCloseOn: '2026-12-31' }, o)).toBe('goesPublic');
+    expect(listingOnApproval({ ...job, published: true }, o)).toBe('staysPublic');
+    expect(listingOnApproval(job, { ...o, client: 'Falcon Pay' })).toBe('goesPublic');
+  });
+
+  it.each([
+    ['closed', { ...job, stage: 'closed' as const }, o],
+    ['hidden', { ...job, hiddenFromCandidates: true }, o],
+    ['past its close day', { ...job, applicationsCloseOn: '2026-12-30' }, o],
+    ['in the pilot', job, { ...o, autoListing: false }],
+    ['named after its client', { ...job, title: 'Engineer at FALCON PAY' }, { ...o, client: 'Falcon Pay' }],
+  ])('says nothing for a job %s', (_case, which, options) => expect(listingOnApproval(which, options)).toBeNull());
 });

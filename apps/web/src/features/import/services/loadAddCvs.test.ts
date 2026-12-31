@@ -78,6 +78,19 @@ describe('loadAddCvs', () => {
     });
   });
 
+  it('AIV-P1-782: someone removed from the job is in none of its counts', async () => {
+    fake.workspace.mockImplementation(async (fn: (c: typeof ctx) => Promise<unknown>) => ({ value: await fn(ctx) }));
+    fake.applicants.mockResolvedValue([
+      applicant('p-sara', 'Sara Al Qahtani'),
+      { ...applicant('p-arjun', 'Arjun Menon'), stage: 'removed' },
+    ]);
+    fake.ranking.mockResolvedValue({ status: 'ranked', rubricVersionId: 'r1', rows: [] });
+    fake.cvs.mockResolvedValue([]);
+    fake.rubric.mockResolvedValue(null);
+    expect(await loadAddCvs(JOB)).toMatchObject({ received: 1, assessed: 0 });
+    expect(fake.cvs.mock.calls[0]?.[2]).toEqual(['p-sara']);
+  });
+
   it('an applicant with no CV on record long after arriving does not hold the page on "Reading"', async () => {
     fake.workspace.mockImplementation(async (fn: (c: typeof ctx) => Promise<unknown>) => ({ value: await fn(ctx) }));
     fake.applicants.mockResolvedValue([applicant('p-sara', 'Sara Al Qahtani'), applicant('p-youssef', 'Youssef Aziz')]);

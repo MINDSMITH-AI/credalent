@@ -178,6 +178,8 @@ export type CvStatusView = {
   mappingFailed: MappingFailureReason | null;
   /** Mapped, and nothing links to the job's competencies (AIV-P1-468): read, but found nothing that speaks to them. */
   nothingFound: boolean;
+  /** With `nothingFound`: how many lines were read and could not be used (AIV-P1-782); absent when none. */
+  uncited?: number;
 };
 
 /** How a CV's latest read stands, beside its status. */
@@ -312,21 +314,23 @@ export function cvParseUseCases(
     const newest = await cvStoreFor(ctx.tx).newestPerCandidate(ctx.workspaceId, candidateIds);
     const cvs = new Map(newest.map(({ candidateId, ...cv }) => [candidateId, readState(cv)]));
     const empty = new Map(
-      (await mappings.withoutLinks(ctx.workspaceId, jobIds, candidateIds)).map((r) => [forJob(r), r.createdAt]),
+      (await mappings.withoutLinks(ctx.workspaceId, jobIds, candidateIds)).map((r) => [forJob(r), r]),
     );
     const asked = new Map(newest.map((c) => [c.candidateId, c.requestedAt]));
     return new Map(
       [...candidatesOf].map(([jobId, ids]) => [
         jobId,
         ids.map((candidateId): CvStatusView => {
-          const emptyAt = empty.get(forJob({ jobId, candidateId }));
+          const run = empty.get(forJob({ jobId, candidateId }));
           const parsedAsked = asked.get(candidateId.toLowerCase());
+          // Only a run made for the current CV: an empty run older than a new upload's parse says nothing of it.
+          const nothingFound = !!run && (!parsedAsked || run.createdAt.getTime() >= parsedAsked.getTime());
           return {
             candidateId,
             cv: cvs.get(candidateId.toLowerCase()) ?? null,
             mappingFailed: failed.get(forJob({ jobId, candidateId })) ?? null,
-            // Only a run made for the current CV: an empty run older than a new upload's parse says nothing of it.
-            nothingFound: !!emptyAt && (!parsedAsked || emptyAt.getTime() >= parsedAsked.getTime()),
+            nothingFound,
+            ...(nothingFound && run.uncited > 0 && { uncited: run.uncited }),
           };
         }),
       ]),

@@ -69,17 +69,18 @@ describe('Scenario: The page reads again while the file is read, and stops when 
 
 describe('Scenario Outline: The success line says what happens to the CVs', () => {
   it.each([
-    ['every CV link was read', { count: 12, read: 12 }, 'added'],
-    ['3 CV links could not be read', { count: 12, read: 9 }, 'addedSome'],
-    ['no CV link could be read', { count: 12, read: 0 }, 'addedNone'],
+    ['every CV link was read', { count: 12, read: 12, unreadable: false }, 'added'],
+    ['3 CV links could not be read', { count: 12, read: 9, unreadable: true }, 'addedSome'],
+    ['no CV link could be read', { count: 12, read: 0, unreadable: true }, 'addedNone'],
+    ['the file had no CV link', { count: 12, read: 0, unreadable: false }, 'addedNoCv'],
   ])('%s', (_case, added, key) => {
     expect(addedKey(added)).toBe(key);
   });
 
   it('reads as the Gherkin says for each case, and the caption names who is already on the job', async () => {
     const t = await getTranslations('en', 'Asia/Dubai');
-    const line = (count: number, read: number) =>
-      t(`sheetImport.${addedKey({ count, read })}`, {
+    const line = (count: number, read: number, unreadable = true) =>
+      t(`sheetImport.${addedKey({ count, read, unreadable })}`, {
         count,
         read,
         missing: count - read,
@@ -90,6 +91,7 @@ describe('Scenario Outline: The success line says what happens to the CVs', () =
     expect(line(12, 0)).toBe(
       '12 people added to Applied AI Engineer. None of their CV links could be read. Add their CVs.',
     );
+    expect(line(3, 0, false)).toBe('3 people added to Applied AI Engineer. Add their CVs to assess them.');
     expect(t('sheetImport.check.captionOnJob', { count: 11, onJob: 1, submitted: 0 })).toBe(
       '11 people to add · 1 already on this job',
     );
@@ -105,11 +107,15 @@ describe('Scenario Outline: The success line says what happens to the CVs', () =
       cv: i < 3 ? ('unreadable' as const) : ('attached' as const),
       alsoIn: [],
       submitted: null,
+      repeatOf: null,
     }));
-    const ready = view({ status: 'ready', rows: [...people, { row: 14, problem: 'on_job' }] });
+    // The first person again, now with a CV: one person, whose CV is read (AIV-P1-782).
+    const again = { row: 15, problem: null, name: 'Person 0', email: 'person.0@example.com', cv: 'attached' as const };
+    const repeat = { ...again, alsoIn: [], submitted: null, repeatOf: 2 };
+    const ready = view({ status: 'ready', rows: [...people, repeat, { row: 14, problem: 'on_job' }] });
     const addSheetImport = vi.fn(async () => ({ ok: true }));
     const { result } = renderHook(() => useSheetImportController(JOB, ready, { addSheetImport } as never));
     await act(() => result.current.onAdd());
-    expect(result.current.added).toEqual({ count: 12, read: 9 });
+    expect(result.current.added).toEqual({ count: 12, read: 10, unreadable: true });
   });
 });

@@ -1,5 +1,6 @@
 import { JobError } from '@credalent/jobs';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { getJobs } from '@/server/jobs';
 import { decideRubric } from './decideRubric.ts';
 
 // AIV-P1-560: an approval refused because a required skill left the library says so. The jobs module is replaced; the
@@ -22,6 +23,20 @@ describe('the "Approve rubric" action', () => {
   it('says when a required skill is no longer in the library', async () => {
     inActiveWorkspace.mockRejectedValueOnce(new JobError('skill_unknown'));
     expect(await decideRubric(approve)).toEqual({ error: 'skillUnknown' });
+  });
+
+  // AIV-P1-781: the preview's choice reaches the approval, and the evidence it showed is what candidates may read.
+  it('passes "Keep this job off the Jobs page" on with the approval', async () => {
+    const approveRubric = vi.fn();
+    vi.mocked(getJobs).mockReturnValue({ approveRubric } as never);
+    inActiveWorkspace.mockImplementation(async (run) => ({ value: await run({}) }));
+    expect(await decideRubric({ ...approve, keepOffJobsPage: true })).toEqual({ ok: true });
+    expect(approveRubric).toHaveBeenCalledWith(
+      {},
+      ID,
+      'Synthetic: ready.',
+      expect.objectContaining({ revision: 0, keepOffJobsPage: true, evidenceShown: true }),
+    );
   });
 
   it('keeps stale and any other failure as they were', async () => {

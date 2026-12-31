@@ -9,11 +9,13 @@
 //   not drawn, because the draft does not say which skill words it left in the description.
 // - The number link is 20 px, as drawn: an inline target in a sentence (WCAG 2.5.8 inline exception), below the house 44 px.
 // - A left-out line the guard words differently from the description is listed with its reason but not struck through.
+// - Lines no competency cites and nothing left out are listed as not used (AIV-P1-781), folded past ten: every line is
+//   accounted for. A list, not the house table: each row is a sentence already shown in full above it.
 // - A line that asks for a gender, an age, a marital status, a nationality or a photo (AIV-P1-773) is listed as left out
 //   of scoring, then one note saying candidates read the description as written: the artboard draws no such warning.
 import { useFormatter, useTranslations } from '@credalent/i18n/react';
 import { Card, EvidenceHighlight, Note, Skeleton } from '@credalent/ui';
-import type { DraftResult } from '../domain/draft.ts';
+import { unusedLines, type DraftResult } from '../domain/draft.ts';
 
 type Drafted = Extract<DraftResult, { status: 'drafted' }>;
 
@@ -95,6 +97,7 @@ export function DescriptionMap(props: Props) {
     ]),
   );
   if (!text && !refused && lines.length === 0) return null;
+  const unused = unusedLines(text, [...citations, ...struck]);
   const asked = lines.filter((note) => note.kind === 'protected').length;
   return (
     <Card as="section" aria-labelledby="description-map" contentClassName="flex flex-col gap-3">
@@ -146,6 +149,19 @@ export function DescriptionMap(props: Props) {
             </Note>
           )}
         </>
+      )}
+      {unused.length > 0 && (
+        <details open={unused.length <= 10}>
+          <summary className="min-h-11 cursor-pointer py-2 text-body font-bold">
+            {t('map.unused', { count: unused.length })}
+          </summary>
+          <p className="text-meta text-text-2">{t('map.unusedNote')}</p>
+          <ul className="mt-2 flex list-disc flex-col gap-1 ps-5 text-meta text-text">
+            {unused.map(({ line, start }) => (
+              <li key={start}>{line}</li>
+            ))}
+          </ul>
+        </details>
       )}
     </Card>
   );

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { Worker } from 'node:worker_threads';
 import { docx, paragraph, pdf, type Line, type Page } from './fixtures.ts';
-import { readSureDocument, readSureIn } from './readSure.ts';
+import { readSureDocument, readSureIn, readWholeText } from './readSure.ts';
 
 // Synthetic cast only (docs/00-product/personas.md).
 const words = [
@@ -199,5 +199,22 @@ describe('the free read of a CV, kept only when sure (AIV-P1-753)', () => {
   it('is not sure, and never throws, for a damaged file or a reader that never answers', async () => {
     expect(await readSureDocument(new TextEncoder().encode('%PDF-1.4 broken'))).toBeNull();
     expect(await readSureDocument(cv(), hang, 200)).toBeNull();
+  });
+});
+
+describe('every word of an untrusted file (AIV-P1-782)', () => {
+  it('reads what the sure reader refuses: columns, headers and hidden text, and a Word file', async () => {
+    const twoColumns = pdf([{ lines: [...lines, [400, 700, 'arjun.menon@example.com']] }]);
+    expect(await readWholeText(twoColumns)).toContain('arjun.menon@example.com');
+    expect(await readWholeText(docx(wordCv, paragraph('arjun.menon@example.com')))).toContain(
+      'arjun.menon@example.com',
+    );
+  });
+
+  it('is null for a file it cannot read whole, never a throw', async () => {
+    expect(await readWholeText(new Uint8Array([1, 2, 3]))).toBeNull();
+    expect(await readWholeText(docx(paragraph('word '.repeat(30_000))))).toBeNull();
+    // SAFETY: mutation check: did not pass `timeoutMs` to inThread -> this test failed (the text was read)
+    expect(await readWholeText(docx(wordCv), 0)).toBeNull();
   });
 });

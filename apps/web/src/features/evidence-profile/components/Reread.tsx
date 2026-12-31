@@ -15,6 +15,8 @@ export function Reread({ state, name, view }: { state: RereadState; name: string
   const outcome = view.outcomeFor(state);
   const counts = plan && typeof plan === 'object' ? plan : null;
   const count = counts ? counts.repositories + counts.profiles + counts.links : 0;
+  const said =
+    outcome === null ? null : typeof outcome === 'number' ? t('queued', { count: outcome, held }) : t(outcome);
   return (
     <>
       <PreviewConfirmCard
@@ -36,9 +38,10 @@ export function Reread({ state, name, view }: { state: RereadState; name: string
         </p>
         {count > 0 && counts && <p className="text-meta text-text-2">{t('breakdown', counts)}</p>}
       </PreviewConfirmCard>
-      {outcome !== null && (
-        <output className="text-meta text-text-2">
-          {typeof outcome === 'number' ? t('queued', { count: outcome, held }) : t(outcome)}
+      {/* The ranking row clamps it, so its whole text is in `title` too. */}
+      {said !== null && (
+        <output title={said} className="text-meta text-text-2">
+          {said}
         </output>
       )}
     </>

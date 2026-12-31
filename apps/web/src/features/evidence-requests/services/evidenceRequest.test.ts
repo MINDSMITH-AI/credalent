@@ -10,6 +10,7 @@ import {
   resendEvidenceRequest,
   saveEvidenceRequestFacts,
   saveEvidenceRequestItemWording,
+  redraftEvidenceRequest,
   saveEvidenceRequestMessage,
   saveEvidenceRequestQuestions,
   sendEvidenceRequests,
@@ -291,6 +292,24 @@ describe('openEvidenceRequest', () => {
     evidence.getOpenRequest.mockRejectedValue(new ForbiddenError());
     await expect(openEvidenceRequest({ candidateId: CANDIDATE, jobId: JOB })).rejects.toThrow('403');
     await expect(openEvidenceRequest({ candidateId: 'x', jobId: JOB })).rejects.toThrow('404');
+  });
+});
+
+// AIV-P1-783 (F90).
+describe('redraftEvidenceRequest: "Try again"', () => {
+  it('asks the model again over the same draft; a failure or a malformed id drafts nothing; a refusal is the 403 page', async () => {
+    const drafted = { phrases: ['the cost-per-request reduction'], examples: ['a document'] };
+    evidence.draftRequestMessage.mockClear();
+    evidence.draftRequestMessage.mockResolvedValueOnce({ request: draft, drafted });
+    expect(await redraftEvidenceRequest({ requestId: REQUEST })).toEqual({ drafted });
+    expect(evidence.draftRequestMessage).toHaveBeenCalledExactlyOnceWith(expect.anything(), REQUEST, true);
+    expect(await redraftEvidenceRequest({ requestId: 'x' })).toEqual({ drafted: null });
+    expect(evidence.draftRequestMessage).toHaveBeenCalledOnce();
+    evidence.draftRequestMessage.mockRejectedValueOnce(new EvidenceError('request_status'));
+    expect(await redraftEvidenceRequest({ requestId: REQUEST })).toEqual({ drafted: null });
+    // SAFETY: mutation check: dropped the ForbiddenError branch of redraftEvidenceRequest -> this assertion failed
+    evidence.draftRequestMessage.mockRejectedValueOnce(new ForbiddenError());
+    await expect(redraftEvidenceRequest({ requestId: REQUEST })).rejects.toThrow('403');
   });
 });
 

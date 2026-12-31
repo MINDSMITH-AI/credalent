@@ -181,7 +181,7 @@ test('Scenarios: The pack points to the drafts, Review and send the advance emai
   // Hydration first: a choice made before it is reset when the page hydrates, and a click before it opens nothing.
   await hydrated(page.getByRole('button', { name: 'Record decisions' }));
   for (const [name, option] of DECIDED) await choose(group(page, name).getByRole('radio', { name: option }));
-  const recording = page.getByRole('region', { name: 'Preview: record 5 decisions' });
+  const recording = page.getByRole('dialog', { name: 'Preview: record 5 decisions' });
   await page.getByRole('button', { name: 'Record decisions' }).click();
   await expect(recording).toBeVisible();
   for (const [name] of DECIDED)
@@ -217,7 +217,7 @@ test('Scenarios: The pack points to the drafts, Review and send the advance emai
   await expectAccessible(page);
 
   await page.getByRole('button', { name: 'Review and send' }).click();
-  const card = page.getByRole('region', { name: 'Send these emails?' });
+  const card = page.getByRole('dialog', { name: 'Send these emails?' });
   expect((await stored()).emails).toEqual([]);
   await card.getByRole('button', { name: 'Send' }).click();
   await expect(page.getByRole('status').filter({ hasText: 'Sent.' })).toHaveText(
@@ -233,7 +233,7 @@ test('Scenarios: The pack points to the drafts, Review and send the advance emai
   await expect(page.getByRole('region', { name: 'To 1 person' })).toContainText('Maria SantosDecision: do not advance');
   await expect(page.getByRole('region', { name: 'Preview' })).toContainText('YOUR APPLICATION IS NOT GOING FURTHER');
   await page.getByRole('button', { name: 'Review and send' }).click();
-  await page.getByRole('region', { name: 'Send these emails?' }).getByRole('button', { name: 'Send' }).click();
+  await page.getByRole('dialog', { name: 'Send these emails?' }).getByRole('button', { name: 'Send' }).click();
   await expect(page.getByRole('status').filter({ hasText: 'Sent.' })).toBeVisible();
   expect((await stored()).emails).toContain('decision-not-advanced:Maria Santos');
 });
@@ -268,7 +268,7 @@ test('Scenario: Message from the ranking lands on Message candidates, nothing se
   await expect(preview).toContainText('INTERVIEW DATES HAVE MOVED');
   await expect(preview).toContainText('Dear Sara,');
   await page.getByRole('button', { name: 'Review and send' }).click();
-  await page.getByRole('region', { name: 'Send these emails?' }).getByRole('button', { name: 'Send' }).click();
+  await page.getByRole('dialog', { name: 'Send these emails?' }).getByRole('button', { name: 'Send' }).click();
   await expect(page.getByRole('status').filter({ hasText: 'Sent.' })).toBeVisible();
   const after = await stored();
   expect(after.emails.filter((e) => e.startsWith('recruiter-message:'))).toEqual(
@@ -308,7 +308,7 @@ test('Scenarios: Schedule for tomorrow, then cancel before it goes', async ({ pa
   await expect(when.getByRole('radio', { name: 'Send now' })).toBeChecked();
   await choose(when.getByRole('radio', { name: 'Tomorrow at 09:00, Gulf time' }));
   await page.getByRole('button', { name: 'Review and send' }).click();
-  await page.getByRole('region', { name: 'Send these emails?' }).getByRole('button', { name: 'Send' }).click();
+  await page.getByRole('dialog', { name: 'Send these emails?' }).getByRole('button', { name: 'Send' }).click();
   await expect(page.getByRole('status').filter({ hasText: 'Scheduled for' })).toHaveText(
     'Scheduled for tomorrow at 09:00, Gulf time. Until then you can cancel it on each candidate’s profile. Back to the ranking',
   );

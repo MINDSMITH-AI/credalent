@@ -291,6 +291,31 @@ describe('Scenario: The headline says what the open request needs next', () => {
     expect(summary.getByText(/answered your evidence request/).textContent).not.toMatch(PRONOUNS);
   });
 
+  // AIV-P1-783 (F96): Candidates reads the same `nextAction`, so both say it for a strong match too.
+  it('answered, on a strong match: the answers come before "Interview Priya"', () => {
+    const strong = row('Priya Nair', 1, 86, 80);
+    show(
+      <GlanceSummary
+        row={strong}
+        rows={[strong]}
+        name="Priya Nair"
+        cvFacts={null}
+        requestState="answered"
+        actions={null}
+      />,
+    );
+    screen.getByText(/^Priya answered your evidence request\./);
+    expect(screen.queryByText(/^Interview Priya/)).toBeNull();
+  });
+
+  // AIV-P1-783 (F95).
+  it('something they cannot share: the line sends it to the interview and never asks again', () => {
+    const person = cvOnly('Sara Al Qahtani');
+    show(<GlanceSummary row={person} rows={[person]} name="Sara Al Qahtani" cvFacts={null} notShared actions={null} />);
+    screen.getByText('Sara cannot share some of the evidence. Ask about it in the interview.');
+    expect(screen.queryByText(/Request evidence from/)).toBeNull();
+  });
+
   // SAFETY: mutation check: dropped the `notDelivered` branch of the summary line -> this test failed ("Waiting for Priya" stayed)
   it('not delivered: the headline agrees with the chip, not "Waiting for Priya"', () => {
     const summary = summaryOf('Priya Nair', { requestState: 'notDelivered', requestedAt: '2026-12-11T06:00:00.000Z' });

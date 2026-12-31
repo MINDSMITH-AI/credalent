@@ -206,9 +206,11 @@ it('a request answered with no file has its card, with no scan line', () => {
 });
 
 describe('Scenario: Nothing needs her today', () => {
-  it('renders no card', () => {
+  it('renders no card, and keeps the titled panel so "Your jobs" is not alone (AIV-P1-787)', () => {
     show([]);
     expect(screen.queryByRole('listitem')).toBeNull();
+    expect(screen.getByRole('heading', { name: 'What needs you today' }).closest('.sr-only')).toBeNull();
+    expect(screen.getByText('New work shows here.')).toBeTruthy();
   });
 });
 

@@ -14,3 +14,9 @@ export function orderBasis(rows: readonly CandidateRow[]): 'backed' | 'claims' |
 
 /** The claims-only band the rule line states (AIV-P1-244): the first row's, as every row of a job shares one width. */
 export const claimsBandOf = (rows: readonly CandidateRow[]) => rows.find((row) => row.score?.band)?.score?.band ?? null;
+
+/** Two people have the same backed score above 0: the page then says the higher "up to" comes first (AIV-P1-782). */
+export function tiedOnBacked(rows: readonly CandidateRow[]): boolean {
+  const backed = rows.flatMap((row) => (row.score && row.score.backedScore > 0 ? [row.score.backedScore] : []));
+  return new Set(backed).size < backed.length;
+}

@@ -6,10 +6,12 @@ import {
   SchemaMismatch,
   UncitedOutput,
   type AiClient,
+  type Citation,
   type ListedCompetency,
   type Source,
 } from '@credalent/ai';
 import { isOffered, nameKey } from '../domain/catalogue.ts';
+import { namesSkill } from '../domain/rubric-skills.ts';
 import type { CatalogueSkill } from '../domain/skills.ts';
 import type { SkillReview } from '../contracts/index.ts';
 
@@ -23,8 +25,11 @@ export type ProposeSkillsInput = {
   title: string;
   description: string;
   /** The drafted competencies, in order: each gets its group of skills (AIV-P1-696). */
-  competencies: readonly ListedCompetency[];
+  competencies: readonly DraftedNeed[];
 };
+
+/** A drafted competency with the description spans it cites; without them, the model's placing of skills stands. */
+type DraftedNeed = ListedCompetency & { citations?: readonly Pick<Citation, 'quote' | 'start' | 'end'>[] };
 
 /** A skill the description may be matched to: a catalogue key, its name and the other names it is known by. */
 export type ListedLibrarySkill = { key: string; name: string; aliases: readonly string[] };
@@ -62,6 +67,28 @@ const asWords = (name: string) =>
  */
 const quoteOf = (citations: readonly { quote: string }[]) => citations.find((c) => !isProxyLine(c.quote))?.quote ?? '';
 
+/**
+ * SAFETY: a stated skill is required only of the competencies whose work needs it (AIV-P1-781, F71): the model put Python
+ * under all eleven, "Explaining results to product managers" included. Of those it names, kept are the ones whose own
+ * words name the skill, else whose cited text names it, else that cite the skill's own line. Null when the description
+ * ties it to none of several: the recruiter picks. One competency alone is a placing the model chose, and stands.
+ */
+function needing(
+  names: readonly string[],
+  citations: readonly Pick<Citation, 'start' | 'end'>[],
+  served: readonly DraftedNeed[],
+): readonly DraftedNeed[] | null {
+  if (served.length < 2 || served.some((c) => !c.citations)) return served;
+  const cites = (c: DraftedNeed) => c.citations ?? [];
+  return (
+    [
+      served.filter((c) => namesSkill(`${c.name}. ${c.evidenceExpected}`, names)),
+      served.filter((c) => cites(c).some((q) => namesSkill(q.quote, names))),
+      served.filter((c) => cites(c).some((q) => citations.some((s) => s.start < q.end && q.start < s.end))),
+    ].find((needs) => needs.length > 0) ?? null
+  );
+}
+
 export function skillProposing(ai: Pick<AiClient, 'generateStructured'>, review: Pick<SkillReview, 'proposeSkills'>) {
   return {
     /**
@@ -89,6 +116,15 @@ export function skillProposing(ai: Pick<AiClient, 'generateStructured'>, review:
       // Nothing drafted is nothing to give skills to.
       if (!input.competencies.length) return NOTHING;
       const nameOf = (n: number) => input.competencies[n - 1]?.name ?? '';
+      /** Where a stated skill goes: required of the competencies that need it, or offered under each when none is clear. */
+      const placed = (names: readonly string[], numbers: readonly number[], citations: readonly Citation[]) => {
+        const served = numbers.flatMap((n) => input.competencies[n - 1] ?? []);
+        const needs = needing(names, citations, served);
+        return {
+          competencies: (needs ?? served).map((c) => c.name),
+          ...(needs ? { quote: quoteOf(citations) } : { suggested: true as const }),
+        };
+      };
       // By key too: the model sometimes answers a catalogue skill's id where a name belongs.
       const byName = (name: string) =>
         listed.find((s) => s.key === name || [s.name, ...s.aliases].some((n) => nameKey(n) === nameKey(name)));
@@ -108,24 +144,24 @@ export function skillProposing(ai: Pick<AiClient, 'generateStructured'>, review:
               excerpt: quoteOf(p.citations),
             })),
         );
-        const stated: FoundSkill[] = answer.matches.map((m) => ({
-          key: m.skill,
-          name: listed.find((s) => s.key === m.skill)?.name ?? m.skill,
-          competencies: m.competencies.map(nameOf),
-          quote: quoteOf(m.citations),
-        }));
+        const stated: FoundSkill[] = answer.matches.map((m) => {
+          const skill = listed.find((s) => s.key === m.skill);
+          const name = skill?.name ?? m.skill;
+          return { key: m.skill, name, ...placed([name, ...(skill?.aliases ?? [])], m.competencies, m.citations) };
+        });
         // A proposal that is a listed skill already matched under a competency is not tagged there twice.
         for (const p of answer.proposals) {
           const known = byName(p.name);
-          const competencies = p.competencies
-            .map(nameOf)
-            .filter((c) => !known || !stated.some((f) => f.key === known.key && f.competencies.includes(c)));
+          const place = placed([p.name, ...(known ? [known.name, ...known.aliases] : [])], p.competencies, p.citations);
+          const competencies = place.competencies.filter(
+            (c) => !known || !stated.some((f) => f.key === known.key && f.competencies.includes(c)),
+          );
           if (competencies.length)
             stated.push({
               key: known?.key ?? null,
               name: known?.name ?? asWords(p.name),
+              ...place,
               competencies,
-              quote: quoteOf(p.citations),
             });
         }
         // A suggestion the library knows by any of its names is that skill; one already in its competency's group adds

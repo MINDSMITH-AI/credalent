@@ -1,5 +1,5 @@
 import type { Purpose } from '@credalent/files';
-import type { ReceiveBatchInput } from '@credalent/intake';
+import type { CvCheck, ReceiveBatchInput } from '@credalent/intake';
 import type { WorkspaceContext } from '@credalent/workspaces';
 import { describe, expect, it, vi } from 'vitest';
 import { checkCleanCvs, linkCleanCvs } from './linkCleanCvs.ts';
@@ -34,7 +34,7 @@ function ports(clean: Record<string, { purpose: Purpose; sha256: string } | null
       })),
     })),
   };
-  return { files, intake };
+  return { files, intake: { ...intake, checkCvEmails: vi.fn(async () => new Map<string, CvCheck[]>()) } };
 }
 
 describe('linkCleanCvs', () => {
@@ -104,12 +104,13 @@ describe('linkCleanCvs', () => {
 describe('checkCleanCvs', () => {
   it('keys each clean CV by its person, or by its hash for someone new', async () => {
     const p = ports(Object.fromEntries(ids.map((id, i) => [id, { purpose: 'cv', sha256: hash(i) }])));
+    const nothing = { emails: [], byEmail: false, name: null, onJob: false, alsoIn: [], submitted: null };
     const result = await checkCleanCvs(p, ctx, { jobId: JOB, fileIds: ids.slice(0, 2) });
     expect(result).toEqual({
       ok: true,
       checks: [
-        { fileId: ids[0], key: 'p0', known: true, name: null, onJob: false, alsoIn: [], submitted: null },
-        { fileId: ids[1], key: hash(1), known: false, name: null, onJob: false, alsoIn: [], submitted: null },
+        { fileId: ids[0], key: 'p0', sha256: hash(0), known: true, ...nothing },
+        { fileId: ids[1], key: hash(1), sha256: hash(1), known: false, ...nothing },
       ],
     });
   });
@@ -122,5 +123,84 @@ describe('checkCleanCvs', () => {
       error: 'notAccepted',
     });
     expect(p.intake.checkBatch).not.toHaveBeenCalled();
+  });
+});
+
+// AIV-P1-782: Arjun Menon is on the job; what makes a CV his, and what does not.
+describe('Scenario: Someone already on the job is recognised', () => {
+  const ADDRESS = 'arjun.menon@example.com';
+  const ARJUN = '0190d4a2-0000-7000-8000-00000000a001';
+  const arjun: CvCheck = { personId: ARJUN, displayName: 'Arjun Menon', onJob: true, alsoIn: [], submitted: null };
+  const his = `ARJUN MENON\nDubai · ${ADDRESS}\nPlatform engineer`;
+  /** The files f2 and f3 hold these texts; both are new files. */
+  const reading = (texts: (string | null)[], people = [arjun]) => {
+    const p = ports(Object.fromEntries(ids.map((id, i) => [id, { purpose: 'cv', sha256: hash(i) }])));
+    p.intake.checkCvEmails.mockResolvedValue(new Map([[ADDRESS, people]]));
+    return { ...p, readText: async (_: WorkspaceContext, id: string) => texts[ids.indexOf(id) - 1] ?? null };
+  };
+  const files = ids.slice(1);
+  const checksOf = async (p: ReturnType<typeof reading>) => {
+    const result = await checkCleanCvs(p, ctx, { jobId: JOB, fileIds: files });
+    return result.ok ? result.checks : [];
+  };
+
+  it('a new CV with his one address and his name is his, already on this job', async () => {
+    const [first, second] = await checksOf(reading([his, 'Sneha Iyer sneha.iyer@example.com']));
+    expect(first).toMatchObject({ key: ARJUN, byEmail: true, known: true, name: 'Arjun Menon', onJob: true });
+    expect(second).toMatchObject({ key: hash(2), byEmail: false, known: false, onJob: false });
+  });
+
+  // SAFETY: mutation check: dropped `more.length === 0` -> "two addresses" failed; `size === 1` -> "another CV" failed;
+  // the namesPerson filter -> "without his name" failed; `!another` -> "two records" failed
+  it.each([
+    ['two addresses: one may be a referee', [`${his}\nReferee: priya.nair@example.com`, ''], [arjun]],
+    ['another CV of the upload holds it: an agency', [his, `Sneha Iyer ${ADDRESS}`], [arjun]],
+    ['without his name: a referee sent his own CV', [`Priya Nair ${ADDRESS}`, ''], [arjun]],
+    ['two records fit: a person merges them first', [his, ''], [arjun, { ...arjun, personId: 'p2' }]],
+    ['his record has no name yet', [his, ''], [{ ...arjun, displayName: null }]],
+    ['the CV cannot be read', [null, ''], [arjun]],
+  ])('%s: a new candidate, as before', async (_, texts, people) => {
+    expect((await checksOf(reading(texts, people)))[0]).toMatchObject({ key: hash(1), known: false, byEmail: false });
+  });
+
+  const save = (p: ReturnType<typeof reading>, matched?: { fileId: string; personId: string }[]) =>
+    linkCleanCvs(
+      p,
+      ctx,
+      {
+        jobId: JOB,
+        rightToProcessConfirmed: true,
+        source: 'email',
+        fileIds: files,
+        batchId: BATCH,
+        ...(matched && { matched }),
+      },
+      person,
+    );
+  const filedAs = (p: ReturnType<typeof reading>) =>
+    p.intake.receiveBatch.mock.calls[0]?.[1].arrivals.map((a) => a.person.personId);
+  const F2 = files[0] ?? '';
+
+  it('the save files it under him only when it was shown, and applies the whole rule again', async () => {
+    const shown = reading([his, '']);
+    await save(shown, [{ fileId: F2, personId: ARJUN }]);
+    expect(filedAs(shown)).toEqual([ARJUN, undefined]);
+    // Never shown to the recruiter (the chat tool): someone new, for the duplicate prompt.
+    const unseen = reading([his, '']);
+    await save(unseen);
+    expect(filedAs(unseen)).toEqual([undefined, undefined]);
+    // The browser's word alone is nothing: another person's CV, or another person named.
+    const claimed = reading(['Sneha Iyer sneha.iyer@example.com', his]);
+    await save(
+      claimed,
+      files.map((fileId, i) => ({ fileId, personId: i ? 'p9' : ARJUN })),
+    );
+    expect(filedAs(claimed)).toEqual([undefined, undefined]);
+  });
+
+  it('refuses the save when a CV shown as his cannot be read just now, rather than doubling him', async () => {
+    const p = reading([null, '']);
+    expect(await save(p, [{ fileId: F2, personId: ARJUN }])).toEqual({ ok: false, error: 'failed' });
+    expect(p.intake.receiveBatch).not.toHaveBeenCalled();
   });
 });

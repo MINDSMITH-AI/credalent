@@ -27,6 +27,7 @@ export {
   UNNAMED_APPLICANT,
 } from '../domain/person.ts';
 export type { CandidateErrorCode, Identifier, IdentifierType, Person } from '../domain/person.ts';
+export { nameKey } from '../domain/duplicates.ts';
 export type { LikelyReason } from '../domain/duplicates.ts';
 export { NOTE_MAX } from '../domain/note.ts';
 export { ARCHIVE_MAX, ARCHIVE_REASON_MAX } from '../domain/archive.ts';
@@ -93,7 +94,8 @@ export interface CandidatesContract {
    * When the identifiers match several people, the earliest is returned and every other one that is an exact duplicate
    * (the same email, phone or CV file; a GitHub login only with the same name) is merged into it automatically, audited
    * as the system with "merged automatically: same CV file" and the like (AIV-P1-018), provided the arrival is an exact
-   * duplicate of the earliest person too; otherwise nothing merges.
+   * duplicate of the earliest person too; otherwise nothing merges. When the identifiers match nobody and `personId`
+   * names a person the caller reaches, the arrival is theirs: they get the identifiers and nothing merges (AIV-P1-782).
    * Admins and recruiters. Throws `CandidateError` (`invalid_identifier`, `no_identifiers`, `display_name`).
    */
   findOrCreatePerson(
@@ -107,6 +109,16 @@ export interface CandidatesContract {
    * Admins and recruiters. Throws `CandidateError('invalid_identifier')`.
    */
   findPerson(ctx: WorkspaceContext, identifier: Identifier, job?: JobResource): Promise<Person | null>;
+  /**
+   * Who has each address (lower case) on their record, typed or read from a CV, followed through merges; an address
+   * nobody the caller reaches has is absent (AIV-P1-782). An address from a CV is unverified, so on its own it proves
+   * nothing: the caller weighs it. Writes nothing. Admins and recruiters.
+   */
+  findPeopleByEmail(
+    ctx: WorkspaceContext,
+    emails: readonly string[],
+    job?: JobResource,
+  ): Promise<Map<string, Person[]>>;
   /** The person, or null when the workspace has no such person. Admins and recruiters. */
   getPerson(ctx: WorkspaceContext, personId: string): Promise<Person | null>;
   /**

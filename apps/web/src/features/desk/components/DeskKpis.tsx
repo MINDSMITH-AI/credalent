@@ -42,7 +42,8 @@ export function DeskKpis({ needsYou, oldest, coverage, hires, onRetry }: Props) 
   const notYet = basis('not_yet_available');
   const total = coverage ? coverage.backed + coverage.claim + coverage.unknown : 0;
   return (
-    <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,300px),1fr))] items-start gap-4">
+    // One height for the row's cards (AIV-P1-787).
+    <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,300px),1fr))] gap-4">
       <FigureCard
         label={t('ready')}
         value={String(needsYou)}

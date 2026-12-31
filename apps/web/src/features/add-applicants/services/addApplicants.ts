@@ -5,7 +5,7 @@ import { IntakeError } from '@credalent/intake';
 import { log } from '@credalent/observability';
 import { ForbiddenError } from '@credalent/workspaces';
 import { ZodError } from 'zod';
-import { getFiles } from '@/server/files';
+import { getFiles, readCvText } from '@/server/files';
 import { getIntake } from '@/server/intake';
 import { jobAddedTo } from '@/server/reachJob';
 import { getJobs } from '@/server/jobs';
@@ -37,7 +37,7 @@ const add = workspaceAction(
     // shortcut: the placeholder is stored in English and shown untranslated; the CV parse names the applicant from the CV (AIV-P1-090).
     const displayName = UNNAMED_APPLICANT;
     const synthetic = (await getWorkspaces().getWorkspace(ctx))?.synthetic ?? false;
-    return linkCleanCvs({ files, intake: getIntake() }, ctx, input, { displayName, synthetic });
+    return linkCleanCvs({ files, intake: getIntake(), readText: readCvText }, ctx, input, { displayName, synthetic });
   },
   { input: addApplicantsSchema, resource: jobAddedTo },
 );
@@ -87,7 +87,7 @@ const addByLink = workspaceAction(
     if (!jobId) return { ok: false, error: 'linkExpired' };
     const synthetic = (await getWorkspaces().getWorkspace(ctx))?.synthetic ?? false;
     const result = await linkCleanCvs(
-      { files, intake: getIntake() },
+      { files, intake: getIntake(), readText: readCvText },
       ctx,
       { ...input, jobId },
       {
@@ -138,7 +138,7 @@ const check = workspaceAction(
   async (ctx, input: CheckCvsInput): Promise<CheckCvsResult> => {
     const files = getFiles()?.files;
     if (!files) return { ok: false, error: 'failed' };
-    return checkCleanCvs({ files, intake: getIntake() }, ctx, input);
+    return checkCleanCvs({ files, intake: getIntake(), readText: readCvText }, ctx, input);
   },
   { input: checkCvsSchema, resource: jobAddedTo },
 );
