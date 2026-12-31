@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { besideReferee, emailsIn, opensWith } from './knownByEmail.ts';
+import { besideReferee, emailsIn, isOwner, opensWith } from './knownByEmail.ts';
 
 // AIV-P1-782: what a CV's text says about whose it is. Synthetic cast and @example.com addresses.
 describe('emailsIn', () => {
@@ -35,6 +35,30 @@ describe('opensWith: where a CV names its owner', () => {
     [`Priya Nair\n${'Built payment systems. '.repeat(10)}I worked with Arjun Menon`, 'Arjun Menon', false],
   ])('%j · %s: %s', (text, name, expected) => {
     expect(opensWith(text, name)).toBe(expected);
+  });
+});
+
+const cv = (body: string, margin = '', boxes = '') => ({ body, boxes, margin });
+describe('isOwner: Arjun Menon, whose one address the CV holds', () => {
+  const at = 'arjun.menon@example.com';
+  it.each([
+    // SAFETY: mutation check: read the three parts as one text -> the first two cases failed
+    [
+      'his header, over a body ending in references',
+      cv('Engineer\nReferences available on request', `Arjun Menon ${at}`),
+      true,
+    ],
+    ['his text box, likewise', cv('Arjun Menon\nReferences available on request', '', at), true],
+    ['his title is Site Supervisor', cv(`Arjun Menon, Site Supervisor, ${at}`), true],
+    ['his title is Line Manager', cv(`Arjun Menon\nLine manager\n${at}`), true],
+    ['a header he prepared', cv('Priya Nair\nEngineer', `Prepared by Arjun Menon, ${at}`), false],
+    ['a CV he submitted', cv(`Priya Nair\nSubmitted by Arjun Menon ${at}`), false],
+    ['he managed her', cv(`Priya Nair, Engineer, managed by Arjun Menon (${at})`), false],
+    ['her supervisor', cv(`Priya Nair\nSupervisor: Arjun Menon, ${at}`), false],
+    ['her line manager', cv(`Priya Nair\nLine manager : Arjun Menon, ${at}`), false],
+    ['supervised by him', cv(`Priya Nair\nSupervised by Arjun Menon, ${at}`), false],
+  ])('%s', (_, text, owner) => {
+    expect(isOwner(text, at, 'Arjun Menon')).toBe(owner);
   });
 });
 

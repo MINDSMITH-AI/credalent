@@ -116,7 +116,7 @@ export async function checkCleanCvs(
  *
  * `matched` are the CVs the check showed as someone already on record by their address (AIV-P1-782). Each is read again
  * and must still be that person's: the one address, on no other matched CV, on their record, and their name. That no
- * other CV of the upload holds the address rests on the check, which read them all; a request that hides one gains
+ * other CV of the upload holds the address rests on the check, which compared every CV it could read; a request that hides one gains
  * nothing, as the same member could add this CV alone. One that no longer fits is filed as someone new.
  */
 // shortcut: each matched CV is read again before the save, one at a time (about half a second): a save of 200 new CVs of
