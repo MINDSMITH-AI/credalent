@@ -9,7 +9,7 @@
 // - "Main evidence gap" is the heaviest competency proven below the job's need (`gap`), "None" when none is, and
 //   "No evidence yet" for someone assessed with nothing to score: a gap to close, never a verdict (AGENTS.md 1.6).
 
-import { useTranslations } from '@credalent/i18n/react';
+import { useTimeZone, useTranslations, zoneLabel } from '@credalent/i18n/react';
 import { ArchiveIcon, Avatar, Button, Chip, IconChip, LevelMeter, ReviewBadge } from '@credalent/ui';
 import { ChevronRight } from 'lucide-react';
 import type { Route } from 'next';
@@ -18,7 +18,7 @@ import { profileHref } from '@/features/evidence-profile/domain/profile.ts';
 import { RequestStatusChip } from '@/features/evidence-requests';
 import { RemovedLine } from '@/features/remove-from-job';
 import type { DuplicatesView } from '../domain/duplicates.ts';
-import { rowName, type CandidateRow, type CandidateScore } from '../domain/ranking.ts';
+import { rowName, type Apart, type CandidateRow, type CandidateScore } from '../domain/ranking.ts';
 import { gap, suggestion, verifiedPercent } from '../domain/simple.ts';
 import { DuplicateActions } from './DuplicateActions.tsx';
 import { NotYet } from './ScoreCell.tsx';
@@ -77,11 +77,23 @@ export function NameCell({
         )}
       </span>
       {row.fileName && <span className="block text-meta text-text-2">{row.fileName}</span>}
+      {row.apart && <ApartLine apart={row.apart} />}
       {row.removal && <RemovedLine removal={row.removal} />}
       {!compact && row.duplicates && duplicates && (
         <DuplicateActions rowId={row.id} duplicates={row.duplicates} view={duplicates} />
       )}
     </>
+  );
+}
+
+/** Under a name someone else on the list has too: their address, or when they were added (AIV-P1-782). */
+export function ApartLine({ apart }: { apart: Apart }) {
+  const t = useTranslations('ranking');
+  const zone = zoneLabel(useTimeZone());
+  return (
+    <span className="block text-meta font-normal text-text-2">
+      {'email' in apart ? apart.email : t('addedAt', { at: apart.addedAt, zone })}
+    </span>
   );
 }
 

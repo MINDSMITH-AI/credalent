@@ -552,6 +552,14 @@ describe('AIV-P1-101: countApplications', () => {
     expect(await as(ALEX, w1, (ctx) => intake.countApplications(ctx, sae))).toEqual(3);
     expect(await as(ALEX, w1, (ctx) => intake.countApplications(ctx, other))).toEqual(1);
     expect(await as(ALEX, w1, (ctx) => intake.countApplications(ctx, empty))).toEqual(0);
+    // AIV-P1-782: someone off the job is in no count of it.
+    // SAFETY: mutation check: dropped `stillOnJob` from peopleOnJobs and countBySource -> this test failed (3, and a referral)
+    await withWorkspace(app, w1, (tx) =>
+      tx.execute(sql`update intake.application a set stage = 'withdrawn' from intake.application_source s
+        where s.application_id = a.id and s.source = 'referral' and a.job_id = ${sae}`),
+    );
+    expect(await as(ALEX, w1, (ctx) => intake.countApplications(ctx, sae))).toEqual(2);
+    expect(await as(ALEX, w1, (ctx) => intake.countApplicationsBySource(ctx, sae))).not.toHaveProperty('referral');
   });
 
   // SAFETY: mutation check: jobResource lookup and authorize dropped from countApplications -> this test failed (Huda counted the ungranted job)

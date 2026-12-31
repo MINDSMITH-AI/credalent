@@ -5,6 +5,7 @@ import { IntlProvider } from '@credalent/i18n/react';
 import { tap } from '@credalent/ui/testing';
 import { useState } from 'react';
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import axe from 'axe-core';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { ACCENTS, type BrandingView } from '@/features/branding/domain/branding.ts';
@@ -24,6 +25,7 @@ const C1 = '0190d4a2-0000-7000-8000-0000000c0e01';
 const page: PortalView = {
   jobTitle: 'Senior AI Engineer',
   candidateName: 'Youssef Aziz',
+  message: null,
   items: [
     {
       competencyId: C1,
@@ -70,6 +72,7 @@ const model = (over: Partial<PortalModel> = {}): PortalModel => ({
   missing: { items: [], questions: [] },
   formRef: { current: null },
   accept: '.pdf',
+  rest: { open: 0, declined: 0, onDecline: vi.fn() },
   onLink: vi.fn(),
   onInterview: vi.fn(),
   onNote: vi.fn(),
@@ -606,5 +609,60 @@ describe('the upload page says AI is used (AIV-P1-241)', () => {
       ),
     ).toBeDefined();
     expect(screen.getByRole('link', { name: /privacy notice/ }).getAttribute('href')).toBe('/privacy');
+  });
+});
+
+// AIV-P1-783 (F92, F93).
+describe('the portal page: a short way to answer', () => {
+  const C2 = '0190d4a2-0000-7000-8000-0000000c0e02';
+  const two = {
+    ...page,
+    items: [...page.items, ...page.items.map((i) => ({ ...i, competencyId: C2, itemId: 'item-2' }))],
+  };
+  const items = { [C1]: item({ note: 'A cache.' }), [C2]: item() };
+
+  it('one press, by keyboard, for everything else, and the page still says declining costs nothing', async () => {
+    const onDecline = vi.fn();
+    const { container } = show(model({ items, rest: { open: 1, declined: 0, onDecline } }), two);
+    const button = screen.getByRole('button', { name: 'I have nothing to add for the other one' });
+    button.focus();
+    await userEvent.keyboard('{Enter}');
+    expect(onDecline).toHaveBeenCalledOnce();
+    expect(screen.getByText(/Sharing nothing does not remove you from consideration\./)).toBeTruthy();
+    expect((await axe.run(container, { rules: { 'color-contrast': { enabled: false } } })).violations).toEqual([]);
+  });
+
+  it('words nothing given at all, says what was marked, and leaves a page of one thing to its own tick', () => {
+    show(model({ items: { [C1]: item(), [C2]: item() }, rest: { open: 2, declined: 0, onDecline: vi.fn() } }), two);
+    screen.getByRole('button', { name: 'I have nothing to share for these 2 things' });
+    cleanup();
+    show(model({ items, rest: { open: 0, declined: 7, onDecline: vi.fn() } }), two);
+    screen.getByText('7 things are marked “I cannot share this”. You can still change any of them, then send.');
+    cleanup();
+    show(model({ rest: { open: 1, declined: 0, onDecline: vi.fn() } }));
+    expect(screen.queryByRole('button', { name: /^I have nothing/ })).toBeNull();
+  });
+
+  // SAFETY: mutation check: counted the items alone in `declinable` -> this test failed ("for these 2 things")
+  it('counts a required work sample with the items: one item answered is not "nothing to share"', () => {
+    const work = { id: 'q-work', type: 'work_sample', required: true, options: [] };
+    const withWork = { ...two, questions: [work] } as unknown as PortalView;
+    show(model({ items, rest: { open: 2, declined: 0, onDecline: vi.fn() } }), withWork);
+    screen.getByRole('button', { name: 'I have nothing to add for the other 2' });
+    cleanup();
+    show(model({ items, rest: { open: 3, declined: 0, onDecline: vi.fn() } }), withWork);
+    screen.getByRole('button', { name: 'I have nothing to share for these 3 things' });
+  });
+
+  it('shows the recruiter’s message as sent; the recruiter’s preview of a draft says where it goes', () => {
+    show(model({}), { ...page, message: 'Hi Youssef,\n\nCould you share the caching work?' });
+    const message = screen.getByRole('region', { name: 'Message from the hiring team' });
+    expect(message.textContent).toContain('Could you share the caching work?');
+    cleanup();
+    show(model({ preview: true }));
+    screen.getByText('Your message shows here once the request is sent.');
+    cleanup();
+    show(model({}));
+    expect(screen.queryByRole('region', { name: 'Message from the hiring team' })).toBeNull();
   });
 });

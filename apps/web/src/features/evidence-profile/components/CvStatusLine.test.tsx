@@ -41,6 +41,14 @@ describe('CvStatusLine (AIV-P1-468)', () => {
     expect(link.textContent).toBe('Ask for another CV');
   });
 
+  it('AIV-P1-782: lines read and not used are counted, and it never says nothing was found', () => {
+    show({ state: 'nothingFound', retry: null, uncited: 2 }, retry());
+    expect(
+      screen.getByText('2 lines from this CV were read but could not be used. Read the CV for them.'),
+    ).toBeTruthy();
+    expect(screen.queryByText(/found nothing/)).toBeNull();
+  });
+
   it('a failed read keeps "Try again"', () => {
     show({ state: 'failed', retry: { kind: 'cv', sourceId: 's1', jobId: 'j1' } }, retry());
     expect(screen.getByRole('button', { name: 'Try again for Daniel Novak' }).querySelector('svg')).toBeTruthy();

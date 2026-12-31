@@ -1,8 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import { JobError } from './job.ts';
 import {
+  askedByCompetencies,
   assertValidSkillRequirements,
   diffSkillUpgrade,
+  levelConflicts,
+  namesSkill,
   snapshotOf,
   type ResolvedSkill,
   type SkillRequirement,
@@ -132,5 +135,43 @@ describe('upgrade diff', () => {
       levelText: 'L4',
       source: 'platform',
     });
+  });
+});
+
+// AIV-P1-781 (F75).
+describe('Scenario: One need has one level', () => {
+  const strong = { name: 'Strong Python programming skills', levelNeeded: 4, type: 'mandatory' as const };
+  const python = {
+    name: 'Python',
+    levelNeeded: 3,
+    type: 'desirable' as const,
+    aliases: ['Py'],
+    competencies: ['strong python programming skills'],
+  };
+
+  it.each([
+    ['Strong Python programming skills', ['Python'], true],
+    ['Dashboards in JavaScript', ['Java'], false],
+    ['C++ services', ['C'], false],
+    ['Services in Node.js', ['Node.js'], true],
+    ['PySpark jobs', ['Spark', 'PySpark'], true],
+    ['Anything', [''], false],
+  ])('%s names %s: %s', (text, names, expected) => expect(namesSkill(text, names)).toBe(expected));
+
+  it('a skill its competency names starts at that competency’s level and importance', () => {
+    const more = { name: 'Python testing', levelNeeded: 5, type: 'desirable' as const };
+    expect(askedByCompetencies(['Python'], [strong, more])).toEqual({ levelNeeded: 5, type: 'mandatory' });
+    expect(askedByCompetencies(['SQL'], [strong])).toBeNull();
+  });
+
+  // SAFETY: mutation check: levelConflicts returning [] -> this test failed
+  it('points out a skill that asks another level or importance than the competency naming it', () => {
+    expect(levelConflicts([python], strong)).toEqual([python]);
+    expect(levelConflicts([python], { ...strong, name: 'Py services' })).toEqual([]);
+    const byAlias = { ...python, competencies: ['Py services'] };
+    expect(levelConflicts([byAlias], { ...strong, name: 'Py services' })).toEqual([byAlias]);
+    expect(levelConflicts([{ ...python, levelNeeded: 4, type: 'mandatory' }], strong)).toEqual([]);
+    expect(levelConflicts([{ ...python, competencies: ['Another'] }], strong)).toEqual([]);
+    expect(levelConflicts([{ ...python, name: 'SQL' }], strong)).toEqual([]);
   });
 });

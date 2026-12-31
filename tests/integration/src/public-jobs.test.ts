@@ -632,6 +632,14 @@ const events = async (id: string) =>
       sql`select type from jobs.outbox where payload->>'jobId' = ${id} and type like 'Job%' order by id`,
     )),
   ].map((r) => r.type);
+/** What the version's rows hold for candidates, the listing aside. */
+const kept = async (jobId: string) =>
+  (
+    await admin.execute<{ candidate_evidence: string | null }>(
+      sql`select c.candidate_evidence from jobs.competency c join jobs.rubric_version v on v.id = c.rubric_version_id
+          where v.job_id = ${jobId} order by c.position`,
+    )
+  ).map((r) => r.candidate_evidence);
 const find = async (title: string) => (await publicJobs.listPublicJobs()).find((j) => j.title === title);
 
 // AIV-P1-668 (owner, 18 Dec 2026): every open job with an approved guide is on the candidate site where sending is on,
@@ -710,6 +718,84 @@ describe('Every open job is listed automatically (AIV-P1-668)', () => {
       sql`select after from audit.entry where action = 'rubric.approved' and after->>'jobId' = ${id}`,
     );
     expect(entry?.after.listing).toBe('not_listed_names_client');
+  });
+
+  /** Approves as the scoring guide's preview does (AIV-P1-781). */
+  const confirm = async (jobId: string, evidence: string[], options: { keepOffJobsPage?: boolean } = {}) => {
+    const competencies = rubricOf(evidence.map((_, i) => [`Need ${i + 1}`, 100 / evidence.length, 3])).map((c, i) => ({
+      ...c,
+      evidenceExpected: evidence[i] ?? '',
+    }));
+    const version = await as((ctx) => auto.saveRubric(ctx, jobId, { successStatement: 'Ships.', competencies }));
+    await as((ctx) =>
+      auto.approveRubric(ctx, version.id, 'Synthetic: approved for the test.', { ...options, evidenceShown: true }),
+    );
+  };
+
+  // SAFETY: mutation check: keepOffJobsPage ignored in approveRubric -> this test failed (the job was listed)
+  it('Scenario: Approving with "Keep this job off the Jobs page" never lists it, and it can be shown later (F77)', async () => {
+    const id = (await make('Kept Off QA Engineer')).id;
+    await confirm(id, ['A test suite you can open'], { keepOffJobsPage: true });
+    expect(await listed()).not.toContain('Kept Off QA Engineer');
+    expect(await events(id)).toEqual([]);
+    expect((await audited(id, 'job.hidden'))[0]?.after).toEqual({ hidden: true });
+    await as((ctx) => auto.showJob(ctx, id));
+    expect(await listed()).toContain('Kept Off QA Engineer');
+  });
+
+  // SAFETY: mutation check: the evidenceShown test removed from approveRubric -> this test failed (evidence nobody
+  // confirmed for candidates was listed)
+  it('Scenario: The public page says what evidence is asked, once an approver confirmed it (F79)', async () => {
+    const shown = (await make('Evidence QA Engineer')).id;
+    await confirm(shown, ['A test suite for a payments flow', 'A release checklist']);
+    expect((await find('Evidence QA Engineer'))?.competencies.map((c) => c.candidateEvidence)).toEqual([
+      'A test suite for a payments flow',
+      'A release checklist',
+    ]);
+    await approveWith(auto, (await make('Unconfirmed QA Engineer')).id);
+    expect((await find('Unconfirmed QA Engineer'))?.competencies.every((c) => c.candidateEvidence === null)).toBe(true);
+  });
+
+  // SAFETY: mutation check: `!job.clientId` removed from approveRubric -> this test failed (the wording was kept as the
+  // candidates')
+  it("Scenario: A client's job keeps the general sentence, whether or not its evidence names the client (F79)", async () => {
+    const id = (await make('Client Evidence QA Engineer', { clientId })).id;
+    await confirm(id, [`Tests for ${CLIENT} releases`, 'A release checklist']);
+    expect((await find('Client Evidence QA Engineer'))?.competencies.map((c) => c.candidateEvidence)).toEqual([
+      null,
+      null,
+    ]);
+    expect(await kept(id)).toEqual([null, null]);
+  });
+
+  // No use case changes a job's client; one that did would write the listing again, as an edit does here.
+  // SAFETY: mutation check: `job.clientId ? null :` removed from toPublicListing -> this test failed
+  it('Scenario: A job that has a client since its approval shows the general sentence from its next listing write (F79)', async () => {
+    const id = (await make('Gains Client QA Engineer')).id;
+    await confirm(id, ['A test suite for a payments flow']);
+    expect((await find('Gains Client QA Engineer'))?.competencies[0]?.candidateEvidence).toBe(
+      'A test suite for a payments flow',
+    );
+    const slug = (await slugRow(id))?.public_slug ?? '';
+    const applying = async () => {
+      const target = await createApplyReads(app, () => NOW).findApplyTarget(slug);
+      return target && 'competencies' in target ? target.competencies.map((c) => c.candidateEvidence) : null;
+    };
+    expect(await applying()).toEqual(['A test suite for a payments flow']);
+    await admin.execute(sql`update jobs.job set client_id = ${clientId} where id = ${id}`);
+    // The apply form reads the job itself, so it changes at once.
+    // SAFETY: mutation check: the client test removed from findApplyTarget -> this test failed
+    expect(await applying()).toEqual([null]);
+    await as((ctx) =>
+      auto.updateJobDetails(ctx, id, {
+        title: 'Gains Client QA Engineer',
+        description: 'Synthetic, edited.',
+        location: null,
+      }),
+    );
+    const job = await find('Gains Client QA Engineer');
+    expect(job?.competencies.map((c) => c.candidateEvidence)).toEqual([null]);
+    expect(job?.description).toBeNull();
   });
 
   // SAFETY: mutation check: dropped the client-name check from writePublicJob -> this test failed

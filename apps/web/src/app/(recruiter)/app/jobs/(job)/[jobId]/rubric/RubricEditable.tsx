@@ -1,7 +1,7 @@
 'use client';
 
 import { useTranslations } from '@credalent/i18n/react';
-import type { approvesAs, ProtectedLine } from '@credalent/jobs';
+import type { ApprovalListing, approvesAs, ProtectedLine } from '@credalent/jobs';
 import { JobSaved } from '@/features/job-new/components/JobSaved.tsx';
 import { useJobSavedNotice } from '@/features/job-new/hooks/useJobSavedNotice.ts';
 import { Agent } from '@credalent/ui';
@@ -33,6 +33,10 @@ type Props = {
   saved: boolean;
   /** Title and description lines that ask for a protected trait, quoted in the approval preview (AIV-P1-773). */
   flagged: Pick<ProtectedLine, 'line' | 'asks'>[];
+  /** What approving does to the job's place on the public Jobs page, said in the preview (AIV-P1-781). */
+  listing: ApprovalListing;
+  /** An agency client's job. */
+  forClient: boolean;
 };
 
 /**
@@ -54,6 +58,8 @@ export function RubricEditable({
   saved,
   codeReading,
   flagged,
+  listing,
+  forClient,
 }: Props) {
   const justSaved = useJobSavedNotice(saved);
   const editor = useRubricEditController(jobId, rubric.edit, rubric.skillOptions);
@@ -94,6 +100,9 @@ export function RubricEditable({
               canReturn={canReturn}
               canSend={canSend}
               flagged={flagged}
+              listing={listing}
+              canKeepOff={canEdit}
+              forClient={forClient}
             />
           ) : undefined
         }

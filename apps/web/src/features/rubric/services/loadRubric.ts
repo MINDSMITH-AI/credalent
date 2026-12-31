@@ -1,9 +1,10 @@
 import 'server-only';
-import { approvesAs } from '@credalent/jobs';
+import { APPLICATIONS_TIME_ZONE, approvalListing, approvesAs, dayIn, type ApprovalListing } from '@credalent/jobs';
 import { z } from 'zod';
 import { getIdentity } from '@/server/auth';
 import { getJobs, getLibrary } from '@/server/jobs';
-import { inActiveWorkspace } from '@/server/workspace';
+import { outboundOn } from '@/server/notifications';
+import { getWorkspaces, inActiveWorkspace } from '@/server/workspace';
 import { rubricView, type RubricView, type SkillOption } from '../domain/rubric.ts';
 import { recruits } from '@credalent/workspaces';
 
@@ -18,6 +19,8 @@ export async function loadRubric(jobId: string): Promise<{
   approver: ReturnType<typeof approvesAs>;
   /** The job's code reading switch (AIV-P1-194); null where no competency has code anchors. */
   codeReading: { on: boolean } | null;
+  /** What approving the open version does to the job's place on the Jobs page (AIV-P1-781). */
+  listing: ApprovalListing;
 } | null> {
   // The layout runs alongside this page, so a malformed id must not reach the database from here either.
   if (!z.uuid().safeParse(jobId).success) return null;
@@ -51,6 +54,7 @@ export async function loadRubric(jobId: string): Promise<{
             name: s.name,
           }))
       : [];
+    const job = await getJobs().getJob(ctx, jobId);
     return {
       versions,
       guides,
@@ -59,7 +63,10 @@ export async function loadRubric(jobId: string): Promise<{
       options,
       // Who sees edit mode; saving checks rubric.edit again in the jobs module.
       canEdit: recruits(ctx.role),
-      job: await getJobs().getJob(ctx, jobId),
+      job,
+      workspaceName: (await getWorkspaces().getWorkspace(ctx))?.name ?? '',
+      // Read whatever the role, so a hiring owner is told right too; it stays here, and only `listing` leaves.
+      client: job && (await getWorkspaces().clientName(ctx, { jobId: job.id, clientId: job.clientId })),
       role: ctx.role,
       userId: ctx.userId,
     };
@@ -76,7 +83,7 @@ export async function loadRubric(jobId: string): Promise<{
       }),
     ),
   );
-  const { role, userId, guides, skills, upgrade, options } = result.value;
+  const { role, userId, guides, skills, upgrade, options, workspaceName, client } = result.value;
   // A closed job's guide is read only until it is reopened (AIV-P1-725); the jobs module refuses each change too.
   const open = job.stage !== 'closed';
   const canEdit = result.value.canEdit && open;
@@ -86,6 +93,13 @@ export async function loadRubric(jobId: string): Promise<{
     codeReading: anchored && open ? { on: job.codeReading === true } : null,
     rubric,
     canEdit,
+    // SAFETY: the client's name decides this and is never returned: a hiring owner may not be told it (AGENTS.md 1.9).
+    listing: approvalListing(job, (rubric.review ?? rubric.approvable)?.competencies ?? [], {
+      autoListing: outboundOn(),
+      workspaceName,
+      clientName: client,
+      today: dayIn(new Date(), APPLICATIONS_TIME_ZONE),
+    }),
     approver: open ? approvesAs(role, userId, job) : null,
   };
 }

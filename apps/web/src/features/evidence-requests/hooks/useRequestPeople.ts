@@ -29,6 +29,15 @@ export function useRequestPeople(services: Pick<typeof actions, 'saveEvidenceReq
       if (ok) kept.current.set(requestId, message);
       setSaved(ok);
     },
+    /** The message drafted again (AIV-P1-783), unless the person wrote in the field meanwhile: then theirs stays. */
+    redrafted(requestId: string, before: string, { message, source, templateAsk }: PreviewPerson) {
+      kept.current.set(requestId, message);
+      setPeople((all) =>
+        all.map((p) =>
+          p.requestId === requestId && p.message === before ? { ...p, message, source, templateAsk } : p,
+        ),
+      );
+    },
     onListedProfileChange: (requestId: string, included: boolean) => change(requestId, { listedProfile: included }),
   };
 }

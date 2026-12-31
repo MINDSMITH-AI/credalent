@@ -1,9 +1,26 @@
 'use client';
 
 import { useTranslations } from '@credalent/i18n/react';
-import { APPROVAL_REASON_MAX, RETURN_NOTE_MAX, type ProtectedLine } from '@credalent/jobs';
-import { ButtonRow, Button, Card, Label, Note, PreviewConfirmCard, SuccessBanner, Textarea } from '@credalent/ui';
+import {
+  APPROVAL_REASON_MAX,
+  dayAsDate,
+  RETURN_NOTE_MAX,
+  type ApprovalListing,
+  type ProtectedLine,
+} from '@credalent/jobs';
+import {
+  ButtonRow,
+  Button,
+  Card,
+  Checkbox,
+  Label,
+  Note,
+  PreviewConfirmCard,
+  SuccessBanner,
+  Textarea,
+} from '@credalent/ui';
 import { useId } from 'react';
+import { LevelConflicts } from './RubricSkills.tsx';
 import { ListedWordingNote } from '@/features/job-header/index.ts';
 import type { ReviewView, RubricDecisionView } from '../domain/rubric.ts';
 
@@ -24,6 +41,12 @@ type Props = {
    * The title alone is read for an agency client's job, whose description is not listed.
    */
   flagged: Pick<ProtectedLine, 'line' | 'asks'>[];
+  /** What approving does to the job's place on the public Jobs page (AIV-P1-781). */
+  listing: ApprovalListing;
+  /** Only an admin or recruiter may keep the job off it (`job.publish`); a hiring owner is told, not asked. */
+  canKeepOff: boolean;
+  /** An agency client's job: candidates read a general sentence, never the guide's evidence (owner, 31 Dec 2026). */
+  forClient: boolean;
 };
 
 /**
@@ -39,7 +62,7 @@ export function RubricDecision({
   outdatedLink,
   canReturn,
   withOwner,
-}: Omit<Props, 'canSend' | 'flagged'>) {
+}: Omit<Props, 'canSend' | 'flagged' | 'listing' | 'canKeepOff' | 'forClient'>) {
   const title = withOwner ? 'titleSent' : canReturn ? 'title' : 'titleDraft';
   const t = useTranslations('rubric.decide');
   const ta = useTranslations('access');
@@ -123,6 +146,12 @@ export function RubricDecision({
  * The decision's buttons, in the page head as the R-Rubric artboard draws them (AIV-P1-508): "Send to the hiring owner"
  * on a draft, "Return with a note" for the job's hiring owner, and the primary "Approve scoring guide", which only opens
  * the shared preview-confirm card; its Confirm is the only path that approves. Hidden while a return note is written.
+ * Deviations from the Rubric artboard's "Preview: what candidates will see", which it draws in a separate "Publish this job"
+ * panel (AIV-P1-781): approving lists the job (owner, 18 Dec 2026), so what it does is said here, with "Keep this job off the
+ * Jobs page" in place of Publish; the evidence candidates read is shown under each competency (F79), or, for a client's
+ * job, that they read a general sentence; the artboard's "Hidden: weights, the client's name …" and "Applications arrive in
+ * your Inbox" lines are left out, as the card lists the weights the approver agrees to; a skill and a competency that
+ * disagree on one need are pointed out (F75).
  */
 export function RubricDecisionActions({
   review,
@@ -130,11 +159,15 @@ export function RubricDecisionActions({
   canReturn,
   canSend,
   flagged,
-}: Pick<Props, 'review' | 'decision' | 'canReturn' | 'canSend' | 'flagged'>) {
+  listing,
+  canKeepOff,
+  forClient,
+}: Omit<Props, 'outdatedLink' | 'withOwner'>) {
   const t = useTranslations('rubric.decide');
   const tr = useTranslations('rubric');
   const tp = useTranslations('proficiency');
   const reasonId = useId();
+  const keepOffId = useId();
   if (!review || decision.returning) return null;
   return (
     <>
@@ -159,7 +192,11 @@ export function RubricDecisionActions({
         open={decision.approving}
         onOpenChange={decision.onApprovingChange}
         closeLabel={t('close')}
-        consequence={t('previewConsequence')}
+        consequence={
+          listing && !decision.keepOff
+            ? `${t('previewConsequence')} ${listing.from ? t('publicFrom', { day: dayAsDate(listing.from) }) : t(listing.place)}`
+            : t('previewConsequence')
+        }
         confirmLabel={t('confirmApprove')}
         pendingLabel={t('approving')}
         cancelLabel={t('cancel')}
@@ -169,7 +206,21 @@ export function RubricDecisionActions({
         onCancel={() => {}}
       >
         <div className="flex flex-col gap-4">
+          {listing?.place === 'goesPublic' && canKeepOff && (
+            <div className="flex flex-col">
+              <Checkbox
+                label={t('keepOff')}
+                aria-describedby={keepOffId}
+                checked={decision.keepOff}
+                onChange={(e) => decision.onKeepOff(e.target.checked)}
+              />
+              <p id={keepOffId} className="text-meta text-text-2">
+                {listing.from ? t('keepOffNoteFrom', { day: dayAsDate(listing.from) }) : t('keepOffNote')}
+              </p>
+            </div>
+          )}
           <ListedWordingNote lines={flagged} />
+          <p className="text-body">{t(forClient ? 'evidenceShownClient' : 'evidenceShown')}</p>
           <ul className="flex flex-col gap-2">
             {review.competencies.map((c) => (
               <li key={c.name} className="flex flex-col">
@@ -181,6 +232,10 @@ export function RubricDecisionActions({
                     tr(`type.${c.type}`),
                   ].join(tr('separator'))}
                 </span>
+                {!forClient && c.evidenceExpected && (
+                  <span className="text-meta text-text-2">{c.candidateEvidence ?? c.evidenceExpected}</span>
+                )}
+                <LevelConflicts skills={review.skills ?? []} competency={c} />
               </li>
             ))}
           </ul>

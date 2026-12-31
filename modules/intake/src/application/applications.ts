@@ -50,7 +50,7 @@ export type IntakeStore = {
   listForPeople(
     workspaceId: string,
     personIds: string[],
-  ): Promise<{ personId: string; jobId: string; submittedToClientAt: Date | null }[]>;
+  ): Promise<{ personId: string; jobId: string; stage: Stage; submittedToClientAt: Date | null }[]>;
   /** The source filed from the apply form with this key, or null: one form is one application (AIV-P3-008). */
   findSourceByApplyKey(workspaceId: string, applyKey: string): Promise<{ id: string } | null>;
   /** Whether any arrival of the application came from the careers page. */
@@ -137,8 +137,8 @@ export type IntakeStore = {
     personIds: string[],
     jobIds?: readonly string[],
   ): Promise<PersonApplication[]>;
-  /** How many applications each job has, from every source; a job with none is absent. */
-  countForJobs(workspaceId: string, jobIds: readonly string[]): Promise<Map<string, number>>;
+  /** Who is on each job, from every source, one application each; a job with nobody is absent. */
+  peopleOnJobs(workspaceId: string, jobIds: readonly string[]): Promise<Map<string, Set<string>>>;
   /** How many of the job's applications arrived by each source (an application with two sources counts under both). */
   countBySource(workspaceId: string, jobId: string): Promise<Partial<Record<Source, number>>>;
   /** The job's newest confirmed batch: its CV count and the people its CVs were filed under; null with none. */
@@ -289,6 +289,12 @@ export type Ports = {
   ): Promise<
     { id: string; displayName: string; emails: string[]; archivedAt?: Date | null; wasArchivedAt?: Date | null }[]
   >;
+  /** The candidates contract's `findPeopleByEmail` (AIV-P1-782); without it nobody is known by an address. */
+  findPeopleByEmail?(
+    ctx: WorkspaceContext,
+    emails: readonly string[],
+    job: JobResource,
+  ): Promise<Map<string, { id: string; displayName: string }[]>>;
   /** The candidates contract's `findPerson`: who an identifier already belongs to, writing nothing. */
   findPerson(
     ctx: WorkspaceContext,
@@ -343,6 +349,11 @@ const checkBatchInputSchema = z.strictObject({
     .array(z.string().regex(/^[0-9a-f]{64}$/))
     .min(1)
     .max(MAX_BATCH_ARRIVALS),
+});
+/** One address per CV at most, each as the CV has it (lower case). */
+const checkCvEmailsInputSchema = z.strictObject({
+  jobId: z.uuid(),
+  emails: z.array(z.string().min(3).max(320)).max(MAX_BATCH_ARRIVALS),
 });
 export type CheckBatchInput = z.input<typeof checkBatchInputSchema>;
 
@@ -493,6 +504,7 @@ export function applicationUseCases({
   removal,
   existing,
   findOrCreatePerson,
+  findPeopleByEmail,
   findPerson,
   jobsInReach,
   jobSummary,
@@ -629,6 +641,7 @@ export function applicationUseCases({
             personId: person.id,
             displayName: person.displayName === UNNAMED_APPLICANT ? null : person.displayName,
             onJob: places.onJob,
+            ...(places.offJob && { offJob: places.offJob }),
             alsoIn: places.alsoIn,
             submitted: places.submittedAt && client ? { client, at: places.submittedAt } : null,
           },
@@ -1002,6 +1015,19 @@ export function applicationUseCases({
       return cvHashes.map((hash) => checks.get(hash) as CvCheck);
     },
 
+    async checkCvEmails(
+      ctx: WorkspaceContext,
+      input: z.input<typeof checkCvEmailsInputSchema>,
+    ): Promise<Map<string, CvCheck[]>> {
+      const { jobId, emails } = checkCvEmailsInputSchema.parse(input);
+      const job = await adding(ctx, jobId);
+      const found = (await findPeopleByEmail?.(ctx, emails, job)) ?? new Map<string, never[]>();
+      const people = new Map([...found.values()].flat().map((p) => [p.id, p]));
+      const checks = await placesFor(ctx, { jobId, clientId: job.clientId ?? null }, people);
+      // Every person found is a key of `people`, so of `checks`.
+      return new Map([...found].map(([email, who]) => [email, who.map((p) => checks.get(p.id) as CvCheck)]));
+    },
+
     /**
      * The same check for a sheet import's rows (AIV-P1-214), by the email each row is filed under, so it names the person
      * the add would reach. Not in the contract: sheet imports call it through their port.
@@ -1072,13 +1098,13 @@ export function applicationUseCases({
       const job = await jobResource(ctx, jobId);
       if (!job) throw new IntakeError('job_not_found');
       await authorize(ctx, 'candidate.view', job);
-      return (await storeFor(ctx.tx).countForJobs(ctx.workspaceId, [job.jobId])).get(job.jobId) ?? 0;
+      return (await storeFor(ctx.tx).peopleOnJobs(ctx.workspaceId, [job.jobId])).get(job.jobId)?.size ?? 0;
     },
 
-    async countApplicationsForJobs(ctx: WorkspaceContext, jobIds: readonly string[]): Promise<Map<string, number>> {
+    async peopleOnJobs(ctx: WorkspaceContext, jobIds: readonly string[]): Promise<Map<string, ReadonlySet<string>>> {
       const visible = await visibleJobs(ctx, jobIds);
-      const counts = await storeFor(ctx.tx).countForJobs(ctx.workspaceId, visible);
-      return new Map(visible.map((jobId) => [jobId, counts.get(jobId) ?? 0]));
+      const people = await storeFor(ctx.tx).peopleOnJobs(ctx.workspaceId, visible);
+      return new Map(visible.map((jobId) => [jobId, people.get(jobId) ?? new Set<string>()]));
     },
 
     async countApplicationsBySource(ctx: WorkspaceContext, jobId: string): Promise<Partial<Record<Source, number>>> {

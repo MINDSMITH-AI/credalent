@@ -319,6 +319,7 @@ const byId = (of: Held, candidateId: string, jobId: string): Record<string, Try>
   listEvidenceForCandidate: (ctx) => evidence.listEvidenceForCandidate(ctx, candidateId, jobId),
   listComparisons: (ctx) => evidence.listComparisons(ctx, candidateId, jobId),
   getRequestAnswers: (ctx) => evidence.getRequestAnswers(ctx, candidateId, jobId),
+  listDeclined: (ctx) => evidence.listDeclined(ctx, candidateId, jobId),
   getQuestionAnswers: (ctx) => evidence.getQuestionAnswers(ctx, candidateId, jobId),
   getOpenRequest: (ctx) => evidence.getOpenRequest(ctx, candidateId, jobId),
 });

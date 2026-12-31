@@ -409,8 +409,8 @@ const READS: { name: string; read: Read; refused?: ('hiring_owner' | 'interviewe
     read: async (ctx, ids) => keys(await (await intake()).listNewApplicationsForJobs(ctx, ids)),
   },
   {
-    name: 'intake.countApplicationsForJobs',
-    read: async (ctx, ids) => keys(await (await intake()).countApplicationsForJobs(ctx, ids)),
+    name: 'intake.peopleOnJobs',
+    read: async (ctx, ids) => keys(await (await intake()).peopleOnJobs(ctx, ids)),
   },
   {
     name: 'assessment.listRankings',
@@ -668,10 +668,10 @@ describe('AIV-P1-574: the pages read in batches', () => {
         (id) => fresh.get(id),
         (id) => listNewApplications(ctx, id),
       );
-      const counts = await applied.countApplicationsForJobs(ctx, ids);
+      const counts = await applied.peopleOnJobs(ctx, ids);
       await same(
         'count',
-        (id) => counts.get(id),
+        (id) => counts.get(id)?.size,
         (id) => countApplications(ctx, id),
       );
 

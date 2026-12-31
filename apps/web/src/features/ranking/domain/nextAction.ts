@@ -15,6 +15,8 @@ export type NextAction =
   | { kind: 'openRound'; interviewId: string; round: number; roundName: string | null }
   /** A held round with no decision yet: "Record Round 1 decision", in the decision pack. */
   | { kind: 'recordDecision'; round: number; roundName: string | null }
+  /** Their answer to an evidence request waits to be reviewed (AIV-P1-783): before choosing them or asking again. */
+  | { kind: 'reviewAnswers' }
   /** Assessed, the evidence thin or little of it verified: "Request evidence" (a gap to close, never a rejection). */
   | { kind: 'requestEvidence' }
   /** Assessed, strong enough to meet: "Choose for interview". */
@@ -25,7 +27,7 @@ export type NextAction =
  * withdrawn, saved for later, removed from the job, or not advanced after their round.
  */
 export function nextAction(
-  row: Pick<CandidateRow, 'stage' | 'score' | 'inPack' | 'interview' | 'noEvidence'>,
+  row: Pick<CandidateRow, 'stage' | 'score' | 'inPack' | 'interview' | 'noEvidence' | 'request'>,
 ): NextAction | null {
   const { stage, interview } = row;
   if (stage === 'not_advanced' || stage === 'withdrawn' || stage === 'in_pool' || stage === 'removed') return null;
@@ -44,6 +46,8 @@ export function nextAction(
     return { kind: 'recordDecision', round: interview.round, roundName: interview.roundName };
   // Chosen for interview (AIV-P1-114), no round booked yet.
   if (stage === 'interview') return { kind: 'schedule', round: 1, roundName: null };
+  // shortcut: no "reviewed" state exists, so this stays until they are chosen for interview; upgrade when one does.
+  if (row.request === 'answered' && (row.score || row.noEvidence)) return { kind: 'reviewAnswers' };
   // Assessed with no evidence to score (AIV-P1-325): the gap to close is evidence, never a rejection.
   if (!row.score) return row.noEvidence ? { kind: 'requestEvidence' } : null;
   const s = suggestion(row.score);

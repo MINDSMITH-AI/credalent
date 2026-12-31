@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { isValidMapping, parseCsv, proposeMapping, readRows } from './sheet.ts';
+import { isValidMapping, parseCsv, proposeMapping, readRows, repeatsIn, type SheetRow } from './sheet.ts';
 
 // AIV-P1-103: the mapping proposal and row checks of a sheet import. Synthetic cast (docs/00-product/personas.md) and
 // @example.com addresses; portfolio hosts on .credalent.example.
@@ -88,6 +88,47 @@ describe('Scenario Outline: Rows that cannot be used are explained by row number
     );
     expect(rows).toEqual([
       { row: 2, problem: null, name: 'Omar Haddad', email: 'omar.haddad@example.com', phone: null, cv: 'none' },
+    ]);
+  });
+});
+
+const row = (n: number, email: string, phone: string | null = null): SheetRow => ({
+  row: n,
+  problem: null,
+  name: 'Omar Haddad',
+  email,
+  phone,
+  cv: 'none',
+});
+
+describe('repeatsIn (AIV-P1-782)', () => {
+  it('a row with the email of one and the phone of another makes all three one person', () => {
+    const rows = [
+      row(2, 'omar.haddad@example.com'),
+      row(3, 'omar.work@example.com', '+971500000001'),
+      row(4, 'omar.haddad@example.com', '+971500000001'),
+      row(5, 'omar.work@example.com'),
+    ];
+    expect([...repeatsIn(rows)].toSorted()).toEqual([
+      [3, 2],
+      [4, 2],
+      [5, 2],
+    ]);
+  });
+
+  it('names the first row of a person listed again by the same email or phone', () => {
+    const rows = [
+      row(2, 'omar.haddad@example.com', '+971500000001'),
+      row(3, 'sara.alqahtani@example.com'),
+      { row: 4, problem: 'missing_email' } as const,
+      row(5, 'omar.haddad@example.com'),
+      row(6, 'omar.work@example.com', '+971500000001'),
+      row(7, 'omar.work@example.com'),
+    ];
+    expect([...repeatsIn(rows)]).toEqual([
+      [5, 2],
+      [6, 2],
+      [7, 2],
     ]);
   });
 });

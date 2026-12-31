@@ -41,6 +41,11 @@ export const addApplicantsSchema = z.strictObject({
   // local PostgreSQL (AIV-P1-111, tests/integration/src/add-applicants.test.ts, 30 s budget); queue the batch through
   // the outbox if Azure dev's latency takes a 200-CV save near that budget.
   fileIds,
+  /** The CVs shown as someone on record by their address (AIV-P1-782), and who: read and decided again on the server. */
+  matched: z
+    .array(z.strictObject({ fileId: z.uuid(), personId: z.uuid() }))
+    .max(MAX_BATCH_ARRIVALS)
+    .optional(),
   /** The save's idempotency key (AIV-P1-102): confirming the same save twice adds once. */
   batchId: z.uuid(),
 });
@@ -54,6 +59,9 @@ export const addApplicantsByLinkSchema = addApplicantsSchema
   .omit({ jobId: true })
   .extend({ token: z.string().min(1).max(200) });
 export type AddApplicantsByLinkInput = z.infer<typeof addApplicantsByLinkSchema>;
+
+/** How many CVs one check reads (AIV-P1-782): each is opened, so a call stays a few seconds; the next takes the rest. */
+export const CHECK_AT_ONCE = 10;
 
 /** The check before adding (AIV-P1-102): the same job and clean CVs, read but not added. */
 export const checkCvsSchema = z.strictObject({ jobId: z.uuid(), fileIds });
@@ -70,10 +78,17 @@ export type DiscardCvsInput = z.infer<typeof discardCvsSchema>;
 export type CvCheck = {
   fileId: string;
   key: string;
+  /** The file's hash, and the addresses read in it: what the rows are compared by (`settleMatches`). */
+  sha256: string;
+  emails: string[];
+  /** Known by its one address and the name on record (AIV-P1-782), not by the file. */
+  byEmail: boolean;
   /** The CV is already on a person's record: adding merges into it. */
   known: boolean;
   name: string | null;
   onJob: boolean;
+  /** They left this job (AIV-P1-782): the CV joins their application, which stays off it until a person acts. */
+  offJob?: 'removed' | 'withdrawn';
   alsoIn: string[];
   submitted: { client: string; at: Date } | null;
 };
@@ -107,9 +122,37 @@ export type CvRow = {
   check?: CvCheck;
 };
 
+/** Of these CVs, the address each may be known by: its only one, held by no other CV (the same file twice is one CV). */
+export function soleEmails<T extends { sha256: string; emails: readonly string[] }>(cvs: readonly T[]): Map<T, string> {
+  const holders = new Map<string, Set<string>>();
+  for (const { sha256, emails } of cvs)
+    for (const email of emails) holders.set(email, (holders.get(email) ?? new Set()).add(sha256));
+  return new Map(
+    cvs.flatMap((cv) => {
+      const [email, ...more] = cv.emails;
+      return email && more.length === 0 && holders.get(email)?.size === 1 ? [[cv, email] as const] : [];
+    }),
+  );
+}
+
+/**
+ * The list is checked a few CVs at a time, so an address can turn out to be on another CV of the upload only later: a CV
+ * known by it is then someone new after all (AIV-P1-782; knownByEmail.ts has the rule).
+ */
+export function settleMatches(rows: readonly CvRow[]): CvRow[] {
+  const sole = soleEmails(rows.flatMap((r) => (r.check ? [r.check] : [])));
+  return rows.map((row) => {
+    if (!row.check?.byEmail || row.added || sole.has(row.check)) return row;
+    const { offJob: _left, ...check } = row.check;
+    const nobody = { known: false, byEmail: false, name: null, onJob: false, alsoIn: [], submitted: null };
+    return { ...row, check: { ...check, ...nobody, key: check.sha256 } };
+  });
+}
+
 /**
  * The check before adding over the rows not yet added (AIV-P1-102): how many files are read, how many people they are,
  * how many CVs merge into a person listed above them, and how many of those people this job's client has seen.
+ * `adds` are the people not on the job yet: what the button counts.
  * `repeats` are the row keys of those merged CVs, each shown "Duplicate merged".
  */
 export function summariseCheck(rows: readonly CvRow[]) {
@@ -123,7 +166,8 @@ export function summariseCheck(rows: readonly CvRow[]) {
     else people.set(row.check.key, row.check);
   }
   const submitted = [...people.values()].filter((c) => c.submitted).length;
-  return { files, people: people.size, merged: repeats.size, submitted, repeats };
+  const adds = [...people.values()].filter((c) => !c.onJob && !c.offJob).length;
+  return { files, people: people.size, adds, merged: repeats.size, submitted, repeats };
 }
 
 /**
@@ -150,7 +194,7 @@ export function inSaves<T>(items: readonly T[]): T[][] {
 export function alreadyFiled(part: readonly CvRow[]) {
   const seen = new Set<string>();
   return part.map(({ check }) => {
-    const created = !check?.onJob && !seen.has(check?.key ?? '');
+    const created = !check?.onJob && !check?.offJob && !seen.has(check?.key ?? '');
     if (check) seen.add(check.key);
     return { applicationId: '', created };
   });

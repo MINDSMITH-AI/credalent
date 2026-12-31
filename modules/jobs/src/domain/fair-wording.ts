@@ -160,7 +160,7 @@ export type ProtectedLine = { line: string; start: number; end: number; asks: Pr
  * stop, "!" or "?" before a space. A label alone on its line keeps the value on the next one: "Age limit:" then "30".
  * Plain string steps, not one pattern, so the time grows with the length of the text and no faster.
  */
-function sentences(text: string): { line: string; start: number }[] {
+export function sentences(text: string): { line: string; start: number }[] {
   const found: { line: string; start: number }[] = [];
   const keep = (from: number, to: number) => {
     const raw = text.slice(from, to);

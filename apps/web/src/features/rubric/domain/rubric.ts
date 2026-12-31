@@ -121,6 +121,9 @@ export type RubricDecisionView = {
   /** Why the approver approves, recorded in the audit log; Confirm waits for it. */
   reason: string;
   onReason: (value: string) => void;
+  /** "Keep this job off the Jobs page", asked in the preview (AIV-P1-781). */
+  keepOff: boolean;
+  onKeepOff: (keepOff: boolean) => void;
   /** Confirm in the preview: the only path that approves. Resolves once the outcome is shown in the panel. */
   onApprove: () => Promise<void>;
   onStartReturn: () => void;

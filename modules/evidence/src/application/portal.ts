@@ -33,6 +33,11 @@ export type PortalView = {
   /** The candidate's name as recorded; null for an applicant still unnamed. */
   candidateName: string | null;
   /**
+   * The recruiter's message (AIV-P1-783), which a copied link does not carry: as sent, or, in the recruiter's preview of a
+   * draft, the edit saved on it. Null on a draft with no saved edit, and once answered.
+   */
+  message: string | null;
+  /**
    * The request's asks in its order, one per claim sentence (AIV-P1-172), each with the names of the competencies it
    * rests on (a competency the rubric no longer has is left out). An answer is given against `competencyId`, the
    * claim's first competency, and saved for all of them. The listed-profile item (AIV-P1-210), last when the request
@@ -251,6 +256,7 @@ export function portalUseCases(p: PortalPorts) {
     return {
       jobTitle,
       candidateName,
+      message: answered ? null : request.message,
       items,
       answers,
       questions,

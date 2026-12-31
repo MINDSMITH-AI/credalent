@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  approvalListing,
   autoListDescriptor,
   type PublicListing,
   approvesAs,
@@ -423,6 +424,77 @@ describe('toPublicListing (AIV-P1-015)', () => {
     ]) {
       expect(text).not.toContain(hidden);
     }
+  });
+
+  // AIV-P1-781 (F77): the preview says what the approval will do, by the same rule.
+  describe('approvalListing', () => {
+    const fresh = {
+      ...job,
+      clientId: null,
+      published: false,
+      publicDescriptor: null,
+      applicationsOpenOn: null,
+      applicationsCloseOn: null,
+    };
+    const guide = rubric([60, 40], 4);
+    const o = { autoListing: true, workspaceName: 'Gulf Talent Partners', clientName: null, today: '2026-12-31' };
+    const agency = { ...fresh, clientId: job.clientId };
+
+    it('an open job goes public, on its close day too; one already listed stays', () => {
+      expect(approvalListing(fresh, guide, o)).toEqual({ place: 'goesPublic', from: null });
+      expect(approvalListing({ ...fresh, applicationsCloseOn: '2026-12-31' }, guide, o)).toEqual({
+        place: 'goesPublic',
+        from: null,
+      });
+      expect(approvalListing(agency, guide, { ...o, clientName: 'Falcon Pay' })).toEqual({
+        place: 'goesPublic',
+        from: null,
+      });
+      expect(approvalListing(job, guide, { ...o, clientName: 'Falcon Pay' })).toEqual({
+        place: 'staysPublic',
+        from: null,
+      });
+    });
+
+    it('says from which day when applications open later, and at once when they open today', () => {
+      expect(approvalListing({ ...fresh, applicationsOpenOn: '2027-01-10' }, guide, o)).toEqual({
+        place: 'goesPublic',
+        from: '2027-01-10',
+      });
+      expect(approvalListing({ ...fresh, applicationsOpenOn: '2026-12-31' }, guide, o)?.from).toBeNull();
+      const listed = { ...fresh, published: true, publicDescriptor: 'A BNPL fintech' };
+      expect(approvalListing({ ...listed, applicationsOpenOn: '2027-01-10' }, guide, o)).toEqual({
+        place: 'staysPublic',
+        from: '2027-01-10',
+      });
+    });
+
+    // SAFETY: mutation check: `workspaceName` passed as '-' -> the agency's-name case failed
+    it.each([
+      ['closed', { ...fresh, stage: 'closed' as const }, o],
+      ['hidden', { ...fresh, hiddenFromCandidates: true }, o],
+      ['past its close day', { ...fresh, applicationsCloseOn: '2026-12-30' }, o],
+      ['in the pilot', fresh, { ...o, autoListing: false }],
+      ['titled after its client', { ...agency, title: 'Engineer at FALCON PAY' }, { ...o, clientName: 'Falcon Pay' }],
+      [
+        'of an agency whose own name holds its client’s',
+        agency,
+        { ...o, workspaceName: 'Falcon Pay Recruiting', clientName: 'Falcon Pay' },
+      ],
+      [
+        'listed, whose title now names the client',
+        { ...job, title: 'Falcon Pay lead' },
+        { ...o, clientName: 'Falcon Pay' },
+      ],
+    ])('is not on the page when the job is %s', (_case, which, options) =>
+      expect(approvalListing(which, guide, options)).toBeNull(),
+    );
+  });
+
+  // SAFETY: mutation check: dropped `job.clientId ? null :` from candidateEvidence -> this test failed (AIV-P1-781)
+  it("publishes no evidence wording of a client's job, whatever is stored", () => {
+    const stored = rubric([60, 40], 4).map((c) => ({ ...c, candidateEvidence: 'A search system you built' }));
+    expect(toPublicListing(job, stored).competencies.map((c) => c.candidateEvidence)).toEqual([null, null]);
   });
 
   it("publishes the team's own job description and the candidate-facing evidence text (AIV-P1-374)", () => {

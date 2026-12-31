@@ -24,12 +24,13 @@ export function useRubricDecisionController(
   // Null until the approver edits it: the field then reads the current default (AIV-P1-290).
   const [typed, setTyped] = useState<string | null>(null);
   const reason = typed ?? defaultReason;
+  const [keepOff, setKeepOff] = useState(false);
   const [status, setStatus] = useState<RubricDecisionView['status']>('idle');
   const [decided, setDecided] = useState<RubricDecisionView['decided']>(null);
   const [pending, startTransition] = useTransition();
 
   /** A return carries its note, an approval its reason; resolves once the outcome is shown in the panel. */
-  const decide = (decision: { note: string } | { reason: string }) =>
+  const decide = (decision: { note: string } | { reason: string; keepOffJobsPage: boolean }) =>
     new Promise<void>((shown) =>
       startTransition(async () => {
         await apply(decision);
@@ -38,7 +39,7 @@ export function useRubricDecisionController(
         shown();
       }),
     );
-  const apply = async (decision: { note: string } | { reason: string }) => {
+  const apply = async (decision: { note: string } | { reason: string; keepOffJobsPage: boolean }) => {
     if (!review) return;
     const { versionId, revision } = review;
     let result;
@@ -69,10 +70,13 @@ export function useRubricDecisionController(
       if (!open) return;
       setStatus('idle');
       if (!typed?.trim()) setTyped(null);
+      setKeepOff(false);
     },
     reason,
     onReason: setTyped,
-    onApprove: () => decide({ reason }),
+    keepOff,
+    onKeepOff: setKeepOff,
+    onApprove: () => decide({ reason, keepOffJobsPage: keepOff }),
     onStartReturn: () => {
       setStatus('idle');
       setReturning(true);

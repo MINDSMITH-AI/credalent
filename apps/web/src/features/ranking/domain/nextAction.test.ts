@@ -96,6 +96,25 @@ describe('nextAction', () => {
     ).toEqual(expected);
   });
 
+  // AIV-P1-783 (F96).
+  it.each<[string, Parameters<typeof nextAction>[0], NextAction | null]>([
+    ['thin evidence', { stage: 'assessing', score: thin }, { kind: 'reviewAnswers' }],
+    ['a strong match', { stage: 'assessing', score: strong }, { kind: 'reviewAnswers' }],
+    ['no evidence to score', { stage: 'assessing', score: null, noEvidence: true }, { kind: 'reviewAnswers' }],
+    ['not assessed yet', { stage: 'new', score: null }, null],
+    [
+      'chosen for interview since',
+      { stage: 'interview', score: strong },
+      { kind: 'schedule', round: 1, roundName: null },
+    ],
+  ])('an answered request, %s', (_, row, expected) => {
+    expect(nextAction({ ...row, request: 'answered' })).toEqual(expected);
+  });
+
+  it('a request still waiting changes no step', () => {
+    expect(nextAction({ stage: 'assessing', score: thin, request: 'opened' })).toEqual({ kind: 'requestEvidence' });
+  });
+
   it('asks for evidence from someone assessed with no evidence to score (AIV-P1-325)', () => {
     expect(nextAction({ stage: 'assessing', score: null, noEvidence: true })).toEqual({ kind: 'requestEvidence' });
   });

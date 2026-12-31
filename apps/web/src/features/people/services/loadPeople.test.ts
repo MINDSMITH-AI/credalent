@@ -5,6 +5,7 @@ import { loadPeople } from './loadPeople.ts';
 // Synthetic cast and ids only.
 const ctx = { userId: 'u1', workspaceId: '0190d4a2-0000-7000-8000-000000000001', role: 'recruiter', tx: {} };
 const fake = vi.hoisted(() => ({
+  requests: new Map<string, { candidateId: string; state: string }[]>(),
   interviews: vi.fn(async (_ctx: unknown, _filter: string): Promise<unknown[]> => []),
   workspace: vi.fn(),
   jobs: vi.fn(),
@@ -20,6 +21,9 @@ const forJobs = vi.hoisted(
 vi.mock('@/server/workspace', () => ({
   inActiveWorkspace: fake.workspace,
   workspaceTimeZone: async () => 'Asia/Dubai',
+}));
+vi.mock('@/server/evidence', () => ({
+  getEvidence: () => ({ listOpenRequestsForJobs: async () => fake.requests }),
 }));
 vi.mock('@/server/jobs', () => ({ getJobs: () => ({ listJobs: fake.jobs }) }));
 // AIV-P1-527: Sara has three live applications and a removed one, in any job.
@@ -95,6 +99,26 @@ describe('loadPeople', () => {
     expect(data?.people[0]?.others.map((j) => j.jobTitle)).toEqual(['Staff Backend Engineer']);
     // AIV-P1-527: "In N jobs" counts live applications in every job, not only the assessed ones listed.
     expect(data?.people[0]?.liveJobs).toBe(3);
+  });
+
+  // AIV-P1-783 (F96): the row carries what `nextAction` reads, so it says what the profile says.
+  it('says who answered a request, on the job it was for only', async () => {
+    fake.workspace.mockImplementation(async (fn: (c: typeof ctx) => Promise<unknown>) => ({ value: await fn(ctx) }));
+    fake.jobs.mockResolvedValue([
+      { id: 'j-ai', title: 'Senior AI Engineer', stage: 'round_1' },
+      { id: 'j-be', title: 'Staff Backend Engineer', stage: 'round_1' },
+    ]);
+    fake.ranking.mockResolvedValue({ status: 'ranked', rubricVersionId: 'v1', rows: [ranked(46)] });
+    fake.list.mockImplementation(async (_ctx: unknown, jobId: string) => [applicant(jobId)]);
+    fake.packs.mockResolvedValue([]);
+    fake.requests.set('j-ai', [{ candidateId: 'p-sara', state: 'answered' }]);
+    const [sara] = (await loadPeople())?.people ?? [];
+    fake.requests.clear();
+    const all = sara ? [sara.job, ...sara.others] : [];
+    expect(all.map((j) => [j.jobId, j.row.request]).toSorted()).toEqual([
+      ['j-ai', 'answered'],
+      ['j-be', undefined],
+    ]);
   });
 
   // SAFETY: mutation check: dropped .filter(inLiveView) in loadPeople -> this test failed (Sara listed)

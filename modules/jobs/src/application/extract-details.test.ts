@@ -27,10 +27,10 @@ const FIELDS = [
 ];
 const nothing = { ...Object.fromEntries(FIELDS.map((f) => [f, missing])), other: [] };
 const stated = (value: unknown) => ({ found: true, value, citations: cite('x') });
-const extract = (answer: object) =>
+const extract = (answer: object, text = description) =>
   detailsExtraction({
     generateStructured: vi.fn().mockResolvedValue({ ...nothing, ...answer }),
-  } as never).extractDetails('w1', description);
+  } as never).extractDetails('w1', text);
 
 describe('read the job details (AIV-P1-670)', () => {
   it('keeps each stated fact with its quote, and leaves an unstated one empty', async () => {
@@ -44,6 +44,19 @@ describe('read the job details (AIV-P1-670)', () => {
     expect(result.company?.value).toBe('Meridian Digital');
     expect(result.workMode?.value).toBe('on_site');
     expect(result.location).toBeNull();
+  });
+
+  // AIV-P1-781 (F74, F73).
+  it('does not file the company as the team, and keeps a stated team', async () => {
+    const company = stated('Meridian Digital');
+    expect((await extract({ company, team: stated('meridian  digital') })).team).toBeNull();
+    expect((await extract({ company, team: stated('Payments') })).team?.value).toBe('Payments');
+  });
+
+  it('leaves out a language only the product answers in', async () => {
+    const text = 'Our models answer merchants in Arabic. You need clear written English.';
+    expect((await extract({ languages: stated(['Arabic', 'English']) }, text)).facts.languages).toEqual(['English']);
+    expect((await extract({ languages: stated(['Arabic']) }, text)).facts).not.toHaveProperty('languages');
   });
 
   // SAFETY: mutation check: removed the quote test in keepCited -> this test failed

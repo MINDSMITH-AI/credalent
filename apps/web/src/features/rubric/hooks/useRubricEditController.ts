@@ -19,6 +19,7 @@ const newSkill = (option: SkillOption, competency: string): RubricSkillView => (
   skillKey: option.key,
   source: option.source,
   name: option.name,
+  aliases: [],
   category: 'technical',
   levelText: '',
   pinned: false,

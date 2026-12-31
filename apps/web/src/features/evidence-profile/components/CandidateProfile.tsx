@@ -64,7 +64,7 @@ import Link from 'next/link';
 import { AiFeedback, type FeedbackTarget, type FeedbackView } from '@/features/ai-feedback';
 import { jobPageHref } from '@/features/job-header/domain/jobHeader.ts';
 import { StageLine } from '@/features/ranking';
-import { rankOf, type CandidateRow } from '@/features/ranking/domain/ranking.ts';
+import { offJob, rankOf, type CandidateRow } from '@/features/ranking/domain/ranking.ts';
 import { ARCHIVE_SHOWN } from '@/features/people/domain/archive.ts';
 import type { ProfileActions } from '../domain/actions.ts';
 import type { CvRetryView, CvView } from '../domain/cvStatus.ts';
@@ -135,7 +135,7 @@ import { ScoreTimeline } from './ScoreTimeline.tsx';
 //   "Not yet scored", basis "Not yet available" (AGENTS.md 1.7), when nothing is known of a CV;
 // - until a name is read from the CV, the name is the uploaded file's name (admins and recruiters), never "Unnamed
 //   applicant" (AIV-P1-165 §7);
-// - a line under the fit card says how many CV lines could not be cited, so were not mapped (AIV-P1-156), which the
+// - a line under the fit card says how many CV lines were read but could not be used (AIV-P1-156, AIV-P1-782), which the
 //   artboard does not draw;
 // - "Needs live verification" is the page's `children`, SuggestedQuestions (AIV-P1-113), headed "Interview questions"
 //   (AIV-P1-165 §11), with its own deviations;
@@ -270,6 +270,7 @@ export function CandidateProfile({
     );
   const name = view.fileName ?? view.name ?? t('ranking.unnamed');
   const score = glance.row?.score ?? null;
+  const notShared = view.needs.some((need) => need.notShared && need.proven < need.needed);
   const hasLeft = Boolean(score || children || notes || facts);
   return (
     // An empty success banner is a live region waiting for its words: taken out of the flow, it adds no gap above the
@@ -309,7 +310,11 @@ export function CandidateProfile({
           <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
             <span>
               {[view.jobTitle, view.client].flatMap((part) => (part ? [`${part} · `] : []))}
-              {view.hired ? t('people.all.only.hired') : <StageLine row={view} />}
+              {view.hired ? (
+                t('people.all.only.hired')
+              ) : (
+                <StageLine row={view} assessed={view.fit.status === 'scored' || view.fit.status === 'not_scored'} />
+              )}
             </span>
             {/* AIV-P2-140: the profile still opens for an archived person; the icon and the word say so. */}
             {view.archived && <Chip icon={<ArchiveIcon />}>{t('candidateProfile.archived')}</Chip>}
@@ -409,6 +414,7 @@ export function CandidateProfile({
           requestFailure={actions?.requestFailure}
           nextRound={actions?.nextRound}
           mayAsk={!!actions?.requestEvidence}
+          notShared={notShared}
           actions={
             actions && (
               <GlanceActions
@@ -420,11 +426,15 @@ export function CandidateProfile({
                 focusRequestEvidence={actions.focusRequestEvidence}
                 removal={removal}
                 // A candidate with no evidence to score has nothing backed either: Request evidence leads (AIV-P1-325),
-                // unless a request already waits for them (AIV-P1-466) or their answer waits to be reviewed (AIV-P2-165).
+                // unless a request already waits for them (AIV-P1-466), their answer waits to be reviewed (AIV-P2-165) or
+                // they said they cannot share something (AIV-P1-783).
                 nothingBacked={
                   !view.hired &&
+                  // Off the job, nothing is asked first (AIV-P1-782): "Restore to job" comes before that.
+                  !(glance.row && offJob(glance.row.stage)) &&
                   !actions.requestedAt &&
                   actions.requestState !== 'answered' &&
+                  !notShared &&
                   !(glance.row && goesOn(glance.row)) &&
                   (glance.row?.noEvidence === true || score?.backedScore === 0)
                 }

@@ -90,6 +90,29 @@ describe('Scenario: A line left out is struck through, and why is said under the
   });
 });
 
+// AIV-P1-781 (F72). SAFETY: mutation check: unusedLines returning [] -> this test failed.
+describe('Scenario: Every line is accounted for', () => {
+  it('lists each line that is neither highlighted nor struck out as not used, and passes axe', async () => {
+    const extra = 'Requirements:\n- Clear written English\n- SQL for reports';
+    const { container } = show(
+      drafted({ guardNotes: [{ kind: 'left_out', line: '5+ years experience.', reason: 'years' }] }),
+      `${text}\n${extra}`,
+    );
+    expect(screen.getByText('2 lines not used, in full or in part')).toBeTruthy();
+    expect([...(container.querySelector('details')?.querySelectorAll('li') ?? [])].map((li) => li.textContent)).toEqual(
+      ['Clear written English', 'SQL for reports'],
+    );
+    expect((await axe.run(container, { rules: { 'color-contrast': { enabled: false } } })).violations).toEqual([]);
+  });
+
+  it('says nothing when every line is used or left out', () => {
+    const { container } = show(
+      drafted({ guardNotes: [{ kind: 'left_out', line: '5+ years experience.', reason: 'years' }] }),
+    );
+    expect(container.querySelector('details')).toBeNull();
+  });
+});
+
 // AIV-P1-773 Scenario: The line is named on the review step. Synthetic text only.
 describe('Scenario: A line that asks for a protected trait is quoted under "Left out, and why"', () => {
   const line = 'Male candidates only, aged 25 to 35, single, Arab nationals preferred.';

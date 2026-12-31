@@ -116,6 +116,49 @@ export const snapshotOf = (skill: ResolvedSkill, level: number): SkillSnapshot =
   source: skill.source,
 });
 
+/**
+ * Whether `text` names the skill by one of its names, as whole words: "Strong Python programming skills" names Python,
+ * "JavaScript" does not name Java, nor "C++" C.
+ */
+export const namesSkill = (text: string, names: readonly string[]): boolean =>
+  names.some((name) => {
+    const words = nameKey(name).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    return words !== '' && new RegExp(`(?<![\\p{L}\\p{N}])${words}(?![\\p{L}\\p{N}+#])`, 'u').test(nameKey(text));
+  });
+
+type Asked = Pick<SkillRequirement, 'levelNeeded' | 'type'>;
+
+/**
+ * The level and importance the competencies that name the skill ask of it, the higher of each; null when none names it.
+ * One need has one level (AIV-P1-781): a new job's skill starts from this.
+ */
+export function askedByCompetencies(
+  names: readonly string[],
+  competencies: readonly (Asked & { name: string })[],
+): Asked | null {
+  const naming = competencies.filter((c) => namesSkill(c.name, names));
+  return naming.length
+    ? {
+        levelNeeded: Math.max(...naming.map((c) => c.levelNeeded)),
+        type: naming.some((c) => c.type === 'mandatory') ? 'mandatory' : 'desirable',
+      }
+    : null;
+}
+
+/** A competency that names a skill sitting under it, yet asks another level or importance of it (AIV-P1-781). */
+export const levelConflicts = <
+  S extends Asked & { name: string; aliases: readonly string[]; competencies: readonly string[] },
+>(
+  skills: readonly S[],
+  competency: Asked & { name: string },
+): S[] =>
+  skills.filter(
+    (s) =>
+      s.competencies.some((c) => nameKey(c) === nameKey(competency.name)) &&
+      namesSkill(competency.name, [s.name, ...s.aliases]) &&
+      (s.levelNeeded !== competency.levelNeeded || s.type !== competency.type),
+  );
+
 const idOf = (r: Pick<SkillRequirement, 'skillKey' | 'source'>) => `${r.source}:${r.skillKey}`;
 
 /**

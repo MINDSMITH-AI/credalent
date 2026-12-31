@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { claimsBandOf, orderBasis } from './order.ts';
+import { claimsBandOf, orderBasis, tiedOnBacked } from './order.ts';
 import { toCandidateRows, type CandidateRow } from './ranking.ts';
 
 // AIV-P1-165 §9: when every evidence score is 0, one banner says the order rests on claims. Opaque ids only.
@@ -73,5 +73,14 @@ describe('orderBasis: the rule that ordered the ranking', () => {
 
   it('states no band while every backed score is above 0', () => {
     expect(claimsBandOf([row('1', { backedScore: 31, upperBound: 69, rank: 1 })])).toBeNull();
+  });
+});
+
+const at = (id: string, backedScore: number) => row(id, { backedScore, upperBound: 80, rank: 1 });
+
+describe('tiedOnBacked: when the page says how equal scores are ordered (AIV-P1-782)', () => {
+  it('is true for two equal scores above 0 only: claims-only rows have their own rule', () => {
+    expect(tiedOnBacked([at('1', 62), at('2', 62), at('3', 40)])).toBe(true);
+    expect(tiedOnBacked([at('1', 62), at('2', 0), at('3', 0), row('4', null)])).toBe(false);
   });
 });

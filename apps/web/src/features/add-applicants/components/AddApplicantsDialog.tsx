@@ -154,7 +154,14 @@ export function AddApplicantsDialog(props: AddApplicantsDialogProps) {
         return pickErrors.length > 1 ? t('pickErrorNamed', { name, why }) : why;
       })
       .join(' ') || null;
-  const hint = !props.source ? t('sourceHint') : !props.confirmed ? t('confirmHint') : null;
+  // Beside the button, as the box and the source can be scrolled out of view (AIV-P1-782).
+  const hint = props.checking
+    ? t('checkingHint')
+    : !props.source
+      ? t('sourceHint')
+      : !props.confirmed
+        ? t('confirmHint')
+        : null;
   const allReady = props.unsavedCount > 0 && props.readyCount === props.unsavedCount;
   const added = rows.some((r) => r.added);
   // Leaving for the sheet would discard CVs not yet added, and a sheet on its way takes the page over: the switch waits.
@@ -374,25 +381,27 @@ export function AddApplicantsDialog(props: AddApplicantsDialogProps) {
           </p>
         )}
         {!sheetMode && (
-          <div className="flex flex-col gap-1">
-            <Checkbox
-              checked={props.confirmed}
-              onChange={(event) => props.onConfirmedChange(event.target.checked)}
-              disabled={props.pending}
-              label={tc(RIGHT_TO_PROCESS_KEY, { title: props.jobTitle })}
-            />
-            {hint && (
-              <p id={hintId} className="text-meta text-text-2">
-                {hint}
-              </p>
-            )}
-          </div>
+          <Checkbox
+            checked={props.confirmed}
+            onChange={(event) => props.onConfirmedChange(event.target.checked)}
+            disabled={props.pending}
+            label={tc(RIGHT_TO_PROCESS_KEY, { title: props.jobTitle })}
+          />
         )}
         <DialogFooter
           start={
             !sheetMode &&
-            props.readyCount > 0 && (
-              <p className="text-body font-bold text-text">{t('readyToAdd', { count: props.readyCount })}</p>
+            !props.rankingHref && (
+              <div className="flex flex-col">
+                {props.readyCount > 0 && (
+                  <p className="text-body font-bold text-text">{t('readyToAdd', { count: props.readyCount })}</p>
+                )}
+                {hint && (
+                  <p id={hintId} className="text-meta text-text-2">
+                    {hint}
+                  </p>
+                )}
+              </div>
             )
           }
           cancel={
@@ -416,7 +425,7 @@ export function AddApplicantsDialog(props: AddApplicantsDialogProps) {
                 aria-describedby={hint ? hintId : undefined}
               >
                 <Plus aria-hidden="true" className="size-4" />
-                {t('submit', { count: props.readyCount })}
+                {t('submit', { count: check.adds })}
               </Button>
             )
           }

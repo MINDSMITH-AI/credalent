@@ -5,7 +5,7 @@
 import { UNNAMED_APPLICANT } from '@credalent/candidates';
 import type { getTranslations } from '@credalent/i18n';
 import { cell } from '@/features/audit-trail/domain/auditCsv.ts';
-import type { CandidateRow } from './ranking.ts';
+import { shownStage, type CandidateRow } from './ranking.ts';
 
 type T = Awaited<ReturnType<typeof getTranslations>>;
 
@@ -66,7 +66,7 @@ export function rankingCsv(t: T, { exportedAt, guideVersion, rows }: RankingExpo
       score ? String(score.upperBound) : na,
       score ? t('ranking.meetsNeed', { meets: score.meetsNeed, count: score.competencyCount }) : na,
       score ? String(score.missingCount) : na,
-      t(`ranking.stages.${stage}`),
+      t(`ranking.stages.${shownStage({ stage, score })}`),
       guideVersion === null ? na : String(guideVersion),
       exportedAt.toISOString(),
     ]),

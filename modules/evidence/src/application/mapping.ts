@@ -126,13 +126,13 @@ export type MappingStore = {
   /**
    * Per job, those of `candidateIds` whose newest mapping run for it left nothing linked to it (AIV-P1-468): "We read
    * this CV but found nothing that speaks to this job's competencies", with when that run was made. A candidate never
-   * mapped is not one of them.
+   * mapped is not one of them. `uncited`: the lines that run read and could not use (AIV-P1-782).
    */
   withoutLinks(
     workspaceId: string,
     jobIds: readonly string[],
     candidateIds: readonly string[],
-  ): Promise<{ jobId: string; candidateId: string; createdAt: Date }[]>;
+  ): Promise<{ jobId: string; candidateId: string; createdAt: Date; uncited: number }[]>;
   /** Per job, those of `candidateIds` whose mapping for it failed for good, with why. */
   failed(
     workspaceId: string,

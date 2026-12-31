@@ -54,7 +54,7 @@ describe('parseNewJobForm', () => {
     );
   });
 
-  it('AIV-P1-670: the company is a client of the agency by its name, the team of an in-house workspace', () => {
+  it('AIV-P1-670: the company is a client of the agency by its name, and never the team (AIV-P1-781)', () => {
     const read = {
       title: { value: 'Senior AI Engineer', quote: 'Senior AI Engineer' },
       company: { value: 'Meridian Digital', quote: 'Meridian Digital' },
@@ -71,7 +71,7 @@ describe('parseNewJobForm', () => {
       clientId: 'c1',
     });
     expect(detailsToValues(read, [{ value: 'c2', label: 'Falcon Pay' }])).not.toHaveProperty('clientId');
-    expect(detailsToValues(read, null)).toMatchObject({ team: 'Meridian Digital' });
+    expect(detailsToValues(read, null)).toEqual({ title: 'Senior AI Engineer', workMode: 'on_site' });
   });
 
   it('AIV-P1-687: the department, seniority and other details fill their fields', () => {

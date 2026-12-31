@@ -106,6 +106,7 @@ describe('Rubric page view (AIV-P1-012)', () => {
                 type: 'mandatory',
                 weightPercent: null,
                 name: 'Vector search',
+                aliases: [],
                 category: 'technical',
                 levelText: 'L4',
                 pinned: true,

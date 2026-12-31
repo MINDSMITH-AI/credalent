@@ -8,6 +8,7 @@ import { getIntake } from '@/server/intake';
 import { getJobs } from '@/server/jobs';
 import { getCandidates } from '@/server/people';
 import { workspaceAction } from '@/server/workspace';
+import { tellApart } from '@/features/ranking/domain/tellApart.ts';
 import {
   PAGE_SIZE,
   searchPeopleSchema,
@@ -30,6 +31,9 @@ export const searchPeople = workspaceAction(
         : only === 'hired'
           ? await getDecisions().listHiredCandidateIds(ctx)
           : await getIntake().listPersonIds(ctx, only);
+    const anyArchived =
+      archived ||
+      (await getCandidates().searchPeople(ctx, { query: '', offset: 0, limit: 1, archived: true })).total > 0;
     const { total, people } = await getCandidates().searchPeople(ctx, {
       ...(ids && { ids }),
       query,
@@ -65,7 +69,21 @@ export const searchPeople = workspaceAction(
     }));
     // The count only: the query is personal data (AIV-P1-475).
     log.info({ area: 'people', 'people.count': people.length, 'people.total': total }, 'people searched');
-    return { total, rows: toAllPeopleRows(named, applications, jobs, ctx.reach !== undefined) };
+    const rows = toAllPeopleRows(named, applications, jobs, ctx.reach !== undefined);
+    // People of one name, told apart (AIV-P1-782). shortcut: among this page only; searching the name lists them together.
+    const onPage = rows.map((r) => ({ personId: r.personId, name: r.name, addedAt: r.firstArrived }));
+    const twins = [...tellApart(onPage).keys()];
+    if (!twins.length) return { total, rows, anyArchived };
+    const known = await getCandidates().getPeople(ctx, twins);
+    const apart = tellApart(onPage.map((p) => ({ ...p, email: known.get(p.personId)?.emails[0] })));
+    return {
+      total,
+      anyArchived,
+      rows: rows.map((r) => {
+        const namesake = apart.get(r.personId);
+        return namesake ? { ...r, apart: namesake } : r;
+      }),
+    };
   },
   { input: searchPeopleSchema },
 );

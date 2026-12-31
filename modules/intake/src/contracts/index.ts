@@ -256,6 +256,12 @@ export interface IntakeContract {
    */
   checkBatch(ctx: WorkspaceContext, input: CheckBatchInput): Promise<CvCheck[]>;
   /**
+   * Who already has each address on their record, for a CV nobody holds by its file (AIV-P1-782), with what `checkBatch`
+   * says of a person; an address nobody the caller sees has is absent. The address alone is not enough to file a CV by:
+   * the caller applies the rest of the rule. Writes nothing. Refusals as `checkBatch`.
+   */
+  checkCvEmails(ctx: WorkspaceContext, input: { jobId: string; emails: string[] }): Promise<Map<string, CvCheck[]>>;
+  /**
    * Of `fileIds`, those already on an application (AIV-P1-530: never discarded). `candidate.create`; a recruiter in a
    * group names the job the files were uploaded for, which they must work on (ADR-029 point 11).
    */
@@ -319,16 +325,19 @@ export interface IntakeContract {
   /** `listNewApplications` for several jobs in one read: access and shape as `listApplicationsForJobs`. */
   listNewApplicationsForJobs(ctx: WorkspaceContext, jobIds: readonly string[]): Promise<Map<string, NewApplication[]>>;
   /**
-   * How many applications the job has, from every source, for the job header's "Bring in candidates" stage
+   * How many applications the job has, from every source, without anyone removed or withdrawn (AIV-P1-782), for the job header's "Bring in candidates" stage
    * (AIV-P1-101). Same access and `IntakeError('job_not_found')` as `listApplicationsForJob`.
    */
   countApplications(ctx: WorkspaceContext, jobId: string): Promise<number>;
-  /** `countApplications` for several jobs in one read, 0 for a job with none: access as `listApplicationsForJobs`. */
-  countApplicationsForJobs(ctx: WorkspaceContext, jobIds: readonly string[]): Promise<Map<string, number>>;
+  /**
+   * The people `countApplications` counts, for several jobs in one read, by opaque id; empty for a job with nobody.
+   * Access as `listApplicationsForJobs`.
+   */
+  peopleOnJobs(ctx: WorkspaceContext, jobIds: readonly string[]): Promise<Map<string, ReadonlySet<string>>>;
   /**
    * The job's applications by source (AIV-P3-018): each source counts the applications that arrived through it, once
    * each however many times they were sent, so an application that arrived by two sources shows under both and the
-   * counts can add up to more than `countApplications`. A source with none is absent (zero); a member's added work link (source `recruiter`) is not an arrival and is left out. Same access and
+   * counts can add up to more than `countApplications`; anyone removed or withdrawn is left out, as there. A source with none is absent (zero); a member's added work link (source `recruiter`) is not an arrival and is left out. Same access and
    * `IntakeError('job_not_found')` as `countApplications`. Writes nothing.
    */
   countApplicationsBySource(ctx: WorkspaceContext, jobId: string): Promise<Partial<Record<Source, number>>>;

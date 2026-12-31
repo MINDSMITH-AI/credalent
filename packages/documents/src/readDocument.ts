@@ -49,7 +49,7 @@ const MAX_PAGES = 10;
 // The column check grows with the square of the boxes; a real CV page has a few hundred.
 const MAX_ITEMS_PER_PAGE = 2_000;
 const MAX_UNZIPPED_BYTES = 5 * 1024 * 1024;
-const MAX_TEXT_CHARACTERS = 100_000;
+export const MAX_TEXT_CHARACTERS = 100_000;
 
 type Item = { str: string; transform: number[]; width: number; height: number };
 

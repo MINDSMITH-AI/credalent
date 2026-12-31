@@ -1,7 +1,9 @@
 import { extractDetailsRequest, type AiClient, type extractDetailsSchema, type Source } from '@credalent/ai';
 import type { z } from 'zod';
+import { nameKey } from '../domain/catalogue.ts';
 import { WORK_PATTERNS, type WorkPattern } from '../domain/job.ts';
 import { jobFactsSchema, minorPerMajor, type JobFacts } from '../domain/job-facts.ts';
+import { askedOfPerson } from '../domain/languages.ts';
 import { SENIORITY_LEVELS, SENIORITY_TRACKS, type Seniority } from '../domain/seniority.ts';
 
 // "Read the job's details" (AIV-P1-670, AIV-P1-687, ADR-006): every fact about the job a pasted or uploaded description
@@ -45,7 +47,7 @@ const trackOf = (level: string) =>
 
 const value = <T>(field: Answered<T>) => keepCited(field)?.value;
 
-function factsOf(answer: Answer): JobFacts {
+function factsOf(answer: Answer, description: string): JobFacts {
   const salary = value(answer.salary);
   // The schema drops a currency that is not ISO 4217, and the salary with it.
   const currency = salary?.currency ?? '';
@@ -63,7 +65,7 @@ function factsOf(answer: Answer): JobFacts {
     openings: value(answer.openings),
     startDate: value(answer.startDate),
     officeDaysPerWeek: value(answer.officeDays),
-    languages: value(answer.languages),
+    languages: askedOfPerson(value(answer.languages) ?? [], description),
     visa: value(answer.visa),
     interviewRounds: value(answer.interviewRounds),
     other: answer.other.filter((o) => o.citations[0]?.quote).map((o) => ({ label: o.label, value: o.value })),
@@ -84,14 +86,16 @@ export function detailsExtraction(ai: Pick<AiClient, 'generateStructured'>) {
       const sources: Source[] = [{ id: 'description', kind: 'job_description', text: description }];
       const answer = await ai.generateStructured({ ...extractDetailsRequest(sources), workspaceId });
       const level = keepCited(answer.seniority);
+      const company = keepCited(answer.company, text);
       const track = level && trackOf(level.value);
-      const facts = factsOf(answer);
+      const facts = factsOf(answer, description);
       return {
         title: keepCited(answer.title, text),
-        company: keepCited(answer.company, text),
+        company,
         location: keepCited(answer.location, text),
         workMode: keepCited(answer.workMode, (mode) => (WORK_PATTERNS as readonly string[]).includes(mode)),
-        team: keepCited(answer.team, text),
+        // The employer is not a team (AIV-P1-781).
+        team: keepCited(answer.team, (team) => text(team) && nameKey(team) !== nameKey(company?.value ?? '')),
         seniority: level && track ? { value: { track, level: level.value } as Seniority, quote: level.quote } : null,
         facts,
         ...(keepCited(answer.salary) && !facts.salary && { salaryUnreadable: true as const }),

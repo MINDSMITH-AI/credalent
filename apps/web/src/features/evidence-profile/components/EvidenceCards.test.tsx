@@ -96,6 +96,25 @@ describe('EvidenceCards: a flagged source cited on two competencies', () => {
   });
 });
 
+// AIV-P1-783 "A declined item is remembered".
+it('marks the competency the candidate cannot share evidence for, in words, and no other', () => {
+  const need = { proven: 0, claimed: 3, needed: 4 };
+  render(
+    <IntlProvider {...intl}>
+      <EvidenceCards
+        cards={[card('c1', 'Retrieval'), card('c2', 'Evaluation design')]}
+        notes={[]}
+        needs={[
+          { competencyId: 'c1', name: 'Retrieval', ...need, notShared: true },
+          { competencyId: 'c2', name: 'Evaluation design', ...need },
+        ]}
+      />
+    </IntlProvider>,
+  );
+  within(screen.getByRole('article', { name: 'Retrieval' })).getByText('Not shared by the candidate');
+  expect(screen.getAllByText('Not shared by the candidate')).toHaveLength(1);
+});
+
 // AIV-P1-251: a CV role reads with its dates, each its own excerpt; a highlighted item marks both, a claim neither.
 const role = (highlighted: boolean): EvidenceCard => ({
   ...card('c1', 'Test automation'),

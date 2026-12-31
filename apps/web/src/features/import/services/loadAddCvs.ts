@@ -1,7 +1,7 @@
 import 'server-only';
 import { assessedResults } from '@/features/evidence-profile/domain/cvStatus.ts';
 import { countProgress } from '@/features/mcp/domain/progress.ts';
-import { toCandidateRows } from '@/features/ranking/domain/ranking.ts';
+import { liveRows, onJobRanking, toCandidateRows } from '@/features/ranking/domain/ranking.ts';
 import { getAssessment } from '@/server/assessment';
 import { getEvidence } from '@/server/evidence';
 import { getIntake } from '@/server/intake';
@@ -17,7 +17,9 @@ import { addCvsView, batchSummary, heldReading, withoutCv, type AddCvsView } fro
  */
 export async function loadAddCvs(jobId: string): Promise<AddCvsView | null> {
   const result = await inActiveWorkspace(async (ctx) => {
-    const applicants = await getIntake().listApplicationsForJob(ctx, jobId);
+    const everyone = await getIntake().listApplicationsForJob(ctx, jobId);
+    // Someone removed or withdrawn is in none of this page's counts (AIV-P1-782).
+    const applicants = liveRows(everyone);
     const ranking = await getAssessment().listRanking(ctx, jobId);
     const personIds = [...new Set(applicants.map((a) => a.personId))];
     const statuses = await getEvidence().listCvStatuses(ctx, jobId, personIds);
@@ -27,11 +29,11 @@ export async function loadAddCvs(jobId: string): Promise<AddCvsView | null> {
     // detectDuplicates is admins' and recruiters' only: the page lets no other role this far (its forbidden() guard).
     const latest = await getIntake().latestBatch(ctx, jobId);
     const batch = latest && batchSummary(latest, await getCandidates().detectDuplicates(ctx, latest.personIds));
-    return { applicants, ranking, personIds, statuses, skills: rubric?.competencies.length ?? null, batch };
+    return { everyone, applicants, ranking, personIds, statuses, skills: rubric?.competencies.length ?? null, batch };
   });
   if (!result) return null;
-  const { applicants, ranking, personIds, statuses, skills, batch } = result.value;
-  const ranked = ranking.status === 'ranked' ? ranking.rows : [];
+  const { everyone, applicants, ranking, personIds, statuses, skills, batch } = result.value;
+  const ranked = ranking.status === 'ranked' ? onJobRanking(ranking.rows, everyone) : [];
   // Competency names are not shown here, so none is looked up. An empty result on an unreadable CV is not assessed
   // (AIV-P1-776): it needs a look, and is in no suggestion bucket.
   const rows = toCandidateRows(applicants, assessedResults(ranked, statuses), () => undefined);

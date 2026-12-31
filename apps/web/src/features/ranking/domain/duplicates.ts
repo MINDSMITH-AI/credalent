@@ -18,6 +18,8 @@ export type MergeSide = {
   files: { fileId: string; name: string | null; receivedAt: Date }[];
   applications: { job: string; stage: Stage; sources: Source[]; keepsStage: Stage | null }[];
   evidenceSources: number;
+  /** Their score on this job (AIV-P1-782); null when not assessed for it. */
+  score: { backed: number; upTo: number } | null;
 };
 
 /** An earlier record this one may duplicate (AIV-P1-474), with every reason, contact first, and what merging combines. */

@@ -737,6 +737,11 @@ export interface EvidenceContract {
   /** The skills already asked of these candidates for the job (AIV-P1-564). `candidate.view` on the job. */
   listSkillAsks(ctx: WorkspaceContext, jobId: string, candidateIds: readonly string[]): Promise<AskedSkill[]>;
   /**
+   * The competencies the candidate said they cannot share evidence for on this job (AIV-P1-783), by their latest answer on
+   * each. It changes no score. Every role granted the job (`candidate.view`).
+   */
+  listDeclined(ctx: WorkspaceContext, candidateId: string, jobId: string): Promise<string[]>;
+  /**
    * A draft evidence request naming the candidate's open claims for the job (items resting on "Claim awaiting
    * validation" or "To check in interview") or, with none, a competency ask for each competency of the approved rubric
    * nothing on file speaks to (AIV-P1-466); and, when the CV lists a GitHub profile Credalent could not read, one
@@ -855,9 +860,9 @@ export interface EvidenceContract {
    * candidate or competency. `drafted` is null, for the caller's template, when a message is saved on the draft or the
    * model is unavailable or answers off the contract. Nothing is saved or sent. Admins and recruiters. Throws
    * `EvidenceError('request_status')` unless a draft. Reads and authorises in one `inWorkspace` transaction, then asks
-   * the model with none open (AIV-P1-169).
+   * the model with none open (AIV-P1-169). `again` ("Try again", AIV-P1-783) asks it also over a saved message.
    */
-  draftRequestMessage(inWorkspace: InWorkspace, requestId: string): Promise<RequestDraft>;
+  draftRequestMessage(inWorkspace: InWorkspace, requestId: string, again?: boolean): Promise<RequestDraft>;
   /**
    * What an invitation to the job may name of the person's work (AIV-P2-157), from `evidence.draftInvitation`: at most
    * two phrases, each citing inspected evidence linked to the job. The model sees only that work, redacted: never a

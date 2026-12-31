@@ -396,6 +396,32 @@ describe('Scenario: People already on the job are flagged, not added twice (AIV-
     );
     expect(people[0]?.n).toBe(10);
   });
+
+  // SAFETY: mutation check: compared with the rows left out too -> this test failed (nobody to add)
+  it('a row that shares only a phone with one left out is not folded into it, and can be added (AIV-P1-782)', async () => {
+    const [omar, hala, phone] = ['Omar Haddad', 'Hala Saleh', '+971500000171'];
+    jobId = await newJob();
+    await as(ALEX, (ctx) =>
+      intake.receiveApplication(ctx, {
+        jobId,
+        person: { displayName: omar, identifiers: [{ type: 'email', value: emailOf(omar) }], synthetic: true },
+        source: 'recruiter',
+      }),
+    );
+    const { id, check } = await importToCheck(
+      csvOf([
+        ['Full name', 'E-mail', 'Phone'],
+        [omar, emailOf(omar), phone],
+        [hala, emailOf(hala), phone],
+      ]),
+    );
+    expect(check.rows).toEqual([
+      { row: 2, problem: 'on_job' },
+      expect.objectContaining({ row: 3, problem: null, repeatOf: null }),
+    ]);
+    await addPeople(id);
+    expect(await applicationsOnJob()).toBe(2);
+  });
 });
 
 describe('Scenario: Sheet rows warn about earlier jobs and submissions to the client, and never block (AIV-P1-214)', () => {

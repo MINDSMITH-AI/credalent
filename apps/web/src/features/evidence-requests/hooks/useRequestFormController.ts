@@ -13,7 +13,7 @@ import {
   type QuestionEditorView,
   type WordingView,
 } from '../domain/questions.ts';
-import { toggled, type FactsBlockView } from '../domain/facts.ts';
+import { toggled, type FactsBlockView, type FactsError } from '../domain/facts.ts';
 import type { RequestItemView } from '../domain/request.ts';
 import * as actions from '../services/evidenceRequest.ts';
 
@@ -41,6 +41,9 @@ export function useRequestFormController(services: FormServices = actions) {
   const [wording, setWording] = useState('');
   const [wordingStatus, setWordingStatus] = useState<WordingView['status']>(null);
   const [facts, setFacts] = useState<FactAsk[]>([]);
+  // The opened draft's facts as ticked, and the one save running for them: a ref, so a second quick tick adds to the
+  // first (AIV-P1-783). A new object per opening, so a save still running never writes another draft's facts.
+  const ticked = useRef<{ requestId: string; chosen: FactAsk[]; saving: boolean } | null>(null);
   const [factsStatus, setFactsStatus] = useState<FactsBlockView['status']>(null);
   // A ref, not state: two presses in one tick both see the state from before.
   const busy = useRef(false);
@@ -166,16 +169,31 @@ export function useRequestFormController(services: FormServices = actions) {
     chosen: facts,
     status: factsStatus,
     async onToggle(part, on) {
-      if (!requestId || busy.current) return;
-      busy.current = true;
+      const draft = ticked.current;
+      if (!draft) return;
+      let kept = draft.chosen;
+      draft.chosen = toggled(kept, part, on);
+      setFacts(draft.chosen);
+      // The save already running sends this tick next.
+      if (draft.saving) return;
+      draft.saving = true;
       setFactsStatus('saving');
-      const outcome = await services
-        .saveEvidenceRequestFacts({ requestId, facts: toggled(facts, part, on) })
-        .catch(() => ({ ok: false as const, error: 'failed' as const }));
-      busy.current = false;
-      if (!outcome.ok) return setFactsStatus(outcome.error);
-      setFacts(outcome.facts);
-      setFactsStatus('saved');
+      let sent: FactAsk[];
+      let error: FactsError | null = null;
+      do {
+        sent = draft.chosen;
+        const outcome = await services
+          .saveEvidenceRequestFacts({ requestId: draft.requestId, facts: sent })
+          .catch(() => ({ ok: false as const, error: 'failed' as const }));
+        if (outcome.ok) kept = sent;
+        else error = outcome.error;
+      } while (error === null && draft.chosen !== sent);
+      draft.saving = false;
+      // What is stored is what is ticked, after a refusal too.
+      draft.chosen = kept;
+      if (ticked.current !== draft) return;
+      setFacts(kept);
+      setFactsStatus(error ?? 'saved');
     },
   };
 
@@ -197,6 +215,7 @@ export function useRequestFormController(services: FormServices = actions) {
       setQuestions(draft.questions ?? []);
       setCompetencies(draft.competencies ?? []);
       setFacts(draft.facts ?? []);
+      ticked.current = { requestId: draft.requestId, chosen: draft.facts ?? [], saving: false };
       setFactsStatus(null);
       setEditing(null);
       setStatus(null);
