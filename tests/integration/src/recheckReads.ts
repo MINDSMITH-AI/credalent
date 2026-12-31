@@ -1,5 +1,5 @@
 import { contactableAsSystem, personRecordsAsSystem } from '@credalent/candidates/composition';
-import { latestDecisionAsSystem } from '@credalent/decisions/composition';
+import { latestDecisionAsSystem, shareWaitsAsSystem } from '@credalent/decisions/composition';
 import { readRequestAsSystem } from '@credalent/evidence/composition';
 import { readApplicationStageAsSystem } from '@credalent/intake/composition';
 import { readJobAsSystem } from '@credalent/jobs/composition';
@@ -11,6 +11,7 @@ export const recheckReads: RecheckReads = {
   requestCandidate: async (tx, workspaceId, requestId) =>
     (await readRequestAsSystem(tx, workspaceId, requestId))?.candidateId ?? null,
   decision: latestDecisionAsSystem,
+  shareWaits: shareWaitsAsSystem,
   stage: async (tx, workspaceId, personId, jobId) =>
     (await readApplicationStageAsSystem(tx, workspaceId, personId, jobId))?.stage ?? null,
   member: async (tx, workspaceId, userId, jobId) => {

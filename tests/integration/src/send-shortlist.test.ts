@@ -9,7 +9,12 @@ import { createAudit } from '@credalent/audit/composition';
 import { createCandidates, displayNamesInWorkspace } from '@credalent/candidates/composition';
 import { createDb, withWorkspace, type Db } from '@credalent/db';
 import type { DecisionsContract } from '@credalent/decisions';
-import { createClientShares, createDecisions, createPackReminderSweep } from '@credalent/decisions/composition';
+import {
+  createClientShares,
+  createDecisions,
+  createPackReminderSweep,
+  shareWaitsAsSystem,
+} from '@credalent/decisions/composition';
 import { createEvidence } from '@credalent/evidence/composition';
 import { createIntake } from '@credalent/intake/composition';
 import { createApprovedRubricReads, createJobs } from '@credalent/jobs/composition';
@@ -491,6 +496,32 @@ describe('Scenario Outline: The automatic reminder is sent once, only when due',
     expect(await emails(shareId)).toEqual([]);
     expect((await shareRow(shareId))?.reminder_sent_at).toBeNull();
   });
+});
+
+describe('Scenario: No reminder after the decision (AIV-P1-788)', () => {
+  // SAFETY: mutation check: removed the `waits` check from remindDue -> this test failed (Huda was reminded)
+  it.each(['this pack', 'a later pack of the job'])(
+    'on, every decision is recorded on %s: nothing is queued, and one queued before does not go (AIV-P1-788)',
+    async (where) => {
+      const { shareId, packId } = await send({});
+      expect(await withWorkspace(app, w1, (tx) => shareWaitsAsSystem(tx, w1, shareId))).toBe(true);
+      const decidedPack = where === 'this pack' ? packId : (await newPack()).packId;
+      clock = new Date('2026-12-07T08:00:00.000Z');
+      await as(OMAR, w1, (ctx) =>
+        decisions.recordDecisions(ctx, {
+          packId: decidedPack,
+          decisions: [{ candidateId: priya, decision: 'hold', note: 'Synthetic: waits for a reference.' }],
+        }),
+      );
+      clock = SWEEP;
+      await sweep();
+      expect(await reminders(shareId)).toBe(0);
+      // What the worker asks again when a queued reminder goes.
+      expect(await withWorkspace(app, w1, (tx) => shareWaitsAsSystem(tx, w1, shareId))).toBe(false);
+      // Priya is on every pack here: the next case starts with no decision about her.
+      await admin.execute(sql`delete from decisions.decision where candidate_id = ${priya}`);
+    },
+  );
 });
 
 describe('Workspace isolation of the new columns', () => {

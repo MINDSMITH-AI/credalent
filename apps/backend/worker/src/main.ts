@@ -154,6 +154,7 @@ const {
   createPackReminderSweep,
   createPackSummaryHandlers,
   latestDecisionAsSystem,
+  shareWaitsAsSystem,
   PACK_SUMMARY_QUEUE,
   readDecisionsAsSystem,
 } = await import('@credalent/decisions/composition');
@@ -558,6 +559,7 @@ const CONSUMERS: Record<string, Parameters<typeof createConsumer>[0]['handlers']
         requestCandidate: async (tx, workspaceId, requestId) =>
           (await readRequestAsSystem(tx, workspaceId, requestId))?.candidateId ?? null,
         decision: latestDecisionAsSystem,
+        shareWaits: shareWaitsAsSystem,
         stage: async (tx, workspaceId, personId, jobId) =>
           (await readApplicationStageAsSystem(tx, workspaceId, personId, jobId))?.stage ?? null,
         person: contactableAsSystem,
