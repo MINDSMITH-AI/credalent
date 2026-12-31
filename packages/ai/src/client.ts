@@ -168,6 +168,7 @@ export const AI_CALL_COUNTERS = [
   'rejectedCitation',
   'secondAsks',
   'droppedCitations',
+  /** Stays 0 while CV parsing quotes its lines: counted again when it cites them by number (AIV-P1-793, reverted). */
   'wrongLines',
   'contentFiltered',
   'budgetRefused',
@@ -631,7 +632,6 @@ export function createAiClient(options: {
             input.onDropped?.(dropped);
             counts.answered++;
             counts.droppedCitations += dropped;
-            counts.wrongLines += wrongLines;
             return value;
           } catch (error) {
             // checkOutput throws only the contract's three errors, whose messages hold no output.
