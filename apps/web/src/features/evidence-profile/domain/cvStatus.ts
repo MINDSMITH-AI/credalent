@@ -11,6 +11,8 @@ export type CvState =
   | 'waiting'
   | 'unreadable'
   | 'refused'
+  /** Picked, read, and not assessed: the CV shows no name, so a person types it first (AIV-P2-251). */
+  | 'needs_name'
   | 'failed'
   /** Waited too long for a read with no result (AIV-P1-705): "CV not read yet", never "could not be read". */
   | 'stuck'
@@ -70,7 +72,16 @@ export type CvView = {
 };
 
 /** An applicant whose CV has no finished read yet, or none that worked (AIV-P1-705): shown waiting, with no number. */
-const NOT_READ: readonly CvState[] = ['reading', 'received', 'waiting', 'stuck', 'unreadable', 'refused', 'failed'];
+const NOT_READ: readonly CvState[] = [
+  'reading',
+  'received',
+  'waiting',
+  'needs_name',
+  'stuck',
+  'unreadable',
+  'refused',
+  'failed',
+];
 export const notReadCv = (cv: CvView) => NOT_READ.includes(cv.state);
 
 /** CVs that gave nothing to read (AIV-P1-468): never counted as read against the competencies. */
@@ -81,7 +92,7 @@ export const UNREAD: readonly CvState[] = ['unreadable', 'refused', 'failed'];
  * other evidence with no CV and nothing cited reads "not assessed yet" too: there is nothing of theirs to show for it.
  */
 export const gaveNothing = (s: Pick<CvStatusView, 'cv' | 'mappingFailed'>) =>
-  !s.mappingFailed && (!s.cv || (!s.cv.stuck && (UNREAD as readonly string[]).includes(s.cv.status)));
+  !s.mappingFailed && (!s.cv || (!s.cv.stuck && [...UNREAD, 'needs_name'].includes(s.cv.status)));
 
 /**
  * The ranking's results that count as assessed (AIV-P1-776): a result citing nothing whose CV gave nothing to read, or
@@ -173,7 +184,8 @@ export function cvView(
             : 'noCv'
           : cv.status === 'pending'
             ? 'reading'
-            : cv.status === 'parsed'
+            : // Read while held (AIV-P2-251): the CV is read, whoever has still to be picked.
+              cv.status === 'parsed' || cv.status === 'read'
               ? job.rubricApproved
                 ? nothingFound
                   ? 'nothingFound'
@@ -191,7 +203,7 @@ export function cvView(
       : state === 'couldNotAssess' || state === 'budgetUsed'
         ? { kind: 'mapping', candidateId, jobId: job.jobId }
         : // A CV read with nothing found, or one with no text to read, is assessed again by a person's "Re-assess" (AIV-P1-468).
-          (state === 'nothingFound' || state === 'unreadable') && job.rubricApproved && !held
+          (state === 'nothingFound' || state === 'unreadable' || state === 'needs_name') && job.rubricApproved && !held
           ? { kind: 'reassess', candidateId, jobId: job.jobId }
           : null;
   return { state, retry, ...(held && { held }), ...(state === 'nothingFound' && uncited && { uncited }) };

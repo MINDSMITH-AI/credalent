@@ -1,4 +1,5 @@
 import { execFileSync } from 'node:child_process';
+import { randomUUID } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { join } from 'node:path';
@@ -538,6 +539,21 @@ describe('Scenario: Every eligible person is checked in batches', { timeout: 300
     expect(waves).toEqual([2]);
     expect(modelCalls).toBe(calls + 1);
     expect(await view(qa)).toMatchObject({ checked: 142 });
+  });
+
+  it('a new CV the model has not parsed yet makes a checked person due (AIV-P2-251)', async () => {
+    const before = (await view(qa)).checked;
+    const hala = id('Hala Saleh');
+    const sourceId = randomUUID();
+    await admin.execute(sql`insert into evidence.source (id, workspace_id, candidate_id, kind, label, captured_at, created_at, synthetic)
+      values (${sourceId}, ${demo}, ${hala}, 'cv', 'CV', now(), now(), true)`);
+    await admin.execute(sql`insert into evidence.cv_parse (workspace_id, source_id, candidate_id, status)
+      values (${demo}, ${sourceId}, ${hala}, 'read')`);
+    const due = await view(qa);
+    await admin.execute(sql`delete from evidence.cv_parse where source_id = ${sourceId}`);
+    await admin.execute(sql`delete from evidence.source where id = ${sourceId}`);
+    expect(due).toMatchObject({ checked: before - 1, notChecked: { waiting: 1 } });
+    expect(await view(qa)).toMatchObject({ checked: before });
   });
 
   // SAFETY: mutation check: removed the matchBudgetSpent stop in the mapping handler -> this failed

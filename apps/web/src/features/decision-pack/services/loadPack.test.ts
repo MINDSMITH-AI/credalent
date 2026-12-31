@@ -805,7 +805,7 @@ describe('card text (AIV-P2-011) and loadPackPreview (AIV-P1-116)', () => {
     }));
     fake.cvStatuses.mockResolvedValue([
       { candidateId: 'p1', cv: { sourceId: id(16), fileId: null, status: 'parsed' }, mappingFailed: null },
-      { candidateId: 'p2', cv: { sourceId: id(17), fileId: null, status: 'parsed' }, mappingFailed: 'failed' },
+      { candidateId: 'p2', cv: { sourceId: id(17), fileId: null, status: 'read' }, mappingFailed: 'failed' },
       { candidateId: 'p3', cv: { sourceId: id(18), fileId: null, status: 'pending' }, mappingFailed: null },
       { candidateId: 'p4', cv: null, mappingFailed: null },
     ]);

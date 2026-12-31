@@ -99,6 +99,7 @@ export type {
   RecordEvidenceResult,
   RecordInterviewSummaryInput,
 } from '../application/evidence.ts';
+export { besideReferee, emailsIn, REFEREE, withoutEmails } from '../domain/cvContact.ts';
 export type { CvMentions, MustHaveTerms } from '../domain/mentions.ts';
 export type { Comparison, ComparisonOutcome } from '../domain/corroboration.ts';
 export type { EvidenceSearchHit, EvidenceSearchInput } from '../application/search.ts';
@@ -495,7 +496,7 @@ export interface EvidenceContract {
   listEvidenceForCandidate(ctx: WorkspaceContext, candidateId: string, jobId: string): Promise<EvidenceItemView[]>;
   /**
    * Which of each job's `mustHaves` each candidate's CV mentions (AIV-P2-159), by job then candidate: computed from the
-   * stored CV items, never stored, no model call, nothing queued. A mention is a claim. Admins and recruiters only:
+   * stored CV items, and from the CV's text while it is only `read` (AIV-P2-251); never stored, no model call, nothing queued. A mention is a claim. Admins and recruiters only:
    * `ForbiddenError` for a job-scoped role.
    */
   listCvMentionsForJobs(
@@ -605,7 +606,7 @@ export interface EvidenceContract {
   requestCvParse(ctx: WorkspaceContext, input: RequestCvParseInput): Promise<{ sourceId: string }>;
   /**
    * The parse's status (`pending` "Reading the CV", `unreadable` "This CV could not be read.", `waiting` "Waiting for tomorrow's AI allowance", `failed` "Parsing failed,
-   * retry", `parsed`) and the CV's "Unusual content in this source" notes, each quoting the CV with "page N", for the
+   * retry", `read` a held person's CV, kept for the model until they are picked, `needs_name` picked with no name to hide, `parsed`) and the CV's "Unusual content in this source" notes, each quoting the CV with "page N", for the
    * Candidate screen (AIV-P1-045). Null when the workspace has no such parse. Admins and recruiters.
    */
   getCvParse(ctx: WorkspaceContext, sourceId: string): Promise<CvParseView | null>;
