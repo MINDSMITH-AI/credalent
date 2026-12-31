@@ -1,12 +1,12 @@
 import 'server-only';
 import type { FirstAdminResult } from '@/features/ops/domain/firstAdmin.ts';
 import type { CustomerVat, InvoiceListRow } from '@/features/ops/domain/invoices.ts';
-import type { QualitySignals } from '@credalent/assessment';
-import { createQualitySignals } from '@credalent/assessment/composition';
+import type { OverrideCounts, QualitySignals, ReleaseEffects, ReleaseMoves } from '@credalent/assessment';
+import { createQualitySignals, createReleaseEffects } from '@credalent/assessment/composition';
 import type { OverrideReads } from '@credalent/decisions';
 import { createOverrideReads } from '@credalent/decisions/composition';
 import type { AuditContract, PlatformEntry, PlatformEntryQuery } from '@credalent/audit';
-import { createEvidenceBacklog } from '@credalent/evidence/composition';
+import { createEvidenceBacklog, createMappingRunReads } from '@credalent/evidence/composition';
 import { createAudit } from '@credalent/audit/composition';
 import { createEmailDeliveryCounts } from '@credalent/notifications/composition';
 import { createDeletionQueue, type DeletionQueue } from '@credalent/candidates/composition';
@@ -1491,6 +1491,61 @@ export async function qualityReads(now = new Date()): Promise<(WorkspaceQuality 
       )),
     );
   return read;
+}
+
+// 4 workspaces at a time, one read after another each, so a long list never holds the pool (as qualityReads).
+async function fourAtATime<T, R>(items: readonly T[], read: (item: T) => Promise<R>): Promise<R[]> {
+  const out: R[] = [];
+  for (let i = 0; i < items.length; i += 4) out.push(...(await Promise.all(items.slice(i, i + 4).map(read))));
+  return out;
+}
+
+let releases: { runs: ReturnType<typeof createMappingRunReads>; effects: ReleaseEffects } | undefined;
+
+/**
+ * Every workspace's count of what each prompt or model release moved, and of how often a person corrected each prompt
+ * version's answers (AIV-P2-252). A release is the first mapping run on a version on the platform; nobody types a marker. Counts only,
+ * each workspace read in its own withWorkspace(<it>) as the app role (ADR-012 point 6), with its name: the audit log
+ * gives the changed items as ids and times and the run behind each result, the evidence module the runs as ids and
+ * times, and the assessment module the counts. Never a candidate, job or score; fewer than 5 people read "too few". Checks the policy itself too.
+ */
+export async function releaseReads(): Promise<
+  { id: string; name: string; releases: ReleaseMoves[]; overrides: OverrideCounts[] }[]
+> {
+  await platformOperator('quality.view');
+  const { runs, effects } = (releases ??= {
+    runs: createMappingRunReads(getDb()),
+    effects: createReleaseEffects(getDb()),
+  });
+  const all = await allWorkspaces();
+  // shortcut: every workspace's runs are held at once, as ids and times, to date each version's first run on the
+  // platform; fine up to a few hundred workspaces (ADR-012 point 6), upgrade with aivera_ops.
+  const facts = await fourAtATime(all, async ({ id, name }) => {
+    const changed = await getAudit().listSubjectsOf(id, 'evidence.level_changed');
+    const found = await runs.factsFor(
+      id,
+      changed.map((entry) => ({ itemId: entry.subjectId, at: entry.occurredAt })),
+    );
+    const causes = await getAudit().listScoreCauses(id, 'evidence');
+    return {
+      id,
+      name,
+      ...found,
+      causes: causes.map((cause) => ({ resultId: cause.resultId, mappingId: cause.causeId })),
+    };
+  });
+  const first = new Map<string, { promptVersion: string; model: string; at: Date }>();
+  for (const { promptVersion, model, createdAt: at } of facts.flatMap((f) => f.runs)) {
+    const key = `${promptVersion} ${model}`;
+    const seen = first.get(key);
+    if (!seen || at < seen.at) first.set(key, { promptVersion, model, at });
+  }
+  const firstRuns = [...first.values()];
+  return fourAtATime(facts, async ({ id, name, runs: mapped, changes, causes }) => ({
+    id,
+    name,
+    ...(await effects.effectsFor(id, { runs: mapped, changes, causes, firstRuns })),
+  }));
 }
 
 /** The scoring quality alert lines (AIV-P5-024). Checks the policy itself too. */

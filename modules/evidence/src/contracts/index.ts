@@ -1014,3 +1014,34 @@ export type BacklogCounts = {
   remindersToday: number;
 };
 export type EvidenceBacklog = { countsFor(workspaceId: string, window: BacklogWindow): Promise<BacklogCounts> };
+
+/**
+ * A mapping run as opaque ids, its prompt version and model, and its time (AIV-P2-252). `sourceIds`: the sources it
+ * read or left out as too long; null for a run stored before its sources were.
+ */
+export type MappingRunFact = {
+  id: string;
+  candidateId: string;
+  jobId: string;
+  rubricVersionId: string;
+  promptVersion: string;
+  model: string;
+  createdAt: Date;
+  sourceIds: string[] | null;
+};
+/**
+ * `changes`: when a person changed the evidence (an item's level, a contradiction resolved on a run), with the run that
+ * wrote it; `mappingId` is null for an item recorded from its source. Ids and times only.
+ */
+export type MappingRunFacts = {
+  runs: MappingRunFact[];
+  changes: { mappingId: string | null; candidateId: string; at: Date }[];
+};
+/**
+ * The operator console's read of mapping runs (ADR-012 point 6), in the workspace's own scope as the app role. The
+ * caller passes the audit log's `evidence.level_changed` entries as item ids and times; the runs they belong to come back.
+ * Only `server/operator.ts` calls it, and hands the facts to the assessment module, which returns counts.
+ */
+export type MappingRunReads = {
+  factsFor(workspaceId: string, levelChanges: readonly { itemId: string; at: Date }[]): Promise<MappingRunFacts>;
+};

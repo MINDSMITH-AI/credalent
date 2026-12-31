@@ -9,4 +9,6 @@ import { createDeletionQueue, type DeletionQueue } from '@credalent/candidates/c
 import { createDeletionQueue as queue, createCandidates } from '@credalent/candidates/composition';
 // AIV-P5-023: the evidence module's work counts alone are allowed; anything imported beside them is not.
 import { createEvidenceBacklog } from '@credalent/evidence/composition';
+// AIV-P2-252: the mapping runs' named import passes too, alone or beside the work counts.
+import { createEvidenceBacklog, createMappingRunReads } from '@credalent/evidence/composition';
 import { createEvidenceBacklog as counts, createEvidence } from '@credalent/evidence/composition';

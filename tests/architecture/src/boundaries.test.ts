@@ -312,6 +312,31 @@ describe('architecture boundaries (ADR-002, AGENTS.md 1.8 and 9)', () => {
     ]);
   });
 
+  // SAFETY: mutation check: removed the ai-ledger-not-ranking check -> this test failed
+  it('a file that scores, ranks or sits outside the composition roots naming the AI ledger is reported (AIV-P2-252)', () => {
+    expect(
+      findViolations(fixture('ai-ledger'))
+        .filter((v) => v.rule === 'ai-ledger-not-ranking')
+        .map((v) => v.file)
+        .toSorted(),
+    ).toEqual([
+      'apps/web/src/features/jobs/services/spend.ts',
+      'modules/assessment/src/application/assessment.ts',
+      'modules/evidence/src/infrastructure/spend.ts',
+      'modules/jobs/src/application/draft.ts',
+    ]);
+  });
+
+  // SAFETY: mutation check: removed the ai-client-ledger check -> this test failed; removed `ledger: createAiCallLedger(sideDb)`
+  // from the worker's shared client -> 'the repository has no violations' failed
+  it("an app's AI client on a workspace's budget without the ledger is reported (AIV-P2-252)", () => {
+    expect(
+      findViolations(fixture('ai-ledger'))
+        .filter((v) => v.rule === 'ai-client-ledger')
+        .map((v) => v.file),
+    ).toEqual(['apps/backend/worker/src/main.ts']);
+  });
+
   // SAFETY: mutation check: removed 'ops' from FORBIDDEN_MODULE_IMPORTS.assessment and .decisions -> this test failed
   it("a ranking or decision module importing the operators' settings is reported (AIV-P5-024)", () => {
     expect(
@@ -462,6 +487,7 @@ describe('architecture boundaries (ADR-002, AGENTS.md 1.8 and 9)', () => {
   // SAFETY: mutation check: DELETION_QUEUE_IMPORT matched any named import holding createDeletionQueue -> this test failed (the createCandidates line missing)
   // SAFETY: mutation check: imported @credalent/candidates/composition in server/operator.ts -> 'the repository has no violations' failed
   // SAFETY: mutation check: AIV-P5-023: BACKLOG_COUNTS_IMPORT matched any named import holding createEvidenceBacklog -> this test failed (the createEvidence line missing)
+  // SAFETY: mutation check: AIV-P2-252: BACKLOG_COUNTS_IMPORT matched any named import holding createEvidenceBacklog or createMappingRunReads -> this test failed
   it('console code importing a candidate-bearing module, a composition root, the pool or app server code other than operator.ts is reported', () => {
     expect(
       findViolations(fixture('ops-reads'))
