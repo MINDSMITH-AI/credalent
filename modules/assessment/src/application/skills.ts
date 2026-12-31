@@ -10,31 +10,27 @@ import {
 } from '@credalent/ai';
 import { README_LIMIT, groupOrigins, LEVEL_CAP, quotesComment, type EvidenceItemView } from '@credalent/evidence';
 import type { Tx } from '@credalent/db';
-import { disputedSkills, resolveSkill, scoreSkills, skillId, type SkillFinding } from '../domain/skills.ts';
+import {
+  disputedSkills,
+  resolveSkill,
+  scoreSkills,
+  skillId,
+  type SkillFinding,
+  type SkillScore,
+} from '../domain/skills.ts';
 import type { FirstPassRubric } from './firstPass.ts';
 import type { StoredAssessment } from './assessment.ts';
 import type { WorkerPorts } from './worker.ts';
 
 // shortcut: `evidence.mapToSkill` returns no claim label, so a docstring and a comment after code on its line, which
 // `commentLines` leaves to the model's label, still count as submitted work here; add the label to the task when its
-// prompt next changes, or read comments per language if pilot repositories show prose passing as code.
+// prompt next changes. The opposite too: what `commentLines`' own `shortcut:` lists as code read for prose (a `# ` or
+// `-- ` line in a multi-line string, code after `/* a */` on its line, all after a `/*` a string never closes, live code
+// with a commented-out copy above it) is a claim here. Read comments per language if pilot repositories show either.
 const isComment = (i: EvidenceItemView, start: number, end: number) =>
   !!i.skillCode && quotesComment(i.excerptSpan ?? '', i.excerpt, start, end);
 
-/** Whether a stored skill score counts a quoted code comment as work, as before AIV-P1-797. */
-export const countsComment = (
-  score: StoredAssessment['skillScore'],
-  evidence: readonly EvidenceItemView[],
-): boolean => {
-  const items = new Map(evidence.map((i) => [i.id, i]));
-  return !!score?.rows.some((r) =>
-    r.citations.some((c) => {
-      const i = items.get(c.itemId);
-      return c.provenance !== 'claim' && !!i && isComment(i, c.start, c.end);
-    }),
-  );
-};
-
+/** The skill score; `commentDropped` when it is the stored one with its quoted code comments made claims (AIV-P1-797). */
 export async function assessSkills(
   ports: WorkerPorts,
   tx: Tx,
@@ -44,9 +40,9 @@ export async function assessSkills(
   rubric: FirstPassRubric,
   evidence: readonly EvidenceItemView[],
   last: StoredAssessment | null,
-) {
+): Promise<{ score: SkillScore | null; commentDropped: boolean }> {
   const skills = rubric.skills;
-  if (!skills?.length) return null;
+  if (!skills?.length) return { score: null, commentDropped: false };
   const disputed = new Set(
     evidence.filter((i) => i.openContradiction || i.provenance === 'contradictory').map((i) => i.sourceId),
   );
@@ -78,15 +74,50 @@ export async function assessSkills(
       ]),
     )
     .digest('hex');
-  // The comment rule is checked on the stored citations, not put in the fingerprint: a score it does not touch is reused
-  // as it is, so only one that counted a comment costs a model call (AIV-P1-797).
-  if (
-    last?.policyVersion === 3 &&
-    last.skillScore?.fingerprint === fingerprint &&
-    !countsComment(last.skillScore, items)
-  )
-    return last.skillScore;
   const origins = groupOrigins([...new Map(items.map((i) => [i.sourceId, i.source])).values()]);
+  const findingOf = (
+    i: EvidenceItemView,
+    id: string,
+    f: Pick<SkillFinding, 'level' | 'confidence' | 'start' | 'end' | 'strength' | 'provenance'>,
+  ): SkillFinding => ({
+    ...f,
+    itemId: i.id,
+    competencyId: id,
+    origin: origins.findIndex((group) => group.includes(i.sourceId)),
+    quoteKey: normaliseAlias(i.excerpt.slice(f.start, f.end)),
+    ...(i.skillCode && { commit: i.skillCode.commit, independent: i.skillCode.independent }),
+    ...(i.source.kind === 'document' && { document: true }),
+    ...(i.source.kind === 'cv' && { cvLine: i.excerpt.trim() }),
+  });
+  if (last?.policyVersion === 3 && last.skillScore?.fingerprint === fingerprint) {
+    const { rows } = last.skillScore;
+    const byId = new Map(items.map((i) => [i.id, i]));
+    let commentDropped = false;
+    // SAFETY: a comment counted before AIV-P1-797 is taken out from the stored citations, never by asking the model
+    // again: a new answer could move a skill that rests on code, and the audit note would blame the comment.
+    const replayed = rows.flatMap((r) => {
+      const cited = r.citations.map((c) => {
+        const i = byId.get(c.itemId);
+        if (!i) throw new Error('Invalid skill citation');
+        return { c, i, comment: c.provenance !== 'claim' && isComment(i, c.start, c.end) };
+      });
+      commentDropped ||= cited.some((x) => x.comment);
+      // Only an independent repository's comment can have corroborated another finding.
+      const vouched = cited.some((x) => x.comment && x.i.skillCode?.independent);
+      return cited.map(({ c: { level, confidence, start, end, strength, provenance }, i, comment }) => {
+        const f = findingOf(i, r.id, { level, confidence, start, end, strength, provenance });
+        if (comment) return { ...f, provenance: 'claim' as const, strength: 'claim' as const };
+        // shortcut: a Strong finding nothing corroborated was stored at level 4 whatever the model gave, so a level 5 it
+        // had confirmed beside such a comment falls to 4; store the model's own level if pilot reviews show it.
+        return vouched && provenance === 'corroborated'
+          ? { ...f, provenance: 'submitted' as const }
+          : { ...f, settled: true };
+      });
+    });
+    if (!commentDropped) return { score: last.skillScore, commentDropped };
+    const stillUnresolved = new Set(rows.filter((r) => r.unresolved).map((r) => r.id));
+    return { score: scoreSkills(rubric.id, skills, replayed, fingerprint, stillUnresolved, marked), commentDropped };
+  }
   const findings: SkillFinding[] = [];
   const seen = new Set<string>();
   const unresolved = new Set<string>();
@@ -121,25 +152,13 @@ export async function assessSkills(
       !!resolveSkill(quote, skills) ||
       (!code && (i.source.kind !== 'document' || i.provenance !== 'corroborated' || i.strength === 'claim'));
     const strength = claim ? 'claim' : (code?.strength ?? (i.strength === 'strong' ? 'medium' : i.strength));
-    const cap = claim ? 5 : LEVEL_CAP[strength];
+    // A claim widens "up to N" by no more than its file could back, as in competency mapping.
+    const cap = LEVEL_CAP[code?.strength ?? (claim ? 'strong' : strength)];
     const key = JSON.stringify([id, i.id, start, end]);
     if (seen.has(key)) return;
     seen.add(key);
-    findings.push({
-      itemId: i.id,
-      competencyId: id,
-      level: Math.min(level, cap),
-      confidence,
-      start,
-      end,
-      origin: origins.findIndex((group) => group.includes(i.sourceId)),
-      quoteKey: normaliseAlias(quote),
-      ...(code && { commit: code.commit, independent: code.independent }),
-      ...(i.source.kind === 'document' && { document: true }),
-      provenance: claim ? 'claim' : 'submitted',
-      strength,
-      ...(cv && { cvLine: i.excerpt.trim() }),
-    });
+    const provenance = claim ? 'claim' : 'submitted';
+    findings.push(findingOf(i, id, { level: Math.min(level, cap), confidence, start, end, strength, provenance }));
   };
   const batches: Source[][] = [];
   let size = 0;
@@ -193,5 +212,8 @@ export async function assessSkills(
         }
     }
   }
-  return scoreSkills(rubric.id, skills, findings, fingerprint, unresolved, marked);
+  return {
+    score: scoreSkills(rubric.id, skills, findings, fingerprint, unresolved, marked),
+    commentDropped: false,
+  };
 }

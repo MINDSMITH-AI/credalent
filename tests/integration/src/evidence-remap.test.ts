@@ -834,8 +834,7 @@ describe('Feature: a code reading stored before the anchor rule counts by the sa
 const SPEC = 'tests/checkout.spec.ts';
 const COMMENT = '// Expert-level suite covering every payment path';
 const CODE = "await expect(page.getByRole('status')).toHaveText('Paid')";
-/** What the model cites from the file for the skill, and how often it was asked. */
-let skillQuote = CODE;
+/** How often the model was asked about skills. */
 let skillCalls = 0;
 
 /** An applicant whose repository's test file is read for the job, mapped and scored with its code cited. */
@@ -871,7 +870,6 @@ const withSpec = async (w: string, job: string, name: string) => {
       generated_checked, code_selection)
     select workspace_id, id, candidate_id, ${url}, '{}', 'read', 460, 412, 0, 0, ${JSON.stringify(selection)}::jsonb
     from evidence.source where candidate_id = ${personId}`);
-  skillQuote = CODE;
   await assessed(w, personId, job);
   return personId;
 };
@@ -927,7 +925,7 @@ describe('Feature: a quoted comment is a claim for people whose skills are alrea
                     skillId: 'platform:playwright',
                     level: 4,
                     confidence: 0.9,
-                    citations: [{ sourceId: 'S1', quote: skillQuote }],
+                    citations: [{ sourceId: 'S1', quote: CODE }],
                   };
                   // The first pass asks too; it is stored without its line when the answer does not fit.
                   const completion = JSON.stringify(forSkills ? { links: [link] } : {});
@@ -943,7 +941,7 @@ describe('Feature: a quoted comment is a claim for people whose skills are alrea
 
   // SAFETY: mutation check: GUARDS put back to 'guards 3' with that sweep's requests already made, as on a released
   // environment -> this test failed (nobody was asked for)
-  // SAFETY: mutation check: `!countsComment(...)` removed from the reuse check in skills.ts -> this test failed (the stored score was kept)
+  // SAFETY: mutation check: the stored comment left as it was in skills.ts -> this test failed (the stored score was kept)
   it('Scenario: People already scored are brought to the same rule, once, and only where a comment had counted', async () => {
     const w = await newWorkspace('Meridian Talent');
     const job = await skilledJob(w);
@@ -974,8 +972,8 @@ describe('Feature: a quoted comment is a claim for people whose skills are alrea
 
     minutes += 60;
     sent = [];
+    expect(skillCalls).toBe(3);
     skillCalls = 0;
-    skillQuote = COMMENT;
     const logged = [vi.spyOn(log, 'info'), vi.spyOn(log, 'warn'), vi.spyOn(log, 'error')];
     try {
       expect(await start(w)).toBe(2);
@@ -985,9 +983,9 @@ describe('Feature: a quoted comment is a claim for people whose skills are alrea
     } finally {
       for (const spy of logged) spy.mockRestore();
     }
-    // No mapping call, and one skill call: only for the score a comment had counted in.
+    // No mapping call and no skill call: the stored citations are judged again.
     expect(sent).toEqual([]);
-    expect(skillCalls).toBe(1);
+    expect(skillCalls).toBe(0);
     const after = await skillOf(w, hessa, job);
     expect(after).toMatchObject({
       backedScore: 0,
@@ -1006,7 +1004,7 @@ describe('Feature: a quoted comment is a claim for people whose skills are alrea
     // A second start and a second run store, ask and audit nothing more.
     expect(await start(w)).toBe(0);
     await assessed(w, hessa, job);
-    expect(skillCalls).toBe(1);
+    expect(skillCalls).toBe(0);
     expect(await skillOf(w, hessa, job)).toEqual(after);
     expect(await scoreEntries(w, hessa)).toHaveLength(entries + 1);
     // Row-level security alone, with no workspace filter.

@@ -1,7 +1,7 @@
 import { createAiClient, fakeProvider, memoryTokenBudget } from '@credalent/ai';
 import type { Tx } from '@credalent/db';
 import type { WorkerPorts } from './worker.ts';
-import { assessSkills, countsComment } from './skills.ts';
+import { assessSkills } from './skills.ts';
 import type { EvidenceItemView } from '@credalent/evidence';
 import { describe, expect, it } from 'vitest';
 import { assess, type RubricInput } from '../domain/assess.ts';
@@ -476,20 +476,23 @@ it('an assessment-only replay cannot revive an automatic scan grade', () => {
   expect(toLinks('maria', JOB, [{ ...capped, excerpt: 'return ranked' }])).toHaveLength(1);
 });
 
-/** The skill score of the evidence when the model answers `links`. */
-const score = (
+/** The evidence's skills assessed when the model answers `links`, and how often it was asked. */
+const assessed = async (
   links: { skillId: string; level: number; confidence: number; citations: { sourceId: string; quote: string }[] }[],
   evidence: EvidenceItemView[],
   ambiguous: string[] = [],
   last: StoredAssessment | null = null,
+  names: string[] = ['Python'],
 ) => {
-  const provider = fakeProvider({ completion: JSON.stringify({ links }) });
+  const fake = fakeProvider({ completion: JSON.stringify({ links }) });
+  let asked = 0;
+  const provider: typeof fake = { ...fake, languageModel: (d) => (asked++, fake.languageModel(d)) };
   const ai = createAiClient({ provider, budget: memoryTokenBudget(), sleep: async () => {} });
   const ports = {
     ai,
     identifiersOf: async () => ({ names: ['Maria Santos'], emails: [], phones: [] }),
   } as unknown as WorkerPorts;
-  return assessSkills(
+  const assessedSkills = await assessSkills(
     ports,
     {} as Tx,
     'w1',
@@ -498,33 +501,46 @@ const score = (
     {
       id: RUBRIC.versionId,
       competencies: RUBRIC.competencies.map((c) => ({ ...c, name: 'Backend', packKey: null })),
-      skills: [
-        {
-          source: 'platform',
-          skillKey: 'python',
-          name: 'Python',
-          ambiguous,
-          aliases: [],
-          levels: [],
-          levelNeeded: 4,
-          type: 'mandatory',
-          weightPercent: 100,
-          links: [],
-          competencies: ['Backend'],
-        },
-      ],
+      skills: names.map((name) => ({
+        source: 'platform',
+        skillKey: name.toLowerCase(),
+        name,
+        ambiguous,
+        aliases: [],
+        levels: [],
+        levelNeeded: 4,
+        type: 'mandatory',
+        weightPercent: 100 / names.length,
+        links: [],
+        competencies: ['Backend'],
+      })),
     },
     evidence,
     last,
   );
+  return { ...assessedSkills, asked };
 };
-const cite = (quote: string, sourceId = 'S1', level = 4) => ({
-  skillId: 'platform:python',
+const score = async (...args: Parameters<typeof assessed>) => (await assessed(...args)).score;
+const cite = (quote: string, sourceId = 'S1', level = 4, skillId = 'platform:python') => ({
+  skillId,
   level,
   confidence: 0.9,
   citations: [{ sourceId, quote }],
 });
 const stored = (skillScore: StoredAssessment['skillScore']) => ({ policyVersion: 3, skillScore }) as StoredAssessment;
+/** The stored score as before the rule: the skill's finding on this item sits on the first line, a comment. */
+const beforeTheRule = (now: Awaited<ReturnType<typeof score>>, skillId: string, on: EvidenceItemView) => {
+  const old = structuredClone(now);
+  const cited = old?.rows.find((r) => r.id === skillId)?.citations.find((c) => c.itemId === on.id);
+  if (!cited) throw new Error('no stored citation');
+  Object.assign(cited, { start: 0, end: on.excerpt.indexOf('\n') });
+  return stored(old);
+};
+/** The same file in a repository that is clearly theirs. */
+const strong = (i: EvidenceItemView): EvidenceItemView => ({
+  ...i,
+  ...(i.skillCode && { skillCode: { ...i.skillCode, strength: 'strong' as const } }),
+});
 
 describe('skill mapping through the structured client', () => {
   const item = cvItem('raw', 'c-python', 3, 'medium');
@@ -591,15 +607,27 @@ describe('skill mapping through the structured client', () => {
       excerpt: `${LINE}\n${CODE}\n/*\n ${BLOCK}\n*/`,
     };
 
-    // SAFETY: mutation check: `isComment(...)` removed from `claim` in skills.ts -> the three comment rows failed
+    /** Someone else's repository, which can confirm hers. */
+    const upstream: EvidenceItemView = {
+      ...spec,
+      id: 'upstream',
+      sourceId: 'src-upstream',
+      source: { ...spec.source, id: 'src-upstream' },
+      excerpt: "// Checks the paid status\nawait expect(status).toHaveText('Paid')",
+      skillCode: { competencyIds: ['c-python'], strength: 'medium', commit: 'def', independent: true },
+    };
+
+    // SAFETY: mutation check: `isComment(...)` removed from `claim` in skills.ts -> the four comment rows failed
+    // SAFETY: mutation check: every claim capped at 5 again in skills.ts -> the level 5 comment row failed (claimed 5)
     it.each([
-      ['a whole-line comment', LINE, 'claim', null],
-      ['a line inside a block comment', BLOCK, 'claim', null],
-      ['a comment line and the code below it', `${LINE}\n${CODE}`, 'claim', null],
-      ['code lines only', CODE, 'submitted', 4],
-    ])('Scenario Outline: %s', async (_, quote, provenance, level) => {
+      ['a whole-line comment', LINE, 4, 'claim', null],
+      ['a whole-line comment the model rates 5, in a file that backs 4 at most', LINE, 5, 'claim', null],
+      ['a line inside a block comment', BLOCK, 4, 'claim', null],
+      ['a comment line and the code below it', `${LINE}\n${CODE}`, 4, 'claim', null],
+      ['code lines only', CODE, 5, 'submitted', 4],
+    ])('Scenario Outline: %s', async (_, quote, rated, provenance, level) => {
       const start = spec.excerpt.indexOf(quote);
-      expect(await score([cite(quote)], [spec])).toMatchObject({
+      expect(await score([cite(quote, 'S1', rated)], [spec])).toMatchObject({
         backedScore: level ? 100 : 0,
         // A comment only widens the range, and its citation still opens the exact lines.
         upperBound: 100,
@@ -614,21 +642,12 @@ describe('skill mapping through the structured client', () => {
     });
 
     // SAFETY: mutation check: `isComment(...)` removed from `claim` in skills.ts -> this test failed (corroborated)
-    it('Scenario: A comment confirms nothing', async () => {
-      const upstream: EvidenceItemView = {
-        ...spec,
-        id: 'upstream',
-        sourceId: 'src-upstream',
-        source: { ...spec.source, id: 'src-upstream' },
-        excerpt: "// Checks the paid status\nawait expect(status).toHaveText('Paid')",
-        skillCode: { competencyIds: ['c-python'], strength: 'medium', commit: 'def', independent: true },
-      };
-      const provenanceBeside = async (quote: string) =>
-        (await score([cite(CODE), cite(quote, 'S2')], [spec, upstream]))?.rows[0]?.citations.find(
-          (c) => c.itemId === 'raw',
-        )?.provenance;
-      expect(await provenanceBeside('// Checks the paid status')).toBe('submitted');
-      expect(await provenanceBeside("await expect(status).toHaveText('Paid')")).toBe('corroborated');
+    it.each([
+      ['// Checks the paid status', ['submitted', 'claim']],
+      ["await expect(status).toHaveText('Paid')", ['corroborated', 'submitted']],
+    ])('Scenario: A comment confirms nothing: beside %s', async (quote, provenances) => {
+      const beside = await score([cite(CODE), cite(quote, 'S2')], [spec, upstream]);
+      expect(beside?.rows[0]?.citations.map((c) => c.provenance)).toEqual(provenances);
     });
 
     // SAFETY: mutation check: `!isTestPlan(path)` removed from quotesComment -> this test failed (a claim)
@@ -640,21 +659,71 @@ describe('skill mapping through the structured client', () => {
       });
     });
 
-    // SAFETY: mutation check: `!countsComment(...)` removed from the reuse check in skills.ts -> this test failed (the stored score was kept)
-    it('Scenario: People already scored: only a stored score that counted a comment is computed again', async () => {
-      const onCode = await score([cite(CODE)], [spec]);
-      // No comment behind it: reused as it is, whatever the model would say now.
-      expect(await score([cite(BLOCK)], [spec], [], stored(onCode))).toBe(onCode);
-      // As scored before the rule: the same citation as submitted work, on the comment's span.
-      const counted = structuredClone(onCode);
-      const cited = counted?.rows[0]?.citations[0];
-      if (!cited) throw new Error('no stored citation');
-      Object.assign(cited, { start: 0, end: LINE.length });
-      const again = await score([cite(LINE)], [spec], [], stored(counted));
-      expect(again).toMatchObject({ backedScore: 0, rows: [{ citations: [{ provenance: 'claim' }] }] });
-      // And that one is reused from then on.
-      expect(countsComment(again, [spec])).toBe(false);
-      expect(await score([cite(CODE)], [spec], [], stored(again))).toBe(again);
+    const PLAYWRIGHT = 'platform:playwright';
+    const BOTH = ['Python', 'Playwright'];
+
+    // SAFETY: mutation check: the stored comment left as it was in skills.ts -> this test failed (Playwright still 4)
+    // SAFETY: mutation check: the model asked again in place of the replay -> this test failed (one request, Python null)
+    it('Scenario: People already scored: a counted comment is dropped with no model request, and code elsewhere stands', async () => {
+      const onCode = await score([cite(CODE), cite(CODE, 'S1', 4, PLAYWRIGHT)], [spec], [], null, BOTH);
+      expect(onCode).toMatchObject({ backedScore: 100, covered: 2 });
+      // No comment behind it: reused as it is.
+      const reused = await assessed([], [spec], [], stored(onCode), BOTH);
+      expect(reused).toMatchObject({ asked: 0, commentDropped: false });
+      expect(reused.score).toBe(onCode);
+
+      const dropped = await assessed([], [spec], [], beforeTheRule(onCode, PLAYWRIGHT, spec), BOTH);
+      expect(dropped).toMatchObject({
+        asked: 0,
+        commentDropped: true,
+        score: {
+          fingerprint: onCode?.fingerprint,
+          backedScore: 50,
+          upperBound: 100,
+          rows: [
+            { level: 4 },
+            { level: null, claimed: 4, citations: [{ start: 0, end: LINE.length, level: 4, provenance: 'claim' }] },
+          ],
+        },
+      });
+      expect(dropped.score?.rows[0]).toEqual(onCode?.rows[0]);
+      // Other evidence changed too: scored as always, and the change is not put down to the comment.
+      const moved = await assessed([cite(CODE)], [strong(spec)], [], beforeTheRule(onCode, PLAYWRIGHT, spec), BOTH);
+      expect(moved).toMatchObject({ asked: 1, commentDropped: false });
+      // Reused from then on.
+      expect(await assessed([], [spec], [], stored(dropped.score), BOTH)).toMatchObject({
+        asked: 0,
+        commentDropped: false,
+      });
+    });
+
+    // SAFETY: mutation check: `settled: true` left out of the replay in skills.ts -> this test failed (a lone Strong finding, stored at 4, became corroborated)
+    // SAFETY: mutation check: `vouched` always false in skills.ts -> this test failed (hers stayed corroborated by a comment)
+    it.each([
+      ['confirmed at 5', 5, 'corroborated'],
+      ['rated 5 where the other repository shows 4', 4, 'submitted'],
+    ])('Scenario: A comment confirms nothing, in a stored score too; code %s stands', async (_, theirs, provenance) => {
+      const evidence = [strong(spec), strong(upstream)];
+      const links = (
+        [
+          ['platform:python', theirs],
+          [PLAYWRIGHT, 5],
+        ] as const
+      ).flatMap(([id, level]) => [
+        cite(CODE, 'S1', 5, id),
+        cite("await expect(status).toHaveText('Paid')", 'S2', level, id),
+      ]);
+      const now = await score(links, evidence, [], null, BOTH);
+      expect(now).toMatchObject({ rows: [{ level: theirs, citations: [{ provenance }, {}] }, { level: 5 }] });
+      const { score: after } = await assessed([], evidence, [], beforeTheRule(now, PLAYWRIGHT, upstream), BOTH);
+      expect(after?.rows[0]).toEqual(now?.rows[0]);
+      expect(after?.rows[1]).toMatchObject({
+        level: 4,
+        citations: [
+          { itemId: 'raw', provenance: 'submitted', strength: 'medium' },
+          { itemId: 'upstream', provenance: 'claim' },
+        ],
+      });
     });
   });
 });

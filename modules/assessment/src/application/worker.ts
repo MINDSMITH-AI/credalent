@@ -1,6 +1,6 @@
 import type { Tx } from '@credalent/db';
 import type { EvidenceItemView } from '@credalent/evidence';
-import { assessSkills, countsComment } from './skills.ts';
+import { assessSkills } from './skills.ts';
 import { recordAssessment, type Ports, type ScoreCause } from './assessment.ts';
 import { runFirstPass, type FirstPassPorts, type FirstPassRubric } from './firstPass.ts';
 
@@ -55,8 +55,8 @@ export async function assessForJob(
     // application): an unchanged result makes no model call, so its first pass has no summary line. shortcut: none until
     // their score next changes; write it on request if recruiters miss it.
     const shown = matched === 'added' ? last : null;
-    const skillScore = await assessSkills(ports, tx, workspaceId, jobId, candidateId, approved, evidence, last);
-    const note = [cause.note, countsComment(last?.skillScore, evidence) && COMMENT_NOTE].filter(Boolean).join('; ');
+    const skills = await assessSkills(ports, tx, workspaceId, jobId, candidateId, approved, evidence, last);
+    const note = [cause.note, skills.commentDropped && COMMENT_NOTE].filter(Boolean).join('; ');
     await recordAssessment(
       ports,
       { tx, workspaceId, userId: null },
@@ -71,7 +71,7 @@ export async function assessForJob(
               rubric: approved,
               evidence,
             }),
-      skillScore,
+      skills.score,
     );
   }
 }
