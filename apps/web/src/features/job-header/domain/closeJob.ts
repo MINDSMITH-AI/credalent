@@ -15,7 +15,7 @@ export const closeJobSchema = z.object({
 export type CloseJobResult =
   { ok: true } | { ok: false; error: 'invalid' | 'failed' | 'dayPast' | 'daysOrder' } | ({ ok: false } & FeatureLock);
 
-/** The applications on the job with no recorded decision (AIV-P1-785), as opaque ids. */
+/** The applications on the job still without a final answer (AIV-P1-785), as opaque ids. */
 export type Undecided = { applicationIds: string[] };
 
 /** Where reopening puts the job on the candidate site (AIV-P1-785); null while that site is closed (pilot mode). */

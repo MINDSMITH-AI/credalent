@@ -27,6 +27,7 @@ const fake = vi.hoisted(() => ({
   questions: vi.fn(),
   evidence: vi.fn(),
   inspected: vi.fn(),
+  notNotes: vi.fn(),
   history: vi.fn(),
   interviews: vi.fn(),
   roundPlan: vi.fn(),
@@ -63,6 +64,7 @@ vi.mock('@/server/interviews', () => ({
 }));
 vi.mock('@/server/evidence', () => ({
   readInspectedItemIds: fake.inspected,
+  readItemIdsButNotes: fake.notNotes,
   getEvidence: () => ({ listCvStatuses: fake.cvStatuses, listEvidenceForCandidate: fake.evidence }),
 }));
 vi.mock('@/server/auth', () => ({ getIdentity: () => ({ getUser: fake.getUser }) }));
@@ -132,6 +134,7 @@ beforeEach(() => {
   fake.questions.mockResolvedValue(null);
   fake.evidence.mockResolvedValue([]);
   fake.inspected.mockImplementation(async (_ctx: object, ids: string[]) => new Set(ids));
+  fake.notNotes.mockImplementation(async (_ctx: object, ids: string[]) => new Set(ids));
   fake.history.mockResolvedValue([]);
   fake.interviews.mockResolvedValue([]);
   // As the interviews module answers a reader who neither ran the interview nor is an admin: no scorecard.
@@ -157,6 +160,8 @@ const rated = (competencyId: string, rating: string) => ({
 });
 
 const facts = (quote: string) => [{ itemId: null, label: 'Assessment', quote, claim: false }];
+
+const cite = (itemId: string, label: string, quote: string) => ({ itemId, label, quote, claim: false });
 
 describe('loadPack', () => {
   // AIV-P1-287 "Current scores beside the snapshot", "Interview results on the card", "Round wording follows the plan".
@@ -338,6 +343,8 @@ describe('loadPack', () => {
         },
       ],
     });
+    // The interview's own id is no evidence item.
+    fake.notNotes.mockResolvedValue(new Set());
     fake.snapshot.mockResolvedValue({
       competencies: [
         { competencyId: LLM, weightPercent: 60, levelNeeded: 3, verifiedLevel: 0, proven: { level: 0, itemIds: [] } },
@@ -358,7 +365,7 @@ describe('loadPack', () => {
       { competency: 'Cost and reliability', rating: 'clearly_shown', round: 2, roundName: null },
       { competency: 'LLM systems in production', rating: 'not_shown', round: 2, roundName: null },
     ]);
-    expect(sara).toMatchObject({ interviewed: true, verified: 0 });
+    expect(sara).toMatchObject({ interviewed: true, countsInterviews: true, verified: 0 });
     expect(
       sara?.summary.status === 'ready' && sara.summary.summary.strengths.map((s) => s.citations.map((c) => c.label)),
     ).toEqual([['Round 2 interview'], ['Assessment']]);
@@ -377,6 +384,79 @@ describe('loadPack', () => {
       strengths: [{ name: 'Cost and reliability', interview: 'Round 2 interview' }],
       risks: [expect.not.objectContaining({ interview: expect.anything() })],
     });
+  });
+
+  // AIV-P1-785: outside the job's recruiters a summary shows its sources by label.
+  it('the client’s and the hiring owner’s summary shows sources by label, quoting only what may be quoted', async () => {
+    const [NOTE, WORK] = [id(50), id(51)];
+    const note = cite(NOTE, "Interviewer's scorecard, 26 Nov", 'Synthetic note: slow start, then good.');
+    const pack = {
+      ...stored(),
+      summaries: [
+        {
+          candidateId: 'p1',
+          summary: {
+            strengths: [{ text: 'Built it.', citations: [cite(WORK, 'payments-qa', 'authored 212 commits'), note] }],
+            risks: [{ text: 'A gap.', citations: [note] }],
+            round1: { text: 'She defended the design.', citations: [note] },
+            recommendation: {
+              action: 'advance',
+              focus: null,
+              citations: [{ ...note, itemId: null, label: 'Round 1 interviewer recommendation' }],
+            },
+          },
+        },
+      ],
+    };
+    fake.getPack.mockResolvedValue(pack);
+    fake.notNotes.mockImplementation(async (_ctx: object, ids: string[]) => new Set(ids.filter((i) => i !== NOTE)));
+    // SAFETY: mutation check: left membersBySource out of readPreview -> this test failed (the note's words in the view)
+    const preview = JSON.stringify(await loadPackPreview(JOB, PACK));
+    // SAFETY: mutation check: returned the members as they are to a reader who may not prepare -> this test failed
+    fake.getPack.mockResolvedValue({ ...pack, mayPrepare: false });
+    const owner = JSON.stringify(await loadPack(JOB, PACK));
+    for (const read of [preview, owner]) {
+      expect(read).not.toContain('Synthetic note');
+      expect(read).toContain("Interviewer's scorecard, 26 Nov");
+      expect(read).toContain('authored 212 commits');
+    }
+    // The job's recruiter still reads it on the pack page.
+    fake.getPack.mockResolvedValue(pack);
+    expect(JSON.stringify(await loadPack(JOB, PACK))).toContain('Synthetic note');
+  });
+
+  // AIV-P1-785: a level both work and an interview back is not the interview's alone, and the score's basis is the snapshot's.
+  it('keeps the assessment as the source of a level work backs too, and counts only interviews held by joining', async () => {
+    const [R1, WORK] = [id(36), id(51)];
+    const later = new Date(at.getTime() + 86_400_000);
+    fake.interviews.mockImplementation(async (_ctx: object, filter: string) =>
+      filter === 'completed'
+        ? [{ id: R1, jobId: JOB, candidateId: 'p1', round: 1, roundName: null, interviewerUserId: AYESHA }]
+        : [],
+    );
+    fake.history.mockResolvedValue([
+      { kind: 'interview', interviewId: R1, at: later, actorId: AYESHA, from: 0, to: 31, changes: [] },
+    ]);
+    fake.getPack.mockResolvedValue({
+      ...stored(),
+      members: [{ ...joined('p1', 40, 60), assessmentId: id(12) }],
+      summaries: [{ candidateId: 'p1', summary: null }],
+    });
+    fake.notNotes.mockResolvedValue(new Set([WORK]));
+    fake.snapshot.mockResolvedValue({
+      competencies: [
+        { competencyId: LLM, weightPercent: 60, levelNeeded: 3, proven: { level: 3, itemIds: [WORK, R1] } },
+        { competencyId: COST, weightPercent: 40, levelNeeded: 2, proven: { level: 2, itemIds: [R1, id(52)] } },
+      ],
+    });
+    const page = await loadPack(JOB, PACK);
+    if (!page || page === 'notFound') throw new Error('The pack did not load.');
+    const [sara] = page.members;
+    expect(sara?.countsInterviews).toBe(false);
+    expect(sara?.summary.status === 'unavailable' && sara.summary.strengths.map((r) => [r.name, r.interview])).toEqual([
+      ['LLM systems in production', undefined],
+      ['Cost and reliability', 'Round 1 interview'],
+    ]);
   });
 
   // AIV-P1-785 (F136): "Hire" from a submitted Round 2 scorecard on, and once recorded it is what the pack says.
@@ -408,6 +488,23 @@ describe('loadPack', () => {
       hires: [{ candidateId: 'p1', recordedBy: AYESHA, recordedAt: at }],
     });
     expect(await after(2)).toMatchObject({ decision: 'hire', mayHire: false });
+  });
+
+  // AIV-P1-785: why each person was decided on is the audit trail's alone (owner, 31 Dec 2026).
+  // SAFETY: mutation check: put the decision's note on every page member -> this test failed (the reason in all three)
+  it('gives the recorded reasons to no page, client view or results report', async () => {
+    fake.getPack.mockResolvedValue({
+      ...stored(),
+      decisions: [{ candidateId: 'p1', decision: 'advance', decidedBy: AYESHA, decidedAt: at, note: 'Why advanced' }],
+      hires: [{ candidateId: 'p1', recordedBy: AYESHA, recordedAt: at, note: 'Why hired' }],
+    });
+    const read = [
+      await loadPack(JOB, PACK),
+      await loadPackPreview(JOB, PACK),
+      await resultsIn(fake.ctx as never, JOB, PACK),
+    ];
+    expect(read.map((p) => p && p !== 'notFound' && p.members[0]?.decision)).toEqual(['hire', 'hire', 'hire']);
+    expect(JSON.stringify(read)).not.toMatch(/Why (advanced|hired)/);
   });
 
   // AIV-P1-774: scored before its time, the interview is listed as ongoing and its recommendation is not counted.
@@ -464,6 +561,7 @@ describe('loadPack', () => {
           early: [],
           scorecards: [],
           findings: [],
+          countsInterviews: false,
           now: null,
         },
       ],
@@ -734,7 +832,17 @@ describe('card text (AIV-P2-011) and loadPackPreview (AIV-P1-116)', () => {
           name: 'Sara Al Qahtani',
           backedScore: 68,
           upperBound: 84,
-          summary: { status: 'ready', summary },
+          // The assessment's own words are never quoted on the page, so they do not leave the server either.
+          summary: {
+            status: 'ready',
+            summary: {
+              ...summary,
+              recommendation: {
+                ...summary.recommendation,
+                citations: summary.recommendation.citations.map((c) => ({ ...c, quote: '' })),
+              },
+            },
+          },
           facts: SARA_FACTS,
           levels: [
             { competencyId: LLM, name: 'LLM systems in production', proven: 4, claimed: 4, needed: 3 },
@@ -743,6 +851,7 @@ describe('card text (AIV-P2-011) and loadPackPreview (AIV-P1-116)', () => {
           questions: { status: 'not_suggested' },
           decision: null,
           findings: [],
+          countsInterviews: false,
           interviewed: false,
           verified: null,
         },
@@ -762,6 +871,7 @@ describe('card text (AIV-P2-011) and loadPackPreview (AIV-P1-116)', () => {
           questions: { status: 'not_suggested' },
           decision: null,
           findings: [],
+          countsInterviews: false,
           interviewed: false,
           verified: null,
         },

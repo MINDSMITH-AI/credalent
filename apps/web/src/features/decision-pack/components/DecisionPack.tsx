@@ -304,7 +304,7 @@ function Pack({
       )}
       <p className="flex flex-wrap items-center gap-2 text-meta text-text-2">
         <ValueBasis basis="observed" label={t('ranking.observed')} />
-        {t('decisionPack.basis', { interviews: pack.members.some((m) => m.findings.length) ? 'yes' : 'no' })}
+        {t('decisionPack.basis', { interviews: pack.members.some((m) => m.countsInterviews) ? 'yes' : 'no' })}
       </p>
       <p className="text-meta text-text-2">{t('decisionPack.others', { count: pack.others })}</p>
       {pack.members.length > 0 && ranking(t('decisionPack.back'), 'secondary')}

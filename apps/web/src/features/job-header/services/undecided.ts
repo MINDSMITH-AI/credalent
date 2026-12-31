@@ -11,8 +11,8 @@ import { getWorkspaces, inActiveWorkspace } from '@/server/workspace';
 import type { Undecided } from '../domain/closeJob.ts';
 
 /**
- * Who on the job still has no answer, read when "Close job" opens (AIV-P1-785): everyone on it with no recorded Advance,
- * Do not advance or hire (a Hold is no answer yet). Admins and recruiters on the job (`candidate.message`); anyone else
+ * Who on the job still has no answer, read when "Close job" opens (AIV-P1-785): everyone on it whose latest
+ * recorded decision is no final answer. Do not advance and a hire are final; a Hold, an Advance and no decision are not. Admins and recruiters on the job (`candidate.message`); anyone else
  * gets the 403 page. Opaque application ids only, never a name. Writes nothing and contacts nobody. Null when the read
  * failed or the job is not theirs.
  */
@@ -25,15 +25,19 @@ export async function loadUndecided(input: unknown): Promise<Undecided | null> {
       const job = await getJobs().getJob(ctx, parsed.data);
       if (!job) return null;
       await getWorkspaces().authorize(ctx, 'candidate.message', { jobId: job.id, clientId: job.clientId });
-      const answered = new Set<string>();
+      const hired = new Set<string>();
+      const latest = new Map<string, { decision: string; decidedAt: Date }>();
       // shortcut: reads each decided pack in full, as the job header does; add the decided ids to listPacks' summary when
       // the decisions contract next changes.
       for (const { id, status } of await getDecisions().listPacks(ctx, job.id)) {
         const pack = status === 'decided' ? await getDecisions().getPack(ctx, id) : null;
-        for (const d of pack?.decisions ?? []) if (d.decision !== 'hold') answered.add(d.candidateId);
+        for (const h of pack?.hires ?? []) hired.add(h.candidateId);
+        for (const d of pack?.decisions ?? [])
+          if (d.decidedAt >= (latest.get(d.candidateId)?.decidedAt ?? d.decidedAt)) latest.set(d.candidateId, d);
       }
+      const answered = (personId: string) => hired.has(personId) || latest.get(personId)?.decision === 'do_not_advance';
       const waiting = (await getIntake().listApplicationsForJob(ctx, job.id)).filter(
-        (a) => !offJob(a.stage) && a.stage !== 'not_advanced' && !answered.has(a.personId),
+        (a) => !offJob(a.stage) && !answered(a.personId),
       );
       return { applicationIds: waiting.map((a) => a.applicationId) };
     });

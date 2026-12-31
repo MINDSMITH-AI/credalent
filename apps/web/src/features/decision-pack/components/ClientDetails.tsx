@@ -29,7 +29,8 @@ export function ClientDetails({
   const detail = m.detail ?? null;
   const summary = detail?.summary;
   // An interviewer's rating is no work anyone inspected, and nobody is told to ask in an interview already held.
-  const shown = m.findings?.some((f) => f.rating === 'clearly_shown' || f.rating === 'strongly_shown');
+  const shown =
+    m.countsInterviews && m.findings?.some((f) => f.rating === 'clearly_shown' || f.rating === 'strongly_shown');
   const labels = {
     strengths: t(shown ? 'decisionPack.preview.strengthsInterview' : 'decisionPack.preview.strengths'),
     risks: t(m.interviewed ? 'decisionPack.preview.risksInterviewed' : 'decisionPack.preview.risks'),

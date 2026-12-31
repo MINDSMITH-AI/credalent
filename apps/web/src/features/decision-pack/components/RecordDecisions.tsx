@@ -120,7 +120,10 @@ export function RecordSection({
   const fieldId = useId();
   const tRound = useTranslations('interviews');
   const labels = roundLabels(t, tRound, pack.nextRound);
-  const schedule = (
+  const outcomeOf = (m: PackPage['members'][number]) =>
+    m.decision ?? (record?.recordedAt ? record.choices[m.candidateId] : undefined);
+  // Only someone advanced has a next interview to plan (AIV-P1-785).
+  const schedule = pack.members.some((m) => outcomeOf(m) === 'advance') && (
     // jobPageHref builds the path from the job id, which typed routes cannot check.
     <Link href={jobPageHref(pack.jobId, 'interviews') as Route} className="underline underline-offset-2">
       {labels.schedule}
@@ -130,7 +133,7 @@ export function RecordSection({
   // One decision email for each Advance and Do not advance; a Hold has none (AIV-P2-073). Nothing is sent from here: the
   // ones still unsent are "ready", and once none is left the line says they were sent.
   const decided = pack.members.filter((m) => {
-    const decision = m.decision ?? (recordedAt ? record?.choices[m.candidateId] : undefined);
+    const decision = outcomeOf(m);
     return decision === 'advance' || decision === 'do_not_advance';
   });
   const emailed = decided.filter((m) => pack.emailed?.includes(m.candidateId)).length;

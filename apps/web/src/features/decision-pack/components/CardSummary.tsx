@@ -26,8 +26,9 @@ const mark = (sources: Citations, citations: Citations) =>
 function Sources({ citations, hrefFor }: { citations: Citations; hrefFor: HrefFor }) {
   const t = useTranslations();
   const sources = numberedSources(citations);
-  // Inspected work before the candidate's own words; the assessment's facts are the page's own figures, not an excerpt.
-  const shown = sources.find((s) => s.itemId !== null && !s.claim) ?? sources.find((s) => s.itemId !== null);
+  // A source with no words to quote is its label alone. Inspected work before the candidate's own words; the assessment's facts are the page's own figures, not an excerpt.
+  const quoted = sources.filter((s) => s.itemId !== null && s.quote);
+  const shown = quoted.find((s) => !s.claim) ?? quoted[0];
   return (
     <>
       {shown && (

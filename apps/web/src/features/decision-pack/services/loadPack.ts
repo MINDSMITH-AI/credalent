@@ -15,7 +15,7 @@ import { questionsView } from '@/features/evidence-profile/domain/questions.ts';
 import { getAssessment, readSnapshotAsSystem } from '@/server/assessment';
 import { getIdentity } from '@/server/auth';
 import { getDecisions } from '@/server/decisions';
-import { getEvidence, readInspectedItemIds } from '@/server/evidence';
+import { getEvidence, readInspectedItemIds, readItemIdsButNotes } from '@/server/evidence';
 import { getIntake } from '@/server/intake';
 import { getInterviews } from '@/server/interviews';
 import { getApprovedRubricReads, getJobs } from '@/server/jobs';
@@ -24,6 +24,7 @@ import { emailsByCause, type CandidateEmail } from '@/server/notifications';
 import { clientName, getWorkspaces, inActiveWorkspace } from '@/server/workspace';
 import {
   byBackedScore,
+  membersBySource,
   mayHire,
   packNextRound,
   scoreNow,
@@ -38,7 +39,6 @@ import {
   type SourcedRow,
 } from '../domain/pack.ts';
 import { interviewFindings, shownInInterview, withInterviews, type Round } from '../domain/interviewFindings.ts';
-import type { ResultsPack } from '../domain/resultsReport.ts';
 
 const isId = (id: string) => z.uuid().safeParse(id).success;
 
@@ -75,7 +75,7 @@ export const previewIn = (ctx: WorkspaceContext, jobId: string, packId: string):
  * written reads as one with none, with the competencies of the assessment they joined with: an email cannot say
  * "Preparing summary". Throws what `getPack` throws.
  */
-export const resultsIn = (ctx: WorkspaceContext, jobId: string, packId: string): Promise<ResultsPack | 'notFound'> =>
+export const resultsIn = (ctx: WorkspaceContext, jobId: string, packId: string): Promise<PackPage | 'notFound'> =>
   openPack(ctx, jobId, packId, async (_ctx, page, { pack, rubric, roundOf, t }) => {
     const names = new Map(rubric?.competencies.map((c) => [c.id, c.name] as const) ?? []);
     const joined = new Map(pack.members.map((m) => [m.candidateId, m.assessmentId] as const));
@@ -92,7 +92,7 @@ export const resultsIn = (ctx: WorkspaceContext, jobId: string, packId: string):
 const readPreview = async (
   ctx: WorkspaceContext,
   page: PackPage,
-  { pack, header, rubric, applicants }: Opened,
+  { pack, header, rubric, applicants, quotable }: Opened,
 ): Promise<PackPreview> => {
   const { jobId } = page;
   const workspace = await getWorkspaces().getWorkspace(ctx);
@@ -147,9 +147,10 @@ const readPreview = async (
           required: c.type === 'mandatory',
         })) ?? null,
     counts: { cvsRead: statuses.filter((s) => s.cv?.status === 'parsed').length, assessed, asOf: new Date() },
-    // SAFETY: named fields only: an interviewer's name and recommendation stay on the recruiter's page.
-    members: page.members.map(
-      ({ candidateId, name, backedScore, upperBound, summary, facts, decision, findings, scorecards, early }) => ({
+    // SAFETY: named fields only, and the sources by label (`membersBySource`): an interviewer's name, words and
+    // recommendation stay on the recruiter's page.
+    members: membersBySource(page.members, quotable).map(
+      ({
         candidateId,
         name,
         backedScore,
@@ -158,6 +159,19 @@ const readPreview = async (
         facts,
         decision,
         findings,
+        countsInterviews,
+        scorecards,
+        early,
+      }) => ({
+        candidateId,
+        name,
+        backedScore,
+        upperBound,
+        summary,
+        facts,
+        decision,
+        findings,
+        countsInterviews,
         interviewed: scorecards.length + early.length > 0,
         verified: verified.get(candidateId) ?? null,
         levels: levels.get(candidateId) ?? null,
@@ -198,23 +212,31 @@ async function cardOf(
   const snapshot = roundOf.size && names.size ? await readSnapshotAsSystem(ctx, member.assessmentId) : null;
   return {
     status: 'ready',
-    summary: withInterviews(stored.summary, interviewLabels(snapshot?.competencies ?? [], names, roundOf, t)),
+    summary: withInterviews(
+      stored.summary,
+      await interviewLabels(ctx, snapshot?.competencies ?? [], names, roundOf, t),
+      names.values(),
+    ),
   };
 }
 
-/** "Round 2 interview" by the name of each competency whose level an interviewer's rating sets (AIV-P1-785). */
-const interviewLabels = (
+/** "Round 2 interview" by the name of each competency whose level rests on interviews alone (AIV-P1-785). */
+async function interviewLabels(
+  ctx: WorkspaceContext,
   competencies: Parameters<typeof shownInInterview>[0],
   names: ReadonlyMap<string, string>,
   roundOf: RoundOf,
   t: Translator,
-) =>
-  new Map(
-    [...shownInInterview(competencies, names, roundOf)].map(([name, r]) => [
+) {
+  const cited = roundOf.size ? competencies.flatMap((c) => c.proven.itemIds) : [];
+  const shown = shownInInterview(competencies, names, roundOf, await readItemIdsButNotes(ctx, cited));
+  return new Map(
+    [...shown].map(([name, r]) => [
       name,
       t('decisionPack.summary.interviewSource', { round: r.roundName ?? t('interviews.roundNumber', { n: r.round }) }),
     ]),
   );
+}
 
 /** An unavailable card: the competencies meeting the job's need and those short of it, from the named assessment. */
 async function withoutSummary(
@@ -226,7 +248,7 @@ async function withoutSummary(
 ): Promise<CardSummary> {
   // The snapshot the member joined with, never a newer result. Not authorised itself: `getPack` authorised this job.
   const snapshot = names.size ? await readSnapshotAsSystem(ctx, assessmentId) : null;
-  const labels = interviewLabels(snapshot?.competencies ?? [], names, roundOf, t);
+  const labels = await interviewLabels(ctx, snapshot?.competencies ?? [], names, roundOf, t);
   const rows = snapshot
     ? byNeed<SourcedRow>(
         needRows(snapshot.competencies, names).map((row) => {
@@ -274,6 +296,8 @@ type Opened = {
   applicants: Awaited<ReturnType<ReturnType<typeof getIntake>['listApplicationsForJob']>>;
   roundOf: RoundOf;
   t: Translator;
+  /** The items the summaries cite whose words a client may read quoted (`readItemIdsButNotes`). */
+  quotable: ReadonlySet<string>;
 };
 type Translator = Awaited<ReturnType<typeof getTranslations>>;
 /** The pack members' interviews on the job with a submitted scorecard, by id. */
@@ -359,9 +383,9 @@ async function openPack<T>(
   const onPack = rubric?.id === pack.rubricVersionId && header?.approved?.id === rubric.id ? rubric : null;
   const competencies = new Map(onPack?.competencies.map((c) => [c.id, c.name] as const) ?? []);
   // SAFETY: what is only a candidate's word is labelled a claim on every read, whatever the stored summary says.
-  const inspected = await readInspectedItemIds(ctx, [
-    ...new Set(pack.summaries.flatMap((s) => (s.summary ? citedItemIds(s.summary) : []))),
-  ]);
+  const citedIds = [...new Set(pack.summaries.flatMap((s) => (s.summary ? citedItemIds(s.summary) : [])))];
+  const inspected = await readInspectedItemIds(ctx, citedIds);
+  const quotable = await readItemIdsButNotes(ctx, citedIds);
   const summaries = new Map(
     pack.summaries.map(
       (s) => [s.candidateId, { ...s, summary: s.summary && withClaims(s.summary, inspected) }] as const,
@@ -406,6 +430,10 @@ async function openPack<T>(
       // Only on the pack's rubric version, and not for a member the reader may no longer see.
       now: onPack ? await nowOf(ctx, m, jobId, pack.rubricVersionId, roundOf, history) : null,
       findings: interviewed ? interviewFindings((await history()) ?? [], competencies, roundOf) : [],
+      // They joined with the latest result then, which counts every scorecard applied by then.
+      countsInterviews:
+        interviewed &&
+        ((await history()) ?? []).some((s) => s.kind === 'interview' && s.at <= (m.addedAt ?? pack.preparedAt)),
       // Their submitted scorecards, by round (AIV-P1-287): the interview result next to the decision. SAFETY: the
       // recommendation comes from `submittedRecommendations` (`pack.prepare`: admins and recruiters on the job) or
       // `getScorecard`, which returns the scorecard only to its interviewer and admins; never to a hiring owner.
@@ -442,7 +470,8 @@ async function openPack<T>(
           .filter((c) => c.type === 'mandatory')
           .map(({ name, levelNeeded }) => ({ name, levelNeeded })),
       },
-      members,
+      // A hiring owner reads the pack as the client does: sources by label (AGENTS.md 1.9).
+      members: pack.mayPrepare ? members : membersBySource(members, quotable),
       note: pack.note,
       mayPrepare: pack.mayPrepare,
       others: new Set(applicants.map((a) => a.personId)).size - pack.members.length,
@@ -460,6 +489,6 @@ async function openPack<T>(
       })),
       nextRound: packNextRound(await getInterviews().getRoundPlan(ctx, jobId), submitted, recorded?.decidedAt),
     },
-    { pack, header, rubric: onPack, applicants, roundOf, t },
+    { pack, header, rubric: onPack, applicants, roundOf, t, quotable },
   );
 }

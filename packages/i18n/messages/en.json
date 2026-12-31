@@ -8218,9 +8218,9 @@
       "required": "Say why the job is closing.",
       "consequence": "The job moves to Closed. Any listing on Credalent jobs is taken down. Open evidence requests are closed, so no reminders go out. Client links stop working. Interviews not yet held stay on the calendar until you cancel them.",
       "undecided": {
-        "loading": "Checking who still waits for a decision…",
-        "failed": "We could not check who still waits for a decision. See the ranking before you close.",
-        "count": "{count, plural, =0 {Everyone on this job has a decision.} one {# person on this job has no decision and has not been told. Closing messages nobody and rejects nobody. After you close, you cannot message them here.} other {# people on this job have no decision and have not been told. Closing messages nobody and rejects nobody. After you close, you cannot message them here.}}",
+        "loading": "Checking who still waits for an answer…",
+        "failed": "We could not check who still waits for an answer. See the ranking before you close.",
+        "count": "{count, plural, =0 {Everyone on this job has a final answer recorded.} one {# person on this job has no final answer recorded and has not been told one. Closing messages nobody and rejects nobody. After you close, you cannot message them here.} other {# people on this job have no final answer recorded and have not been told one. Closing messages nobody and rejects nobody. After you close, you cannot message them here.}}",
         "message": "{count, plural, one {Message them first} other {Message these # people first}}",
         "messageFirst": "Message the first {max} people first"
       },
@@ -8233,7 +8233,7 @@
       "defaultReason": "Reopened {job}",
       "required": "Say why the job is reopening.",
       "consequence": "The job returns to the stage it was closed from.",
-      "public": "{state, select, listed {It goes back on the public Jobs page at once, and anyone can apply.} client {It goes back on the public Jobs page at once, and anyone can apply, unless its text names the client.} hidden {It stays off the public Jobs page, because you hid it.} other {It stays off the public Jobs page until its scoring guide is approved.}}",
+      "public": "{state, select, listed {It goes back on the public Jobs page, where anyone can apply while applications are open.} client {It goes back on the public Jobs page, where anyone can apply while applications are open, unless its text names the client.} hidden {It stays off the public Jobs page, because it is hidden from candidates.} other {It stays off the public Jobs page until its scoring guide is approved.}}",
       "pending": "Reopening…",
       "limit": "Your plan’s live jobs limit is reached. The job stays closed. Ask your workspace’s owner."
     },

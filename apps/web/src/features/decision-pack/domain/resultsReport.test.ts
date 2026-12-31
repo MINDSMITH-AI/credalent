@@ -57,6 +57,7 @@ const member = (n: number, name: string, over: Partial<Member> = {}): Member => 
   early: [],
   mayHire: false,
   findings: [],
+  countsInterviews: false,
   now: null,
   ...over,
 });
@@ -174,6 +175,50 @@ describe('resultsReport', () => {
       'hortlist',
     ])
       expect(json).not.toContain(secret);
+  });
+
+  // AIV-P1-785 (F142): each interview finding, with the interview named as its source.
+  it('Scenario: The results email names the interview behind each interview finding', () => {
+    const lines = linesOf({
+      decision: 'hire',
+      findings: [
+        { competency: 'Retrieval pipelines', rating: 'not_shown', round: 2, roundName: null },
+        { competency: 'Cost control', rating: 'clearly_shown', round: 2, roundName: 'Panel' },
+      ],
+      summary: {
+        status: 'unavailable',
+        strengths: [{ ...row('Cost control', 3, 3), interview: 'Panel interview' }],
+        risks: [row('Python services', 1, 1)],
+      },
+    });
+    const from = lines.indexOf('Hire');
+    expect(lines.slice(from, from + 10)).toEqual([
+      'Hire',
+      '75 of 100 backed by evidence · up to 100 if claims hold',
+      '',
+      'Interview results',
+      '- Round 1 · 1 scorecard · Rami Panel',
+      '- Retrieval pipelines: asked in Round 2, not shown.',
+      '  Source: Round 2 interview',
+      '- Cost control: clearly shown in Panel.',
+      '  Source: Panel interview',
+      '',
+    ]);
+    const sourceOf = (line: string) => lines[lines.indexOf(line) + 1];
+    expect(sourceOf('- Cost control: Backed 3 of 5 · job needs Proficient (3 of 5)')).toBe('  Source: Panel interview');
+    expect(sourceOf('- Python services: Backed 1 of 5 · job needs Proficient (3 of 5) · Below target')).toBe(
+      '  Source: the assessment',
+    );
+  });
+
+  // AIV-P1-785: the basis follows the scores shown: the snapshot's, or the current one beside it.
+  it('says the scores count interviews only when a score shown does', () => {
+    const findings = [{ competency: 'Cost control', rating: 'clearly_shown' as const, round: 1, roundName: null }];
+    const basis = (over: Partial<Member>) =>
+      linesOf({ findings, ...over }).some((line) => line.includes('inspected work and what interviewers saw'));
+    expect(basis({})).toBe(false);
+    expect(basis({ countsInterviews: true })).toBe(true);
+    expect(basis({ now: { backedScore: 81, cause: null } })).toBe(true);
   });
 
   it('leaves out a colleague read by their address, so their account never blocks or leaks', () => {

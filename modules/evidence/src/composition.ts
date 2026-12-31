@@ -590,7 +590,7 @@ export const readRequestAsSystem = async (tx: Tx, workspaceId: string, requestId
   );
 };
 
-export { readInspectedItemIdsAsSystem } from './infrastructure/repository.ts';
+export { readInspectedItemIdsAsSystem, readItemIdsButNotesAsSystem } from './infrastructure/repository.ts';
 
 /**
  * What a recruiter in a group reaches in the files module (ADR-029 point 11), for its `inReach` port: a file a person

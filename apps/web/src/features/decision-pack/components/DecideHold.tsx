@@ -66,6 +66,7 @@ export function HoldSection({
                           aria-invalid={hold.missing.choice}
                           {...(hold.missing.choice && { 'aria-describedby': choiceErrorId })}
                         />
+                        {hold.choice === 'hire' && <p className="text-meta text-text-2">{tRecord('preview.hire')}</p>}
                         {hold.missing.choice && (
                           <span id={choiceErrorId} role="alert" className="text-meta text-err-text">
                             {tRecord('choose', { name })}
