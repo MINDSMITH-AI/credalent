@@ -235,6 +235,24 @@ describe('Scenario: A bulk action opens a preview, never a direct change', () =>
   });
 });
 
+// AIV-P1-787, F101: a table wider than its card scrolls, and its row actions stay at the visible end.
+describe('row actions', () => {
+  it("stay stuck to the end of the row, on the row's own ground", () => {
+    render(
+      <DataTable
+        caption="Applications"
+        columns={[...nameColumn(false), { id: 'actions', header: 'Actions', actions: true, cell: () => 'Open' }]}
+        rows={inbox.slice(0, 1)}
+        getRowId={(r) => r.id}
+        emptyMessage="None"
+      />,
+    );
+    expect(screen.getByRole('cell', { name: 'Open' }).className.split(' ')).toEqual(
+      expect.arrayContaining(['sticky', 'end-0', 'bg-surface']),
+    );
+  });
+});
+
 describe('Scenario: Sorting is announced', () => {
   // SAFETY: mutation check: numeric columns sort ascending first, and aria-sort removed -> 'activating "Backed score" sorts descending…' failed
   it('activating "Backed score" sorts descending and sets aria-sort, a second press flips it', async () => {

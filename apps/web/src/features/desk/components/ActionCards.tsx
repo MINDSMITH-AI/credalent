@@ -156,16 +156,7 @@ export function ActionCards({
   const opened = resend?.opened;
   const Wrapper = embedded ? 'div' : 'section';
   const any = shown.length + clients.length + answered.length > 0;
-  // Always in the page, so the section's aria-labelledby has its target: visible over the rows, else for screen readers.
-  const heading =
-    !embedded &&
-    (any ? (
-      <CardHead id="needs-you" level={2} title={t('simple.needsYou')} />
-    ) : (
-      <h2 id="needs-you" className="sr-only">
-        {t('simple.needsYou')}
-      </h2>
-    ));
+  const heading = !embedded && <CardHead id="needs-you" level={2} title={t('simple.needsYou')} />;
   return (
     <Wrapper {...(!embedded && { 'aria-labelledby': 'needs-you' })} className="flex flex-col gap-4">
       {/* Mounted empty from the start: a status region that mounts with its text in it is often not announced. */}
@@ -199,7 +190,13 @@ export function ActionCards({
           <p className="mt-1 text-body whitespace-pre-wrap">{opened.message}</p>
         </PreviewBanner>
       )}
-      {!any && heading}
+      {/* With nothing to do the card stays, so "Your jobs" never stands alone in a corner (AIV-P1-787). */}
+      {!any && !embedded && (
+        <Card flush>
+          {heading}
+          <p className="px-6 pb-4 text-body text-text-2">{t('simple.noTasks')}</p>
+        </Card>
+      )}
       {any && (
         <Card flush>
           {heading}

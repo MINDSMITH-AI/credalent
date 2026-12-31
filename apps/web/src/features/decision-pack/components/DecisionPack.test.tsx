@@ -787,10 +787,22 @@ describe('Record a hire directly, and say where a link went', () => {
 
   it('Hire stands beside the three choices after Round 2 only, and its preview says no email is prepared', () => {
     const pack = { ...page([huda, omar]), mayDecide: true, nextRound: { n: 3, name: null } };
-    draw(pack, { record: record({ previewing: true, choices: { [id(50)]: 'hire', [id(51)]: 'hold' } }) });
+    const choices = { [id(50)]: 'hire' as const, [id(51)]: 'hold' as const };
+    draw(pack, { record: record({ choices }) });
     expect(choicesOf('Huda Al Mansoori')).toEqual(['Advance to Round 3', 'Hire', 'Hold', 'Do not advance']);
     expect(choicesOf('Omar Farouk')).toEqual(['Advance to Round 3', 'Hold', 'Do not advance']);
+    cleanup();
+    draw(pack, { record: record({ previewing: true, choices }) });
     expect(screen.getByText(/^Hire\. .*No email is prepared, so tell them yourself\.$/)).toBeTruthy();
+  });
+
+  // AIV-P1-787, F146: nothing to copy a reason to with one person.
+  it('the preview for one person asks for their reason only, with no starting reason for everyone', () => {
+    const one = { ...page([omar]), mayDecide: true };
+    draw(one, { record: record({ previewing: true, choices: { [id(51)]: 'hold' } }) });
+    const dialog = screen.getByRole('dialog');
+    expect(within(dialog).getByRole('textbox', { name: 'Reason for Omar Farouk' })).toBeTruthy();
+    expect(within(dialog).queryByRole('button', { name: 'Copy to each reason' })).toBeNull();
   });
 
   it('a hired person leaves no decision email to send', () => {

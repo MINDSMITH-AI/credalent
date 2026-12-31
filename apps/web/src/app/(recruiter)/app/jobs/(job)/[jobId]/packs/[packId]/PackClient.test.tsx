@@ -108,7 +108,7 @@ describe('Scenario: Record decisions', () => {
     show({ ...pack(), nextRound: null });
     for (const name of NAMES) await choose(name, 'Advance to the next stage');
     await userEvent.click(screen.getByRole('button', { name: 'Record decisions' }));
-    const preview = screen.getByRole('region', { name: 'Preview: record 3 decisions' });
+    const preview = screen.getByRole('dialog', { name: 'Preview: record 3 decisions' });
     expect(
       within(preview).getAllByText('Advance to the next stage. They join the shortlist for the next stage.'),
     ).toHaveLength(3);
@@ -122,7 +122,7 @@ describe('Scenario: Record decisions', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Record decisions' }));
     expect(screen.getByRole('alert').textContent).toBe('Choose a decision for Huda Al Mansoori');
     expect(group('Huda Al Mansoori').getAttribute('aria-invalid')).toBe('true');
-    expect(screen.queryByRole('region', { name: /^Preview/ })).toBeNull();
+    expect(screen.queryByRole('dialog', { name: /^Preview/ })).toBeNull();
     expect(fake.record).not.toHaveBeenCalled();
   });
 
@@ -131,7 +131,7 @@ describe('Scenario: Record decisions', () => {
     const { rerender } = show(pack());
     for (const name of NAMES) await choose(name, 'Advance to Round 2');
     await userEvent.click(screen.getByRole('button', { name: 'Record decisions' }));
-    const preview = screen.getByRole('region', { name: 'Preview: record 3 decisions' });
+    const preview = screen.getByRole('dialog', { name: 'Preview: record 3 decisions' });
     expect(within(preview).getAllByText('Advance to Round 2. The stage becomes Round 2 shortlist.')).toHaveLength(3);
     // One primary button in view: "Record decisions" gives way to the preview’s Confirm.
     expect(screen.queryByRole('button', { name: 'Record decisions' })).toBeNull();
@@ -215,7 +215,7 @@ describe('Scenario: Record decisions', () => {
     await choose('Arjun Menon', 'Do not advance');
     await choose('Huda Al Mansoori', 'Hold');
     await userEvent.click(screen.getByRole('button', { name: 'Record decisions' }));
-    const preview = screen.getByRole('region', { name: 'Preview: record 3 decisions' });
+    const preview = screen.getByRole('dialog', { name: 'Preview: record 3 decisions' });
     expect(within(preview).getByText('Do not advance. The stage becomes Not advanced.')).toBeTruthy();
     expect(within(preview).getByText('Hold. The stage stays as it is.')).toBeTruthy();
     await userEvent.type(within(preview).getByRole('textbox', { name: /^Starting reason/ }), WHY);
@@ -372,7 +372,7 @@ describe('Scenario: A Hold becomes a final decision (AIV-P1-515)', () => {
     show(heldPack());
     expect(screen.getAllByRole('button', { name: /^Decide the hold for/ })).toHaveLength(1);
     await userEvent.click(screen.getByRole('button', { name: 'Decide the hold for Huda Al Mansoori' }));
-    const preview = screen.getByRole('region', { name: 'Preview: change Huda Al Mansoori from Hold' });
+    const preview = screen.getByRole('dialog', { name: 'Preview: change Huda Al Mansoori from Hold' });
     const radios = within(preview).getAllByRole('radio') as HTMLInputElement[];
     expect(radios.map((r) => r.checked)).toEqual([false, false]);
     const confirm = within(preview).getByRole('button', { name: 'Record decision' });

@@ -34,3 +34,20 @@ it('a row with no open request shows no chip', () => {
   show(sara);
   expect(screen.queryByText('Answered')).toBeNull();
 });
+
+const block = () => screen.getByRole('link', { name: 'Sara Al Qahtani' }).parentElement?.parentElement;
+
+// AIV-P1-787, F101 and F105: the avatar beside a name and one line under it, a fixed height whatever the row carries.
+it('a compact name is one height with tags, a second line or nothing', () => {
+  const extras: Partial<CandidateRow>[] = [
+    {},
+    { archived: true, request: 'answered', apart: { email: 'sara@example.com' } },
+  ];
+  for (const extra of extras) {
+    show({ ...sara, ...extra });
+    expect(block()?.className.split(' ')).toEqual(expect.arrayContaining(['h-14', 'max-w-72']));
+    cleanup();
+  }
+  show({ ...sara, apart: { email: 'sara@example.com' } });
+  expect(screen.getByText('sara@example.com')).toBeTruthy();
+});

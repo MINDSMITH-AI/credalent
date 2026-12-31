@@ -8,6 +8,8 @@
 //   arrow in a row's # cell (AIV-P1-692) opens what the ranked list's row did (cited reason, competencies as tags
 //   with their points, open profile, invite, duplicates);
 // - the toolbar (suggestion buckets, search, stage, missing evidence, Columns, Export CSV) sits above the table;
+// - every closed row is one height (AIV-P1-787): the candidate cell holds the name and one line under it (tags, the
+//   address that tells two names apart), and the actions column sticks to the end of a table wider than its card;
 // - every row is one line (AIV-P1-685, #1692, owner 19 Dec 2026): the table opens on #, candidate (avatar, name), score
 //   (the shared ScoreWithUncertainty: "68 of 100", solid backed, hatched claim and "up to 84 if claims hold"),
 //   evidence coverage (headed "At the needed level", "4 of 6": the copy rules ban the words "evidence coverage",

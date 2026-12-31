@@ -228,7 +228,7 @@ test('J4 "record the hire and see Observed": the recruiter records Sara hired; w
   await page.goto(packPath);
   const open = page.getByRole('button', { name: 'Record hire for Sara Al Qahtani' });
   await expect(page.getByRole('button', { name: 'Record hire for Arjun Menon' })).toHaveCount(0);
-  const preview = page.getByRole('region', { name: 'Preview: record Sara Al Qahtani as hired' });
+  const preview = page.getByRole('dialog', { name: 'Preview: record Sara Al Qahtani as hired' });
   await expect(async () => {
     await open.click();
     await expect(preview).toBeVisible({ timeout: 500 });

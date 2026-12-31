@@ -1,14 +1,14 @@
 'use client';
 
 import { useTranslations } from '@credalent/i18n/react';
-import { Button, Card, Label, PreviewBanner, SegmentedControl, Textarea } from '@credalent/ui';
-import { useId } from 'react';
+import { Button, Card, Label, PreviewConfirmCard, SegmentedControl, Textarea } from '@credalent/ui';
+import { useId, useRef } from 'react';
 import { NOTE_MAX, type FinalDecision, type HoldView, type PackPage } from '../domain/pack.ts';
 import { roundLabels } from './RecordDecisions.tsx';
 
 // AIV-P1-515: "Decide the holds", between the recorded decisions and "Record the hire". The R-Pack artboard does not
-// draw it; it follows "Record the hire": one button per held member, then the shared preview-confirm banner with the
-// choice (nothing chosen at first) and a required reason for the audit trail (AGENTS.md 1.5).
+// draw it; it follows "Record the hire": one button per held member, then the shared preview-confirm dialog
+// (AIV-P1-787) with the choice (nothing chosen at first) and a required reason for the audit trail (AGENTS.md 1.5).
 
 export function HoldSection({
   pack,
@@ -24,13 +24,15 @@ export function HoldSection({
   const { advance } = roundLabels(tRecord, useTranslations('interviews'), pack.nextRound);
   const reasonId = useId();
   const choiceErrorId = useId();
+  const heading = useRef<HTMLHeadingElement>(null);
+  const tShare = useTranslations('decisionPack.share');
   const held = pack.members.filter((m) => m.decision === 'hold');
   if (!held.length || !pack.mayDecide) return null;
   return (
     <section aria-labelledby="hold-title">
       <Card>
         <div className="flex flex-col gap-3">
-          <h3 id="hold-title" className="font-display text-card text-text">
+          <h3 ref={heading} id="hold-title" tabIndex={-1} className="font-display text-card text-text">
             {t('title')}
           </h3>
           <ul className="flex flex-col divide-y divide-border">
@@ -38,9 +40,19 @@ export function HoldSection({
               const name = names.get(m.candidateId) ?? '';
               return (
                 <li key={m.candidateId} className="py-3">
-                  {hold.choosing === m.candidateId ? (
-                    <PreviewBanner
+                  <div className="flex flex-wrap items-center justify-between gap-3">
+                    <span className="font-bold">{name}</span>
+                    <PreviewConfirmCard
                       title={t('preview.title', { name })}
+                      trigger={
+                        <Button size="compact" aria-label={t('openLabel', { name })}>
+                          {t('open')}
+                        </Button>
+                      }
+                      open={hold.choosing === m.candidateId}
+                      onOpenChange={(open) => (open ? hold.onOpen(m.candidateId) : hold.onCancel())}
+                      closeLabel={tShare('close')}
+                      doneFocusRef={heading}
                       consequence={t('preview.consequence')}
                       confirmLabel={t('preview.confirm')}
                       pendingLabel={t('preview.pending')}
@@ -51,7 +63,7 @@ export function HoldSection({
                           : t(hold.error === 'not_held' ? 'preview.notHeld' : 'preview.failed')
                       }
                       onConfirm={hold.onConfirm}
-                      onCancel={hold.onCancel}
+                      onCancel={() => undefined}
                     >
                       <div className="flex flex-col gap-3">
                         <SegmentedControl
@@ -90,19 +102,8 @@ export function HoldSection({
                           )}
                         </div>
                       </div>
-                    </PreviewBanner>
-                  ) : (
-                    <div className="flex flex-wrap items-center justify-between gap-3">
-                      <span className="font-bold">{name}</span>
-                      <Button
-                        size="compact"
-                        aria-label={t('openLabel', { name })}
-                        onClick={() => hold.onOpen(m.candidateId)}
-                      >
-                        {t('open')}
-                      </Button>
-                    </div>
-                  )}
+                    </PreviewConfirmCard>
+                  </div>
                 </li>
               );
             })}

@@ -14,6 +14,7 @@ import { ArchiveIcon, Avatar, Button, Chip, IconChip, LevelMeter, ReviewBadge } 
 import { ChevronRight } from 'lucide-react';
 import type { Route } from 'next';
 import Link from 'next/link';
+import type { ReactNode } from 'react';
 import { profileHref } from '@/features/evidence-profile/domain/profile.ts';
 import { RequestStatusChip } from '@/features/evidence-requests';
 import { RemovedLine } from '@/features/remove-from-job';
@@ -43,43 +44,75 @@ export function NameCell({
   const t = useTranslations('ranking');
   // An unread CV's file name is not a person's name (AIV-P1-172): it is the secondary line, on the page only.
   const name = rowName(row, t('unnamed'), t('nameNotRead'));
+  const link = (children: ReactNode, className: string) =>
+    jobId ? (
+      // profileHref builds the path from opaque ids, which typed routes cannot check.
+      <Link
+        href={profileHref(row.personId, jobId) as Route}
+        className={`font-bold whitespace-nowrap text-text underline-offset-2 hover:underline ${className}`}
+      >
+        {children}
+      </Link>
+    ) : (
+      <span className="font-bold">{children}</span>
+    );
+  // AIV-P2-140: an archived person keeps their rank and score; the icon and the word say so.
+  const archived = row.archived && <IconChip icon={<ArchiveIcon />} label={t('archived')} />;
+  // AIV-P2-163: the one request status chip, as Job Evidence, the profile and the Inbox show it.
+  const request = row.request && <RequestStatusChip state={row.request} />;
+  if (compact) {
+    const flagged = duplicates ? row.duplicates : undefined;
+    const second = Boolean(
+      row.fileName ||
+      row.apart ||
+      row.removal ||
+      row.archived ||
+      row.request ||
+      flagged?.mergedCount ||
+      flagged?.possible.length,
+    );
+    return (
+      // AIV-P1-787: every closed row is one height and no wider for its tags: the avatar, the name and one line under it.
+      <span className="flex h-14 max-w-72 items-center gap-3">
+        <CandidateAvatar row={row} />
+        <span className="flex min-w-0 flex-col items-start">
+          {link(name, `inline-flex items-center ${second ? 'min-h-6' : 'min-h-11'}`)}
+          {second && (
+            <span className="flex max-w-full items-center gap-2 overflow-hidden text-meta whitespace-nowrap text-text-2 *:shrink-0">
+              {archived}
+              {request}
+              {!!flagged?.mergedCount && <Chip>{t('duplicates.chip', { count: flagged.mergedCount })}</Chip>}
+              {!!flagged?.possible.length && <Chip tone="warn">{t('duplicates.flag')}</Chip>}
+              {row.apart && <ApartLine apart={row.apart} />}
+              {row.fileName && <span>{row.fileName}</span>}
+              {row.removal && (
+                <span title={row.removal.note || undefined}>
+                  <RemovedLine removal={row.removal} />
+                </span>
+              )}
+            </span>
+          )}
+        </span>
+      </span>
+    );
+  }
   return (
     <>
-      {/* In the table the name and any chip share one line, so a flag never makes a taller row (AIV-P1-692). */}
-      <span className={compact ? 'flex items-center gap-2 whitespace-nowrap' : 'contents'}>
-        {jobId ? (
-          // profileHref builds the path from opaque ids, which typed routes cannot check.
-          <Link
-            href={profileHref(row.personId, jobId) as Route}
-            className="inline-flex items-center gap-3 font-bold whitespace-nowrap text-text underline-offset-2 hover:underline"
-          >
+      <span className="contents">
+        {link(
+          <>
             <CandidateAvatar row={row} />
             {name}
-          </Link>
-        ) : (
-          <span className="font-bold">{name}</span>
+          </>,
+          'inline-flex items-center gap-3',
         )}
-        {/* AIV-P2-140: an archived person keeps their rank and score; the icon and the word say so. */}
-        {row.archived && <IconChip icon={<ArchiveIcon />} label={t('archived')} className="ms-2" />}
-        {/* AIV-P2-163: the one request status chip, as Job Evidence, the profile and the Inbox show it. */}
-        {row.request && (
-          <span className={compact ? undefined : 'ms-2'}>
-            <RequestStatusChip state={row.request} />
-          </span>
-        )}
-        {compact && row.duplicates && duplicates && (
-          <>
-            {row.duplicates.mergedCount > 0 && (
-              <Chip>{t('duplicates.chip', { count: row.duplicates.mergedCount })}</Chip>
-            )}
-            {row.duplicates.possible.length > 0 && <Chip tone="warn">{t('duplicates.flag')}</Chip>}
-          </>
-        )}
+        {archived && <span className="ms-2">{archived}</span>}
+        {request && <span className="ms-2">{request}</span>}
       </span>
       {row.fileName && <span className="block text-meta text-text-2">{row.fileName}</span>}
       {row.apart && <ApartLine apart={row.apart} />}
       {row.removal && <RemovedLine removal={row.removal} />}
-      {!compact && row.duplicates && duplicates && (
+      {row.duplicates && duplicates && (
         <DuplicateActions rowId={row.id} duplicates={row.duplicates} view={duplicates} />
       )}
     </>

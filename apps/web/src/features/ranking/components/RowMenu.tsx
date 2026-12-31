@@ -141,7 +141,11 @@ export function RowMenu({
   // Nothing to hold: no score to show competencies for, and no other action for this member.
   if (items.length === 0) return null;
   return (
-    <div className="flex flex-col items-end gap-1">
+    // Beside the button, never under it: what came of a re-assess or re-read must not make the row taller (AIV-P1-787).
+    <div className="flex items-center justify-end gap-2 [&_output]:line-clamp-2 [&_output]:max-w-40 [&_output]:text-start [&_output]:whitespace-normal">
+      {reread && rereadView && <Reread state={reread} name={name} view={rereadView} />}
+      {problem && <output className="text-meta text-text-2">{t(`reassessProblem.${problem}`)}</output>}
+      {target && retry?.queuedFor(target) && <output className="text-meta text-text-2">{t('reassessQueued')}</output>}
       <Menu
         trigger={
           <IconButton
@@ -164,9 +168,6 @@ export function RowMenu({
         }
         items={items}
       />
-      {reread && rereadView && <Reread state={reread} name={name} view={rereadView} />}
-      {problem && <output className="text-meta text-text-2">{t(`reassessProblem.${problem}`)}</output>}
-      {target && retry?.queuedFor(target) && <output className="text-meta text-text-2">{t('reassessQueued')}</output>}
     </div>
   );
 }

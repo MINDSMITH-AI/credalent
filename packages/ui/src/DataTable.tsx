@@ -238,7 +238,7 @@ export function DataTable<Row>({
       const details = renderDetails?.(row);
       return (
         <Fragment key={id}>
-          <tr className={plainRows ? undefined : 'has-checked:bg-surface-subtle'}>
+          <tr className={plainRows ? undefined : 'group/row has-checked:bg-surface-subtle'}>
             {showSelect && (
               <td className={cx(cellEdge, 'h-11 w-12')}>
                 {/* -mb-px: the 44 px target sits over the row's 1 px border, so the row stays 44 px. */}
@@ -258,7 +258,10 @@ export function DataTable<Row>({
                 className={cx(
                   cellBase,
                   column.numeric ? 'tabular-nums' : undefined,
-                  column.actions ? 'text-end' : 'text-start',
+                  // The actions stay in view at the end of a table wider than its card (AIV-P1-787).
+                  column.actions
+                    ? 'sticky end-0 bg-surface text-end group-has-checked/row:bg-surface-subtle'
+                    : 'text-start',
                   (column.nowrap || column.actions) && 'whitespace-nowrap',
                 )}
               >

@@ -1,10 +1,10 @@
 'use client';
 
 import { useTranslations } from '@credalent/i18n/react';
-import { Button, Card, Label, PreviewBanner, SegmentedControl, SuccessBanner, Textarea } from '@credalent/ui';
+import { Button, Card, Label, PreviewConfirmCard, SegmentedControl, SuccessBanner, Textarea } from '@credalent/ui';
 import type { Route } from 'next';
 import Link from 'next/link';
-import { useId } from 'react';
+import { useId, useRef } from 'react';
 import { jobPageHref } from '@/features/job-header/domain/jobHeader.ts';
 import { messageHref } from '@/features/message-candidates/domain/message.ts';
 import { NOTE_MAX, OUTCOMES, type Outcome, type PackPage, type RecordView } from '../domain/pack.ts';
@@ -23,13 +23,15 @@ import { NOTE_MAX, OUTCOMES, type Outcome, type PackPage, type RecordView } from
 // - the recorded state says "4 decision emails are ready. Review and send them" (AIV-P2-073: one for each Advance and
 //   Do not advance, none for a Hold) to the job's Message candidates page, for the members who record (who send them),
 //   and keeps "Schedule Round 2 interviews" beside it;
-// - "Record decisions" opens the shared preview-confirm banner with each
+// - "Record decisions" opens the shared preview-confirm dialog with each
 //   decision and the stage it leads to; the artboard records at once and asks for no reason;
 // - each member has their own required reason field in that preview, "Reason for <name>", written to that candidate's
 //   own audit entry, with an optional "Starting reason for everyone" above the list that "Copy to each reason" copies
 //   into the reasons still empty (AIV-P1-272, owner decision of 5 Dec 2026): the audit must say why each person was
 //   advanced, held or not advanced (AGENTS.md 1.5: who, when and why), which one shared reason cannot. The artboard
 //   draws no reason field at all;
+// - the preview is the shared PreviewConfirmCard dialog, not a banner under the pack (AIV-P1-787, F145), and one person
+//   gets no "Starting reason for everyone" (F146);
 // - "Back to ranking" stays at the foot of the pack, where AIV-P2-010 put it, not beside "Record decisions";
 // - a hiring owner or an interviewer sees the choices read-only with "Only the job's recruiters and admins can record
 //   decisions" (AIV-P1-217: the recruiter records, the hiring owner reviews); a decided pack shows them read-only with
@@ -118,6 +120,8 @@ export function RecordSection({
   const t = useTranslations('decisionPack.record');
   const tStage = useTranslations('ranking.stages');
   const fieldId = useId();
+  const heading = useRef<HTMLHeadingElement>(null);
+  const tShare = useTranslations('decisionPack.share');
   const tRound = useTranslations('interviews');
   const labels = roundLabels(t, tRound, pack.nextRound);
   const schedule = (
@@ -167,7 +171,7 @@ export function RecordSection({
     <section aria-labelledby="record-title">
       <Card>
         <div className="flex flex-col gap-3">
-          <h3 id="record-title" className="font-display text-card text-text">
+          <h3 ref={heading} id="record-title" tabIndex={-1} className="font-display text-card text-text">
             {t('title')}
           </h3>
           {pack.mayDecide && (
@@ -193,21 +197,30 @@ export function RecordSection({
             <p className="text-body text-text">{t('onlyOwner')}</p>
           ) : (
             <>
-              {record.previewing ? (
-                <PreviewBanner
-                  title={t('preview.title', { count: pack.members.length })}
-                  consequence={t('preview.consequence')}
-                  confirmLabel={t('preview.confirm', { count: pack.members.length })}
-                  pendingLabel={t('preview.pending')}
-                  cancelLabel={t('preview.cancel')}
-                  errorMessage={t(`preview.${record.error ?? 'failed'}`)}
-                  onConfirm={record.onConfirm}
-                  onCancel={record.onCancel}
-                >
+              <PreviewConfirmCard
+                title={t('preview.title', { count: pack.members.length })}
+                trigger={
+                  <Button variant="primary" className="self-start">
+                    {t('submit')}
+                  </Button>
+                }
+                open={record.previewing}
+                onOpenChange={(open) => (open ? record.onRecord() : record.onCancel())}
+                closeLabel={tShare('close')}
+                doneFocusRef={heading}
+                consequence={t('preview.consequence')}
+                confirmLabel={t('preview.confirm', { count: pack.members.length })}
+                pendingLabel={t('preview.pending')}
+                cancelLabel={t('preview.cancel')}
+                errorMessage={t(`preview.${record.error ?? 'failed'}`)}
+                onConfirm={record.onConfirm}
+                onCancel={() => undefined}
+              >
+                {/* Nothing to copy to with one person (AIV-P1-787). */}
+                {pack.members.length > 1 && (
                   <div className="mb-3 flex flex-col gap-2">
                     <Label htmlFor={`${fieldId}-starting`}>{t('preview.starting')}</Label>
                     <Textarea
-                      ref={focusOnMount}
                       id={`${fieldId}-starting`}
                       rows={2}
                       maxLength={NOTE_MAX}
@@ -218,62 +231,58 @@ export function RecordSection({
                       {t('preview.copy')}
                     </Button>
                   </div>
-                  <ul className="flex flex-col divide-y divide-border">
-                    {pack.members.map((m) => {
-                      const decision = record.choices[m.candidateId];
-                      const name = names.get(m.candidateId) ?? '';
-                      const reasonId = `${fieldId}-reason-${m.candidateId}`;
-                      const noReason = record.unreasoned.includes(m.candidateId);
-                      return (
-                        <li key={m.candidateId} className="flex flex-col gap-1 py-2">
-                          <span className="font-bold">{name}</span>
-                          <span className="text-meta text-text-2">
-                            {/* shortcut: intake has one advance stage, named for Round 2; the line names it only when
+                )}
+                <ul className="flex flex-col divide-y divide-border">
+                  {pack.members.map((m) => {
+                    const decision = record.choices[m.candidateId];
+                    const name = names.get(m.candidateId) ?? '';
+                    const reasonId = `${fieldId}-reason-${m.candidateId}`;
+                    const noReason = record.unreasoned.includes(m.candidateId);
+                    return (
+                      <li key={m.candidateId} className="flex flex-col gap-1 py-2">
+                        <span className="font-bold">{name}</span>
+                        <span className="text-meta text-text-2">
+                          {/* shortcut: intake has one advance stage, named for Round 2; the line names it only when
                                 Round 2 is the next round, so it never contradicts the label. Name the stage by round
                                 when intake keeps one per round. */}
-                            {decision === 'advance'
-                              ? pack.nextRound?.n === 2
-                                ? t('preview.stage', { decision: labels.advance, stage: tStage('round2_shortlist') })
-                                : t('preview.advanceShortlist', { decision: labels.advance })
-                              : decision === 'do_not_advance'
-                                ? t('preview.stage', {
-                                    decision: t('options.do_not_advance'),
-                                    stage: tStage('not_advanced'),
-                                  })
-                                : decision === 'hire'
-                                  ? t('preview.hire')
-                                  : t('preview.hold')}
-                          </span>
-                          <div className="mt-1 flex flex-col gap-2">
-                            <Label htmlFor={reasonId}>{t('preview.reason', { name })}</Label>
-                            <Textarea
-                              // A confirm with this reason missing moves the focus here; the ref runs when it becomes this one's.
-                              ref={record.focusReason === m.candidateId ? focusOnMount : undefined}
-                              id={reasonId}
-                              required
-                              rows={2}
-                              maxLength={NOTE_MAX}
-                              aria-invalid={noReason || undefined}
-                              aria-describedby={noReason ? `${reasonId}-error` : undefined}
-                              value={record.reasons[m.candidateId] ?? ''}
-                              onChange={(event) => record.onReasonChange(m.candidateId, event.target.value)}
-                            />
-                            {noReason && (
-                              <span id={`${reasonId}-error`} role="alert" className="text-meta text-err-text">
-                                {t('preview.reasonRequired', { name })}
-                              </span>
-                            )}
-                          </div>
-                        </li>
-                      );
-                    })}
-                  </ul>
-                </PreviewBanner>
-              ) : (
-                <Button variant="primary" className="self-start" onClick={record.onRecord}>
-                  {t('submit')}
-                </Button>
-              )}
+                          {decision === 'advance'
+                            ? pack.nextRound?.n === 2
+                              ? t('preview.stage', { decision: labels.advance, stage: tStage('round2_shortlist') })
+                              : t('preview.advanceShortlist', { decision: labels.advance })
+                            : decision === 'do_not_advance'
+                              ? t('preview.stage', {
+                                  decision: t('options.do_not_advance'),
+                                  stage: tStage('not_advanced'),
+                                })
+                              : decision === 'hire'
+                                ? t('preview.hire')
+                                : t('preview.hold')}
+                        </span>
+                        <div className="mt-1 flex flex-col gap-2">
+                          <Label htmlFor={reasonId}>{t('preview.reason', { name })}</Label>
+                          <Textarea
+                            // A confirm with this reason missing moves the focus here; the ref runs when it becomes this one's.
+                            ref={record.focusReason === m.candidateId ? focusOnMount : undefined}
+                            id={reasonId}
+                            required
+                            rows={2}
+                            maxLength={NOTE_MAX}
+                            aria-invalid={noReason || undefined}
+                            aria-describedby={noReason ? `${reasonId}-error` : undefined}
+                            value={record.reasons[m.candidateId] ?? ''}
+                            onChange={(event) => record.onReasonChange(m.candidateId, event.target.value)}
+                          />
+                          {noReason && (
+                            <span id={`${reasonId}-error`} role="alert" className="text-meta text-err-text">
+                              {t('preview.reasonRequired', { name })}
+                            </span>
+                          )}
+                        </div>
+                      </li>
+                    );
+                  })}
+                </ul>
+              </PreviewConfirmCard>
             </>
           )}
         </div>

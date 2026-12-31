@@ -10510,6 +10510,7 @@
       "addCvsWhichLead": "Choose the job to add CVs to.",
       "addCvsClose": "Close",
       "needsYou": "What needs you today",
+      "noTasks": "New work shows here.",
       "interview": "Ready to interview",
       "inviteAll": "Invite all {count}",
       "inviteAllLabel": "Invite all {count}: {job}",

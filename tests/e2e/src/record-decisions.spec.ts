@@ -285,7 +285,7 @@ test('Scenarios: Record decisions, each with its own reason; no candidate is con
     }).toPass();
   }
   await record(page).click();
-  const preview = page.getByRole('region', { name: 'Preview: record 3 decisions' });
+  const preview = page.getByRole('dialog', { name: 'Preview: record 3 decisions' });
   await expect(preview.getByText('Advance to Round 2. The stage becomes Round 2 shortlist.')).toHaveCount(3);
   for (const [name, why] of [
     ['Sara Al Qahtani', WHY],
