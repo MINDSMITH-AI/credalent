@@ -545,6 +545,13 @@ describe('Feature: A CV known by the address in it (AIV-P1-782)', () => {
     expect([...(await as(LAYLA, known)).entries()]).toEqual([
       [email('Sami Haddad'), [expect.objectContaining({ personId: sami, onJob: true })]],
     ]);
+    const direct = await as(LAYLA, async (ctx) =>
+      candidates.findPeopleByEmail(ctx, asked, {
+        jobId: f1,
+        clientId: (await jobs.getJob(ctx, f1))?.clientId ?? null,
+      }),
+    );
+    expect([...direct.values()].flat().map((p) => p.id)).toEqual([sami]);
     // Named all the same, someone she does not reach is not touched: the CV is a new person's.
     const { personId, created } = await as(LAYLA, cv(7001, mariam));
     expect([personId === mariam, created]).toEqual([false, true]);

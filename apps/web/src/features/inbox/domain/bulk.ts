@@ -34,6 +34,8 @@ export type Outcome = {
   done: number;
   total: number;
   skipped: { name: string | null; reason: 'withdrawn' | 'moved' }[];
+  /** The jobs the people moved to full assessment are on, each once (AIV-P1-782): the message links to their rankings. */
+  jobs: { id: string; title: string }[];
 };
 
 /** What the bulk controller gives the Inbox. */
@@ -65,5 +67,13 @@ export function outcomeOf(
     const hit = skipped.find((s) => row.applicationIds.includes(s.applicationId));
     return hit ? [{ name: row.name, reason: hit.reason }] : [];
   });
-  return { to, done: people.length - notDone.length, total: people.length, skipped: notDone };
+  const moved = people.filter((row) => !skipped.some((s) => row.applicationIds.includes(s.applicationId)));
+  const jobs = to === 'assessing' ? [...new Map(moved.map((row) => [row.jobId, row.jobTitle]))] : [];
+  return {
+    to,
+    done: moved.length,
+    total: people.length,
+    skipped: notDone,
+    jobs: jobs.map(([id, title]) => ({ id, title })),
+  };
 }

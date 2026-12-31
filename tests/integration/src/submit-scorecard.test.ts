@@ -876,7 +876,7 @@ describe('Feature: Nothing changes a closed job’s scorecards until it is reope
       header: await jobs.getJobHeader(ctx, sae),
       guide: await jobs.listRubricVersions(ctx, sae),
       ranking: (await assessment.listApplicantRankings(ctx, [sae]))[sae]?.status,
-      applications: (await intake.countApplicationsForJobs(ctx, [sae])).has(sae),
+      applications: (await intake.peopleOnJobs(ctx, [sae])).has(sae),
     }));
     expect(page).toMatchObject({ header: { job: { stage: 'closed' } }, ranking: 'ranked', applications: true });
     expect(page.guide).toHaveLength(1);

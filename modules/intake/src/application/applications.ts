@@ -137,8 +137,8 @@ export type IntakeStore = {
     personIds: string[],
     jobIds?: readonly string[],
   ): Promise<PersonApplication[]>;
-  /** How many applications each job has, from every source; a job with none is absent. */
-  countForJobs(workspaceId: string, jobIds: readonly string[]): Promise<Map<string, number>>;
+  /** Who is on each job, from every source, one application each; a job with nobody is absent. */
+  peopleOnJobs(workspaceId: string, jobIds: readonly string[]): Promise<Map<string, Set<string>>>;
   /** How many of the job's applications arrived by each source (an application with two sources counts under both). */
   countBySource(workspaceId: string, jobId: string): Promise<Partial<Record<Source, number>>>;
   /** The job's newest confirmed batch: its CV count and the people its CVs were filed under; null with none. */
@@ -1097,13 +1097,13 @@ export function applicationUseCases({
       const job = await jobResource(ctx, jobId);
       if (!job) throw new IntakeError('job_not_found');
       await authorize(ctx, 'candidate.view', job);
-      return (await storeFor(ctx.tx).countForJobs(ctx.workspaceId, [job.jobId])).get(job.jobId) ?? 0;
+      return (await storeFor(ctx.tx).peopleOnJobs(ctx.workspaceId, [job.jobId])).get(job.jobId)?.size ?? 0;
     },
 
-    async countApplicationsForJobs(ctx: WorkspaceContext, jobIds: readonly string[]): Promise<Map<string, number>> {
+    async peopleOnJobs(ctx: WorkspaceContext, jobIds: readonly string[]): Promise<Map<string, ReadonlySet<string>>> {
       const visible = await visibleJobs(ctx, jobIds);
-      const counts = await storeFor(ctx.tx).countForJobs(ctx.workspaceId, visible);
-      return new Map(visible.map((jobId) => [jobId, counts.get(jobId) ?? 0]));
+      const people = await storeFor(ctx.tx).peopleOnJobs(ctx.workspaceId, visible);
+      return new Map(visible.map((jobId) => [jobId, people.get(jobId) ?? new Set<string>()]));
     },
 
     async countApplicationsBySource(ctx: WorkspaceContext, jobId: string): Promise<Partial<Record<Source, number>>> {

@@ -1,7 +1,6 @@
 import { MAX_BATCH_ARRIVALS, type Source } from '@credalent/intake';
 import { z } from 'zod';
 import type { SheetActionError } from '@/features/sheet-import/domain/sheetImport.ts';
-import { soleEmails } from './knownByEmail.ts';
 import { checkUpload, uploadRequestFor, type DirectUpload } from '@/features/files/domain/files.ts';
 
 // Adding applicants by hand (AIV-P1-019): one or more clean CVs and the channel they came through.
@@ -120,6 +119,19 @@ export type CvRow = {
   /** The check before adding, once its CV is clean (AIV-P1-102). */
   check?: CvCheck;
 };
+
+/** Of these CVs, the address each may be known by: its only one, held by no other CV (the same file twice is one CV). */
+export function soleEmails<T extends { sha256: string; emails: readonly string[] }>(cvs: readonly T[]): Map<T, string> {
+  const holders = new Map<string, Set<string>>();
+  for (const { sha256, emails } of cvs)
+    for (const email of emails) holders.set(email, (holders.get(email) ?? new Set()).add(sha256));
+  return new Map(
+    cvs.flatMap((cv) => {
+      const [email, ...more] = cv.emails;
+      return email && more.length === 0 && holders.get(email)?.size === 1 ? [[cv, email] as const] : [];
+    }),
+  );
+}
 
 /**
  * The list is checked a few CVs at a time, so an address can turn out to be on another CV of the upload only later: a CV

@@ -15,6 +15,7 @@ import {
   inProgress,
   labelName,
   listedCount,
+  shownStage,
   liveJobCounts,
   liveRows,
   removedRows,
@@ -29,6 +30,7 @@ import {
   QUOTE_MAX,
   stageLineIsStage,
 } from './ranking.ts';
+import { tellApart } from './tellApart.ts';
 import { suggestionCounts } from './simple.ts';
 
 // AIV-P1-034. Synthetic cast only (docs/00-product/personas.md).
@@ -560,4 +562,42 @@ describe('rankOf', () => {
     expect(rankOf(sayRank, { ...placeOf(19), claimsOnly: true }, 22)).toBe('Claims only');
     expect(rankOf(sayRank, { ...placeOf(13), claimsOnly: true }, 22)).toBe('Tied #7–19 of 22');
   });
+});
+
+describe('AIV-P1-782: two people of one name', () => {
+  const added = new Date('2026-12-03T08:00:00.000Z');
+  const person = (personId: string, name: string | null, email?: string) => ({ personId, name, email, addedAt: added });
+
+  it('are told apart by address, else by when they were added; everyone else needs nothing', () => {
+    const people = [
+      person('p1', 'Omar Haddad', 'omar.haddad@example.com'),
+      person('p2', 'omar  haddad', 'o.haddad@example.com'),
+      person('p3', 'Omar Haddad'),
+      person('p4', 'Sara Al Qahtani', 'sara@example.com'),
+      // One person on two jobs is no namesake; people not named yet have no name to share.
+      person('p4', 'Sara Al Qahtani', 'sara@example.com'),
+      person('p5', null),
+      person('p6', 'Unnamed applicant'),
+      person('p7', 'Unnamed applicant'),
+    ];
+    expect(Object.fromEntries(tellApart(people))).toEqual({
+      p1: { email: 'omar.haddad@example.com' },
+      p2: { email: 'o.haddad@example.com' },
+      p3: { addedAt: added },
+    });
+  });
+
+  it('an address both have tells nothing: when they were added does', () => {
+    const shared = 'jobs@agency.example.com';
+    expect([...tellApart([person('p1', 'Omar Haddad', shared), person('p2', 'Omar Haddad', shared)]).values()]).toEqual(
+      [{ addedAt: added }, { addedAt: added }],
+    );
+  });
+});
+
+it('AIV-P1-782: someone with a result reads "Assessed", not "Assessing", and any other stage stands', () => {
+  expect(shownStage({ stage: 'assessing', score: null })).toBe('assessing');
+  expect(shownStage({ stage: 'assessing', score: {} })).toBe('assessed');
+  expect(shownStage({ stage: 'assessing', score: null, noEvidence: true })).toBe('assessed');
+  expect(shownStage({ stage: 'interview', score: {} })).toBe('interview');
 });

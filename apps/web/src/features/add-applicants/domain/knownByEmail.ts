@@ -28,16 +28,3 @@ export function namesPerson(text: string, name: string): boolean {
     return run === wanted;
   });
 }
-
-/** Of these CVs, the address each may be known by: its only one, held by no other CV (the same file twice is one CV). */
-export function soleEmails<T extends { sha256: string; emails: readonly string[] }>(cvs: readonly T[]): Map<T, string> {
-  const holders = new Map<string, Set<string>>();
-  for (const { sha256, emails } of cvs)
-    for (const email of emails) holders.set(email, (holders.get(email) ?? new Set()).add(sha256));
-  return new Map(
-    cvs.flatMap((cv) => {
-      const [email, ...more] = cv.emails;
-      return email && more.length === 0 && holders.get(email)?.size === 1 ? [[cv, email] as const] : [];
-    }),
-  );
-}

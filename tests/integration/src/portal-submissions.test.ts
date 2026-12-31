@@ -1374,6 +1374,13 @@ describe('Feature: Stored CV claims reach the page, and an unread CV says so (AI
     expect(row?.notYetScored).toBe(true);
     const [status] = await as(w1, (ctx) => evidence.listCvStatuses(ctx, JOB, [daniel]));
     expect(status?.nothingFound).toBe(true);
+    expect(status).not.toHaveProperty('uncited');
+    // AIV-P1-782: a line of it that was read and could not be used is counted, so nothing says "found nothing".
+    await withWorkspace(app, w1, (tx) =>
+      tx.execute(sql`update evidence.mapping set uncited_link_count = 2 where candidate_id = ${daniel}`),
+    );
+    const [withLines] = await as(w1, (ctx) => evidence.listCvStatuses(ctx, JOB, [daniel]));
+    expect(withLines).toMatchObject({ nothingFound: true, uncited: 2 });
     // A new CV asked to be read after that run: its empty run says nothing of the new CV until it is mapped.
     // SAFETY: mutation check: dropped the `emptyAt >= parsedAsked` comparison -> this assertion failed
     await withWorkspace(app, w1, async (tx) => {

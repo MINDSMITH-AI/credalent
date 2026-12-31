@@ -9,6 +9,7 @@ const side = (name: string, emails: string[], phones: string[]): MergeSide => ({
   files: [],
   applications: [],
   evidenceSources: 0,
+  score: null,
 });
 const pair = (reasons: PossibleDuplicate['reasons'], survivor: MergeSide, merged: MergeSide): PossibleDuplicate => ({
   personId: 'p0',

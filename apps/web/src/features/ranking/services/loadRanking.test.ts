@@ -18,6 +18,7 @@ const fake = vi.hoisted(() => ({
   rubric: vi.fn(),
   detect: vi.fn(async (): Promise<unknown[]> => []),
   preview: vi.fn(),
+  people: vi.fn(),
   jobs: vi.fn(),
   job: vi.fn(async (): Promise<{ title: string; stage?: string }> => ({ title: 'Senior AI Engineer' })),
   packs: vi.fn(async (): Promise<unknown[]> => []),
@@ -52,7 +53,7 @@ vi.mock('@/server/jobs', () => ({
   getJobs: () => ({ listJobs: fake.jobs, getJob: fake.job, listMustHaveTerms: async () => new Map() }),
 }));
 vi.mock('@/server/people', () => ({
-  getCandidates: () => ({ detectDuplicates: fake.detect, previewMerge: fake.preview }),
+  getCandidates: () => ({ detectDuplicates: fake.detect, previewMerge: fake.preview, getPeople: fake.people }),
 }));
 
 const at = new Date('2026-11-14T08:00:00.000Z');
@@ -214,6 +215,7 @@ describe('loadRanking: each row says its own status while CVs are read (AIV-P1-1
       retry: { kind: 'mapping', candidateId: 'p6', jobId: JOB },
     });
     expect(byId.get('p7')?.cv).toEqual({ state: 'noCv', retry: null });
+    expect(data.rows.filter((row) => row.addCv).map((row) => row.personId)).toEqual(['p7']);
     expect(fake.statuses).toHaveBeenCalledWith(ctx, JOB, ['p1', 'p2', 'p3', 'p4', 'p5', 'p6', 'p7']);
     // Only the unnamed applicant's CV file is named.
     expect(fake.fileNames).toHaveBeenCalledWith(ctx, [FILE]);
@@ -486,6 +488,7 @@ describe('loadRanking', () => {
       files: [{ fileId: CV_P0, name: 'sara-al-qahtani.pdf', receivedAt: at }],
       applications: [{ job: 'Senior AI Engineer', stage: 'in_process', sources: ['linkedin'], keepsStage: null }],
       evidenceSources: 1,
+      score: null,
     });
     // Both applied to the job: the merged side says the survivor's stage remains.
     const merged = {
@@ -495,6 +498,7 @@ describe('loadRanking', () => {
       files: [],
       applications: [{ job: 'Senior AI Engineer', stage: 'new', sources: ['linkedin'], keepsStage: 'in_process' }],
       evidenceSources: 1,
+      score: null,
     };
     expect(data !== 'notFound' && data?.rows[0]?.duplicates).toEqual({
       personId: 'p1',
@@ -694,5 +698,92 @@ describe('Scenario: A CV that was read but gave nothing says so (AIV-P1-468)', (
     });
     expect(byId.get('p9')?.noEvidence).toBe(true);
     expect(byId.get('p9')?.cv).toBeUndefined();
+  });
+});
+
+const side = (personId: string) => ({
+  personId,
+  displayName: 'Sara Al Qahtani',
+  emails: [],
+  phones: [],
+  applications: [],
+  evidenceSources: 1,
+});
+
+const load = async () => {
+  const data = await loadRanking(JOB);
+  if (!data || data === 'notFound') throw new Error('no ranking');
+  return new Map(data.rows.map((row) => [row.personId, row]));
+};
+
+describe('loadRanking: AIV-P1-782', () => {
+  const second = { ...sara, applicationId: 'a2', personId: 'p2', held: true };
+  const setUp = (rows: unknown[] = [ranked]) => {
+    fake.list.mockResolvedValue([sara, second]);
+    fake.ranking.mockResolvedValue({ status: 'ranked', rubricVersionId: VERSION, rows });
+    fake.rubric.mockResolvedValue(rubric(VERSION));
+    fake.people.mockResolvedValue(
+      new Map([
+        ['p1', { emails: ['sara.alqahtani@example.com'] }],
+        ['p2', { emails: ['sara.q@example.com'] }],
+      ]),
+    );
+    fake.statuses.mockResolvedValue([
+      { candidateId: 'p1', cv: cv('parsed'), mappingFailed: null },
+      { candidateId: 'p2', cv: null, mappingFailed: null },
+    ]);
+  };
+  afterEach(() => {
+    ctx.role = 'recruiter';
+    fake.statuses.mockResolvedValue([]);
+  });
+
+  // SAFETY: mutation check: dropped `state !== 'noCv'` from `assess` -> this test failed ("Assess fully" was offered)
+  it('someone held with no CV is offered "Add CV", never "Assess fully"', async () => {
+    setUp();
+    const row = (await load()).get('p2');
+    expect(row).toMatchObject({ addCv: true, cv: { state: 'noCv' } });
+    expect(row).not.toHaveProperty('assess');
+  });
+
+  it('a result citing nothing, with no CV, is not an assessment', async () => {
+    setUp([ranked, { ...ranked, candidateId: 'p2', rank: 2, backedScore: 0, upperBound: 0, notYetScored: true }]);
+    expect((await load()).get('p2')).not.toHaveProperty('noEvidence');
+  });
+
+  it('two people of one name carry their addresses for a recruiter', async () => {
+    setUp();
+    const rows = await load();
+    expect([rows.get('p1')?.apart, rows.get('p2')?.apart]).toEqual([
+      { email: 'sara.alqahtani@example.com' },
+      { email: 'sara.q@example.com' },
+    ]);
+  });
+
+  // SAFETY: mutation check: dropped the role check in apartOf -> this test failed (the addresses were read and shown)
+  it('a hiring owner is told when each was added, and no address is read (AGENTS.md 1.9)', async () => {
+    setUp();
+    ctx.role = 'hiring_owner';
+    fake.people.mockClear();
+    const rows = await load();
+    expect([rows.get('p1')?.apart, rows.get('p2')?.apart]).toEqual([{ addedAt: at }, { addedAt: at }]);
+    expect(fake.people).not.toHaveBeenCalled();
+  });
+
+  it('a merge preview has each side’s score on this job', async () => {
+    setUp();
+    fake.detect.mockResolvedValueOnce([
+      {
+        personId: 'p2',
+        possible: [{ personId: 'p1', displayName: 'Sara Al Qahtani', reasons: ['same_name'] }],
+        merged: [],
+      },
+    ]);
+    fake.preview.mockResolvedValueOnce({ survivor: side('p1'), merged: side('p2') });
+    fake.jobs.mockResolvedValueOnce([]);
+    expect((await load()).get('p2')?.duplicates?.possible[0]).toMatchObject({
+      survivor: { score: { backed: 68, upTo: 84 } },
+      merged: { score: null },
+    });
   });
 });

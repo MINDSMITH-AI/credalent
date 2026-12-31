@@ -51,12 +51,14 @@ async function readProgress(
   results: readonly { candidateId: string; notYetScored: boolean }[],
   { evidenceReads = true } = {},
 ) {
-  const personIds = [...new Set(applicants.map((a) => a.personId))];
+  // Someone removed or withdrawn is in no count (AIV-P1-782), as on the ranking.
+  const personIds = [...new Set(liveRows(applicants).map((a) => a.personId))];
   const statuses = await getEvidence().listCvStatuses(ctx, jobId, personIds);
   // The ranking's line needs no evidence reads; get_job_progress counts them.
   const pending = evidenceReads ? await getEvidence().countPendingReads(ctx, jobId, personIds) : 0;
   const held = new Set(applicants.filter((a) => a.held).map((a) => a.personId));
-  return countProgress(personIds.length, statuses, results, pending, held);
+  const live = results.filter((r) => personIds.includes(r.candidateId));
+  return countProgress(personIds.length, statuses, live, pending, held);
 }
 
 /**

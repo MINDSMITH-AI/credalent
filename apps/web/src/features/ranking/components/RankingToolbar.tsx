@@ -94,7 +94,8 @@ export function RankingToolbar({ view }: { view: ToolbarView }) {
                     ? t(`roundFilter.${option.interview.status}`, {
                         round: option.interview.roundName ?? t('roundNumber', { n: option.interview.round }),
                       })
-                    : t(`stages.${option.value}`),
+                    : // Everyone listed is assessed, so the choice reads as their rows do (`shownStage`).
+                      t(`stages.${option.value === 'assessing' ? 'assessed' : option.value}`),
               })),
             ]}
             onValueChange={(value) =>

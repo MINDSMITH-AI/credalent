@@ -325,12 +325,15 @@ export interface IntakeContract {
   /** `listNewApplications` for several jobs in one read: access and shape as `listApplicationsForJobs`. */
   listNewApplicationsForJobs(ctx: WorkspaceContext, jobIds: readonly string[]): Promise<Map<string, NewApplication[]>>;
   /**
-   * How many applications the job has, from every source, for the job header's "Bring in candidates" stage
+   * How many applications the job has, from every source, without anyone removed or withdrawn (AIV-P1-782), for the job header's "Bring in candidates" stage
    * (AIV-P1-101). Same access and `IntakeError('job_not_found')` as `listApplicationsForJob`.
    */
   countApplications(ctx: WorkspaceContext, jobId: string): Promise<number>;
-  /** `countApplications` for several jobs in one read, 0 for a job with none: access as `listApplicationsForJobs`. */
-  countApplicationsForJobs(ctx: WorkspaceContext, jobIds: readonly string[]): Promise<Map<string, number>>;
+  /**
+   * The people `countApplications` counts, for several jobs in one read, by opaque id; empty for a job with nobody.
+   * Access as `listApplicationsForJobs`.
+   */
+  peopleOnJobs(ctx: WorkspaceContext, jobIds: readonly string[]): Promise<Map<string, ReadonlySet<string>>>;
   /**
    * The job's applications by source (AIV-P3-018): each source counts the applications that arrived through it, once
    * each however many times they were sent, so an application that arrived by two sources shows under both and the

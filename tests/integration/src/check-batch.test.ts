@@ -255,7 +255,7 @@ describe('Scenario: Someone already on the job is recognised (AIV-P1-782)', () =
   });
 
   it('a hiring owner cannot ask whose address it is', async () => {
-    // SAFETY: mutation check: removed the `adding` call from checkCvEmails -> this test failed (candidates refuses too: both removed)
+    // Refused twice over: by checkCvEmails on the job, and by the candidates module on the lookup.
     await expect(
       as(HUDA, w1, (ctx) => intake.checkCvEmails(ctx, { jobId: senior, emails: ['arjun.menon@example.com'] })),
     ).rejects.toThrow(ForbiddenError);

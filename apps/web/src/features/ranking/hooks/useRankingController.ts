@@ -1,6 +1,6 @@
 import type { Route } from 'next';
 import { useRouter, useSearchParams } from 'next/navigation';
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useLiveRefresh } from '@/features/evidence-profile';
 import { claimsBandOf, orderBasis } from '../domain/order.ts';
 import {
@@ -100,6 +100,13 @@ export function useRankingController({
   const assessing = inProgress(rows);
   // While a CV is read or assessed, the page refreshes itself until it is scored (AIV-P1-165 §7).
   useLiveRefresh(assessing > 0);
+  // The header is read just before the list in one refresh, so the last score can be in one and not in the other: once
+  // nobody is being assessed, both are read once more (AIV-P1-782).
+  const wasAssessing = useRef(false);
+  useEffect(() => {
+    if (wasAssessing.current && assessing === 0) router.refresh();
+    wasAssessing.current = assessing > 0;
+  }, [assessing, router]);
   return {
     status: 'ready' as const,
     jobId,
