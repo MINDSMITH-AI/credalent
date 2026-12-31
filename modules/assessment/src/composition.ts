@@ -479,6 +479,7 @@ export function createAssessmentHandlers(config: WorkerConfig): Handler<unknown>
           unmatchedAuthorship,
           githubProven,
           narrowedReferences,
+          heldReadings,
           evidenceSignature,
         },
         envelope,
@@ -490,6 +491,7 @@ export function createAssessmentHandlers(config: WorkerConfig): Handler<unknown>
           unmatchedAuthorship && UNMATCHED_AUTHORSHIP_NOTE,
           githubProven && 'GitHub account proven',
           narrowedReferences && 'Corroboration narrowed to confirmed claims',
+          heldReadings && 'Code reading level held to what its cited findings show',
         ]
           .filter(Boolean)
           .join('; ');
@@ -520,6 +522,7 @@ export function createAssessmentHandlers(config: WorkerConfig): Handler<unknown>
       unmatchedAuthorship?: true | undefined;
       githubProven?: true | undefined;
       narrowedReferences?: true | undefined;
+      heldReadings?: true | undefined;
       evidenceSignature?: string | undefined;
     }>,
     {

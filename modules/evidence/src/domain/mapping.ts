@@ -144,7 +144,8 @@ const REQUEST_SHAPE = 'one source a request';
 // Raised when a guard changes what a stored link counts (AIV-P1-790): not in the fingerprint, so the sweep's runs reuse
 // every unchanged source's links, with no mapping call, and only judge them again. A candidate whose links the guards
 // change gets new items, so a job with skills maps theirs to its skills once more (assessment's skill fingerprint).
-const GUARDS = 'guards 2';
+// 3: the code readings stored before the anchor rule are held to it (`holdReadings`, AIV-P1-796).
+const GUARDS = 'guards 3';
 export const mappingMethod = (promptVersion: string) => `${promptVersion}, ${REQUEST_SHAPE}, ${GUARDS}`;
 export const sourceFingerprint = (
   hash: (input: string) => string,
