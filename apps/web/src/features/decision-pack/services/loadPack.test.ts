@@ -367,7 +367,7 @@ describe('loadPack', () => {
     ]);
     expect(sara).toMatchObject({ interviewed: true, countsInterviews: true, verified: 0 });
     expect(
-      sara?.summary.status === 'ready' && sara.summary.summary.strengths.map((s) => s.citations.map((c) => c.label)),
+      sara?.summary?.status === 'ready' && sara.summary.summary.strengths.map((s) => s.citations.map((c) => c.label)),
     ).toEqual([['Round 2 interview'], ['Assessment']]);
     // SAFETY: mutation check: passed each step's changes (with their notes) on as findings -> this test failed
     const json = JSON.stringify(preview);
@@ -453,10 +453,12 @@ describe('loadPack', () => {
     if (!page || page === 'notFound') throw new Error('The pack did not load.');
     const [sara] = page.members;
     expect(sara?.countsInterviews).toBe(false);
-    expect(sara?.summary.status === 'unavailable' && sara.summary.strengths.map((r) => [r.name, r.interview])).toEqual([
-      ['LLM systems in production', undefined],
-      ['Cost and reliability', 'Round 1 interview'],
-    ]);
+    expect(sara?.summary?.status === 'unavailable' && sara.summary.strengths.map((r) => [r.name, r.interview])).toEqual(
+      [
+        ['LLM systems in production', undefined],
+        ['Cost and reliability', 'Round 1 interview'],
+      ],
+    );
   });
 
   // AIV-P1-785 (F136): "Hire" from a submitted Round 2 scorecard on, and once recorded it is what the pack says.

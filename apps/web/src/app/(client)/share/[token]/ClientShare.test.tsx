@@ -7,7 +7,7 @@ import userEvent from '@testing-library/user-event';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { ClientLinkLocked } from '@/features/decision-pack/components/ClientPack.tsx';
 import { clientBrand, type ClientBrand } from '@/features/decision-pack/domain/client.ts';
-import type { ClientView } from '@/features/decision-pack/domain/pack.ts';
+import { clientViewFrom, type ClientView } from '@/features/decision-pack/domain/pack.ts';
 import { shareMessages } from '../../shareMessages.ts';
 import { ClientShare } from './ClientShare.tsx';
 
@@ -477,7 +477,7 @@ describe('Scenario: The client sees the interviewer’s finding', () => {
   it('a source with nothing to quote is its label alone, and a score from before the interview says inspected work', async () => {
     const value = after();
     const [priya] = value.members;
-    if (priya?.summary.status !== 'ready') throw new Error('No summary');
+    if (priya?.summary?.status !== 'ready') throw new Error('No summary');
     priya.summary.summary.round1 = {
       text: 'She defended the design.',
       citations: [{ itemId: id(21), label: 'Interviewer’s scorecard, 26 Nov', quote: '', claim: false }],
@@ -500,6 +500,16 @@ describe('Scenario: The client sees the interviewer’s finding', () => {
     expect(within(details('Priya Nair')).queryByText(/ask in the interview/)).toBeNull();
     await review('Daniel Novak');
     expect(answer('Daniel Novak', 'Interview')).toBeTruthy();
+  });
+
+  it('a person stored with no summary and no questions is drawn without them', async () => {
+    const value = view();
+    const { summary: _summary, questions: _questions, ...bare } = value.members[0] ?? {};
+    const stored = { ...value, members: [bare, ...value.members.slice(1)] };
+    show(clientViewFrom(JSON.parse(JSON.stringify(stored)) as Record<string, unknown>, new Set()));
+    await review('Priya Nair');
+    expect(within(details('Priya Nair')).getByText('No questions suggested yet.')).toBeTruthy();
+    expect(within(details('Priya Nair')).queryByText('Credalent suggests')).toBeNull();
   });
 
   it('a link sent from the pack page reads the recruiter’s own second-source words, 0% included', async () => {
