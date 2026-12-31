@@ -7,6 +7,8 @@ import type { WholeText } from '@credalent/documents';
 // The text is a stranger's, on the app's own thread: every pattern here is bounded, so it stays linear in its length.
 // shortcut: two namesakes whose CVs an agency sends in separate uploads, each with the agency's one address, are taken
 // for one person, whom the row names before anything is added; compare the phones too if a pilot agency meets it.
+// shortcut: "Supervisor Arjun Menon" with no colon, in a CV's opening, reads as its owner; the row names him before anything
+// is added.
 // shortcut: referee words are English only, as most pilot CVs are; add Arabic ones with Arabic CVs (AIV-P5-007).
 
 const EMAIL = /(?<![\p{L}\p{N}._%+'-])[\p{L}\p{N}._%+'-]{1,64}@[\p{L}\p{N}-]{1,63}(?:\.[\p{L}\p{N}-]{1,63})+/gu;
@@ -14,8 +16,9 @@ const EMAIL = /(?<![\p{L}\p{N}._%+'-])[\p{L}\p{N}._%+'-]{1,64}@[\p{L}\p{N}-]{1,6
 const EMAIL_MAX = 320;
 /** How far into the body or the header a CV names its owner. */
 const OPENING = 200;
+// "Supervisor" and "line manager" are job titles too, so they name someone else only as a label, with a colon.
 const REFEREE =
-  /\b(?:referees?|references?|referred by|recommended by|reports? to|reporting to|supervisors?|line manager)\b/iu;
+  /\b(?:(?:referees?|references?|(?:referred|recommended|supervised|managed|prepared|submitted) by|reports? to|reporting to)\b|(?:supervisors?|line manager)\s{0,3}:)/iu;
 
 /** Every address in the text, lower case, each once. */
 export const emailsIn = (text: string): string[] => [
@@ -58,4 +61,5 @@ export function besideReferee(text: string, email: string): boolean {
 
 /** Whether the CV, whose one address is `email`, is the CV of the person on record under it with this name. */
 export const isOwner = (cv: WholeText, email: string, name: string) =>
-  (opensWith(cv.body, name) || opensWith(cv.margin, name)) && !besideReferee(textOf(cv), email);
+  (opensWith(cv.body, name) || opensWith(cv.margin, name)) && // Each part by itself: a header is not under the words that end the body.
+  ![cv.body, cv.boxes, cv.margin].some((part) => besideReferee(part, email));
