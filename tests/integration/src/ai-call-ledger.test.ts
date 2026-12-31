@@ -10,7 +10,12 @@ import {
 import { createAudit } from '@credalent/audit/composition';
 import { createDb, migrateModules, MODULES, withWorkspace, type Db } from '@credalent/db';
 import { AI_CALL_COUNTERS } from '@credalent/workspaces';
-import { createAiCallLedger, createAiTokenBudget, createWorkspaces } from '@credalent/workspaces/composition';
+import {
+  createAiCallLedger,
+  createAiCallReads,
+  createAiTokenBudget,
+  createWorkspaces,
+} from '@credalent/workspaces/composition';
 import { MockLanguageModelV4 } from 'ai/test';
 import { sql } from 'drizzle-orm';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
@@ -274,6 +279,33 @@ describe('Scenario: Workspaces are isolated in two layers', () => {
     ['more cache-reported than input', { inputTokens: 10, cacheReportedInputTokens: 11 }, 'ai_call_day_cached_check'],
   ])('%s is refused by a check constraint', async (_, counts, constraint) => {
     await expect(createAiCallLedger(reader).record(entry(GULF, counts))).rejects.toMatchObject({ constraint });
+  });
+});
+
+describe("Scenario: The operator console reads a workspace's ledger (AIV-P2-253)", () => {
+  // SAFETY: mutation check: returned a candidate id with each row from readAiCalls -> this test failed
+  it('returns the rows from a day on and the first day of each task and version, for that workspace alone', async () => {
+    const ledger = createAiCallLedger(reader);
+    await ledger.record({ ...entry(MERIDIAN, { requests: 3, costMicros: 900 }), day: '2026-12-01' });
+    await ledger.record({ ...entry(MERIDIAN, { requests: 2, costMicros: 600 }), day: '2027-01-04' });
+    await ledger.record({ ...entry(MERIDIAN, { requests: 1 }), task: 'evidence.parseCv', day: '2027-01-05' });
+    await ledger.record(entry(GULF, { requests: 9 }));
+
+    const use = await createAiCallReads(pool(1)).useFor(MERIDIAN, '2027-01-01');
+    expect(use.rows.map((row) => [row.day, row.task, row.requests, row.costMicros]).toSorted()).toEqual([
+      ['2027-01-04', 'jobs.draftCompetencies', 2, 600],
+      ['2027-01-05', 'evidence.parseCv', 1, 0],
+    ]);
+    // The first day looks past the window: a version's release is when it was first counted at all.
+    expect(use.firstDays.toSorted((a, b) => a.task.localeCompare(b.task))).toEqual([
+      { task: 'evidence.parseCv', templateVersion: entry(MERIDIAN).templateVersion, firstDay: '2027-01-05' },
+      { task: 'jobs.draftCompetencies', templateVersion: entry(MERIDIAN).templateVersion, firstDay: '2026-12-01' },
+    ]);
+    // Counters and what they are summed by: nothing else comes back.
+    expect(Object.keys(use.rows[0] ?? {}).toSorted()).toEqual(
+      [...AI_CALL_COUNTERS, 'workspaceId', 'day', 'task', 'templateVersion', 'deployment'].toSorted(),
+    );
+    expect(use.rows.every((row) => row.workspaceId === MERIDIAN)).toBe(true);
   });
 });
 

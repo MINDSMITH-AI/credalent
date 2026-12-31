@@ -41,6 +41,8 @@ export const opsNavIcons: Record<OpsSection | BillingSection | 'home', ReactNode
   events: <path d="M21 12a9 9 0 1 1-3-6.7M21 3v5h-5M12 8v5M12 16v.5" />,
   'master-data': <path d="M12 5v15M12 5c-3-2-6-2-9-1v15c3-1 6-1 9 1 3-2 6-2 9-1V4c-3-1-6-1-9 1z" />,
   audit: <path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8M3 3v5h5M12 7v5l4 2" />,
+  // AIV-P2-253: a spark over a baseline, for what the AI did and what it cost.
+  ai: <path d="M12 3l1.8 4.7L18.5 9.5l-4.7 1.8L12 16l-1.8-4.7L5.5 9.5l4.7-1.8zM4 20h16" />,
   quality: (
     <>
       <rect x="2.5" y="8.5" width="19" height="7" rx="3.5" />

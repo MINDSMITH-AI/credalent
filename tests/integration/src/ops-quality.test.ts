@@ -233,6 +233,13 @@ describe('scoring quality by workspace (AIV-P5-024)', () => {
     expect(await overrides.overridesFor(sample, FROM)).toEqual([{ month: '2026-11', decisions: 1, overridden: 0 }]);
   });
 
+  // AIV-P2-253: the cost per decision pack divides by these.
+  it('counts the packs with a decision recorded since a time, per workspace, as numbers alone', async () => {
+    expect(await overrides.decidedFor(gulf, FROM)).toEqual({ packs: 1, hires: 0 });
+    expect(await overrides.decidedFor(sample, FROM)).toEqual({ packs: 1, hires: 0 });
+    expect(await overrides.decidedFor(gulf, new Date('2027-06-01T00:00:00Z'))).toEqual({ packs: 0, hires: 0 });
+  });
+
   // SAFETY: mutation check: agreementByMonth returning `...view` in each month -> this test failed (a key too many); the
   // override months returning `...m` -> this test failed (packId, scores and decision in the output)
   it('Scenario: Aggregates only: no id, score, reason or note leaves either read', async () => {

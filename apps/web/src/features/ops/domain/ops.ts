@@ -14,6 +14,7 @@ export const OPS_SECTIONS = [
   'master-data',
   'audit',
   'quality',
+  'ai',
   'team',
   'events',
   'health',
@@ -35,6 +36,7 @@ const OPS_SECTION_PAGES: Record<
   | '/ops/events'
   | '/ops/audit'
   | '/ops/quality'
+  | '/ops/ai'
   | '/ops/team'
   | '/ops/health'
 > = {
@@ -50,6 +52,7 @@ const OPS_SECTION_PAGES: Record<
   'master-data': '/ops/master-data',
   audit: '/ops/audit',
   quality: '/ops/quality',
+  ai: '/ops/ai',
   team: '/ops/team',
   health: '/ops/health',
 };
@@ -77,16 +80,17 @@ export const OPS_PAGES = { home: '/ops', ...OPS_SECTION_PAGES, ...BILLING_SECTIO
 
 /**
  * The side menu's groups (AIV-P2-221), in the order an operator works (owner, 27 Dec 2026): customers and their money
- * first, then messages and trust, then what is configured, and who runs the platform last. The artboards put Audit log
- * and Team under Platform and Subscription last. Approvals is not drawn: it is about customers.
+ * first, then quality (above messages: owner, 1 Jan 2027, AIV-P2-253), messages and trust, and who runs the platform
+ * last. The artboards put Audit log and Team under Platform and Subscription last. Approvals is not drawn: it is about
+ * customers.
  */
 export const OPS_NAV_GROUPS = [
   { id: 'platform', items: ['home', 'business'] },
   { id: 'customers', items: ['workspaces', 'approvals', 'requests'] },
   { id: 'subscription', items: ['billing', 'invoices', 'transactions', 'plans'] },
+  { id: 'quality', items: ['master-data', 'quality', 'ai'] },
   { id: 'messages', items: ['support', 'notifications'] },
   { id: 'trust', items: ['moderation', 'privacy'] },
-  { id: 'quality', items: ['master-data', 'quality'] },
   { id: 'administration', items: ['team', 'health', 'audit', 'events'] },
 ] as const satisfies readonly { id: string; items: readonly (OpsSection | BillingSection | 'home')[] }[];
 
@@ -104,6 +108,7 @@ const SECTION_ACTIONS: Record<OpsSection | BillingSection, OperatorAction> = {
   'master-data': 'master_data.view',
   audit: 'audit.read',
   quality: 'quality.view',
+  ai: 'quality.view',
   team: 'team.manage',
   health: 'events.requeue',
   billing: 'subscription.change',

@@ -127,6 +127,7 @@ import {
 import {
   STATUS_CHANGES,
   type AiBudgetConsole,
+  type AiCallUse,
   type AiTokenUse,
   type CompanyPeopleConsole,
   type DirectorySearch,
@@ -138,6 +139,7 @@ import {
 import {
   activeMemberAsSystem,
   createAiBudgetConsole,
+  createAiCallReads,
   createCompanyPeople,
   createWorkspaceDirectory,
   clientsAsSystem,
@@ -1545,6 +1547,65 @@ export async function releaseReads(): Promise<
     id,
     name,
     ...(await effects.effectsFor(id, { runs: mapped, changes, causes, firstRuns })),
+  }));
+}
+
+/** Every workspace's id and name, for the workspace picker of /ops/ai (AIV-P2-253): platform metadata only. */
+export async function aiWorkspaces(): Promise<{ id: string; name: string }[]> {
+  await platformOperator('quality.view');
+  return (await allWorkspaces()).map(({ id, name }) => ({ id, name })).toSorted((a, b) => a.name.localeCompare(b.name));
+}
+
+const utcDay = (at: Date) => at.toISOString().slice(0, 10);
+
+/**
+ * Every workspace's AI ledger rows since `before` (a UTC day, the start of the period before the one shown), and its
+ * verdicts on AI output in the period (`since`) and from `before` on, for /ops/ai (AIV-P2-253). Counts only, each
+ * workspace read in its own withWorkspace(<it>) as the app role (ADR-012 point 6), with its name. Never a candidate,
+ * member, job or text. Checks the policy itself too.
+ */
+export async function aiQualityReads(period: { since: Date; before: Date }): Promise<
+  {
+    id: string;
+    name: string;
+    use: AiCallUse;
+    feedback: WorkspaceQuality['counts']['feedback'];
+    feedbackFromBefore: WorkspaceQuality['counts']['feedback'];
+  }[]
+> {
+  await platformOperator('quality.view');
+  const ledger = createAiCallReads(getDb());
+  const signals = (quality ??= createQualitySignals(getDb()));
+  return fourAtATime(await allWorkspaces(), async ({ id, name }) => ({
+    id,
+    name,
+    use: await ledger.useFor(id, utcDay(period.before)),
+    feedback: (await signals.countsFor(id, period.since)).feedback,
+    feedbackFromBefore: (await signals.countsFor(id, period.before)).feedback,
+  }));
+}
+
+/**
+ * Every workspace's AI ledger rows since `before`, with how many people-and-jobs were mapped, packs decided and hires
+ * recorded since `since`, for the cost section of /ops/ai (AIV-P2-253). Counts only, each workspace in its own withWorkspace(<it>) (ADR-012 point 6). Checks the policy itself too.
+ */
+export async function aiCostReads(period: {
+  since: Date;
+  before: Date;
+}): Promise<{ id: string; name: string; use: AiCallUse; assessed: number; packs: number; hires: number }[]> {
+  await platformOperator('quality.view');
+  const ledger = createAiCallReads(getDb());
+  const { runs } = (releases ??= {
+    runs: createMappingRunReads(getDb()),
+    effects: createReleaseEffects(getDb()),
+  });
+  const decided = (overrides ??= createOverrideReads(getDb()));
+  return fourAtATime(await allWorkspaces(), async ({ id, name }) => ({
+    id,
+    name,
+    use: await ledger.useFor(id, utcDay(period.before)),
+    assessed: await runs.assessedSince(id, period.since),
+    ...(await decided.decidedFor(id, period.since)),
   }));
 }
 

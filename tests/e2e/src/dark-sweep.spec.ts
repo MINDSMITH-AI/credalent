@@ -182,6 +182,7 @@ const routes: Entry[] = [
   at('/ops/master-data/evaluations', 'operator', '/ops/master-data/evaluations'),
   at('/ops/master-data/import', 'operator', '/ops/master-data/import'),
   at('/ops/quality', 'operator', '/ops/quality'),
+  at('/ops/ai', 'operator', '/ops/ai'),
   at('/ops/team', 'operator', '/ops/team'),
   at('/ops/team/roles', 'operator', '/ops/team/roles'),
   at('/ops/team/new', 'operator', '/ops/team/new'),

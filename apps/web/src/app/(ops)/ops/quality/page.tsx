@@ -3,6 +3,7 @@ import { evalSummary } from '@credalent/ai/eval-summary';
 import { defaultLocale, defaultTimeZone, getTranslations } from '@credalent/i18n';
 import { operatorMay } from '@credalent/ops';
 import type { Metadata } from 'next';
+import Link from 'next/link';
 import { QualityReport } from '@/features/ops/components/QualityReport.tsx';
 import { evalView } from '@/features/ops/domain/evalResults.ts';
 import { qualityMonths, qualityView, rankingView } from '@/features/ops/domain/quality.ts';
@@ -39,6 +40,12 @@ export default async function QualityPage() {
     <>
       <PageHeader title={t('ops.quality.title')} />
       <div className="flex flex-col gap-8">
+        {/* AIV-P2-253: verdicts by task, releases and cost have their own page. */}
+        <p className="text-body text-text-2">
+          <Link href="/ops/ai" className="text-brand-text underline underline-offset-2">
+            {t('ops.quality.aiLink')}
+          </Link>
+        </p>
         <QualityReport
           view={qualityView(all)}
           ranking={rankingView(all, qualityMonths(now).keys, lines)}

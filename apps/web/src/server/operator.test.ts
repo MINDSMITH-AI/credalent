@@ -375,6 +375,7 @@ vi.mock('@credalent/workspaces/composition', () => ({
     listForBell: () => bellRead.workspaces(),
   }),
   createAiBudgetConsole: () => ai,
+  createAiCallReads: () => ({ useFor: (workspaceId: string, sinceDay: string) => aiCallUse(workspaceId, sinceDay) }),
   createCompanyPeople: () => companyPeopleConsole,
   activeMemberAsSystem: async () => true,
   clientsAsSystem: async () => [],
@@ -541,6 +542,10 @@ const listOperatorEntries = vi.fn();
 const listSubjectsOf = vi.fn(
   async (_workspaceId: string, _action: string) => [] as { subjectId: string; occurredAt: Date }[],
 );
+// AIV-P2-253: the ledger read behind /ops/ai.
+const aiCallUse = vi.hoisted(() =>
+  vi.fn(async (_workspaceId: string, _sinceDay: string) => ({ rows: [] as object[], firstDays: [] as object[] })),
+);
 const listScoreCauses = vi.fn(
   async (_workspaceId: string, _cause: string) => [] as { resultId: string; causeId: string }[],
 );
@@ -562,7 +567,7 @@ const release = vi.hoisted(() => ({
 }));
 vi.mock('@credalent/evidence/composition', async (original) => ({
   ...(await original<typeof import('@credalent/evidence/composition')>()),
-  createMappingRunReads: () => ({ factsFor: release.factsFor }),
+  createMappingRunReads: () => ({ factsFor: release.factsFor, assessedSince: async () => 0 }),
 }));
 vi.mock('@credalent/assessment/composition', async (original) => ({
   ...(await original<typeof import('@credalent/assessment/composition')>()),
@@ -797,6 +802,35 @@ describe('releaseReads', () => {
   });
 });
 
+// AIV-P2-253: the reads behind /ops/ai.
+describe('the AI quality and cost reads', () => {
+  const period = { since: new Date('2026-12-07T00:00:00Z'), before: new Date('2026-11-07T00:00:00Z') };
+
+  // SAFETY: mutation check: removed `await platformOperator('quality.view')` from aiQualityReads, aiCostReads and aiWorkspaces in turn -> this test failed each time
+  it('Scenario: Who may open it: a workspace member who is no operator gets 403 and nothing is read', async () => {
+    session.mockResolvedValue(ALEX);
+    listSummaries.mockClear();
+    aiCallUse.mockClear();
+    for (const read of [
+      () => operatorModule.aiWorkspaces(),
+      () => operatorModule.aiQualityReads(period),
+      () => operatorModule.aiCostReads(period),
+    ])
+      await expect(read()).rejects.toThrow('NEXT_HTTP_ERROR_FALLBACK;403');
+    expect(listSummaries).not.toHaveBeenCalled();
+    expect(aiCallUse).not.toHaveBeenCalled();
+  });
+
+  it('reads the ledger from the start of the period before, as a UTC day, per workspace', async () => {
+    session.mockResolvedValue(PIA);
+    expect(await operatorModule.aiWorkspaces()).toEqual([{ id: summary.id, name: summary.name }]);
+    aiCallUse.mockClear();
+    // The verdicts come from the real module, which has no database here: the ledger call is what this test reads.
+    await operatorModule.aiQualityReads(period).catch(() => {});
+    expect(aiCallUse).toHaveBeenCalledWith(summary.id, '2026-11-07');
+  });
+});
+
 // AIV-P2-199 (ADR-029 point 6): every read and write of the console, called as each role, against the permission map.
 describe('each operator role reaches only its own part of the console', () => {
   const RANIA = '0190d4a2-0000-7000-8000-00000000a005';
@@ -853,6 +887,9 @@ describe('each operator role reaches only its own part of the console', () => {
     ['healthReads', 'events.requeue', () => m.healthReads()],
     ['qualityReads', 'quality.view', () => m.qualityReads()],
     ['releaseReads', 'quality.view', () => m.releaseReads()],
+    ['aiWorkspaces', 'quality.view', () => m.aiWorkspaces()],
+    ['aiQualityReads', 'quality.view', () => m.aiQualityReads(any)],
+    ['aiCostReads', 'quality.view', () => m.aiCostReads(any)],
     ['alertLines', 'quality.view', () => m.alertLines()],
     ['setAlertLines', 'quality.run', () => m.setAlertLines(any, 'A reason long enough')],
     ['catalogueDraftEval', 'quality.view', () => m.catalogueDraftEval()],

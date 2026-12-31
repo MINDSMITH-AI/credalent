@@ -1044,4 +1044,6 @@ export type MappingRunFacts = {
  */
 export type MappingRunReads = {
   factsFor(workspaceId: string, levelChanges: readonly { itemId: string; at: Date }[]): Promise<MappingRunFacts>;
+  /** How many people-and-jobs were mapped at or after `since` (AIV-P2-253): a count only. */
+  assessedSince(workspaceId: string, since: Date): Promise<number>;
 };

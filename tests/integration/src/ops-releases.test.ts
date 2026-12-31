@@ -269,6 +269,18 @@ describe('Scenario: Each workspace is read in its own scope', () => {
   });
 });
 
+describe('Scenario: The cost per person assessed (AIV-P2-253)', () => {
+  it('counts the people-and-jobs mapped since a time, as a number alone', async () => {
+    const reads = createMappingRunReads(app);
+    // Eight people, each mapped twice on one job: eight people-and-jobs, however many runs.
+    expect(await reads.assessedSince(meridian, new Date(day(1)))).toBe(8);
+    expect(await reads.assessedSince(gulf, new Date(day(1)))).toBe(4);
+    // Since the release: the same people again. After it: nobody.
+    expect(await reads.assessedSince(meridian, new Date(day(5)))).toBe(8);
+    expect(await reads.assessedSince(meridian, new Date(day(6)))).toBe(0);
+  });
+});
+
 describe('Scenario: An erased person is no longer counted', () => {
   it('with their runs and results gone, the release counts one person fewer', async () => {
     // What the erasure of person 0 removes (evidence and assessment erasure.ts), by hand.
