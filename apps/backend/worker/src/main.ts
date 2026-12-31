@@ -57,6 +57,9 @@ const env = z
     CATALOGUE_EVAL: z.enum(['on', 'off']).default('off'),
     // `on` only where the `decisions` queue exists, set by the Bicep that creates it (AIV-P1-424).
     DECISIONS_QUEUE: z.enum(['on', 'off']).default('off'),
+    // `on` only where the gpt-light deployment exists and its tasks passed the live eval on it (infra/modules/ai.bicep,
+    // AIV-P1-791); off, every task runs on gpt-main.
+    AI_LIGHT_DEPLOYMENT: z.enum(['on', 'off']).default('off'),
     AZURE_STORAGE_BLOB_URL: z.url({ protocol: /^https$/ }).optional(),
     // CV parsing and document reads (AIV-P1-025, AIV-P1-028): Document Intelligence on the AI resource, signed in with
     // AZURE_CLIENT_ID's identity. Set, with AZURE_STORAGE_BLOB_URL, the worker reads clean CVs and documents; the model
@@ -526,6 +529,7 @@ const sharedAi = () => {
     provider,
     budget: createAiTokenBudget(sideDb),
     service: aiService ?? (env.AI_PROVIDER === 'fake' ? fakeService(provider) : undefined),
+    light: env.AI_LIGHT_DEPLOYMENT === 'on',
   });
   return shared;
 };
@@ -628,7 +632,11 @@ if (catalogueEval)
       now,
       evaluate: async (keys, tokensLeftToday) => {
         const budget = runBudget(tokensLeftToday);
-        const ai = createAiClient({ provider: providerFromEnv(process.env, appCredential), budget });
+        const ai = createAiClient({
+          provider: providerFromEnv(process.env, appCredential),
+          budget,
+          light: env.AI_LIGHT_DEPLOYMENT === 'on',
+        });
         return { ...(await evaluateCatalogue(ai, keys)), tokens: budget.used() };
       },
     }),

@@ -41,7 +41,14 @@ import {
   type RunSource,
   type StoredChange,
 } from '../domain/mapping.ts';
-import { README_LIMIT, classifyAuthorship, parseRepositoryUrl, provenLogin } from '../domain/repository.ts';
+import {
+  README_LIMIT,
+  SHORT_HISTORY_COMMITS,
+  classifyAuthorship,
+  othersCommitted,
+  parseRepositoryUrl,
+  provenLogin,
+} from '../domain/repository.ts';
 import { isTestPlan } from '../domain/skill-signals/classify.ts';
 import { referenceTargets } from './references.ts';
 import type { EvidenceItemView, Ports } from './evidence.ts';
@@ -425,7 +432,7 @@ export async function mapEvidence(
     const recent = read ? own.filter((i) => i.createdAt.getTime() === newest) : own;
     const files = read ? recent.filter((i) => i.excerptSpan !== null) : [];
     // A recruiter-typed label could carry a name (AGENTS.md 3.12): only a repository's own name goes to the model.
-    const { text, declarationSpans, fileSpans, documentSpans, noEvidenceSpans, gradeLines } = sourceText(
+    const { text, declarationSpans, fileSpans, commentSpans, documentSpans, noEvidenceSpans, gradeLines } = sourceText(
       source.kind === 'repository' ? source.label : source.kind,
       recent.filter((i) => !files.includes(i)).map((i) => i.excerpt),
       grades.filter((g) => g.repositorySourceId === sourceId),
@@ -443,12 +450,14 @@ export async function mapEvidence(
       kind: source.kind,
       authorship: measured && classifyAuthorship(measured),
       hasLogin,
+      shortHistory: !!measured && measured.totalCommits <= SHORT_HISTORY_COMMITS,
       // A portal submission with no link and no file is a note the candidate wrote (AIV-P1-286).
       claimOnly: source.kind === 'portal_submission' && source.url === null && source.blobFileId === null,
       answerLink: isAnswerKind(source.kind) && source.url !== null,
       ...keptLimit(source),
       issuerConfirmed: source.kind === 'certification' && source.checkMethod === ISSUER_CONFIRMED,
       declarationSpans,
+      commentSpans,
       documentSpans,
       noEvidenceSpans,
       fileSpans: fileSpans.map((f) => ({
@@ -462,7 +471,7 @@ export async function mapEvidence(
     originSources.push({
       id: sourceId,
       kind: source.kind,
-      commitHistory: !!measured,
+      sharedHistory: !!measured && othersCommitted(measured),
       loginProven: read
         ? hasLogin
         : pullRequests.length > 0 &&
@@ -574,7 +583,7 @@ export async function mapEvidence(
     // not even the source that disputes it, until a person resolves it.
     // shortcut: a resolution that sets a source aside re-maps at once (AIV-P2-063); one where both stand leaves the
     // answer a claim until the candidate's next mapping run; re-map on every resolution if recruiters see it lag.
-    if (disputed.has(l.sourceId)) return settleProvenance([l], mapSources, new Set())[0] ?? l;
+    if (disputed.has(l.sourceId)) return settleProvenance([l], mapSources, new Map())[0] ?? l;
     if (!withheld.has(l.sourceId)) return settleProvenance([l], mapSources, corroborated)[0] ?? l;
     const stillHeld = new Set(open.filter((p) => !p.includes(l.sourceId)).flat());
     return settleProvenance([l], mapSources, corroboratedItems({ ...rules, withheld: stillHeld }))[0] ?? l;

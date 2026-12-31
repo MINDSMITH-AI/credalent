@@ -19,7 +19,7 @@ const LOGINS = ['arjun-menon-example'];
 const source = (id: string, over: Partial<OriginSource> = {}): OriginSource => ({
   id,
   kind: 'document',
-  commitHistory: false,
+  sharedHistory: false,
   loginProven: true,
   via: null,
   owner: null,
@@ -31,7 +31,7 @@ const SOURCES: Record<string, OriginSource> = {
   'CV line': source('cv', { kind: 'cv' }),
   'personal blog post': source('blog', { kind: 'portal_submission' }),
   'reference call': source('reference', { kind: 'reference_call' }),
-  'commit history': source('commits', { kind: 'repository', commitHistory: true }),
+  'commit history': source('commits', { kind: 'repository', sharedHistory: true }),
   'pull request merged by another maintainer': source('pr-other', {
     kind: 'repository',
     pullRequests: [{ repository: 'queue-org/queue', mergedBy: 'maintainer-b', selfMerged: false }],
@@ -51,6 +51,7 @@ const link = (sourceId: string, provenance: RuleLink['provenance'] = 'submitted'
   sourceId,
   provenance,
   excerpt: sourceId,
+  level: 3,
 });
 const confirmation = (sourceId: string, excerpt = sourceId) => ({
   sourceId: 'reference',
@@ -95,12 +96,41 @@ const contradiction = (over: Partial<Comparison>): Comparison => ({
 
 // SAFETY: mutation check: accepted a typed login as independent -> 'only a proven login makes another owner’s repository independent' failed.
 it('only a proven login makes another owner’s repository independent', () => {
-  const other = source('other', { kind: 'repository', commitHistory: true, owner: 'queue-org-credalent-example' });
+  const other = source('other', { kind: 'repository', sharedHistory: true, owner: 'queue-org-credalent-example' });
   expect(isIndependent({ ...other, loginProven: false }, LOGINS)).toBe(false);
   expect(isIndependent(other, LOGINS)).toBe(true);
 });
 
+// SAFETY: mutation check: `isIndependent` returned true for any measured history -> this test failed
+it('AIV-P1-790: a repository another account owns confirms nothing while every commit in it is the candidate’s', () => {
+  const other = source('other', { kind: 'repository', owner: 'queue-org-credalent-example' });
+  expect(isIndependent({ ...other, sharedHistory: false }, LOGINS)).toBe(false);
+  expect(isIndependent({ ...other, sharedHistory: true }, LOGINS)).toBe(true);
+});
+
 describe('corroboratedItems', () => {
+  // SAFETY: mutation check: confirmed every link of the group with no bound (Infinity) -> this test failed
+  it('AIV-P1-790: each link carries the level an independent origin confirms it at', () => {
+    const sources = [SOURCES['candidate write-up'], SOURCES['commit history']].flatMap((s) => (s ? [s] : []));
+    const writeUp = { ...link('write-up'), level: 4 };
+    const commits = [
+      { ...link('commits'), level: 1 },
+      { ...link('commits'), level: 2 },
+    ];
+    const confirmed = corroboratedItems({ links: [writeUp, ...commits], sources, originGroups: [], logins: LOGINS });
+    expect(confirmed.get(writeUp)).toBe(2);
+    expect(commits.map((l) => confirmed.get(l))).toEqual([Infinity, Infinity]);
+    // The one item a nominated reference confirms is confirmed as it stands.
+    const byReference = corroboratedItems({
+      references: [confirmation('write-up')],
+      links: [writeUp, ...commits],
+      sources: [...sources, source('reference', { kind: 'reference_call' })],
+      originGroups: [],
+      logins: LOGINS,
+    });
+    expect(byReference.get(writeUp)).toBe(Infinity);
+  });
+
   // SAFETY: mutation check: let two candidate-authored origins corroborate (dropped the independent-origin condition) -> "CV line + personal blog post" row failed
   it.each([
     ['candidate write-up', 'reference call', 'Candidate-submitted'],
@@ -141,7 +171,7 @@ describe('corroboratedItems', () => {
   describe("the candidate's own repositories never corroborate each other (AIV-P1-183)", () => {
     const HESSA = ['hessa-credalent-example'];
     const read = (id: string, over: Partial<OriginSource>) =>
-      source(id, { kind: 'repository', commitHistory: true, ...over });
+      source(id, { kind: 'repository', sharedHistory: true, ...over });
 
     // SAFETY: mutation check: removed the `via === 'cv_profile'` clause from isIndependent -> this test failed
     it('two repositories reached through the CV\'s GitHub profile are "Sent by the candidate"', () => {
@@ -287,7 +317,7 @@ describe('corroboratedItems', () => {
       logins: [],
       references: [{ ...ref, origin, claims: ref.claims.map((c) => ({ ...c, answer })) }],
     });
-    expect([...result]).toEqual(count ? [target] : []);
+    expect([...result.keys()]).toEqual(count ? [target] : []);
   });
   it('a confirmed CV line and an ambiguous repeated quote stay unverified', () => {
     const cv = link('cv', 'claim');

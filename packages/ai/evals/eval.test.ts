@@ -1077,8 +1077,18 @@ describe('Feature: AI eval harness with a golden set', () => {
         throw new Error('no embeddings in the eval');
       },
     };
-    const liveRun = (tasks: [string, GoldenCase[]][], caps: Record<string, number>, judgeCases: JudgeCase[] = []) =>
-      runEval(tasks, judgeCases, { provider, service: undefined, caps }, () => {});
+    const liveRun = (
+      tasks: [string, GoldenCase[]][],
+      caps: Record<string, number>,
+      judgeCases: JudgeCase[] = [],
+      light = false,
+    ) => runEval(tasks, judgeCases, { provider, service: undefined, caps, light }, () => {});
+
+    it('a live run with AI_LIGHT_DEPLOYMENT on measures and prices a light task on gpt-light (AIV-P1-791)', async () => {
+      const [report] = await liveRun([['jobs.detectDomain', [domain]]], { 'jobs.detectDomain': 1000 }, [], true);
+      expect(report?.deployment).toBe('gpt-light');
+      expect(report?.tokens?.costMicros).toBe(costMicros('gpt-light', usage));
+    });
 
     it('Scenario: the live run records what each task spends, its judge calls under the task they grade', async () => {
       const judgeCase = loadJudgeCases(import.meta.dirname, golden).find((c) => !('judge' in c));

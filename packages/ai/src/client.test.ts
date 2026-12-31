@@ -21,7 +21,7 @@ import {
   UnknownAiTask,
   type TokenBudgetStore,
 } from './client';
-import { maxAttempts } from './config';
+import { costMicros, maxAttempts } from './config';
 import { azureProvider, fakeProvider, providerFromEnv, type AiProvider } from './providers';
 
 // Feature: One AI client on Azure AI Foundry (AIV-P0-027). Synthetic data only (docs/00-product/personas.md).
@@ -54,13 +54,19 @@ function counted(provider: AiProvider) {
   };
 }
 
-function setup(provider = fake(), start = Date.parse('2026-11-18T09:00:00Z'), budget = memoryTokenBudget()) {
+function setup(
+  provider = fake(),
+  start = Date.parse('2026-11-18T09:00:00Z'),
+  budget = memoryTokenBudget(),
+  light?: boolean,
+) {
   const clock = { now: start };
   const sleeps: number[] = [];
   const spy = counted(provider);
   const ai = createAiClient({
     provider: spy.provider,
     budget,
+    ...(light !== undefined && { light }),
     now: () => clock.now,
     sleep: async (ms) => void sleeps.push(ms),
   });
@@ -150,6 +156,82 @@ describe('Scenario: A task resolves to its configured deployment', () => {
     expect(calls).toHaveLength(1 + maxAttempts);
     writeFileSync(file, JSON.stringify([{ when: '', completion: '{}' }]));
     expect(() => providerFromEnv({ AI_PROVIDER: 'fake', APP_ENV: 'local', AI_FAKE_FIXTURES: file })).toThrow();
+  });
+});
+
+describe('Scenario: A light task runs on gpt-light only where it exists (AIV-P1-791)', () => {
+  const firstPass = { ...draft, task: 'evidence.firstPass' } as const;
+
+  // SAFETY: mutation check: dropped `light &&` from routedDeployment -> the two rows without the switch failed
+  // SAFETY: mutation check: dropped `'light' in generateTasks[task]` from routedDeployment -> the draftCompetencies row failed
+  it.each([
+    ['light task, switch on', firstPass, true, 'gpt-light'],
+    ['light task, switch off', firstPass, false, 'gpt-main'],
+    ['light task, no switch', firstPass, undefined, 'gpt-main'],
+    ['another task, switch on', draft, true, 'gpt-main'],
+  ] as const)('%s', async (_name, input, light, deployment) => {
+    const { ai, calls } = setup(fake(), undefined, undefined, light);
+    await ai.generateStructured(input);
+    expect(calls).toEqual([deployment]);
+    // The structured call's span and the model call's own.
+    expect(spans.getFinishedSpans().map((span) => span.attributes['credalent.ai.deployment'])).toEqual([
+      deployment,
+      deployment,
+    ]);
+    const { attributes = {} } = lastSpan() ?? {};
+    expect(attributes['credalent.ai.cost_usd_micros']).toBe(
+      costMicros(deployment, {
+        inputTokens: Number(attributes['gen_ai.usage.input_tokens']),
+        outputTokens: Number(attributes['gen_ai.usage.output_tokens']),
+      }),
+    );
+  });
+
+  it('an outage of gpt-light opens its own circuit, not gpt-main’s', async () => {
+    const { ai, calls } = setup(fake({ failures: [503, 503, 503, 503, 503] }), undefined, undefined, true);
+    await expect(ai.generateStructured(firstPass)).rejects.toBeInstanceOf(AiUnavailable);
+    await expect(ai.generateStructured(firstPass)).rejects.toBeInstanceOf(AiUnavailable);
+    await expect(ai.generateStructured(firstPass)).rejects.toThrow('circuit open');
+    await expect(ai.generateStructured(draft)).resolves.toEqual({ ready: true });
+    expect(calls).toEqual([...Array.from({ length: 5 }, () => 'gpt-light'), 'gpt-main']);
+  });
+});
+
+/** Azure's answer to the draft: 2,000 tokens in and 100 out, with any extra `usage` fields. */
+const cachedAnswer = (usage: object) => ({
+  status: 200,
+  body: JSON.stringify({
+    id: 'chatcmpl-1',
+    object: 'chat.completion',
+    created: 0,
+    model: 'gpt-4.1-mini',
+    choices: [{ index: 0, message: { role: 'assistant', content: READY }, finish_reason: 'stop' }],
+    usage: { prompt_tokens: 2_000, completion_tokens: 100, total_tokens: 2_100, ...usage },
+  }),
+});
+
+describe('Scenario: Tokens read from the prompt cache are recorded and priced (AIV-P1-791)', () => {
+  it('puts the cached count on the span, lowers the cost and still charges every token to the budget', async () => {
+    const budget = memoryTokenBudget();
+    const { ai } = azureAnswering([cachedAnswer({ prompt_tokens_details: { cached_tokens: 1_500 } })], budget);
+    await ai.generateStructured(draft);
+    expect(lastSpan()?.attributes).toMatchObject({
+      'gen_ai.usage.input_tokens': 2_000,
+      'gen_ai.usage.cache_read.input_tokens': 1_500,
+      'credalent.ai.cost_usd_micros': 510, // 500 at 0.40, 1,500 at 0.10 and 100 at 1.60 USD per million
+    });
+    const today = new Date().toISOString().slice(0, 10);
+    expect((await budget.spentToday(workspaceId, today)).spent).toBe(2_100);
+  });
+
+  it('a call with no cached tokens records 0 and costs the full input price', async () => {
+    // Azure's adapter reports 0 when the answer holds no cached count, so "none" and "not reported" read alike here.
+    const { ai } = azureAnswering([cachedAnswer({})]);
+    await ai.generateStructured(draft);
+    expect(lastSpan()?.attributes).toMatchObject({
+      'gen_ai.usage.cache_read.input_tokens': 0,
+      'credalent.ai.cost_usd_micros': 960,
+    });
   });
 });
 

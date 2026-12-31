@@ -30,7 +30,7 @@ export type CodeReading = {
   sourceId: string;
   status: CodeReadingStatus;
   commitSha: string;
-  /** The level the model read, 1 to 5; null unless `read`. The score counts `linkLevel` of it. */
+  /** The level the model read, held to what its findings support (`supportedLevel`), 1 to 5; null unless `read`. The score counts `linkLevel` of it. */
   level: number | null;
   purpose: CodePurpose | null;
   language: string | null;
@@ -59,6 +59,15 @@ export const readingStrength = (authorship: Exclude<AuthorshipClass, 'unmatched'
   strengthCapOf(authorship, hasLogin) === 'supporting' ? 'supporting' : 'medium';
 
 export const linkLevel = (level: number, strength: Strength) => Math.min(level, LEVEL_CAP[strength]);
+
+/**
+ * SAFETY: a reading's level is never above what its findings show (AIV-P1-790, AGENTS.md 1.6): a finding at the level-5
+ * anchor supports 5, at the level-3 anchor up to 4, at the level-1 anchor up to 2 (2 and 4 sit between the anchors).
+ */
+// shortcut: applied when a reading is stored, so one stored before keeps the model's level until its repository is
+// read again at a new commit; AIV-P1-796 recomputes them from their stored findings, with no model call.
+export const supportedLevel = (level: number, findings: readonly Pick<CodeFinding, 'anchorLevel'>[]) =>
+  Math.min(level, Math.max(0, ...findings.map((f) => f.anchorLevel)) + 1, 5);
 
 /** The evidence item's text: the level and where it was read, never the code itself. */
 export const readingExcerpt = (competency: string, level: number, findings: readonly CodeFinding[]) =>
