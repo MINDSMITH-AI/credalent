@@ -90,10 +90,12 @@ describe('searchEvidence', () => {
   it("AIV-P2-116: a referee's and an interviewer's word never read as sent by the candidate", async () => {
     fake.evidence.mockResolvedValue([
       { ...hit(null), sourceKind: 'reference_call', provenance: 'submitted' },
+      { ...hit(null), sourceKind: 'reference_call', provenance: 'corroborated' },
       { ...hit(null), sourceKind: 'interview_note', provenance: 'submitted' },
       { ...hit(null), sourceKind: 'document', provenance: 'submitted' },
     ]);
     expect((await searchEvidence({ query: 'reference call' }))?.map((r) => r.provenance)).toEqual([
+      'referee',
       'referee',
       'interviewer',
       'submitted',

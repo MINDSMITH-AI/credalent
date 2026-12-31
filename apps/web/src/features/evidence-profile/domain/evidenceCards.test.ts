@@ -168,9 +168,9 @@ describe('evidenceCards', () => {
       ['cost', 'claim'],
       ['call', 'referee'],
     ]);
-    // One stored as corroborated by an older run, on a competency its result does not say is verified.
+    // One stored as corroborated, by an older run or the seed: still one person's word, even where the result is verified.
     const old = evidenceCards(
-      [result('retrieval', 20, ['call'], [])],
+      [{ ...result('retrieval', 20, ['call'], []), verifiedLevel: 2 }],
       names,
       [{ ...call, provenance: 'corroborated' }],
       true,

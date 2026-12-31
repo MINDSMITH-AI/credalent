@@ -133,10 +133,10 @@ const stronger = (a: EvidenceItemView, b: EvidenceItemView) =>
 
 /** The provenance to show for a stored one, by who gave it: the profile, the scorecard, the connector and the search. */
 // SAFETY: an interviewer's or a referee's word is stored as submitted work but is not the candidate's: it never reads
-// "Sent by the candidate", nor an interviewer's "Confirmed by a second source" (AGENTS.md 1.6).
+// "Sent by the candidate" or "Confirmed by a second source" (AGENTS.md 1.6).
 export const shownProvenance = (kind: SourceKind, provenance: Provenance): ShownProvenance => {
-  if (kind === 'interview_note' && (provenance === 'submitted' || provenance === 'corroborated')) return 'interviewer';
-  return kind === 'reference_call' && provenance === 'submitted' ? 'referee' : provenance;
+  if (provenance !== 'submitted' && provenance !== 'corroborated') return provenance;
+  return kind === 'interview_note' ? 'interviewer' : kind === 'reference_call' ? 'referee' : provenance;
 };
 
 // SAFETY: "Confirmed by a second source" is shown only when the competency's `verification` says verified, the field
@@ -145,7 +145,7 @@ const shown = (i: EvidenceItemView, verified: boolean, backs: boolean): ShownPro
   const own = shownProvenance(i.source.kind, i.provenance);
   if (own !== 'corroborated') return own;
   if (!backs) return 'claim';
-  return verified ? own : shownProvenance(i.source.kind, 'submitted');
+  return verified ? own : 'submitted';
 };
 
 function chips(items: readonly EvidenceItemView[], canOpenFiles: boolean): SourceChip[] {
