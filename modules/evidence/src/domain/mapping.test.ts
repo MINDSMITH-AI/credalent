@@ -674,7 +674,7 @@ describe("Feature: Candidate-written sources cannot be proven on the model's wor
       });
       expect(corroborated.size).toBe(label === 'claim' ? 0 : 1);
       // settleProvenance is a second layer: it never lifts a link the guards stored as a claim.
-      expect(settleProvenance(links, [upload], new Set(links))[0]).toMatchObject({ provenance, strength });
+      expect(settleProvenance(links, [upload], confirmed(links))[0]).toMatchObject({ provenance, strength });
     },
   );
 
