@@ -1,7 +1,7 @@
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 import { usePending } from '@/features/pending';
-import { usePolling } from '@/features/polling';
+import { useRefreshPolling } from '@/features/polling';
 import {
   LIST_MAX_BYTES,
   LIST_PAGE_SIZE,
@@ -39,7 +39,7 @@ export function useTeamImportController({ list, places }: TeamImportData): TeamI
   // A send finishes long after its action: said once, to the page that started it or saw it run.
   const [watching, setWatching] = useState(!!list?.sending);
   const copy = useCopyLink();
-  usePolling(!!list?.sending, () => router.refresh(), POLL_MS);
+  useRefreshPolling(!!list?.sending, POLL_MS);
 
   const rows = list?.rows ?? [];
   // A person the last send left out can be sent again as they are, and is to be looked at first.

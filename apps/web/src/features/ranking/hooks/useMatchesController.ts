@@ -1,6 +1,6 @@
 import { useRouter } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
-import { usePolling } from '@/features/polling';
+import { useRefreshPolling } from '@/features/polling';
 import {
   PAGE_SIZE,
   visibleRows,
@@ -49,7 +49,7 @@ export function useMatchesController(data: MatchData, deps: MatchServices = serv
     started.current = true;
     void start();
   });
-  usePolling(active, () => router.refresh(), POLL_MS);
+  useRefreshPolling(active, POLL_MS);
 
   const rows = visibleRows(data.rows, shown);
   const pages = Math.max(1, Math.ceil(rows.length / PAGE_SIZE));

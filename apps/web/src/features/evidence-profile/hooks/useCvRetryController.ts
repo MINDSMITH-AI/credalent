@@ -1,6 +1,6 @@
 import { useRouter } from 'next/navigation';
 import { useEffect, useState, useTransition } from 'react';
-import { usePolling } from '@/features/polling';
+import { useRefreshPolling } from '@/features/polling';
 import {
   LIVE_REFRESH_LIMIT_MS,
   LIVE_REFRESH_MS,
@@ -69,13 +69,5 @@ export function useCvRetryController(scoredAt?: (target: RetryTarget) => number 
  * shortcut: a fixed limit, then nothing until a reload; back off instead if recruiters leave pages open that long.
  */
 export function useLiveRefresh(active: boolean) {
-  const router = useRouter();
-  usePolling(
-    active,
-    (run) => {
-      router.refresh();
-      return run * LIVE_REFRESH_MS < LIVE_REFRESH_LIMIT_MS;
-    },
-    LIVE_REFRESH_MS,
-  );
+  useRefreshPolling(active, LIVE_REFRESH_MS, (run) => run * LIVE_REFRESH_MS < LIVE_REFRESH_LIMIT_MS);
 }
