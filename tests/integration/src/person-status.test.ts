@@ -314,6 +314,13 @@ const pages = async (id: string) => {
   };
 };
 
+const statusOf = async (who: string) =>
+  (
+    await admin.execute<{ status: string }>(
+      sql`select status from evidence.request where candidate_id = ${who} and job_id = ${jobId}`,
+    )
+  )[0]?.status;
+
 describe("Scenario: R2 A merged person's answered request", () => {
   const answered = { evidence: 'answered', ranking: 'answered', candidates: 'answered', profile: 'answered' };
 
@@ -323,15 +330,29 @@ describe("Scenario: R2 A merged person's answered request", () => {
     await ask(omar, 'answered');
     await merge(maria, omar);
     expect(await pages(maria)).toEqual(answered);
+    const decisions = await contract<DecisionsContract>('decisions', 'getDecisions');
+    const { packId } = await inWorkspace((ctx) =>
+      decisions.createPack(ctx, {
+        jobId,
+        name: 'For Maria',
+        reason: 'Synthetic: for the test',
+        members: [{ candidateId: maria }],
+      }),
+    );
     // And through every page: her answer is the next thing to review, and nobody asks her again.
-    expect(await everyPage(maria)).toMatchObject({
-      candidates: 'in process: reviewAnswers',
-      ranking: 'in process: reviewAnswers',
-      pipeline: 'applied',
+    expect(await everyPage(maria, packId)).toMatchObject({
+      pack: ['Maria Santos: null'],
+      // In a pack waiting for its decision, that is the next step on every list.
+      candidates: 'in process: openPack',
+      ranking: 'in process: openPack',
+      pipeline: 'decision',
       inbox: 'in process: new',
       evidence: 'replied',
       interviews: 'no next round',
       profile: 'in process',
+      // The one hire on the job is Priya's; whom to ask lists those with a gap, and she is not hired.
+      desk: 1,
+      value: 'ask them',
     });
   });
 
@@ -380,6 +401,30 @@ describe("Scenario: R2 A merged person's answered request", () => {
     expect(await own(fatima)).toEqual([
       { id: first?.id, status: 'closed' },
       { id: expect.any(String), status: 'sent' },
+    ]);
+  });
+
+  it('with two records merged into one person, is undone newest first', async () => {
+    const [fatima, daniel, rana] = [
+      await personId('Fatima Al Hammadi'),
+      await personId('Daniel Novak'),
+      await personId('Rana Malik'),
+    ];
+    await ask(fatima, 'draft');
+    await ask(daniel, 'sent');
+    await ask(rana, 'answered');
+    const older = await merge(fatima, daniel);
+    const newer = await merge(fatima, rana);
+    const candidates = await contract<CandidatesContract>('people', 'getCandidates');
+    const undo = (mergeId: string) =>
+      inWorkspace((ctx) => candidates.unmergePeople(ctx, mergeId, 'Synthetic: different people after all'));
+    await expect(undo(older.mergeId)).rejects.toMatchObject({ code: 'undo_blocked' });
+    await undo(newer.mergeId);
+    await undo(older.mergeId);
+    expect([await statusOf(fatima), await statusOf(daniel), await statusOf(rana)]).toEqual([
+      'draft',
+      'sent',
+      'answered',
     ]);
   });
 });

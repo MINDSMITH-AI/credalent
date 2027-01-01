@@ -102,6 +102,18 @@ async function exchange(tx: Tx, workspaceId: string, a: string, b: string) {
   await set(a, { status: first.status });
 }
 
+/** Whether a request this merge gave the survivor is no longer theirs: only a later merge's exchange takes one. */
+async function exchangedSince(tx: Tx, workspaceId: string, moved: Moved, survivorId: string) {
+  const given = [...moved.requestIds, ...moved.exchangedRequests.map((e) => e.merged)];
+  if (given.length === 0) return false;
+  const [taken] = await tx
+    .select({ id: request.id })
+    .from(request)
+    .where(and(eq(request.workspaceId, workspaceId), inArray(request.id, given), ne(request.candidateId, survivorId)))
+    .limit(1);
+  return taken !== undefined;
+}
+
 /**
  * An exchange undone: each request goes back to its own person, whatever happened to it since. One that is open again
  * for a person asked anew meanwhile goes back closed, as the newer request replaced it.
@@ -271,8 +283,19 @@ export function createEvidenceRecords(now: () => Date = () => new Date()) {
       };
     },
 
-    async restore(tx: Tx, workspaceId: string, fromId: string, toId: string, stored: unknown, mergeId: string) {
+    async restore(
+      tx: Tx,
+      workspaceId: string,
+      fromId: string,
+      toId: string,
+      stored: unknown,
+      mergeId: string,
+    ): Promise<void | 'blocked'> {
       const moved = movedSchema.parse(stored);
+      // SAFETY: a later merge into the same person may have exchanged one of these away; taken back out of order, one
+      // person's request would end on another (AIV-P1-799).
+      // SAFETY: mutation check: skipped this refusal -> person-status.test.ts "undone newest first" failed.
+      if (await exchangedSince(tx, workspaceId, moved, toId)) return 'blocked';
       for (const id of moved.sourceIds) await moveSource(tx, workspaceId, id, toId, fromId);
       for (const pair of moved.exchangedRequests) await giveBack(tx, workspaceId, pair, fromId, toId);
       if (moved.requestIds.length > 0) await moveRequests(tx, workspaceId, toId, fromId, moved.requestIds);
@@ -282,6 +305,9 @@ export function createEvidenceRecords(now: () => Date = () => new Date()) {
         ...moved.requestIds,
         ...moved.exchangedRequests.map((e) => e.merged),
       ]);
+      // And one the survivor made through their own request, which waited on the merged record.
+      const own = moved.exchangedRequests.map((e) => e.survivor);
+      if (own.length > 0) await moveProofs(tx, workspaceId, fromId, toId, own);
       await moveKept(tx, workspaceId, toId, fromId, moved.kept);
       await reassess(tx, workspaceId, fromId, `unmerge:${mergeId}:${fromId}`);
       await reassess(tx, workspaceId, toId, `unmerge:${mergeId}:${toId}`);

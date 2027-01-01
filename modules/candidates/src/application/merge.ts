@@ -50,8 +50,15 @@ export type PersonRecords = {
     toId: string,
     mergeId: string,
   ): Promise<{ moved: unknown; count: number }>;
-  /** Moves back exactly what `move` returned. */
-  restore(tx: Tx, workspaceId: string, fromId: string, toId: string, moved: unknown, mergeId: string): Promise<void>;
+  /** Moves back exactly what `move` returned; `blocked`, moving nothing, when a later merge has since moved some of it. */
+  restore(
+    tx: Tx,
+    workspaceId: string,
+    fromId: string,
+    toId: string,
+    moved: unknown,
+    mergeId: string,
+  ): Promise<void | 'blocked'>;
 };
 
 /**
@@ -258,7 +265,16 @@ export function mergeUseCases(ports: MergePorts) {
       // A later merge moved the survivor's records on; undo that one first so these move back from where they are.
       if (people.find((p) => p.id === record.survivorId)?.mergedIntoId) throw new CandidateError('undo_blocked');
       const { mergedId, survivorId } = record;
-      await evidence.restore(ctx.tx, ctx.workspaceId, mergedId, survivorId, record.moved['evidence'], mergeId);
+      // First, so a refusal has moved nothing.
+      const restored = await evidence.restore(
+        ctx.tx,
+        ctx.workspaceId,
+        mergedId,
+        survivorId,
+        record.moved['evidence'],
+        mergeId,
+      );
+      if (restored === 'blocked') throw new CandidateError('undo_blocked');
       await applications.restore(ctx.tx, ctx.workspaceId, mergedId, survivorId, record.moved['applications'], mergeId);
       // A merge stored before notes existed moved none.
       // shortcut: a note added to the survivor after the merge stays with them on undo, unlisted if its job's application

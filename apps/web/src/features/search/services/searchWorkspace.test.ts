@@ -10,7 +10,6 @@ const fake = vi.hoisted(() => ({
   jobs: vi.fn(),
   list: vi.fn(),
   evidence: vi.fn(),
-  people: vi.fn(),
 }));
 vi.mock('@/server/workspace', () => ({ inActiveWorkspace: fake.workspace }));
 vi.mock('@/server/jobs', () => ({ getJobs: () => ({ listJobs: fake.jobs }) }));

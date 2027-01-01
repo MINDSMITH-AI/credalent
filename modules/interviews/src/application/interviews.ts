@@ -650,7 +650,7 @@ export function interviewUseCases(ports: Ports) {
       // Not held yet: a scorecard submitted before the interview's time does not open the next round (AIV-P1-487).
       if (interview.status !== 'completed' || submittedEarly(interview, now()))
         throw new InterviewError('interview_not_held');
-      // shortcut: an application the hiring owner has decided on (not advanced, or past this round) can still be
+      // shortcut: an application the hiring owner has decided on (not advanced, hired, or past this round) can still be
       // planned a round; nobody is contacted, so it only adds work. Read intake's stage here when a decision closes one.
       const next = interview.round + 1;
       // shortcut: two concurrent requests can both pass this read and plan the round twice; lock the application's
