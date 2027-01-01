@@ -6,12 +6,11 @@ import * as actions from '../services/chooseForInterview.ts';
 /**
  * "Choose for interview" on the ranking (AIV-P1-114): the preview of the people selected when it opened (or of
  * `initial`, open from the start), the required
- * reason (prefilled `defaultReason`), and Confirm, the only thing that writes. A refused or failed save keeps the
+ * reason (never prefilled, AIV-P1-801), and Confirm, the only thing that writes. A refused or failed save keeps the
  * preview and reason so the person can try again; a confirmed one clears the selection.
  */
 export function useChooseController(
   { jobId, rows }: Pick<RankingData, 'jobId' | 'rows'>,
-  defaultReason: string,
   clearSelection: () => void,
   services: Pick<typeof actions, 'chooseForInterview'> = actions,
   /** Application ids to open the preview with, as My desk's "Invite all N" links them (AIV-P1-266); none: closed. */
@@ -19,7 +18,7 @@ export function useChooseController(
 ): ChooseView {
   const [ids, setIds] = useState<readonly string[] | null>(initial.length ? initial : null);
   const [opened, setOpened] = useState(initial.length ? 1 : 0);
-  const [reason, setReason] = useState(defaultReason);
+  const [reason, setReason] = useState('');
   const [error, setError] = useState<ChooseView['error']>(null);
   const [done, setDone] = useState<number | null>(null);
   const [nobody, setNobody] = useState<ChooseView['nobody']>(null);
@@ -31,7 +30,7 @@ export function useChooseController(
     onPreview(selected) {
       setIds(selected);
       setOpened((n) => n + 1);
-      setReason(defaultReason);
+      setReason('');
       setError(null);
       setDone(null);
       setNobody(null);

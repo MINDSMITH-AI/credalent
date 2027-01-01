@@ -26,6 +26,7 @@ import { emailsByCause, type CandidateEmail } from '@/server/notifications';
 import { clientName, getWorkspaces, inActiveWorkspace } from '@/server/workspace';
 import {
   byBackedScore,
+  interviewsOf,
   membersBySource,
   mayHire,
   packNextRound,
@@ -84,24 +85,35 @@ export const previewIn = (ctx: WorkspaceContext, jobId: string, packId: string):
  * "Preparing summary". Throws what `getPack` throws.
  */
 export const resultsIn = (ctx: WorkspaceContext, jobId: string, packId: string): Promise<PackPage | 'notFound'> =>
-  openPack(ctx, jobId, packId, async (_ctx, page, { pack, rubric, roundOf, t }) => {
-    const names = new Map(rubric?.competencies.map((c) => [c.id, c.name] as const) ?? []);
-    const joined = new Map(pack.members.map((m) => [m.candidateId, m.assessmentId] as const));
-    const members: PackPage['members'] = [];
-    for (const m of page.members)
-      members.push(
-        m.summary.status === 'preparing'
-          ? { ...m, summary: await withoutSummary(ctx, joined.get(m.candidateId) ?? '', names, roundOf, t) }
-          : m,
-      );
-    return { ...page, members };
-  });
+  openPack(ctx, jobId, packId, async (_ctx, page, opened) => ({
+    ...page,
+    members: await withoutPreparing(ctx, page.members, opened),
+  }));
 
-const readPreview = async (
+/**
+ * The members as what leaves the workspace shows them: a summary still being written is the competencies of the
+ * assessment they joined with. An email and a client link keep what they were sent with, so "being prepared" would stay
+ * there for good (AIV-P1-801).
+ */
+async function withoutPreparing(
   ctx: WorkspaceContext,
-  page: PackPage,
-  { pack, header, rubric, applicants, quotable }: Opened,
-): Promise<PackPreview> => {
+  members: PackPage['members'],
+  { pack, rubric, roundOf, t }: Opened,
+): Promise<PackPage['members']> {
+  const names = new Map(rubric?.competencies.map((c) => [c.id, c.name] as const) ?? []);
+  const joined = new Map(pack.members.map((m) => [m.candidateId, m.assessmentId] as const));
+  const settled: PackPage['members'] = [];
+  for (const m of members)
+    settled.push(
+      m.summary.status === 'preparing'
+        ? { ...m, summary: await withoutSummary(ctx, joined.get(m.candidateId) ?? '', names, roundOf, t) }
+        : m,
+    );
+  return settled;
+}
+
+const readPreview = async (ctx: WorkspaceContext, page: PackPage, opened: Opened): Promise<PackPreview> => {
+  const { pack, header, rubric, applicants, quotable } = opened;
   const { jobId } = page;
   const workspace = await getWorkspaces().getWorkspace(ctx);
   // In-house only: an agency job is prepared for its client, never the client's hiring owner by name.
@@ -162,7 +174,7 @@ const readPreview = async (
     },
     // SAFETY: named fields only, and the sources by label (`membersBySource`): an interviewer's name, words and
     // recommendation stay on the recruiter's page.
-    members: membersBySource(page.members, quotable).map(
+    members: membersBySource(await withoutPreparing(ctx, page.members, opened), quotable).map(
       ({
         candidateId,
         name,
@@ -356,12 +368,21 @@ async function openPack<T>(
   const header = await getJobs().getJobHeader(ctx, jobId);
   const applicants = await getIntake().listApplicationsForJob(ctx, jobId);
   const names = new Map(applicants.map((a) => [a.personId, a.displayName] as const));
+  const completed = (await getInterviews().listInterviews(ctx, 'completed')).filter((i) => i.jobId === jobId);
+  const ongoing = (await getInterviews().listInterviews(ctx, 'ongoing')).filter((i) => i.jobId === jobId);
   // A member merged since keeps the id they joined with; they are named and counted as who they are now (AIV-P1-799).
-  const now = await survivorsOf(
-    ctx,
-    pack.members.map((m) => m.candidateId),
-  );
+  // An interview keeps the record it was held on, so it is matched the same way (AIV-P1-801).
+  const now = await survivorsOf(ctx, [
+    ...new Set([...pack.members, ...completed, ...ongoing].map((who) => who.candidateId)),
+  ]);
   const nowOn = (id: string) => now.get(id) ?? id;
+  /** The interviews of the pack's members, each under the id its member joined with. */
+  const ofMembers = (interviews: typeof completed) =>
+    interviewsOf(
+      pack.members.map((m) => m.candidateId),
+      interviews,
+      now,
+    );
   const hire = (await getDecisions().listHiresForJobs(ctx, [jobId])).get(jobId.toLowerCase());
   const packed = new Set([...pack.members.map((m) => nowOn(m.candidateId)), ...(hire ? [hire] : [])]);
   // The workspace members who added someone or recorded the decisions, shown as the job header shows its hiring owner.
@@ -371,14 +392,10 @@ async function openPack<T>(
   // to. Every role that reads a pack may list them (`interview.view`). shortcut: lists the workspace's completed
   // interviews and reads each scorecard one by one; add a per-job read to the interviews contract when a workspace holds
   // thousands.
-  const submitted = (await getInterviews().listInterviews(ctx, 'completed')).filter(
-    (i) => i.jobId === jobId && pack.members.some((m) => m.candidateId === i.candidateId),
-  );
+  const submitted = ofMembers(completed);
   // Scorecards in before their interview's time read scheduled (AIV-P1-487). Their ratings are already in the current
   // score; the pack says so, and that only the recommendation waits for the time.
-  const early = (await getInterviews().listInterviews(ctx, 'ongoing')).filter(
-    (i) => i.scorecardEarly && i.jobId === jobId && pack.members.some((m) => m.candidateId === i.candidateId),
-  );
+  const early = ofMembers(ongoing.filter((i) => i.scorecardEarly));
   const roundOf = new Map([...submitted, ...early].map((i) => [i.id, { round: i.round, roundName: i.roundName }]));
   // AIV-P1-471: admins and recruiters on the job see every submitted scorecard's recommendation beside Credalent's
   // suggestion; anyone else only what `getScorecard` gives them (their own scorecard).
@@ -419,6 +436,13 @@ async function openPack<T>(
   );
   const facts = new Map(pack.facts.map(({ candidateId, ...known }) => [candidateId, known] as const));
   const t = await getTranslations(defaultLocale, defaultTimeZone);
+  const allRatings = roundOf.size ? await getInterviews().submittedRatings(ctx, jobId) : {};
+  const ratingsOf = (candidateId: string) =>
+    Object.fromEntries(
+      [...submitted, ...early].flatMap((i) =>
+        i.candidateId === candidateId ? [[i.id, allRatings[i.id] ?? []] as const] : [],
+      ),
+    );
   const members: PackPage['members'] = [];
   // In reading order: highest backed score first (AIV-P1-165).
   for (const m of byBackedScore(pack.members)) {
@@ -450,7 +474,9 @@ async function openPack<T>(
       // Their current score beside the snapshot, and what changed it (AIV-P1-287); the snapshot is never rewritten.
       // Only on the pack's rubric version, and not for a member the reader may no longer see.
       now: onPack ? await nowOf(ctx, m, jobId, pack.rubricVersionId, roundOf, history) : null,
-      findings: interviewed ? interviewFindings((await history()) ?? [], competencies, roundOf) : [],
+      findings: interviewed
+        ? interviewFindings((await history()) ?? [], competencies, roundOf, ratingsOf(m.candidateId))
+        : [],
       // They joined with the latest result then, which counts every rating applied by then that moved it.
       countsInterviews: interviewed && countsInterview((await history()) ?? [], m.addedAt ?? pack.preparedAt),
       // Their submitted scorecards, by round (AIV-P1-287): the interview result next to the decision. SAFETY: the

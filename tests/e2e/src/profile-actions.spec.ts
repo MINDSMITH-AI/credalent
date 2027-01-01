@@ -190,6 +190,7 @@ test('Scenario: "Start interview" from the profile opens the scorecard', async (
     await page.getByRole('button', { name: 'Choose for interview' }).click({ timeout: 1000 });
     await expect(preview(page)).toBeVisible({ timeout: 1000 });
   }).toPass();
+  await preview(page).getByRole('textbox', { name: 'Reason' }).fill('Strong first read');
   // SAFETY: mutation check: router.refresh() put back in useChooseController's onConfirm -> this test failed
   const renders = watchRenders(page);
   await preview(page).getByRole('button', { name: 'Choose 1 for interview' }).click();
@@ -229,6 +230,7 @@ test('Scenario: "Add to shortlist" from the profile joins the pack only after a 
   }).toPass();
   await expect(preview(page).getByRole('heading')).toHaveText('Preview: add 1 candidate to a decision pack');
   await preview(page).getByRole('textbox', { name: 'Pack name' }).fill('Round 2 shortlist');
+  await preview(page).getByRole('textbox', { name: 'Reason, recorded in the audit log' }).fill('Strong first read');
   // Nothing has changed while the preview is open.
   expect(await added()).toHaveLength(0);
   // SAFETY: mutation check: router.refresh() put back in usePackController's onConfirm -> this test failed

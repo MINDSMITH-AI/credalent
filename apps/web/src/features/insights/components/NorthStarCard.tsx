@@ -110,8 +110,9 @@ export function NorthStarCard({
     <Card
       as="section"
       aria-labelledby="north-star-title"
-      className="flex min-w-0 flex-col lg:col-span-5"
-      contentClassName="flex flex-1 flex-col justify-between gap-6"
+      // As tall as its bars, not as the metrics beside it (AIV-P1-801).
+      className="flex min-w-0 flex-col self-start lg:col-span-5"
+      contentClassName="flex flex-col gap-6"
     >
       <h2 id="north-star-title" className="font-display text-section text-text">
         {t('title')}

@@ -1,10 +1,11 @@
 // @vitest-environment jsdom
 import { intlConfig } from '@credalent/i18n';
 import { IntlProvider } from '@credalent/i18n/react';
-import { cleanup, render, screen, within } from '@testing-library/react';
+import { act, cleanup, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { SendPage, ShortlistRow } from '@/features/decision-pack/domain/send.ts';
+import type { ClientView } from '@/features/decision-pack/domain/pack.ts';
+import { simpleViewOf, type SendPage, type ShortlistRow } from '@/features/decision-pack/domain/send.ts';
 import { useSendShortlistController } from '@/features/decision-pack/hooks/useSendShortlistController.ts';
 import { SendShortlist } from '@/features/decision-pack/components/SendShortlist.tsx';
 
@@ -18,6 +19,7 @@ const fake = vi.hoisted(() => ({
   reissue: vi.fn(),
   copy: vi.fn(),
   preview: vi.fn(),
+  page: vi.fn(),
   refresh: vi.fn(),
 }));
 vi.mock('next/navigation', () => ({ useRouter: () => ({ refresh: fake.refresh }) }));
@@ -28,6 +30,7 @@ beforeAll(async () => {
 });
 beforeEach(() => {
   fake.preview.mockResolvedValue({ status: 'off' });
+  fake.page.mockImplementation(async (draft: Draft) => serverView(draft));
 });
 afterEach(() => {
   cleanup();
@@ -35,7 +38,13 @@ afterEach(() => {
 });
 
 const id = (n: number) => `0190d4a2-0000-7000-9000-${String(n).padStart(12, '0')}`;
-const person = (n: number, name: string, match: number, verified: number, suggestion: ShortlistRow['suggestion']) => ({
+const person = (
+  n: number,
+  name: string,
+  match: number,
+  verified: number,
+  suggestion: ShortlistRow['suggestion'],
+): ShortlistRow => ({
   candidateId: id(n),
   name,
   match,
@@ -44,6 +53,7 @@ const person = (n: number, name: string, match: number, verified: number, sugges
   strengths: [],
   gap: null,
   suggestion,
+  interviewers: [],
 });
 const ROWS = [
   person(1, 'Priya Nair', 82, 72, 'interview'),
@@ -52,6 +62,39 @@ const ROWS = [
   person(4, 'Fatima Al Hammadi', 75, 49, 'verifyFirst'),
   person(5, 'Omar Haddad', 40, 20, 'moreEvidence'),
 ];
+type Draft = { candidateIds: string[]; recommended: string[]; answerBy: string; note: string; recipientName: string };
+/** The view the server's `previewShortlist` gives: each person backed as ranked, with 10 more points if claims hold. */
+const serverView = ({ candidateIds, recommended, answerBy, note, recipientName }: Draft) => {
+  const members = ROWS.filter((r) => candidateIds.includes(r.candidateId));
+  return {
+    workspace: 'Gulf Talent Partners',
+    name: 'Shortlist',
+    job: 'QA Automation Engineer',
+    preparedAt: new Date('2026-12-05T07:20:00.000Z'),
+    preparedFor: recipientName,
+    note: note || null,
+    decided: null,
+    competencies: null,
+    accent: 'ink',
+    recommended,
+    simple: simpleViewOf(
+      { client: 'Falcon Pay', answerBy, recruiter: 'Layla Haddad', applicants: 21, location: 'Dubai' },
+      members,
+    ),
+    members: members.map((m) => ({
+      candidateId: m.candidateId,
+      name: m.name,
+      backedScore: m.match,
+      upperBound: m.match + 10,
+      summary: { status: 'unavailable', strengths: [], risks: [] },
+      facts: null,
+      decision: null,
+      verified: m.verified,
+      levels: null,
+      questions: { status: 'not_suggested' },
+    })),
+  } as unknown as ClientView;
+};
 /** A person's tick in step 1, never their "Recommend … to the client" box (AIV-P1-471). */
 const tickName = (name: string) => new RegExp(`^(?!Recommend ).*${name}`);
 const tick = (name: string) => screen.getByRole('checkbox', { name: tickName(name) });
@@ -82,6 +125,7 @@ const page = (over: Partial<SendPage> = {}): SendPage => ({
 function Harness({ value }: { value: SendPage }) {
   const view = useSendShortlistController(value, {
     sendShortlist: fake.send,
+    previewShortlist: fake.page,
     previewShortlistEmail: fake.preview,
     undoSend: fake.undo,
     revokeClientLink: fake.revoke,
@@ -150,7 +194,7 @@ describe('Feature: Send the shortlist to the client in Simple mode', () => {
     const dialog = screen.getByRole('dialog', { name: 'Preview as Huda Client' });
     expect(dialog.textContent).toContain(note);
     // AIV-P1-551: the client's report; "Review" opens a person's details.
-    await userEvent.click(within(dialog).getByRole('button', { name: 'Review Priya Nair' }));
+    await userEvent.click(await within(dialog).findByRole('button', { name: 'Review Priya Nair' }));
     for (const text of [
       'Priya Nair',
       '82 of 100',
@@ -174,6 +218,95 @@ describe('Feature: Send the shortlist to the client in Simple mode', () => {
       reason: 'Client review',
     });
     expect(fake.refresh).toHaveBeenCalled();
+  });
+
+  // SAFETY: mutation check: drew the dialog from the page's own rows again -> this test failed ("No claim increase")
+  it('Scenario: R27 The preview is what the client sees (AIV-P1-801)', async () => {
+    show();
+    await userEvent.click(screen.getByRole('button', { name: 'Preview as Huda Client' }));
+    const dialog = screen.getByRole('dialog', { name: 'Preview as Huda Client' });
+    for (const [backed, upTo] of [
+      [82, 92],
+      [75, 85],
+    ])
+      expect(
+        (
+          await within(dialog).findAllByRole('img', {
+            name: `${backed} of 100 backed by evidence · up to ${upTo} if claims hold`,
+          })
+        ).length,
+      ).toBeGreaterThan(0);
+    expect(dialog.textContent).not.toContain('No claim increase');
+    // The draft as it stands, asked of the server; nothing is sent by looking.
+    expect(fake.page).toHaveBeenCalledExactlyOnceWith({
+      jobId: id(9),
+      candidateIds: [id(1), id(2), id(3)],
+      recommended: [],
+      answerBy: '2026-12-08',
+      note: '',
+      recipientName: 'Huda Client',
+    });
+    expect(fake.send).not.toHaveBeenCalled();
+  });
+
+  // SAFETY: mutation check: dropped the `asked === previews.current` test -> this test failed (Hessa was back)
+  it('R27: an earlier draft’s page answering late never replaces the one asked for last', async () => {
+    const late = Promise.withResolvers<ClientView>();
+    fake.page.mockReturnValueOnce(late.promise);
+    show();
+    await userEvent.click(screen.getByRole('button', { name: 'Preview as Huda Client' }));
+    const first = fake.page.mock.calls[0]?.[0] as Draft;
+    await userEvent.keyboard('{Escape}');
+    await userEvent.click(tick('Hessa Al Mazrouei'));
+    await userEvent.click(screen.getByRole('button', { name: 'Preview as Huda Client' }));
+    const dialog = screen.getByRole('dialog', { name: 'Preview as Huda Client' });
+    await within(dialog).findByRole('button', { name: 'Review Priya Nair' });
+    await act(async () => late.resolve(serverView(first)));
+    expect(dialog.textContent).not.toContain('Hessa Al Mazrouei');
+  });
+
+  it('R27: a preview that could not be made says so, never an older or guessed page', async () => {
+    fake.page.mockResolvedValue(null);
+    show();
+    await userEvent.click(screen.getByRole('button', { name: 'Preview as Huda Client' }));
+    const dialog = screen.getByRole('dialog', { name: 'Preview as Huda Client' });
+    expect((await within(dialog).findByRole('alert')).textContent).toContain('could not be shown');
+    expect(dialog.textContent).not.toContain('Priya Nair');
+  });
+
+  it('Scenario: R30 The picker shows what the interviewer recommended, and the person can still be chosen', async () => {
+    const daniel = {
+      ...person(2, 'Daniel Novak', 75, 56, 'verifyFirst'),
+      interviewers: [] as ShortlistRow['interviewers'],
+    };
+    daniel.interviewers = [{ round: 1, roundName: null, recommendation: 'not_recommended' }];
+    show(page({ rows: [daniel] }));
+    expect(tick('Daniel Novak').closest('li')?.textContent).toContain(
+      'Round 1 interviewer: Do not recommend for Round 2',
+    );
+    await userEvent.click(tick('Daniel Novak'));
+    expect(tick('Daniel Novak')).toHaveProperty('checked', true);
+  });
+
+  it('Scenario: R29 No errors before I type: a field says what it lacks once it is left', async () => {
+    show(page({ recipient: null }));
+    const email = screen.getByRole('textbox', { name: 'Email' });
+    expect(screen.queryByText('Enter their name.')).toBeNull();
+    expect(screen.queryByText('Enter a valid email address.')).toBeNull();
+    expect(email.getAttribute('aria-invalid')).toBeNull();
+    // Send is off, and says why without an error.
+    await userEvent.click(tick('Priya Nair'));
+    await userEvent.click(tick('Priya Nair'));
+    const send = screen.getByRole('button', { name: 'Send to the client' });
+    expect(send).toHaveProperty('disabled', true);
+    expect(document.getElementById(send.getAttribute('aria-describedby') ?? '')?.textContent).toBe(
+      'Enter a name and a valid email for everyone who gets it.',
+    );
+    await userEvent.type(email, 'huda@');
+    expect(screen.queryByText('Enter a valid email address.')).toBeNull();
+    await userEvent.tab();
+    expect(screen.getByText('Enter a valid email address.')).toBeTruthy();
+    expect(screen.queryByText('Enter their name.')).toBeNull();
   });
 
   it('"Preview as" with nobody ticked still counts the scoring guide\'s competencies, never 0', async () => {
@@ -235,6 +368,7 @@ describe('Feature: Send the shortlist to the client in Simple mode', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Preview as Huda Client' }));
     // AIV-P1-551: one row per person, the recommended first with its chip; nobody else is marked.
     const dialog = within(screen.getByRole('dialog', { name: 'Preview as Huda Client' }));
+    await dialog.findByRole('button', { name: 'Review Daniel Novak' });
     expect(
       dialog.getAllByRole('button', { name: /^Review (?!feedback)/ }).map((b) => b.getAttribute('aria-label')),
     ).toEqual(['Review Daniel Novak', 'Review Priya Nair']);
@@ -328,7 +462,6 @@ describe('Feature: Send the shortlist to the client in Simple mode', () => {
     show(page({ recipient: null }));
     expect(screen.getByText('This job has no client contact yet. Enter who should get the shortlist.')).toBeTruthy();
     expect((screen.getByRole('button', { name: 'Send to the client' }) as HTMLButtonElement).disabled).toBe(true);
-    expect(screen.getByText('Enter their name.')).toBeTruthy();
     await userEvent.type(screen.getByRole('textbox', { name: /Name/ }), 'QA Client Two');
     await userEvent.type(screen.getByRole('textbox', { name: /Email/ }), 'qa-client2@example');
     expect((screen.getByRole('button', { name: 'Send to QA Client Two' }) as HTMLButtonElement).disabled).toBe(true);

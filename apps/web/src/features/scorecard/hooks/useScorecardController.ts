@@ -52,6 +52,7 @@ export function useScorecardController(data: ScorecardData, back = '/app/intervi
   // "Other competencies in this job" are optional: never counted as "not rated" (AIV-P1-473).
   const others = othersOf(data.competencies);
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
+  const running = useRef<Promise<unknown>>(undefined);
 
   const save = async () => {
     clearTimeout(timer.current);
@@ -59,13 +60,19 @@ export function useScorecardController(data: ScorecardData, back = '/app/intervi
     setSaving('saving');
     // shortcut: a scorecard opened on a closed job looks editable until its first save is refused (the job's page then
     // says the changes were not saved, AIV-P1-766); open it read-only if interviewers report it.
-    // A throw would reach the error boundary and take the typed notes with it.
+    // SAFETY: one save at a time: an older draft still on its way could land after this one and replace it (AIV-P1-801).
+    while (running.current) await running.current;
+    setSaving('saving');
     const sent = latest.current;
-    const saved = await saveScorecardDraft({
+    // A throw would reach the error boundary and take the typed notes with it.
+    const sending = saveScorecardDraft({
       interviewId: data.interviewId,
       draft: sent,
       interviewerUserId,
-    }).catch(() => false);
+    }).catch(() => false as const);
+    running.current = sending;
+    const saved = await sending;
+    running.current = undefined;
     setSaving(
       saved === true ? 'saved' : saved === false ? 'failed' : saved === 'newInterviewer' ? 'newInterviewer' : 'idle',
     );
@@ -102,11 +109,11 @@ export function useScorecardController(data: ScorecardData, back = '/app/intervi
     () => () => {
       if (timer.current === undefined) return;
       clearTimeout(timer.current);
-      void saveScorecardDraft({
-        interviewId: data.interviewId,
-        draft: latest.current,
-        interviewerUserId,
-      }).catch(() => false);
+      const last = { interviewId: data.interviewId, draft: latest.current, interviewerUserId };
+      // After a save still on its way, as every other one; at once with none, before the page is gone.
+      void (running.current ? running.current.then(() => saveScorecardDraft(last)) : saveScorecardDraft(last)).catch(
+        () => false,
+      );
     },
     [data.interviewId, interviewerUserId],
   );

@@ -52,7 +52,6 @@ export function useEvidenceRequestController(
   formServices: FormServices = actions,
 ): View {
   const t = useTranslations('evidenceRequests.message');
-  const defaultReason = useTranslations('evidenceRequests')('defaultReason');
   const format = useFormatter();
   const [status, setStatus] = useState<RequestPreviewView['status']>('idle');
   const [skipped, setSkipped] = useState<RequestPreviewView['skipped']>([]);
@@ -123,7 +122,7 @@ export function useEvidenceRequestController(
         setOpening(forJob ?? null);
         setStatus('drafting');
         drafts.clearSaved();
-        sending.reset(defaultReason);
+        sending.reset();
         shared.clear();
         shared.clearShareError();
         setRequestState(null);

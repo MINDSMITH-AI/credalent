@@ -8,12 +8,11 @@ const actions = { inviteToJob, copyInviteLinkAgain };
 
 /**
  * "Invite a hiring owner" for one job (AIV-P1-280), from Add a job and the job header: the name, email and reason
- * (pre-filled, editable), Confirm, the only thing that writes, then the address emailed or the link to copy, shown once.
+ * (never pre-filled, AIV-P1-801), Confirm, the only thing that writes, then the address emailed or the link to copy, shown once.
  * "Copy the link again" makes a new link for the job's open invitation. A failed confirm keeps what was typed.
  */
 export function useInviteOwnerController(
   jobId: string,
-  defaultReason: string,
   role: 'hiring_owner' | 'interviewer' = 'hiring_owner',
   services = actions,
 ): InviteOwnerView {
@@ -22,7 +21,7 @@ export function useInviteOwnerController(
   const [open, setOpen] = useState(false);
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
-  const [reason, setReason] = useState(defaultReason);
+  const [reason, setReason] = useState('');
   const [link, setLink] = useState<InviteLink | null>(null);
   const [emailed, setEmailed] = useState<string | null>(null);
   const [copyFailed, setCopyFailed] = useState(false);
@@ -57,7 +56,7 @@ export function useInviteOwnerController(
       setOpen(false);
       setName('');
       setEmail('');
-      setReason(defaultReason);
+      setReason('');
       if (result.link) setLink(result.link);
       else setEmailed(input.email);
       router.refresh();

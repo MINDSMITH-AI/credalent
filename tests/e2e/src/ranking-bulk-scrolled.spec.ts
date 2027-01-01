@@ -142,6 +142,7 @@ test('Scenario: Bulk actions open their preview and work for an admin recruiter'
   await bar(page).getByRole('button', { name: 'Choose for interview' }).click();
   await expect(preview(page).getByRole('heading')).toHaveText('Preview: 2 people chosen for interview');
   await expectAccessible(page);
+  await preview(page).getByRole('textbox', { name: 'Reason' }).fill('Strong first read');
   await preview(page)
     .getByRole('button', { name: /^Choose 2/ })
     .click();
@@ -156,6 +157,7 @@ test('Scenario: Bulk actions open their preview and work for an admin recruiter'
   await bar(page).getByRole('button', { name: 'Add to decision pack' }).click();
   await expect(preview(page).getByRole('heading')).toHaveText('Preview: add 2 candidates to a decision pack');
   await preview(page).getByRole('textbox', { name: 'Pack name' }).fill('Round 2 shortlist');
+  await preview(page).getByRole('textbox', { name: 'Reason, recorded in the audit log' }).fill('Both for Round 2');
   await preview(page).getByRole('button', { name: 'Add 2 to the pack' }).click();
   await expect(page.getByText('2 candidates added to Round 2 shortlist.')).toBeVisible();
   for (const name of ASSESSED)

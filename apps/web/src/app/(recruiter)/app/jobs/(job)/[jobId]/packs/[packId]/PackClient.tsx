@@ -1,6 +1,5 @@
 'use client';
 
-import { useTranslations } from '@credalent/i18n/react';
 import { useAskAssistant } from '@/features/assistant';
 import type { BrandingView } from '@/features/branding';
 import { DecisionPack } from '@/features/decision-pack/components/DecisionPack.tsx';
@@ -32,8 +31,7 @@ export function PackClient({
   const facts = useMemberFactsController(pack);
   const share = useShareController(pack, links?.hiringOwner ?? null);
   const results = useResultsController(pack, links);
-  const t = useTranslations('decisionPack.hire.preview');
-  const hire = useRecordHireController(pack, t('defaultReason', { job: pack.job }));
+  const hire = useRecordHireController(pack);
   const hold = useDecideHoldController(pack);
   const ask = useAskAssistant();
   return (

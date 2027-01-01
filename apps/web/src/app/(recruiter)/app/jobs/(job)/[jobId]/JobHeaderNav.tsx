@@ -23,12 +23,10 @@ import { useEditDetailsController } from '@/features/job-header/hooks/useEditDet
 import { useJobSwitcherController } from '@/features/job-header/hooks/useJobSwitcherController.ts';
 import { factsToValues } from '@/features/job-new/domain/jobFacts.ts';
 
-/** `hired`: a hire is recorded on the job, which the close confirm's default reason says (AIV-P1-290). */
 export function JobHeaderNav({
   view,
   canImport,
   applyLinks,
-  hired,
   invitedOwner,
   switcherJobs,
 }: {
@@ -36,20 +34,13 @@ export function JobHeaderNav({
   canImport: boolean;
   /** The job's public apply addresses; null while pilot mode keeps the candidate site closed (AIV-P1-551). */
   applyLinks: ApplicationLinksView | null;
-  hired: boolean;
   invitedOwner: InvitedOwner | null;
   /** The jobs the member may switch to, this one included (AIV-P1-712). */
   switcherJobs: SwitchJob[];
 }) {
   const t = useTranslations('jobHeader');
-  const job = view.title;
   const ownerChange = view.ownerChange ?? { currentUserId: null, options: [] };
-  // Each confirm's reason starts from an editable default naming the action (AIV-P1-290); the person still confirms.
-  const owner = useChangeOwnerController(
-    view.jobId,
-    ownerChange,
-    t(view.hiringOwner === null ? 'owner.defaultReasonAssign' : 'owner.defaultReason', { job }),
-  );
+  const owner = useChangeOwnerController(view.jobId, ownerChange);
   // A closed job takes nothing new (AIV-P1-478): no CVs, no invitations, no edits, no new hiring owner (AIV-P1-725) until
   // it is reopened.
   const open = !view.closed;
@@ -57,7 +48,6 @@ export function JobHeaderNav({
   const close = useCloseJobController(
     view.jobId,
     view.closed,
-    t(view.closed ? 'reopen.defaultReason' : hired ? 'close.defaultReasonHired' : 'close.defaultReason', { job }),
     // A close day already past is asked for again, so it starts empty (AIV-P1-725).
     view.applications?.state === 'closed' ? '' : (view.applicationsCloseOn ?? ''),
   );

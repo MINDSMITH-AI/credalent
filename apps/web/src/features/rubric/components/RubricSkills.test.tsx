@@ -91,7 +91,9 @@ describe('Scenario: Existing rubric without skills', () => {
         upgrade={null}
       />,
     );
-    expect(screen.getByText(/^Skill score: Not assessed, skills are recorded here/)).toBeTruthy();
+    expect(
+      screen.getByText('Skill score: shown on each profile and in Compare. It never changes the ranking.'),
+    ).toBeTruthy();
     expect(screen.getByText('Pinned to catalogue version 4 and library revision 2 when approved')).toBeTruthy();
   });
 });

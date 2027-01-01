@@ -1424,6 +1424,59 @@ describe('Scenario: The same count everywhere, and links that land where they sa
   });
 });
 
+// Its bar's line, not the ring above it, which has the same word.
+const scoreLine = (label: string) => screen.getByText(label, { selector: 'span.text-meta' }).parentElement?.textContent;
+// AIV-P1-801, R23
+it('the score after submitting is a projection until it is submitted; the one now is observed', async () => {
+  await ready(userEvent.setup());
+  expect(scoreLine('after')).toContain('Projection');
+  expect(scoreLine('after')).not.toContain('Observed');
+  expect(scoreLine('now')).toContain('Observed');
+});
+
+// AIV-P1-801, R22: Submit was disabled while the draft autosaved, so a press right after a choice was lost.
+describe('Scenario: R22 Submit is not lost while the draft saves', () => {
+  // SAFETY: mutation check: saved at once on leaving, beside the running save -> this test failed (2 calls before it ended)
+  it('leaving while a save runs sends the newer draft only after it', async () => {
+    const user = userEvent.setup();
+    const { unmount } = show();
+    review();
+    const autosave = Promise.withResolvers<boolean>();
+    fake.save.mockReset().mockReturnValueOnce(autosave.promise).mockResolvedValue(true);
+    await user.click(screen.getByRole('radio', { name: 'Recommend for the Round 2 shortlist' }));
+    await waitFor(() => expect(fake.save).toHaveBeenCalledOnce(), { timeout: 3000 });
+    await user.click(screen.getByRole('radio', { name: 'Do not recommend for Round 2' }));
+    unmount();
+    expect(fake.save).toHaveBeenCalledOnce();
+    await act(async () => autosave.resolve(true));
+    expect(fake.save).toHaveBeenCalledTimes(2);
+    expect(fake.save.mock.calls.at(-1)?.[0].draft.recommendation).toBe('not_recommended');
+  });
+
+  it('opens the confirm card when pressed during the autosave, and one confirm submits once', async () => {
+    fake.submit.mockResolvedValue('updated');
+    const user = userEvent.setup();
+    await ready(user);
+    const autosave = Promise.withResolvers<boolean>();
+    fake.save.mockReset().mockReturnValueOnce(autosave.promise).mockResolvedValue(true);
+    await user.click(screen.getByRole('radio', { name: 'Recommend for the Round 2 shortlist' }));
+    await waitFor(() => expect(fake.save).toHaveBeenCalledOnce(), { timeout: 3000 });
+    await user.click(screen.getByRole('button', { name: 'Submit scorecard' }));
+    const confirm = screen.getByRole('button', { name: 'Confirm and submit' });
+    expect(fake.submit).not.toHaveBeenCalled();
+    await user.click(confirm);
+    // SAFETY: mutation check: removed the wait for the running save in useScorecardController's save -> this test failed
+    // (a second save was sent beside the first, which could land last and put the older draft back)
+    expect(fake.save).toHaveBeenCalledOnce();
+    expect(fake.submit).not.toHaveBeenCalled();
+    autosave.resolve(true);
+    expect(await screen.findByText(UPDATED)).toBeTruthy();
+    expect(fake.save).toHaveBeenCalledTimes(2);
+    expect(fake.save.mock.calls.at(-1)?.[0].draft.recommendation).toBe('shortlist');
+    expect(fake.submit).toHaveBeenCalledOnce();
+  });
+});
+
 describe('Scenario: Double submit, and a submit that fails', () => {
   it('"already" says "Already submitted" as submitted, with the ranking, and Submit stays disabled', async () => {
     fake.submit.mockResolvedValue('already');

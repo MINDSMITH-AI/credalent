@@ -20,7 +20,14 @@ const packs = vi.hoisted(() => vi.fn());
 vi.mock('@/server/decisions', () => ({
   getDecisions: () => ({ listPacks: packs, getPack: async () => null, listShares: async () => [] }),
 }));
-vi.mock('@/server/interviews', () => ({ getInterviews: () => ({}) }));
+vi.mock('@/server/people', () => ({ survivorsOf: async () => new Map([['merged-away', 'p1']]) }));
+const said = vi.hoisted(() => ({ recommendations: {} as Record<string, string>, completed: [] as object[] }));
+vi.mock('@/server/interviews', () => ({
+  getInterviews: () => ({
+    submittedRecommendations: async () => said.recommendations,
+    listInterviews: async () => said.completed,
+  }),
+}));
 vi.mock('@/server/notifications', () => ({ outboundOn: () => false }));
 vi.mock('@/server/workspace', () => ({
   inActiveWorkspace: async (work: (ctx: object) => unknown) => ({ value: await work({}) }),
@@ -67,6 +74,25 @@ describe('shortlistIn', () => {
     fake.ranking.mockResolvedValue({ status: 'ranked', rubricVersionId: 'v1', rows: [ranked(2, 1), ranked(1, 2)] });
     const { rows } = await shortlistIn({} as never, 'job');
     expect(rows.map((r) => r.name)).toEqual(['Sara Al Qahtani']);
+  });
+
+  // AIV-P1-801, R30
+  it('gives each person what their interviewers recommended, by round, and an interview of another job to nobody', async () => {
+    fake.list.mockResolvedValue([applicant(1, 'Daniel Novak', 'interview')]);
+    fake.ranking.mockResolvedValue({ status: 'ranked', rubricVersionId: 'v1', rows: [ranked(1, 1)] });
+    said.recommendations = { i2: 'not_recommended', i1: 'shortlist' };
+    said.completed = [
+      // Held before they were merged into p1: an interview keeps its record.
+      { id: 'i2', candidateId: 'merged-away', round: 2, roundName: null },
+      { id: 'i1', candidateId: 'p1', round: 1, roundName: null },
+      { id: 'elsewhere', candidateId: 'p1', round: 1, roundName: null },
+    ];
+    const { rows } = await shortlistIn({} as never, 'job');
+    said.recommendations = {};
+    expect(rows[0]?.interviewers.map((i) => [i.round, i.recommendation])).toEqual([
+      [1, 'shortlist'],
+      [2, 'not_recommended'],
+    ]);
   });
 
   // AIV-P1-471: "3 not assessed yet": on the job with no result. A scored row, a row assessed with nothing to score and

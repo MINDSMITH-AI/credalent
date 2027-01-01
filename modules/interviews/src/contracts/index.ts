@@ -585,6 +585,13 @@ export interface InterviewsContract {
    */
   submittedRecommendations(ctx: WorkspaceContext, jobId: string): Promise<Record<string, Recommendation>>;
   /**
+   * The ratings of each submitted scorecard on the job, by interview id (AIV-P1-801): the score's history leaves out a
+   * Partly shown, which moves no score, and what was rated before a merge. A competency id and its rating only, never a
+   * note or a name, to who may read the job's packs (`pack.view`, else `ForbiddenError`); `{}` for a job the context
+   * cannot see.
+   */
+  submittedRatings(ctx: WorkspaceContext, jobId: string): Promise<Record<string, ScorecardRatings>>;
+  /**
    * The interview's guide (AIV-P2-003): `ready` with its competencies' descriptions, questions, live tasks and probes,
    * `no_gaps`, or `failed` ("Guide could not be generated"). Null before the worker has stored one, or when the
    * context cannot see the interview (as `getInterview`). Reads only.

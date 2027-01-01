@@ -72,11 +72,10 @@ export function Ranking({
   // My desk's "Invite all N" (AIV-P1-266) opens the preview for those of the job's applications: nothing changes until a
   // person confirms with a reason.
   const invite = parseSelected(useSearchParams().get('invite'), data.rows);
-  const choose = useChooseController(data, t('choose.defaultReason'), clearSelection, undefined, invite);
+  const choose = useChooseController(data, clearSelection, undefined, invite);
   useEffect(dropInviteFromUrl, []);
   const pack = usePackController(
     data,
-    t('pack.defaultReason'),
     data.jobTitle ? t('pack.defaultName', { job: data.jobTitle }) : '',
     clearSelection,
   );

@@ -9,7 +9,11 @@ vi.mock('next/navigation', () => ({ useRouter: () => ({ refresh: vi.fn() }) }));
 
 const refused = { ok: false, error: 'quota_reached', feature: 'core.members' } as const;
 const services = { inviteToJob: vi.fn(async () => refused), copyInviteLinkAgain: vi.fn(async () => refused) };
-const render = () => renderHook(() => useInviteOwnerController(JOB, 'Signs off.', 'hiring_owner', services)).result;
+const render = () => renderHook(() => useInviteOwnerController(JOB, 'hiring_owner', services)).result;
+
+it('R24: the reason starts empty (AIV-P1-801)', () => {
+  expect(render().current.reason).toBe('');
+});
 
 describe('useInviteOwnerController at the members limit', () => {
   it('a refused invite marks the card, and opening it again clears the mark', async () => {

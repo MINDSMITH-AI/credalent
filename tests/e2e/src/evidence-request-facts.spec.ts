@@ -125,6 +125,7 @@ test('Scenario: The recruiter adds the block in the preview, and a held person g
     // Nothing is sent until the confirm.
     const draft = await asAp((ctx, evidence) => evidence.getOpenRequest(ctx, candidateId, jobId));
     expect(draft).toMatchObject({ status: 'draft', items: [], factsAsked: ['notice'] });
+    await card.getByRole('textbox', { name: 'Reason, recorded in the audit log' }).fill('Notice period for the offer');
     await card.getByRole('button', { name: 'Send request', exact: true }).click();
     await expect.poll(() => statusOf(draft?.id ?? '')).toBe('sent');
   } finally {

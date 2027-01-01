@@ -282,6 +282,23 @@ export const packNextRound = (
   );
 
 /**
+ * The interviews of `memberIds`, each under the id its member is listed by (AIV-P1-801): an interview keeps the record it
+ * was held on, and `now` says who a merged record is today. The page and the server's check of a hire both read this.
+ */
+export const interviewsOf = <I extends { candidateId: string }>(
+  memberIds: readonly string[],
+  interviews: readonly I[],
+  now: ReadonlyMap<string, string>,
+): I[] => {
+  const today = (id: string) => now.get(id) ?? id;
+  return interviews.flatMap((i) => {
+    const member =
+      memberIds.find((id) => id === i.candidateId) ?? memberIds.find((id) => today(id) === today(i.candidateId));
+    return member ? [{ ...i, candidateId: member }] : [];
+  });
+};
+
+/**
  * Whether "Hire" is offered for a person (AIV-P1-785, owner's word): from a submitted Round 2 scorecard on, with no
  * Round 3 decision first. After Round 1 alone, "Record hire" still follows an advance.
  */

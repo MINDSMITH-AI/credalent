@@ -62,7 +62,7 @@ describe('glanceStatus', () => {
   });
 
   // SAFETY: mutation check: the `row.backedScore === 0` branch removed -> this test failed (a claims-only candidate
-  // whose stored count met the need on all 8 read "Inspected work meets the need on all 8")
+  // whose stored count met the need on all 8 read "Backed evidence meets the need on all 8")
   it('a claims-only candidate is never "meets", whatever the stored count says (AGENTS.md 1.6)', () => {
     const row = claims(49, 8);
     for (const rows of [[row], [row, claims(47)], [backed(72, 8), row]])

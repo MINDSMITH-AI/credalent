@@ -6,12 +6,11 @@ import * as actions from '../services/addToDecisionPack.ts';
 /**
  * "Add to decision pack" on the ranking (AIV-P2-010): the preview of the people selected when it opened, the pack to
  * add them to (the newest undecided one, or a new one named `defaultName` until edited, AIV-P1-290), a required reason
- * (prefilled `defaultReason`, AIV-P1-165), and Confirm, the only thing that writes. A refused or failed save keeps the preview so the person can
+ * (never prefilled, AIV-P1-801), and Confirm, the only thing that writes. A refused or failed save keeps the preview so the person can
  * try again; a confirmed one clears the selection.
  */
 export function usePackController(
   { jobId, rows, packs = [] }: Pick<RankingData, 'jobId' | 'rows' | 'packs'>,
-  defaultReason: string,
   defaultName: string,
   clearSelection: () => void,
   services: Pick<typeof actions, 'addToDecisionPack'> = actions,
@@ -20,7 +19,7 @@ export function usePackController(
   const [opened, setOpened] = useState(0);
   const [target, setTarget] = useState(NEW_PACK);
   const [name, setName] = useState(defaultName);
-  const [reason, setReason] = useState(defaultReason);
+  const [reason, setReason] = useState('');
   const [error, setError] = useState<PackView['error']>(null);
   const [done, setDone] = useState<PackView['done']>(null);
   const existing = packs.find((p) => p.id === target);
@@ -41,7 +40,7 @@ export function usePackController(
       setOpened((n) => n + 1);
       setTarget(packs[0]?.id ?? NEW_PACK);
       setName(defaultName);
-      setReason(defaultReason);
+      setReason('');
       setError(null);
       setDone(null);
     },

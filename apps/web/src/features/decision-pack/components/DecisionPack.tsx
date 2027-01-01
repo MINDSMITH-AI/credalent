@@ -240,6 +240,9 @@ function Pack({
                   count: pack.members.length,
                   competencies: pack.role?.competencies.length ?? 0,
                   decided: pack.decided !== null,
+                  preparing: pack.members.flatMap((m) =>
+                    m.summary.status === 'preparing' ? [m.name ?? t('ranking.unnamed')] : [],
+                  ),
                 }}
               />
             )}

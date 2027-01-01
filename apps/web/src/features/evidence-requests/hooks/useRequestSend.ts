@@ -19,11 +19,11 @@ export function useRequestSend(services: Pick<typeof actions, 'sendEvidenceReque
     sendError,
     refusedName,
     clearError: () => setSendError(null),
-    /** A new opening: follow-up on, and the reason filled in like the other previews' (AIV-P1-689). */
-    reset(defaultReason: string) {
+    /** A new opening: follow-up on, and the reason empty, as in every preview (AIV-P1-801). */
+    reset() {
       setFollowUp(true);
       setSendError(null);
-      setReason(defaultReason);
+      setReason('');
       setRefusedName(null);
     },
     /** Resolves once sent; rejects with the refusal, which the preview shows, so Send can be pressed again. */

@@ -100,8 +100,8 @@ const issueKey: Record<SkillIssue, 'weightsTotalError' | 'weightsMixed' | 'compe
 
 /**
  * The skills' footer line on the rubric (AIV-P1-560): the skill score is never made up, so a rubric with no skills says
- * "Skill score: Not assessed, no skill requirements set" and one with skills says they are not scored yet (AIV-P1-563
- * scores them). The pin it holds, and "Upgrade to version N" for an editor, a preview that changes nothing until confirmed.
+ * "Skill score: Not assessed, no skill requirements set" and one with skills says where their score is shown (AIV-P1-563,
+ * AIV-P1-801). The pin it holds, and "Upgrade to version N" for an editor, a preview that changes nothing until confirmed.
  */
 export function SkillsSummary({ skills, upgrade }: SummaryProps) {
   const t = useTranslations('rubric.skills');
@@ -109,7 +109,7 @@ export function SkillsSummary({ skills, upgrade }: SummaryProps) {
   const total = skillWeightsTotal(skills.rows);
   return (
     <div className="flex flex-col gap-2 border-t border-border px-6 py-4">
-      <p className="text-meta font-bold text-text">{none ? t('none') : t('notScored')}</p>
+      <p className="text-meta font-bold text-text">{none ? t('none') : t('scoredApart')}</p>
       {!none && (
         <p className="text-meta text-text-2">
           {t('count', { count: skills.rows.length })}

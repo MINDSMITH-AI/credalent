@@ -115,6 +115,14 @@ const view = (over: Partial<ClientView['simple']> | null = {}) =>
     }),
   }) as unknown as ClientView;
 
+const levelRow = (n: number, name: string, proven: number, claimed: number, needed: number) => ({
+  competencyId: id(60 + n),
+  name,
+  proven,
+  claimed,
+  needed,
+});
+
 const NO_BRAND: ClientBrand = { color: null, onColor: null };
 const show = (
   value = view(),
@@ -472,6 +480,31 @@ describe('Scenario: The client sees the interviewer’s finding', () => {
     expect(screen.getByText(/counting work we could inspect and what interviewers saw/)).toBeTruthy();
     expect(document.body.textContent).not.toContain('Raw note');
     expect(document.body.textContent).not.toContain('Backed by their work');
+  });
+
+  // AIV-P1-801: the levels' words were not among the page's own strings, so "Review" ended in the 500 page.
+  // SAFETY: mutation check: removed 'proficiency' from SHARE_NAMESPACES -> this test failed (MISSING_MESSAGE)
+  it('a person with no written summary opens on the competencies met and short, in every state', async () => {
+    const value = view();
+    const [first] = value.members;
+    if (!first) throw new Error('no member');
+    first.summary = {
+      status: 'unavailable',
+      strengths: [
+        { ...levelRow(1, 'Automated test suites', 4, 4, 3), interview: 'Round 1 interview' },
+        levelRow(2, 'CI', 3, 3, 3),
+      ],
+      risks: [
+        levelRow(3, 'Test data', 1, 4, 3),
+        levelRow(4, 'API and SQL', 1, 2, 4),
+        levelRow(5, 'Mentoring', 0, 0, 2),
+      ],
+    };
+    show(value);
+    await review('Priya Nair');
+    for (const name of ['Automated test suites', 'CI', 'Test data', 'API and SQL', 'Mentoring'])
+      expect(details('Priya Nair').textContent).toContain(name);
+    expect(details('Priya Nair').textContent).not.toContain('being prepared');
   });
 
   it('a source with nothing to quote is its label alone, and a score from before the interview says inspected work', async () => {

@@ -11,8 +11,9 @@ import {
   verifiedPercent,
   type Suggestion,
 } from '@/features/ranking/domain/simple.ts';
+import type { Recommendation } from '@credalent/interviews';
 import type { EmailPreviewState } from './emailPreview.ts';
-import { recipientSchema, type PackLink } from './pack.ts';
+import { recipientSchema, type ClientView, type PackLink } from './pack.ts';
 
 // AIV-P1-268: "Send the shortlist" in Simple mode (board S.6). Pure: who is ticked by default, the answer-by days, and
 // what the client's page carries per person, from Simple mode's shared rules (AIV-P1-263). A claim counts zero in the
@@ -53,10 +54,16 @@ export type ShortlistMember = {
 /** Someone on the job with no score yet (AIV-P1-477): "Who goes in" lists them greyed, with why, and never sends them. */
 export type UnscoredRow = { candidateId: string; name: string | null; noEvidence: boolean };
 
-/** A ranked candidate as step 1 lists them, in rank order, with their suggestion. */
-export type ShortlistRow = ShortlistMember & { suggestion: Suggestion };
+/** What an interviewer recommended on a submitted scorecard (AIV-P1-801): the recruiter's page only, never the client's. */
+export type InterviewerSaid = { round: number; roundName: string | null; recommendation: Recommendation };
 
-export const shortlistRows = (rows: readonly CandidateRow[]): ShortlistRow[] =>
+/** A ranked candidate as step 1 lists them, in rank order, with their suggestion and what interviewers recommended. */
+export type ShortlistRow = ShortlistMember & { suggestion: Suggestion; interviewers: InterviewerSaid[] };
+
+export const shortlistRows = (
+  rows: readonly CandidateRow[],
+  said: ReadonlyMap<string, InterviewerSaid[]> = new Map(),
+): ShortlistRow[] =>
   scored(rows).map((r) => ({
     candidateId: r.personId,
     name: r.name,
@@ -67,6 +74,7 @@ export const shortlistRows = (rows: readonly CandidateRow[]): ShortlistRow[] =>
     gap: gap(r.score.skills),
     interview: r.score.skills.some((k) => k.interview),
     suggestion: suggestion(r.score),
+    interviewers: said.get(r.personId) ?? [],
   }));
 
 /** Ticked by default: everyone suggested "Interview". A tick is a draft; nothing is shared until "Send". */
@@ -266,8 +274,8 @@ export type SendPage = {
 
 /** "Send the shortlist" as the page draws it; the controller below builds it. */
 /**
- * What each recipient row is missing (AIV-P1-477), read as the person types: a name, a valid email, or an email given
- * twice. "Send" stays off until every row is complete, and each field says what it lacks.
+ * What each recipient row is missing (AIV-P1-477): a name, a valid email, or an email given twice. "Send" stays off
+ * until every row is complete, and each field says what it lacks once the person has left it (AIV-P1-801).
  */
 export function recipientErrors(rows: readonly { name: string; email: string }[]): SendView['errors'] {
   const seen = new Set<string>();
@@ -299,6 +307,8 @@ export type SendView = {
   /** `owner`: the job's hiring owner, offered first and drawn as a card. */
   recipients: { key: number; name: string; email: string; owner: boolean }[];
   onRecipientChange: (index: number, field: 'name' | 'email', value: string) => void;
+  /** A field was left: from then on it says what it lacks (AIV-P1-801). */
+  onRecipientBlur: (index: number, field: 'name' | 'email') => void;
   onAdd: (() => void) | null;
   onRemove: (index: number) => void;
   errors: { name?: true; email?: 'invalid' | 'duplicate' }[];
@@ -311,8 +321,12 @@ export type SendView = {
   noteTooLong: boolean;
   previewing: boolean;
   onPreview: (open: boolean) => void;
+  /** The page the send would store now (AIV-P1-801), read when the preview opens. */
+  clientPage: { status: 'loading' } | { status: 'failed' } | { status: 'ready'; view: ClientView };
   /** Disabled until someone is ticked and every recipient has a name and a valid email (AIV-P1-477). */
   canSend: boolean;
+  /** Some recipient still lacks a name or a valid email: why Send is off, said beside it (AIV-P1-801). */
+  recipientIncomplete: boolean;
   pending: boolean;
   error: 'failed' | 'rawData' | 'invalid' | null;
   /** The send's preview-confirm card (AIV-P1-477): "Send to {client}" opens it; only its Confirm shares. */

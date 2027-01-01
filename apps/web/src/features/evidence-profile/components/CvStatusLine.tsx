@@ -57,6 +57,7 @@ export function CvStatusLine({
   name,
   retry,
   readingLabel,
+  compact = false,
 }: {
   cv: CvView;
   /** Who the CV is: names "Try again" for a screen reader, among many rows. */
@@ -65,22 +66,32 @@ export function CvStatusLine({
   retry?: CvRetryView | undefined;
   /** The words for a CV being read, or about to be, where a list says "Reading CV…" (AIV-P1-705). */
   readingLabel?: string;
+  /** In a table cell (AIV-P1-801): short words for a CV that gave nothing usable, the whole sentence on hover. */
+  compact?: boolean;
 }) {
   const t = useTranslations('evidence.cvStatus');
   const target = cv.retry;
   const reading = cv.state === 'reading' || cv.state === 'received' ? readingLabel : undefined;
   const problem = target && retry?.problemFor(target);
+  const label =
+    reading ??
+    (cv.uncited
+      ? t('uncited', { count: cv.uncited })
+      : t(cv.named ? (target ? 'named' : 'notAssessed') : WORDS[cv.state]));
+  const short = compact && cv.state === 'nothingFound';
   return (
-    <span className="inline-flex flex-wrap items-center gap-2">
+    <span
+      className={`inline-flex flex-wrap items-center gap-2 ${compact ? 'max-w-52' : ''}`}
+      title={short ? label : undefined}
+    >
       <StatusBadge
         status={BADGE[cv.state]}
-        label={
-          reading ??
-          (cv.uncited
-            ? t('uncited', { count: cv.uncited })
-            : t(cv.named ? (target ? 'named' : 'notAssessed') : WORDS[cv.state]))
-        }
+        label={short ? t(cv.uncited ? 'uncitedShort' : 'nothingFoundShort') : label}
+        // Any other long status wraps in its cell, never widening the table.
+        {...(compact && { className: 'whitespace-normal' })}
       />
+      {/* The tooltip is the pointer's only: a screen reader gets the whole sentence here. */}
+      {short && <span className="sr-only">{label}</span>}
       {target && retry && (
         <IconButton
           icon={<RefreshCw className="size-4" aria-hidden="true" />}

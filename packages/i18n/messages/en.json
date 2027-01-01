@@ -1073,7 +1073,9 @@
       "anotherCvFor": "Ask for another CV from {name}",
       "notAssessed": "Not assessed yet. Only the CV has been read.",
       "budgetUsed": "Not assessed: the daily AI budget was used up. Try again.",
-      "notInspected": "Not inspected yet"
+      "notInspected": "Not inspected yet",
+      "nothingFoundShort": "CV read, nothing found",
+      "uncitedShort": "CV lines not used: read the CV"
     },
     "linkStatus": {
       "pending": "Reading the link…",
@@ -8396,8 +8398,6 @@
       "pick": "Hiring owner",
       "pickPlaceholder": "Choose a hiring owner",
       "reason": "Reason, recorded in the audit log",
-      "defaultReason": "Changed the hiring owner of {job}",
-      "defaultReasonAssign": "Assigned a hiring owner to {job}",
       "gains": "{name} gains access to {job}",
       "loses": "{name} loses access to {job}",
       "confirm": "Confirm change",
@@ -8414,8 +8414,6 @@
       "open": "Close job",
       "title": "Close this job",
       "reason": "Why is the job closing? Recorded in the audit log",
-      "defaultReason": "Closed {job}",
-      "defaultReasonHired": "Closed {job} after the hire",
       "required": "Say why the job is closing.",
       "consequence": "The job moves to Closed. Any listing on Credalent jobs is taken down. Evidence requests still waiting for an answer are closed, so no reminders go out. Answered ones stay until you have read them. Client links stop working. Interviews not yet held stay on the calendar until you cancel them.",
       "undecided": {
@@ -8431,7 +8429,6 @@
       "open": "Reopen job",
       "title": "Reopen this job",
       "reason": "Why is the job reopening? Recorded in the audit log",
-      "defaultReason": "Reopened {job}",
       "required": "Say why the job is reopening.",
       "consequence": "The job returns to the stage it was closed from.",
       "public": "{state, select, listed {It goes back on the public Jobs page, where anyone can apply while applications are open.} client {It goes back on the public Jobs page, where anyone can apply while applications are open, unless its text names the client.} hidden {It stays off the public Jobs page, because it is hidden from candidates.} other {It stays off the public Jobs page until its scoring guide is approved.}}",
@@ -8845,7 +8842,7 @@
       "forCompetency": "Skills required",
       "pinnedOnApproval": "Skills pinned as they are today",
       "none": "Skill score: Not assessed, no skill requirements set",
-      "notScored": "Skill score: Not assessed, skills are recorded here and not scored yet",
+      "scoredApart": "Skill score: shown on each profile and in Compare. It never changes the ranking.",
       "count": "{count, plural, one {# skill required} other {# skills required}}",
       "weight": "Skill weight {weight}%",
       "weightLabel": "Skill weight (optional)",
@@ -8927,7 +8924,6 @@
       "evidenceShown": "Candidates who can see this job read each competency with its evidence, as written here.",
       "evidenceShownClient": "This is a client’s job, so candidates read a general sentence under each competency, not the evidence written in this guide.",
       "reason": "Reason, recorded in the audit log",
-      "defaultReason": "Approved scoring guide version {version} for {job}",
       "confirmApprove": "Confirm approval",
       "approving": "Approving…",
       "close": "Close",
@@ -9597,11 +9593,9 @@
       "title": "Invite a hiring owner",
       "guestTitle": "Invite a guest interviewer",
       "guestPreview": "{name} gets access to {job} only, as an interviewer, once they accept and sign in. Add them to the round then.",
-      "guestReason": "Interviews for this job",
       "name": "Name",
       "email": "Email",
       "reason": "Reason, recorded in the audit log",
-      "defaultReason": "Signs off the hire for this job",
       "preview": "{name} gets access to {job} only, as its hiring owner, once they accept.",
       "emailed": "Credalent emails them the invitation link.",
       "linked": "Credalent does not send email here: you get a single-use link to send them yourself.",
@@ -10943,7 +10937,8 @@
       "folderUnreadable": "This folder could not be read.",
       "tooMany": "Add up to {max, number} CVs at a time.",
       "tooLarge": "This is more than 1 GB of CVs. Add them in smaller parts."
-    }
+    },
+    "onlyFailed": "{count, plural, one {# file could not be used} other {# files could not be used}}"
   },
   "import": {
     "rightToProcess": {
@@ -11490,7 +11485,8 @@
       "willJoin": "{client} will join",
       "suits": "suits {start, date, weekday} {start, date, dayMonth} {start, time, clock}–{end, time, clock} ({timeZone})",
       "responded": "Responded {date, date, fullDate}",
-      "revokedOn": "Revoked {date, date, fullDate}"
+      "revokedOn": "Revoked {date, date, fullDate}",
+      "preparing": "The written summary is not ready for {names}. The client will see the competencies met and short instead, and the link does not change later."
     },
     "holds": {
       "title": "Decide the holds",
@@ -11519,7 +11515,6 @@
         "title": "Preview: record {name} as hired",
         "consequence": "The hire completes and is counted on the value dashboard.",
         "reason": "Reason, recorded in the audit trail with the hire",
-        "defaultReason": "Hired for {job}",
         "reasonRequired": "Give a reason for this hire",
         "confirm": "Record hire",
         "pending": "Recording…",
@@ -11574,7 +11569,6 @@
       "seesNoName": "What the client sees",
       "shortlistFor": "Shortlist for {client}",
       "yourShortlist": "Your shortlist for {job}",
-      "tapEach": "Tap Interview or Not now on each. Answer by <nw>{date, date, weekday} {date, date, dayMonth}</nw>.",
       "sent": "Sent. We will tell you the moment {name} answers.",
       "progress": "Progress",
       "sentStep": "Sent",
@@ -11619,7 +11613,12 @@
       "toRanking": "Open the ranking",
       "unscoredLabel": "Not scored yet",
       "notAssessedYet": "Not assessed yet: assess them fully first",
-      "noEvidenceYet": "No evidence to score yet: request evidence or re-assess first"
+      "noEvidenceYet": "No evidence to score yet: request evidence or re-assess first",
+      "chooseEach": "Choose Interview (Move forward for someone already interviewed), Not now or Question for each. Answer by <nw>{date, date, weekday} {date, date, dayMonth}</nw>.",
+      "previewLoading": "Preparing the client’s page…",
+      "previewFailed": "The client’s page could not be shown. Close this and try again. Nothing was sent.",
+      "confirmSummaries": "A written summary that is not ready when you send is left out: they see the competencies met and short instead, and the link does not change later.",
+      "recipientIncomplete": "Enter a name and a valid email for everyone who gets it."
     },
     "reason": "Reason, recorded in the audit log",
     "youDecide": "You record each decision. Credalent only suggests.",
@@ -11735,7 +11734,7 @@
       "rule": "Candidates with only claims are grouped in bands of {width} points of the “up to” score: that is how far the score moved when the same CV was read again (measured {date, date, fullDate}). Within a band, candidates are listed by name, A to Z."
     },
     "caption": "Ranked candidates",
-    "basis": "Scores and needed levels met are counted from inspected work.",
+    "basis": "Scores and needed levels met are counted from inspected work and what interviewers saw.",
     "observed": "Observed",
     "search": "Search candidates",
     "stageFilter": "Stage",
@@ -11764,8 +11763,8 @@
     "glance": {
       "strongestOnPaper": "Strongest on paper · nothing inspected yet",
       "onPaper": "On paper only · nothing inspected yet",
-      "meetsAll": "{count, plural, one {Inspected work meets the need on the one competency} other {Inspected work meets the need on all #}}",
-      "meetsSome": "Inspected work meets the need on {meets} of {count}"
+      "meetsAll": "{count, plural, one {Backed evidence meets the need on the one competency} other {Backed evidence meets the need on all #}}",
+      "meetsSome": "Backed evidence meets the need on {meets} of {count}"
     },
     "reason": {
       "backed": "Largest part of the score:",
@@ -11907,7 +11906,7 @@
       "explain": {
         "none": "Assessed candidates appear in the table below, highest first, each with the evidence behind their score.",
         "claimsOnly": "An unverified CV claim counts zero toward the score backed by evidence, so nobody leads yet, and a larger claim does not mean a stronger candidate. Request evidence to tell them apart.",
-        "lead": "Ranked by the score backed by evidence: only inspected work counts. A claim counts 0.",
+        "lead": "Ranked by the score backed by evidence: inspected work and interview ratings count. A claim counts 0.",
         "tied": "More than one candidate has the top score backed by evidence, so no one is named ahead. A claim counts 0."
       },
       "ofTotal": "{count} of {total}",
@@ -11951,7 +11950,6 @@
       "round": "Round 1",
       "interviewer": "Interviewers: you, until you schedule. Add more interviewers when you schedule, or later from the round.",
       "reason": "Reason",
-      "defaultReason": "First shortlist",
       "reasonRequired": "Give a reason for this choice",
       "consequence": "Nothing changes until you confirm. Each appears on the Interviews page as “Not scheduled yet”.",
       "confirm": "{count, plural, =0 {Nobody to choose} other {Choose # for interview}}",
@@ -11977,7 +11975,6 @@
       "name": "Pack name",
       "defaultName": "{job} decision pack",
       "reason": "Reason, recorded in the audit log",
-      "defaultReason": "Shortlist for the hiring decision",
       "reasonRequired": "Give a reason for adding them",
       "confirm": "{count, plural, =0 {Nobody to add} one {Add # to the pack} other {Add # to the pack}}",
       "pending": "Adding…",
@@ -13925,7 +13922,6 @@
     "askOwn": "Ask your own questions",
     "askOwnHint": "You can still ask your own questions and for practical facts: nothing in them is scored.",
     "openFailed": "The request could not be drafted.",
-    "defaultReason": "More evidence is needed for this assessment.",
     "message": {
       "greeting": "Hi {firstName},",
       "greetingUnnamed": "Hello,",

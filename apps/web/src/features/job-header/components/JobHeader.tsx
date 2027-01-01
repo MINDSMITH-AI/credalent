@@ -139,7 +139,7 @@ export function JobHeader({
     // An agency job ends on its client (Import, Evidence and Calibrate artboards), in-house on the assessed count
     // (Rubric artboard); the artboards disagree, so open question 5 of AIV-P1-100 stands.
     view.client ? t('jobHeader.client', { name: view.client }) : t('jobHeader.assessed', { count: view.assessed }),
-  ];
+  ].filter(Boolean); // No team or location: no separator either (AIV-P1-801).
   const marked = onDescription ? null : current;
   const heading = onDescription ? t('jobHeader.descriptionPage') : current && t(`jobHeader.stages.${current}`);
   return (

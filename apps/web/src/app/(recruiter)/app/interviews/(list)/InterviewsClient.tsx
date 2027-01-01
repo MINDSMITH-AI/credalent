@@ -108,8 +108,8 @@ export function InterviewsClient({
   // Null for members who may not ask: no assistant strip then (AIV-P1-514).
   const ask = useAskAssistant();
   // A guest interviewer is invited as a job-scoped interviewer who signs in (owner's option (b), AIV-P1-281).
-  const guest = useInviteOwnerController(schedule.row?.jobId ?? '', t('members.owner.guestReason'), 'interviewer');
-  const panelGuest = useInviteOwnerController(panel.row?.jobId ?? '', t('members.owner.guestReason'), 'interviewer');
+  const guest = useInviteOwnerController(schedule.row?.jobId ?? '', 'interviewer');
+  const panelGuest = useInviteOwnerController(panel.row?.jobId ?? '', 'interviewer');
   const canSchedule = data.interviewers && schedule;
   const toSchedule = calendar.untimed.filter((row) => row.status === 'to_schedule');
   const counts = {

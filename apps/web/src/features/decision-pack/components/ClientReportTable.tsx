@@ -86,7 +86,8 @@ function ScoreCell({ m }: { m: Member }) {
         scaleLabel={(score) => tr('score.ofHundred', { score })}
         unavailableLabel={tr('score.unavailable')}
       />
-      {upTo === m.match && <span className="text-meta text-text-2">{t('noClaim')}</span>}
+      {/* Said only when the range is known: a missing one is not "no claims" (AIV-P1-801). */}
+      {m.upTo === m.match && <span className="text-meta text-text-2">{t('noClaim')}</span>}
     </span>
   );
 }

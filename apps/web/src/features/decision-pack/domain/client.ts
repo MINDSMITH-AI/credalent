@@ -56,17 +56,17 @@ export type ClientMember = ShortlistMember & {
   interviewed?: boolean;
   /** The shown score counts an interview (AIV-P1-785). */
   countsInterviews?: boolean;
-  /** What the interviews found, per competency; absent on the draft preview and on links shared before it. */
+  /** What the interviews found, per competency; absent on links shared before it. */
   findings?: InterviewFinding[];
-  /** "Up to N if claims hold", from the pack's snapshot; absent on the recruiter's draft preview (the backed score only). */
+  /** "Up to N if claims hold", from the pack's snapshot; absent only where no snapshot is stored. */
   upTo?: number;
-  /** Absent on the recruiter's draft preview, where no pack exists yet. */
+  /** Absent where the view stored none. */
   detail?: ClientDetail | null;
 };
 
 /**
  * The client's page as it draws: the stored view's figures, or for a link shared before AIV-P1-268, derived from it.
- * The optional parts come from a stored pack view; the recruiter's draft preview (SendShortlist) has none.
+ * The recruiter's preview before a send is the same view, made and not kept (`previewShortlist`, AIV-P1-801).
  */
 export type ClientPage = {
   /** The scoring guide's competencies, for a preview drawn before anyone is ticked. */

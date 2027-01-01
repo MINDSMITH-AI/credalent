@@ -46,6 +46,9 @@ vi.mock('../../../apps/web/src/server/auth.ts', () => ({
   }),
 }));
 
+// Outside a request there is no page to read again.
+vi.mock('../../../apps/web/node_modules/next/cache.js', () => ({ revalidatePath: () => undefined }));
+
 // Loaded by path: the app's own tsconfig checks these files.
 const webFile = (path: string) => join(import.meta.dirname, '../../../apps/web/src/features', path);
 
@@ -712,6 +715,134 @@ describe('Scenario: The pack and the profile read the same early scorecard', () 
     } finally {
       await webDb.$client.end();
     }
+  });
+});
+
+// AIV-P1-801, R27 and R31: the recruiter's preview said "No claim increase" where the client read "up to 75".
+describe('Scenario: R27 The preview is what the client sees', () => {
+  // SAFETY: mutation check: returned the view from previewShortlist without throwing it out of the transaction -> this
+  // test failed (a pack and its audit entries were kept).
+  it('previewing keeps nothing, and the link then stores the very page that was previewed', async () => {
+    const d = await daniel();
+    const draft = rated();
+    const cost = draft.competencies[1];
+    if (!cost) throw new Error('no second competency');
+    draft.competencies[1] = {
+      ...cost,
+      note: 'Named the cost, not how he cut it',
+      questions: [{ text: '', mark: null }],
+    };
+    draft.competencies[0] = {
+      ...draft.competencies[0],
+      competencyId: RETRIEVAL,
+      rating: null,
+      note: '',
+      questions: [],
+    };
+    await submit(d.interviewId, await prepared(d.interviewId, draft));
+
+    const webDb = createDb(urlFor('aivera_app'), { max: 4 });
+    web.db = () => webDb;
+    web.userId = AYESHA;
+    // The app keeps its modules on the connection an earlier test closed.
+    vi.resetModules();
+    try {
+      await workspaces.switchWorkspace({ userId: AYESHA }, w1);
+      const { previewShortlist, sendShortlist } = await import(webFile('decision-pack/services/sendShortlist.ts'));
+      const { answerByChoices } = await import(webFile('decision-pack/domain/send.ts'));
+      const { clientPageOf, strongestOf } = await import(webFile('decision-pack/domain/client.ts'));
+      const { clientViewFrom } = await import(webFile('decision-pack/domain/pack.ts'));
+      const shared = {
+        jobId: sae,
+        candidateIds: [d.candidateId],
+        recommended: [d.candidateId],
+        answerBy: answerByChoices(new Date(), 'Asia/Dubai')[0],
+        note: 'Worth an hour of your time.',
+      };
+      const kept = async () =>
+        (
+          await admin.execute(sql`select
+            (select count(*)::int from decisions.pack where job_id = ${sae}) as packs,
+            (select count(*)::int from decisions.outbox) as events,
+            (select count(*)::int from audit.entry where workspace_id = ${w1}) as audited`)
+        )[0];
+      const before = await kept();
+      const preview = await previewShortlist({ ...shared, recipientName: 'Huda Client' });
+      expect(preview).not.toBeNull();
+      expect(await kept()).toEqual(before);
+
+      const sent = await sendShortlist({
+        ...shared,
+        recipients: [{ name: 'Huda Client', email: 'huda@example.com' }],
+        remind: false,
+        reason: 'Client review',
+      });
+      expect(sent).toMatchObject({ status: 'linked' });
+      const [link] = await admin.execute<{ view: Record<string, unknown> }>(
+        sql`select s.view from decisions.pack_share s join decisions.pack p on p.id = s.pack_id where p.job_id = ${sae}`,
+      );
+      // Read back as the client's page reads it; only the moment each was made differs.
+      const pageOf = (view: Record<string, unknown>) => ({
+        ...clientPageOf(clientViewFrom(JSON.parse(JSON.stringify(view)), new Set())),
+        preparedAt: null,
+      });
+      const client = pageOf(link?.view ?? {});
+      expect(pageOf(preview)).toEqual(client);
+      const [member] = client.members;
+      expect(member).toMatchObject({ match: 55, upTo: 75, recommended: true, interviewed: true });
+      // R31: the rating that moved no score is there, and no summary reads "being prepared" for the link's whole life.
+      expect(member.findings).toMatchObject([{ competency: 'Cost and reliability', rating: 'partly_shown', round: 1 }]);
+      expect(member.detail.summary.status).toBe('unavailable');
+      expect(strongestOf(member)).toEqual({ kind: 'met', name: 'Python service engineering' });
+      expect(JSON.stringify(link?.view)).not.toContain('not how he cut it');
+    } finally {
+      await webDb.$client.end();
+    }
+  });
+
+  // SAFETY: several checks refuse this: with those of draftShare, submittedRecommendations and createPack all removed it
+  // was still refused, by the pack's own reads. This test holds the outcome, whichever check gives it.
+  it('only who prepares packs may preview: a hiring owner and an interviewer on the job get the 403 page', async () => {
+    const d = await daniel();
+    const HANA = id(0xa6);
+    await withWorkspace(app, w1, (tx) =>
+      tx.execute(
+        sql`insert into workspaces.member (workspace_id, user_id, role, status) values (${w1}, ${HANA}, 'hiring_owner', 'active')`,
+      ),
+    );
+    await as(AYESHA, w1, (ctx) => workspaces.grantJobAccess(ctx, { userId: HANA, jobId: sae }));
+    const webDb = createDb(urlFor('aivera_app'), { max: 4 });
+    web.db = () => webDb;
+    // As next.config.ts turns it on: forbidden() is then the 403 page.
+    vi.stubEnv('__NEXT_EXPERIMENTAL_AUTH_INTERRUPTS', 'true');
+    vi.resetModules();
+    try {
+      const { previewShortlist } = await import(webFile('decision-pack/services/sendShortlist.ts'));
+      const { answerByChoices } = await import(webFile('decision-pack/domain/send.ts'));
+      for (const userId of [HANA, LINA]) {
+        web.userId = userId;
+        await workspaces.switchWorkspace({ userId }, w1);
+        await expect(
+          previewShortlist({
+            jobId: sae,
+            candidateIds: [d.candidateId],
+            answerBy: answerByChoices(new Date(), 'Asia/Dubai')[0],
+            note: '',
+            recipientName: 'Huda Client',
+          }),
+        ).rejects.toMatchObject({ digest: 'NEXT_HTTP_ERROR_FALLBACK;403' });
+      }
+    } finally {
+      vi.unstubAllEnvs();
+      await webDb.$client.end();
+    }
+  });
+
+  it('the submitted ratings: an interviewer is refused, and a job out of reach reads as none', async () => {
+    const d = await daniel();
+    expect(await as(FAISAL, w1, (ctx) => interviews.submittedRatings(ctx, sae))).toEqual({});
+    await expect(as(LINA, w1, (ctx) => interviews.submittedRatings(ctx, sae))).rejects.toBeInstanceOf(ForbiddenError);
+    expect(d.candidateId).toBeTruthy();
   });
 });
 

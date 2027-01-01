@@ -29,10 +29,12 @@ import {
 import { meetingToolOf, meetingUrlSchema, type MeetingTool } from '../domain/meetingLink.ts';
 import { BUILT_IN_PLAN, MAX_ROUNDS, roundCompetencies, roundPlanSchema, type RoundPlan } from '../domain/roundPlan.ts';
 import {
+  assessedRatings,
   scorecardCompetencyIds,
   scorecardDraftSchema,
   type Recommendation,
   type ScorecardDraft,
+  type ScorecardRatings,
 } from '../domain/scorecard.ts';
 import { slotRules } from './slot.ts';
 
@@ -682,6 +684,25 @@ export function interviewUseCases(ports: Ports) {
         rows
           .filter((r) => !submittedEarly({ status: 'completed', scheduledAt: r.scheduledAt }, now()))
           .map((r) => [r.interviewId, r.recommendation]),
+      );
+    },
+
+    async submittedRatings(ctx: WorkspaceContext, jobId: string): Promise<Record<string, ScorecardRatings>> {
+      const job = await jobResource(ctx, jobId);
+      if (!job) return {};
+      // SAFETY: an interviewer is refused, and only competency ids with their ratings leave here (AGENTS.md 1.3, 1.9).
+      await authorize(ctx, 'pack.view', job);
+      const store = storeFor(ctx.tx);
+      const held = (await store.list(ctx.workspaceId, ['completed'])).filter((i) => i.jobId === jobId);
+      const drafts = await store.listDrafts(
+        ctx.workspaceId,
+        held.map((i) => i.id),
+      );
+      return Object.fromEntries(
+        [...drafts].map(([id, draft]) => [
+          id,
+          assessedRatings(draft).map(({ competencyId, rating }) => ({ competencyId, rating })),
+        ]),
       );
     },
 

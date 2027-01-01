@@ -74,9 +74,11 @@ export function NameCell({
     );
     return (
       // AIV-P1-787: every closed row is one height and no wider for its tags: the avatar, the name and one line under it.
-      <span className="flex h-14 max-w-72 items-center gap-3">
+      // `w-0 flex-1`: the text asks for no width of its own, so in a narrow window it is the name that is cut, with its whole
+      // text in `title`, and never the columns after it (AIV-P1-801).
+      <span className="flex h-14 max-w-72 min-w-40 items-center gap-3">
         <CandidateAvatar row={row} />
-        <span className="flex min-w-0 flex-col items-start">
+        <span className="flex w-0 min-w-0 flex-1 flex-col items-start">
           {/* A long name or address is cut with its whole text in `title`, never run into the next column. */}
           {link(
             <span className="truncate">{name}</span>,
@@ -202,11 +204,14 @@ export function SuggestionBadge({ score }: { score: Pick<CandidateScore, 'backed
 export function MeetsNeedCell({ score }: { score: CandidateScore }) {
   const t = useTranslations('ranking');
   return (
-    <LevelMeter
-      level={score.meetsNeed}
-      of={score.competencyCount}
-      label={t('meetsNeed', { meets: score.meetsNeed, count: score.competencyCount })}
-    />
+    // min-w-24: its heading keeps to two lines in a narrow window.
+    <span className="block min-w-24">
+      <LevelMeter
+        level={score.meetsNeed}
+        of={score.competencyCount}
+        label={t('meetsNeed', { meets: score.meetsNeed, count: score.competencyCount })}
+      />
+    </span>
   );
 }
 

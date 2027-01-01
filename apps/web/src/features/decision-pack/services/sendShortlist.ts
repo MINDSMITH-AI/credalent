@@ -16,8 +16,16 @@ import { getEmailPreview, getNotifications, senderFor } from '@/server/notificat
 import { clientName, getWorkspaces, inActiveWorkspace, workspaceTimeZone } from '@/server/workspace';
 import { getApprovedRubricReads, getJobs } from '@/server/jobs';
 import type { EmailPreviewState } from '../domain/emailPreview.ts';
-import { clientViewOf, sharePath } from '../domain/pack.ts';
-import { answerByChoices, reusablePackId, sendShortlistSchema, simpleViewOf, type SendResult } from '../domain/send.ts';
+import { clientViewOf, sharePath, type ClientView, type PackPreview } from '../domain/pack.ts';
+import {
+  answerByChoices,
+  reusablePackId,
+  sendShortlistSchema,
+  simpleViewOf,
+  type SendResult,
+  type SendShortlistInput,
+  type SimpleView,
+} from '../domain/send.ts';
 import { previewIn } from './loadPack.ts';
 import { shortlistIn } from './loadSendShortlist.ts';
 
@@ -35,58 +43,16 @@ const failed = (message: string, error: unknown) =>
 export async function sendShortlist(input: unknown): Promise<SendResult | FeatureLock> {
   const parsed = sendShortlistSchema.safeParse(input);
   if (!parsed.success) return { status: 'error', error: 'invalid' };
-  const { jobId, candidateIds, recommended, recipients, answerBy, remind, note, reason } = parsed.data;
+  const { jobId, recommended, recipients, answerBy, remind, reason } = parsed.data;
   let result;
   try {
-    result = await inActiveWorkspace(async (ctx): Promise<SendResult | FeatureLock | 'notFound'> => {
-      const timeZone = await workspaceTimeZone(ctx);
-      // Only the days the page offers: in the workspace's calendar, from today.
-      if (!answerByChoices(new Date(), timeZone).includes(answerBy)) return { status: 'error', error: 'invalid' };
-      const header = await getJobs().getJobHeader(ctx, jobId);
-      if (!header) return 'notFound';
-      // The ranking now, so the order and the figures are the server's, never the browser's.
-      const { rows: ranked, applicants, notAssessed } = await shortlistIn(ctx, jobId);
-      // AIV-P5-043: the pack's own authorisation first, then the feature, before the pack is made or anything is sent.
-      await getWorkspaces().authorize(ctx, 'pack.prepare', { jobId, clientId: header.job.clientId });
-      const lock = await featureLock(ctx, 'packs.client');
-      if (lock) return lock;
-      const members = ranked.filter((r) => candidateIds.includes(r.candidateId));
-      if (members.length !== new Set(candidateIds).size) return { status: 'error', error: 'invalid' };
-      const t = await getTranslations(defaultLocale, timeZone);
-      const agencyClient = await clientName(ctx, header.job.clientId);
-      const client = agencyClient ?? recipients[0]?.name ?? '';
-      const decisions = getDecisions();
-      // One pack (AIV-P1-477): the job's open, never-shared pack with exactly these people is the one sent.
-      const packId =
-        (await reusablePack(ctx, jobId, candidateIds)) ??
-        (
-          await decisions.createPack(ctx, {
-            jobId,
-            name: t('decisionPack.send.packName', { client, date: new Date() }),
-            members: members.map((m) => ({ candidateId: m.candidateId })),
-            reason: t('decisionPack.send.reason'),
-          })
-        ).packId;
-      if (note) await decisions.setPackNote(ctx, packId, note);
-      const preview = await previewIn(ctx, jobId, packId);
-      if (preview === 'notFound') return 'notFound';
-      const branding = await getWorkspaces().getBranding(ctx);
-      const me = await getIdentity().getUser(ctx.userId, ctx);
-      const simple = simpleViewOf(
-        {
-          client: agencyClient,
-          answerBy,
-          // The display name only: an address would make the view unshareable (`raw_data_in_view`).
-          recruiter: me?.displayName ?? '',
-          applicants,
-          notAssessed,
-          location: header.job.location,
-        },
-        members,
-      );
+    result = await inActiveWorkspace(async (ctx): Promise<SendResult | FeatureLock | NotFound> => {
+      const draft = await draftShare(ctx, { ...parsed.data, recipientName: recipients[0]?.name ?? '' });
+      if (!('preview' in draft)) return draft;
+      const { packId, preview, branding, simple } = draft;
       const email = getNotifications();
       const sender = email && (await senderFor(ctx));
-      const { links } = await decisions.sharePack(
+      const { links } = await getDecisions().sharePack(
         ctx,
         {
           packId,
@@ -141,13 +107,128 @@ export async function sendShortlist(input: unknown): Promise<SendResult | Featur
     return { status: 'error', error: 'failed' };
   }
   if (!result) forbidden();
-  if (result.value === 'notFound') notFound();
+  if ('missing' in result.value) notFound();
   if ('feature' in result.value) return result.value;
   if (result.value.status !== 'error') {
     log.info({ area: 'decisions', jobId, count: recipients.length }, 'shortlist sent');
     revalidatePath(`/app/jobs/${jobId}/pack`);
   }
   return result.value;
+}
+
+type NotFound = { missing: true };
+type Drafted = {
+  packId: string;
+  preview: PackPreview;
+  branding: Parameters<typeof clientViewOf>[2];
+  simple: SimpleView;
+};
+type Draft = Pick<SendShortlistInput, 'jobId' | 'candidateIds' | 'answerBy' | 'note'> & { recipientName: string };
+
+/**
+ * What a send shares, before any link is made: the pack of the ticked people, its preview and Simple mode's figures. The
+ * send and the recruiter's preview both read this, so the client gets the page the recruiter saw (AIV-P1-801). It writes
+ * the pack and its note: the caller commits them (`sendShortlist`) or rolls them back (`previewShortlist`).
+ */
+async function draftShare(
+  ctx: WorkspaceContext,
+  { jobId, candidateIds, answerBy, note, recipientName }: Draft,
+): Promise<Drafted | SendResult | FeatureLock | NotFound> {
+  const timeZone = await workspaceTimeZone(ctx);
+  const invalid: SendResult = { status: 'error', error: 'invalid' };
+  // Only the days the page offers: in the workspace's calendar, from today.
+  if (!answerByChoices(new Date(), timeZone).includes(answerBy)) return invalid;
+  const header = await getJobs().getJobHeader(ctx, jobId);
+  if (!header) return { missing: true };
+  // The ranking now, so the order and the figures are the server's, never the browser's.
+  const { rows: ranked, applicants, notAssessed } = await shortlistIn(ctx, jobId);
+  // AIV-P5-043: the pack's own authorisation first, then the feature, before the pack is made or anything is sent.
+  await getWorkspaces().authorize(ctx, 'pack.prepare', { jobId, clientId: header.job.clientId });
+  const lock = await featureLock(ctx, 'packs.client');
+  if (lock) return lock;
+  const members = ranked.filter((r) => candidateIds.includes(r.candidateId));
+  if (members.length !== new Set(candidateIds).size) return invalid;
+  const t = await getTranslations(defaultLocale, timeZone);
+  const agencyClient = await clientName(ctx, header.job.clientId);
+  const decisions = getDecisions();
+  // One pack (AIV-P1-477): the job's open, never-shared pack with exactly these people is the one sent.
+  const packId =
+    (await reusablePack(ctx, jobId, candidateIds)) ??
+    (
+      await decisions.createPack(ctx, {
+        jobId,
+        name: t('decisionPack.send.packName', { client: agencyClient ?? recipientName, date: new Date() }),
+        members: members.map((m) => ({ candidateId: m.candidateId })),
+        reason: t('decisionPack.send.reason'),
+      })
+    ).packId;
+  if (note) await decisions.setPackNote(ctx, packId, note);
+  const preview = await previewIn(ctx, jobId, packId);
+  if (preview === 'notFound') return { missing: true };
+  const me = await getIdentity().getUser(ctx.userId, ctx);
+  return {
+    packId,
+    preview,
+    branding: await getWorkspaces().getBranding(ctx),
+    simple: simpleViewOf(
+      {
+        client: agencyClient,
+        answerBy,
+        // The display name only: an address would make the view unshareable (`raw_data_in_view`).
+        recruiter: me?.displayName ?? '',
+        applicants,
+        notAssessed,
+        location: header.job.location,
+      },
+      members,
+    ),
+  };
+}
+
+/** Carries a preview out of its transaction, which it rolls back. */
+class RolledBack extends Error {
+  readonly view: ClientView;
+  constructor(view: ClientView) {
+    super('preview only');
+    this.view = view;
+  }
+}
+
+const shape = sendShortlistSchema.shape;
+const previewShareInput = z.strictObject({
+  jobId: shape.jobId,
+  candidateIds: shape.candidateIds,
+  recommended: shape.recommended,
+  answerBy: shape.answerBy,
+  note: shape.note,
+  recipientName: z.string().trim().max(120),
+});
+
+/**
+ * "Preview as Huda" (AIV-P1-801): the view `sendShortlist` would store for the draft now, made by the same steps.
+ * SAFETY: always thrown out of the transaction, so no pack, note, audit entry or event of it is kept, and no link or
+ * email is made. Null when it could not be drawn. Access as `sendShortlist` (`pack.prepare`).
+ */
+export async function previewShortlist(input: unknown): Promise<ClientView | null> {
+  const parsed = previewShareInput.safeParse(input);
+  if (!parsed.success) return null;
+  const { recommended, recipientName } = parsed.data;
+  try {
+    const result = await inActiveWorkspace(async (ctx) => {
+      const draft = await draftShare(ctx, parsed.data);
+      if (!('preview' in draft)) return null;
+      const { preview, branding, simple } = draft;
+      throw new RolledBack({ ...clientViewOf(preview, recipientName, branding), simple, recommended });
+    });
+    if (!result) forbidden();
+    return null;
+  } catch (error) {
+    if (error instanceof RolledBack) return error.view;
+    unstable_rethrow(error);
+    if (error instanceof ForbiddenError) forbidden();
+    failed('shortlist preview failed', error);
+    return null;
+  }
 }
 
 /** `reusablePackId` over the job's packs, each with whether any link was ever made for it. */

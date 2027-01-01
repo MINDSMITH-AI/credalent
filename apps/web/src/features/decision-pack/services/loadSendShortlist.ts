@@ -16,6 +16,7 @@ import { getIntake } from '@/server/intake';
 import { getInterviews } from '@/server/interviews';
 import { getApprovedRubricReads, getJobs } from '@/server/jobs';
 import { outboundOn } from '@/server/notifications';
+import { survivorsOf } from '@/server/people';
 import { clientName, getWorkspaces, inActiveWorkspace, workspaceTimeZone } from '@/server/workspace';
 import {
   type UnscoredRow,
@@ -23,6 +24,7 @@ import {
   decisionPackOf,
   shortlistRows,
   type DecisionState,
+  type InterviewerSaid,
   type SendPage,
   type SentShortlist,
   type ShortlistRow,
@@ -62,7 +64,7 @@ export async function shortlistIn(
   const rows = liveRows(toCandidateRows(applicants, assessedResults(ranking.rows, statuses), (id) => names.get(id)));
   // "3 not assessed yet" (AIV-P1-471): on the job, with no result; a headline never judges them.
   return {
-    rows: shortlistRows(rows),
+    rows: shortlistRows(rows, await interviewersSaid(ctx, jobId)),
     applicants: people,
     notAssessed: rows.length - assessedRows(rows).length,
     interviewed,
@@ -71,6 +73,30 @@ export async function shortlistIn(
       .filter((r) => r.score === null)
       .map((r) => ({ candidateId: r.personId, name: r.name, noEvidence: Boolean(r.noEvidence) })),
   };
+}
+
+/** What the interviewers recommended on the job's submitted scorecards, by person and round (AIV-P1-801). */
+async function interviewersSaid(ctx: WorkspaceContext, jobId: string): Promise<Map<string, InterviewerSaid[]>> {
+  const recommendations = await getInterviews().submittedRecommendations(ctx, jobId);
+  const said = new Map<string, InterviewerSaid[]>();
+  if (Object.keys(recommendations).length === 0) return said;
+  const held = (await getInterviews().listInterviews(ctx, 'completed')).filter((i) => i.id in recommendations);
+  // An interview keeps the record it was held on; the ranking lists who that record is now.
+  const now = await survivorsOf(
+    ctx,
+    held.map((i) => i.candidateId),
+  );
+  for (const i of held) {
+    const recommendation = recommendations[i.id];
+    if (!recommendation) continue;
+    const person = now.get(i.candidateId) ?? i.candidateId;
+    const rounds = [...(said.get(person) ?? []), { round: i.round, roundName: i.roundName, recommendation }];
+    said.set(
+      person,
+      rounds.toSorted((a, b) => a.round - b.round),
+    );
+  }
+  return said;
 }
 
 /**

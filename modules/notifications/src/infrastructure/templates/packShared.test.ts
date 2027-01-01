@@ -146,3 +146,13 @@ describe('pack-reminder template', () => {
     expect(html).toContain('Answer by Tue 8 Dec.');
   });
 });
+
+// AIV-P1-801, R28: an aligned table floats, and the job title then started beside the workspace's name.
+it('nothing in the header floats, so the job title starts on its own line', async () => {
+  const { html } = await renderEmail(
+    'pack-shared',
+    { ...data, jobTitle: 'Product Owner, Payments and Settlement' },
+    ctx,
+  );
+  expect(html.slice(0, html.indexOf('<h1'))).not.toMatch(/<table[^>]*\salign=/);
+});

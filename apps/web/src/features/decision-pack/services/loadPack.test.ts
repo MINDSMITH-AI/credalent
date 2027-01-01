@@ -35,6 +35,7 @@ const fake = vi.hoisted(() => ({
   roundPlan: vi.fn(),
   scorecard: vi.fn(),
   recommendations: vi.fn(),
+  ratings: vi.fn(async (): Promise<Record<string, { competencyId: string; rating: string }[]>> => ({})),
 }));
 vi.mock('@/server/workspace', () => ({
   inActiveWorkspace: async (fn: (c: object) => Promise<unknown>) =>
@@ -69,6 +70,7 @@ vi.mock('@/server/interviews', () => ({
     getRoundPlan: fake.roundPlan,
     getScorecard: fake.scorecard,
     submittedRecommendations: fake.recommendations,
+    submittedRatings: fake.ratings,
   }),
 }));
 vi.mock('@/server/evidence', () => ({
@@ -609,6 +611,38 @@ describe('loadPack', () => {
     } finally {
       fake.hires = new Map();
       fake.survivors = new Map();
+    }
+  });
+
+  // AIV-P1-801: an interview keeps the record it was held on, and the pack holds who that record is now.
+  // SAFETY: mutation check: matched interviews to members by the stored id alone -> this test failed (no finding)
+  it('someone merged after their interview keeps its scorecard and every rating on it', async () => {
+    fake.getPack.mockResolvedValue(stored());
+    fake.survivors = new Map([['before-merge', 'p1']]);
+    const held = { jobId: JOB, round: 1, roundName: null, interviewerUserId: AYESHA, createdAt: at };
+    fake.interviews.mockImplementation(async (_ctx: object, filter: string) =>
+      filter === 'completed' ? [{ ...held, id: id(41), candidateId: 'before-merge', status: 'completed' }] : [],
+    );
+    fake.ratings.mockResolvedValue({
+      [id(41)]: [
+        { competencyId: COST, rating: 'partly_shown' },
+        { competencyId: LLM, rating: 'not_shown' },
+      ],
+    });
+    try {
+      const pack = await loadPack(JOB, PACK);
+      expect(pack).toMatchObject({
+        members: [
+          {
+            candidateId: 'p1',
+            scorecards: [{ round: 1 }],
+            findings: [{ rating: 'partly_shown' }, { rating: 'not_shown' }],
+          },
+        ],
+      });
+    } finally {
+      fake.survivors = new Map();
+      fake.ratings.mockResolvedValue({});
     }
   });
 

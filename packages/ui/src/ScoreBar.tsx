@@ -95,7 +95,8 @@ export function ScoreWithUncertainty({
     // role="img" makes the children presentational, so the caption is read once, as the accessible name.
     // oxlint-disable-next-line jsx-a11y/prefer-tag-over-role -- a CSS-drawn bar, not an image file; ARIA img names it
     <span role="img" aria-label={caption} className="flex flex-wrap items-center gap-x-4 gap-y-1 text-body">
-      {compact && <span className="font-bold text-text tabular-nums">{scaleLabel(backed)}</span>}
+      {/* min-w-18 fits two digits, so the bars of a column start at one place (AIV-P1-801). */}
+      {compact && <span className="min-w-18 font-bold text-text tabular-nums">{scaleLabel(backed)}</span>}
       <Track solid={backed} upTo={upTo} />
       {compact ? (
         open && <span className="text-meta text-text-2 tabular-nums">{upToLabel(upTo)}</span>

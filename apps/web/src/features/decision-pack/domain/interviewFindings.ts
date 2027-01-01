@@ -25,31 +25,37 @@ export const countsInterview = (history: readonly HistoryStep[], by: Date) =>
 
 /**
  * The rating each interview gave each competency (its latest), by round. `history` is newest first, as the assessment
- * module returns it; `roundOf` holds the job's interviews with a submitted scorecard.
+ * module returns it; `roundOf` holds the job's interviews with a submitted scorecard of the people read. `scorecards`: the
+ * submitted ratings, for what the history leaves out: one that moved no score, or given before a merge (AIV-P1-801).
  */
 export function interviewFindings(
   history: readonly HistoryStep[],
   names: ReadonlyMap<string, string>,
   roundOf: ReadonlyMap<string, Round>,
+  scorecards: Readonly<Record<string, readonly { competencyId: string; rating: Rating }[]>> = {},
 ): InterviewFinding[] {
   const rated = new Set<string>();
   const found = new Map<string, InterviewFinding>();
+  const add = (competencyId: string, rating: Rating, { round, roundName }: Round) => {
+    const competency = names.get(competencyId);
+    // Two interviewers of one round who agree make one line.
+    if (competency) found.set(`${round}:${competencyId}:${rating}`, { round, roundName, competency, rating });
+  };
   for (const step of history) {
     const round = step.kind === 'interview' && roundOf.get(step.interviewId);
     if (!round) continue;
     for (const { competencyId, rating } of step.changes) {
       const key = `${step.interviewId}:${competencyId}`;
-      const competency = names.get(competencyId);
-      if (rated.has(key) || !rating || !competency) continue;
+      if (rated.has(key) || !rating) continue;
       rated.add(key);
-      // Two interviewers of one round who agree make one line.
-      found.set(`${round.round}:${competencyId}:${rating}`, {
-        round: round.round,
-        roundName: round.roundName,
-        competency,
-        rating,
-      });
+      add(competencyId, rating, round);
     }
+  }
+  for (const [interviewId, ratings] of Object.entries(scorecards)) {
+    const round = roundOf.get(interviewId);
+    if (!round) continue;
+    for (const { competencyId, rating } of ratings)
+      if (!rated.has(`${interviewId}:${competencyId}`)) add(competencyId, rating, round);
   }
   return [...found.values()].toSorted((a, b) => a.round - b.round || a.competency.localeCompare(b.competency));
 }

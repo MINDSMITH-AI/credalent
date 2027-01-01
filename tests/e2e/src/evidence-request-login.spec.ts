@@ -178,7 +178,10 @@ test('Scenario: Cancelling at GitHub, or an expired link, records nothing (keybo
   await page.goto(`/r/${token}`);
   await expect(page.getByRole('heading', { level: 2, name: '3. Prove your GitHub account' })).toBeVisible();
   await expect(page.getByRole('textbox', { name: /GitHub/ })).toHaveCount(0);
-  await page.getByRole('button', { name: 'Sign in with GitHub' }).press('Enter');
+  // Nobody signs in here, so `goto` does not wait for React: a press before it is lost.
+  const prove = page.getByRole('button', { name: 'Sign in with GitHub' });
+  await hydrated(prove);
+  await prove.press('Enter');
   await page.getByRole('button', { name: 'Cancel' }).press('Enter');
   await expect(page.getByText('GitHub sign-in was cancelled. Nothing was recorded.')).toBeVisible();
   await expect(page.getByRole('button', { name: 'Sign in with GitHub' })).toBeVisible();
@@ -199,7 +202,10 @@ test('Scenario: She signs in, the proof is recorded and the recruiter sees it (k
   });
   await page.goto(`/r/${token}`);
   await answerAsks(page);
-  await page.getByRole('button', { name: 'Sign in with GitHub' }).press('Enter');
+  // Nobody signs in here, so `goto` does not wait for React: a press before it is lost.
+  const prove = page.getByRole('button', { name: 'Sign in with GitHub' });
+  await hydrated(prove);
+  await prove.press('Enter');
   await page.getByRole('textbox', { name: 'Login' }).fill('Maria-Credalent-Example');
   await page.getByRole('button', { name: 'Authorize' }).press('Enter');
   await expect(page.getByText('GitHub account confirmed: maria-credalent-example')).toBeVisible();

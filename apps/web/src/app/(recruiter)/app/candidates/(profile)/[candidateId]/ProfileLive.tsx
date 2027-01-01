@@ -119,10 +119,9 @@ export function ProfileLive({
   const target = useHashTarget();
   const { jobId } = profile;
   const rows = next.row ? [next.row] : [];
-  const choose = useChooseController({ jobId, rows }, t('choose.defaultReason'), nothing);
+  const choose = useChooseController({ jobId, rows }, nothing);
   const pack = usePackController(
     { jobId, rows, packs: next.packs },
-    t('pack.defaultReason'),
     t('pack.defaultName', { job: profile.jobTitle }),
     nothing,
   );
@@ -308,7 +307,7 @@ export function ProfileLive({
               void request.onOpen([{ candidateId, name: profile.name, questionsOnly: true }]);
             }}
           />
-          {requestStatus?.state && (
+          {requestStatus?.state && !(requestStatus.state === 'draft' && request.status === 'sent') && (
             <RequestStatusLine
               state={requestStatus.state}
               failure={requestStatus.notDelivered}

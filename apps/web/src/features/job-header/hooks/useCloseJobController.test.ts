@@ -13,9 +13,8 @@ describe('useCloseJobController', () => {
     [{ ok: false, error: 'failed' } as const, false],
   ])('a refused reopen (%o) marks the card at the limit: %s', async (answer, atLimit) => {
     const closeJob = vi.fn(async () => answer);
-    const hook = renderHook(() =>
-      useCloseJobController(JOB, true, 'One more place.', '', { closeJob, loadUndecided: vi.fn() }),
-    );
+    const hook = renderHook(() => useCloseJobController(JOB, true, '', { closeJob, loadUndecided: vi.fn() }));
+    act(() => hook.result.current.onReasonChange('One more place.'));
     await act(async () => {
       await expect(hook.result.current.onConfirm()).rejects.toThrow();
     });
@@ -24,9 +23,7 @@ describe('useCloseJobController', () => {
 
   // AIV-P1-775 (F2)
   it('drops the reason error as soon as a reason is typed', async () => {
-    const hook = renderHook(() =>
-      useCloseJobController(JOB, false, '', '', { closeJob: vi.fn(), loadUndecided: vi.fn() }),
-    );
+    const hook = renderHook(() => useCloseJobController(JOB, false, '', { closeJob: vi.fn(), loadUndecided: vi.fn() }));
     await act(async () => void (await hook.result.current.onConfirm()));
     expect(hook.result.current.reasonError).toBe(true);
     act(() => hook.result.current.onReasonChange('The role is filled.'));
@@ -37,7 +34,7 @@ describe('useCloseJobController', () => {
   it('reads who still waits each time "Close job" opens, says so when it cannot, and never for a reopen', async () => {
     const loadUndecided = vi.fn(async (): Promise<{ applicationIds: string[] } | null> => ({ applicationIds: ['a1'] }));
     const services = { closeJob: vi.fn(), loadUndecided };
-    const hook = renderHook(() => useCloseJobController(JOB, false, 'Filled', '', services));
+    const hook = renderHook(() => useCloseJobController(JOB, false, '', services));
     expect(loadUndecided).not.toHaveBeenCalled();
     await act(async () => hook.result.current.onOpenChange(true));
     expect(hook.result.current.undecided).toEqual({ applicationIds: ['a1'] });
@@ -45,7 +42,7 @@ describe('useCloseJobController', () => {
     await act(async () => hook.result.current.onOpenChange(true));
     expect(hook.result.current.undecided).toBe('failed');
     expect(services.closeJob).not.toHaveBeenCalled();
-    const reopen = renderHook(() => useCloseJobController(JOB, true, 'More', '', services));
+    const reopen = renderHook(() => useCloseJobController(JOB, true, '', services));
     await act(async () => reopen.result.current.onOpenChange(true));
     expect(loadUndecided).toHaveBeenCalledTimes(2);
   });

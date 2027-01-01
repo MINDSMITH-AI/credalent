@@ -174,7 +174,7 @@ export function ReviewStage({
             <ScoreLine
               label={t('scorecard.effect.after')}
               score={proposed}
-              basis={<ValueBasis basis="observed" label={t('ranking.observed')} />}
+              basis={<ValueBasis basis="projection" label={t('insights.basis.projection')} />}
             />
           )}
         </div>
@@ -205,9 +205,8 @@ export function ReviewStage({
                   variant={quietSubmit || view.confirming ? 'secondary' : 'primary'}
                   // Stays enabled while the card is open: it is where Escape returns focus (WCAG 2.4.3).
                   id="submit-scorecard"
-                  disabled={
-                    view.saving === 'saving' || view.outcome === 'submitting' || submitted || view.previewBlock !== null
-                  }
+                  // Never for a running autosave: a press then was lost; the submit saves the draft first (AIV-P1-801).
+                  disabled={view.outcome === 'submitting' || submitted || view.previewBlock !== null}
                   {...(view.previewBlock && { 'aria-describedby': 'submit-waits' })}
                   onClick={view.onSubmit}
                 >
@@ -289,7 +288,7 @@ export function ReviewStage({
                     <ScoreLine
                       label={t('scorecard.effect.after')}
                       score={proposed}
-                      basis={<ValueBasis basis="observed" label={t('ranking.observed')} />}
+                      basis={<ValueBasis basis="projection" label={t('insights.basis.projection')} />}
                     />
                   )}
                   <div className="flex flex-col gap-1">
