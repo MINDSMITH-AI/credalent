@@ -17,15 +17,15 @@ Dev sends real email. Before each Send, read the address on the card.
 
 Make the CVs new each time, from made-up people, as PDF files. "Keep" means the case stays on dev from one run to the next.
 
-| Case                    | How to have it                                                                                           |
-| ----------------------- | -------------------------------------------------------------------------------------------------------- |
-| A hired person          | Keep. On the job with the 30 December 2026 hire. Nothing on that job is changed or sent                  |
-| A merged person         | Keep, same job: someone who reads "1 merged" and has answered an evidence request                        |
-| 11 competencies         | Keep: the same job's scoring guide has 11                                                                |
-| A CV in different words | New: it says "Ran 48 discovery interviews with merchants" where the guide says "Customer discovery"      |
-| A CV with no name       | New: the first line is a job title, and no line is a name. Also add one whose first line **is** the name |
-| A failed interview      | New: one competency rated "Not shown", one "Partly shown", "Do not recommend"                            |
-| A closed job            | The new job, closed at the end                                                                           |
+| Case                    | How to have it                                                                                                                                                              |
+| ----------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| A hired person          | Keep. On the job with the 30 December 2026 hire. Nothing on that job is changed or sent                                                                                     |
+| A merged person         | Keep, same job: someone who reads "1 merged" and has answered an evidence request. A merge made before AIV-P1-799 reached dev is not repaired: undo it and merge again once |
+| 11 competencies         | Keep: the same job's scoring guide has 11                                                                                                                                   |
+| A CV in different words | New: it says "Ran 48 discovery interviews with merchants" where the guide says "Customer discovery"                                                                         |
+| A CV with no name       | New: the first line is a job title, and no line is a name. Also add one whose first line **is** the name                                                                    |
+| A failed interview      | New: one competency rated "Not shown", one "Partly shown", "Do not recommend"                                                                                               |
+| A closed job            | The new job, closed at the end                                                                                                                                              |
 
 ## The walk
 
