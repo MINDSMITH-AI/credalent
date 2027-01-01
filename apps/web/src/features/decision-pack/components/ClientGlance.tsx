@@ -60,7 +60,7 @@ export function ClientGlance({
       <div className="flex flex-col gap-1 px-5 py-4">
         <p className="font-display text-section font-bold text-text">{t('yourShortlist', { job })}</p>
         <p className="text-meta text-text-2">
-          {t.rich('tapEach', {
+          {t.rich('chooseEach', {
             date: new Date(`${answerBy}T12:00:00Z`),
             nw: nowrap,
           })}

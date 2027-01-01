@@ -29,6 +29,7 @@ import {
 import { meetingToolOf, meetingUrlSchema, type MeetingTool } from '../domain/meetingLink.ts';
 import { BUILT_IN_PLAN, MAX_ROUNDS, roundCompetencies, roundPlanSchema, type RoundPlan } from '../domain/roundPlan.ts';
 import {
+  assessedRatings,
   scorecardCompetencyIds,
   scorecardDraftSchema,
   type Recommendation,
@@ -682,6 +683,25 @@ export function interviewUseCases(ports: Ports) {
         rows
           .filter((r) => !submittedEarly({ status: 'completed', scheduledAt: r.scheduledAt }, now()))
           .map((r) => [r.interviewId, r.recommendation]),
+      );
+    },
+
+    async submittedPartlyShown(ctx: WorkspaceContext, jobId: string): Promise<Record<string, string[]>> {
+      const job = await jobResource(ctx, jobId);
+      if (!job) return {};
+      // SAFETY: an interviewer is refused, and only competency ids leave here (AGENTS.md 1.3, 1.9).
+      await authorize(ctx, 'pack.view', job);
+      const store = storeFor(ctx.tx);
+      const held = (await store.list(ctx.workspaceId, ['completed'])).filter((i) => i.jobId === jobId);
+      const drafts = await store.listDrafts(
+        ctx.workspaceId,
+        held.map((i) => i.id),
+      );
+      return Object.fromEntries(
+        [...drafts].map(([id, draft]) => [
+          id,
+          assessedRatings(draft).flatMap((r) => (r.rating === 'partly_shown' ? [r.competencyId] : [])),
+        ]),
       );
     },
 

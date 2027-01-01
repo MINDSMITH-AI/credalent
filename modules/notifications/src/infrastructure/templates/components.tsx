@@ -655,7 +655,8 @@ export function EmailLayout({ copy, children }: { copy: LayoutCopy; children: Re
                           ...(copy.brandColor && { backgroundColor: fill.bg, color: fill.fg }),
                         }}
                       >
-                        <table role="presentation" cellPadding={0} cellSpacing={0} border={0} align={align}>
+                        {/* No `align`: it floats the table, and the headline then starts beside the name (AIV-P1-801). */}
+                        <table role="presentation" cellPadding={0} cellSpacing={0} border={0}>
                           <tbody>
                             <tr>
                               {copy.logoUrl ? (

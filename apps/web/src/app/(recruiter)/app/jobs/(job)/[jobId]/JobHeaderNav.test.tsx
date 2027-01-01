@@ -70,14 +70,7 @@ const view = (more: Partial<JobHeaderView>): JobHeaderView => ({
 const show = (more: Partial<JobHeaderView> = {}, applyLinks: ApplicationLinksView | null = null) =>
   render(
     <IntlProvider {...intl}>
-      <JobHeaderNav
-        view={view(more)}
-        canImport
-        applyLinks={applyLinks}
-        hired={false}
-        invitedOwner={null}
-        switcherJobs={[]}
-      />
+      <JobHeaderNav view={view(more)} canImport applyLinks={applyLinks} invitedOwner={null} switcherJobs={[]} />
     </IntlProvider>,
   );
 const day = () => screen.getByLabelText<HTMLInputElement>('Applications close');
@@ -123,6 +116,7 @@ describe('Scenario: Reopening asks for the applications close day', () => {
     expect(screen.queryByLabelText('Applications open')).toBeNull();
     expect(day().value).toBe('');
 
+    await userEvent.type(screen.getByLabelText(/Why is the job reopening/), 'One more place');
     closeJob.mockResolvedValueOnce({ ok: false, error: 'dayPast' });
     await userEvent.type(day(), '2026-12-01');
     await userEvent.click(screen.getByRole('button', { name: 'Reopen job' }));
@@ -136,7 +130,7 @@ describe('Scenario: Reopening asks for the applications close day', () => {
     expect(closeJob).toHaveBeenLastCalledWith({
       jobId: JOB,
       reopen: true,
-      reason: 'Reopened Senior AI Engineer',
+      reason: 'One more place',
       applicationsCloseOn: '2027-01-31',
     });
     expect(screen.queryByRole('dialog')).toBeNull();

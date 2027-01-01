@@ -915,3 +915,37 @@ describe('submittedRecommendations', () => {
     expect(store.submittedRecommendations).not.toHaveBeenCalled();
   });
 });
+
+const ratedAs = (rating: 'partly_shown' | 'clearly_shown') => ({ rating, note: 'Private words', questions: [] });
+
+// AIV-P1-801: what the client's page and the pack list as "partly shown".
+describe('submittedPartlyShown', () => {
+  // SAFETY: mutation check: removed the pack.view authorize -> this test failed (no call)
+  it('authorises pack.view on the job and returns competency ids only, of completed interviews on that job', async () => {
+    const { useCases, ports, store } = setup();
+    store.list = vi.fn(async () => [
+      { id: id(70), jobId: JOB.jobId },
+      { id: id(71), jobId: id(98) },
+    ]) as never;
+    store.listDrafts = vi.fn(
+      async () =>
+        new Map([
+          [
+            id(70),
+            {
+              competencies: [
+                { competencyId: RETRIEVAL, ...ratedAs('partly_shown') },
+                { competencyId: COST, ...ratedAs('clearly_shown') },
+              ],
+              recommendation: null,
+            },
+          ],
+        ]),
+    ) as never;
+    expect(await useCases.submittedPartlyShown(ctxAs('recruiter'), JOB.jobId)).toEqual({ [id(70)]: [RETRIEVAL] });
+    expect(ports.authorize).toHaveBeenCalledWith(ctxAs('recruiter'), 'pack.view', JOB);
+    expect(store.list).toHaveBeenCalledWith(expect.anything(), ['completed']);
+    expect(store.listDrafts).toHaveBeenCalledWith(expect.anything(), [id(70)]);
+    expect(await useCases.submittedPartlyShown(ctxAs('recruiter'), id(99))).toEqual({});
+  });
+});

@@ -557,7 +557,7 @@ const line = () =>
   [...(disclosure().parentElement?.children ?? [])].filter((el) => el !== disclosure()).map((el) => el.textContent);
 
 describe('One line of explanation, the detail behind "How this is ordered" (AIV-P1-255)', () => {
-  const SHORT = 'Ranked by the score backed by evidence: only inspected work counts. A claim counts 0.';
+  const SHORT = 'Ranked by the score backed by evidence: inspected work and interview ratings count. A claim counts 0.';
   const BASIS = 'Scores and needed levels met are counted from inspected work.';
 
   // SAFETY: mutation check: removed the ValueBasis from the one-line explanation -> both tests below failed
@@ -1148,9 +1148,9 @@ describe('Scenario: Request evidence previews first (AIV-P1-036)', () => {
     expect(fake.sendRequests).not.toHaveBeenCalled();
     // AIV-P1-517: the reason, each request's audit note.
     const reason = within(card).getByRole('textbox', { name: 'Reason, recorded in the audit log' });
-    // AIV-P1-689: filled in already, so Send is never off for a field below the fold; the person may replace it.
-    expect(reason).toHaveProperty('value', 'More evidence is needed for this assessment.');
-    await userEvent.clear(reason);
+    // AIV-P1-801, R24: the person's own words, so it starts empty and Send waits for it.
+    expect(reason).toHaveProperty('value', '');
+    expect(within(card).getByRole('button', { name: 'Send 3 requests' })).toHaveProperty('disabled', true);
     await userEvent.type(reason, 'Missing backlog evidence');
     await userEvent.click(within(card).getByRole('button', { name: 'Send 3 requests' }));
     expect(fake.sendRequests).toHaveBeenCalledExactlyOnceWith({
@@ -1238,6 +1238,7 @@ describe('Scenario: Preview, then confirm (AIV-P1-114)', () => {
     choosable();
     await pick('Sara Al Qahtani');
     await userEvent.click(within(bar()).getByRole('button', { name: 'Choose for interview' }));
+    await userEvent.type(within(preview()).getByRole('textbox', { name: 'Reason' }), 'First shortlist');
     await userEvent.click(within(preview()).getByRole('button', { name: 'Choose 1 for interview' }));
     const said = await screen.findByText(/^Nobody was chosen: they were removed from this job meanwhile\./);
     expect(said.closest('[role="alert"]')).toBeTruthy();
@@ -1267,12 +1268,12 @@ describe('Scenario: Preview, then confirm (AIV-P1-114)', () => {
     expect(text).toContain('Interviewers: you, until you schedule.');
     expect(text).not.toContain('Interviewer: You');
     const reason = within(preview()).getByRole<HTMLTextAreaElement>('textbox', { name: 'Reason' });
-    expect(reason.value).toBe('First shortlist');
+    // AIV-P1-801, R24: never filled in for the person.
+    expect(reason.value).toBe('');
     // Focus moves into the dialog, on Cancel (the design-system rule), so the keyboard path continues there.
     expect(document.activeElement).toBe(within(preview()).getByRole('button', { name: 'Cancel' }));
     expect(fake.choose).not.toHaveBeenCalled();
 
-    await userEvent.clear(reason);
     expect(preview().textContent).toContain('Give a reason for this choice');
     const confirm = within(preview()).getByRole<HTMLButtonElement>('button', { name: 'Choose 2 for interview' });
     expect(confirm.disabled).toBe(true);
@@ -1308,6 +1309,7 @@ describe('Scenario: "Invite all 3" from My desk is a preview first (AIV-P1-266)'
     // SAFETY: mutation check: removed dropInviteFromUrl’s call in Ranking -> this assertion failed
     // Read once: a reload after confirming does not reopen the preview.
     expect(window.location.search).toBe('');
+    await userEvent.type(within(preview()).getByRole('textbox', { name: 'Reason' }), 'First shortlist');
     await userEvent.click(within(preview()).getByRole('button', { name: 'Choose 3 for interview' }));
     expect(fake.choose).toHaveBeenCalledExactlyOnceWith({
       jobId: JOB,
@@ -1390,6 +1392,7 @@ describe('Scenario: An application from another job is refused (AIV-P1-114)', ()
     choosable();
     await pick('Sara Al Qahtani');
     await userEvent.click(within(bar()).getByRole('button', { name: 'Choose for interview' }));
+    await userEvent.type(within(preview()).getByRole('textbox', { name: 'Reason' }), 'First shortlist');
     await userEvent.click(within(preview()).getByRole('button', { name: 'Choose 1 for interview' }));
     expect(within(preview()).getByRole('alert').textContent).toContain(
       'This candidate has not applied to this job. Nothing was changed.',
@@ -1460,8 +1463,7 @@ describe('Scenario: Preview, then add (AIV-P2-010)', () => {
     await userEvent.type(name, 'Round 2 shortlist');
     // AIV-P1-165: the reason is audited with each addition, so a blank one blocks Confirm.
     const reason = within(preview()).getByRole('textbox', { name: 'Reason, recorded in the audit log' });
-    expect((reason as HTMLTextAreaElement).value).toBe('Shortlist for the hiring decision');
-    await userEvent.clear(reason);
+    expect((reason as HTMLTextAreaElement).value).toBe('');
     expect(confirm.disabled).toBe(true);
     expect(within(preview()).getByText('Give a reason for adding them')).toBeTruthy();
     await userEvent.type(reason, 'Shortlist for the hiring decision');
@@ -1504,6 +1506,10 @@ describe('Scenario: Add to an existing pack (AIV-P2-010)', () => {
     ).toBe(true);
     expect(preview().textContent).toContain('Sara Al QahtaniIn a decision pack');
     expect(preview().textContent).toContain('Huda RahmanNot yet scored, so not added: a pack holds each candidate’s');
+    await userEvent.type(
+      within(preview()).getByRole('textbox', { name: 'Reason, recorded in the audit log' }),
+      'Shortlist for the hiring decision',
+    );
     await userEvent.click(within(preview()).getByRole('button', { name: 'Add 1 to the pack' }));
     expect(fake.pack).toHaveBeenCalledExactlyOnceWith({
       jobId: JOB,
@@ -1519,6 +1525,10 @@ describe('Scenario: Cannot add from another job (AIV-P2-010)', () => {
     fake.pack.mockResolvedValue({ ok: false, error: 'notOnJob' });
     packable();
     await openPack('Sara Al Qahtani');
+    await userEvent.type(
+      within(preview()).getByRole('textbox', { name: 'Reason, recorded in the audit log' }),
+      'Shortlist for the hiring decision',
+    );
     await userEvent.click(within(preview()).getByRole('button', { name: 'Add 1 to the pack' }));
     expect(within(preview()).getByRole('alert').textContent).toContain(
       'This candidate has not applied to this job. Nothing was changed.',
@@ -2065,7 +2075,9 @@ describe('Feature: Results in Simple mode, laid out as R-Ranking 5.1 (AIV-P1-263
     // The headline names the top pick only when strictly ahead on backed evidence.
     expect(screen.getByRole('heading', { level: 2, name: 'Priya Nair leads on backed evidence' })).toBeTruthy();
     expect(
-      screen.getByText('Ranked by the score backed by evidence: only inspected work counts. A claim counts 0.'),
+      screen.getByText(
+        'Ranked by the score backed by evidence: inspected work and interview ratings count. A claim counts 0.',
+      ),
     ).toBeTruthy();
     // No assistant for this member (no provider): no strip.
     expect(screen.queryByText('Show a job’s ranking')).toBeNull();

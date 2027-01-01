@@ -23,6 +23,7 @@ import {
   decisionPackOf,
   shortlistRows,
   type DecisionState,
+  type InterviewerSaid,
   type SendPage,
   type SentShortlist,
   type ShortlistRow,
@@ -62,7 +63,7 @@ export async function shortlistIn(
   const rows = liveRows(toCandidateRows(applicants, assessedResults(ranking.rows, statuses), (id) => names.get(id)));
   // "3 not assessed yet" (AIV-P1-471): on the job, with no result; a headline never judges them.
   return {
-    rows: shortlistRows(rows),
+    rows: shortlistRows(rows, await interviewersSaid(ctx, jobId)),
     applicants: people,
     notAssessed: rows.length - assessedRows(rows).length,
     interviewed,
@@ -71,6 +72,23 @@ export async function shortlistIn(
       .filter((r) => r.score === null)
       .map((r) => ({ candidateId: r.personId, name: r.name, noEvidence: Boolean(r.noEvidence) })),
   };
+}
+
+/** What the interviewers recommended on the job's submitted scorecards, by person and round (AIV-P1-801). */
+async function interviewersSaid(ctx: WorkspaceContext, jobId: string): Promise<Map<string, InterviewerSaid[]>> {
+  const recommendations = await getInterviews().submittedRecommendations(ctx, jobId);
+  const said = new Map<string, InterviewerSaid[]>();
+  if (Object.keys(recommendations).length === 0) return said;
+  for (const i of await getInterviews().listInterviews(ctx, 'completed')) {
+    const recommendation = recommendations[i.id];
+    if (!recommendation) continue;
+    const rounds = [...(said.get(i.candidateId) ?? []), { round: i.round, roundName: i.roundName, recommendation }];
+    said.set(
+      i.candidateId,
+      rounds.toSorted((a, b) => a.round - b.round),
+    );
+  }
+  return said;
 }
 
 /**

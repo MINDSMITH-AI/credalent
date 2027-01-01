@@ -229,7 +229,9 @@ const rankCell =
 const nameCell = (jobId: string, duplicates?: DuplicatesView) => (row: CandidateRow) => (
   <NameCell row={row} jobId={jobId} duplicates={duplicates} compact />
 );
-const scoreCell = (retry: CvRetryView | undefined) => (row: CandidateRow) => <ScoreCell row={row} retry={retry} />;
+const scoreCell = (retry: CvRetryView | undefined) => (row: CandidateRow) => (
+  <ScoreCell row={row} retry={retry} compact />
+);
 const actionsCell =
   (
     jobId: string,
@@ -342,7 +344,7 @@ export function RankingTable({
         }),
       // A row assessed with nothing found says so with its "Re-assess" (AIV-P1-468).
       ...(column.id === 'score' && { cell: scoreCell(retry) }),
-      ...(column.id === 'gap' && { width: '10rem' }),
+      ...(column.id === 'candidate' && { width: '18rem' }),
       // The ceiling is a figure read from the assessment: its basis is stated once, in the header (AGENTS.md 1.7).
       ...(column.id === 'upTo' && { basis: { kind: 'observed' as const, label: t('observed') }, width: '8rem' }),
       // The date column names the workspace time zone it shows (AGENTS.md 3.9).
@@ -606,7 +608,8 @@ function NotAssessed({
   );
   return (
     <section aria-labelledby="not-assessed" className="flex flex-col gap-2">
-      <div className="flex flex-wrap items-center justify-between gap-3">
+      {/* Beside the heading, not at the end: the assistant's corner button covered it there (AIV-P1-801). */}
+      <div className="flex flex-wrap items-center gap-3">
         <h2 id="not-assessed" className="font-display text-section text-text">
           {t('notAssessed.count', { count: rows.length + view.uncounted })}
         </h2>

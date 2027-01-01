@@ -90,3 +90,21 @@ it('a stored brand colour heads the glance, with its readable text colour', () =
   expect(scope?.firstElementChild?.className).toContain('bg-agency');
   expect(screen.getByRole('img', { name: 'Gulf Talent Partners logo' }).className).toContain('bg-on-agency');
 });
+
+// AIV-P1-801, R31: "Tap Interview" stood beside a page whose button read "Move forward".
+it('names the answers by the words on the client page’s own buttons', () => {
+  render(
+    <IntlProvider {...intl}>
+      <ClientGlance
+        workspace="Falcon Pay"
+        client={null}
+        job="QA Engineer"
+        answerBy="2026-12-10"
+        members={[]}
+        branding={{ accent: null, logoSrc: null } as unknown as BrandingView}
+      />
+    </IntlProvider>,
+  );
+  const words = screen.getByText('Thu 10 Dec').parentElement?.textContent;
+  for (const choice of Object.values(intl.messages.clientPack.simple.choices)) expect(words).toContain(choice);
+});

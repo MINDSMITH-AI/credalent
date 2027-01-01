@@ -9,6 +9,7 @@ import {
   Input,
   Label,
   LockedButton,
+  Note,
   PreviewConfirmCard,
   SuccessBanner,
 } from '@credalent/ui';
@@ -29,11 +30,19 @@ import { RecipientFields } from './RecipientFields.tsx';
 // AIV-P1-218: 1 to 10 people, one fieldset each with "Add another person", the job's hiring owner offered first; one
 // link per person, all or nothing.
 
-type PackFacts = { job: string; count: number; competencies: number; decided: boolean };
+type PackFacts = {
+  job: string;
+  count: number;
+  competencies: number;
+  decided: boolean;
+  /** Whose written summary is not ready: the link goes out without it (AIV-P1-801). */
+  preparing: string[];
+};
 
 /** The trigger and the preview-confirm card: who gets a link, the links' expiry and the email preview. */
 export function ShareWithClient({ view, links, pack }: { view: ShareView; links: ClientLinks; pack: PackFacts }) {
   const t = useTranslations('decisionPack.share');
+  const format = useFormatter();
   const tEmail = useTranslations('emails.packShared');
   const tAsks = useTranslations(pack.decided ? 'emails.packShared.decided' : 'emails.packShared');
   const count = addressed(view.recipients);
@@ -60,6 +69,9 @@ export function ShareWithClient({ view, links, pack }: { view: ShareView; links:
         <RecipientFields view={view} nameHint={t('clientNameHint')} />
         <ReasonField value={view.reason} onChange={view.onReasonChange} />
         <p className="text-meta text-text-2">{t('expiry', { days: links.days, date: expiresAt })}</p>
+        {pack.preparing.length > 0 && (
+          <Note>{t('preparing', { names: format.list(pack.preparing, { type: 'conjunction' }) })}</Note>
+        )}
         {links.outbound && (
           <Card as="section" tone="inset" aria-label={t('emailPreview')} contentClassName="flex flex-col gap-2">
             <span className="flex flex-wrap items-center gap-2">

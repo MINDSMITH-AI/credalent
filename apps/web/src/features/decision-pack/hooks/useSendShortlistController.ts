@@ -14,7 +14,7 @@ import { useShortlistDraft } from './useShortlistDraft.ts';
  */
 export function useSendShortlistController(
   page: SendPage,
-  services: Pick<typeof send, 'sendShortlist' | 'undoSend' | 'previewShortlistEmail'> &
+  services: Pick<typeof send, 'sendShortlist' | 'previewShortlist' | 'undoSend' | 'previewShortlistEmail'> &
     Pick<typeof revoke, 'revokeClientLink' | 'reissueClientLink'> & { copy?: (text: string) => Promise<void> } = {
     ...send,
     ...revoke,
@@ -25,6 +25,7 @@ export function useSendShortlistController(
   const draft = useShortlistDraft(page);
   const sent = useSentShortlist(page, services, now);
   const [previewing, setPreviewing] = useState(false);
+  const [clientPage, setClientPage] = useState<SendView['clientPage']>({ status: 'loading' });
   const [pending, run] = usePending();
   const [error, setError] = useState<SendView['error']>(null);
   const [confirming, setConfirming] = useState(false);
@@ -35,7 +36,24 @@ export function useSendShortlistController(
     ...draft.view,
     ...sent.view,
     previewing,
-    onPreview: setPreviewing,
+    onPreview(open) {
+      setPreviewing(open);
+      if (!open || draft.candidateIds.length === 0) return;
+      setClientPage({ status: 'loading' });
+      const { candidateIds, recommended, answerBy, note } = draft.input;
+      void services
+        .previewShortlist({
+          jobId: page.jobId,
+          candidateIds,
+          recommended,
+          answerBy,
+          note,
+          recipientName: draft.view.recipients[0]?.name.trim() ?? '',
+        })
+        .catch(() => null)
+        .then((view) => setClientPage(view ? { status: 'ready', view } : { status: 'failed' }));
+    },
+    clientPage,
     canSend: draft.complete && !pending,
     pending,
     error,

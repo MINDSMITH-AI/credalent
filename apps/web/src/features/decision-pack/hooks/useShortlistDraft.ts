@@ -20,8 +20,10 @@ export function useShortlistDraft(page: SendPage) {
   const [remind, setRemind] = useState(page.outbound);
   const [note, setNote] = useState('');
 
-  // Read as the person types (AIV-P1-477): each field says what it lacks, and Send stays off until none does.
+  // Send stays off until no field lacks anything (AIV-P1-477); a field says so only once it was left (AIV-P1-801).
   const errors = recipientErrors(recipients);
+  const [left, setLeft] = useState<ReadonlySet<string>>(() => new Set());
+  const wasLeft = (i: number, field: 'name' | 'email') => left.has(`${recipients[i]?.key}:${field}`);
   const noteTooLong = note.trim().length > NOTE_MAX;
   // In rank order, as the page lists them.
   const candidateIds = page.rows.filter((r) => ticked.has(r.candidateId)).map((r) => r.candidateId);
@@ -35,6 +37,7 @@ export function useShortlistDraft(page: SendPage) {
     | 'onEveryone'
     | 'recipients'
     | 'onRecipientChange'
+    | 'onRecipientBlur'
     | 'onAdd'
     | 'onRemove'
     | 'errors'
@@ -61,6 +64,8 @@ export function useShortlistDraft(page: SendPage) {
         rows.map((r, i) => (i === index ? { ...r, [field]: value, owner: field === 'email' ? false : r.owner } : r)),
       );
     },
+    onRecipientBlur: (index, field) =>
+      setLeft((current) => toggled(current, `${recipients[index]?.key}:${field}`, true)),
     onAdd:
       recipients.length < RECIPIENTS_MAX
         ? () => {
@@ -71,7 +76,10 @@ export function useShortlistDraft(page: SendPage) {
     onRemove(index) {
       setRecipients((rows) => rows.filter((_, i) => i !== index));
     },
-    errors,
+    errors: errors.map(({ name, email }, i) => ({
+      ...(name && wasLeft(i, 'name') && { name }),
+      ...(email && wasLeft(i, 'email') && { email }),
+    })),
     answerBy,
     onAnswerBy: setAnswerBy,
     remind,

@@ -131,3 +131,14 @@ describe('Scenario: The roles page shows what the code allows', () => {
     expect((await axe.run(container, { rules: { 'color-contrast': { enabled: false } } })).violations).toEqual([]);
   });
 });
+
+// AIV-P1-801, R9: the trail ended in "Team" on the Roles page.
+it.each([true, false])(
+  'the Roles breadcrumb ends in "Roles"; "Team" is a link only for who may open it (%s)',
+  async (manages) => {
+    show(await TeamHeader({ current: 'roles', manages }));
+    const trail = within(screen.getByRole('navigation', { name: 'Breadcrumb' }));
+    expect(trail.getAllByRole('listitem').at(-1)?.textContent).toContain('Roles');
+    expect(trail.queryByRole('link', { name: 'Team' }) !== null).toBe(manages);
+  },
+);

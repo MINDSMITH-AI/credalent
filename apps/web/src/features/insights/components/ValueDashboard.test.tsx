@@ -106,6 +106,21 @@ describe('Feature: Interviews per hire (AIV-P2-025)', () => {
     }
   });
 
+  // AIV-P1-801, R8: the card stretched to the metrics beside it and spread its bars over the empty space.
+  it('is as tall as its content, whatever stands beside it', () => {
+    show(
+      <NorthStarCard
+        rounds={rounds}
+        reading={northStar()}
+        passLine={{ basis: 'baseline', value: 12.6 }}
+        baseline={null}
+      />,
+    );
+    const card = screen.getByRole('region', { name: 'Interviews per hire' });
+    expect(card.className).toContain('self-start');
+    expect(card.innerHTML).not.toContain('justify-between gap-6');
+  });
+
   it('Scenario: The explanation is honest about the baseline', () => {
     show(
       <NorthStarCard

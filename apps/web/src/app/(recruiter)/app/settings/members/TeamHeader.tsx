@@ -30,7 +30,19 @@ export async function TeamHeader({ current, workspace, manages = false, leads = 
               <Link key="settings" href="/app/settings">
                 {t('shell.nav.settings')}
               </Link>,
-              t('shell.nav.team'),
+              ...(current === 'roles'
+                ? [
+                    // Only for who may open the people list: for anyone else it answers 403.
+                    manages ? (
+                      <Link key="team" href="/app/settings/members">
+                        {t('shell.nav.team')}
+                      </Link>
+                    ) : (
+                      t('shell.nav.team')
+                    ),
+                    t('members.rolesPage.title'),
+                  ]
+                : [t('shell.nav.team')]),
             ]}
           />
         }

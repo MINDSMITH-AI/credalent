@@ -20,6 +20,7 @@ describe('useSendShortlistController: a new link', () => {
       useSendShortlistController(page as unknown as SendPage, {
         reissueClientLink: async () => answer,
         sendShortlist: unused,
+        previewShortlist: unused,
         undoSend: unused,
         previewShortlistEmail: unused,
         revokeClientLink: unused,

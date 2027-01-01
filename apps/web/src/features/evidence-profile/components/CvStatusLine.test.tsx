@@ -69,3 +69,27 @@ describe('CvStatusLine (AIV-P1-468)', () => {
     expect(screen.getByRole('button', { name: 'Try again for Daniel Novak' }).querySelector('svg')).toBeTruthy();
   });
 });
+
+const compact = (cv: CvView) =>
+  render(
+    <IntlProvider {...intl}>
+      <CvStatusLine cv={cv} name="Daniel Novak" compact />
+    </IntlProvider>,
+  );
+
+// AIV-P1-801, R3: in the ranking's score column the whole sentence, which cannot wrap, widened the table past its card.
+describe('compact, in a table cell', () => {
+  it.each([
+    [undefined, 'CV read, nothing found', 'We read this CV but found nothing'],
+    [2, 'CV lines not used', '2 lines from this CV were read'],
+  ])('uncited %s: short words, the whole sentence kept in the tooltip', (uncited, words, whole) => {
+    compact({ state: 'nothingFound', retry: null, ...(uncited && { uncited }) });
+    expect(screen.getByText(words).parentElement?.title).toContain(whole);
+  });
+
+  it('any other status wraps inside its cell', () => {
+    compact({ state: 'budgetUsed', retry: null });
+    expect(screen.getByText(/daily AI budget/).className).toContain('whitespace-normal');
+    expect(screen.getByText(/daily AI budget/).parentElement?.className).toContain('max-w-52');
+  });
+});

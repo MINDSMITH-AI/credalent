@@ -69,6 +69,15 @@ const steps = () => within(screen.getByRole('navigation', { name: 'Stages of thi
 /** The meta line under the title, its separators drawn as dots. */
 const meta = () => screen.getByText('Engineering').parentElement?.textContent?.replace(/\s+/g, ' ');
 
+// AIV-P1-801, R21
+it('with no team and no location the line starts with its first fact, never a separator', () => {
+  const bare = { ...qa, job: { ...qa.job, team: null, location: null } } as Header;
+  show(null, { h: bare });
+  const line = screen.getByText('Hiring owner: Head of Engineering').parentElement?.textContent ?? '';
+  expect(line.trim()).toMatch(/^Hiring owner/);
+  expect(line).not.toMatch(/·\s*·/);
+});
+
 describe('JobHeader: application days (AIV-P3-017)', () => {
   const days = { applicationsOpenOn: '2026-12-14', applicationsCloseOn: '2026-12-31' };
   const at = (published: boolean, now: string) =>

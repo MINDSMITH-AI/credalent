@@ -35,6 +35,7 @@ const fake = vi.hoisted(() => ({
   roundPlan: vi.fn(),
   scorecard: vi.fn(),
   recommendations: vi.fn(),
+  partlyShown: vi.fn(async (): Promise<Record<string, string[]>> => ({})),
 }));
 vi.mock('@/server/workspace', () => ({
   inActiveWorkspace: async (fn: (c: object) => Promise<unknown>) =>
@@ -69,6 +70,7 @@ vi.mock('@/server/interviews', () => ({
     getRoundPlan: fake.roundPlan,
     getScorecard: fake.scorecard,
     submittedRecommendations: fake.recommendations,
+    submittedPartlyShown: fake.partlyShown,
   }),
 }));
 vi.mock('@/server/evidence', () => ({

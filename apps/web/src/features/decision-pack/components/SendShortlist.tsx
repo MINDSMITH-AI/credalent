@@ -23,7 +23,7 @@ import { useId, type ReactNode } from 'react';
 import type { BrandingView } from '@/features/branding/domain/branding.ts';
 import { jobPageHref } from '@/features/job-header/domain/jobHeader.ts';
 import { packHref } from '@/features/ranking/domain/pack.ts';
-import { recommendedFirst } from '../domain/client.ts';
+import { clientPageOf } from '../domain/client.ts';
 import { NOTE_MAX } from '../domain/pack.ts';
 import {
   defaultTicks,
@@ -68,8 +68,9 @@ import { SentShortlist } from './SentShortlist.tsx';
 //   decision" opens the pack's page, where the preview-confirm card with each person's reason already is, as a decision
 //   is recorded on a pack (none exists before one is made from the ranking); with no one at Interview or no approved
 //   guide it says why and hides the steps it cannot complete. No artboard draws this block;
-// - "Preview as Huda" opens the client's page (ClientPage.tsx, board S.7) in a dialog drawn from the draft, its answers
-//   disabled, not the stored pack's preview page: nothing, not even a pack, exists before "Send";
+// - "Preview as Huda" opens the client's page (ClientPage.tsx, board S.7) in a dialog, its answers disabled, from the view
+//   the send would store now (`previewShortlist`): nothing, not even a pack, exists before "Send" (AIV-P1-801);
+// - each person's row says what their interviewers recommended (AIV-P1-801), which the board does not draw;
 // - AIV-P1-471: under each ticked person, "Recommend <name> to the client", off by default; only those read
 //   "Recommended" on the client's page. The board draws no such choice: it marked the first card, which read the
 //   ranking's order as the recruiter's view (AGENTS.md 1.5).
@@ -189,28 +190,39 @@ export function SendShortlist({ page, view, branding }: { page: SendPage; view: 
         closeLabel={tPack('share.close')}
         className="sm:max-w-295"
       >
-        {/* The client's page itself (AIV-P1-269), drawn from the draft with its answers disabled. */}
-        <ClientPage
-          choices={null}
-          logoSrc={branding.logoSrc}
-          brand={{ color: branding.brandColor, onColor: branding.onBrand }}
-          page={{
-            workspace: page.workspace,
-            accent: branding.accent,
-            client: glance.client,
-            job: page.job,
-            location: page.location,
-            applicants: page.applicants,
-            notAssessed: page.notAssessed,
-            interviewed: chosen.some((m) => m.interview),
-            // The scoring guide's count, with nobody ticked too: every ranked row is scored on all of it.
-            competencyCount: page.rows[0]?.atLevel.of,
-            answerBy: view.answerBy,
-            recruiter: page.sender || null,
-            note: view.note.trim() || null,
-            members: recommendedFirst(chosen, view.recommended),
-          }}
-        />
+        {/* The client's page itself (AIV-P1-269), its answers disabled: the view the send would store now (AIV-P1-801).
+            With nobody ticked there is no one to read, so only the page around them is drawn. */}
+        {chosen.length > 0 && view.clientPage.status !== 'ready' ? (
+          <p role={view.clientPage.status === 'failed' ? 'alert' : 'status'} className="text-body text-text">
+            {t(view.clientPage.status === 'failed' ? 'previewFailed' : 'previewLoading')}
+          </p>
+        ) : (
+          <ClientPage
+            choices={null}
+            logoSrc={branding.logoSrc}
+            brand={{ color: branding.brandColor, onColor: branding.onBrand }}
+            page={
+              chosen.length > 0 && view.clientPage.status === 'ready'
+                ? clientPageOf({ ...view.clientPage.view, accent: branding.accent })
+                : {
+                    workspace: page.workspace,
+                    accent: branding.accent,
+                    client: glance.client,
+                    job: page.job,
+                    location: page.location,
+                    applicants: page.applicants,
+                    notAssessed: page.notAssessed,
+                    interviewed: false,
+                    // The scoring guide's count: every ranked row is scored on all of it.
+                    competencyCount: page.rows[0]?.atLevel.of,
+                    answerBy: view.answerBy,
+                    recruiter: page.sender || null,
+                    note: view.note.trim() || null,
+                    members: [],
+                  }
+            }
+          />
+        )}
       </Dialog>
     </div>
   );
@@ -265,6 +277,7 @@ function ConfirmSend({
         <li>{t('confirmPeople', { count: chosen.length, names: chosen.map((r) => r.name ?? '').join(', ') })}</li>
         <li>{t('confirmTo', { emails: view.recipients.map((r) => r.email.trim()).join(', ') })}</li>
         <li>{t('confirmLink', { days: page.linkDays })}</li>
+        <li>{t('confirmSummaries')}</li>
       </ul>
       <EmailPreview email={view.email} to={view.recipients.map((r) => r.email.trim())} />
       <ReasonField value={view.reason} onChange={view.onReasonChange} />
@@ -377,6 +390,15 @@ function Candidates({ rows, view, jobId }: { rows: ShortlistRow[]; view: SendVie
                         ? t('decisionPack.send.verifiedNone')
                         : t('decisionPack.send.verified', { percent: r.verified })}
                     </span>
+                    {/* What each interviewer recommended, in words (AIV-P1-801): it informs, and nobody is left out. */}
+                    {r.interviewers.map((said) => (
+                      <span key={`${said.round}:${said.recommendation}`} className="text-meta text-text">
+                        {t('decisionPack.summary.interviewer', {
+                          round: said.roundName ?? t('interviews.roundNumber', { n: said.round }),
+                          recommendation: t(`scorecard.recommendations.${said.recommendation}`, { round: said.round }),
+                        })}
+                      </span>
+                    ))}
                   </span>
                   <ReviewBadge review={r.suggestion} label={t(`ranking.suggestion.${r.suggestion}`)} />
                 </span>
@@ -462,6 +484,7 @@ function Recipients({ page, view, name }: { page: SendPage; view: SendView; name
                 aria-describedby={errors.name ? `${id}-${row.key}-name-error` : undefined}
                 value={row.name}
                 onChange={(event) => view.onRecipientChange(i, 'name', event.target.value)}
+                onBlur={() => view.onRecipientBlur(i, 'name')}
               />
               {errors.name && error(`${id}-${row.key}-name-error`, tShare('nameRequired'))}
             </div>
@@ -476,6 +499,7 @@ function Recipients({ page, view, name }: { page: SendPage; view: SendView; name
                 aria-describedby={errors.email ? `${id}-${row.key}-email-error` : undefined}
                 value={row.email}
                 onChange={(event) => view.onRecipientChange(i, 'email', event.target.value)}
+                onBlur={() => view.onRecipientBlur(i, 'email')}
               />
               {errors.email &&
                 error(

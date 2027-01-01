@@ -962,3 +962,21 @@ describe('List pages (AIV-P1-760)', () => {
     expect(css.lastIndexOf('@media', start)).toBe(css.lastIndexOf('@media screen and (width >= 64rem)', start));
   });
 });
+
+// AIV-P1-801, R17: a sticky cell keeps its menu in its own layer, so the next row's details were drawn over it.
+it('a row’s actions cell rises above the rows after it while its menu is open', () => {
+  render(
+    <DataTable
+      caption="Applications"
+      columns={[
+        ...nameColumn(false),
+        { id: 'actions', header: 'Actions', actions: true, cell: () => <button aria-expanded="true">Open</button> },
+      ]}
+      rows={inbox.slice(0, 1)}
+      getRowId={(r) => r.id}
+      emptyMessage="None"
+    />,
+  );
+  const cell = screen.getByRole('button', { name: 'Open' }).closest('td');
+  expect(cell?.className).toContain('has-aria-expanded:z-10');
+});

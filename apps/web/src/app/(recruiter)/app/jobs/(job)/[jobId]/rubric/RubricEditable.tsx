@@ -18,7 +18,6 @@ import { useSkillUpgradeController } from '@/features/rubric/hooks/useSkillUpgra
 type Props = {
   jobId: string;
   /** Names the job in the approval's default reason (AIV-P1-290). */
-  jobTitle: string;
   rubric: RubricView;
   hiringOwner: string | null;
   invitedOwner: string | null;
@@ -47,7 +46,6 @@ type Props = {
  */
 export function RubricEditable({
   jobId,
-  jobTitle,
   rubric,
   hiringOwner,
   invitedOwner,
@@ -68,17 +66,12 @@ export function RubricEditable({
   const panel = decisionPanel(rubric, approver, canEdit, hiringOwner !== null);
   const { review, canReturn, withOwner } = panel;
   const canSend = panel.canSend && outbound;
-  const t = useTranslations('rubric.decide');
   const tr = useTranslations('rubric');
   const titles = useTranslations('mcp.titles');
   const ta = useTranslations('assistant');
   // Null for members who may not ask: then no assistant strip is drawn.
   const ask = useAskAssistant();
-  const decision = useRubricDecisionController(
-    jobId,
-    review,
-    review && jobTitle ? t('defaultReason', { version: review.version, job: jobTitle }) : '',
-  );
+  const decision = useRubricDecisionController(jobId, review);
   const view = approverView(rubric, link);
   return (
     <>

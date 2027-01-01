@@ -42,14 +42,22 @@ const links = (over: Partial<ClientLinks> = {}): ClientLinks => ({
   ...over,
 });
 
-function Harness({ value, decided = false }: { value: ClientLinks; decided?: boolean }) {
+function Harness({
+  value,
+  decided = false,
+  preparing = [],
+}: {
+  value: ClientLinks;
+  decided?: boolean;
+  preparing?: string[];
+}) {
   const view = useShareController({ jobId: id(1), packId: id(2) }, value.hiringOwner);
   return (
     <>
       <ShareWithClient
         view={view}
         links={value}
-        pack={{ job: 'Senior AI Engineer', count: 3, competencies: 4, decided }}
+        pack={{ job: 'Senior AI Engineer', count: 3, competencies: 4, decided, preparing }}
       />
       <LinkedOnce view={view} />
       <ClientLinksList view={view} links={value} />
@@ -57,10 +65,10 @@ function Harness({ value, decided = false }: { value: ClientLinks; decided?: boo
   );
 }
 
-async function open(value = links(), decided = false) {
+async function open(value = links(), decided = false, preparing: string[] = []) {
   render(
     <IntlProvider {...intl}>
-      <Harness value={value} decided={decided} />
+      <Harness value={value} decided={decided} preparing={preparing} />
     </IntlProvider>,
   );
   await userEvent.click(screen.getByRole('button', { name: 'Share pack' }));
@@ -79,6 +87,15 @@ describe('AIV-P1-778: a decided pack asks for no decision', () => {
     const dialog = await open(links(), true);
     expect(dialog.textContent).toContain('Shortlist with decisions: Senior AI Engineer');
     expect(dialog.textContent).not.toMatch(/your decision|choose who/i);
+  });
+});
+
+describe('Scenario: R31 I am warned before sharing an unfinished page (AIV-P1-801)', () => {
+  it('names whose written summary is not ready, and says nothing when all are', async () => {
+    const dialog = await open(links(), false, ['Sara Al Qahtani']);
+    expect(dialog.textContent).toContain('The written summary is not ready for Sara Al Qahtani.');
+    cleanup();
+    expect((await open()).textContent).not.toContain('not ready');
   });
 });
 

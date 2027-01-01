@@ -8,22 +8,15 @@ import { sendRubricForApproval } from '../services/sendRubricForApproval.ts';
 /**
  * The approval panel (AIV-P1-014, ADR-014): approve the version, return a sent one with a note, or send a draft to the
  * hiring owner. "Approve rubric" opens a preview with a reason field (AIV-P1-165); nothing changes on the server until
- * its Confirm, "Return version N" or "Send to the hiring owner" is chosen. Until the approver edits it, the reason is
- * the current `defaultReason` (AIV-P1-290), so a newer version's default replaces an older one; editable text the
- * approver confirms, never an approval on its own.
+ * its Confirm, "Return version N" or "Send to the hiring owner" is chosen. The approver's reason starts empty
+ * (AIV-P1-801).
  */
-export function useRubricDecisionController(
-  jobId: string,
-  review: ReviewView | null,
-  defaultReason = '',
-): RubricDecisionView {
+export function useRubricDecisionController(jobId: string, review: ReviewView | null): RubricDecisionView {
   const router = useRouter();
   const [returning, setReturning] = useState(false);
   const [note, setNote] = useState('');
   const [approving, setApproving] = useState(false);
-  // Null until the approver edits it: the field then reads the current default (AIV-P1-290).
-  const [typed, setTyped] = useState<string | null>(null);
-  const reason = typed ?? defaultReason;
+  const [reason, setReason] = useState('');
   const [keepOff, setKeepOff] = useState(false);
   const [status, setStatus] = useState<RubricDecisionView['status']>('idle');
   const [decided, setDecided] = useState<RubricDecisionView['decided']>(null);
@@ -52,8 +45,8 @@ export function useRubricDecisionController(
     if ('error' in result) return setStatus(result.error);
     setDecided({ version: review.version, inForce: review.approvedVersion !== null });
     setStatus('note' in decision ? 'returned' : 'approved');
-    // The next version's approval starts from its own default.
-    if ('reason' in decision) setTyped(null);
+    // The next version's approval needs a reason of its own.
+    if ('reason' in decision) setReason('');
     setReturning(false);
     router.refresh();
   };
@@ -69,11 +62,10 @@ export function useRubricDecisionController(
       setApproving(open);
       if (!open) return;
       setStatus('idle');
-      if (!typed?.trim()) setTyped(null);
       setKeepOff(false);
     },
     reason,
-    onReason: setTyped,
+    onReason: setReason,
     keepOff,
     onKeepOff: setKeepOff,
     onApprove: () => decide({ reason, keepOffJobsPage: keepOff }),

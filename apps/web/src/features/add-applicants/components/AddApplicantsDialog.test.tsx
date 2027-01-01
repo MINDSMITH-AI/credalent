@@ -405,3 +405,22 @@ describe('A zip or a folder (AIV-P2-166)', () => {
     expect(await onSelectFolder.mock.calls[0]?.[0]).toEqual([{ file, path: 'cv.pdf' }]);
   });
 });
+
+// AIV-P1-801, R18: after adding 3 CVs the two refused ones read "0 of 2 uploaded", and "Add 1 person" stood beside
+// "3 CVs ready" while the check ran.
+describe('Scenario: R18 The upload count is right', () => {
+  it('with only refused files left it counts those, and no upload', () => {
+    show({ readyCount: 0, unsavedCount: 2, failedCount: 2 });
+    expect(screen.getByText('2 files could not be used')).toBeTruthy();
+    expect(screen.queryByText(/0 of 2/)).toBeNull();
+  });
+
+  it('the button names a number only once every CV is checked', () => {
+    const check = { files: 1, people: 1, adds: 1, merged: 0, submitted: 0, repeats: new Set<string>() };
+    show({ readyCount: 3, unsavedCount: 3, failedCount: 0, check, checking: true });
+    expect(screen.getByRole('button', { name: 'Add CVs' })).toBeTruthy();
+    cleanup();
+    show({ readyCount: 3, unsavedCount: 3, failedCount: 0, check: { ...check, adds: 3 } });
+    expect(screen.getByRole('button', { name: 'Add 3 people' })).toBeTruthy();
+  });
+});

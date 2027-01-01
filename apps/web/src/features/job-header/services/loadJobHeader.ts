@@ -3,7 +3,6 @@ import { isAdmin, recruits, ForbiddenError } from '@credalent/workspaces';
 import { z } from 'zod';
 import { getAssessment } from '@/server/assessment';
 import { getIdentity } from '@/server/auth';
-import { getDecisions } from '@/server/decisions';
 import { getJobs } from '@/server/jobs';
 import { clientName, getWorkspaces, inActiveWorkspace } from '@/server/workspace';
 import { calibrationProgress } from '../domain/jobHeader.ts';
@@ -34,17 +33,6 @@ export async function loadJobHeader(id: string) {
         ? await getWorkspaces().listJobInvitations(ctx, id)
         : [];
     const jobScoped = !recruits(ctx.role);
-    // A hire is recorded on a decided pack: the close confirm's default reason says so (AIV-P1-290). Only admins and
-    // recruiters close a job, and a closed job offers reopen, so only an open job's admins and recruiters read it.
-    // shortcut: reads each decided pack in full to learn whether a hire is recorded; add a hire flag to listPacks'
-    // summary when the decisions contract next changes.
-    const decided =
-      header && !jobScoped && header.job.stage !== 'closed'
-        ? (await getDecisions().listPacks(ctx, id)).filter((p) => p.status === 'decided')
-        : [];
-    const hired = (await Promise.all(decided.map((p) => getDecisions().getPack(ctx, p.id)))).some(
-      (pack) => (pack?.hires.length ?? 0) > 0,
-    );
     // Calibrate's step line (AIV-P2-071): interviewers may not read it (`calibration.view`), so theirs says "Optional".
     const calibration =
       header && ctx.role !== 'interviewer'
@@ -63,7 +51,6 @@ export async function loadJobHeader(id: string) {
       client: await clientName(ctx, header?.job.clientId ?? null),
       // The same facts as the Jobs list's (AIV-P1-283), in the same transaction.
       facts: header ? (await loadJobFacts(ctx, [header.job.id])).get(header.job.id) : undefined,
-      hired,
       // shortcut: the list is read with the job on every job page, so a job added in another tab shows after a reload; fetch it
       // when the switcher opens if the extra read shows in the page's time.
       switcher: header ? await loadSwitcherJobs(ctx) : [],
@@ -73,7 +60,7 @@ export async function loadJobHeader(id: string) {
     };
   });
   if (!result) return null;
-  const { header, calibration, client, facts, hired, switcher, members, invited, jobScoped } = result.value;
+  const { header, calibration, client, facts, switcher, members, invited, jobScoped } = result.value;
   if (!header || !facts) return { missing: jobScoped ? ('forbidden' as const) : ('notFound' as const) };
   const owner = header.job.hiringOwnerUserId && (await getIdentity().getUser(header.job.hiringOwnerUserId));
   // shortcut: one identity read per hiring-owner member, as the members screen does; batch it with identity.
@@ -91,7 +78,6 @@ export async function loadJobHeader(id: string) {
     calibration,
     client,
     facts,
-    hired,
     switcher,
     ownerChange,
     hiringOwner: owner ? (owner.displayName ?? owner.email) : null,

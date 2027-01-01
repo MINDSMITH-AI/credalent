@@ -56,7 +56,6 @@ const show = (more: Partial<Parameters<typeof RubricEditable>[0]> = {}) =>
     <IntlProvider {...intl}>
       <RubricEditable
         jobId="0190d4a2-0000-7000-8000-000000000001"
-        jobTitle="Platform Engineer"
         rubric={rubric}
         hiringOwner={null}
         invitedOwner={null}

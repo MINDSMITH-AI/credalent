@@ -16,7 +16,16 @@ export function NotYet() {
   return <NotAvailable label={t('notYetAvailable')} />;
 }
 
-export function ScoreCell({ row, retry }: { row: CandidateRow; retry?: CvRetryView | undefined }) {
+export function ScoreCell({
+  row,
+  retry,
+  compact = false,
+}: {
+  row: CandidateRow;
+  retry?: CvRetryView | undefined;
+  /** In the ranked table's narrow score column: a CV's status never widens it (AIV-P1-801). */
+  compact?: boolean;
+}) {
   const t = useTranslations();
   // Not scored yet: the row says where its CV is and, where a person can act, offers "Try again" (AIV-P1-165 §7).
   if (!row.score && row.cv)
@@ -25,6 +34,7 @@ export function ScoreCell({ row, retry }: { row: CandidateRow; retry?: CvRetryVi
         cv={row.cv}
         name={labelName(row, t('ranking.unnamed'), t('ranking.nameNotReadFile', { file: row.fileName ?? '' }))}
         retry={retry}
+        compact={compact}
       />
     );
   if (!row.score)

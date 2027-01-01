@@ -309,7 +309,10 @@ export function AddApplicantsDialog(props: AddApplicantsDialogProps) {
                 {props.unsavedCount > 0 && (
                   <>
                     {allReady && <CircleCheck aria-hidden="true" className="size-5" />}
-                    {t('status', { ready: props.readyCount, total: props.unsavedCount, failed: props.failedCount })}
+                    {/* With only refused files left after a save, "0 of 2 uploaded" read as a failed save (AIV-P1-801). */}
+                    {props.failedCount === props.unsavedCount
+                      ? t('onlyFailed', { count: props.failedCount })
+                      : t('status', { ready: props.readyCount, total: props.unsavedCount, failed: props.failedCount })}
                   </>
                 )}
               </output>
@@ -425,7 +428,8 @@ export function AddApplicantsDialog(props: AddApplicantsDialogProps) {
                 aria-describedby={hint ? hintId : undefined}
               >
                 <Plus aria-hidden="true" className="size-4" />
-                {t('submit', { count: check.adds })}
+                {/* No number until every CV is checked: a part of the count contradicted the ready one (AIV-P1-801). */}
+                {t('submit', { count: props.checking ? 0 : check.adds })}
               </Button>
             )
           }

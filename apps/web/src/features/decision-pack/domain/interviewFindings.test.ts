@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { countsInterview, shownInInterview, withInterviews } from './interviewFindings.ts';
+import { countsInterview, shownInInterview, withInterviews, interviewFindings } from './interviewFindings.ts';
 
 // AIV-P1-785: which statements name an interview as their source. Synthetic ids only.
 const names = new Map([
@@ -64,5 +64,33 @@ describe('countsInterview', () => {
     ['a re-assessment', step({ kind: 'assessed', to: 55 }), false],
   ])('%s: %s', (_case, only, counted) => {
     expect(countsInterview([only], joined)).toBe(counted);
+  });
+});
+
+// AIV-P1-801, R31: a Partly shown moves no score, so the history never holds it and the client's page left it out.
+describe('a rating of Partly shown', () => {
+  const asked = new Map([
+    ['c1', 'Stakeholder communication'],
+    ['c2', 'User stories'],
+  ]);
+  const rounds = new Map([['i1', { round: 1, roundName: null }]]);
+  it('is a finding from the scorecard, in its round; an interview not of these people, or an unknown competency, is not', () => {
+    expect(interviewFindings([], asked, rounds, { i1: ['c1', 'gone'], other: ['c2'] })).toEqual([
+      { round: 1, roundName: null, competency: 'Stakeholder communication', rating: 'partly_shown' },
+    ]);
+  });
+
+  it('gives way to the same interview’s rating in the history', () => {
+    const step = {
+      kind: 'interview' as const,
+      at: new Date('2026-12-01T08:00:00.000Z'),
+      actorId: null,
+      interviewId: 'i1',
+      from: 50,
+      to: 55,
+      fromUpper: null,
+      changes: [{ competencyId: 'c1', from: null, to: null, rating: 'clearly_shown' as const, note: null }],
+    };
+    expect(interviewFindings([step], asked, rounds, { i1: ['c1'] }).map((f) => f.rating)).toEqual(['clearly_shown']);
   });
 });

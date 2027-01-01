@@ -7,22 +7,19 @@ import { loadUndecided } from '../services/undecided.ts';
 /**
  * "Close job" or "Reopen job" in the job header (AIV-P1-206): the required reason, then Confirm, the only thing that
  * writes. A confirm with no reason says so and writes nothing; a failed save keeps the reason so it can be tried again.
- * Until the person edits it, the reason is the current `defaultReason` (AIV-P1-290); cleared, it starts from the default
- * again when the dialog reopens. Reopening also asks for the day applications close (AIV-P1-725), starting from `closeDay`;
+ * The reason starts empty: the audit log holds the person's own words, never ours (AIV-P1-801).
+ * Reopening also asks for the day applications close (AIV-P1-725), starting from `closeDay`;
  * a refused day says why beside the field and changes nothing.
  */
 export function useCloseJobController(
   jobId: string,
   reopen: boolean,
-  defaultReason = '',
   closeDay = '',
   services = { closeJob, loadUndecided },
 ): CloseJobView {
   const router = useRouter();
   const [open, setOpen] = useState(false);
-  // Null until the person edits it: the field then reads the current default (AIV-P1-290).
-  const [typed, setTyped] = useState<string | null>(null);
-  const reason = typed ?? defaultReason;
+  const [reason, setReason] = useState('');
   const [reasonError, setReasonError] = useState(false);
   const [atLimit, setAtLimit] = useState(false);
   const [closeOn, setCloseOn] = useState(closeDay);
@@ -45,11 +42,10 @@ export function useCloseJobController(
           () => setUndecided('failed'),
         );
       }
-      if (next && !typed?.trim()) setTyped(null);
     },
     undecided,
     reason,
-    onReasonChange: setTyped,
+    onReasonChange: setReason,
     // Gone as soon as a reason is typed (AIV-P1-775).
     reasonError: reasonError && !reason.trim(),
     closeOn,
@@ -81,7 +77,7 @@ export function useCloseJobController(
         throw new Error(result.error);
       }
       setOpen(false);
-      setTyped(null);
+      setReason('');
       router.refresh();
       return true;
     },

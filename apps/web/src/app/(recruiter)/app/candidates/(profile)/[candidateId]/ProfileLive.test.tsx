@@ -44,6 +44,10 @@ vi.mock('@/features/interviews/services/planNextRound.ts', () => ({ planNextRoun
 
 const retryCv = vi.hoisted(() => vi.fn());
 vi.mock('@/features/evidence-profile/services/retryCv.ts', () => ({ retryCv }));
+const request = vi.hoisted(() => ({ status: 'idle' }));
+vi.mock('@/features/evidence-requests/hooks/useEvidenceRequestController.ts', () => ({
+  useEvidenceRequestController: () => ({ status: request.status, people: [], onOpen: vi.fn() }),
+}));
 
 afterEach(cleanup);
 
@@ -103,4 +107,29 @@ it('a person named since their CV stopped is assessed only after the preview is 
   expect(retryCv).not.toHaveBeenCalled();
   await userEvent.click(screen.getByRole('button', { name: 'Assess fully' }));
   expect(retryCv).toHaveBeenCalledExactlyOnceWith({ kind: 'reassess', candidateId: PERSON, jobId: 'j1' });
+});
+
+// AIV-P1-801, R26: the page's own "Draft" chip stood above "Evidence request sent" until it was read again.
+it('a request just sent by link no longer reads "Draft"', async () => {
+  request.status = 'idle';
+  const props = {
+    profile: { jobId: 'j1', jobTitle: 'Senior AI Engineer', name: 'Layla Haddad', cv: null, applicationId: 'a1' },
+    candidateId: PERSON,
+    next: { row: null, rows: [], packs: [], offers: {}, interview: null },
+    requestStatus: { state: 'draft', notDelivered: null },
+  } as unknown as ComponentProps<typeof ProfileLive>;
+  const intl = await intlConfig('en', 'Asia/Dubai');
+  const page = (p = props) => (
+    <IntlProvider {...intl}>
+      <ProfileLive {...p} />
+    </IntlProvider>
+  );
+  const { rerender } = render(page());
+  expect(screen.getByText('Draft')).toBeTruthy();
+  request.status = 'sent';
+  rerender(page());
+  expect(screen.queryByText('Draft')).toBeNull();
+  // The page read again with the sent request.
+  rerender(page({ ...props, requestStatus: { state: 'sentByLink', notDelivered: null } } as unknown as typeof props));
+  expect(screen.getByText('Sent by link')).toBeTruthy();
 });

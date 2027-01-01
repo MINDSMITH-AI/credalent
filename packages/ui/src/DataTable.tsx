@@ -258,9 +258,10 @@ export function DataTable<Row>({
                 className={cx(
                   cellBase,
                   column.numeric ? 'tabular-nums' : undefined,
-                  // The actions stay in view at the end of a table wider than its card (AIV-P1-787).
+                  // The actions stay in view at the end of a table wider than its card (AIV-P1-787). A sticky cell holds
+                  // its open menu in its own layer, so while open it goes above the rows drawn after it (AIV-P1-801).
                   column.actions
-                    ? 'sticky end-0 bg-surface text-end group-has-checked/row:bg-surface-subtle'
+                    ? 'sticky end-0 bg-surface text-end has-aria-expanded:z-10 group-has-checked/row:bg-surface-subtle'
                     : 'text-start',
                   (column.nowrap || column.actions) && 'whitespace-nowrap',
                 )}

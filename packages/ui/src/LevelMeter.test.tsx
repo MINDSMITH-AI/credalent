@@ -27,6 +27,16 @@ describe('LevelMeter', () => {
     expect(segments(container).filter((s) => s.classList.contains('bg-text'))).toHaveLength(4);
   });
 
+  // AIV-P1-801, R3: 11 fixed segments pushed the ranking's last columns off its card.
+  it.each([6, 11])('a count of %i takes the width of five levels, its words under it', (of) => {
+    const { container } = render(<LevelMeter level={2} of={of} label={`2 of ${of}`} />);
+    const track = container.querySelector('[aria-hidden="true"]');
+    expect(track?.className).toContain('w-20.5');
+    expect(segments(container)).toHaveLength(of);
+    for (const s of segments(container)) expect(s.className).toContain('flex-1');
+    expect(track?.parentElement?.className).toContain('flex-col');
+  });
+
   it('draws 14 by 8 px segments, the .cr-str pip', () => {
     const { container } = render(<LevelMeter level={2} label="2 of 5" />);
     for (const s of segments(container)) expect(s.className).toMatch(/\bh-2\b.*\bw-3\.5\b|\bw-3\.5\b.*\bh-2\b/);
