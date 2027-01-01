@@ -382,11 +382,17 @@ describe("Scenario: R2 A merged person's answered request", () => {
     ];
     const [[first], [theirs]] = [await own(fatima), await own(daniel)];
     const { mergeId } = await merge(fatima, daniel);
-    // Daniel proves his GitHub account through his request while the two are one person.
-    await admin.execute(sql`insert into evidence.github_proof_state (workspace_id, request_id, state_hash, expires_at, used_at)
-      values (${gulf}, ${theirs?.id ?? ''}, ${'a'.repeat(64)}, '2026-11-22T09:00:00Z', '2026-11-22T09:00:00Z')`);
-    await admin.execute(sql`insert into evidence.github_proof (workspace_id, candidate_id, request_id, account_id, login, proven_at)
-      values (${gulf}, ${fatima}, ${theirs?.id ?? ''}, 4242, 'daniel-novak', '2026-11-22T09:00:00Z')`);
+    // Each proves a GitHub account through their own request while the two are one person: a proof is kept under the
+    // person its request is on at the time.
+    for (const [request, on, login] of [
+      [theirs?.id ?? '', fatima, 'daniel-novak'],
+      [first?.id ?? '', daniel, 'fatima-hammadi'],
+    ]) {
+      await admin.execute(sql`insert into evidence.github_proof_state (workspace_id, request_id, state_hash, expires_at, used_at)
+        values (${gulf}, ${request}, ${crypto.randomUUID().replaceAll('-', '').repeat(2)}, '2026-11-22T09:00:00Z', '2026-11-22T09:00:00Z')`);
+      await admin.execute(sql`insert into evidence.github_proof (workspace_id, candidate_id, request_id, account_id, login, proven_at)
+        values (${gulf}, ${on}, ${request}, 4242, ${login}, '2026-11-22T09:00:00Z')`);
+    }
     await admin.execute(sql`update evidence.request set status = 'closed' where id = ${theirs?.id ?? ''}`);
     await admin.execute(sql`insert into evidence.request
       (id, workspace_id, candidate_id, job_id, requested_by, status, sent_at, created_at)
@@ -394,10 +400,13 @@ describe("Scenario: R2 A merged person's answered request", () => {
     const candidates = await contract<CandidatesContract>('people', 'getCandidates');
     await inWorkspace((ctx) => candidates.unmergePeople(ctx, mergeId, 'Synthetic: two people after all'));
     expect(await own(daniel)).toEqual([{ id: theirs?.id, status: 'closed' }]);
-    const proofs = await admin.execute<{ candidate_id: string }>(
-      sql`select candidate_id from evidence.github_proof where request_id = ${theirs?.id ?? ''}`,
+    const proofs = await admin.execute<{ candidate_id: string; login: string }>(
+      sql`select candidate_id, login from evidence.github_proof where login in ('daniel-novak', 'fatima-hammadi') order by login`,
     );
-    expect([...proofs]).toEqual([{ candidate_id: daniel }]);
+    expect([...proofs]).toEqual([
+      { candidate_id: daniel, login: 'daniel-novak' },
+      { candidate_id: fatima, login: 'fatima-hammadi' },
+    ]);
     expect(await own(fatima)).toEqual([
       { id: first?.id, status: 'closed' },
       { id: expect.any(String), status: 'sent' },

@@ -103,6 +103,8 @@ async function exchange(tx: Tx, workspaceId: string, a: string, b: string) {
 }
 
 /** Whether a request this merge gave the survivor is no longer theirs: only a later merge's exchange takes one. */
+// shortcut: if an admin shortened "Merge undo days" between the two merges, the later one can expire first and the older
+// stays refused; offer both undos together if that is ever seen.
 async function exchangedSince(tx: Tx, workspaceId: string, moved: Moved, survivorId: string) {
   const given = [...moved.requestIds, ...moved.exchangedRequests.map((e) => e.merged)];
   if (given.length === 0) return false;
