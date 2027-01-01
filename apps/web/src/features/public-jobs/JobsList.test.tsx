@@ -200,6 +200,15 @@ it('keeps the bookmarks and says so when they cannot be loaded', async () => {
   expect(sessionStorage.getItem('credalent.savedJobs')).toBe('["closed-job"]');
 });
 
+it('says the load failed above the saved jobs it can still show', async () => {
+  sessionStorage.setItem('credalent.savedJobs', '["real-estate-sales-consultant-3f9a1c0b2d4e"]');
+  loadSavedJobs.mockRejectedValue(new Error('offline'));
+  renderList();
+  await userEvent.click(await screen.findByRole('radio', { name: 'Saved here (1)' }));
+  expect(screen.getByRole('link', { name: 'Real Estate Sales Consultant' })).toBeDefined();
+  expect(screen.getByText('We could not load jobs. Try again.')).toBeDefined();
+});
+
 it('has no pager under "Saved here", which is not paged', async () => {
   renderList({ pageCount: 3 });
   expect(screen.getByRole('navigation', { name: 'Pages' })).toBeDefined();

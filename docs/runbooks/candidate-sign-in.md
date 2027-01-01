@@ -47,7 +47,7 @@ In the Microsoft Entra admin center, switch to the `credalentdev` external tenan
 1. **App registrations → New registration.** Name `credalent-candidates-dev`. Supported account types: **Accounts in this organizational directory only**. Redirect URI: platform **Web**, `http://localhost:3001/api/candidate-auth/callback/entra`. Register.
 2. **Authentication → Add URI:** `https://ca-credalent-web-dev.bravesmoke-ad66bcc1.uaenorth.azurecontainerapps.io/api/candidate-auth/callback/entra`. Leave implicit grant off (the app uses the authorization code flow with PKCE). Save.
 3. **API permissions:** match the recruiter app: Microsoft Graph delegated `openid`, `profile` and `email`, then **Grant admin consent**.
-4. Copy the **Application (client) id** into "What exists" above.
+4. Keep the **Application (client) id** for step 4; do not write it here.
 
 ### 2. Create the client secret and store it in Key Vault
 
@@ -72,8 +72,8 @@ In the Microsoft Entra admin center, switch to the `credalentdev` external tenan
 
 ### 4. Give the web app the candidate settings
 
-1. Open a PR that sets the default of `entraCandidateClientId` in `infra/main.bicep` to the client id from step 1 (it is not a secret). Keeping it in the template means a later apply without the parameter does not turn candidate sign-in off again.
-2. After it merges, apply `infra/main.bicep` as in [infra/README.md](../../infra/README.md) (what-if first). The web app then gets `AUTH_ENTRA_CANDIDATE_CLIENT_ID` and the Key Vault reference for `AUTH_ENTRA_CANDIDATE_CLIENT_SECRET`; the app identity already has Key Vault Secrets User.
+1. Apply dev as in [infra/README.md](../../infra/README.md) (what-if first), adding `-p entraCandidateClientId=<client id>` (the id from step 1) after `-p infra/dev.bicepparam`. Owner follow-up: the parameter file does not read it from the shell yet, so **pass it on every later apply too**, or that apply turns candidate sign-in off again.
+2. The web app then gets `AUTH_ENTRA_CANDIDATE_CLIENT_ID` and the Key Vault reference for `AUTH_ENTRA_CANDIDATE_CLIENT_SECRET`; the app identity already has Key Vault Secrets User.
 
 ### 5. Run the owner checks and record them
 

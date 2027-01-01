@@ -50,6 +50,8 @@ export function JobBrowser({
           },
         ]}
       />
+      {/* Saved cards the page already holds still show while the rest are asked for, or did not come. */}
+      {onlySaved && selected && savedLoad !== 'ready' && <output>{t(`candidate.jobs.${savedLoad}`)}</output>}
       {!selected ? (
         onlySaved ? (
           <output>

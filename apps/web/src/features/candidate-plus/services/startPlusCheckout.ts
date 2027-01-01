@@ -30,8 +30,8 @@ export const startPlusCheckout = sessionEntry(
     if (!isSignedUp(await accounts.withAccount(userId, (ctx) => accounts.getMyAccount(ctx))))
       redirect(signUpHref(PLUS_CHECKOUT) as Route);
     // SAFETY: mutation check: removed this refusal -> "sells nothing new while no Plus tool is built" failed
-    // shortcut: a renewal that ends between this read and Stripe's answer could still open a new page; move the rule
-    // into startCheckout's own lock if that ever shows.
+    // shortcut: a renewal that ends between this read and startCheckout taking its lock could still open a new page;
+    // move the rule inside that lock if it ever shows.
     if (!PLUS_ON_SALE && (await getPlusPlan(userId)).status !== 'past_due') redirect('/candidates/plans');
     try {
       return (await getPlusPayments()?.startCheckout(userId)) ?? 'failed';
