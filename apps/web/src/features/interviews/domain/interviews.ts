@@ -176,18 +176,33 @@ export type PlanNextView = {
   onPlan: (interviewId: string) => void;
 };
 
+/** Off the job, or decided against: no round to offer. */
+const NO_ROUND: readonly string[] = ['not_advanced', 'withdrawn', 'removed', 'in_pool'];
+/** Whether another round may still be offered to an application: one rule for the list, the scorecard and the profile. */
+// SAFETY: mutation check: ignored `hired` -> person-status.test.ts "every page reads the hire" failed ("next round").
+export const mayMeetAgain = (stage: string, hired: boolean) => !hired && !NO_ROUND.includes(stage);
+
 /**
  * Each completed row's next round on its job's plan (`plans`, round names by job), unless the same application has an
- * interview in that round or a later one among `rows` (ongoing and completed: a cancelled one plans nothing).
+ * interview in that round or a later one among `rows` (ongoing and completed: a cancelled one plans nothing), or is not
+ * among `open`: hired, decided against or off the job (`mayMeetAgain`).
  */
-export function withNextRounds(completed: InterviewRow[], rows: InterviewRow[], plans: Map<string, (string | null)[]>) {
+export function withNextRounds(
+  completed: InterviewRow[],
+  rows: InterviewRow[],
+  plans: Map<string, (string | null)[]>,
+  open: ReadonlySet<string>,
+) {
   return completed.map((row) => {
     const plan = plans.get(row.jobId);
     const planned = rows.some((r) => r.applicationId === row.applicationId && r.round > row.round);
     const next = row.round + 1;
     return {
       ...row,
-      nextRound: plan && next <= plan.length && !planned ? { round: next, name: plan[next - 1] ?? null } : null,
+      nextRound:
+        plan && next <= plan.length && !planned && open.has(row.applicationId)
+          ? { round: next, name: plan[next - 1] ?? null }
+          : null,
     };
   });
 }

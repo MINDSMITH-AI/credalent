@@ -13,7 +13,7 @@ type T = Awaited<ReturnType<typeof getTranslations>>;
  * One line of the file. Only these fields exist, so no email, phone, CV text, file or note can reach it (AGENTS.md 1.9):
  * a candidate's file name, which stands in for an unread name on screen, is not here either.
  */
-export type ExportRow = Pick<CandidateRow, 'name' | 'stage'> & {
+export type ExportRow = Pick<CandidateRow, 'name' | 'stage' | 'hired'> & {
   score: {
     rank: number;
     tiedTo?: number;
@@ -54,7 +54,7 @@ export function rankingCsv(t: T, { exportedAt, guideVersion, rows }: RankingExpo
   const lines = [
     COLUMNS.map((column) => t(`ranking.export.columns.${column}`)),
     [t('ranking.export.intro')],
-    ...rows.map(({ name, stage, score }) => [
+    ...rows.map(({ name, stage, score, hired }) => [
       // A claims-only band reads "3–5", as on screen: never a single rank its order does not hold.
       score
         ? score.tiedTo
@@ -66,7 +66,7 @@ export function rankingCsv(t: T, { exportedAt, guideVersion, rows }: RankingExpo
       score ? String(score.upperBound) : na,
       score ? t('ranking.meetsNeed', { meets: score.meetsNeed, count: score.competencyCount }) : na,
       score ? String(score.missingCount) : na,
-      t(`ranking.stages.${shownStage({ stage, score })}`),
+      t(`ranking.stages.${shownStage({ stage, score, ...(hired && { hired }) })}`),
       guideVersion === null ? na : String(guideVersion),
       exportedAt.toISOString(),
     ]),

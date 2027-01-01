@@ -49,6 +49,7 @@ import {
   IconButton,
   Menu,
   type MenuItem,
+  Note,
   PageHeader,
   ScoreWithUncertainty,
   Skeleton,
@@ -397,6 +398,7 @@ export function CandidateProfile({
             ))}
           </ul>
         </nav>
+        {view.closed && <Note className="max-w-none">{t('jobHeader.closedBanner')}</Note>}
         {rename && <SuccessBanner>{rename.done && t('candidateProfile.name.done')}</SuccessBanner>}
         {banner}
         <GlanceSummary

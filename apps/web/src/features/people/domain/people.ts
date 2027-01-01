@@ -47,13 +47,21 @@ export const ALL_JOBS = 'all';
  * in a live process again and shown. The job's own ranking keeps them either way, badged.
  */
 export const inLiveView = (row: CandidateRow) =>
-  !row.archived || row.inPack === true || row.stage === 'interview' || row.stage === 'round2_shortlist';
+  !row.archived ||
+  row.hired === true ||
+  row.inPack === true ||
+  row.stage === 'interview' ||
+  row.stage === 'round2_shortlist';
 
 // An undecided shortlist pack is past Round 1 interviews (the Gherkin "Sorted furthest along first") but not past a
 // recorded Round 2 shortlist, which a decided pack leads to; then the higher backed score.
 const IN_PACK = PROGRESS.indexOf('interview') + 0.5;
 const progress = ({ row }: PersonJob) =>
-  row.inPack ? Math.max(IN_PACK, PROGRESS.indexOf(row.stage)) : PROGRESS.indexOf(row.stage);
+  row.hired
+    ? PROGRESS.length
+    : row.inPack
+      ? Math.max(IN_PACK, PROGRESS.indexOf(row.stage))
+      : PROGRESS.indexOf(row.stage);
 const backed = ({ row }: PersonJob) => row.score?.backedScore ?? -1;
 const furtherFirst = (a: PersonJob, b: PersonJob) => progress(b) - progress(a) || backed(b) - backed(a);
 // AIV-P1-776: a row with nothing cited is listed after every scored one, never left out (AGENTS.md 1.5); the same order
@@ -147,12 +155,13 @@ export function statusOf(row: PersonRow): Exclude<StatusTab, 'all'> | null {
 export const onStatusTab = (rows: PersonRow[], tab: StatusTab) =>
   tab === 'all' ? rows : rows.filter((row) => statusOf(row) === tab);
 
-/** Where a person stands now, by the job their row shows. "Hired" is not a stage Credalent records, so it has no group. */
-export const STAGES = ['applied', 'evidence', 'interview', 'decision'] as const;
+/** Where a person stands now, by the job their row shows. */
+export const STAGES = ['applied', 'evidence', 'interview', 'decision', 'hired'] as const;
 export type StageGroup = (typeof STAGES)[number];
 export const parseStage = (value: string | null): StageGroup | null => STAGES.find((s) => s === value) ?? null;
 
 export function stageGroup({ job: { row } }: PersonRow): StageGroup | null {
+  if (row.hired) return 'hired';
   if (row.inPack) return 'decision';
   switch (row.stage) {
     case 'new':

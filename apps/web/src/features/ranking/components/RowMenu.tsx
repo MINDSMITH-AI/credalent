@@ -8,6 +8,7 @@ import Link from 'next/link';
 import { Reread } from '@/features/evidence-profile';
 import type { CvRetryView } from '@/features/evidence-profile/domain/cvStatus.ts';
 import type { RereadView } from '@/features/evidence-profile/domain/reread.ts';
+import type { PlanNextView } from '@/features/interviews/domain/interviews.ts';
 import { labelName, type CandidateRow } from '../domain/ranking.ts';
 import { useNextStep } from './NextActionCell.tsx';
 
@@ -26,6 +27,7 @@ export function RowMenu({
   rereadView,
   onInvite,
   onRequest,
+  planNext,
   onRestore,
   restoring,
   onRemove,
@@ -39,6 +41,8 @@ export function RowMenu({
   /** The next step's previews (AIV-P1-266, AIV-P1-264); absent for a member who may not take them. */
   onInvite?: (() => void) | undefined;
   onRequest?: (() => void) | undefined;
+  /** Plans the round the next step names, then opens Interviews (AIV-P1-799). */
+  planNext?: PlanNextView | undefined;
   /** "Restore to job" on a removed row (AIV-P1-465): puts it back at once, as an undo; the page says so after. */
   onRestore?: (() => void) | undefined;
   restoring?: boolean | undefined;
@@ -56,7 +60,10 @@ export function RowMenu({
   const problem = target && retry?.problemFor(target);
   const icon = 'size-4';
   const step = useNextStep(row, jobId);
-  const stepAction = step?.handler === 'invite' ? onInvite : step?.handler === 'request' ? onRequest : undefined;
+  const after = step?.planAfter;
+  const plan = after && planNext && (() => planNext.onPlan(after));
+  const stepAction =
+    step?.handler === 'invite' ? onInvite : step?.handler === 'request' ? onRequest : plan || undefined;
   const items: MenuItem[] = [
     // SAFETY: invite and request only open their previews (AGENTS.md 1.5); Restore undoes a removal (AIV-P1-465).
     ...(row.removal
@@ -81,7 +88,7 @@ export function RowMenu({
               icon: <ArrowRight className={icon} />,
               // Each href is built from opaque ids, which typed routes cannot check.
               ...(stepAction
-                ? { onSelect: stepAction }
+                ? { onSelect: stepAction, disabled: Boolean(plan && planNext?.pending) }
                 : { link: <Link href={step.href as Route} aria-label={step.name} /> }),
             } as MenuItem,
           ]

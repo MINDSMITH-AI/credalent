@@ -1,6 +1,6 @@
 import { DbQueryError, type Tx } from '@credalent/db/client';
 import { enqueue } from '@credalent/db/outbox';
-import { and, asc, count, eq, inArray, sql } from 'drizzle-orm';
+import { and, asc, count, eq, inArray, ne, sql } from 'drizzle-orm';
 import { z } from 'zod';
 import { EvidenceRecordedV1 } from '../contracts/index.ts';
 import { githubProof, item, keptRead, mergedPullRequest, outbox, request, source } from './schema.ts';
@@ -9,6 +9,8 @@ import { githubProof, item, keptRead, mergedPullRequest, outbox, request, source
 const movedSchema = z.strictObject({
   sourceIds: z.array(z.uuid()),
   requestIds: z.array(z.uuid()),
+  /** Open requests on one job that changed places (AIV-P1-799): the merged record's, then the survivor's. */
+  exchangedRequests: z.array(z.strictObject({ merged: z.uuid(), survivor: z.uuid() })).default([]),
   /** The requests whose GitHub proof moved; absent on a merge stored before proofs. */
   proofRequestIds: z.array(z.uuid()).default([]),
   /** Reads kept while held (AIV-P2-160) that moved; absent on a merge stored before them. */
@@ -76,6 +78,58 @@ async function moveRequests(tx: Tx, workspaceId: string, fromId: string, toId: s
     )
     .returning({ id: request.id });
   return rows.map((r) => r.id);
+}
+
+/** How far an open request got: an answer outranks a question, and a question sent outranks a draft nobody has seen. */
+const reached = (status: string) => (status === 'answered' ? 2 : status === 'draft' ? 0 : 1);
+
+/** Gives request `a` the candidate of `b` and the other way round. `a` is closed meanwhile: one may be open per person and job. */
+async function exchange(tx: Tx, workspaceId: string, a: string, b: string) {
+  const rows = await tx
+    .select({ id: request.id, candidateId: request.candidateId, status: request.status })
+    .from(request)
+    .where(and(eq(request.workspaceId, workspaceId), inArray(request.id, [a, b])))
+    .for('update');
+  const [first, second] = [rows.find((r) => r.id === a), rows.find((r) => r.id === b)];
+  if (!first || !second) return;
+  const set = (id: string, values: Partial<typeof request.$inferInsert>) =>
+    tx
+      .update(request)
+      .set(values)
+      .where(and(eq(request.workspaceId, workspaceId), eq(request.id, id)));
+  await set(a, { candidateId: second.candidateId, status: 'closed' });
+  await set(b, { candidateId: first.candidateId });
+  await set(a, { status: first.status });
+}
+
+/**
+ * Where both people have an open request for one job, the survivor keeps the one that got further (AIV-P1-799): a draft
+ * or an unanswered question of theirs never hides the other's answer. Theirs waits on the merged record for an undo.
+ */
+// SAFETY: mutation check: returned [] here, as it was -> person-status.test.ts "wins over a request still draft" and
+// "still sent" failed (every page read the survivor's own request).
+// shortcut: an answer that arrives later on the survivor's own exchanged request stays on the merged record until an
+// undo; read both if a recruiter reports one.
+async function exchangeRequests(tx: Tx, workspaceId: string, fromId: string, toId: string) {
+  const open = await tx
+    .select({ id: request.id, candidateId: request.candidateId, jobId: request.jobId, status: request.status })
+    .from(request)
+    .where(
+      and(
+        eq(request.workspaceId, workspaceId),
+        inArray(request.candidateId, [fromId, toId]),
+        ne(request.status, 'closed'),
+      ),
+    )
+    .orderBy(asc(request.id));
+  const exchanged: Moved['exchangedRequests'] = [];
+  for (const merged of open.filter((r) => r.candidateId === fromId)) {
+    const survivor = open.find((r) => r.candidateId === toId && r.jobId === merged.jobId);
+    if (!survivor || reached(merged.status) <= reached(survivor.status)) continue;
+    await exchange(tx, workspaceId, survivor.id, merged.id);
+    exchanged.push({ merged: merged.id, survivor: survivor.id });
+  }
+  return exchanged;
 }
 
 /** A proof of a GitHub account is the person's (AIV-P2-111): all of them move, a request left behind too. */
@@ -164,12 +218,15 @@ export function createEvidenceRecords(now: () => Date = () => new Date()) {
           if (!kept(error)) throw error;
         }
       }
+      const exchangedRequests = await exchangeRequests(tx, workspaceId, fromId, toId);
       const requestIds = await moveRequests(tx, workspaceId, fromId, toId);
       const proofRequestIds = await moveProofs(tx, workspaceId, fromId, toId);
       const keptReads = await moveKept(tx, workspaceId, fromId, toId);
       await reassess(tx, workspaceId, toId, `merge:${mergeId}:${toId}`);
       return {
-        moved: { sourceIds, requestIds, proofRequestIds, kept: keptReads } satisfies z.infer<typeof movedSchema>,
+        moved: { sourceIds, requestIds, exchangedRequests, proofRequestIds, kept: keptReads } satisfies z.infer<
+          typeof movedSchema
+        >,
         count: sourceIds.length,
       };
     },
@@ -177,6 +234,13 @@ export function createEvidenceRecords(now: () => Date = () => new Date()) {
     async restore(tx: Tx, workspaceId: string, fromId: string, toId: string, stored: unknown, mergeId: string) {
       const moved = movedSchema.parse(stored);
       for (const id of moved.sourceIds) await moveSource(tx, workspaceId, id, toId, fromId);
+      for (const { merged, survivor } of moved.exchangedRequests)
+        try {
+          await tx.transaction((sp) => exchange(sp, workspaceId, survivor, merged));
+        } catch (error) {
+          // The survivor was asked again since: their new open request stays, and the two stay as the merge left them.
+          if (!kept(error)) throw error;
+        }
       if (moved.requestIds.length > 0) await moveRequests(tx, workspaceId, toId, fromId, moved.requestIds);
       // Also a proof recorded after the merge through a request that goes back.
       await moveProofs(tx, workspaceId, toId, fromId, [...moved.proofRequestIds, ...moved.requestIds]);

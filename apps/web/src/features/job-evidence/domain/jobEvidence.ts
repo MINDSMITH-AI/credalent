@@ -34,6 +34,8 @@ export type EvidenceRow = {
   nothingBacked: boolean;
   /** Something backed and every mandatory competency at its need: only then is a request "Not needed" (AIV-P1-278). */
   needsMet: boolean;
+  /** Hired for this job: nobody left to ask (AIV-P1-799). */
+  hired?: true;
   request?: RequestLine;
 };
 
@@ -153,7 +155,10 @@ export function requestLine(requests: readonly OpenRequestStatus[], candidateId:
  */
 export const nothingBacked = (rows: readonly EvidenceRow[]) =>
   rows.filter(
-    (row) => row.nothingBacked && (!row.request || row.request.status === 'none' || row.request.status === 'draft'),
+    (row) =>
+      !row.hired &&
+      row.nothingBacked &&
+      (!row.request || row.request.status === 'none' || row.request.status === 'draft'),
   );
 
 /**
@@ -197,10 +202,11 @@ export function coverage(columns: readonly EvidenceColumn[], row: Pick<EvidenceR
 }
 
 /** Where a row's request stands for the filters: asked and waiting (sent, opened, quiet), replied, or not asked yet. */
-export function requestGroup(row: Pick<EvidenceRow, 'request'>): Exclude<EvidenceFilter, 'all'> | null {
+export function requestGroup(row: Pick<EvidenceRow, 'request' | 'hired'>): Exclude<EvidenceFilter, 'all'> | null {
   const status = row.request?.status;
   if (!status) return null;
-  if (status === 'none' || status === 'draft') return 'notAsked';
+  // SAFETY: mutation check: dropped `hired` here -> person-status.test.ts "every page reads the hire" failed ("notAsked").
+  if (status === 'none' || status === 'draft') return row.hired ? null : 'notAsked';
   if (status === 'answered') return 'replied';
   return row.request && 'state' in row.request && row.request.state === 'notDelivered' ? 'undelivered' : 'waiting';
 }

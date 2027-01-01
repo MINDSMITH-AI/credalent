@@ -2223,7 +2223,7 @@
       "evidence": "Evidence",
       "interview": "Interview",
       "decision": "Decision",
-      "hired": "Hired · not yet available"
+      "hired": "Hired"
     },
     "open": "Open",
     "openFor": "Open {name}",
@@ -11844,6 +11844,7 @@
       "first_pass_done": "Must-haves checked",
       "assessing": "Assessing",
       "assessed": "Assessed",
+      "hired": "Hired",
       "interview": "Chosen for interview",
       "in_process": "In process",
       "in_pool": "Saved for later",
@@ -13485,8 +13486,8 @@
   "jobEvidence": {
     "caption": "Evidence by candidate, biggest gap first",
     "waiting": {
-      "title": "{count, plural, one {# CV not read yet} other {# CVs not read yet}}",
-      "caption": "Applicants whose CV is not read yet",
+      "title": "{count, plural, one {# person not assessed yet} other {# people not assessed yet}}",
+      "caption": "Applicants not assessed yet, and where each stands",
       "applicant": "Applicant",
       "cv": "CV",
       "basis": "Score: not yet available",
@@ -13570,6 +13571,7 @@
     "status": {
       "all": "All",
       "notAsked": "Not asked yet",
+      "hired": "Hired",
       "undelivered": "Not delivered",
       "waiting": "Waiting for reply",
       "replied": "Replied"

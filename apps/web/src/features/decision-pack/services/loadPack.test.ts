@@ -9,6 +9,8 @@ const [JOB, OTHER_JOB, PACK, V2] = [id(1), id(2), id(3), id(4)];
 const at = new Date('2026-11-17T08:00:00.000Z');
 const AYESHA = id(6);
 const fake = vi.hoisted(() => ({
+  hires: new Map<string, string>(),
+  survivors: new Map<string, string>(),
   emailed: new Map<string, { status: 'sent' | 'failed' | 'bounced' | 'queued'; sendAfter?: Date | null }>(),
   workspace: true,
   ctx: {} as object,
@@ -40,7 +42,14 @@ vi.mock('@/server/workspace', () => ({
   getWorkspaces: () => ({ getWorkspace: fake.getWorkspace }),
   clientName: fake.clientName,
 }));
-vi.mock('@/server/decisions', () => ({ getDecisions: () => ({ getPack: fake.getPack, listPacks: fake.listPacks }) }));
+vi.mock('@/server/decisions', () => ({
+  getDecisions: () => ({
+    getPack: fake.getPack,
+    listPacks: fake.listPacks,
+    listHiresForJobs: async () => fake.hires,
+  }),
+}));
+vi.mock('@/server/people', () => ({ survivorsOf: async () => fake.survivors }));
 vi.mock('@/server/jobs', () => ({
   getJobs: () => ({ getJobHeader: fake.header }),
   getApprovedRubricReads: () => ({ approvedRubric: fake.approvedRubric }),
@@ -162,6 +171,8 @@ const rated = (competencyId: string, rating: string) => ({
 const facts = (quote: string) => [{ itemId: null, label: 'Assessment', quote, claim: false }];
 
 const cite = (itemId: string, label: string, quote: string) => ({ itemId, label, quote, claim: false });
+
+const person = (personId: string, stage = 'assessing') => ({ personId, displayName: personId, stage });
 
 describe('loadPack', () => {
   // AIV-P1-287 "Current scores beside the snapshot", "Interview results on the card", "Round wording follows the plan".
@@ -579,6 +590,26 @@ describe('loadPack', () => {
       mayBrand: false,
     });
     expect(fake.getUser).toHaveBeenCalledWith(AYESHA);
+  });
+
+  // AIV-P1-799 (R6). mutation check: counted every applicant less the pack's size, as it was -> this test failed (4)
+  it('the others are those who can still join a later pack: not hired, removed or already in this one', async () => {
+    fake.applicants.mockResolvedValue([
+      person('now-p1'),
+      person('p2'),
+      person('hired', 'round2_shortlist'),
+      person('gone', 'removed'),
+      person('left', 'withdrawn'),
+    ]);
+    fake.hires = new Map([[JOB, 'hired']]);
+    // The member was merged since: they are named and counted as who they are now.
+    fake.survivors = new Map([['p1', 'now-p1']]);
+    try {
+      expect(await loadPack(JOB, PACK)).toMatchObject({ others: 1, members: [{ candidateId: 'p1', name: 'now-p1' }] });
+    } finally {
+      fake.hires = new Map();
+      fake.survivors = new Map();
+    }
   });
 
   // AIV-P1-287: a recorded "Advance to Round 2" keeps its name once Round 2 is held, and the shared view names it too.

@@ -25,11 +25,15 @@ async function loadMetrics(): Promise<Metrics | null> {
       for (const jobId of new Set(dashboard.thin.map((t) => t.jobId)))
         for (const a of await getIntake().listApplicationsForJob(ctx, jobId))
           names.set(a.personId, a.displayName === UNNAMED_APPLICANT ? null : a.displayName);
+      const hires = await getDecisions().listHiresForJobs(ctx, [...new Set(dashboard.thin.map((t) => t.jobId))]);
       return {
         ...dashboard,
         thin: dashboard.thin.map((t) => ({
           ...t,
-          candidates: t.unbacked.map((candidateId) => ({ candidateId, name: names.get(candidateId) ?? null })),
+          // Whom to ask: nobody asks the person hired (AIV-P1-799).
+          candidates: t.unbacked
+            .filter((candidateId) => candidateId !== hires.get(t.jobId))
+            .map((candidateId) => ({ candidateId, name: names.get(candidateId) ?? null })),
         })),
       };
     });

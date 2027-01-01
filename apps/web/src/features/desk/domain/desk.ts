@@ -362,10 +362,8 @@ export function jobCard(
   ranking: JobRanking | undefined,
   packs: readonly PackFacts[],
   acts: boolean,
-  /** Recorded hires on the job's packs. */
-  // shortcut: a count taken out of Round 2, so one off while the worker has not yet moved the stage, or after a hired
-  // person withdraws; upgrade by reading the hired ids for several jobs in one statement.
-  hired = 0,
+  /** Who was hired for the job (decisions' `listHiresForJobs`, AIV-P1-799). */
+  hired?: string,
 ): { card: JobCard; toInvite: string[]; readySince: Date | null } {
   // Someone removed from the job (AIV-P1-465) or withdrawn is off it: neither counted nor offered. The pipeline alone still
   // says how many withdrew.
@@ -377,15 +375,17 @@ export function jobCard(
   ) as Record<Suggestion, number>;
   const invite = rows.flatMap((r) => {
     const application = byPerson.get(r.candidateId);
-    return application && suggestion(r) === 'interview' && !chosenOrDecided(application.stage)
+    return application &&
+      r.candidateId !== hired &&
+      suggestion(r) === 'interview' &&
+      !chosenOrDecided(application.stage)
       ? [{ id: application.applicationId, assessedAt: r.assessedAt }]
       : [];
   });
   const toInvite = invite.map((i) => i.id);
   const stages = Object.fromEntries(PIPELINE_STAGES.map((s) => [s, 0])) as Record<PipelineStage, number>;
-  for (const a of standing.values()) if (a.stage !== 'removed') stages[STAGE_ROW[a.stage]]++;
-  stages.hired = Math.min(hired, stages.round2);
-  stages.round2 -= stages.hired;
+  for (const a of standing.values())
+    if (a.stage !== 'removed') stages[a.personId === hired ? 'hired' : STAGE_ROW[a.stage]]++;
   const ready = packs.filter((p) => p.status === 'ready');
   return {
     card: {
@@ -527,6 +527,11 @@ export function toScheduleItem(
 
 // Past the Inbox and before a decision: `new` and `first_pass_done` are the triage card's.
 const UNDECIDED: readonly Stage[] = ['assessing', 'interview', 'in_process'];
+/** The people on a job past the Inbox with no final decision: My desk's card and the Decision step's one rule (AIV-P1-799). */
+export const undecidedOn = <T extends { personId: string; stage: Stage; archivedAt?: Date | null }>(
+  applications: readonly T[],
+  hired: string | undefined,
+): T[] => applications.filter((a) => UNDECIDED.includes(a.stage) && !a.archivedAt && a.personId !== hired);
 
 /**
  * The job's people with no decision whom no other card names (`named`, person ids), as one card since the first applied;
@@ -536,8 +541,9 @@ export function undecidedItem(
   job: { id: string; title: string },
   applications: readonly { personId: string; stage: Stage; receivedAt: Date; archivedAt?: Date | null }[],
   named: ReadonlySet<string>,
+  hired?: string,
 ): Unaged<YouItem> | null {
-  const left = applications.filter((a) => UNDECIDED.includes(a.stage) && !a.archivedAt && !named.has(a.personId));
+  const left = undecidedOn(applications, hired).filter((a) => !named.has(a.personId));
   return left.length
     ? {
         kind: 'undecided',

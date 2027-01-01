@@ -1,11 +1,17 @@
 import 'server-only';
 import { createAudit } from '@credalent/audit/composition';
 import type { CandidatesContract } from '@credalent/candidates';
-import { confirmDeletion, createCandidates, openDeletionConfirmation } from '@credalent/candidates/composition';
+import {
+  confirmDeletion,
+  createCandidates,
+  openDeletionConfirmation,
+  survivorsAsSystem,
+} from '@credalent/candidates/composition';
 import { uuidv7 } from '@credalent/db/uuidv7';
 import { withWorkspace } from '@credalent/db/with-workspace';
 import { createEvidenceRecords } from '@credalent/evidence/composition';
 import { applicationRecords, createCandidateJobResolver, createPeopleInReach } from '@credalent/intake/composition';
+import type { WorkspaceContext } from '@credalent/workspaces';
 import { workspaceNameAsSystem } from '@credalent/workspaces/composition';
 import { getDb } from './db';
 import { getDecisions } from './decisions';
@@ -42,6 +48,10 @@ export const getCandidates = (): CandidatesContract =>
       openRequests: async (ctx, jobId) => (await getEvidence().listOpenRequests(ctx, jobId)).map((r) => r.candidateId),
     },
   }));
+
+/** Who each merged-away record is now (AIV-P1-799); unauthorised: only for ids of a record already authorised. */
+export const survivorsOf = (ctx: Pick<WorkspaceContext, 'tx' | 'workspaceId'>, personIds: readonly string[]) =>
+  survivorsAsSystem(ctx.tx, ctx.workspaceId, personIds);
 
 /**
  * Opening a verified delete-data link (AIV-P1-408), in the link's workspace under row-level security: emails a one-time

@@ -23,10 +23,17 @@ export const STATUS: Record<Group, { tone: ChipTone; icon: ReactNode }> = {
  * The chip for a row's request: the one request status chip (AIV-P2-163), or "Not asked yet" with none; nothing for a
  * member who may not read requests.
  */
-export function RequestChip({ row }: { row: Pick<ScoredRow, 'request'> }) {
+export function RequestChip({ row }: { row: Pick<ScoredRow, 'request' | 'hired'> }) {
   const t = useTranslations('jobEvidence');
   const { request } = row;
   if (!request) return null;
+  // Nobody asks a hired person, sent draft or none (AIV-P1-799); what they sent still shows.
+  if (row.hired && (request.status === 'none' || request.status === 'draft'))
+    return (
+      <Chip tone="ok" icon={STATUS.replied.icon}>
+        {t('status.hired')}
+      </Chip>
+    );
   if (request.status !== 'none') return <RequestStatusChip state={request.state} />;
   return (
     <Chip tone={STATUS.notAsked.tone} icon={STATUS.notAsked.icon}>

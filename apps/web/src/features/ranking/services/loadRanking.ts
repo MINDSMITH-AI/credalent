@@ -7,6 +7,7 @@ import { IntakeError } from '@credalent/intake';
 import { log } from '@credalent/observability';
 import { isAdmin, recruits, ForbiddenError, type WorkspaceContext } from '@credalent/workspaces';
 import { z } from 'zod';
+import { apartOf } from '@/server/apart';
 import { arrivedTooLongAgo } from '@/server/arrivals';
 import { getAssessment } from '@/server/assessment';
 import { getIdentity } from '@/server/auth';
@@ -30,7 +31,6 @@ import {
 } from '@/features/evidence-profile/domain/cvStatus.ts';
 import type { RowDuplicates } from '../domain/duplicates.ts';
 import { mergeSides } from './mergeSides.ts';
-import { tellApart } from '../domain/tellApart.ts';
 import { offJob, toCandidateRows, underOneRule, withInterview, type RankingData } from '../domain/ranking.ts';
 import { bulkActionsFor } from '../domain/selection.ts';
 
@@ -83,18 +83,6 @@ async function duplicatesOf(ctx: WorkspaceContext, jobId: string, personIds: str
     });
   }
   return found;
-}
-
-/** What tells people of one name apart: addresses for admins and recruiters only (AGENTS.md 1.9), else when they came. */
-async function apartOf(
-  ctx: WorkspaceContext,
-  applicants: readonly { personId: string; displayName: string | null; receivedAt: Date }[],
-) {
-  const people = applicants.map((a) => ({ personId: a.personId, name: a.displayName, addedAt: a.receivedAt }));
-  const twins = [...tellApart(people).keys()];
-  if (!twins.length || !recruits(ctx.role)) return tellApart(people);
-  const known = await getCandidates().getPeople(ctx, twins);
-  return tellApart(people.map((p) => ({ ...p, email: known.get(p.personId)?.emails[0] })));
 }
 
 /** Admins and recruiters: who may retry a CV or re-assess a candidate, as evidence authorises it. */
@@ -174,6 +162,7 @@ export async function loadRanking(jobId: string): Promise<RankingData | 'notFoun
         ? await duplicatesOf(ctx, jobId, [...new Set(applicants.map((a) => a.personId))], ranking)
         : new Map<string, RowDuplicates>();
       const interviews = await currentInterviewsOf(ctx);
+      const hired = (await getDecisions().listHiresForJobs(ctx, [jobId])).get(jobId.toLowerCase());
       const apart = await apartOf(ctx, applicants);
       // Decided here from the member's role, not in the browser (AGENTS.md 1.3).
       const bulkActions = open ? bulkActionsFor(ctx.role, enabledFlags()) : [];
@@ -195,6 +184,7 @@ export async function loadRanking(jobId: string): Promise<RankingData | 'notFoun
         duplicates,
         bulkActions,
         interviews,
+        hired,
         cvs,
         mayReassess: mayAct(ctx),
         open,
@@ -261,6 +251,7 @@ export async function loadRanking(jobId: string): Promise<RankingData | 'notFoun
       duplicates,
       bulkActions,
       interviews,
+      hired,
       cvs,
       mayReassess,
       open,
@@ -324,6 +315,7 @@ export async function loadRanking(jobId: string): Promise<RankingData | 'notFoun
           {
             ...row,
             ...(inPack.has(row.personId) && { inPack: true as const }),
+            ...(row.personId === hired && { hired: true as const }),
             ...(request && { request }),
             ...cv,
             ...reassess,

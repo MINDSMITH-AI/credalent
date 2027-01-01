@@ -7,7 +7,7 @@ import { CvStatusLine } from '@/features/evidence-profile';
 import type { CvRetryView } from '@/features/evidence-profile/domain/cvStatus.ts';
 import { PAGE_SIZE, type WaitingCv } from '../domain/jobEvidence.ts';
 
-// AIV-P1-705 deviation: EvidenceNum.dc.html draws no applicant whose CV is not read yet; they are a table of their own
+// AIV-P1-705 deviation: EvidenceNum.dc.html draws no applicant who is not assessed yet; they are a table of their own
 // above the matrix, since they have no score, no coverage and no place in its order (AGENTS.md 1.7).
 // Built outside the component, as the ranking's columns are.
 const columns = (
@@ -28,7 +28,7 @@ const columns = (
   },
 ];
 
-/** The applicants whose CV has no finished read: who, where the read stands, and "Try again" where a person can act. */
+/** The applicants not assessed yet, whatever the reason (AIV-P1-799): who, where their CV stands, and "Try again" where a person can act. */
 export function WaitingCvs({ rows, retry }: { rows: WaitingCv[]; retry: CvRetryView }) {
   const t = useTranslations('jobEvidence');
   const tp = useTranslations('pager');

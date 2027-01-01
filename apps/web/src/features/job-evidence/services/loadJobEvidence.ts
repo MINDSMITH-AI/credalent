@@ -6,12 +6,13 @@ import { z } from 'zod';
 import { getAssessment } from '@/server/assessment';
 import { cvTitles } from '@/server/cvTitles';
 import { arrivedTooLongAgo } from '@/server/arrivals';
+import { getDecisions } from '@/server/decisions';
 import { getEvidence } from '@/server/evidence';
 import { getIntake } from '@/server/intake';
 import { getApprovedRubricReads, getJobs } from '@/server/jobs';
 import { inActiveWorkspace } from '@/server/workspace';
 import { liveRows, offJob } from '@/features/ranking/domain/ranking.ts';
-import { cvView, gaveNothing, notReadCv, readTally } from '@/features/evidence-profile/domain/cvStatus.ts';
+import { cvView, gaveNothing, readTally } from '@/features/evidence-profile/domain/cvStatus.ts';
 import { columnOrder, requestLine, type JobEvidenceData, type WaitingCv } from '../domain/jobEvidence.ts';
 
 /**
@@ -50,11 +51,10 @@ export async function loadJobEvidence(jobId: string): Promise<JobEvidenceData | 
         cv: status && cvView({ ...status, cvReceived, arrivalStuck, held }, { jobId, rubricApproved }, mayRetry),
       };
     });
-    // Someone with a result is on the matrix, however their newest CV stands.
+    // Someone with a result is on the matrix, however their newest CV stands; everyone else on the job is listed beside
+    // it with where they stand, so the two hold every person once (AIV-P1-799).
     const waitingBeside = async (assessed: ReadonlySet<string>): Promise<WaitingCv[]> => {
-      const waiting = people.flatMap(({ cv, ...p }) =>
-        cv && notReadCv(cv) && !assessed.has(p.personId) ? [{ ...p, cv }] : [],
-      );
+      const waiting = people.flatMap(({ cv, ...p }) => (cv && !assessed.has(p.personId) ? [{ ...p, cv }] : []));
       const titles = await cvTitles(
         ctx,
         waiting.map((p) => ({ ...p, key: p.personId, fileId: p.status?.cv?.fileId, jobTitle: job?.title ?? '' })),
@@ -86,12 +86,13 @@ export async function loadJobEvidence(jobId: string): Promise<JobEvidenceData | 
         throw error;
       });
     const requests = open !== null;
+    const hired = (await getDecisions().listHiresForJobs(ctx, [jobId])).get(jobId.toLowerCase());
     // The ranking's figures for the next step and the request wording (AIV-P1-278); the same authorisation as above.
     // shortcut: a second ranking read beside evidenceByCompetency's; carry backedScore and missingCritical on its rows
     // if the Evidence page's load time matters.
     const ranking = await getAssessment().listRanking(ctx, jobId);
     const figures = new Map(ranking.status === 'ranked' ? ranking.rows.map((r) => [r.candidateId, r] as const) : []);
-    const askable = new Set(onJob.filter((a) => !a.archivedAt).map((a) => a.personId));
+    const askable = new Set(onJob.filter((a) => !a.archivedAt && a.personId !== hired).map((a) => a.personId));
     const assessed = [...figures.values()].filter((f) => askable.has(f.candidateId));
     const gaps =
       assessed.length === 0
@@ -132,6 +133,7 @@ export async function loadJobEvidence(jobId: string): Promise<JobEvidenceData | 
           needsMet:
             (figures.get(row.candidateId)?.backedScore ?? 0) > 0 &&
             figures.get(row.candidateId)?.missingCritical.length === 0,
+          ...(row.candidateId === hired && { hired: true as const }),
           ...(open && { request: requestLine(open, row.candidateId) }),
         })),
     };

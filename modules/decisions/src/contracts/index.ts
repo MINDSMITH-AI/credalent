@@ -154,6 +154,11 @@ export interface DecisionsContract {
    */
   listHiredCandidateIds(ctx: WorkspaceContext, jobId?: string): Promise<string[]>;
   /**
+   * Who was hired on each of `jobIds` the context may see the candidates of, by job id (one opening per job), in one
+   * read (AIV-P1-799): the one source of "Hired" for every page. A job with no hire, or one it cannot see, is absent.
+   */
+  listHiresForJobs(ctx: WorkspaceContext, jobIds: readonly string[]): Promise<Map<string, string>>;
+  /**
    * The job's packs, newest first, each with its name, status, when it was prepared (My desk's waiting time,
    * AIV-P2-017) and members' candidate ids in pack order (AIV-P2-010): the ranking's "Add to decision pack" and its
    * "In shortlist pack". No scores or decisions. Admins, recruiters and hiring owners on the job (`pack.view`);

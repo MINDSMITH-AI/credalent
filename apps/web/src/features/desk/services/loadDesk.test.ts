@@ -18,6 +18,7 @@ const job = (id: string, title: string, stage = 'collecting_evidence', team: str
   clientId: 'falcon',
 });
 const fake = vi.hoisted(() => ({
+  hiredOn: new Map<string, string>(),
   jobs: vi.fn(async (): Promise<unknown[]> => []),
   approvals: vi.fn(async (): Promise<unknown[]> => []),
   toApprove: vi.fn(async (): Promise<unknown[]> => []),
@@ -70,6 +71,7 @@ vi.mock('@/server/decisions', () => ({
   getDecisions: () => ({
     listWorkspacePacks: fake.packs,
     listMyClientLinks: async () => [],
+    listHiresForJobs: async () => fake.hiredOn,
   }),
 }));
 vi.mock('@/server/evidence', () => ({
@@ -141,7 +143,7 @@ const setUp = (role: string) => {
     { id: 'pk1', jobId: 'qa', status: 'ready', preparedAt: at, links: { active: 0, expired: 0, revoked: 0 } },
   ]);
   fake.requests.mockResolvedValue([{ candidateId: 'ali', status: 'sent', sentAt: at }]);
-  fake.interviews.mockResolvedValue([{ interviewerUserId: ME }, { interviewerUserId: OTHER }]);
+  fake.interviews.mockResolvedValue([{ interviewerUserId: ME, status: 'scorecard_due' }, { interviewerUserId: OTHER }]);
   // The faked row builder returns one scorecard per interview it is handed: only my interviews reach it.
   fake.rows.mockImplementation(async (_c: unknown, mine: unknown[]) => mine.map(() => scorecard));
 };
@@ -224,6 +226,7 @@ describe('Scenario: Waiting work is on the desk', () => {
         hired: 1,
       },
     ]);
+    fake.hiredOn = new Map([['qa', 'sara']]);
     fake.interviews.mockImplementation(async (...args: unknown[]) =>
       args[1] === 'ongoing'
         ? [
@@ -242,6 +245,7 @@ describe('Scenario: Waiting work is on the desk', () => {
     expect(desk?.you.find((i) => i.kind === 'toSchedule')).toMatchObject({ jobId: 'qa', count: 1 });
     expect(desk?.you.find((i) => i.kind === 'undecided')).toMatchObject({ jobId: 'qa', count: 6 });
     expect(desk?.jobs?.[0]?.stages).toMatchObject({ assessing: 6, interview: 1, hired: 1, round2: 0 });
+    fake.hiredOn = new Map();
   });
 
   // A draft is on no card, and neither is a colleague's answered request (only the asker's desk lists it).
@@ -433,7 +437,7 @@ describe('loadDesk per role', () => {
     setUp('interviewer');
     const desk = await loadDesk();
     expect(kinds(desk?.you)).toEqual(['scorecard']);
-    expect(fake.rows).toHaveBeenCalledWith(ctx, [{ interviewerUserId: ME }], expect.any(Date));
+    expect(fake.rows).toHaveBeenCalledWith(ctx, [{ interviewerUserId: ME, status: 'scorecard_due' }], expect.any(Date));
     expect(fake.packs).not.toHaveBeenCalled();
     expect(desk?.jobs).toBeNull();
     expect(fake.rankings).not.toHaveBeenCalled();
@@ -441,7 +445,7 @@ describe('loadDesk per role', () => {
 
   it('a scorecard with no booked time waits from when its interview was planned, not from now (AIV-P1-771)', async () => {
     setUp('interviewer');
-    fake.interviews.mockResolvedValue([{ id: 'i1', interviewerUserId: ME, createdAt: at }]);
+    fake.interviews.mockResolvedValue([{ id: 'i1', interviewerUserId: ME, status: 'scorecard_due', createdAt: at }]);
     expect((await loadDesk())?.you).toMatchObject([{ kind: 'scorecard', since: at }]);
   });
 
@@ -458,11 +462,12 @@ describe('loadDesk per role', () => {
       job('qa', 'QA Automation Engineer', 'collecting_evidence', 'Payments platform'),
       job('qa2', 'QA Automation Engineer', 'collecting_evidence', 'Core banking'),
     ]);
-    fake.rows.mockImplementation(async () => [
-      scorecard,
-      { ...scorecard, id: 'i2', status: 'scheduled', today: true },
-      { ...scorecard, id: 'i3', status: 'in_progress', today: false },
+    fake.interviews.mockResolvedValue([
+      { id: 'i1', interviewerUserId: ME, status: 'scorecard_due', scheduledAt: at },
+      { id: 'i2', interviewerUserId: ME, status: 'scheduled', scheduledAt: at },
+      { id: 'i3', interviewerUserId: ME, status: 'in_progress', scheduledAt: null },
     ]);
+    fake.rows.mockImplementation(async (_ctx, mine) => mine.map((i) => ({ ...scorecard, ...(i as object) })));
     const desk = await loadDesk();
     const cards = (desk?.you ?? []).filter((i) => i.kind === 'scorecard');
     expect(cards.map((i) => i.key)).toEqual(['scorecard-i1', 'scorecard-i3']);
@@ -472,10 +477,17 @@ describe('loadDesk per role', () => {
   it('Scenario: a panel guest’s own scorecard is one card for the guest, and the primary interviewer’s is not theirs (AIV-P1-527)', async () => {
     setUp('interviewer');
     // The round holds the primary's interview and mine (the guest's); the contract hands each only their own.
-    fake.interviews.mockResolvedValue([{ interviewerUserId: ME }, { interviewerUserId: OTHER }]);
+    fake.interviews.mockResolvedValue([
+      { interviewerUserId: ME, status: 'scorecard_due' },
+      { interviewerUserId: OTHER, status: 'scorecard_due' },
+    ]);
     const desk = await loadDesk();
     expect((desk?.you ?? []).filter((i) => i.kind === 'scorecard')).toHaveLength(1);
-    expect(fake.rows).toHaveBeenCalledWith(expect.anything(), [{ interviewerUserId: ME }], expect.anything());
+    expect(fake.rows).toHaveBeenCalledWith(
+      expect.anything(),
+      [{ interviewerUserId: ME, status: 'scorecard_due' }],
+      expect.anything(),
+    );
   });
 
   it('a request whose email bounced is its "Send again" card, not also waiting on proof', async () => {

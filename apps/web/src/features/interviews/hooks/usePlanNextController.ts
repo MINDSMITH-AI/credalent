@@ -4,9 +4,9 @@ import { planNextRound } from '../services/planNextRound.ts';
 
 /**
  * "Plan the next round" (AIV-P2-096): the action plans it, and its revalidatePath returns the list with the new
- * interview (AIV-P1-171).
+ * interview (AIV-P1-171). `onPlanned` runs once the round is there, planned now or before: a list opens Interviews then.
  */
-export function usePlanNextController(): PlanNextView {
+export function usePlanNextController(onPlanned?: () => void): PlanNextView {
   const [pending, start] = useTransition();
   const [last, setLast] = useState<{ outcome: PlanNextOutcome | null; interviewId: string | null }>({
     outcome: null,
@@ -17,7 +17,9 @@ export function usePlanNextController(): PlanNextView {
     ...last,
     onPlan: (interviewId) =>
       start(async () => {
-        setLast({ outcome: await planNextRound(interviewId), interviewId });
+        const outcome = await planNextRound(interviewId);
+        setLast({ outcome, interviewId });
+        if (outcome === 'planned' || outcome === 'next_round_planned') onPlanned?.();
       }),
   };
 }

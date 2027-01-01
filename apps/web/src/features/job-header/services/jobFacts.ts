@@ -1,5 +1,6 @@
 import 'server-only';
 import { isAdmin, ForbiddenError, type WorkspaceContext } from '@credalent/workspaces';
+import { undecidedOn } from '@/features/desk/domain/desk.ts';
 import { getAssessment } from '@/server/assessment';
 import { assessedRankings } from '@/server/assessed';
 import { getDecisions } from '@/server/decisions';
@@ -37,6 +38,11 @@ export async function loadJobFacts(ctx: WorkspaceContext, jobIds: readonly strin
   const rankings = await getAssessment().listApplicantRankings(ctx, jobIds);
   const people = await getIntake().peopleOnJobs(ctx, jobIds);
   const assessed = await assessedRankings(ctx, rankings);
+  // Read only for a job whose packs are decided: the one case someone left undecided changes (AIV-P1-799).
+  const decided = jobIds.filter((id) => allSharedDecided(packs.get(id) ?? []));
+  const applied = decided.length ? await getIntake().listApplicationsForJobs(ctx, decided) : null;
+  const withHire = decided.filter((id) => packs.get(id)?.some((p) => p.hired));
+  const hires = withHire.length ? await getDecisions().listHiresForJobs(ctx, withHire) : null;
   for (const id of jobIds) {
     // The ranking lists the candidates assessed on the approved version who still apply (`countAssessed`'s count), so
     // "N of M" never exceeds M; `listRankings` does not filter by applicants. "People with evidence" is `evidenceFound`'s,
@@ -52,7 +58,7 @@ export async function loadJobFacts(ctx: WorkspaceContext, jobIds: readonly strin
       round: latestRound(interviews.get(id) ?? []),
       interviews: interviewCounts(interviews.get(id) ?? [], ctx.userId, isAdmin(ctx.role)),
       packReady: jobPacks.some((p) => p.status === 'ready'),
-      decided: allSharedDecided(jobPacks),
+      decided: decided.includes(id) && undecidedOn(applied?.get(id) ?? [], hires?.get(id)).length === 0,
     });
   }
   return facts;

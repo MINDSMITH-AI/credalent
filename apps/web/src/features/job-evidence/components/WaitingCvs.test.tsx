@@ -41,7 +41,7 @@ describe('WaitingCvs', () => {
       waiting('c', 'stuck', true),
       waiting('d', 'failed', true),
     ]);
-    expect(screen.getByRole('heading', { name: '4 CVs not read yet' })).toBeTruthy();
+    expect(screen.getByRole('heading', { name: '4 people not assessed yet' })).toBeTruthy();
     for (const id of ['a', 'b']) {
       expect(rowOf(id).getByText('Reading CV…')).toBeTruthy();
       expect(rowOf(id).queryByRole('button')).toBeNull();

@@ -124,7 +124,9 @@ export type ProfileData = {
   canResolveContradictions?: true;
   /** Counted as assessed for this job (`assessedResults`); absent with no result, or an empty one on no CV. */
   assessed?: true;
-  /** Whether this member may request evidence (admins and recruiters, AIV-P1-038); the server decides. */
+  /** The job is closed: the profile says so, and nothing that needs it open is offered (AIV-P1-799). */
+  closed?: true;
+  /** Whether this member may request evidence (admins and recruiters on an open job, AIV-P1-038); the server decides. */
   canRequestEvidence: boolean;
   /** Lines of the CV the newest mapping could not cite, so did not map (AIV-P1-156): a count, never the lines. */
   uncitedLinkCount: number;

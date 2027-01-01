@@ -192,10 +192,7 @@ export async function loadProfile(
       .filter((c) => !['fork', 'check_live', 'checking'].includes(c.check.outcome))
       .map((c) => c.repository);
     const filesRead = filesReadOf(checks, new Map(rubric?.competencies.map((c) => [c.id, c.name] as const)));
-    // Only someone advanced can be recorded as hired, so nobody else's profile asks.
-    const hired =
-      applicant.stage === 'round2_shortlist' &&
-      (await getDecisions().listHiredCandidateIds(ctx, job)).includes(candidateId);
+    const hired = (await getDecisions().listHiresForJobs(ctx, [job])).get(job.toLowerCase()) === candidateId;
     const base = {
       ...(references.length && { references }),
       ...(githubChecks.length && { githubChecks }),
@@ -215,7 +212,8 @@ export async function loadProfile(
       fileName,
       // Decided here from the member's role, not in the browser (AGENTS.md 1.3); the candidates module checks it again.
       canRename: seesFiles,
-      canRequestEvidence: seesFiles,
+      ...(found.stage === 'closed' && { closed: true as const }),
+      canRequestEvidence: seesFiles && found.stage !== 'closed',
       // As `ai_feedback.record` allows: everyone on the job but interviewers; the assessment module checks it again.
       canRateAi: ctx.role !== 'interviewer',
       uncitedLinkCount,

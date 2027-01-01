@@ -10,7 +10,7 @@ import { forbidden } from 'next/navigation';
 import { z } from 'zod';
 import { needRows, type NeedRow } from '@/features/evidence-profile/domain/needs.ts';
 import { assessedResults } from '@/features/evidence-profile/domain/cvStatus.ts';
-import { onJobRanking } from '@/features/ranking/domain/ranking.ts';
+import { liveRows, onJobRanking } from '@/features/ranking/domain/ranking.ts';
 import { verifiedPercent } from '@/features/ranking/domain/simple.ts';
 import { questionsView } from '@/features/evidence-profile/domain/questions.ts';
 import { getAssessment, readSnapshotAsSystem } from '@/server/assessment';
@@ -20,6 +20,7 @@ import { getEvidence, readInspectedItemIds, readItemIdsButNotes } from '@/server
 import { getIntake } from '@/server/intake';
 import { getInterviews } from '@/server/interviews';
 import { getApprovedRubricReads, getJobs } from '@/server/jobs';
+import { survivorsOf } from '@/server/people';
 import { DECISION_TEMPLATES, notDelivered } from '@/features/message-candidates/domain/message.ts';
 import { emailsByCause, type CandidateEmail } from '@/server/notifications';
 import { clientName, getWorkspaces, inActiveWorkspace } from '@/server/workspace';
@@ -355,6 +356,14 @@ async function openPack<T>(
   const header = await getJobs().getJobHeader(ctx, jobId);
   const applicants = await getIntake().listApplicationsForJob(ctx, jobId);
   const names = new Map(applicants.map((a) => [a.personId, a.displayName] as const));
+  // A member merged since keeps the id they joined with; they are named and counted as who they are now (AIV-P1-799).
+  const now = await survivorsOf(
+    ctx,
+    pack.members.map((m) => m.candidateId),
+  );
+  const nowOn = (id: string) => now.get(id) ?? id;
+  const hire = (await getDecisions().listHiresForJobs(ctx, [jobId])).get(jobId.toLowerCase());
+  const packed = new Set([...pack.members.map((m) => nowOn(m.candidateId)), ...(hire ? [hire] : [])]);
   // The workspace members who added someone or recorded the decisions, shown as the job header shows its hiring owner.
   const recorded = recording(pack.decisions);
   const decidedBy = recorded?.decidedBy;
@@ -420,7 +429,7 @@ async function openPack<T>(
     const interviewed = [...submitted, ...early].some((i) => i.candidateId === m.candidateId);
     members.push({
       candidateId: m.candidateId,
-      name: names.get(m.candidateId) ?? null,
+      name: names.get(nowOn(m.candidateId)) ?? null,
       backedScore: m.backedScore,
       upperBound: m.upperBound,
       added: by && m.addedAt ? { by, at: m.addedAt } : null,
@@ -484,7 +493,8 @@ async function openPack<T>(
       members: pack.mayPrepare ? members : membersBySource(members, quotable),
       note: pack.note,
       mayPrepare: pack.mayPrepare,
-      others: new Set(applicants.map((a) => a.personId)).size - pack.members.length,
+      // Who can still join a later pack: on the job, not in this one, not hired (AIV-P1-799).
+      others: new Set(liveRows(applicants).flatMap((a) => (packed.has(a.personId) ? [] : [a.personId]))).size,
       mayDecide: pack.mayDecide,
       // AIV-P2-073: who already has their decision email, and whose was not delivered, read once; not authorised itself,
       // `getPack` authorised the pack.

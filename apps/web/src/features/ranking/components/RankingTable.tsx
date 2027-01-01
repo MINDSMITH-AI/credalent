@@ -68,6 +68,7 @@ import type { ChooseView } from '../domain/choose.ts';
 import type { DuplicatesView } from '../domain/duplicates.ts';
 import { SORT_COLUMNS, type RankingSort } from '../domain/listState.ts';
 import { tiedOnBacked } from '../domain/order.ts';
+import type { PlanNextView } from '@/features/interviews/domain/interviews.ts';
 import { nextAction } from '../domain/nextAction.ts';
 import { packHref, type PackView } from '../domain/pack.ts';
 import {
@@ -238,6 +239,7 @@ const actionsCell =
     remove?: RemoveRowView,
     onAddToPack?: RowAct,
     reread?: RereadView,
+    planNext?: PlanNextView,
   ) =>
   (row: CandidateRow) => (
     <RowMenu
@@ -247,6 +249,7 @@ const actionsCell =
       rereadView={reread}
       onInvite={onInvite && (() => onInvite(row))}
       onRequest={onRequest && (() => onRequest(row))}
+      planNext={planNext}
       onRestore={remove && (() => remove.onRestore(row))}
       restoring={remove?.pending}
       onRemove={remove && removable(row) ? () => remove.onRemove(row) : undefined}
@@ -272,6 +275,7 @@ export function RankingTable({
   reread,
   remove,
   assess,
+  planNext,
 }: {
   view: RankingTableView;
   duplicates?: DuplicatesView;
@@ -286,6 +290,8 @@ export function RankingTable({
   remove?: RemoveRowView | undefined;
   /** "Assess fully" for those not assessed (AIV-P2-161), for admins and recruiters; the app renders the preview. */
   assess?: AssessFullyView | undefined;
+  /** Plans the round a row's next step names (AIV-P1-799); the app opens Interviews after. */
+  planNext?: PlanNextView | undefined;
 }) {
   const t = useTranslations('ranking');
   const tc = useTranslations('tableCards');
@@ -331,6 +337,7 @@ export function RankingTable({
             remove,
             pack && ((row) => openPreview('pack', [row.id])),
             reread,
+            planNext,
           ),
         }),
       // A row assessed with nothing found says so with its "Re-assess" (AIV-P1-468).

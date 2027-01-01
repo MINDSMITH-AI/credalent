@@ -76,7 +76,7 @@ export type JobFacts = {
   round: { n: number; name: string | null; submitted: number; done: boolean } | null;
   /** The job has an undecided decision pack (AIV-P2-011): "Shortlist ready". */
   packReady: boolean;
-  /** Decisions are recorded on every shared pack of the job, and at least one is shared and decided. */
+  /** Every shared pack is decided, at least one is, and nobody past the Inbox has no final decision (`undecidedOn`). */
   decided: boolean;
 };
 

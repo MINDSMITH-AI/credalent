@@ -797,6 +797,13 @@ describe('Record a hire directly, and say where a link went', () => {
     expect(screen.getByText(/^Hire\. .*No email is prepared, so tell them yourself\.$/)).toBeTruthy();
   });
 
+  // AIV-P1-799 (R32). mutation check: drew the line only before the decision, as it was -> this test failed
+  it('keeps what the hiring owner chose beside the recorded decision', () => {
+    const decided = { ...page([{ ...huda, decision: 'hold' as const }]), mayDecide: true };
+    draw(decided, { record: record({ ownerChose: { [id(50)]: 'interview' } }) });
+    expect(screen.getByText(/^Hiring owner chose: /)).toBeTruthy();
+  });
+
   it('the basis is the snapshot’s: an interview after they joined is not in the score it describes', () => {
     const findings = [{ competency: 'Cost control', rating: 'clearly_shown' as const, round: 1, roundName: null }];
     draw(page([{ ...omar, findings }]));

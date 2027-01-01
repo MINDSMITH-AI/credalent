@@ -19,6 +19,7 @@ const forJobs = vi.hoisted(
   () => async (read: (ctx: unknown, jobId: string) => unknown, c: unknown, ids: readonly string[]) =>
     new Map(await Promise.all(ids.map(async (id) => [id, await read(c, id)] as const))),
 );
+vi.mock('@/server/decisions', () => ({ getDecisions: () => ({ listHiresForJobs: async () => new Map() }) }));
 vi.mock('@/server/workspace', () => ({ inActiveWorkspace: fake.workspace }));
 vi.mock('@/server/jobs', () => ({
   getJobs: () => ({
@@ -131,12 +132,13 @@ describe('loadInbox', () => {
     fake.firstPasses.mockResolvedValue(passed);
     const data = await loadInbox();
     expect(fake.list.mock.calls.map(([, jobId]) => jobId)).toEqual(['j-qa']);
-    expect(fake.firstPasses.mock.calls.map(([, jobId]) => jobId)).toEqual(['j-qa']);
     expect(data?.rows.map((r) => [r.name, r.jobTitle])).toEqual([['Fatima Al Hammadi', 'QA Automation Engineer']]);
-    expect(data?.worth).toEqual(['p-fatima']);
     expect(data?.rows[0]?.needsLook).toBe(false);
-    // The sidebar's count does not read CV statuses.
+    // The sidebar's count reads neither CV statuses nor first passes; the page reads both.
     expect(fake.cvs).not.toHaveBeenCalled();
+    expect(fake.firstPasses).not.toHaveBeenCalled();
+    expect((await loadInbox({ needsLook: true }))?.worth).toEqual(['p-fatima']);
+    expect(fake.firstPasses.mock.calls.map(([, jobId]) => jobId)).toEqual(['j-qa']);
   });
 
   // AIV-P1-267: "N need a look" on Add CVs opens this view.
@@ -162,7 +164,7 @@ describe('loadInbox', () => {
     fake.firstPasses.mockResolvedValue(passed);
     expect(names(await loadInbox({ needsLook: true }))).toEqual(['Test automation design', null, null]);
     expect(fake.rubric).toHaveBeenCalledTimes(1);
-    expect(names(await loadInbox())).toEqual([null, null, null]);
+    await loadInbox();
     expect(fake.rubric).toHaveBeenCalledTimes(1);
     // A job with no approved guide: the must-haves are numbered.
     fake.rubric.mockResolvedValueOnce(null as never);

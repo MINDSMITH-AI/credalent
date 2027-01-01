@@ -3,14 +3,12 @@ import { recruits, type WorkspaceContext } from '@credalent/workspaces';
 import { getIntake } from '@/server/intake';
 import { getInterviews } from '@/server/interviews';
 import { getJobs } from '@/server/jobs';
-import type { NextRoundOffer } from '../domain/interviews.ts';
+import { getDecisions } from '@/server/decisions';
+import { mayMeetAgain, type NextRoundOffer } from '../domain/interviews.ts';
 
 /** Admins, and recruiters who act on the job: one who only looks at it (ADR-029 point 11) plans no round. */
 export const plansRounds = (ctx: WorkspaceContext, jobId: string) =>
   recruits(ctx.role) && !ctx.reach?.lookJobIds.includes(jobId);
-
-/** Off the job, or decided against: no round to offer. */
-const NO_ROUND: readonly string[] = ['not_advanced', 'withdrawn', 'removed', 'in_pool'];
 
 /**
  * The round to offer after an application's last held one (AIV-P1-784), on its submitted scorecard and the candidate's
@@ -42,10 +40,13 @@ export async function nextRoundOffer(
   );
   if (Object.values(waiting).some((ids) => ids.length > 0)) return null;
   const next = (await interviews.getRoundPlan(ctx, jobId))?.rounds[round];
-  const stage = (await getIntake().listApplicationsForJob(ctx, jobId)).find(
+  const application = (await getIntake().listApplicationsForJob(ctx, jobId)).find(
     (a) => a.applicationId === applicationId,
-  )?.stage;
-  if (!next || !stage || NO_ROUND.includes(stage)) return null;
+  );
+  if (!next || !application) return null;
+  const { stage, personId } = application;
+  const hires = await getDecisions().listHiresForJobs(ctx, [jobId]);
+  if (!mayMeetAgain(stage, hires.get(jobId.toLowerCase()) === personId)) return null;
   const recommendations = await interviews.submittedRecommendations(ctx, jobId);
   const recommended = last.every((i) => recommendations[i.id] === 'shortlist');
   return recommended || (stage === 'round2_shortlist' && round === 1)

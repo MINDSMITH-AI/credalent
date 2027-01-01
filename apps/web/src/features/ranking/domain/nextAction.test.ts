@@ -82,7 +82,7 @@ describe('nextAction', () => {
       strong,
       round('completed'),
       false,
-      { kind: 'schedule', round: 2, roundName: null },
+      { kind: 'schedule', round: 2, roundName: null, after: round('completed')?.id },
     ],
     ['in an undecided pack', 'interview', strong, round('completed'), true, { kind: 'openPack' }],
     ['not advanced', 'not_advanced', strong, round('completed'), false, null],

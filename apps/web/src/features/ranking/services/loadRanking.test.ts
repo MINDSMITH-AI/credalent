@@ -13,6 +13,7 @@ const applications = (...jobIds: string[]) =>
 const VERSION = '0190d4a2-0000-7000-9000-000000000002';
 const ctx = { userId: 'u1', workspaceId: '0190d4a2-0000-7000-8000-000000000001', role: 'recruiter', tx: {} };
 const fake = vi.hoisted(() => ({
+  hires: new Map<string, string>(),
   interviews: vi.fn(async (_ctx: unknown, _filter: string): Promise<unknown[]> => []),
   list: vi.fn(),
   ranking: vi.fn(),
@@ -43,7 +44,9 @@ vi.mock('@/server/workspace', () => ({
 vi.mock('@/server/flags', () => ({ enabledFlags: () => new Set(['compare']) }));
 vi.mock('@/server/intake', () => ({ getIntake: () => ({ listApplicationsForJob: fake.list }) }));
 vi.mock('@/server/assessment', () => ({ getAssessment: () => ({ listRanking: fake.ranking }) }));
-vi.mock('@/server/decisions', () => ({ getDecisions: () => ({ listPacks: fake.packs }) }));
+vi.mock('@/server/decisions', () => ({
+  getDecisions: () => ({ listPacks: fake.packs, listHiresForJobs: async () => fake.hires }),
+}));
 // AIV-P1-165: each applicant's CV state and file name; none unless a test sets them.
 // AIV-P2-163: each open request's status chip; none unless a test sets them.
 vi.mock('@/server/evidence', () => ({

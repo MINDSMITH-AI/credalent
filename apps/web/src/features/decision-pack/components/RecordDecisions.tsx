@@ -93,10 +93,9 @@ export function DecisionChoice({
         aria-invalid={missing}
         {...(missing && { 'aria-describedby': errorId })}
       />
-      {/* AIV-P1-282: the hiring owner's answer it started from; the recruiter decides. */}
-      {!member.decision && ownerChose && (
-        <p className="text-meta text-text-2">{t('ownerChose', { choice: ownerChose })}</p>
-      )}
+      {/* AIV-P1-282: the hiring owner's answer it started from; the recruiter decides, and it stays beside the decision
+          (AIV-P1-799). */}
+      {ownerChose && <p className="text-meta text-text-2">{t('ownerChose', { choice: ownerChose })}</p>}
       {missing && (
         <p id={errorId} role="alert" className="text-meta text-err-text">
           {t('choose', { name })}

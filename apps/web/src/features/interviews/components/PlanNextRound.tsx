@@ -43,3 +43,11 @@ export function PlanNextOutcomeLine({ view, jobId }: { view: PlanNextView; jobId
     </output>
   );
 }
+
+/** Why a round could not be planned from a list, announced; a planned one opens Interviews instead (AIV-P1-799). */
+export function PlanNextProblem({ view }: { view: PlanNextView }) {
+  const t = useTranslations('interviews');
+  const { outcome } = view;
+  const planned = outcome === 'planned' || outcome === 'next_round_planned';
+  return <output className="text-body text-text">{outcome && !planned && t(`planNextOutcome.${outcome}`)}</output>;
+}
