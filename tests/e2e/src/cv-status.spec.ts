@@ -192,7 +192,7 @@ test('Scenario: The ranking and an open profile refresh on their own when CV A f
   await expectAccessible(page);
   const profile = await context.newPage();
   await profile.goto(`/app/candidates/${ids['A']}?job=${jobId}`);
-  await expect(profile.getByRole('heading', { level: 1 })).toHaveText('cv-a.pdf');
+  await expect(profile.getByRole('heading', { level: 1 })).toHaveText('Unnamed applicant, cv-a.pdf');
   await expect(profile.getByText('Reading the CV…')).toBeVisible();
   // AIV-P1-705: the Evidence step shows who is waiting, apart from the assessed.
   const evidence = await context.newPage();
