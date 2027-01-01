@@ -284,7 +284,12 @@ async function focusRingProblem(page: Page) {
     document.body.append(probe);
     const focus = getComputedStyle(probe).color;
     probe.remove();
-    const s = getComputedStyle(el);
+    const own = getComputedStyle(el);
+    // The select that carries its label inside (ToolbarSelect) draws the ring on its frame, the control's parent
+    // (`has-focus-visible:outline-*`), and none on the button itself. An outline only: a parent's shadow is no ring.
+    const frame = el.parentElement ? getComputedStyle(el.parentElement) : null;
+    const framed = own.outlineStyle === 'none' && frame !== null && frame.outlineStyle !== 'none';
+    const s = framed && frame ? frame : own;
     const outline = s.outlineStyle !== 'none' && parseFloat(s.outlineWidth) > 0;
     if (!outline && s.boxShadow === 'none') return `no ring on <${el.localName}>`;
     return outline && s.outlineColor !== focus ? `ring ${s.outlineColor} is not --focus ${focus}` : '';
