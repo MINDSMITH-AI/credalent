@@ -119,7 +119,7 @@ test('Scenario: Schedule Round 1 with a panel, invite a guest, add an interviewe
   const guest = page.getByRole('dialog', { name: 'Invite a guest interviewer' });
   await guest.getByLabel('Name').fill('Daniel Reyes');
   await guest.getByLabel('Email').fill('daniel.reyes@example.com');
-  await expect(guest.getByLabel('Reason, recorded in the audit log')).toHaveValue('Interviews for this job');
+  await guest.getByLabel('Reason, recorded in the audit log').fill('Runs the automation exercise');
   await expect(guest).toContainText(
     'Daniel Reyes gets access to Senior QA Automation Engineer (E2E run 6 Dec) only, as an interviewer, once they accept and sign in.',
   );

@@ -240,6 +240,7 @@ test('Scenario: Skill requirements are added, weighted and pinned on approval', 
   const card = page.getByRole('dialog', { name: /^Preview: approve scoring guide version/ });
   await expect(card.getByText('Skills pinned as they are today')).toBeVisible();
   await expect(card.getByText('Vector search')).toBeVisible();
+  await card.getByRole('textbox', { name: 'Reason, recorded in the audit log' }).fill('Skills agreed with the team');
   await card.getByRole('button', { name: 'Confirm approval' }).click();
   await expect(page.getByRole('status').filter({ hasText: /^Version \d is approved\./ })).toBeVisible();
 

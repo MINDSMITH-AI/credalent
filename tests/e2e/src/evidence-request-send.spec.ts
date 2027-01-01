@@ -66,6 +66,10 @@ test('Scenario: Send one request: the template is rewritten, follow-up turned of
   await page.keyboard.press('Enter');
   await expect(preview(page).getByRole('button', { name: 'Cancel' })).toBeFocused();
   await expect(preview(page).getByRole('textbox', { name: 'Message' })).toBeVisible();
+  // The reason first, so what keeps Send off is the template alone.
+  await preview(page)
+    .getByRole('textbox', { name: 'Reason, recorded in the audit log' })
+    .fill('Missing backlog evidence');
   // SAFETY: mutation check: dropped `|| unedited` from confirmDisabled in EvidenceRequestPreview.tsx -> this test failed
   await expect(preview(page).getByRole('button', { name: 'Send request' })).toBeDisabled();
   await expect(preview(page)).toContainText('it cannot be sent as it stands');
@@ -82,9 +86,6 @@ test('Scenario: Send one request: the template is rewritten, follow-up turned of
   await followUp.focus();
   await page.keyboard.press('Space');
   await expect(followUp).not.toBeChecked();
-  await preview(page)
-    .getByRole('textbox', { name: 'Reason, recorded in the audit log' })
-    .fill('Missing backlog evidence');
   const send = preview(page).getByRole('button', { name: 'Send request' });
   await expect(send).toBeEnabled();
   await send.focus();

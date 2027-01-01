@@ -1229,6 +1229,18 @@ describe('Scenario: Request evidence previews first (AIV-P1-036)', () => {
 const choosable = (rows = nine) => showRanking(rows, false, ['chooseForInterview']);
 const preview = () => screen.getByRole('dialog', { name: /^Preview: / });
 
+// AIV-P1-801, R3: one person whose CV gave nothing usable widened the score column to 509 px and pushed the last columns
+// off the card.
+// SAFETY: mutation check: ScoreCell without `compact` -> this test failed (the whole sentence was in the column)
+it('Scenario: R3 a CV that gave nothing says so in short words in the table', () => {
+  const [first, ...rest] = nine;
+  if (!first) throw new Error('no row');
+  showRanking([{ ...first, score: null, noEvidence: true, cv: { state: 'nothingFound', retry: null } }, ...rest]);
+  const status = within(table()).getByText('CV read, nothing found');
+  expect(status.closest('[title]')?.getAttribute('title')).toContain('We read this CV but found nothing');
+  expect(within(table()).queryByText(/We read this CV/)).toBeNull();
+});
+
 // SAFETY: mutation check: useChooseController's onPreview also called chooseForInterview (applied on open) -> this
 // describe's test and the "changes nothing until a person confirms" tests failed
 describe('Scenario: Preview, then confirm (AIV-P1-114)', () => {

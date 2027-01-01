@@ -17,7 +17,6 @@ import { useSkillUpgradeController } from '@/features/rubric/hooks/useSkillUpgra
 
 type Props = {
   jobId: string;
-  /** Names the job in the approval's default reason (AIV-P1-290). */
   rubric: RubricView;
   hiringOwner: string | null;
   invitedOwner: string | null;

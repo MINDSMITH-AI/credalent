@@ -282,9 +282,10 @@ test('Scenario: Preview, then add; then add to the existing pack', async ({ page
   await preview(page).getByRole('radio', { name: 'New pack' }).check();
   await expect(packName).toHaveValue('Senior AI Engineer decision pack');
   await packName.fill('Round 2 shortlist');
-  await expect(preview(page).getByRole('textbox', { name: 'Reason, recorded in the audit log' })).toHaveValue(
-    'Shortlist for the hiring decision',
-  );
+  // AIV-P1-801: the reason is the person's own, so it starts empty.
+  const reason = preview(page).getByRole('textbox', { name: 'Reason, recorded in the audit log' });
+  await expect(reason).toHaveValue('');
+  await reason.fill('Three for the hiring decision');
   await preview(page).getByRole('button', { name: 'Add 3 to the pack' }).click();
 
   await expect(page.getByText('3 candidates added to Round 2 shortlist.')).toBeVisible();
@@ -311,6 +312,7 @@ test('Scenario: Preview, then add; then add to the existing pack', async ({ page
   await expect(bar(page).getByRole('status')).toHaveText('1 selected');
   await bar(page).getByRole('button', { name: 'Add to decision pack' }).click();
   await expect(preview(page).getByRole('radio', { name: 'Round 2 shortlist (3 candidates)' })).toBeChecked();
+  await preview(page).getByRole('textbox', { name: 'Reason, recorded in the audit log' }).fill('A fourth to compare');
   await preview(page).getByRole('button', { name: 'Add 1 to the pack' }).click();
   await expect(page.getByText('1 candidate added to Round 2 shortlist.')).toBeVisible();
   // AIV-P1-287 "One link to the pack": "Open the pack", to the pack's own page, and no second link.

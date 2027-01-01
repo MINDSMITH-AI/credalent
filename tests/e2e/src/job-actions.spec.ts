@@ -60,9 +60,10 @@ test('Scenario: Close a job with a reason, find it under Closed, and reopen it',
 
   await page.getByRole('button', { name: 'Close job' }).click();
   const dialog = page.getByRole('dialog', { name: 'Close this job' });
-  // AIV-P1-290: the reason starts from an editable default naming the action.
+  // AIV-P1-801: the reason is the person's own, so it starts empty.
   const reason = dialog.getByLabel('Why is the job closing?', { exact: false });
-  await expect(reason).toHaveValue('Closed Platform Reliability Engineer');
+  await expect(reason).toHaveValue('');
+  await reason.fill('The role is filled');
   await dialog.getByRole('button', { name: 'Close job' }).click();
   await expect(dialog).toBeHidden();
   await expect(page.getByText('Closed', { exact: true })).toBeVisible();
@@ -86,9 +87,6 @@ test('Scenario: Close a job with a reason, find it under Closed, and reopen it',
   await row.getByRole('link', { name: 'Platform Reliability Engineer' }).click();
   await page.getByRole('button', { name: 'Reopen job' }).click();
   const reopen = page.getByRole('dialog', { name: 'Reopen this job' });
-  await expect(reopen.getByLabel('Why is the job reopening?', { exact: false })).toHaveValue(
-    'Reopened Platform Reliability Engineer',
-  );
   await reopen.getByLabel('Why is the job reopening?', { exact: false }).fill('Offer declined');
   // AIV-P1-725: reopening asks for the day applications close.
   await reopen.getByLabel('Applications close', { exact: true }).fill('2099-01-31');

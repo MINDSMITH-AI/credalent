@@ -355,6 +355,9 @@ test.describe('Gaps by skill', () => {
     }).toPass();
     // The template quotes her claim, so it is rewritten before anything can be sent.
     await card.getByRole('textbox', { name: 'Message' }).fill('Hi Priya, could you show your vector search work?');
+    await card
+      .getByRole('textbox', { name: 'Reason, recorded in the audit log' })
+      .fill('Claimed only, nothing to inspect');
     await card.getByRole('button', { name: 'Copy link' }).click();
     const step = page.getByRole('dialog', { name: 'Send the link to Priya Nair yourself' });
     const link = await step.getByRole('textbox', { name: 'Link to the upload page' }).inputValue();
