@@ -92,9 +92,10 @@ describe('The console shell', () => {
     expect(groups()).toEqual([
       ['Platform', 'Overview', 'Business'],
       ['Customers', 'Workspaces', 'Approvals', 'Job requests'],
+      // Owner, 1 Jan 2027 (AIV-P2-253): Quality sits above Messages, and holds "AI quality and cost".
+      ['Quality', 'Master data', 'Scoring quality', 'AI quality and cost'],
       ['Messages', 'Support', 'Notifications'],
       ['Trust', 'Moderation', 'Privacy requests'],
-      ['Quality', 'Master data', 'Scoring quality'],
       ['Administration', 'Team', 'System health', 'Audit log', 'Parked events'],
     ]);
   });
@@ -108,9 +109,9 @@ describe('The console shell', () => {
       'Platform',
       'Customers',
       'Subscription',
+      'Quality',
       'Messages',
       'Trust',
-      'Quality',
       'Administration',
     ]);
     // AIV-P1-762: 36 px with a mouse only; 44 px otherwise.

@@ -375,6 +375,7 @@ vi.mock('@credalent/workspaces/composition', () => ({
     listForBell: () => bellRead.workspaces(),
   }),
   createAiBudgetConsole: () => ai,
+  createAiCallReads: () => ({ useFor: (workspaceId: string, sinceDay: string) => aiCallUse(workspaceId, sinceDay) }),
   createCompanyPeople: () => companyPeopleConsole,
   activeMemberAsSystem: async () => true,
   clientsAsSystem: async () => [],
@@ -541,6 +542,10 @@ const listOperatorEntries = vi.fn();
 const listSubjectsOf = vi.fn(
   async (_workspaceId: string, _action: string) => [] as { subjectId: string; occurredAt: Date }[],
 );
+// AIV-P2-253: the ledger read behind /ops/ai.
+const aiCallUse = vi.hoisted(() =>
+  vi.fn(async (_workspaceId: string, _sinceDay: string) => ({ rows: [] as object[], firstDays: [] as object[] })),
+);
 const listScoreCauses = vi.fn(
   async (_workspaceId: string, _cause: string) => [] as { resultId: string; causeId: string }[],
 );
@@ -559,14 +564,29 @@ const release = vi.hoisted(() => ({
       overrides: [],
     }),
   ),
+  // AIV-P2-253: the counts behind /ops/ai. A verdict read answers with the time it was asked from, so a test can tell
+  // the period's read from the longer one.
+  countsFor: vi.fn(async (_workspaceId: string, since: Date) => ({
+    feedback: [
+      { templateVersion: since.toISOString(), deployment: null, verdict: 'helpful', reasonCode: null, count: 1 },
+    ],
+    outcomes: [],
+  })),
+  assessedSince: vi.fn(async (_workspaceId: string, _since: Date) => 12),
+  packsDecidedSince: vi.fn(async (_workspaceId: string, _since: Date) => 3),
 }));
 vi.mock('@credalent/evidence/composition', async (original) => ({
   ...(await original<typeof import('@credalent/evidence/composition')>()),
-  createMappingRunReads: () => ({ factsFor: release.factsFor }),
+  createMappingRunReads: () => ({ factsFor: release.factsFor, assessedSince: release.assessedSince }),
 }));
 vi.mock('@credalent/assessment/composition', async (original) => ({
   ...(await original<typeof import('@credalent/assessment/composition')>()),
   createReleaseEffects: () => ({ effectsFor: release.effectsFor }),
+  createQualitySignals: () => ({ countsFor: release.countsFor, agreementFor: async () => [] }),
+}));
+vi.mock('@credalent/decisions/composition', async (original) => ({
+  ...(await original<typeof import('@credalent/decisions/composition')>()),
+  createOverrideReads: () => ({ overridesFor: async () => [], packsDecidedSince: release.packsDecidedSince }),
 }));
 const recorded = vi.hoisted(() => ({
   record: vi.fn(async () => {}),
@@ -797,6 +817,58 @@ describe('releaseReads', () => {
   });
 });
 
+// AIV-P2-253: the reads behind /ops/ai.
+/** The verdict the mocked read answers with: it carries the time the read was asked from. */
+const verdictFrom = (since: string) => [
+  { templateVersion: since, deployment: null, verdict: 'helpful', reasonCode: null, count: 1 },
+];
+
+describe('the AI quality and cost reads', () => {
+  const period = { since: new Date('2026-12-07T00:00:00Z'), before: new Date('2026-11-07T00:00:00Z') };
+
+  // SAFETY: mutation check: removed `await platformOperator('quality.view')` from aiQualityReads, aiCostReads and aiWorkspaces in turn -> this test failed each time
+  it('Scenario: Who may open it: a workspace member who is no operator gets 403 and nothing is read', async () => {
+    session.mockResolvedValue(ALEX);
+    listSummaries.mockClear();
+    aiCallUse.mockClear();
+    for (const read of [
+      () => operatorModule.aiWorkspaces(),
+      () => operatorModule.aiQualityReads(period),
+      () => operatorModule.aiCostReads(period),
+    ])
+      await expect(read()).rejects.toThrow('NEXT_HTTP_ERROR_FALLBACK;403');
+    expect(listSummaries).not.toHaveBeenCalled();
+    expect(aiCallUse).not.toHaveBeenCalled();
+  });
+
+  // SAFETY: mutation check: swapped `since` and `before` on the two verdict reads -> this test failed
+  // SAFETY: mutation check: counted the people mapped and the packs decided from `before` -> this test failed
+  it('returns, per workspace, the ledger from the period before on, the verdicts of each window, the people mapped and the packs decided', async () => {
+    session.mockResolvedValue(PIA);
+    expect(await operatorModule.aiWorkspaces()).toEqual([{ id: summary.id, name: summary.name }]);
+    const use = { rows: [{ task: 'evidence.parseCv', requests: 2 }], firstDays: [] };
+    aiCallUse.mockResolvedValue(use);
+
+    expect(await operatorModule.aiQualityReads(period)).toEqual([
+      {
+        id: summary.id,
+        name: summary.name,
+        use,
+        feedback: verdictFrom('2026-12-07T00:00:00.000Z'),
+        feedbackFromBefore: verdictFrom('2026-11-07T00:00:00.000Z'),
+      },
+    ]);
+    // The ledger is asked by UTC day, from the start of the period before.
+    expect(aiCallUse).toHaveBeenLastCalledWith(summary.id, '2026-11-07');
+
+    expect(await operatorModule.aiCostReads(period)).toEqual([
+      { id: summary.id, name: summary.name, use, assessed: 12, packs: 3 },
+    ]);
+    expect(release.assessedSince).toHaveBeenLastCalledWith(summary.id, period.since);
+    expect(release.packsDecidedSince).toHaveBeenLastCalledWith(summary.id, period.since);
+  });
+});
+
 // AIV-P2-199 (ADR-029 point 6): every read and write of the console, called as each role, against the permission map.
 describe('each operator role reaches only its own part of the console', () => {
   const RANIA = '0190d4a2-0000-7000-8000-00000000a005';
@@ -853,6 +925,9 @@ describe('each operator role reaches only its own part of the console', () => {
     ['healthReads', 'events.requeue', () => m.healthReads()],
     ['qualityReads', 'quality.view', () => m.qualityReads()],
     ['releaseReads', 'quality.view', () => m.releaseReads()],
+    ['aiWorkspaces', 'quality.view', () => m.aiWorkspaces()],
+    ['aiQualityReads', 'quality.view', () => m.aiQualityReads(any)],
+    ['aiCostReads', 'quality.view', () => m.aiCostReads(any)],
     ['alertLines', 'quality.view', () => m.alertLines()],
     ['setAlertLines', 'quality.run', () => m.setAlertLines(any, 'A reason long enough')],
     ['catalogueDraftEval', 'quality.view', () => m.catalogueDraftEval()],

@@ -291,3 +291,12 @@ export type AiCallEntry = Record<(typeof AI_CALL_COUNTERS)[number], number> & {
   templateVersion: string;
   deployment: string;
 };
+
+/**
+ * A workspace's AI ledger for the operator console (AIV-P2-253): its rows from a day on, and the first day each task
+ * and template version was counted (a version's release, for a task that scores nobody again). Counts only.
+ */
+export type AiCallUse = {
+  rows: AiCallEntry[];
+  firstDays: { task: string; templateVersion: string; firstDay: string }[];
+};

@@ -245,11 +245,12 @@ const FACTS_NOT_RANKING: { names: RegExp; home?: { unit: string; barred: RegExp 
 ];
 const FACTS_NOT_RANKING_UNITS = new Set(['modules/assessment', 'modules/assistant', 'modules/evidence', 'packages/ai']);
 // AIV-P2-252 (AGENTS.md 1.5, 1.8): the AI ledger is the operator console's. Only the AI package's port, the workspaces
-// module that stores it and the apps' composition roots name it; nothing that assesses or ranks can read it.
+// module that stores it, the apps' composition roots and the operator console (AIV-P2-253) name it; nothing that assesses
+// or ranks can read it.
 const AI_LEDGER =
-  /\baiCallDay\b|\bai_call_day\b|\bAiCallLedger\b|\bcreateAiCallLedger\b|\bAiLedger(?:Entry)?\b|\bAiCallEntry\b|\baddAiCalls\b/;
+  /\baiCallDay\b|\bai_call_day\b|\bAiCallLedger\b|\bcreateAiCallLedger\b|\bAiLedger(?:Entry)?\b|\bAiCallEntry\b|\baddAiCalls\b|\bcreateAiCallReads\b|\bAiCallReads\b|\bAiCallUse\b|\breadAiCalls\b/;
 const AI_LEDGER_FILE =
-  /^(?:packages[/\\]ai[/\\]src[/\\](?:client|index)\.ts|modules[/\\]workspaces[/\\].*|apps[/\\]web[/\\]src[/\\]server[/\\](?:ai|operator)\.ts|apps[/\\]backend[/\\]worker[/\\]src[/\\](?:main|reassess)\.ts)$/;
+  /^(?:packages[/\\]ai[/\\]src[/\\](?:client|index)\.ts|modules[/\\]workspaces[/\\].*|apps[/\\]web[/\\]src[/\\]server[/\\](?:ai|operator)\.ts|apps[/\\]web[/\\]src[/\\](?:features[/\\]ops|app[/\\]\(ops\))[/\\].*|apps[/\\]backend[/\\]worker[/\\]src[/\\](?:main|reassess)\.ts)$/;
 // A client built in an app that charges a workspace's budget; the catalogue eval's, on its own budget, is not one.
 // shortcut: sees a budget written inside the call only; a budget held in a variable first passes. Parse the call when one is.
 const AI_CLIENT_CALL = /\bcreateAiClient\(\{[\s\S]*?\}\)/g;

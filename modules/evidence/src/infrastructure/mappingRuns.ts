@@ -62,3 +62,15 @@ export async function mappingRunFacts(
     ],
   };
 }
+
+/**
+ * How many people-and-jobs were mapped in one workspace at or after `since`, for the operator console's cost per person
+ * assessed (AIV-P2-253). A count only: no id leaves here.
+ */
+export async function assessedSince(tx: Tx, workspaceId: string, since: Date): Promise<number> {
+  const [found] = await tx
+    .select({ n: sql<number>`count(distinct (${mapping.candidateId}, ${mapping.jobId}))::int` })
+    .from(mapping)
+    .where(and(eq(mapping.workspaceId, workspaceId), gte(mapping.createdAt, since)));
+  return found?.n ?? 0;
+}

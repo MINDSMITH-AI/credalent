@@ -36,6 +36,7 @@ import type { JoinAsker, WaitingRequest } from '../application/join.ts';
 import type { JoinOffer } from '../domain/join.ts';
 import type {
   AiCallEntry,
+  AiCallUse,
   AiTokenUse,
   AssignableRole,
   Client,
@@ -69,6 +70,7 @@ export type { OperatorCreated, OperatorCreateInput };
 export { TRIAL_LENGTH_DAYS, TRIAL_SEATS, trialDaysLeft } from '../domain/trial.ts';
 export type {
   AiCallEntry,
+  AiCallUse,
   AiTokenUse,
   AssignableRole,
   Client,
@@ -255,6 +257,15 @@ export interface AiTokenBudget {
   spentToday(workspaceId: string, day: string): Promise<{ spent: number; limit: number }>;
   /** Adds `tokens` to the workspace's `day` in one atomic statement. */
   add(workspaceId: string, day: string, tokens: number): Promise<void>;
+}
+
+/**
+ * The operator console's read of the AI ledger (AIV-P2-253, ADR-012 point 6), for `/ops` only, inside
+ * withWorkspace(<that workspace>) as the app role: the rows from `sinceDay` (a UTC day) on. Callers check the
+ * platformOperator policy first; nothing that assesses or ranks may call it (rule `ai-ledger-not-ranking`).
+ */
+export interface AiCallReads {
+  useFor(workspaceId: string, sinceDay: string): Promise<AiCallUse>;
 }
 
 /**

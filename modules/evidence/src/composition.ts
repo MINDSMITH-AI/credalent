@@ -5,7 +5,7 @@ import { authorshipOf } from './application/repositoryRead.ts';
 import { codeReadingUseCases, readCandidateCode, type CodeReadingPorts } from './application/codeReading.ts';
 import { codeReadingStore } from './infrastructure/codeReadingStore.ts';
 import { backlogCounts } from './infrastructure/backlog.ts';
-import { mappingRunFacts } from './infrastructure/mappingRuns.ts';
+import { assessedSince, mappingRunFacts } from './infrastructure/mappingRuns.ts';
 import { isIndependent } from './domain/corroboration.ts';
 import { ownNamesFromCv } from './domain/cv.ts';
 import {
@@ -2240,6 +2240,8 @@ export function createMappingRunReads(db: Db): MappingRunReads {
   return {
     factsFor: (workspaceId, levelChanges) =>
       withWorkspace(db, workspaceId, (tx) => mappingRunFacts(tx, workspaceId, levelChanges)),
+    assessedSince: (workspaceId, since) =>
+      withWorkspace(db, workspaceId, (tx) => assessedSince(tx, workspaceId, since)),
   };
 }
 

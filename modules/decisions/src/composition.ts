@@ -389,6 +389,14 @@ export function createOverrideReads(db: Db): OverrideReads {
           .where(and(eq(decision.workspaceId, workspaceId), inArray(decision.packId, recent)));
         return overriddenByMonth(rows);
       }),
+    packsDecidedSince: (workspaceId, since) =>
+      withWorkspace(db, workspaceId, async (tx) => {
+        const [packs] = await tx
+          .select({ n: sql<number>`count(distinct ${decision.packId})::int` })
+          .from(decision)
+          .where(and(eq(decision.workspaceId, workspaceId), gte(decision.decidedAt, since)));
+        return packs?.n ?? 0;
+      }),
   };
 }
 

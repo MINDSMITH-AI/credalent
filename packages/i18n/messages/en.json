@@ -3547,6 +3547,7 @@
       "master-data": "Master data",
       "audit": "Audit log",
       "quality": "Scoring quality",
+      "ai": "AI quality and cost",
       "team": "Team",
       "billing": "Billing",
       "plans": "Plans",
@@ -4795,7 +4796,196 @@
           "next": "Next",
           "status": "Page {page} of {pages}"
         }
-      }
+      },
+      "aiLink": "Verdicts by task, releases and cost are on “AI quality and cost”."
+    },
+    "ai": {
+      "title": "AI quality, cost and use",
+      "loading": "Loading AI quality and cost…",
+      "filters": {
+        "label": "Period and workspace",
+        "period": "Period",
+        "days": "Last {days} days",
+        "workspace": "Workspace",
+        "all": "All workspaces",
+        "show": "Show"
+      },
+      "range": "{from} to {to}, days in UTC.",
+      "goTo": {
+        "label": "Go to",
+        "quality": "Is the AI right",
+        "releases": "After a release",
+        "cost": "What it costs"
+      },
+      "observed": "Observed",
+      "projection": "Projection",
+      "estimate": "Estimate from list prices",
+      "notAvailable": "Not yet available",
+      "tooFew": "Too few to show",
+      "percent": "{value}%",
+      "usd": "USD {value}",
+      "points": "{value, plural, one {# point} other {# points}}",
+      "band": "{from} to {to} points",
+      "ofTotal": "{part} of {total}",
+      "change": {
+        "up": "up {points} on the period before",
+        "down": "down {points} on the period before",
+        "same": "the same as the period before",
+        "none": "Not compared with the period before"
+      },
+      "countedSince": "Counted since {date}. Nothing earlier was recorded, so nothing here is compared with the period before.",
+      "sectionError": {
+        "quality": "We could not load the quality figures. Try again.",
+        "releases": "We could not load the releases. Try again.",
+        "cost": "We could not load the costs. Try again.",
+        "retry": "Try again"
+      },
+      "sectionLoading": {
+        "quality": "Loading the quality figures…",
+        "releases": "Loading the releases…",
+        "cost": "Loading the costs…"
+      },
+      "details": {
+        "column": "Details",
+        "show": "Show details",
+        "hide": "Hide details",
+        "of": "{label}: {name}"
+      },
+      "quality": {
+        "title": "Is the AI right",
+        "lead": "Verdicts people gave on AI output, answers the checks rejected, and how often a person corrected the mapping. CV parsing and mapping cannot be rated, so they have no verdicts.",
+        "helpful": "Helpful",
+        "helpfulDetail": "of rated AI output",
+        "overridden": "Overridden",
+        "overriddenDetail": "people-and-jobs where a person changed a level or resolved a contradiction, of those mapped on the newest mapping prompt used in this period",
+        "rejected": "Rejected answers",
+        "rejectedDetail": "answers refused for their schema or a citation",
+        "moved": "Scores moved",
+        "movedDetail": "people compared in the newest release",
+        "table": {
+          "caption": "AI quality by task and prompt version",
+          "empty": "No AI call or verdict in this period. Each task appears here with its first call.",
+          "pager": "Pages of tasks",
+          "columns": {
+            "task": "Task",
+            "version": "Prompt",
+            "requests": "Requests",
+            "rejected": "Rejected",
+            "verdicts": "Verdicts",
+            "helpful": "Helpful",
+            "overridden": "Overridden"
+          }
+        },
+        "detail": {
+          "rejectedSchema": "Rejected for the schema",
+          "rejectedCitation": "Rejected for a citation",
+          "secondAsks": "Asked a second time",
+          "contentFiltered": "Refused by the content filter",
+          "fallbacks": "Templates shown in place of an answer",
+          "notHelpful": "Not helpful",
+          "corrected": "Corrected",
+          "reasons": "Top reasons",
+          "noReasons": "None"
+        },
+        "noVerdicts": "No AI output was rated in this period, so the verdict columns are left out.",
+        "noOverrides": "No mapping ran in this period, so the overridden column is left out.",
+        "overridesUnavailable": "We could not load the overridden figures. Try again."
+      },
+      "releases": {
+        "title": "After a release",
+        "lead": "A release is the first run on a new mapping prompt version or model. Every release is listed, whatever the period above. People are compared when both runs read the same sources on the same scoring guide and no person changed anything between. Other code released the same day is in the figures too.",
+        "medianNote": "The median move is given per workspace, behind each row.",
+        "table": {
+          "caption": "Prompt and model releases",
+          "empty": "No release yet. A new prompt version or model appears here with its first run.",
+          "pager": "Pages of releases",
+          "columns": {
+            "released": "Released",
+            "task": "Task",
+            "from": "From",
+            "to": "To",
+            "remapped": "Re-mapped",
+            "compared": "Compared",
+            "moved": "Moved",
+            "largest": "Largest move"
+          }
+        },
+        "workspaces": {
+          "caption": "{task} {from} to {to}, by workspace",
+          "columns": {
+            "workspace": "Workspace",
+            "remapped": "Re-mapped",
+            "compared": "Compared",
+            "moved": "Moved",
+            "median": "Median move",
+            "largest": "Largest move"
+          },
+          "pager": "Pages of workspaces"
+        },
+        "otherTasks": "A new prompt version of any other task is not listed yet: such a task scores nobody again, and its release is not recorded."
+      },
+      "cost": {
+        "title": "What it costs",
+        "lead": "Estimates from list prices, in USD. Not a bill.",
+        "notRecorded": "People assessed with no action recorded after, and the cost spent on them, are not yet available: opening a profile is not recorded, so “nobody looked” cannot be told from “nobody acted”.",
+        "total": "Estimated cost",
+        "totalDetail": "all AI calls in the period",
+        "perPerson": "Per person assessed",
+        "perPersonDetail": "estimated cost over people-and-jobs mapped in the period",
+        "perPack": "Per decision pack",
+        "perPackDetail": "a period average over packs decided, never one pack’s cost",
+        "cached": "Cached input",
+        "cachedDetail": "of the input of calls that reported a cached count",
+        "tabs": {
+          "label": "Cost by",
+          "task": "By task",
+          "workspace": "By workspace"
+        },
+        "byTask": {
+          "caption": "Estimated cost by task",
+          "empty": "No AI call in this period. Each task appears here with its first call.",
+          "pager": "Pages of tasks",
+          "columns": {
+            "task": "Task",
+            "requests": "Requests",
+            "inputTokens": "Input tokens",
+            "outputTokens": "Output tokens",
+            "cached": "Cached",
+            "cost": "Estimated cost"
+          }
+        },
+        "byDay": {
+          "caption": "{task}, by day",
+          "columns": {
+            "day": "Day",
+            "requests": "Requests",
+            "inputTokens": "Input tokens",
+            "outputTokens": "Output tokens",
+            "cost": "Estimated cost"
+          },
+          "pager": "Pages of days"
+        },
+        "byWorkspace": {
+          "caption": "Estimated cost by workspace",
+          "empty": "No AI call in this period. Each workspace appears here with its first call.",
+          "pager": "Pages of workspaces",
+          "columns": {
+            "workspace": "Workspace",
+            "requests": "Requests",
+            "cost": "Estimated cost",
+            "perPerson": "Per person assessed",
+            "budgetDays": "Days at the budget"
+          }
+        },
+        "partial": "The cost per person and per pack are not yet available: the count began inside this period, so the cost covers fewer days than the people and packs do."
+      },
+      "later": {
+        "title": "Still to come",
+        "use": "How companies use it",
+        "trust": "Fair and trusted",
+        "works": "Does it work"
+      },
+      "usdUnder": "under USD 0.01"
     },
     "audit": {
       "title": "Audit log",

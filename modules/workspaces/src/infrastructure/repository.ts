@@ -12,6 +12,7 @@ import {
   usageWindow,
   WorkspaceError,
   type AiCallEntry,
+  type AiCallUse,
   type AiTokenUse,
   type Role,
   type WorkspaceBellFact,
@@ -739,6 +740,27 @@ export async function readCreator(tx: Tx, workspaceId: string): Promise<string |
     .orderBy(asc(member.createdAt), asc(member.userId))
     .limit(1);
   return found?.userId ?? null;
+}
+
+/**
+ * The AI ledger's rows of one workspace from `sinceDay` on, and the first day each task and template version was
+ * counted there, for the operator console (AIV-P2-253, ADR-012): counts only. The filter, then row-level security.
+ */
+export async function readAiCalls(tx: Tx, workspaceId: string, sinceDay: string): Promise<AiCallUse> {
+  const rows = await tx
+    .select()
+    .from(aiCallDay)
+    .where(and(eq(aiCallDay.workspaceId, workspaceId), gte(aiCallDay.usageDay, sinceDay)));
+  const firstDays = await tx
+    .select({
+      task: aiCallDay.task,
+      templateVersion: aiCallDay.templateVersion,
+      firstDay: sql<string>`min(${aiCallDay.usageDay})::text`,
+    })
+    .from(aiCallDay)
+    .where(eq(aiCallDay.workspaceId, workspaceId))
+    .groupBy(aiCallDay.task, aiCallDay.templateVersion);
+  return { rows: rows.map(({ usageDay, ...row }) => ({ ...row, day: usageDay })), firstDays };
 }
 
 /** The AI ledger (AIV-P2-252), over a workspace-scoped transaction. One statement, so concurrent requests lose no count. */
