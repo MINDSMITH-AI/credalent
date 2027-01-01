@@ -232,7 +232,7 @@ describe('loadInbox', () => {
         mappingFailed: null,
       })),
     );
-    const mustHaves = [{ competencyId: 'c1', name: 'Test automation design', mention: 'not_mentioned' }];
+    const mustHaves = [{ competencyId: 'c1', name: 'Test automation design', mention: 'cannot_tell' }];
     fake.terms.mockResolvedValue([{ id: 'c1' }] as never);
     fake.mentions.mockResolvedValue(
       new Map(people.map((id) => [id, { fromCv: id === 'p-seeded', mustHaves }])) as never,

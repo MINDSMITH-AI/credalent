@@ -1050,7 +1050,8 @@
       "failed": "We could not read this CV. Try again.",
       "stuck": "CV not read yet",
       "waiting": "Waiting for tomorrow’s AI allowance",
-      "needsName": "Not assessed yet: we found no name in this CV. Add the candidate’s name, then choose Re-assess.",
+      "needsName": "Not assessed yet: we found no name in this CV. Add the candidate’s name first.",
+      "named": "Not assessed yet: the name was added. Choose Re-assess to assess this person.",
       "assessing": "Assessing the evidence…",
       "couldNotAssess": "We could not assess this CV. Try again.",
       "notAssessedRefused": "Not assessed automatically: the AI declined to read this candidate’s evidence. Open the evidence and review it yourself.",
@@ -2131,7 +2132,7 @@
       "jobCreated": "{job} · created {date, date, fullDate}",
       "pool": "Saved for later, from {job}",
       "closed": "{job} · Job closed",
-      "unnamed": "Name not read yet",
+      "unnamed": "Unnamed applicant",
       "noJob": "Not on a job",
       "inJobs": "{count, plural, =0 {On no job now} one {In # job} other {In # jobs}}",
       "date": "{at, date, fullDate}",
@@ -2203,7 +2204,7 @@
         "archive": "{count, plural, =0 {Nobody was archived.} one {# person archived.} other {# people archived.}}",
         "restore": "{count, plural, =0 {Nobody was restored.} one {# person restored.} other {# people restored.}}"
       },
-      "unnamed": "Name not read yet"
+      "unnamed": "Unnamed applicant"
     },
     "description": "{people, plural, one {# person} other {# people}} across {jobs, plural, one {# job} other {# jobs}}. One row per person.",
     "descriptionAll": "Everyone in the workspace. One row per person.",
@@ -2270,12 +2271,11 @@
         "failed": "That did not work. Try again in a moment.",
         "quota_reached": "This month’s evidence checks are used up. This waits until more are available."
       },
-      "mentions": "{mentioned} of {total} must-haves mentioned in CV",
+      "mentions": "{rest, plural, =0 {} other {At least }}{mentioned} of {total} must-haves mentioned in CV",
       "claimNote": "What the CV says, not yet checked. No score until assessed."
     },
     "mention": {
       "mentioned": "Mentioned in CV",
-      "not_mentioned": "Not mentioned in CV",
       "cannot_tell": "Cannot tell from the CV"
     },
     "firstPassOnly": "The must-haves only. Assess fully collects evidence for every competency.",
@@ -2299,7 +2299,7 @@
       "selected": "{count} selected",
       "selectAll": "Select all {count} shown",
       "selectRow": "Select {name}",
-      "unnamed": "Name not read yet",
+      "unnamed": "Unnamed applicant",
       "tooMany": "Up to {max} applications at a time",
       "actions": {
         "assessing": "Assess fully",
@@ -11820,8 +11820,8 @@
     },
     "lastScoredIn": "Last scored ({timeZone})",
     "unnamed": "Unnamed applicant",
-    "nameNotRead": "Name not read yet",
-    "nameNotReadFile": "Name not read yet, {file}",
+    "nameNotRead": "Unnamed applicant",
+    "nameNotReadFile": "Unnamed applicant, {file}",
     "stageChart": {
       "caption": "The striped line is how high the score could go if open claims hold.",
       "title": "Who is ahead at each stage",
@@ -12331,6 +12331,7 @@
     },
     "name": {
       "open": "Correct name",
+      "add": "Add their name",
       "title": "Correct the candidate’s name",
       "label": "Name",
       "reason": "Reason, recorded in the audit log (do not write the name here)",
@@ -15057,7 +15058,7 @@
       "scheduled": "Scheduled"
     },
     "noEmail": "No email on record",
-    "unnamed": "Name not read yet",
+    "unnamed": "Unnamed applicant",
     "messageLegend": "Message",
     "subject": "Subject",
     "opening": "Opening paragraph",
@@ -15183,7 +15184,7 @@
     "restoring": "Restoring…",
     "restored": "{name} is back on {job}.",
     "restoredCount": "{count, plural, one {# person is} other {# people are}} back on {job}.",
-    "unnamed": "Name not read yet",
+    "unnamed": "Unnamed applicant",
     "close": "Close"
   },
   "workspaceLibrary": {

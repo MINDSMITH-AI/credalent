@@ -348,3 +348,23 @@ describe('Scenario: A past close date is pointed out', () => {
     expect(screen.queryByText(warning)).toBeNull();
   });
 });
+
+// QA 1 Jan 2027, R11: the reason a draft failed stood in the side panel, off the screen.
+describe('Scenario: A failed draft is visible where it was asked for (AIV-P1-800)', () => {
+  const failure = 'Credalent could not draft competencies. You can try again or add them yourself.';
+  // SAFETY: mutation check: dropped `ref={intoView}` -> this test failed
+  it('says why beside "Draft competencies", and brings it into view', () => {
+    const scrolled = vi.fn();
+    HTMLElement.prototype.scrollIntoView = scrolled;
+    show({ draftFailure: failure });
+    const alert = screen.getByRole('alert');
+    expect(alert.textContent).toBe(failure);
+    expect(alert.closest('form')).toBe(screen.getByRole('button', { name: 'Draft competencies' }).closest('form'));
+    expect(scrolled.mock.contexts).toEqual([alert]);
+  });
+
+  it('is gone while the next draft runs', () => {
+    show({ draftFailure: failure, drafting: true });
+    expect(screen.queryByRole('alert')).toBeNull();
+  });
+});

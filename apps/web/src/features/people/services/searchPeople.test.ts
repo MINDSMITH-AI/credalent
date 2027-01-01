@@ -100,7 +100,7 @@ describe('searchPeople', () => {
       name: 'Sara Al Qahtani',
       places: [{ jobTitle: 'Senior AI Engineer', kind: 'stage', stage: 'interview' }],
     });
-    // A name not read yet is null, so the page says "Name not read yet".
+    // A name not read yet is null, so the page says "Unnamed applicant".
     // A closed job reads as closed.
     expect(page.rows[1]).toMatchObject({ personId: 'p-2', name: null, places: [{ kind: 'closed' }] });
   });

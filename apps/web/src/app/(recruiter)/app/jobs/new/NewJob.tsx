@@ -105,6 +105,7 @@ function AddJob({
         drafting={draft.drafting}
         drafted={draft.rows.length > 0}
         draftHelp={t('jobNew.extractHelp')}
+        draftFailure={result.status === 'failed' || result.status === 'budget' ? t(`jobDraft.${result.status}`) : null}
         restored={unsaved.restored}
         onStartAgain={unsaved.onStartAgain}
         onSaveDraft={unsaved.onSaveDraft}
@@ -124,7 +125,7 @@ function AddJob({
               text={description.text}
               citations={description.citations}
               numbers={description.numbers}
-              names={Object.fromEntries(draft.rows.map((row) => [row.id, row.name]))}
+              names={Object.fromEntries(draft.rows.filter((row) => !row.removed).map((row) => [row.id, row.name]))}
               leftOut={result.status === 'drafted' ? result : null}
               selected={draft.openId}
               gaps={draft.summary.missing}

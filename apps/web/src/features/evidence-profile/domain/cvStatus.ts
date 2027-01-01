@@ -67,6 +67,8 @@ export type CvView = {
   retry: RetryTarget | null;
   anotherCv?: string;
   held?: true;
+  /** `needs_name` and the name was typed since: only "Re-assess" is left to do (AIV-P1-800). */
+  named?: true;
   /** `nothingFound` with lines read that could not be used (AIV-P1-782): said instead of "found nothing". */
   uncited?: number;
 };
@@ -155,11 +157,14 @@ export function cvView(
     uncited,
     cvReceived,
     arrivalStuck,
+    unnamed,
     held,
   }: CvStatusView & {
     cvReceived: boolean;
     /** The CV arrived too long ago for a read that never started (AIV-P1-705). */
     arrivalStuck?: boolean;
+    /** No name on record: a CV that showed none would stop at the same place again, so no "Re-assess" yet. */
+    unnamed?: boolean;
     held?: true | undefined;
   },
   job: { jobId: string; rubricApproved: boolean },
@@ -203,8 +208,16 @@ export function cvView(
       : state === 'couldNotAssess' || state === 'budgetUsed'
         ? { kind: 'mapping', candidateId, jobId: job.jobId }
         : // A CV read with nothing found, or one with no text to read, is assessed again by a person's "Re-assess" (AIV-P1-468).
-          (state === 'nothingFound' || state === 'unreadable' || state === 'needs_name') && job.rubricApproved && !held
+          (state === 'nothingFound' || state === 'unreadable' || (state === 'needs_name' && !unnamed)) &&
+            job.rubricApproved &&
+            !held
           ? { kind: 'reassess', candidateId, jobId: job.jobId }
           : null;
-  return { state, retry, ...(held && { held }), ...(state === 'nothingFound' && uncited && { uncited }) };
+  return {
+    state,
+    retry,
+    ...(state === 'needs_name' && !unnamed && { named: true as const }),
+    ...(held && { held }),
+    ...(state === 'nothingFound' && uncited && { uncited }),
+  };
 }

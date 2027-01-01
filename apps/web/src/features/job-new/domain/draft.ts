@@ -684,15 +684,25 @@ const FILLER = new Set(
 // "a plus" is no joining word.
 const SEPARATOR = /[;()]|,(?!\d)|\s(?:and|or|&|\/|(?<!\ba )plus|with)\s/gi;
 
-/** The part of a line as it is listed, or null for a fragment: it needs two words that say something, or one name (SQL). */
-function meaningful(part: string): string | null {
-  const said = (part.match(/[\p{L}\p{N}][\p{L}\p{N}+#./-]*/gu) ?? [])
+const sayingWords = (part: string) =>
+  (part.match(/[\p{L}\p{N}][\p{L}\p{N}+#./-]*/gu) ?? [])
     .map((word) => word.replace(/[./-]+$/, ''))
     .filter((word) => word && !FILLER.has(word.toLowerCase()));
+const saying = (part: string) => sayingWords(part).map((word) => word.toLowerCase());
+
+/** The part of a line as it is listed, or null for a fragment: it needs two words that say something, or one name (SQL). */
+function meaningful(part: string): string | null {
+  const said = sayingWords(part);
   return said.length > 1 || said.some((word) => /[\p{Lu}\p{N}]/u.test(word))
     ? part.replace(/[\s.!?]+$/, '').trim()
     : null;
 }
+
+/** What a line or a competency's name asks for: "Arabic" of "Arabic language skills". */
+const needOf = (part: string) =>
+  saying(part)
+    .filter((word) => !/^(?:languages?|skills?)$/.test(word))
+    .join(' ');
 
 /**
  * What of the description nothing accounts for, line by line (AIV-P1-781): a line no kept competency cites and nothing left
@@ -704,8 +714,16 @@ function meaningful(part: string): string | null {
 export function unusedLines(
   description: string,
   used: readonly { start: number; end: number }[],
+  names: readonly string[] = [],
 ): { line: string; start: number }[] {
-  const taken = (start: number, end: number) => used.some((u) => u.start < end && start < u.end);
+  // A description often says one need twice and a competency cites one of the two: words that say just what a competency is
+  // named are used (AIV-P1-800). "Management" is not "Stakeholder management".
+  const named = new Set(names.map(needOf));
+  const isNamed = (start: number, end: number) => {
+    const need = needOf(description.slice(start, end));
+    return need !== '' && named.has(need);
+  };
+  const taken = (start: number, end: number) => used.some((u) => u.start < end && start < u.end) || isNamed(start, end);
   return [...sentences.segment(description)].flatMap(({ segment, index }) => {
     const line = segment.replace(/^\s*(?:[-*•]|\d+[.)])\s+/, '').trim();
     if (!line || line.endsWith(':')) return [];

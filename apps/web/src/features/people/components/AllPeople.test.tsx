@@ -122,12 +122,12 @@ describe('AllPeople', () => {
     expect(cell('Fatima').textContent).toContain('QA Automation Engineer · New');
     expect(cell('Hala').textContent).toContain('Saved for later, from Senior AI Engineer');
     expect(cell('Imran').textContent).toContain('Data Engineer, Marketplace · Job closed');
-    expect(cell('Name not read yet').textContent).toContain('Not on a job');
+    expect(cell('Unnamed applicant').textContent).toContain('Not on a job');
     // AIV-P3-014: a candidate's own withdrawal reads as theirs.
     expect(cell('Huda').textContent).toContain('Senior AI Engineer · Withdrawn by the candidate');
     expect(screen.queryByText(/backed by evidence/)).toBeNull();
     // A person on no job has no profile to open.
-    expect(within(cell('Name not read yet')).queryByRole('link')).toBeNull();
+    expect(within(cell('Unnamed applicant')).queryByRole('link')).toBeNull();
     expect(within(cell('Sara')).getByRole('link', { name: 'Sara Al Qahtani' }).getAttribute('href')).toBe(
       '/app/candidates/p-1?job=j-Senior AI Engineer',
     );

@@ -12,22 +12,11 @@ export type MustHaveTerms = {
   /** The required skills' names and aliases. */
   skills: readonly string[];
 };
-export type Mention = 'mentioned' | 'not_mentioned' | 'cannot_tell';
+/** Never "not mentioned": a word search that finds nothing cannot tell work worded otherwise (AIV-P1-800). */
+export type Mention = 'mentioned' | 'cannot_tell';
 export type MustHaveMention = { competencyId: string; name: string; mention: Mention };
 
 const padded = (text: string) => ` ${normaliseAlias(text)} `;
-/**
- * Without spaces, line ends or punctuation, so a skill glued to the next word or broken by a line end is still found. It
- * also finds Java in JavaScript, and a one-letter skill almost anywhere: then code cannot tell, the safe answer. Two forms,
- * each compared with its own: "CI+CD" is CI/CD without its plus, and "Security+" is found with it.
- */
-const squeezed = (text: string): [string, string] => {
-  const kept = text
-    .normalize('NFKC')
-    .toLowerCase()
-    .replace(/[^\p{L}\p{M}\p{N}+#]+/gu, '');
-  return [kept, kept.replace(/(?<=\p{L})\+(?=\p{L})/gu, '')];
-};
 const isTerm = (term: string) => term.trim() !== '';
 /** The skills the competency's own wording asks for, and those with the skills linked to it. */
 const wordedTerms = ({ id, name, evidenceExpected }: MustHaveTerms) =>
@@ -56,14 +45,9 @@ export function matchMentions(
   const texts = claims.map(padded);
   const lines = cvs.flatMap((cv) => cv.lines.map(padded));
   const listed = new Set(cvs.flatMap((cv) => cv.listed.map(padded)));
-  const unsure = cvs.map((cv) => squeezed(cv.loose));
   const inLines = (term: string) =>
     // SAFETY: mutation check: one-letter skills matched in any line -> mentions.test.ts "one letter" failed
     term.trim().length > 1 ? lines.some((text) => text.includes(term)) : listed.has(term);
-  const inLoose = (term: string) => {
-    const [kept, stripped] = squeezed(term);
-    return unsure.some((text) => text[0].includes(kept) || text[1].includes(stripped));
-  };
   const linked = mustHaves.map((m) => new Set(m.skills.map(padded)));
   const shared = (term: string) => {
     const count = linked.filter((skills) => skills.has(term)).length;
@@ -73,12 +57,8 @@ export function matchMentions(
     const terms = termsOf(m);
     const worded = new Set(wordedTerms(m));
     const named = terms.filter((term) => texts.some((text) => text.includes(term)) || inLines(term));
-    const mention: Mention = named.some((term) => worded.has(term) || !shared(term))
-      ? 'mentioned'
-      : // SAFETY: mutation check: dropped `unsure` -> mentions.test.ts "a CV's own text" failed (read "not mentioned")
-        terms.length === 0 || named.length > 0 || terms.some(inLoose)
-        ? 'cannot_tell'
-        : 'not_mentioned';
+    // SAFETY: mutation check: a third answer for "found nothing" -> mentions.test.ts "words a skill differently" failed
+    const mention: Mention = named.some((term) => worded.has(term) || !shared(term)) ? 'mentioned' : 'cannot_tell';
     return { competencyId: m.id, name: m.name, mention };
   });
 }
@@ -93,7 +73,7 @@ const isHeading = (line: string) =>
   (line === line.toUpperCase() && /\p{Lu}/u.test(line) && !/[,|;:•·]/u.test(line) && /\S\s+\S/u.test(line.trim()));
 
 /** What code takes from a CV no model has read: the lines that are the person's own claims, their list items, all of it. */
-export type CvText = { lines: string[]; listed: string[]; loose: string };
+export type CvText = { lines: string[]; listed: string[] };
 
 /**
  * AIV-P2-251: a skill found only in a denial, a line about a referee, a heading, the person's name or contacts, or across a
@@ -140,7 +120,7 @@ export function claimsInText(text: string, excluded: readonly { start: number; e
     lines.push(claim);
     listed.push(...listItems(claim, 0).map((item) => item.value));
   }
-  return { lines, listed, loose: text };
+  return { lines, listed };
 }
 
 /**

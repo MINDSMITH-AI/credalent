@@ -237,6 +237,7 @@ export async function loadProfile(
           ...status,
           cvReceived: applicant.cvReceived,
           arrivalStuck: arrivedTooLongAgo(applicant.receivedAt),
+          unnamed: applicant.displayName === UNNAMED_APPLICANT,
           held: applicant.held,
         },
         { jobId: job, rubricApproved },

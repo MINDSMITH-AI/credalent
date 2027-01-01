@@ -414,6 +414,7 @@ const SARA_CV = [
     'sara.alqahtani@example.com | +971 50 000 0001',
     'Skills: Python, TypeScript, PyTorch, LangGraph, PostgreSQL, Azure OpenAI',
     'Code: github.com/sara-credalent-example/llm-eval-harness',
+    'Languages: Arabic, English',
   ],
   [
     'Senior AI Engineer, A BNPL fintech',
@@ -490,6 +491,12 @@ describe("Sara Al Qahtani's synthetic CV, parsed once it passed the malware scan
   it('Scenario: A restored item is still a claim (Claim only counts zero in the backed score)', () => {
     expect(sara.items.find((i) => i.excerpt === 'LangGraph')).toMatchObject({ provenance: 'claim', strength: 'claim' });
     expect(new Set(sara.items.map((i) => `${i.provenance}/${i.strength}`))).toEqual(new Set(['claim/claim']));
+    // AIV-P1-800: the model lists no language, so code stores the CV's own words as a claim the mapping reads.
+    for (const language of ['Arabic', 'English'])
+      expect(sara.items.find((i) => i.excerpt === language)).toMatchObject({
+        provenance: 'claim',
+        limit: 'CV statement only; nothing to inspect yet.',
+      });
   });
 
   // SAFETY: mutation check: made createContactRecorder a no-op -> this test failed (no phone on the record)

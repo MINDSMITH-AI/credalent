@@ -247,16 +247,11 @@ describe('Scenario: Regional knowledge is never mandatory (AIV-P2-137)', () => {
   });
 });
 
-describe('Feature: Drafting says why it could not', () => {
-  it.each([
-    [
-      'budget',
-      'This workspace has used today’s AI allowance. You can add competencies yourself, or draft them tomorrow.',
-    ],
-    ['failed', 'Credalent could not draft competencies. You can try again or add them yourself.'],
-  ] as const)('%s shows an alert and leaves "Add competency"', (status, words) => {
+// Why it failed is said beside "Draft competencies" (NewJobForm.test.tsx, AIV-P1-800).
+describe('Feature: A failed draft leaves the recruiter a way on', () => {
+  it.each(['budget', 'failed'] as const)('%s leaves "Add competency" and does not say it twice', (status) => {
     show({ status });
-    expect(screen.getByRole('alert').textContent).toBe(words);
+    expect(screen.queryByRole('alert')).toBeNull();
     expect(screen.getByRole('button', { name: 'Add competency' })).toBeTruthy();
   });
 });
@@ -295,9 +290,8 @@ describe('Scenario: Loading state while the draft runs (AIV-P1-698)', () => {
 
 // The end-to-end journey runs axe on the review state; the failure state is checked here.
 describe('Scenario: The failed draft is accessible (AIV-P1-698)', () => {
-  it('shows the alert and Add competency with no axe violation', async () => {
+  it('shows Add competency with no axe violation', async () => {
     const { container } = show({ status: 'failed' });
-    expect(screen.getByRole('alert')).toBeTruthy();
     const { violations } = await axe.run(container, {
       rules: { 'color-contrast': { enabled: false }, region: { enabled: false } },
     });

@@ -262,7 +262,7 @@ describe('AIV-P3-018: the source filter', () => {
 
 const mentions = (mentioned: number) => ({
   status: 'mentions' as const,
-  mustHaves: [0, 1].map((i) => ({ name: `m${i}`, mention: i < mentioned ? 'mentioned' : 'not_mentioned' }) as const),
+  mustHaves: [0, 1].map((i) => ({ name: `m${i}`, mention: i < mentioned ? 'mentioned' : 'cannot_tell' }) as const),
 });
 
 // AIV-P2-159: unassessed people order by the must-haves their CV mentions, then newest; nobody is hidden.

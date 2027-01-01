@@ -242,7 +242,8 @@ describe('loadJobEvidence', () => {
       expect(waiting).toEqual(expect.arrayContaining(rows(retryOf)));
       expect(waiting).toContainEqual({
         personId: 'stuck',
-        name: 'AI Engineer CV',
+        name: 'Unnamed applicant',
+        title: 'AI Engineer CV',
         cv: { state: 'stuck', retry: retryOf('stuck') },
       });
       expect(JSON.stringify(data)).not.toMatch(/Fatima|Hammadi|971|example\.com|\.pdf/);

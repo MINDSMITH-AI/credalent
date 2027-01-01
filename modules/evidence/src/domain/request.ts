@@ -2,7 +2,7 @@
 // follow-up policy. A person makes every first contact (AGENTS.md 1.5): only a user can send a draft; the system may
 // only record what happens after (opened, answered, gone quiet).
 import type { AsksFor } from './credentials.ts';
-import { CV_ROLE_LIMIT } from './cv.ts';
+import { CV_ROLE_LIMIT, isBareLanguage } from './cv.ts';
 import { isInterviewFinding, type EvidenceItem, type SourceKind } from './evidence.ts';
 
 /** What a note the candidate wrote on the portal cannot show (AIV-P1-286). */
@@ -334,7 +334,9 @@ export function openClaims(
   // `claimGroups` asks it once (AIV-P1-783).
   const whole = wholeStatements(open.map((item) => item.excerpt));
   const byCompetency = new Map<string, OpenClaim>();
-  for (const item of open)
+  // Work asked about before a bare "Arabic (native)", which shows nothing to send (AIV-P1-800).
+  const workFirst = open.toSorted((a, b) => Number(isBareLanguage(a.excerpt)) - Number(isBareLanguage(b.excerpt)));
+  for (const item of workFirst)
     for (const link of item.competencies)
       if (link.jobId === jobId && !shown.has(link.competencyId) && !byCompetency.has(link.competencyId)) {
         const quoted = open.find((i) => i.excerpt === whole.get(item.excerpt)) ?? item;

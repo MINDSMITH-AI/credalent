@@ -36,6 +36,7 @@ import { usePlanNextController } from '@/features/interviews/hooks/usePlanNextCo
 import { useStartController } from '@/features/interviews/hooks/useStartController.ts';
 import { AddToPack } from '@/features/ranking/components/AddToPack.tsx';
 import { AssessPreview } from '@/features/ranking/components/AssessFully.tsx';
+import { retryCv } from '@/features/evidence-profile/services/retryCv.ts';
 import type { AssessWhy } from '@/features/ranking/domain/assessFully.ts';
 import { useAssessFullyController } from '@/features/ranking/hooks/useAssessFullyController.ts';
 import { ChooseForInterview, ChooseOutcome } from '@/features/ranking/components/ChooseForInterview.tsx';
@@ -130,7 +131,7 @@ export function ProfileLive({
   // The scorecard returns to this profile (AIV-P1-710).
   const from = useOriginToken();
   const feedback = useFeedbackController();
-  const rename = useNameController({ candidateId, jobId }, profile.name ?? '');
+  const rename = useNameController({ candidateId, jobId }, profile.fileName ? '' : (profile.name ?? ''));
   const resolve = useDuplicateController();
   const contradictions = useContradictionController();
   const request = useEvidenceRequestController({
@@ -145,6 +146,13 @@ export function ProfileLive({
   const addLink = useAddWorkLinkController(profile.applicationId);
   const { row, interview } = next;
   const assess = useAssessFullyController();
+  // A person named since their CV stopped is assessed only after a preview (AIV-P1-800), by the run "Re-assess" queues.
+  const reassess = useAssessFullyController({
+    assessFully: async () => {
+      const result = await retryCv({ kind: 'reassess', candidateId, jobId });
+      return result.ok || result.error === 'refused' ? result : { ok: false, error: 'failed' };
+    },
+  });
   // AIV-P2-161: interview and evidence request wait for the assessment, so they open its preview and say why; "Assess
   // fully" itself opens it with no why (AIV-P2-164).
   const assessFirst = (why?: AssessWhy) => () => {
@@ -174,7 +182,11 @@ export function ProfileLive({
       facts={facts}
       answers={answers}
       feedback={profile.canRateAi ? feedback : undefined}
-      retry={retry}
+      retry={
+        profile.cv?.named
+          ? { ...retry, onRetry: () => reassess.onOpen([{ candidateId, jobId, name: profile.name }]) }
+          : retry
+      }
       reread={reread}
       rename={profile.canRename ? rename : undefined}
       onArchive={
@@ -287,6 +299,7 @@ export function ProfileLive({
             )}
           </SuccessBanner>
           <AddToPack view={pack} />
+          <AssessPreview view={reassess} />
           <AssessPreview
             view={assess}
             // AIV-P2-163: someone held may still get the recruiter's own questions and practical facts.

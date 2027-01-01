@@ -228,3 +228,18 @@ describe('AIV-P1-776: who counts as assessed', () => {
     expect(assessedResults(results, stuck)).toHaveLength(3);
   });
 });
+
+// QA 1 Jan 2027, R15 (AIV-P1-800).
+describe('a CV that gave no name', () => {
+  const cv = { sourceId: 's1', fileId: null, status: 'needs_name' as const };
+  const nameless = { candidateId: 'p1', cv, mappingFailed: null, nothingFound: false, cvReceived: true };
+  // SAFETY: mutation check: `unnamed` ignored -> this test failed (Re-assess offered, which stops at the name again)
+  it('offers no "Re-assess" until the person is named, then does', () => {
+    expect(cvView({ ...nameless, unnamed: true }, JOB, true)).toEqual({ state: 'needs_name', retry: null });
+    expect(cvView({ ...nameless, unnamed: false }, JOB, true)).toEqual({
+      state: 'needs_name',
+      named: true,
+      retry: { kind: 'reassess', candidateId: 'p1', jobId: JOB.jobId },
+    });
+  });
+});

@@ -90,12 +90,12 @@ describe('read the job details (AIV-P1-670)', () => {
   it('keeps every other stated fact, pay in minor units (AIV-P1-687)', async () => {
     const result = await extract({
       team: stated('Data Platform'),
-      seniority: stated('senior'),
+      seniority: { found: true, value: 'senior', citations: cite('Senior AI Engineer') },
       salary: stated({ min: 32_000, max: 38_000, currency: 'SAR', period: 'month' }),
       bonus: stated('Annual bonus'),
       openings: stated(1),
       startDate: stated('Within 60 days'),
-      employmentType: stated('Full time, permanent'),
+      employmentType: { found: true, value: 'Full time, permanent', citations: cite('Full-time, permanent role') },
       officeDays: stated(3),
       languages: stated(['English']),
       visa: stated('Transferable Iqama preferred'),
@@ -133,5 +133,26 @@ describe('read the job details (AIV-P1-670)', () => {
       expect(bad.facts).not.toHaveProperty('salary');
       expect(bad.salaryUnreadable).toBe(true);
     }
+  });
+});
+
+// QA 1 Jan 2027, R13: "Full time, permanent" and "Senior" were filled in; the description states neither word.
+describe('a fact holds only what its quote states', () => {
+  const text = 'Hybrid, full time.\nMust have: 5 years as a product owner or product manager.';
+  it('leaves "permanent" out of the employment type', async () => {
+    const employmentType = { found: true, value: 'Full time, permanent', citations: cite('Hybrid, full time.') };
+    expect((await extract({ employmentType }, text)).facts.employmentType ?? '').not.toMatch(/permanent/i);
+  });
+  it.each([
+    ['Full time permanent', 'Hybrid, full time.', 'Full time'],
+    ['12-month contract', 'Contract: 12 months', '12-month contract'],
+    ['Full-time', 'Full time', 'Full-time'],
+  ])('%s quoted from "%s" is %s', async (value, quote, kept) => {
+    const employmentType = { found: true, value, citations: cite(quote) };
+    expect((await extract({ employmentType }, quote)).facts.employmentType).toBe(kept);
+  });
+  it('reads no seniority from a number of years', async () => {
+    const seniority = { found: true, value: 'senior', citations: cite('5 years as a product owner') };
+    expect((await extract({ seniority }, text)).seniority).toBeNull();
   });
 });

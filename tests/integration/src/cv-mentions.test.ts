@@ -197,11 +197,7 @@ describe('Which must-haves a CV mentions', () => {
     ]);
     // Thin mentions hide nobody: he is answered too.
     expect(found?.get(youssef)).toMatchObject({ fromCv: true });
-    expect(found?.get(youssef)?.mustHaves.map((m) => m.mention)).toEqual([
-      'not_mentioned',
-      'not_mentioned',
-      'cannot_tell',
-    ]);
+    expect(found?.get(youssef)?.mustHaves.map((m) => m.mention)).toEqual(['cannot_tell', 'cannot_tell', 'cannot_tell']);
     expect(await counts()).toEqual(before);
   });
 

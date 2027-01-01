@@ -4,6 +4,7 @@
 // The date and skill repair passes are adapted from Resume-Matcher's `restore_dates_from_markdown` and
 // `restore_skills_from_markdown` (Apache-2.0, modified): THIRD_PARTY_NOTICES.md.
 import { arabicNamesIn } from './arabicName.ts';
+import { REFEREE } from './cvContact.ts';
 import type { UnusualContent } from '@credalent/ai';
 import type { EvidenceItem } from './evidence.ts';
 import { MAX_LINK_LENGTH } from './link.ts';
@@ -38,7 +39,7 @@ export const PARSE_GIVE_UP_MS = 20 * 60_000;
 // Heading and title words that are never part of a name. Words that are also real name parts ("Key", "Work", "Abu")
 // stay out: a two-word heading is caught by its other word ("Key Achievements", "Work History", "Abu Dhabi").
 const NOT_A_NAME =
-  /\b(curriculum|vitae|resume|résumé|cv|profile|summary|contact|about|personal|experience|education|skills|objective|engineer|developer|manager|designer|analyst|scientist|consultant|architect|director|lead|senior|junior|intern|specialist|officer|tester|qa|software|product|project|technical|professional|career|employment|history|achievements|competencies|qualifications|certifications|projects|languages|references|details|united|emirates|arab|saudi|kingdom|dubai|riyadh|dhabi)\b/iu;
+  /\b(curriculum|vitae|resume|résumé|cv|profile|summary|contact|about|personal|experience|education|skills|objective|engineer|developer|manager|designer|analyst|scientist|consultant|architect|director|lead|senior|junior|intern|specialist|officer|coordinator|administrator|assistant|accountant|executive|representative|tester|qa|software|product|project|technical|professional|career|employment|history|achievements|competencies|qualifications|certifications|projects|languages|references|details|united|emirates|arab|saudi|kingdom|dubai|riyadh|dhabi)\b/iu;
 const PARTICLE = /^(?:bin|bint|ben|ibn|van|von|de|del|da|di|al|el|abu)$/u;
 const NAME_WORD = /^(?!\p{Ll})\p{L}[\p{L}\p{M}'’.-]*$/u;
 
@@ -47,10 +48,14 @@ const NAME_WORD = /^(?!\p{Ll})\p{L}[\p{L}\p{M}'’.-]*$/u;
  * Al Qahtani, Senior AI Engineer"), or a tab or wide gap, as a table or header row reads ("Sara Al Qahtani   sara@…").
  */
 const AFTER_NAME = /\s+[–—|·•-]\s+|,|\t|\s{2,}/u;
+/** A line's words before its first address, and the address's own part before the @. */
+const ADDRESS_AFTER = /^(.{1,120}?)\s([^\s@]{1,64})@/u;
+const NAME_LABEL = /^(?:full\s+)?name\s*[:：]\s*/iu;
 /** A note in brackets beside the name, such as pronouns: "Sara Al Qahtani (she/her)". */
 const BRACKETED = /\s*\([^)]*\)/gu;
 /** Lines read for the name: a header of address and contact lines can come first. */
 const NAME_LINES = 8;
+const MAX_NAME_LINE = 300;
 /** Particles that stay in lower case inside a name: "TARIQ BIN NASSER" -> "Tariq bin Nasser". */
 const LOWER_PARTICLE = /^(?:bin|bint|ben|ibn|van|von|de|del|da|di)$/u;
 /** Particles that keep only their first letter capitalised inside a name: "Sara AL Qahtani" -> "Sara Al Qahtani". */
@@ -114,7 +119,20 @@ export function nameFromCv(text: string): string | null {
     const name = STARTS_IN_ARABIC.test(line) ? (arabic ?? latin) : (latin ?? arabic);
     if (name) return name;
   }
-  return null;
+  return nameBesideContact(text);
+}
+
+/**
+ * The name on the CV's first line with an address joined after it ("Nadia Petrova nadia.petrova@example.com"),
+ * AIV-P1-800. Asked only when no line is a name on its own.
+ */
+// SAFETY: taken only when the address holds a part of it. A place beside a phone or an address is never the person: their
+// real name would then go to the model (AGENTS.md 1.2), where no name stops the parse and asks a person for it.
+function nameBesideContact(text: string): string | null {
+  const [, before = '', address = ''] = ADDRESS_AFTER.exec(headerOf(text)[0] ?? '') ?? [];
+  const name = latinNameIn(before, true);
+  const own = address.toLowerCase();
+  return name && partsOf(name).some((part) => part.length > 2 && own.includes(part)) ? name : null;
 }
 
 /**
@@ -127,7 +145,9 @@ export function namesFromCv(text: string): string[] {
   if (!name) return [];
   const lines = headerOf(text);
   const arabic = lines.map(arabicNamesIn);
-  if (!arabic.flat().length) return [name];
+  // SAFETY: another line may have been taken for the name while the real one stands beside a contact: both are hidden.
+  const joined = nameBesideContact(text);
+  if (!arabic.flat().length) return [...new Set([name, ...(joined ? [joined] : [])])];
   // In lower case only on or next to the line of the Arabic name: further off it is a sentence.
   const beside = (i: number) => [i - 1, i, i + 1].some((at) => arabic[at]?.length);
   return [...new Set([name, ...arabic.flat(), ...lines.flatMap((line, i) => latinNamesIn(line, beside(i), true))])];
@@ -175,12 +195,15 @@ const headerOf = (text: string) =>
     .split('\n')
     .map((l) => l.trim())
     .filter(Boolean)
-    .slice(0, NAME_LINES);
+    .slice(0, NAME_LINES)
+    // Longer is no name, and the patterns below must stay quick on a crafted file.
+    .map((l) => l.slice(0, MAX_NAME_LINE));
 
 function latinNameIn(raw: string, first: boolean): string | null {
   const l = beforeTitle(
     raw
       .replace(/^[#*\s]+|\*+$/gu, '')
+      .replace(NAME_LABEL, '')
       .replace(BRACKETED, '')
       .trim()
       .split(AFTER_NAME)[0] ?? '',
@@ -489,6 +512,97 @@ export function restoreSkills(text: string, extracted: readonly string[]): Locat
   return restored;
 }
 
+// --- Languages ------------------------------------------------------------------------------------------------
+
+const languageNames = new Intl.DisplayNames('en', { type: 'language', fallback: 'none' });
+const LETTERS = [...'abcdefghijklmnopqrstuvwxyz'];
+/** Every language with a two-letter code, by its English name, and the names CVs use beside them. */
+const LANGUAGES = [
+  ...LETTERS.flatMap((a) => LETTERS.flatMap((b) => languageNames.of(a + b) ?? [])),
+  'Mandarin',
+  'Cantonese',
+  'Tagalog',
+  'Farsi',
+  'Dari',
+];
+const anyOf = (words: readonly string[]) => String.raw`(?<!\p{L})(?:${words.join('|')})(?!\p{L})`;
+/** In a "Languages" section a name may be in any case; elsewhere as written or in capitals, so "polish" is no language. */
+const LANGUAGE = anyOf(LANGUAGES);
+const NAMES_LANGUAGE = new RegExp(LANGUAGE, 'iu');
+const LANGUAGES_LINE =
+  /^\P{L}*(?:(?:spoken|other|skills?|and)[\s&/]+){0,3}languages?(?:\s+(?:skills|known|spoken|proficiency))?\s*(?:[:：]\s*|$)/iu;
+const LEVEL =
+  /\b(?:native|fluen(?:t|cy|tly)|bilingual|mother tongue|speaker|basic|beginner|elementary|intermediate|advanced|professional|working|proficien(?:t|cy)|limited|full|conversational|good|excellent|very|spoken|written|reading|writing|level|[abc][12])\b/giu;
+// "Fluent in Arabic and English", "speaks Urdu", "ARABIC (NATIVE)": the words for speaking stand beside the language. Each
+// word is spelled in its cases: this runs in the browser too, where the inline `(?i:)` fails the whole page on an older one.
+const inCases = (words: readonly string[]) =>
+  anyOf(words.flatMap((w) => [w, w.slice(0, 1).toUpperCase() + w.slice(1), w.toUpperCase()]));
+const SPEAKING = ['native', 'fluent', 'fluently', 'bilingual', 'conversational', 'mother tongue', 'proficient'];
+const JOINING = ['in', 'both', 'and', 'written', 'spoken', 'is', 'of', 'modern', 'standard', 'level', 'proficiency'];
+const WRITTEN_LANGUAGE = anyOf([...LANGUAGES, ...LANGUAGES.map((name) => name.toUpperCase())]);
+const LIST = String.raw`${WRITTEN_LANGUAGE}(?:(?:, and |, | and | AND | & | ?/ ?)${WRITTEN_LANGUAGE}){0,9}`;
+const LEADING = inCases([...SPEAKING, 'speak', 'speaks', 'spoken', 'first language', 'proficiency', 'command']);
+const SPOKEN = new RegExp(
+  String.raw`${LEADING}[ :(]{1,3}(?:${inCases(JOINING)} ){0,4}${LIST}(?: ${inCases(['speaker', 'fluently'])}|\))?|${LIST} ?[(:–—-]? ?${inCases(SPEAKING)}(?: ${inCases(['speaker'])})?\)?`,
+  'gu',
+);
+const REFERENCES = /^\P{L}*(?:references?|referees?)\P{L}*$/iu;
+const MAX_LANGUAGE_WORDS = 6;
+
+/**
+ * Every spoken language the CV states, in its own words (AIV-P1-800): the entries of its "Languages" section, and wherever
+ * else a language stands beside a word for speaking it. Only those words: a line may also hold what is nobody's business
+ * (a religion, a marital status). Read by code, because the CV prompt leaves languages out.
+ */
+// shortcut: English names and headings; an Arabic CV's "اللغات" is left to the model, add it with Arabic CVs
+// (AIV-P5-007). Outside a section only the wordings of SPOKEN, or a line that is a language alone, are read: "grew up with
+// Urdu" is left to the model. Widen them when a pilot CV shows another.
+export function statedLanguages(text: string): Located[] {
+  const found: Located[] = [];
+  let base = 0;
+  let inSection = false;
+  let references = false;
+  for (const line of text.split('\n')) {
+    const heading = LANGUAGES_LINE.exec(line)?.[0].length;
+    references = heading === undefined && (references || REFERENCES.test(line));
+    const names = NAMES_LANGUAGE.test(line);
+    if (heading !== undefined) inSection = names || heading >= line.trimEnd().length;
+    // A level alone ("Native", "C1") stays in the section; any other words with no language are the next heading or text.
+    else if (!names && /\p{L}/u.test(line.replace(LEVEL, ''))) inSection = false;
+    const from = heading ?? 0;
+    // Commas inside brackets belong to the entry: "Arabic (native, written and spoken)".
+    const entries = inSection
+      ? split(line.slice(from, from + MAX_LINE_ITEMS * 10), base + from, /(?:[,;|•·]|\sand\s)(?![^()]{0,80}\))/g)
+      : [];
+    const listed = entries.filter(
+      ({ value }) =>
+        NAMES_LANGUAGE.test(value) && value.replace(/\([^)]{0,80}\)/g, '').split(/\s+/).length <= MAX_LANGUAGE_WORDS,
+    );
+    found.push(...listed);
+    if (listed.length === 0 && names && !REFEREE.test(line)) {
+      const spoken = [...line.matchAll(SPOKEN)];
+      // A line that is a language alone ("English"), as another column's lines can part it from its heading.
+      const alone = spoken.length === 0 && !/\d/u.test(line) && isBareLanguage(line) ? line.matchAll(/\S.*\S/gu) : [];
+      for (const m of [...spoken, ...alone])
+        // Under "References" a line that opens with a person is about them.
+        if (!references || !/\p{L}/u.test(line.slice(0, m.index)))
+          found.push({ value: m[0], start: base + m.index, end: base + m.index + m[0].length });
+    }
+    base += line.length + 1;
+  }
+  return found;
+}
+
+/** Whether an excerpt says no more than a language and its level: nothing to ask evidence of before real work. */
+export const isBareLanguage = (excerpt: string): boolean =>
+  NAMES_LANGUAGE.test(excerpt) &&
+  !/\p{L}/u.test(
+    excerpt
+      .replace(new RegExp(LANGUAGE, 'giu'), '')
+      .replace(LEVEL, '')
+      .replace(/\b(?:in|and|both|speaks?)\b/giu, ''),
+  );
+
 // --- Claims -----------------------------------------------------------------------------------------------------
 
 type Cite = { start: number; end: number; quote: string };
@@ -581,7 +695,11 @@ export function cvClaims(
       skills.map((s) => s.value),
     ),
   ].map((m) => ({ ...m, skill: true as const }));
-  found.push(...mentions);
+  // SAFETY: a stated language is never dropped silently: unless a statement holds all of its words it is a claim of its
+  // own, so the mapping reads it or the profile lists it as not scored. A skill of the same words is neither.
+  const statements = found.filter((f) => !f.role);
+  const spoken = statedLanguages(text).filter((l) => !statements.some((f) => f.start <= l.start && l.end <= f.end));
+  found.push(...spoken, ...mentions);
 
   const seen = new Set<string>();
   // A skill is listed once, at its first place in the CV, however often the CV or the model names it (AIV-P1-159).

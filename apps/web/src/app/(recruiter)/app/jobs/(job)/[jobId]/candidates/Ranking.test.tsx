@@ -373,7 +373,7 @@ describe('AIV-P1-165 §9: reasons, one cell before scoring, shortcuts and counts
   it('Scenario: Before scoring, one line: an unscored applicant says where its CV is and nothing else', () => {
     showRanking(six);
     const lines = within(notAssessed()).getAllByRole('row');
-    expect(lines[4]?.textContent).toBe('Name not read yetcv-f.pdfAssessing the evidence…');
+    expect(lines[4]?.textContent).toBe('Unnamed applicantcv-f.pdfAssessing the evidence…');
     for (const line of lines) expect(line.textContent).not.toContain('Not yet available');
   });
 
@@ -1622,7 +1622,7 @@ describe('Scenario: No selection (AIV-P2-010)', () => {
 });
 
 describe('Feature: CV reading status (AIV-P1-165 §7)', () => {
-  it('each row says its own status with an icon and a word, and "Name not read yet" over the file name', () => {
+  it('each row says its own status with an icon and a word, and "Unnamed applicant" over the file name', () => {
     showRanking(six);
     expect(bodyRows()[0]?.textContent).toMatch(/up to 84/);
     const lines = within(notAssessed()).getAllByRole('row');
@@ -1636,12 +1636,11 @@ describe('Feature: CV reading status (AIV-P1-165 §7)', () => {
     // An icon beside every word: colour never says it alone.
     for (const item of lines) expect(statusOf(item)?.querySelector('svg[aria-hidden="true"]')).toBeTruthy();
     // AIV-P1-172 "An unread CV does not show its file name as the person’s name": the file name is the secondary line.
-    const [first] = screen.getAllByRole('link', { name: 'Name not read yet' });
+    const [first] = screen.getAllByRole('link', { name: 'Unnamed applicant' });
     expect(first?.parentElement?.nextElementSibling?.textContent).toBe('cv-a.pdf');
     expect(screen.queryByRole('link', { name: 'cv-a.pdf' })).toBeNull();
     // The file name is on the page only, never in an address.
     for (const link of screen.getAllByRole('link')) expect(link.getAttribute('href')).not.toMatch(/cv-[a-f]\.pdf/);
-    expect(screen.queryByText('Unnamed applicant')).toBeNull();
     expect(screen.queryByText('Not yet scored')).toBeNull();
   });
 
@@ -1678,7 +1677,7 @@ describe('Feature: CV reading status (AIV-P1-165 §7)', () => {
   it('"Try again" re-runs that CV only, then refreshes the page', async () => {
     fake.retry.mockResolvedValueOnce({ ok: true });
     showRanking(six);
-    await userEvent.click(screen.getByRole('button', { name: 'Try again for Name not read yet, cv-c.pdf' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Try again for Unnamed applicant, cv-c.pdf' }));
     expect(fake.retry).toHaveBeenCalledWith({ kind: 'cv', sourceId: SOURCE, jobId: JOB });
     expect(fake.refresh).toHaveBeenCalled();
   });
@@ -2665,7 +2664,7 @@ const heldRow = (n: number, name: string) => ({
   assess: { candidateId: `p${n}`, jobId: JOB },
   mentions: [
     { name: 'Test automation design', mention: 'mentioned' as const },
-    { name: 'API testing', mention: 'not_mentioned' as const },
+    { name: 'API testing', mention: 'cannot_tell' as const },
   ],
 });
 
@@ -2686,7 +2685,9 @@ describe('Scenario: Ranking names everyone who is not assessed', () => {
       </IntlProvider>,
     );
     expect(screen.getByRole('heading', { name: /not assessed yet$/ })).toBeTruthy();
-    expect(screen.getAllByText('1 of 2 must-haves mentioned in CV: Test automation design').length).toBeGreaterThan(0);
+    expect(
+      screen.getAllByText('At least 1 of 2 must-haves mentioned in CV: Test automation design').length,
+    ).toBeGreaterThan(0);
     expect(screen.queryByText(/^Assessing/)).toBeNull();
     expect(screen.getAllByRole('button', { name: 'Assess fully: Mark Reyes' }).length).toBeGreaterThan(0);
     await userEvent.click(screen.getByRole('button', { name: 'Assess all 2' }));

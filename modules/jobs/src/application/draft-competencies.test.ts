@@ -618,3 +618,21 @@ describe('Scenario: The fairness guard says what it changed, and the draft is Br
     expect(draft.leftOutNonSkill).toBe(false);
   });
 });
+
+// QA 1 Jan 2027, R11: dev's log reads "draft failed", InvalidCitation, after two attempts: one quote lost the whole draft.
+describe('one quote that is not in the description never loses the whole draft', () => {
+  it('keeps every competency whose quote is there', async () => {
+    const bad = row('Merchant empathy', 'Notes from merchant calls', 10, 3, 'mandatory', 'words the description lacks');
+    const { drafting, prompts } = setup({ ...answer, competencies: [...answer.competencies, bad] });
+    const { competencies: kept } = await drafting.draftCompetencies(workspaceId, input, CATALOGUE_V1);
+    expect(kept.map((c) => c.name)).toEqual(answer.competencies.map((c) => c.name));
+    expect(prompts).toHaveLength(2);
+  });
+
+  // SAFETY: mutation check: dropped the `lost` guard -> this test failed (an empty draft, "no competencies stated")
+  it('a draft that keeps none fails, never reads as a description that asks for nothing', async () => {
+    const bad = row('Merchant empathy', 'Notes from merchant calls', 10, 3, 'mandatory', 'words the description lacks');
+    const { drafting } = setup({ ...answer, competencies: [bad], suggestions: [] });
+    await expect(drafting.draftCompetencies(workspaceId, input, CATALOGUE_V1)).rejects.toThrow('quote not in source');
+  });
+});

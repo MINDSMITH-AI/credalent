@@ -401,11 +401,11 @@ describe('the default columns and "Compare top 3"', () => {
 // AIV-P1-172 "An unread CV does not show its file name as the person's name": one rule for every place a row is named.
 describe('rowName', () => {
   it.each([
-    [{ name: 'Unnamed applicant', fileName: 'sara-cv.docx' }, 'Name not read yet'],
+    [{ name: 'Unnamed applicant', fileName: 'sara-cv.docx' }, 'Unnamed applicant'],
     [{ name: 'Sara Al Qahtani' }, 'Sara Al Qahtani'],
     [{ name: null }, 'Unnamed applicant'],
   ])('%j -> %s', (row, shown) => {
-    expect(rowName(row, 'Unnamed applicant', 'Name not read yet')).toBe(shown);
+    expect(rowName(row, 'Unnamed applicant', 'Unnamed applicant')).toBe(shown);
   });
 
   it('the search still finds an unread row by its file name', () => {
@@ -415,7 +415,7 @@ describe('rowName', () => {
 });
 
 const label = (row: { name: string | null; fileName?: string }) =>
-  labelName(row, 'Unnamed applicant', `Name not read yet, ${row.fileName ?? ''}`);
+  labelName(row, 'Unnamed applicant', `Unnamed applicant, ${row.fileName ?? ''}`);
 
 const cvRow = (state: 'received' | 'noCv') => ({ score: null, cv: { state, retry: null } }) as unknown as CandidateRow;
 
@@ -428,8 +428,8 @@ describe('inProgress (AIV-P1-317)', () => {
 // Several unread rows: their checkbox and "Try again" labels must differ (WCAG 2.4.6).
 describe('labelName', () => {
   it('names an unread row by its file, a read one by its name', () => {
-    expect(label({ name: 'Unnamed applicant', fileName: 'sara-cv.docx' })).toBe('Name not read yet, sara-cv.docx');
-    expect(label({ name: 'Unnamed applicant', fileName: 'rana-cv.pdf' })).toBe('Name not read yet, rana-cv.pdf');
+    expect(label({ name: 'Unnamed applicant', fileName: 'sara-cv.docx' })).toBe('Unnamed applicant, sara-cv.docx');
+    expect(label({ name: 'Unnamed applicant', fileName: 'rana-cv.pdf' })).toBe('Unnamed applicant, rana-cv.pdf');
     expect(label({ name: 'Sara Al Qahtani' })).toBe('Sara Al Qahtani');
     expect(label({ name: null })).toBe('Unnamed applicant');
   });
