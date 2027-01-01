@@ -25,14 +25,14 @@ export const countsInterview = (history: readonly HistoryStep[], by: Date) =>
 
 /**
  * The rating each interview gave each competency (its latest), by round. `history` is newest first, as the assessment
- * module returns it; `roundOf` holds the job's interviews with a submitted scorecard of the people read. `partlyShown`:
- * the ratings that moved no score, which the history never holds (`submittedPartlyShown`, AIV-P1-801).
+ * module returns it; `roundOf` holds the job's interviews with a submitted scorecard of the people read. `scorecards`: the
+ * submitted ratings, for what the history leaves out: one that moved no score, or given before a merge (AIV-P1-801).
  */
 export function interviewFindings(
   history: readonly HistoryStep[],
   names: ReadonlyMap<string, string>,
   roundOf: ReadonlyMap<string, Round>,
-  partlyShown: Readonly<Record<string, readonly string[]>> = {},
+  scorecards: Readonly<Record<string, readonly { competencyId: string; rating: Rating }[]>> = {},
 ): InterviewFinding[] {
   const rated = new Set<string>();
   const found = new Map<string, InterviewFinding>();
@@ -51,9 +51,11 @@ export function interviewFindings(
       add(competencyId, rating, round);
     }
   }
-  for (const [interviewId, competencyIds] of Object.entries(partlyShown)) {
+  for (const [interviewId, ratings] of Object.entries(scorecards)) {
     const round = roundOf.get(interviewId);
-    if (round) for (const id of competencyIds) if (!rated.has(`${interviewId}:${id}`)) add(id, 'partly_shown', round);
+    if (!round) continue;
+    for (const { competencyId, rating } of ratings)
+      if (!rated.has(`${interviewId}:${competencyId}`)) add(competencyId, rating, round);
   }
   return [...found.values()].toSorted((a, b) => a.round - b.round || a.competency.localeCompare(b.competency));
 }

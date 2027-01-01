@@ -26,6 +26,7 @@ import { emailsByCause, type CandidateEmail } from '@/server/notifications';
 import { clientName, getWorkspaces, inActiveWorkspace } from '@/server/workspace';
 import {
   byBackedScore,
+  interviewsOf,
   membersBySource,
   mayHire,
   packNextRound,
@@ -376,13 +377,12 @@ async function openPack<T>(
   ]);
   const nowOn = (id: string) => now.get(id) ?? id;
   /** The interviews of the pack's members, each under the id its member joined with. */
-  const ofMembers = <I extends { candidateId: string }>(interviews: I[]): I[] =>
-    interviews.flatMap((i) => {
-      const member =
-        pack.members.find((m) => m.candidateId === i.candidateId) ??
-        pack.members.find((m) => nowOn(m.candidateId) === nowOn(i.candidateId));
-      return member ? [{ ...i, candidateId: member.candidateId }] : [];
-    });
+  const ofMembers = (interviews: typeof completed) =>
+    interviewsOf(
+      pack.members.map((m) => m.candidateId),
+      interviews,
+      now,
+    );
   const hire = (await getDecisions().listHiresForJobs(ctx, [jobId])).get(jobId.toLowerCase());
   const packed = new Set([...pack.members.map((m) => nowOn(m.candidateId)), ...(hire ? [hire] : [])]);
   // The workspace members who added someone or recorded the decisions, shown as the job header shows its hiring owner.
@@ -436,11 +436,11 @@ async function openPack<T>(
   );
   const facts = new Map(pack.facts.map(({ candidateId, ...known }) => [candidateId, known] as const));
   const t = await getTranslations(defaultLocale, defaultTimeZone);
-  const partlyShown = roundOf.size ? await getInterviews().submittedPartlyShown(ctx, jobId) : {};
-  const partly = (candidateId: string) =>
+  const allRatings = roundOf.size ? await getInterviews().submittedRatings(ctx, jobId) : {};
+  const ratingsOf = (candidateId: string) =>
     Object.fromEntries(
       [...submitted, ...early].flatMap((i) =>
-        i.candidateId === candidateId ? [[i.id, partlyShown[i.id] ?? []] as const] : [],
+        i.candidateId === candidateId ? [[i.id, allRatings[i.id] ?? []] as const] : [],
       ),
     );
   const members: PackPage['members'] = [];
@@ -475,7 +475,7 @@ async function openPack<T>(
       // Only on the pack's rubric version, and not for a member the reader may no longer see.
       now: onPack ? await nowOf(ctx, m, jobId, pack.rubricVersionId, roundOf, history) : null,
       findings: interviewed
-        ? interviewFindings((await history()) ?? [], competencies, roundOf, partly(m.candidateId))
+        ? interviewFindings((await history()) ?? [], competencies, roundOf, ratingsOf(m.candidateId))
         : [],
       // They joined with the latest result then, which counts every rating applied by then that moved it.
       countsInterviews: interviewed && countsInterview((await history()) ?? [], m.addedAt ?? pack.preparedAt),

@@ -67,6 +67,8 @@ describe('countsInterview', () => {
   });
 });
 
+const partly = (competencyId: string) => ({ competencyId, rating: 'partly_shown' as const });
+
 // AIV-P1-801, R31: a Partly shown moves no score, so the history never holds it and the client's page left it out.
 describe('a rating of Partly shown', () => {
   const asked = new Map([
@@ -75,9 +77,12 @@ describe('a rating of Partly shown', () => {
   ]);
   const rounds = new Map([['i1', { round: 1, roundName: null }]]);
   it('is a finding from the scorecard, in its round; an interview not of these people, or an unknown competency, is not', () => {
-    expect(interviewFindings([], asked, rounds, { i1: ['c1', 'gone'], other: ['c2'] })).toEqual([
-      { round: 1, roundName: null, competency: 'Stakeholder communication', rating: 'partly_shown' },
-    ]);
+    expect(
+      interviewFindings([], asked, rounds, {
+        i1: [partly('c1'), partly('gone')],
+        other: [partly('c2')],
+      }),
+    ).toEqual([{ round: 1, roundName: null, competency: 'Stakeholder communication', rating: 'partly_shown' }]);
   });
 
   it('gives way to the same interview’s rating in the history', () => {
@@ -91,6 +96,8 @@ describe('a rating of Partly shown', () => {
       fromUpper: null,
       changes: [{ competencyId: 'c1', from: null, to: null, rating: 'clearly_shown' as const, note: null }],
     };
-    expect(interviewFindings([step], asked, rounds, { i1: ['c1'] }).map((f) => f.rating)).toEqual(['clearly_shown']);
+    expect(interviewFindings([step], asked, rounds, { i1: [partly('c1')] }).map((f) => f.rating)).toEqual([
+      'clearly_shown',
+    ]);
   });
 });

@@ -838,12 +838,10 @@ describe('Scenario: R27 The preview is what the client sees', () => {
     }
   });
 
-  it('the Partly shown ratings: an interviewer is refused, and a job out of reach reads as none', async () => {
+  it('the submitted ratings: an interviewer is refused, and a job out of reach reads as none', async () => {
     const d = await daniel();
-    expect(await as(FAISAL, w1, (ctx) => interviews.submittedPartlyShown(ctx, sae))).toEqual({});
-    await expect(as(LINA, w1, (ctx) => interviews.submittedPartlyShown(ctx, sae))).rejects.toBeInstanceOf(
-      ForbiddenError,
-    );
+    expect(await as(FAISAL, w1, (ctx) => interviews.submittedRatings(ctx, sae))).toEqual({});
+    await expect(as(LINA, w1, (ctx) => interviews.submittedRatings(ctx, sae))).rejects.toBeInstanceOf(ForbiddenError);
     expect(d.candidateId).toBeTruthy();
   });
 });

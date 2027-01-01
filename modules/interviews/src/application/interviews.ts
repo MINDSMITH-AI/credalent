@@ -34,6 +34,7 @@ import {
   scorecardDraftSchema,
   type Recommendation,
   type ScorecardDraft,
+  type ScorecardRatings,
 } from '../domain/scorecard.ts';
 import { slotRules } from './slot.ts';
 
@@ -686,10 +687,10 @@ export function interviewUseCases(ports: Ports) {
       );
     },
 
-    async submittedPartlyShown(ctx: WorkspaceContext, jobId: string): Promise<Record<string, string[]>> {
+    async submittedRatings(ctx: WorkspaceContext, jobId: string): Promise<Record<string, ScorecardRatings>> {
       const job = await jobResource(ctx, jobId);
       if (!job) return {};
-      // SAFETY: an interviewer is refused, and only competency ids leave here (AGENTS.md 1.3, 1.9).
+      // SAFETY: an interviewer is refused, and only competency ids with their ratings leave here (AGENTS.md 1.3, 1.9).
       await authorize(ctx, 'pack.view', job);
       const store = storeFor(ctx.tx);
       const held = (await store.list(ctx.workspaceId, ['completed'])).filter((i) => i.jobId === jobId);
@@ -700,7 +701,7 @@ export function interviewUseCases(ports: Ports) {
       return Object.fromEntries(
         [...drafts].map(([id, draft]) => [
           id,
-          assessedRatings(draft).flatMap((r) => (r.rating === 'partly_shown' ? [r.competencyId] : [])),
+          assessedRatings(draft).map(({ competencyId, rating }) => ({ competencyId, rating })),
         ]),
       );
     },
