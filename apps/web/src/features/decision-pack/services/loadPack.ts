@@ -367,12 +367,22 @@ async function openPack<T>(
   const header = await getJobs().getJobHeader(ctx, jobId);
   const applicants = await getIntake().listApplicationsForJob(ctx, jobId);
   const names = new Map(applicants.map((a) => [a.personId, a.displayName] as const));
+  const completed = (await getInterviews().listInterviews(ctx, 'completed')).filter((i) => i.jobId === jobId);
+  const ongoing = (await getInterviews().listInterviews(ctx, 'ongoing')).filter((i) => i.jobId === jobId);
   // A member merged since keeps the id they joined with; they are named and counted as who they are now (AIV-P1-799).
-  const now = await survivorsOf(
-    ctx,
-    pack.members.map((m) => m.candidateId),
-  );
+  // An interview keeps the record it was held on, so it is matched the same way (AIV-P1-801).
+  const now = await survivorsOf(ctx, [
+    ...new Set([...pack.members, ...completed, ...ongoing].map((who) => who.candidateId)),
+  ]);
   const nowOn = (id: string) => now.get(id) ?? id;
+  /** The interviews of the pack's members, each under the id its member joined with. */
+  const ofMembers = <I extends { candidateId: string }>(interviews: I[]): I[] =>
+    interviews.flatMap((i) => {
+      const member =
+        pack.members.find((m) => m.candidateId === i.candidateId) ??
+        pack.members.find((m) => nowOn(m.candidateId) === nowOn(i.candidateId));
+      return member ? [{ ...i, candidateId: member.candidateId }] : [];
+    });
   const hire = (await getDecisions().listHiresForJobs(ctx, [jobId])).get(jobId.toLowerCase());
   const packed = new Set([...pack.members.map((m) => nowOn(m.candidateId)), ...(hire ? [hire] : [])]);
   // The workspace members who added someone or recorded the decisions, shown as the job header shows its hiring owner.
@@ -382,14 +392,10 @@ async function openPack<T>(
   // to. Every role that reads a pack may list them (`interview.view`). shortcut: lists the workspace's completed
   // interviews and reads each scorecard one by one; add a per-job read to the interviews contract when a workspace holds
   // thousands.
-  const submitted = (await getInterviews().listInterviews(ctx, 'completed')).filter(
-    (i) => i.jobId === jobId && pack.members.some((m) => m.candidateId === i.candidateId),
-  );
+  const submitted = ofMembers(completed);
   // Scorecards in before their interview's time read scheduled (AIV-P1-487). Their ratings are already in the current
   // score; the pack says so, and that only the recommendation waits for the time.
-  const early = (await getInterviews().listInterviews(ctx, 'ongoing')).filter(
-    (i) => i.scorecardEarly && i.jobId === jobId && pack.members.some((m) => m.candidateId === i.candidateId),
-  );
+  const early = ofMembers(ongoing.filter((i) => i.scorecardEarly));
   const roundOf = new Map([...submitted, ...early].map((i) => [i.id, { round: i.round, roundName: i.roundName }]));
   // AIV-P1-471: admins and recruiters on the job see every submitted scorecard's recommendation beside Credalent's
   // suggestion; anyone else only what `getScorecard` gives them (their own scorecard).

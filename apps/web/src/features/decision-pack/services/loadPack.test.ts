@@ -614,6 +614,27 @@ describe('loadPack', () => {
     }
   });
 
+  // AIV-P1-801: an interview keeps the record it was held on, and the pack holds who that record is now.
+  // SAFETY: mutation check: matched interviews to members by the stored id alone -> this test failed (no finding)
+  it('someone merged after their interview keeps its scorecard and its Partly shown rating', async () => {
+    fake.getPack.mockResolvedValue(stored());
+    fake.survivors = new Map([['before-merge', 'p1']]);
+    const held = { jobId: JOB, round: 1, roundName: null, interviewerUserId: AYESHA, createdAt: at };
+    fake.interviews.mockImplementation(async (_ctx: object, filter: string) =>
+      filter === 'completed' ? [{ ...held, id: id(41), candidateId: 'before-merge', status: 'completed' }] : [],
+    );
+    fake.partlyShown.mockResolvedValue({ [id(41)]: [COST] });
+    try {
+      const pack = await loadPack(JOB, PACK);
+      expect(pack).toMatchObject({
+        members: [{ candidateId: 'p1', scorecards: [{ round: 1 }], findings: [{ round: 1, rating: 'partly_shown' }] }],
+      });
+    } finally {
+      fake.survivors = new Map();
+      fake.partlyShown.mockResolvedValue({});
+    }
+  });
+
   // AIV-P1-287: a recorded "Advance to Round 2" keeps its name once Round 2 is held, and the shared view names it too.
   it('a decided pack names the round after the interviews planned by its decision, not one held since', async () => {
     const decidedAt = new Date('2026-12-06T09:00:00.000Z');

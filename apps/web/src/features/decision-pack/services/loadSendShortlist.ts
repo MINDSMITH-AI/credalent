@@ -16,6 +16,7 @@ import { getIntake } from '@/server/intake';
 import { getInterviews } from '@/server/interviews';
 import { getApprovedRubricReads, getJobs } from '@/server/jobs';
 import { outboundOn } from '@/server/notifications';
+import { survivorsOf } from '@/server/people';
 import { clientName, getWorkspaces, inActiveWorkspace, workspaceTimeZone } from '@/server/workspace';
 import {
   type UnscoredRow,
@@ -79,12 +80,19 @@ async function interviewersSaid(ctx: WorkspaceContext, jobId: string): Promise<M
   const recommendations = await getInterviews().submittedRecommendations(ctx, jobId);
   const said = new Map<string, InterviewerSaid[]>();
   if (Object.keys(recommendations).length === 0) return said;
-  for (const i of await getInterviews().listInterviews(ctx, 'completed')) {
+  const held = (await getInterviews().listInterviews(ctx, 'completed')).filter((i) => i.id in recommendations);
+  // An interview keeps the record it was held on; the ranking lists who that record is now.
+  const now = await survivorsOf(
+    ctx,
+    held.map((i) => i.candidateId),
+  );
+  for (const i of held) {
     const recommendation = recommendations[i.id];
     if (!recommendation) continue;
-    const rounds = [...(said.get(i.candidateId) ?? []), { round: i.round, roundName: i.roundName, recommendation }];
+    const person = now.get(i.candidateId) ?? i.candidateId;
+    const rounds = [...(said.get(person) ?? []), { round: i.round, roundName: i.roundName, recommendation }];
     said.set(
-      i.candidateId,
+      person,
       rounds.toSorted((a, b) => a.round - b.round),
     );
   }
