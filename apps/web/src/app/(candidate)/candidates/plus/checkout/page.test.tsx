@@ -3,7 +3,13 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import PlusCheckoutPage from './page.tsx';
 
 // AIV-P4-004: who gets the payment page.
-const h = vi.hoisted(() => ({ userId: null as string | null, signedUp: true, plan: null as unknown, read: vi.fn() }));
+const h = vi.hoisted(() => ({
+  userId: null as string | null,
+  signedUp: true,
+  plan: null as unknown,
+  read: vi.fn(),
+  onSale: null as boolean | null,
+}));
 vi.mock('next/navigation', () => ({
   redirect: (to: string) => {
     throw new Error(`redirect ${to}`);
@@ -24,6 +30,16 @@ vi.mock('@/server/candidateBilling', () => ({
   },
 }));
 vi.mock('@/server/plusPayments', () => ({ getPlusPayments: () => ({}) }));
+vi.mock('@/features/candidate-plus/domain/checkout.ts', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@/features/candidate-plus/domain/checkout.ts')>();
+  return {
+    ...actual,
+    // Null is the real rule: nothing new is sold (AIV-P1-802).
+    get PLUS_ON_SALE() {
+      return h.onSale ?? actual.PLUS_ON_SALE;
+    },
+  };
+});
 vi.mock('./CheckoutView.tsx', () => ({ CheckoutView: () => null }));
 
 const SARA = '0190d4a2-0000-7000-8000-00000000c501';
@@ -41,6 +57,7 @@ beforeEach(() => {
   vi.clearAllMocks();
   h.userId = SARA;
   h.signedUp = true;
+  h.onSale = true;
   h.plan = { plus: false, status: null, until: null, paid: false, atStripe: false } satisfies PlusPlan;
 });
 
@@ -68,5 +85,17 @@ describe('/candidates/plus/checkout', () => {
     h.plan = member;
     expect((await open({ paid: '1' })).props).toMatchObject({ step: 'paid' });
     expect(h.read.mock.calls).toEqual([[SARA], [SARA]]);
+  });
+
+  it('Plus is not on sale: no order is shown, Plans says it is still being built (AIV-P1-802)', async () => {
+    h.onSale = null;
+    await expect(open()).rejects.toThrow('redirect /candidates/plans');
+  });
+  it('a member back from paying, or with a failed renewal, still gets their page', async () => {
+    h.onSale = null;
+    h.plan = member;
+    expect((await open({ paid: '1' })).props).toMatchObject({ step: 'paid' });
+    h.plan = { ...member, status: 'past_due' };
+    expect((await open()).props).toMatchObject({ step: 'past_due' });
   });
 });

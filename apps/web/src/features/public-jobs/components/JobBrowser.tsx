@@ -2,6 +2,7 @@ import { useTranslations } from '@credalent/i18n/react';
 import { Button, buttonClassName, Card, LevelMeter, SegmentedControl } from '@credalent/ui';
 import { Bookmark, BriefcaseBusiness } from 'lucide-react';
 import Link from 'next/link';
+import type { ReactNode } from 'react';
 import type { JobCardData } from '../domain/jobs-list.ts';
 import { candidateEvidenceText } from '../domain/jobs-list.ts';
 import { JobCard } from './JobCard.tsx';
@@ -11,6 +12,8 @@ export type BrowseProps = {
   selected: JobCardData | undefined;
   saved: string[];
   onlySaved: boolean;
+  /** The saved jobs' cards are asked from the server after a page load. */
+  savedLoad: 'loading' | 'failed' | 'ready';
   onSelect: (slug: string) => void;
   onSave: (slug: string) => void;
   onFilterSaved: (only: boolean) => void;
@@ -21,12 +24,13 @@ export function JobBrowser({
   onSelect,
   saved,
   onlySaved,
+  savedLoad,
   onSave,
   onFilterSaved,
   pending,
-}: BrowseProps & { pending: boolean }) {
+  empty,
+}: BrowseProps & { pending: boolean; empty: ReactNode }) {
   const t = useTranslations();
-  const count = visible.filter((j) => saved.includes(j.slug)).length;
   return (
     <div className="flex flex-col gap-4">
       <SegmentedControl
@@ -40,14 +44,24 @@ export function JobBrowser({
             label: (
               <>
                 <Bookmark size={16} aria-hidden />
-                {t('candidate.jobs.saved', { count })}
+                {t('candidate.jobs.saved', { count: saved.length })}
               </>
             ),
           },
         ]}
       />
       {!selected ? (
-        <output>{t('candidate.jobs.nothingSaved')}</output>
+        onlySaved ? (
+          <output>
+            {t(
+              saved.length === 0 || savedLoad === 'ready'
+                ? 'candidate.jobs.nothingSaved'
+                : `candidate.jobs.${savedLoad}`,
+            )}
+          </output>
+        ) : (
+          empty
+        )
       ) : (
         <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]">
           <ul aria-busy={pending || undefined} className="grid gap-3">
@@ -96,16 +110,17 @@ export function JobBrowser({
                 {t('candidate.jobs.viewJob')}
               </Link>
               {selected.preview?.description && (
-                <p className="line-clamp-4 text-text-2">{selected.preview.description}</p>
+                <p className="line-clamp-4 whitespace-pre-line text-text-2">{selected.preview.description}</p>
               )}
               <h3 className="font-display text-card">{t('candidate.job.needsTitle')}</h3>
+              {selected.preview?.competencies.some((skill) => !candidateEvidenceText(skill)) && (
+                <p className="text-text-2">{t('candidate.job.evidenceGeneral')}</p>
+              )}
               {selected.preview?.competencies.map((skill, i) => (
                 <details key={i} className="border-t border-border">
                   <summary className="min-h-11 cursor-pointer py-3 font-bold">{skill.name}</summary>
                   <LevelMeter level={skill.levelNeeded} label={t('proficiency.level', { level: skill.levelNeeded })} />
-                  <p className="mt-2 text-text-2">
-                    {candidateEvidenceText(skill, (name) => t('candidate.job.evidenceFallback', { name }))}
-                  </p>
+                  {candidateEvidenceText(skill) && <p className="mt-2 text-text-2">{candidateEvidenceText(skill)}</p>}
                 </details>
               ))}
             </Card>

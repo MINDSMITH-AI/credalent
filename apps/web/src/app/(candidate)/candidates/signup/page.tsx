@@ -7,6 +7,7 @@ import { startCandidateSignIn } from '@/features/candidate-sign-in/services/star
 import { applyingTo } from '@/server/apply';
 import { getCandidateAccounts, identityDisplayName } from '@/server/candidateAccounts';
 import { getCandidateSessionUserId } from '@/server/candidateAuth';
+import { PLUS_ON_SALE } from '@/features/candidate-plus/domain/checkout.ts';
 import { plusPrice } from '@/server/candidateBilling';
 import { candidateSite } from '@/server/flags';
 import { getCatalogue } from '@/server/jobs';
@@ -46,7 +47,7 @@ export default async function CandidateSignUpPage({ searchParams }: PageProps<'/
       next={next}
       job={await applyingTo(next)}
       workTypes={workTypes}
-      plusPrice={getPlusPayments() && plusPrice()}
+      plusPrice={PLUS_ON_SALE && getPlusPayments() ? plusPrice() : null}
       fullName={fullName}
     />
   );

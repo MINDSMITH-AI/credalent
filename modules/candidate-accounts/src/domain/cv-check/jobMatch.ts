@@ -74,11 +74,8 @@ export function matchJob(doc: CvExtraction, job: CvJob): CvJobMatch {
   const haystack = text.toLowerCase();
   const found = new Map<string, boolean>();
   const has = (word: string) => found.get(word) ?? found.set(word, inLowered(word, haystack)).get(word) === true;
-  const keywords = extractKeywords(
-    [job.title, job.description, ...job.competencies.flatMap((c) => [c.name, c.candidateEvidence])]
-      .filter(Boolean)
-      .join('\n'),
-  );
+  // The skills only: an advert's prose is mostly place, pay and dates.
+  const keywords = extractKeywords(job.competencies.map((c) => c.name).join('\n'));
   const contact = EMAIL.test(text) || hasPhone(text);
   const sections = (['summary', 'experience', 'education', 'skills'] as const).filter((s) => cv.found.has(s)).length;
   return {

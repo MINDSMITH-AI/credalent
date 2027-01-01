@@ -2,21 +2,23 @@
 
 AIV-P0-011. Candidates sign in on the **same** dev External ID tenant as recruiters, through a **separate app registration, user flow and session** ([ADR-009](../adr/ADR-009-identity-and-account-model.md)). One person is one `identity.user` per verified email, so a recruiter who is also a candidate keeps one account, but the two sides never share a session. The recruiter setup is in [recruiter-sign-in.md](recruiter-sign-in.md).
 
-Creating the app registration, the user flow and the Key Vault secret, and applying infrastructure, are **owner actions** (CLAUDE.md). The steps are below. Until they are done, candidate sign-in is off: `/candidates/sign-in` says "Sign-in is not set up in this environment yet.", every `/candidates/me` page redirects to `/candidates/sign-in` (fails closed), and the public candidate pages (`/candidates`, `/jobs` and each job) keep working; applying needs an account, so "Apply" then ends at that message.
+Creating the app registration, the user flow and the Key Vault secret, and applying infrastructure, are **owner actions** (CLAUDE.md). The steps are below. Until they are done, candidate sign-in is off: choosing either button on `/candidates/sign-in` answers "Sign-in is not available here.", every `/candidates/me` page redirects to `/candidates/sign-in` (fails closed), and the public candidate pages (`/candidates`, `/jobs` and each job) keep working; applying needs an account, so "Apply" then ends at that message.
 
 ## What exists (dev)
 
 The owner fills this table in while following the steps.
 
-| Item                                     | Value                                                                                                                                                                                                                                      |
-| ---------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| Tenant                                   | The recruiter tenant: `aiveradev`, id `88c795fc-1018-45f7-8904-75e1c2991b8f`                                                                                                                                                               |
-| Candidate app (client) id                | _not created yet_                                                                                                                                                                                                                          |
-| Client secret                            | Key Vault `kv-aivera-dev-3afs7i`, secret `entra-candidate-client-secret`, expires _date_                                                                                                                                                   |
-| Session secret                           | `CANDIDATE_AUTH_SECRET` (AIV-P1-399), Key Vault `candidate-auth-secret` once the owner writes it; until then dev falls back to the recruiter `auth-secret`, salted by the cookie name. The pilot and production refuse to start without it |
-| User flow                                | `candidate-signup-signin`: **email with password** and **Google**, linked to the candidate app only                                                                                                                                        |
-| Redirect URIs (Auth.js `entra`)          | `http://localhost:3001/api/candidate-auth/callback/entra` and `https://ca-aivera-web-dev.greenground-7c8cb7a4.centralindia.azurecontainerapps.io/api/candidate-auth/callback/entra`                                                        |
-| `entraCandidateClientId` in `main.bicep` | `''` (candidate sign-in off on Azure dev)                                                                                                                                                                                                  |
+| Item                                     | Value                                                                                                                                                                                                                                                                                                |
+| ---------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Tenant                                   | The recruiter tenant: `credalentdev`, id `<tenant id>`                                                                                                                                                                                                                                               |
+| Candidate app (client) id                | _not created yet_                                                                                                                                                                                                                                                                                    |
+| Client secret                            | Key Vault `kv-credalent-dev-<6 characters>`, secret `entra-candidate-client-secret`, expires _date_                                                                                                                                                                                                  |
+| Session secret                           | `CANDIDATE_AUTH_SECRET` (AIV-P1-399), Key Vault `candidate-auth-secret` (in the dev vault; the web app reads it only once `entraCandidateClientId` is set); until then dev falls back to the recruiter `auth-secret`, salted by the cookie name. The pilot and production refuse to start without it |
+| User flow                                | `candidate-signup-signin`: **email with password** and **Google**, linked to the candidate app only                                                                                                                                                                                                  |
+| Redirect URIs (Auth.js `entra`)          | `http://localhost:3001/api/candidate-auth/callback/entra` and `https://ca-credalent-web-dev.bravesmoke-ad66bcc1.uaenorth.azurecontainerapps.io/api/candidate-auth/callback/entra`                                                                                                                    |
+| `entraCandidateClientId` in `main.bicep` | `''` (candidate sign-in off on Azure dev)                                                                                                                                                                                                                                                            |
+
+Ids are not written in this public repository. The owner finds the tenant id in the Entra admin center under Overview, the client id on the app registration's Overview, and the full vault name in the Azure portal.
 
 ## How the app uses it
 
@@ -40,21 +42,21 @@ The two are all or nothing: one without the other stops the app at start-up, nam
 
 ### 1. Register the candidate app
 
-In the Microsoft Entra admin center, switch to the `aiveradev` external tenant.
+In the Microsoft Entra admin center, switch to the `credalentdev` external tenant.
 
-1. **App registrations → New registration.** Name `aivera-candidates-dev`. Supported account types: **Accounts in this organizational directory only**. Redirect URI: platform **Web**, `http://localhost:3001/api/candidate-auth/callback/entra`. Register.
-2. **Authentication → Add URI:** `https://ca-aivera-web-dev.greenground-7c8cb7a4.centralindia.azurecontainerapps.io/api/candidate-auth/callback/entra`. Leave implicit grant off (the app uses the authorization code flow with PKCE). Save.
+1. **App registrations → New registration.** Name `credalent-candidates-dev`. Supported account types: **Accounts in this organizational directory only**. Redirect URI: platform **Web**, `http://localhost:3001/api/candidate-auth/callback/entra`. Register.
+2. **Authentication → Add URI:** `https://ca-credalent-web-dev.bravesmoke-ad66bcc1.uaenorth.azurecontainerapps.io/api/candidate-auth/callback/entra`. Leave implicit grant off (the app uses the authorization code flow with PKCE). Save.
 3. **API permissions:** match the recruiter app: Microsoft Graph delegated `openid`, `profile` and `email`, then **Grant admin consent**.
 4. Copy the **Application (client) id** into "What exists" above.
 
 ### 2. Create the client secret and store it in Key Vault
 
-1. **Certificates & secrets → New client secret**, description `aivera-web-dev`, the longest expiry the tenant offers (24 months). Copy the **Value** once; it is not shown again.
+1. **Certificates & secrets → New client secret**, description `credalent-web-dev`, the longest expiry the tenant offers (24 months). Copy the **Value** once; it is not shown again.
 2. Store it without leaving it in shell history or a tracked file:
 
    ```sh
    read -rs CANDIDATE_SECRET   # paste the value, press Enter
-   az keyvault secret set --vault-name kv-aivera-dev-3afs7i --name entra-candidate-client-secret \
+   az keyvault secret set --vault-name kv-credalent-dev-<6 characters> --name entra-candidate-client-secret \
      --value "$CANDIDATE_SECRET" --expires <expiry as YYYY-MM-DDT00:00:00Z> --output none
    unset CANDIDATE_SECRET
    ```
@@ -66,7 +68,7 @@ In the Microsoft Entra admin center, switch to the `aiveradev` external tenant.
 1. **External Identities → User flows → New user flow.** Name `candidate-signup-signin`.
 2. Identity providers: **Email with password** (not one-time passcode) and **Google** (the tenant's existing Google provider). Email accounts with password verify the email with a one-time code at sign-up, so no account exists before the email is verified.
 3. User attributes: **Display Name**. Create.
-4. Open the new flow → **Applications → Add application** → `aivera-candidates-dev`. Link it to the candidate app only; the recruiter app keeps `recruiter-signup-signin-v2` (replaced `recruiter-signup-signin` on 19 Nov 2026).
+4. Open the new flow → **Applications → Add application** → `credalent-candidates-dev`. Link it to the candidate app only; the recruiter app keeps `recruiter-signup-signin-v2` (replaced `recruiter-signup-signin` on 19 Nov 2026).
 
 ### 4. Give the web app the candidate settings
 

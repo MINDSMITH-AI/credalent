@@ -6,7 +6,8 @@ import { ManagePlus } from './ManagePlus.tsx';
 
 // The Plus line of the CDash artboard on My applications (AIV-P4-006). Deviations: it says when Plus renews or ends, not
 // "Member since October" (the ticket's words), and the link is "Manage plan", as the ticket names it. A cancelled Plus is
-// resumed here and one that ended is started again; cancelling is on the plan's own page.
+// resumed here and one that ended is started again once Plus is on sale (AIV-P1-802, so no line about what Plus
+// holds either); cancelling is on the plan's own page.
 export function PlusSummary({ plan, model }: { plan: MyPlan; model: ManagePlusModel }) {
   const t = useTranslations('candidate.plus');
   return (
@@ -17,7 +18,6 @@ export function PlusSummary({ plan, model }: { plan: MyPlan; model: ManagePlusMo
     >
       <div className="flex flex-1 basis-64 flex-col gap-1">
         <p className="font-bold">{t(`manage.${plan.state}`, { until: plan.until })}</p>
-        {plan.state === 'ended' && <p className="text-meta text-text-2">{t('manage.partOfPlus')}</p>}
       </div>
       <div className="flex flex-wrap gap-2">
         {plan.state !== 'pending' && (

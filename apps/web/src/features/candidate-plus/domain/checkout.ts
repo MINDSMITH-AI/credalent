@@ -1,6 +1,11 @@
 // Paying for Plus (AIV-P4-004). Pure: no React, no I/O (ADR-003).
 import type { PlusFeature, PlusPlan } from '@credalent/billing';
 
+/**
+ * AIV-P1-802: no Plus tool is built yet, so nothing new is sold. The one rule: the payment action, the payment page and
+ * every button into it read this. A renewal that failed is still paid, as an existing member's own.
+ */
+export const PLUS_ON_SALE: boolean = false;
 export const PLUS_CHECKOUT = '/candidates/plus/checkout';
 /** Where Stripe sends the candidate after paying. It grants nothing: the page waits for the confirmed payment. */
 export const PLUS_PAID = `${PLUS_CHECKOUT}?paid=1`;

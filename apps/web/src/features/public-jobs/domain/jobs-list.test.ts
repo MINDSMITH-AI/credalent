@@ -30,17 +30,32 @@ const FIVE = [
   job('Senior Software Engineer, Banking', 'software_engineering', 'Dubai', 12, ['System design in production']),
 ];
 const all = { q: '', family: 'all', city: 'all', page: 1 } as const;
+// Each job type's family, as the published catalogue gives it.
+const TYPES = [
+  ['software_engineering', 'engineering'],
+  ['ai_llm_engineering', 'ai_llm'],
+  ['qa_test_automation', 'engineering'],
+  ['ml_engineering_mlops', 'data'],
+  ['product_management', 'product'],
+  ['sales', 'sales'],
+  ['devops_sre', 'engineering'],
+  ['technical_writing_support', 'writing_support'],
+  ['growth_marketing', 'marketing'],
+  ['unplaced_type', null],
+].map(([key, family]) => ({ key: key as string, family: family ?? null }));
+const view = (jobs: Parameters<typeof jobsListView>[0], query: Parameters<typeof jobsListView>[1]) =>
+  jobsListView(jobs, query, TYPES);
 
 describe('Scenario: The list shows every published job with counts', () => {
   it('function reads All 5, Engineering 3, Product 1, Sales 1; location reads All 5, Dubai 5; empty ones are left out', () => {
-    const view = jobsListView(FIVE, all);
-    expect(view.families).toEqual([
+    const result = view(FIVE, all);
+    expect(result.families).toEqual([
       { value: 'all', count: 5 },
       { value: 'engineering', count: 3 },
       { value: 'product', count: 1 },
       { value: 'sales', count: 1 },
     ]);
-    expect(view.cities).toEqual([
+    expect(result.cities).toEqual([
       { value: 'all', count: 5 },
       { value: 'dubai', count: 5 },
     ]);
@@ -54,7 +69,7 @@ describe('Scenario Outline: Filtering by chip', () => {
     ['sales', 1],
     ['dubai', 5],
   ] as const)('%s shows %i jobs, newest first', (value, count) => {
-    const { jobs } = jobsListView(FIVE, value === 'dubai' ? { ...all, city: value } : { ...all, family: value });
+    const { jobs } = view(FIVE, value === 'dubai' ? { ...all, city: value } : { ...all, family: value });
     expect(jobs).toHaveLength(count);
     expect(jobs.map((j) => j.postedAt.getTime())).toEqual(
       jobs.map((j) => j.postedAt.getTime()).toSorted((a, b) => b - a),
@@ -81,16 +96,16 @@ describe('Scenario Outline: Filters are separate and counts reflect the other fi
     ['all', 'riyadh', 2],
     ['engineering', 'riyadh', 1],
   ] as const)('function %s and location %s show %i jobs', (family, city, count) => {
-    expect(jobsListView(mixed, { ...all, family, city }).jobs).toHaveLength(count);
+    expect(view(mixed, { ...all, family, city }).jobs).toHaveLength(count);
   });
 
   it('each group counts over the other filter', () => {
-    expect(jobsListView(mixed, { ...all, city: 'riyadh' }).families).toEqual([
+    expect(view(mixed, { ...all, city: 'riyadh' }).families).toEqual([
       { value: 'all', count: 2 },
       { value: 'engineering', count: 1 },
       { value: 'support', count: 1 },
     ]);
-    expect(jobsListView(mixed, { ...all, family: 'engineering' }).cities).toEqual([
+    expect(view(mixed, { ...all, family: 'engineering' }).cities).toEqual([
       { value: 'all', count: 3 },
       { value: 'dubai', count: 2 },
       { value: 'riyadh', count: 1 },
@@ -100,27 +115,25 @@ describe('Scenario Outline: Filters are separate and counts reflect the other fi
 
 describe('Scenario: Searching by title or skill', () => {
   it('"QA" finds only QA Automation Engineer; a skill ("closing") finds its job; case does not matter', () => {
-    expect(jobsListView(FIVE, { ...all, q: 'QA' }).jobs.map((j) => j.title)).toEqual(['QA Automation Engineer']);
-    expect(jobsListView(FIVE, { ...all, q: 'closing' }).jobs.map((j) => j.title)).toEqual([
-      'Real Estate Sales Consultant',
-    ]);
+    expect(view(FIVE, { ...all, q: 'QA' }).jobs.map((j) => j.title)).toEqual(['QA Automation Engineer']);
+    expect(view(FIVE, { ...all, q: 'closing' }).jobs.map((j) => j.title)).toEqual(['Real Estate Sales Consultant']);
   });
 
   it('the chosen option stays, with 0, when a search leaves it empty', () => {
-    expect(jobsListView(FIVE, { ...all, q: 'QA', family: 'sales' }).families).toContainEqual({
+    expect(view(FIVE, { ...all, q: 'QA', family: 'sales' }).families).toContainEqual({
       value: 'sales',
       count: 0,
     });
   });
 
   it('option counts follow the search', () => {
-    const view = jobsListView(FIVE, { ...all, q: 'senior' });
-    expect(view.families).toEqual([
+    const result = view(FIVE, { ...all, q: 'senior' });
+    expect(result.families).toEqual([
       { value: 'all', count: 3 },
       { value: 'engineering', count: 2 },
       { value: 'product', count: 1 },
     ]);
-    expect(view.cities).toEqual([
+    expect(result.cities).toEqual([
       { value: 'all', count: 3 },
       { value: 'dubai', count: 3 },
     ]);
@@ -129,14 +142,14 @@ describe('Scenario: Searching by title or skill', () => {
 
 describe('Scenario: No results', () => {
   it('"Pastry chef" finds nothing', () => {
-    expect(jobsListView(FIVE, { ...all, q: 'Pastry chef' }).jobs).toEqual([]);
+    expect(view(FIVE, { ...all, q: 'Pastry chef' }).jobs).toEqual([]);
   });
 });
 
 describe('Scenario: Unpublished jobs never appear', () => {
   it('with Senior AI Engineer gone from the read model, All reads 4', () => {
     const open = FIVE.filter((j) => j.title !== 'Senior AI Engineer');
-    expect(jobsListView(open, all).families[0]).toEqual({ value: 'all', count: 4 });
+    expect(view(open, all).families[0]).toEqual({ value: 'all', count: 4 });
   });
 });
 
@@ -144,9 +157,9 @@ describe('paging and the query string', () => {
   const many = Array.from({ length: PAGE_SIZE + 3 }, (_, i) => job(`Job ${i}`, 'sales', 'Riyadh', i));
 
   it('shows 20 a page; a page past the end shows the last page', () => {
-    expect(jobsListView(many, all)).toMatchObject({ page: 1, pageCount: 2 });
-    expect(jobsListView(many, { ...all, page: 2 }).jobs).toHaveLength(3);
-    expect(jobsListView(many, { ...all, page: 9 })).toMatchObject({ page: 2 });
+    expect(view(many, all)).toMatchObject({ page: 1, pageCount: 2 });
+    expect(view(many, { ...all, page: 2 }).jobs).toHaveLength(3);
+    expect(view(many, { ...all, page: 9 })).toMatchObject({ page: 2 });
   });
 
   it('parses the URL, and falls back on anything unknown', () => {
@@ -168,5 +181,27 @@ describe('paging and the query string', () => {
   it('posted age is whole days by the server clock, never negative', () => {
     expect(postedDaysAgo(day(2), day(0))).toBe(2);
     expect(postedDaysAgo(day(0), day(2))).toBe(0);
+  });
+});
+
+describe('Scenario: The function tabs add up to All (AIV-P1-802)', () => {
+  it('machine learning counts under Engineering; a family no tab names, none, or an unknown type counts under Other', () => {
+    const open = [
+      job('Software Engineer', 'software_engineering', 'Dubai', 1),
+      job('ML Engineer', 'ml_engineering_mlops', 'Dubai', 2),
+      job('Growth Marketer', 'growth_marketing', 'Dubai', 3),
+      job('Unplaced Job', 'unplaced_type', 'Dubai', 4),
+      job('Newer Job', 'not_in_the_list', 'Dubai', 5),
+    ];
+    expect(view(open, all).families).toEqual([
+      { value: 'all', count: 5 },
+      { value: 'engineering', count: 2 },
+      { value: 'other', count: 3 },
+    ]);
+    expect(view(open, { ...all, family: 'other' }).jobs.map((j) => j.title)).toEqual([
+      'Growth Marketer',
+      'Unplaced Job',
+      'Newer Job',
+    ]);
   });
 });

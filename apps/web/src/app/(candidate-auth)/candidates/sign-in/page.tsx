@@ -15,7 +15,7 @@ export async function generateMetadata(): Promise<Metadata> {
 }
 
 // Public: the candidate sign-in page (AIV-P0-011). It renders with no candidate settings too; the action then answers
-// "Sign-in is not set up in this environment yet."
+// "Sign-in is not available here."
 export default async function CandidateSignInPage({ searchParams }: PageProps<'/candidates/sign-in'>) {
   candidateSite();
   const { next, error } = await searchParams;

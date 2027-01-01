@@ -23,6 +23,22 @@ const common = new Set([
   'by',
   'how',
   'work',
+  // Words any CV holds: none of them shows the skill on its own (AIV-P1-802).
+  'experience',
+  'experienced',
+  'knowledge',
+  'skill',
+  'skills',
+  'ability',
+  'strong',
+  'good',
+  'understanding',
+  'working',
+  'system',
+  'systems',
+  'text',
+  'set',
+  'sets',
 ]);
 
 export function checkWording(text: string, skills: readonly { name: string }[]) {

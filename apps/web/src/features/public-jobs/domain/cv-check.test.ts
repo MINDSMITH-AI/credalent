@@ -15,3 +15,9 @@ it('matches whole words, ignores connectors and distinguishes programming langua
 it('returns only public terms, never private CV wording', () => {
   expect(checkWording('Private example تعليم', [{ name: 'تعليم' }])).toEqual([['تعليم']]);
 });
+
+it('does not match on a generic word alone (AIV-P1-802)', () => {
+  const skills = [{ name: 'Experience in payments or regulated industry' }, { name: 'Text evaluation sets' }];
+  expect(checkWording('Experience with a system of text sets', skills)).toEqual([[], []]);
+  expect(checkWording('Experience with payments', skills)).toEqual([['payments'], []]);
+});

@@ -70,14 +70,11 @@ export default async function JobPage({ params }: Props) {
   if (!found) notFound();
   if (found === 'closed') return jobClosed();
   const { job, closed } = found;
-  const [t, catalogue] = await Promise.all([
-    getTranslations(defaultLocale, defaultTimeZone),
-    getCatalogue().getPublishedCatalogue(),
-  ]);
+  const catalogue = await getCatalogue().getPublishedCatalogue();
   const { signedIn, profile } = await jobViewer(!closed && job.competencies.length > 0, (key) =>
     jobTypeLabel(catalogue, key),
   );
-  const pay = job.payBand ? await payLine(job.payBand) : t('candidate.job.payNotDisclosed');
+  const pay = job.payBand ? await payLine(job.payBand) : null;
   // JobPosting data only for a job open now that does not ask applicants to pay; `<` is escaped so no listing text can
   // end the script element.
   const posting = offered(job, closed) ? jobPosting(job, { origin: siteOrigin(), now: new Date() }) : null;

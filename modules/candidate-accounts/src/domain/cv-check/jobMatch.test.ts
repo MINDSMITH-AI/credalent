@@ -23,11 +23,7 @@ const doc = (lines: string[]): CvExtraction => ({
 
 const job: CvJob = {
   title: 'Senior AI Engineer',
-  description: 'Build retrieval for a payments assistant in Python. Own evaluation and CI/CD.',
-  competencies: [
-    { name: 'Retrieval', candidateEvidence: 'A search or retrieval system you ran in production.' },
-    { name: 'Python', candidateEvidence: null },
-  ],
+  competencies: [{ name: 'Retrieval' }, { name: 'Python' }, { name: 'Payments evaluation' }],
 };
 
 const sara = [
@@ -93,6 +89,17 @@ describe('writing findings (AIV-P3-011)', () => {
     expect(rules(['Improved checkout reliability'])).toEqual(['no_outcome']);
     expect(rules(['Cut cost per request by 40%'])).toEqual([]);
     expect(checkWriting([[`Improved ${'x'.repeat(200)}`]])[0]?.excerpt).toHaveLength(120);
+  });
+
+  it.each([
+    ['Cut month-end close from two days to three hours', []],
+    ['Trained nine new joiners', []],
+    ['Rolled out the till system to four branches', []],
+    ['Hired twenty-five engineers', []],
+    ['Was one of the reviewers', ['no_outcome']],
+    ['Maintained the network', ['no_outcome']],
+  ])('takes a number word as a number: "%s" (AIV-P1-802)', (line, found) => {
+    expect(rules([line])).toEqual(found);
   });
 
   it('flags every repeat after the first from three in one entry, and none for two or across entries', () => {
@@ -162,26 +169,28 @@ describe('the match aid (AIV-P3-011)', () => {
 
   it('reads a whole CV against a job', () => {
     const match = matchJob(doc(sara), job);
-    expect(match.missing).toEqual([
-      'build',
-      'payments',
-      'assistant',
-      'evaluation',
-      'ci/cd',
-      'search',
-      'system',
-      'ran',
-      'production',
-    ]);
+    expect(match.missing).toEqual(['payments', 'evaluation']);
     expect(match.aid).toBeGreaterThan(40);
     expect(match.aid).toBeLessThanOrEqual(100);
     expect(match.writing?.map((f) => f.rule)).toContain('weak_opener');
   });
 
+  it('takes the missing words from the skills, not the title or the advert (AIV-P1-802)', () => {
+    const advert = {
+      title: 'Senior Platform Engineer',
+      description: 'Senior role, hybrid, DIFC office, full time, AED 30,000 a month, applications close on 31 January',
+      competencies: [{ name: 'Kubernetes' }, { name: 'Payment reconciliation' }],
+    };
+    expect(matchJob(doc(['Sara Al Qahtani']), advert).missing).toEqual(['kubernetes', 'payment', 'reconciliation']);
+  });
+
   // SAFETY: mutation check: removed the cut after NFKC -> this test failed
   it('matches no more than the cap, however far NFKC expands the text', () => {
     // U+FDFA is one character that normalises to eighteen.
-    const match = matchJob(doc(['\uFDFA'.repeat(6_000), 'kubernetes']), { ...job, description: 'Kubernetes' });
+    const match = matchJob(doc(['\uFDFA'.repeat(6_000), 'kubernetes']), {
+      ...job,
+      competencies: [{ name: 'Kubernetes' }],
+    });
     expect(match.missing).toContain('kubernetes');
   });
 

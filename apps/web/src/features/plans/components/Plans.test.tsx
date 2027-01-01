@@ -27,7 +27,7 @@ const cells = (name: string) =>
   within(screen.getByRole('row', { name: new RegExp(`^${name}`) }))
     .getAllByRole('cell')
     .map((c) => c.textContent);
-const start = () => screen.queryByRole('link', { name: /^Start Plus, AED\s49 a month$/ });
+const start = () => screen.queryByRole('link', { name: /Start Plus/ });
 
 describe('the Plans page (AIV-P4-003)', () => {
   it('states the rule that holds on both plans', () => {
@@ -42,15 +42,22 @@ describe('the Plans page (AIV-P4-003)', () => {
 
   it.each([
     ['Browse and apply', 'Included', 'Included'],
-    ['CV check', '1 job at a time', 'Unlimited, any job'],
-    ['Portfolio page at your own address', 'Not included', 'Included'],
-    ['CV tailored to each job', 'Not included', 'Included'],
-    ['Gap report before you apply', 'Not included', 'Included'],
-    ['Interview preparation', 'Not included', 'Included'],
-    ['Job alerts ranked by fit', 'Not included', 'Included'],
+    ['CV check', '1 job at a time', 'Still being built'],
+    ['Portfolio page at your own address', 'Not included', 'Still being built'],
+    ['CV tailored to each job', 'Not included', 'Still being built'],
+    ['Gap report before you apply', 'Not included', 'Still being built'],
+    ['Add evidence once, reuse it', 'Not included', 'Still being built'],
+    ['Interview preparation', 'Not included', 'Still being built'],
+    ['Job alerts ranked by fit', 'Not included', 'Still being built'],
+    ['Feedback if you are not taken forward', 'Not included', 'Still being built'],
   ])('the row %s compares Free and Plus, in words', (row, free, plus) => {
     show('visitor');
     expect(cells(row)).toEqual([free, plus]);
+  });
+
+  it('shows no placeholder address', () => {
+    show('visitor');
+    expect(document.body.textContent).not.toContain('.example');
   });
 
   it('has one row for every Plus feature billing unlocks, and prices Plus from billing', () => {
@@ -59,16 +66,11 @@ describe('the Plans page (AIV-P4-003)', () => {
     expect(screen.getByRole('columnheader', { name: /AED\s49 a month, cancel any time/ })).toBeTruthy();
   });
 
-  it('a visitor goes to sign-up, which returns to payment', () => {
-    show('visitor');
-    expect(start()?.getAttribute('href')).toBe('/candidates/signup?next=%2Fcandidates%2Fplus%2Fcheckout');
+  it.each(['visitor', 'free'] as const)('sells nothing to a %s while the tools are being built', (state) => {
+    show(state);
+    expect(start()).toBeNull();
+    expect(document.body.textContent).toContain('are still being built. You never need it to apply.');
     expect(screen.getByRole('link', { name: 'Stay on Free' }).getAttribute('href')).toBe('/jobs');
-    expect(screen.queryByText('Your plan')).toBeNull();
-  });
-
-  it('a Free candidate goes to the payment page', () => {
-    show('free');
-    expect(start()?.getAttribute('href')).toBe('/candidates/plus/checkout');
     expect(screen.queryByText('Your plan')).toBeNull();
   });
 

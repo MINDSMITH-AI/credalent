@@ -3,6 +3,7 @@ import { intlConfig } from '@credalent/i18n';
 import { IntlProvider } from '@credalent/i18n/react';
 import { cleanup, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import axe from 'axe-core';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { JobDetail, JobDetailFailed, type JobDetailProps } from './components/JobDetail.tsx';
 
@@ -48,7 +49,7 @@ describe('JobDetail (AIV-P3-005)', () => {
   it("shows the job's descriptor, pay and each competency with its evidence and level", () => {
     renderDetail();
     expect(screen.getByRole('heading', { level: 1, name: 'Senior AI Engineer' })).toBeDefined();
-    expect(screen.getByText('A BNPL fintech · DIFC, Dubai · Company not shown')).toBeDefined();
+    expect(screen.getByText('A BNPL fintech · DIFC, Dubai')).toBeDefined();
     expect(screen.getByText('AED 35,000 to 48,000 a month')).toBeDefined();
     const needs = within(screen.getByRole('region', { name: 'What this job needs' }));
     const row = within(needs.getAllByRole('listitem')[0] as HTMLElement);
@@ -57,12 +58,22 @@ describe('JobDetail (AIV-P3-005)', () => {
     expect(row.getByText('Advanced (4 of 5)')).toBeDefined();
   });
 
-  // AIV-P1-374: the evidence line speaks to the candidate; with no candidate text it is worded from the name.
-  it('words a competency with no candidate-facing text in the second person, from its name', () => {
-    renderDetail();
+  // AIV-P1-374, AIV-P1-802: the general line speaks to the candidate, once, above the list.
+  it('says the general evidence line once; a row shows only its own text', () => {
+    render(
+      <IntlProvider {...intl}>
+        <JobDetail
+          {...props}
+          competencies={[...props.competencies, { name: 'Delivery', candidateEvidence: null, levelNeeded: 3 }]}
+          signedIn={false}
+        />
+      </IntlProvider>,
+    );
     const needs = within(screen.getByRole('region', { name: 'What this job needs' }));
-    const row = within(needs.getAllByRole('listitem')[1] as HTMLElement);
-    expect(row.getByText(/^Work you can show for Product judgement:/)).toBeDefined();
+    expect(needs.getAllByText(/^For each skill, show work you built/)).toHaveLength(1);
+    const [own, bare] = needs.getAllByRole('listitem') as HTMLElement[];
+    expect(own?.textContent).toContain('Evidence expected: An assistant or RAG system you shipped');
+    expect(bare?.textContent).not.toMatch(/Evidence expected|work you/i);
     expect(document.body.textContent).not.toMatch(/\bthey\b|\btheir\b/);
   });
 
@@ -83,9 +94,13 @@ describe('JobDetail (AIV-P3-005)', () => {
     expect(bare.queryByText('Contract')).toBeNull();
   });
 
-  it('says the company is not shown, beside the descriptor the employer chose', () => {
-    renderDetail();
-    expect(screen.getByText(/Company not shown/)).toBeDefined();
+  it('says nothing about a company or pay it does not hold, whatever the description states', () => {
+    render(
+      <IntlProvider {...intl}>
+        <JobDetail {...props} pay={null} description="Northwind pays AED 25,000 a month." signedIn={false} />
+      </IntlProvider>,
+    );
+    expect(document.body.textContent).not.toMatch(/Company not shown|not disclosed/);
   });
 
   it('one Apply card with one primary button', () => {
@@ -161,6 +176,20 @@ describe('JobDetail (AIV-P3-005)', () => {
     await userEvent.tab();
     expect(document.activeElement?.textContent).toBe('Try again');
   });
+});
+
+it('has no accessibility violations', async () => {
+  // In a <main> as the page has, for the landmark rule.
+  const { baseElement } = render(
+    <IntlProvider {...intl}>
+      <main>
+        <JobDetail {...props} signedIn={false} />
+      </main>
+    </IntlProvider>,
+  );
+  // Contrast needs real styles: the dark-sweep e2e spec covers it in dark.
+  const results = await axe.run(baseElement, { rules: { 'color-contrast': { enabled: false } } });
+  expect(results.violations).toEqual([]);
 });
 
 // SAFETY: mutation check: removed field.value clearing -> checks CV text privately failed.

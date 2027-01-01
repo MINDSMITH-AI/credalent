@@ -311,12 +311,9 @@
       "yourPlan": "Your plan",
       "included": "Included",
       "notIncluded": "Not included",
+      "building": "Still being built",
       "stayFree": "Stay on Free",
-      "startPlus": "Start Plus, {price} a month",
-      "cvCheck": {
-        "free": "1 job at a time",
-        "plus": "Unlimited, any job"
-      },
+      "cvCheckFree": "1 job at a time",
       "rows": {
         "browse": {
           "name": "Browse and apply",
@@ -332,7 +329,7 @@
         },
         "portfolio": {
           "name": "Portfolio page at your own address",
-          "line": "yourname.credalent.example, first come first served."
+          "line": "An address of your own, first come first served."
         },
         "tailored_cv": {
           "name": "CV tailored to each job",
@@ -362,11 +359,11 @@
       "promises": {
         "invents": {
           "title": "Tailoring never invents",
-          "body": "Your CV is reordered and reworded. Nothing is added that is not in your original CV or your evidence."
+          "body": "Your CV will be reordered and reworded. Nothing will be added that is not in your original CV or your evidence."
         },
         "control": {
           "title": "You control what is public",
-          "body": "Your portfolio is private until you publish it, and you choose each item shown."
+          "body": "Your portfolio will be private until you publish it, and you will choose each item shown."
         },
         "claims": {
           "title": "Recruiters see claims as claims",
@@ -427,7 +424,6 @@
         "ending": "Plus ends on {until, date, fullDate}",
         "past_due": "Your last Plus payment did not go through",
         "ended": "Plus ended on {until, date, fullDate}",
-        "partOfPlus": "This is part of Plus: the gap report, tailored CVs and interview preparation.",
         "price": "Price",
         "priceMonthly": "{price} a month",
         "payUnpaid": "Pay with another card",
@@ -442,7 +438,7 @@
         "keepUntil": "You keep Plus until {until, date, fullDate}",
         "endsNow": "Your last payment did not go through, so Plus ends now. You will not be charged again.",
         "keepApplications": "Your applications and all your evidence stay as they are.",
-        "loseTools": "After that you are on Free: no CV tailoring, gap reports or interview preparation.",
+        "loseTools": "After that you are on Free.",
         "alreadyStarted": "If your next month has just started, it is still charged and Plus lasts through it.",
         "keep": "Keep Plus",
         "close": "Close"
@@ -569,6 +565,7 @@
         "product": "Product",
         "sales": "Sales",
         "support": "Writing and support",
+        "other": "Other",
         "dubai": "Dubai",
         "abu_dhabi": "Abu Dhabi",
         "riyadh": "Riyadh"
@@ -585,7 +582,7 @@
       "save": "Save {title}",
       "remove": "Unsave {title}",
       "preview": "Preview {title}",
-      "nothingSaved": "Bookmark a job to compare it here until you leave this page.",
+      "nothingSaved": "Bookmark a job to compare it here until you close this tab.",
       "noneOpen": "No open jobs right now",
       "noneOpenAction": "Create a free account to be ready",
       "failed": "We could not load jobs. Try again.",
@@ -617,7 +614,6 @@
         "add": "Add to my checklist"
       },
       "ogNeeds": "What this job needs",
-      "payNotDisclosed": "Pay band not disclosed",
       "needsTitle": "What this job needs",
       "needsIntro": "You see this before you apply, so you know what will be judged.",
       "evidence": "Evidence expected:",
@@ -637,7 +633,6 @@
       "apply": "Apply for this job",
       "accountNeeded": "You need a free account to apply.",
       "applyTitle": "Apply",
-      "companyHidden": "{employer} · Company not shown",
       "aboutTitle": "About the job",
       "noDescription": "The employer has not added more yet.",
       "family": "Job family",
@@ -653,7 +648,7 @@
         "hybrid": "Hybrid",
         "remote": "Remote"
       },
-      "evidenceFallback": "Work you can show for {name}: something you built, ran or delivered, with a link, a document or a reference.",
+      "evidenceGeneral": "For each skill, show work you built, ran or delivered, with a link, a document or a reference.",
       "checkCv": "Check my CV against this job, free"
     },
     "details": {

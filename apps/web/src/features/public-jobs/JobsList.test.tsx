@@ -3,6 +3,7 @@ import { intlConfig } from '@credalent/i18n';
 import { IntlProvider } from '@credalent/i18n/react';
 import { cleanup, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import axe from 'axe-core';
 import type { ReactNode } from 'react';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { JobsList, type JobsListProps } from './components/JobsList.tsx';
@@ -10,7 +11,15 @@ import { JobsListFailed, JobsListLoading } from './components/JobsListStates.tsx
 
 import { useBrowseController } from './hooks/useBrowseController.ts';
 
-afterEach(cleanup); // Vitest globals are off, so Testing Library cannot register its own cleanup.
+const loadSavedJobs = vi.hoisted(() => vi.fn());
+vi.mock('./services/loadSavedJobs.ts', () => ({ loadSavedJobs }));
+
+// Vitest globals are off, so Testing Library cannot register its own cleanup.
+afterEach(() => {
+  cleanup();
+  sessionStorage.clear();
+  loadSavedJobs.mockReset();
+});
 
 let intl: Awaited<ReturnType<typeof intlConfig>>;
 beforeAll(async () => {
@@ -157,4 +166,78 @@ it('previews another listing and limits the current page to bookmarked jobs', as
   expect(screen.getAllByRole('listitem')).toHaveLength(1);
   await userEvent.click(screen.getByRole('button', { name: 'Unsave QA Automation Engineer' }));
   expect(screen.getByText(/Bookmark a job/)).toBeDefined();
+});
+
+// AIV-P1-802: a search loads the page again and a filter narrows the results; neither loses what was saved.
+it('keeps a saved job after a reload whose results leave it out, and shows it under Saved here', async () => {
+  renderList();
+  await userEvent.click(screen.getByRole('button', { name: 'Save Real Estate Sales Consultant' }));
+  cleanup();
+  loadSavedJobs.mockResolvedValue(props.jobs);
+  renderList({ jobs: [], q: 'Pastry chef' });
+  expect(screen.getByText('No jobs match. Try a different word or clear the filters.')).toBeDefined();
+  await userEvent.click(screen.getByRole('radio', { name: 'Saved here (1)' }));
+  expect(screen.getByRole('link', { name: 'Real Estate Sales Consultant' })).toBeDefined();
+  expect(window.location.search).toBe('');
+  expect(loadSavedJobs).toHaveBeenCalledWith(['real-estate-sales-consultant-3f9a1c0b2d4e']);
+  expect(sessionStorage.getItem('credalent.savedJobs')).toBe('["real-estate-sales-consultant-3f9a1c0b2d4e"]');
+});
+
+it('drops a saved job the server no longer returns', async () => {
+  sessionStorage.setItem('credalent.savedJobs', '["real-estate-sales-consultant-3f9a1c0b2d4e","closed-job"]');
+  loadSavedJobs.mockResolvedValue(props.jobs);
+  renderList();
+  expect(await screen.findByRole('radio', { name: 'Saved here (1)' })).toBeDefined();
+  expect(sessionStorage.getItem('credalent.savedJobs')).toBe('["real-estate-sales-consultant-3f9a1c0b2d4e"]');
+});
+
+it('keeps the bookmarks and says so when they cannot be loaded', async () => {
+  sessionStorage.setItem('credalent.savedJobs', '["closed-job"]');
+  loadSavedJobs.mockRejectedValue(new Error('offline'));
+  renderList();
+  await userEvent.click(await screen.findByRole('radio', { name: 'Saved here (1)' }));
+  expect(screen.getByText('We could not load jobs. Try again.')).toBeDefined();
+  expect(sessionStorage.getItem('credalent.savedJobs')).toBe('["closed-job"]');
+});
+
+it('has no pager under "Saved here", which is not paged', async () => {
+  renderList({ pageCount: 3 });
+  expect(screen.getByRole('navigation', { name: 'Pages' })).toBeDefined();
+  await userEvent.click(screen.getByRole('radio', { name: 'Saved here (0)' }));
+  expect(screen.queryByRole('navigation', { name: 'Pages' })).toBeNull();
+});
+
+it('has no accessibility violations', async () => {
+  // In a <main> as the page has, for the landmark rule.
+  const { baseElement } = withIntl(
+    <main>
+      <Board {...props} pageCount={3} />
+    </main>,
+  );
+  await userEvent.click(screen.getByRole('button', { name: 'Save Real Estate Sales Consultant' }));
+  // Contrast needs real styles: the dark-sweep e2e spec covers it in dark.
+  const results = await axe.run(baseElement, { rules: { 'color-contrast': { enabled: false } } });
+  expect(results.violations).toEqual([]);
+});
+
+it('keeps the line breaks of the previewed description, and says the evidence line once', () => {
+  const first = props.jobs[0];
+  if (!first) throw new Error('Missing job');
+  const skill = { candidateEvidence: null, levelNeeded: 3 };
+  renderList({
+    jobs: [
+      {
+        ...first,
+        preview: {
+          description: 'One.\n\nTwo.',
+          competencies: [
+            { ...skill, name: 'Closing sales' },
+            { ...skill, name: 'Negotiation' },
+          ],
+        },
+      },
+    ],
+  });
+  expect(screen.getByText(/^One\./).className).toContain('whitespace-pre-line');
+  expect(screen.getAllByText(/^For each skill, show work you built/)).toHaveLength(1);
 });

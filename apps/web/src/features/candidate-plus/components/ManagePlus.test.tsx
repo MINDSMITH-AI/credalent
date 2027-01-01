@@ -12,11 +12,24 @@ import { Subscription } from './Subscription.tsx';
 afterEach(() => {
   cleanup();
   vi.clearAllMocks();
+  h.onSale = null;
 });
 
 let intl: Awaited<ReturnType<typeof intlConfig>>;
 beforeAll(async () => {
   intl = await intlConfig('en', 'Asia/Dubai');
+});
+
+const h = vi.hoisted(() => ({ onSale: null as boolean | null }));
+vi.mock('../domain/checkout.ts', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('../domain/checkout.ts')>();
+  return {
+    ...actual,
+    // Null is the real rule: nothing new is sold (AIV-P1-802).
+    get PLUS_ON_SALE() {
+      return h.onSale ?? actual.PLUS_ON_SALE;
+    },
+  };
 });
 
 const until = new Date('2026-12-18T00:00:00.000Z');
@@ -85,10 +98,16 @@ describe('Manage plan (AIV-P4-006)', () => {
     expect(screen.queryByText(/AED/)).toBeNull();
   });
 
-  it('after Plus ended, My applications offers to start it again', () => {
+  it('after Plus ended, nothing is offered to buy and no tool is named while none is built (AIV-P1-802)', () => {
     show('line', plan('ended'));
     expect(screen.getByText('Plus ended on 18 December 2026')).toBeDefined();
-    expect(screen.getByText(/^This is part of Plus/)).toBeDefined();
+    expect(screen.queryByRole('link', { name: 'Start Plus' })).toBeNull();
+    expect(screen.queryByText(/gap report|tailored|interview/i)).toBeNull();
+  });
+
+  it('once Plus is on sale, an ended Plus can be started again', () => {
+    h.onSale = true;
+    show('line', plan('ended'));
     expect(screen.getByRole('link', { name: 'Start Plus' }).getAttribute('href')).toBe('/candidates/plus/checkout');
   });
 
@@ -101,9 +120,9 @@ describe('Manage plan (AIV-P4-006)', () => {
     expect(screen.getByRole('dialog').textContent).not.toContain('You keep Plus until');
   });
 
-  it('after leaving the payment page, My applications still offers to start Plus', () => {
+  it('after leaving the payment page, My applications says Plus has not started and sells nothing', () => {
     show('line', plan('pending', false));
     expect(screen.getByText('Plus has not started yet')).toBeDefined();
-    expect(screen.getAllByRole('link').map((a) => a.textContent)).toEqual(['Start Plus']);
+    expect(screen.queryByRole('link')).toBeNull();
   });
 });

@@ -106,7 +106,7 @@ describe('the free CV check over real files (AIV-P3-010)', () => {
   });
 
   it('matches a file against a job in the worker, and only when asked', async () => {
-    const job = { title: 'Senior AI Engineer', description: 'Retrieval in Kubernetes.', competencies: [] };
+    const job = { title: 'Senior AI Engineer', competencies: [{ name: 'Retrieval' }, { name: 'Kubernetes' }] };
     expect((await checkCvFile(twoColumnCv())).match).toBeUndefined();
     const { match } = await checkCvFile(twoColumnCv(), job);
     expect(match?.missing).toContain('kubernetes');
