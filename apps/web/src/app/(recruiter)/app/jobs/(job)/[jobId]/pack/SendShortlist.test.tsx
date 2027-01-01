@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { intlConfig } from '@credalent/i18n';
 import { IntlProvider } from '@credalent/i18n/react';
-import { cleanup, render, screen, within } from '@testing-library/react';
+import { act, cleanup, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ClientView } from '@/features/decision-pack/domain/pack.ts';
@@ -249,6 +249,22 @@ describe('Feature: Send the shortlist to the client in Simple mode', () => {
     expect(fake.send).not.toHaveBeenCalled();
   });
 
+  // SAFETY: mutation check: dropped the `asked === previews.current` test -> this test failed (Hessa was back)
+  it('R27: an earlier draft’s page answering late never replaces the one asked for last', async () => {
+    const late = Promise.withResolvers<ClientView>();
+    fake.page.mockReturnValueOnce(late.promise);
+    show();
+    await userEvent.click(screen.getByRole('button', { name: 'Preview as Huda Client' }));
+    const first = fake.page.mock.calls[0]?.[0] as Draft;
+    await userEvent.keyboard('{Escape}');
+    await userEvent.click(tick('Hessa Al Mazrouei'));
+    await userEvent.click(screen.getByRole('button', { name: 'Preview as Huda Client' }));
+    const dialog = screen.getByRole('dialog', { name: 'Preview as Huda Client' });
+    await within(dialog).findByRole('button', { name: 'Review Priya Nair' });
+    await act(async () => late.resolve(serverView(first)));
+    expect(dialog.textContent).not.toContain('Hessa Al Mazrouei');
+  });
+
   it('R27: a preview that could not be made says so, never an older or guessed page', async () => {
     fake.page.mockResolvedValue(null);
     show();
@@ -278,6 +294,14 @@ describe('Feature: Send the shortlist to the client in Simple mode', () => {
     expect(screen.queryByText('Enter their name.')).toBeNull();
     expect(screen.queryByText('Enter a valid email address.')).toBeNull();
     expect(email.getAttribute('aria-invalid')).toBeNull();
+    // Send is off, and says why without an error.
+    await userEvent.click(tick('Priya Nair'));
+    await userEvent.click(tick('Priya Nair'));
+    const send = screen.getByRole('button', { name: 'Send to the client' });
+    expect(send).toHaveProperty('disabled', true);
+    expect(document.getElementById(send.getAttribute('aria-describedby') ?? '')?.textContent).toBe(
+      'Enter a name and a valid email for everyone who gets it.',
+    );
     await userEvent.type(email, 'huda@');
     expect(screen.queryByText('Enter a valid email address.')).toBeNull();
     await userEvent.tab();

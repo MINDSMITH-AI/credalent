@@ -800,7 +800,45 @@ describe('Scenario: R27 The preview is what the client sees', () => {
     }
   });
 
-  it('only who prepares packs may preview: an interviewer on the job is refused', async () => {
+  // SAFETY: several checks refuse this: with those of draftShare, submittedRecommendations and createPack all removed it
+  // was still refused, by the pack's own reads. This test holds the outcome, whichever check gives it.
+  it('only who prepares packs may preview: a hiring owner and an interviewer on the job get the 403 page', async () => {
+    const d = await daniel();
+    const HANA = id(0xa6);
+    await withWorkspace(app, w1, (tx) =>
+      tx.execute(
+        sql`insert into workspaces.member (workspace_id, user_id, role, status) values (${w1}, ${HANA}, 'hiring_owner', 'active')`,
+      ),
+    );
+    await as(AYESHA, w1, (ctx) => workspaces.grantJobAccess(ctx, { userId: HANA, jobId: sae }));
+    const webDb = createDb(urlFor('aivera_app'), { max: 4 });
+    web.db = () => webDb;
+    // As next.config.ts turns it on: forbidden() is then the 403 page.
+    vi.stubEnv('__NEXT_EXPERIMENTAL_AUTH_INTERRUPTS', 'true');
+    vi.resetModules();
+    try {
+      const { previewShortlist } = await import(webFile('decision-pack/services/sendShortlist.ts'));
+      const { answerByChoices } = await import(webFile('decision-pack/domain/send.ts'));
+      for (const userId of [HANA, LINA]) {
+        web.userId = userId;
+        await workspaces.switchWorkspace({ userId }, w1);
+        await expect(
+          previewShortlist({
+            jobId: sae,
+            candidateIds: [d.candidateId],
+            answerBy: answerByChoices(new Date(), 'Asia/Dubai')[0],
+            note: '',
+            recipientName: 'Huda Client',
+          }),
+        ).rejects.toMatchObject({ digest: 'NEXT_HTTP_ERROR_FALLBACK;403' });
+      }
+    } finally {
+      vi.unstubAllEnvs();
+      await webDb.$client.end();
+    }
+  });
+
+  it('the Partly shown ratings: an interviewer is refused, and a job out of reach reads as none', async () => {
     const d = await daniel();
     expect(await as(FAISAL, w1, (ctx) => interviews.submittedPartlyShown(ctx, sae))).toEqual({});
     await expect(as(LINA, w1, (ctx) => interviews.submittedPartlyShown(ctx, sae))).rejects.toBeInstanceOf(

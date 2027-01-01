@@ -148,6 +148,11 @@ export function SendShortlist({ page, view, branding }: { page: SendPage; view: 
                         {t('tickSomeone')}
                       </p>
                     )}
+                    {view.ticked.size > 0 && view.recipientIncomplete && (
+                      <p id="send-off" className="text-meta text-text-2">
+                        {t('recipientIncomplete')}
+                      </p>
+                    )}
                   </div>
                   {view.error && (
                     <div role="alert" className="flex flex-wrap items-center gap-3 text-body text-err-text">
@@ -255,7 +260,7 @@ function ConfirmSend({
           variant="primary"
           className={WRAP_ON_PHONE}
           disabled={!view.canSend}
-          aria-describedby={view.ticked.size === 0 ? 'send-off' : undefined}
+          aria-describedby={view.ticked.size === 0 || view.recipientIncomplete ? 'send-off' : undefined}
         >
           {label}
         </Button>

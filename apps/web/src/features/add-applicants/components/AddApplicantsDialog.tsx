@@ -396,7 +396,8 @@ export function AddApplicantsDialog(props: AddApplicantsDialogProps) {
             !sheetMode &&
             !props.rankingHref && (
               <div className="flex flex-col">
-                {props.readyCount > 0 && (
+                {/* Not while a CV is still checked: it is not ready yet (AIV-P1-801). */}
+                {props.readyCount > 0 && !props.checking && (
                   <p className="text-body font-bold text-text">{t('readyToAdd', { count: props.readyCount })}</p>
                 )}
                 {hint && (

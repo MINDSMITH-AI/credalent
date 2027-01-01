@@ -90,6 +90,8 @@ export function CvStatusLine({
         // Any other long status wraps in its cell, never widening the table.
         {...(compact && { className: 'whitespace-normal' })}
       />
+      {/* The tooltip is the pointer's only: a screen reader gets the whole sentence here. */}
+      {short && <span className="sr-only">{label}</span>}
       {target && retry && (
         <IconButton
           icon={<RefreshCw className="size-4" aria-hidden="true" />}

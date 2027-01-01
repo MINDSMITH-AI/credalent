@@ -419,8 +419,10 @@ describe('Scenario: R18 The upload count is right', () => {
     const check = { files: 1, people: 1, adds: 1, merged: 0, submitted: 0, repeats: new Set<string>() };
     show({ readyCount: 3, unsavedCount: 3, failedCount: 0, check, checking: true });
     expect(screen.getByRole('button', { name: 'Add CVs' })).toBeTruthy();
+    expect(screen.queryByText(/ready to add/)).toBeNull();
     cleanup();
     show({ readyCount: 3, unsavedCount: 3, failedCount: 0, check: { ...check, adds: 3 } });
     expect(screen.getByRole('button', { name: 'Add 3 people' })).toBeTruthy();
+    expect(screen.getByText('3 CVs ready to add')).toBeTruthy();
   });
 });

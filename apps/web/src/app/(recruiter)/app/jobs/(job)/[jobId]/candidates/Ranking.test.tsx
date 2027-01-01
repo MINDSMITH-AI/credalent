@@ -558,7 +558,7 @@ const line = () =>
 
 describe('One line of explanation, the detail behind "How this is ordered" (AIV-P1-255)', () => {
   const SHORT = 'Ranked by the score backed by evidence: inspected work and interview ratings count. A claim counts 0.';
-  const BASIS = 'Scores and needed levels met are counted from inspected work.';
+  const BASIS = 'Scores and needed levels met are counted from inspected work and what interviewers saw.';
 
   // SAFETY: mutation check: removed the ValueBasis from the one-line explanation -> both tests below failed
   // (the line had no "Observed").
@@ -1238,7 +1238,8 @@ it('Scenario: R3 a CV that gave nothing says so in short words in the table', ()
   showRanking([{ ...first, score: null, noEvidence: true, cv: { state: 'nothingFound', retry: null } }, ...rest]);
   const status = within(table()).getByText('CV read, nothing found');
   expect(status.closest('[title]')?.getAttribute('title')).toContain('We read this CV but found nothing');
-  expect(within(table()).queryByText(/We read this CV/)).toBeNull();
+  // The whole sentence is there for a screen reader, and takes no room.
+  expect(within(table()).getByText(/We read this CV/).className).toBe('sr-only');
 });
 
 // SAFETY: mutation check: useChooseController's onPreview also called chooseForInterview (applied on open) -> this

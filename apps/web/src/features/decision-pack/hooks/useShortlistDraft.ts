@@ -88,10 +88,11 @@ export function useShortlistDraft(page: SendPage) {
     onNote: setNote,
     noteTooLong,
   };
+  const recipientsComplete = errors.every((e) => Object.keys(e).length === 0);
   return {
-    view,
+    view: { ...view, recipientIncomplete: !recipientsComplete },
     /** Someone ticked, every recipient complete and the note within its limit. */
-    complete: ticked.size > 0 && errors.every((e) => Object.keys(e).length === 0) && !noteTooLong,
+    complete: ticked.size > 0 && recipientsComplete && !noteTooLong,
     candidateIds,
     /** What "Send" sends, less the job and the reason. */
     input: {

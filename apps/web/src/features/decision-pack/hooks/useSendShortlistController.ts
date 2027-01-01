@@ -1,6 +1,6 @@
 import type { FeatureLock } from '@/features/shell/domain/featureLock.ts';
 import { useRouter } from 'next/navigation';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { usePending } from '@/features/pending';
 import type { SendPage, SendResult, SendView } from '../domain/send.ts';
 import * as revoke from '../services/clientShare.ts';
@@ -25,6 +25,7 @@ export function useSendShortlistController(
   const draft = useShortlistDraft(page);
   const sent = useSentShortlist(page, services, now);
   const [previewing, setPreviewing] = useState(false);
+  const previews = useRef(0);
   const [clientPage, setClientPage] = useState<SendView['clientPage']>({ status: 'loading' });
   const [pending, run] = usePending();
   const [error, setError] = useState<SendView['error']>(null);
@@ -40,6 +41,7 @@ export function useSendShortlistController(
       setPreviewing(open);
       if (!open || draft.candidateIds.length === 0) return;
       setClientPage({ status: 'loading' });
+      const asked = ++previews.current;
       const { candidateIds, recommended, answerBy, note } = draft.input;
       void services
         .previewShortlist({
@@ -51,7 +53,10 @@ export function useSendShortlistController(
           recipientName: draft.view.recipients[0]?.name.trim() ?? '',
         })
         .catch(() => null)
-        .then((view) => setClientPage(view ? { status: 'ready', view } : { status: 'failed' }));
+        .then((view) => {
+          // An earlier draft's page answering late is never shown for this one.
+          if (asked === previews.current) setClientPage(view ? { status: 'ready', view } : { status: 'failed' });
+        });
     },
     clientPage,
     canSend: draft.complete && !pending,

@@ -325,6 +325,8 @@ export type SendView = {
   clientPage: { status: 'loading' } | { status: 'failed' } | { status: 'ready'; view: ClientView };
   /** Disabled until someone is ticked and every recipient has a name and a valid email (AIV-P1-477). */
   canSend: boolean;
+  /** Some recipient still lacks a name or a valid email: why Send is off, said beside it (AIV-P1-801). */
+  recipientIncomplete: boolean;
   pending: boolean;
   error: 'failed' | 'rawData' | 'invalid' | null;
   /** The send's preview-confirm card (AIV-P1-477): "Send to {client}" opens it; only its Confirm shares. */

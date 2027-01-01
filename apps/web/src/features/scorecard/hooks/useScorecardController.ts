@@ -62,6 +62,7 @@ export function useScorecardController(data: ScorecardData, back = '/app/intervi
     // says the changes were not saved, AIV-P1-766); open it read-only if interviewers report it.
     // SAFETY: one save at a time: an older draft still on its way could land after this one and replace it (AIV-P1-801).
     while (running.current) await running.current;
+    setSaving('saving');
     const sent = latest.current;
     // A throw would reach the error boundary and take the typed notes with it.
     const sending = saveScorecardDraft({
@@ -108,11 +109,11 @@ export function useScorecardController(data: ScorecardData, back = '/app/intervi
     () => () => {
       if (timer.current === undefined) return;
       clearTimeout(timer.current);
-      void saveScorecardDraft({
-        interviewId: data.interviewId,
-        draft: latest.current,
-        interviewerUserId,
-      }).catch(() => false);
+      const last = { interviewId: data.interviewId, draft: latest.current, interviewerUserId };
+      // After a save still on its way, as every other one; at once with none, before the page is gone.
+      void (running.current ? running.current.then(() => saveScorecardDraft(last)) : saveScorecardDraft(last)).catch(
+        () => false,
+      );
     },
     [data.interviewId, interviewerUserId],
   );

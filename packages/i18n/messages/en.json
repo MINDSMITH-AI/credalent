@@ -1075,7 +1075,7 @@
       "budgetUsed": "Not assessed: the daily AI budget was used up. Try again.",
       "notInspected": "Not inspected yet",
       "nothingFoundShort": "CV read, nothing found",
-      "uncitedShort": "CV lines not used"
+      "uncitedShort": "CV lines not used: read the CV"
     },
     "linkStatus": {
       "pending": "Reading the link…",
@@ -8842,7 +8842,7 @@
       "forCompetency": "Skills required",
       "pinnedOnApproval": "Skills pinned as they are today",
       "none": "Skill score: Not assessed, no skill requirements set",
-      "notScored": "Skill score: shown on each profile and in Compare. It never changes the ranking.",
+      "scoredApart": "Skill score: shown on each profile and in Compare. It never changes the ranking.",
       "count": "{count, plural, one {# skill required} other {# skills required}}",
       "weight": "Skill weight {weight}%",
       "weightLabel": "Skill weight (optional)",
@@ -11617,7 +11617,8 @@
       "chooseEach": "Choose Interview (Move forward for someone already interviewed), Not now or Question for each. Answer by <nw>{date, date, weekday} {date, date, dayMonth}</nw>.",
       "previewLoading": "Preparing the client’s page…",
       "previewFailed": "The client’s page could not be shown. Close this and try again. Nothing was sent.",
-      "confirmSummaries": "They see the competencies each person meets and falls short of. Written summaries are not ready yet and are not added to this link later."
+      "confirmSummaries": "A written summary that is not ready when you send is left out: they see the competencies met and short instead, and the link does not change later.",
+      "recipientIncomplete": "Enter a name and a valid email for everyone who gets it."
     },
     "reason": "Reason, recorded in the audit log",
     "youDecide": "You record each decision. Credalent only suggests.",
@@ -11733,7 +11734,7 @@
       "rule": "Candidates with only claims are grouped in bands of {width} points of the “up to” score: that is how far the score moved when the same CV was read again (measured {date, date, fullDate}). Within a band, candidates are listed by name, A to Z."
     },
     "caption": "Ranked candidates",
-    "basis": "Scores and needed levels met are counted from inspected work.",
+    "basis": "Scores and needed levels met are counted from inspected work and what interviewers saw.",
     "observed": "Observed",
     "search": "Search candidates",
     "stageFilter": "Stage",
@@ -11762,8 +11763,8 @@
     "glance": {
       "strongestOnPaper": "Strongest on paper · nothing inspected yet",
       "onPaper": "On paper only · nothing inspected yet",
-      "meetsAll": "{count, plural, one {Inspected work meets the need on the one competency} other {Inspected work meets the need on all #}}",
-      "meetsSome": "Inspected work meets the need on {meets} of {count}"
+      "meetsAll": "{count, plural, one {Backed evidence meets the need on the one competency} other {Backed evidence meets the need on all #}}",
+      "meetsSome": "Backed evidence meets the need on {meets} of {count}"
     },
     "reason": {
       "backed": "Largest part of the score:",

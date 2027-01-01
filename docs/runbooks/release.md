@@ -24,7 +24,7 @@ AIV-P1-130. How a commit on `main` reaches dev, test and the pilot, how to roll 
 | `test-stage`  | promotion only | Checks test runs this commit, reseeds the demo workspace, runs the deployed stage specs with real sign-in, checks the commit again                                                                                                                                                                                      | The specs pass and test still runs this commit. A failure never rolls test back |
 | `promotable`  | promotion only | Fails the run unless `full-e2e`, `deploy-test` and `test-stage` all passed                                                                                                                                                                                                                                              | The run concludes success: only then can the commit go to the pilot             |
 
-After starting a release, confirm the dev deploy's smoke-test step passed (CLAUDE.md rule 5). The run summary names the commit and the four image digests.
+After starting a release, confirm the dev deploy's smoke-test step passed (CLAUDE.md rule 5), then walk the [recruiter release check](recruiter-release-check.md) before a promotion. The run summary names the commit and the four image digests.
 
 Before a release that carries a catalogue data migration, check dev and test for an open catalogue draft and publish or discard it: those migrations stop the deploy while a draft is open ([pilot environment](pilot-environment.md), "Later deploys").
 

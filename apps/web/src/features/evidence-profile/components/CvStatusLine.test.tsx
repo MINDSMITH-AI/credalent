@@ -81,7 +81,7 @@ const compact = (cv: CvView) =>
 describe('compact, in a table cell', () => {
   it.each([
     [undefined, 'CV read, nothing found', 'We read this CV but found nothing'],
-    [2, 'CV lines not used', '2 lines from this CV were read'],
+    [2, 'CV lines not used: read the CV', '2 lines from this CV were read'],
   ])('uncited %s: short words, the whole sentence kept in the tooltip', (uncited, words, whole) => {
     compact({ state: 'nothingFound', retry: null, ...(uncited && { uncited }) });
     expect(screen.getByText(words).parentElement?.title).toContain(whole);
