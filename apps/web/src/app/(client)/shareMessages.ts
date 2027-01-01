@@ -12,6 +12,8 @@ export const SHARE_NAMESPACES = [
   'ranking',
   'score',
   'money',
+  // The words of each level, for a person with no written summary (AIV-P1-801).
+  'proficiency',
   'errors',
   'suggestedQuestions',
   // A question's cited lines of code are named (AIV-P1-191).

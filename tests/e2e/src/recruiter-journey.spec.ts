@@ -304,6 +304,9 @@ test('The recruiter journey: a job from its description to recorded decisions, w
   );
   await expect(preview(page)).toContainText(t('ranking.choose.consequence'));
   await preview(page)
+    .getByRole('textbox', { name: t('ranking.choose.reason') })
+    .fill('Strong first read');
+  await preview(page)
     .getByRole('button', { name: t('ranking.choose.confirm', { count: 1 }) })
     .click();
   await expect(page.getByText(t('ranking.choose.done', { count: 1 }))).toBeVisible();
@@ -370,6 +373,9 @@ test('The recruiter journey: a job from its description to recorded decisions, w
   await preview(page)
     .getByRole('textbox', { name: t('ranking.pack.name') })
     .fill('Round 2 shortlist');
+  await preview(page)
+    .getByRole('textbox', { name: t('ranking.pack.reason') })
+    .fill('Both for the hiring decision');
   await preview(page)
     .getByRole('button', { name: t('ranking.pack.confirm', { count: 2 }) })
     .click();
