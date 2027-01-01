@@ -1107,6 +1107,9 @@ describe('a name on line 1 is read with its contacts beside it', () => {
     ['Home Address nadia.home@example.com\nnadia petrova', null],
     ['Al Nahda nahda@example.com\nnadia petrova', null],
     ['Nadia Petrova npetrova77@example.com', 'Nadia Petrova'],
+    ['Sara Al Qahtani sara.alqahtani@example.com', 'Sara Al Qahtani'],
+    ['Sara Al Qahtani s.qahtani@example.com', 'Sara Al Qahtani'],
+    ['José Alvarez jose.alvarez@example.com', 'José Alvarez'],
   ])('%j never stands in for the name', (header, name) => {
     const below = name && !header.includes(name) ? name : 'Experience\nFalcon Offices 2019 - 2026';
     expect(nameFromCv(`${header}\n${below}`)).toBe(name);
@@ -1118,7 +1121,13 @@ describe('a name on line 1 is read with its contacts beside it', () => {
 
   it('reads a crafted header quickly', () => {
     const from = performance.now();
-    for (const line of ['a'.repeat(80_000), '('.repeat(80_000), 'a,'.repeat(40_000), 'Arabic '.repeat(12_000)]) {
+    for (const line of [
+      'a'.repeat(80_000),
+      '('.repeat(80_000),
+      'a,'.repeat(40_000),
+      'Arabic '.repeat(12_000),
+      'native Arabic '.repeat(4_000),
+    ]) {
       nameFromCv(line);
       statedLanguages(`Languages\n${line}`);
       statedLanguages(line);
@@ -1151,6 +1160,10 @@ describe('statedLanguages', () => {
       ['Languages', 'Dubai, UAE', 'Arabic (native)', 'English'],
       ['Arabic (native)', 'English'],
     ],
+    [['Visa not required | Native Arabic speaker'], ['Native Arabic speaker']],
+    [['No visa needed. Fluent in Arabic and English.'], ['Fluent in Arabic and English']],
+    [['Native Arabic speaker based in Dubai'], ['Native Arabic speaker']],
+    [['Fluent in Arabic language'], ['Fluent in Arabic']],
     // Only the language: a marital status or a religion on the line is stored nowhere.
     [['Nationality: Jordanian | Married | Muslim | Native Arabic speaker'], ['Native Arabic speaker']],
   ])('%j states %j', (lines, stated) => expect(languagesIn(lines)).toEqual(stated));
