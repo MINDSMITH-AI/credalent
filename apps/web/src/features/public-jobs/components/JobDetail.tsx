@@ -20,7 +20,9 @@ import { Preparation, type PreparationProps } from './Preparation.tsx';
 //   section in the main column (as since AIV-P3-005) rather than the artboard's side card.
 // - "The job" is "About the job" (not the ticket's "About the role": the glossary never says "role" for a job,
 //   AIV-P1-350), with the job family, contract and pattern; its text is the body size, not the artboard's 16/25.
-// - The employer line says "Company not shown": every listing names the employer by its descriptor only (AIV-P1-015).
+// - The header names the employer by its descriptor only (AIV-P1-015) and says nothing about what it does not hold: no
+//   "Company not shown" and no "Pay band not disclosed", as the description may state both (AIV-P1-802).
+// - The general evidence line is said once above the list, not on every row (AIV-P1-802).
 // - Kept from AIV-P3-005: "What this job needs" heads a bordered list rather than one card holding its heading; the
 //   meta is two lines (employer, then family, pay and posted) instead of one; the h1 is the shared PageHeader's, not the
 //   artboard's clamp(30–40px); no "Jobs / title" breadcrumb, as the shared public header (#1268) leads back to Jobs.
@@ -35,8 +37,8 @@ export type JobDetailProps = {
   location: string | null;
   /** The job type's name from the published catalogue. */
   jobTypeLabel: string;
-  /** "AED 35,000 to 48,000 a month" or "Pay band not disclosed", formatted on the server. */
-  pay: string;
+  /** "AED 35,000 to 48,000 a month", formatted on the server; null with no pay band. */
+  pay: string | null;
   postedDays: number;
   /** The job's public slug: Apply opens `/jobs/<slug>/apply` (AIV-P3-008). */
   slug: string;
@@ -76,13 +78,11 @@ export function JobDetail(props: JobDetailProps) {
           description={
             <div className="flex flex-col gap-2 border-b border-border-strong pb-4 text-text-2">
               <p className="text-body">
-                {t('candidate.job.companyHidden', {
-                  employer: location ? t('candidate.jobs.descriptorAndLocation', { descriptor, location }) : descriptor,
-                })}
+                {location ? t('candidate.jobs.descriptorAndLocation', { descriptor, location }) : descriptor}
               </p>
               <p className="flex flex-wrap gap-x-4">
                 <span>{jobTypeLabel}</span>
-                <span>{pay}</span>
+                {pay && <span>{pay}</span>}
                 <span>{t('candidate.jobs.posted', { days: postedDays })}</span>
               </p>
             </div>
@@ -123,6 +123,9 @@ export function JobDetail(props: JobDetailProps) {
               {t('candidate.job.needsTitle')}
             </h2>
             <p className="text-text-2">{t('candidate.job.needsIntro')}</p>
+            {competencies.some((c) => !candidateEvidenceText(c)) && (
+              <p className="text-text-2">{t('candidate.job.evidenceGeneral')}</p>
+            )}
             {check && competencies.length > 0 && (
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <strong aria-live="polite">{prep('tasks', { count: check.tasks.length })}</strong>
@@ -145,10 +148,12 @@ export function JobDetail(props: JobDetailProps) {
                             : prep('missing')}
                         </p>
                       )}
-                      <p className="mt-1 text-text-2">
-                        <span className="sr-only">{t('candidate.job.evidence')} </span>
-                        {candidateEvidenceText(c, (name) => t('candidate.job.evidenceFallback', { name }))}
-                      </p>
+                      {candidateEvidenceText(c) && (
+                        <p className="mt-1 text-text-2">
+                          <span className="sr-only">{t('candidate.job.evidence')} </span>
+                          {candidateEvidenceText(c)}
+                        </p>
+                      )}
                       {check && (
                         <Checkbox
                           className="text-meta"

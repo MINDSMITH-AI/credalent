@@ -2,7 +2,13 @@ import { isSignedUp } from '@credalent/candidate-accounts';
 import { defaultLocale, defaultTimeZone, getTranslations } from '@credalent/i18n';
 import type { Metadata, Route } from 'next';
 import { redirect } from 'next/navigation';
-import { ALREADY_PLUS, checkoutStep, PLUS_CHECKOUT, PLUS_PAID } from '@/features/candidate-plus/domain/checkout.ts';
+import {
+  ALREADY_PLUS,
+  checkoutStep,
+  PLUS_CHECKOUT,
+  PLUS_ON_SALE,
+  PLUS_PAID,
+} from '@/features/candidate-plus/domain/checkout.ts';
 import { signUpHref } from '@/features/candidate-account/domain/signup.ts';
 import { signInHref } from '@/features/candidate-sign-in/domain/candidateSignIn.ts';
 import { getCandidateAccounts } from '@/server/candidateAccounts';
@@ -30,5 +36,7 @@ export default async function PlusCheckoutPage({ searchParams }: PageProps<'/can
   if (!isSignedUp(await accounts.withAccount(userId, (ctx) => accounts.getMyAccount(ctx)))) redirect(signUpHref(here));
   const step = checkoutStep(await getPlusPlan(userId), { back, available: getPlusPayments() !== null });
   if (step === 'already_plus') redirect(ALREADY_PLUS as Route);
+  // No price, tool list or pay button while nothing new is sold; Plans says Plus is still being built (AIV-P1-802).
+  if (!PLUS_ON_SALE && (step === 'order' || step === 'unavailable')) redirect('/candidates/plans');
   return <CheckoutView step={step} price={plusPrice()} />;
 }

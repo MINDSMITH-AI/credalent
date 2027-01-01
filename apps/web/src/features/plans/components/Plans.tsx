@@ -4,14 +4,15 @@
 // - The third promise says "a claim with nothing behind it", not "unproven statements": the product copy rule.
 // - The headline, text sizes and buttons use the app's type scale and 44 px controls, not the artboard's clamp and 40 px.
 // - The table wraps at phone width instead of scrolling sideways at 640 px, so nothing is off screen.
-// - A Plus member gets "Your plan" and neither button: the artboard draws the signed-out page only.
+// - A Plus member gets "Your plan" and no footer: the artboard draws the signed-out page only.
+// - No Plus tool is built (AIV-P1-802): Plus cells read "Still being built", not "Included", and there is no
+//   "Start Plus" button. The artboard draws both.
+// - The promises about tailoring and the portfolio say what the tool will do, not does, for the same reason.
 // - The header and footer are the candidate shell's (no Portfolio link until that page exists).
 import { useTranslations } from '@credalent/i18n/react';
-import { buttonClassName, Card, CheckIcon } from '@credalent/ui';
+import { buttonClassName, Card, CheckIcon, ClockIcon } from '@credalent/ui';
 import Link from 'next/link';
 import type { ReactNode } from 'react';
-import { signUpHref } from '@/features/candidate-account/domain/signup.ts';
-import { PLUS_CHECKOUT } from '@/features/candidate-plus/domain/checkout.ts';
 import { PLAN_ROWS, type PlanCell, type PlanState } from '../domain/plans.ts';
 
 export type PlansProps = {
@@ -28,7 +29,8 @@ const PROMISES = ['invents', 'control', 'claims'] as const;
 
 export function Plans({ state, freePrice, plusPrice }: PlansProps) {
   const t = useTranslations('candidate.plans');
-  const value = (kind: PlanCell, words: 'free' | 'plus') =>
+  const home = useTranslations('candidate.home');
+  const value = (kind: PlanCell) =>
     kind === 'included' ? (
       <>
         <CheckIcon className="size-4.5 text-ok-text" />
@@ -36,8 +38,13 @@ export function Plans({ state, freePrice, plusPrice }: PlansProps) {
       </>
     ) : kind === 'none' ? (
       <span className="text-meta text-text-2">{t('notIncluded')}</span>
+    ) : kind === 'building' ? (
+      <span className="flex items-start gap-2 text-meta text-text-2">
+        <ClockIcon className="mt-1 size-3.5 shrink-0" />
+        {t('building')}
+      </span>
     ) : (
-      t(`cvCheck.${words}`)
+      t('cvCheckFree')
     );
   return (
     <>
@@ -77,22 +84,17 @@ export function Plans({ state, freePrice, plusPrice }: PlansProps) {
                   <span className="block">{t(`rows.${key}.name`)}</span>
                   <span className="block text-meta font-normal wrap-anywhere text-text-2">{t(`rows.${key}.line`)}</span>
                 </th>
-                <td className={cell}>{value(free, 'free')}</td>
-                <td className={`${cell} ${plusColumn}`}>{value(plus, 'plus')}</td>
+                <td className={cell}>{value(free)}</td>
+                <td className={`${cell} ${plusColumn}`}>{value(plus)}</td>
               </tr>
             ))}
           </tbody>
         </table>
         {state !== 'plus' && (
-          <div className="flex flex-wrap justify-end gap-2 border-t border-border px-5 py-4">
+          <div className="flex flex-wrap items-center justify-between gap-3 border-t border-border px-5 py-4">
+            <p className="max-w-140 text-body text-text-2">{home('plusBody')}</p>
             <Link href="/jobs" className={buttonClassName('secondary')}>
               {t('stayFree')}
-            </Link>
-            <Link
-              href={state === 'free' ? PLUS_CHECKOUT : signUpHref(PLUS_CHECKOUT)}
-              className={buttonClassName('primary')}
-            >
-              {t('startPlus', { price: plusPrice })}
             </Link>
           </div>
         )}

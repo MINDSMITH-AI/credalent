@@ -6,6 +6,9 @@ import type { WritingFinding } from './types.ts';
 const WEAK_OPENER =
   /^\W*(?:responsible for|helped with|helped to|helped|assisted with|assisted in|assisted|involved in|participated in|worked on|tasked with|duties included|in charge of)\b/i;
 const WORD = /[\p{L}\p{N}][\p{L}\p{N}_+#./&-]*/u;
+// A digit, or an English number word ("one of" is not a count).
+const NUMBER =
+  /\d|\b(?:zero|one(?![- ](?:of|off)\b)|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|thirteen|fourteen|fifteen|sixteen|seventeen|eighteen|nineteen|twenty|thirty|forty|fifty|sixty|seventy|eighty|ninety|hundreds?|thousands?|millions?|billions?|dozens?)\b/i;
 const REPEATED_LIMIT = 3;
 const EXCERPT = 120;
 export const MAX_FINDINGS = 30;
@@ -25,7 +28,7 @@ export function checkWriting(entries: readonly (readonly string[])[]): WritingFi
     const openers = new Map<string, string[]>();
     for (const bullet of bullets) {
       if (WEAK_OPENER.test(bullet)) findings.push({ rule: 'weak_opener', excerpt: excerpt(bullet) });
-      if (!/\d/.test(bullet)) findings.push({ rule: 'no_outcome', excerpt: excerpt(bullet) });
+      if (!NUMBER.test(bullet)) findings.push({ rule: 'no_outcome', excerpt: excerpt(bullet) });
       const word = opener(bullet)?.toLowerCase();
       if (!word) continue;
       const same = openers.get(word);

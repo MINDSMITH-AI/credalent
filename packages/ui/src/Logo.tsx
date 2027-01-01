@@ -29,13 +29,16 @@ export function Logo({ wordmark, suffix, stacked }: LogoProps) {
         <path d="M25 10a11.3 11.3 0 1 0 3.4 17.8" className="stroke-on-brand" />
         <path d="m16 19 4.6 4.6L32 12" strokeLinejoin="round" className="stroke-brand-mint" />
       </svg>
-      <span className={stacked ? 'flex flex-col' : 'contents'}>
+      {/* Under the wordmark on a phone, so the header keeps one row with its Menu button (AIV-P1-802). */}
+      <span className={stacked ? 'flex flex-col' : 'flex flex-col sm:contents'}>
         <span className="font-display text-wordmark text-text">{wordmark}</span>
         {/* A space so the link's name reads "Credalent for candidates". */}
         {suffix && ' '}
         {suffix && (
           <span
-            className={stacked ? 'text-meta text-text-2' : 'border-s border-border-strong ps-2.5 text-meta text-text-2'}
+            className={
+              stacked ? 'text-meta text-text-2' : 'text-meta text-text-2 sm:border-s sm:border-border-strong sm:ps-2.5'
+            }
           >
             {suffix}
           </span>

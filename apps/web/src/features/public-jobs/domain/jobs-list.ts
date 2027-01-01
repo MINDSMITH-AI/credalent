@@ -1,22 +1,19 @@
 // The public jobs list (AIV-P3-004): search, filter chips and paging over the open jobs, all from the URL.
-import type { PublicJob } from '@credalent/jobs';
+import type { CatalogueJobType, PublicJob } from '@credalent/jobs';
 
-/** The chip each job type counts under; a job type not listed counts under "all" only. */
-// shortcut: the chips group catalogue version 1's job types by key; give job types a family in the catalogue when an
-// operator adds one that should have a chip (AIV-P2-045).
-export const FAMILY_OF: Partial<Record<string, Family>> = {
-  software_engineering: 'engineering',
-  qa_test_automation: 'engineering',
-  ai_llm_engineering: 'engineering',
-  forward_deployed_engineering: 'engineering',
-  data_ml: 'engineering',
-  devops_sre: 'engineering',
-  product_management: 'product',
-  product_design: 'product',
+/**
+ * The chip a catalogue job family counts under (AIV-P1-556). Any other family, or a job type with none, counts under
+ * "other", so the chips always add up to "all".
+ */
+const FAMILY_TAB: Partial<Record<string, Family>> = {
+  engineering: 'engineering',
+  ai_llm: 'engineering',
+  data: 'engineering',
+  product: 'product',
   sales: 'sales',
-  technical_writing_support: 'support',
+  writing_support: 'support',
 };
-export const FAMILIES = ['engineering', 'product', 'sales', 'support'] as const;
+export const FAMILIES = ['engineering', 'product', 'sales', 'support', 'other'] as const;
 export type Family = (typeof FAMILIES)[number];
 
 /** City options, matched in the job's location ("DIFC, Dubai" is Dubai). */
@@ -34,14 +31,18 @@ export type JobsQuery = Filters & { q: string; page: number };
 
 export const PAGE_SIZE = 20;
 
+/** The most bookmarks kept and asked for at once; the oldest goes first. */
+export const MAX_SAVED = 100;
+
 /**
  * What a competency's evidence line says to the candidate (AIV-P1-374): its own second-person text, else `fallback`
- * (worded from the name). The recruiter's third-person text never reaches the candidate site to be shown instead.
+ * (worded from the name), or nothing where the page says the general line once. The recruiter's third-person text never
+ * reaches the candidate site to be shown instead.
  */
 export const candidateEvidenceText = (
   c: { name: string; candidateEvidence: string | null },
-  fallback: (name: string) => string,
-) => c.candidateEvidence?.trim() || fallback(c.name);
+  fallback?: (name: string) => string,
+) => c.candidateEvidence?.trim() || fallback?.(c.name);
 
 const matchesSearch = (job: PublicJob, q: string) => {
   const needle = q.toLocaleLowerCase('en');
@@ -50,7 +51,6 @@ const matchesSearch = (job: PublicJob, q: string) => {
   );
 };
 
-const inFamily = (job: PublicJob, family: Filters['family']) => family === 'all' || FAMILY_OF[job.jobType] === family;
 const inCity = (job: PublicJob, city: Filters['city']) => city === 'all' || (job.location ?? '').includes(CITIES[city]);
 
 export type Option<V extends string> = { value: V | 'all'; count: number };
@@ -70,7 +70,14 @@ const options = <V extends string>(values: readonly V[], chosen: V | 'all', coun
     .filter(({ value, count: n }) => value === 'all' || value === chosen || n > 0);
 
 /** Search (title or skill), then both filters, then the page; `jobs` comes newest first and keeps that order. */
-export function jobsListView(all: readonly PublicJob[], { q, family, city, page }: JobsQuery): JobsListView {
+export function jobsListView(
+  all: readonly PublicJob[],
+  { q, family, city, page }: JobsQuery,
+  jobTypes: readonly Pick<CatalogueJobType, 'key' | 'family'>[],
+): JobsListView {
+  const tabs = new Map(jobTypes.map((type) => [type.key, FAMILY_TAB[type.family ?? '']]));
+  const inFamily = (job: PublicJob, chosen: Filters['family']) =>
+    chosen === 'all' || (tabs.get(job.jobType) ?? 'other') === chosen;
   const searched = q ? all.filter((job) => matchesSearch(job, q)) : [...all];
   const families = options(
     FAMILIES,

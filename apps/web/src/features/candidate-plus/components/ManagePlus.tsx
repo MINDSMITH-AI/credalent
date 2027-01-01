@@ -1,7 +1,7 @@
 import { useTranslations } from '@credalent/i18n/react';
 import { Button, buttonClassName, Dialog, DialogFooter } from '@credalent/ui';
 import Link from 'next/link';
-import { PLUS_CHECKOUT } from '../domain/checkout.ts';
+import { PLUS_CHECKOUT, PLUS_ON_SALE } from '../domain/checkout.ts';
 import type { ManagePlusModel, MyPlan } from '../domain/plan.ts';
 
 /** What a candidate can do about their Plus now (AIV-P4-006): cancel it, resume it, pay for it or start it again. */
@@ -29,7 +29,7 @@ export function ManagePlus({
           {t('payUnpaid')}
         </Link>
       )}
-      {(state === 'ended' || state === 'pending') && (
+      {PLUS_ON_SALE && (state === 'ended' || state === 'pending') && (
         <Link href={PLUS_CHECKOUT} className={buttonClassName(variant)}>
           {t('start')}
         </Link>

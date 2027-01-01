@@ -13,6 +13,7 @@ import { ManagePlus } from './ManagePlus.tsx';
 // - No "Started" or "Paid with": neither is stored, and Credalent never holds a card's ending. "Update payment details"
 //   shows only when a renewal failed, as paying that invoice with another card.
 // - No Receipts table or "Emails about your subscription": Credalent issues no Plus receipts yet, and Stripe emails its own.
+// - An ended Plus has no "Start Plus" while nothing new is sold (PLUS_ON_SALE, AIV-P1-802).
 const BADGE = {
   pending: 'informational',
   renews: 'supported',

@@ -38,3 +38,12 @@ export function toJobCards(jobs: readonly PublicJob[], catalogue: Catalogue): Pr
     })),
   );
 }
+
+/** The jobs list's cards (/jobs and its saved jobs): each with what the desktop preview beside the list shows. */
+export async function toListCards(jobs: readonly PublicJob[], catalogue: Catalogue): Promise<JobCardData[]> {
+  const cards = await toJobCards(jobs, catalogue);
+  return cards.map((card, i) => ({
+    ...card,
+    preview: { description: jobs[i]?.description ?? null, competencies: jobs[i]?.competencies ?? [] },
+  }));
+}

@@ -41,8 +41,7 @@ export type CvRow = { id: CvRowId; fix: { id: CheckId; status: 'warn' | 'fail' }
 /** A published job's public words, and nothing else of it (AIV-P3-011). */
 export type CvJob = {
   title: string;
-  description: string | null;
-  competencies: { name: string; candidateEvidence: string | null }[];
+  competencies: { name: string }[];
 };
 
 export type WritingRule = 'weak_opener' | 'no_outcome' | 'repeated_opener';

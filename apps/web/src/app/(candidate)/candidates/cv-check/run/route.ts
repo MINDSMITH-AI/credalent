@@ -44,12 +44,8 @@ async function jobFor(slug: string | null): Promise<CvJob | undefined> {
   try {
     const found = await getPublicJobs().findPublicJob(slug);
     if (!found?.open) return undefined;
-    const { title, description, competencies } = found.job;
-    return {
-      title,
-      description,
-      competencies: competencies.map(({ name, candidateEvidence }) => ({ name, candidateEvidence })),
-    };
+    const { title, competencies } = found.job;
+    return { title, competencies: competencies.map(({ name }) => ({ name })) };
   } catch (error) {
     failed(error, 'cv check: job not read');
     return undefined;

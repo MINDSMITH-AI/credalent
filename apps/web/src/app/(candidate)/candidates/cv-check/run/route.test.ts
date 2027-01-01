@@ -78,8 +78,7 @@ describe('POST /candidates/cv-check/run (AIV-P3-010)', () => {
     expect(response.status).toBe(200);
     expect(checkCvFile.mock.calls[0]?.[1]).toEqual({
       title: 'Senior AI Engineer',
-      description: 'Retrieval.',
-      competencies: [{ name: 'Python', candidateEvidence: null }],
+      competencies: [{ name: 'Python' }],
     });
     expect(warn).not.toHaveBeenCalled();
   });

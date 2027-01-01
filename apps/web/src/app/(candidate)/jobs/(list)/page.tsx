@@ -3,7 +3,7 @@ import type { Metadata } from 'next';
 import { jobsListView } from '@/features/public-jobs/domain/jobs-list.ts';
 import { parseJobsQuery } from '@/features/public-jobs/domain/jobs-query.ts';
 import { candidateSite } from '@/server/flags';
-import { toJobCards } from '@/server/jobCards';
+import { toListCards } from '@/server/jobCards';
 import { getCatalogue } from '@/server/jobs';
 import { getPublicJobs } from '@/server/publicJobs';
 import { PublicJobs } from './PublicJobs.tsx';
@@ -29,8 +29,8 @@ export default async function JobsPage({ searchParams }: PageProps<'/jobs'>) {
     getPublicJobs().listPublicJobs(),
     getCatalogue().getPublishedCatalogue(),
   ]);
-  const view = jobsListView(jobs, query);
-  const cards = await toJobCards(view.jobs, catalogue);
+  const view = jobsListView(jobs, query, catalogue.jobTypes);
+  const cards = await toListCards(view.jobs, catalogue);
   return (
     <PublicJobs
       q={query.q}
@@ -40,10 +40,7 @@ export default async function JobsPage({ searchParams }: PageProps<'/jobs'>) {
       cities={view.cities}
       page={view.page}
       pageCount={view.pageCount}
-      jobs={cards.map((card, i) => ({
-        ...card,
-        preview: { description: view.jobs[i]?.description ?? null, competencies: view.jobs[i]?.competencies ?? [] },
-      }))}
+      jobs={cards}
     />
   );
 }

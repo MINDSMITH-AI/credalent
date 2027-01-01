@@ -2,7 +2,9 @@
 
 A candidate pays AED 49 a month for Plus on Stripe's own page (AIV-P4-004); Stripe then tells Credalent through a signed webhook, and only that grants Plus (AIV-P4-005). How the code works: [`modules/billing/README.md`](../../modules/billing/README.md).
 
-Until both keys are set, `/candidates/plus/checkout` says "Plus cannot be bought here yet.", the webhook answers 503, and nothing else changes. The candidate site itself must be open (`PILOT_MODE=off`).
+**Plus is not on sale (AIV-P1-802):** no Plus tool is built, so `PLUS_ON_SALE` (`apps/web/src/features/candidate-plus/domain/checkout.ts`) is off. No button leads to the payment page, which sends to `/candidates/plans`, and the payment action refuses a new purchase; a failed renewal can still be paid, and cancelling, resuming and the webhook work as before. The steps and hand checks below that buy Plus apply once it is on.
+
+Until both keys are set, the webhook answers 503 and nothing can be paid. The candidate site itself must be open (`PILOT_MODE=off`).
 
 **Never commit a key, not even a test one** (AGENTS.md 1.11). Dev and test use Stripe **test mode** keys only.
 

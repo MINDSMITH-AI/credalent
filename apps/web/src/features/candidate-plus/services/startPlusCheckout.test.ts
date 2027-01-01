@@ -6,6 +6,8 @@ const h = vi.hoisted(() => ({
   open: true,
   signedUp: true,
   startCheckout: vi.fn(),
+  onSale: null as boolean | null,
+  status: null as string | null,
   error: vi.fn(),
 }));
 vi.mock('next/navigation', () => ({
@@ -25,6 +27,17 @@ vi.mock('@/server/flags', () => ({
     if (!h.open) throw new Error('404');
   },
 }));
+vi.mock('../domain/checkout.ts', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('../domain/checkout.ts')>();
+  return {
+    ...actual,
+    // Null is the real rule: nothing new is sold (AIV-P1-802).
+    get PLUS_ON_SALE() {
+      return h.onSale ?? actual.PLUS_ON_SALE;
+    },
+  };
+});
+vi.mock('@/server/candidateBilling', () => ({ getPlusPlan: async () => ({ status: h.status }) }));
 vi.mock('@/server/plusPayments', () => ({
   getPlusPayments: () => ({ startCheckout: h.startCheckout }),
 }));
@@ -35,6 +48,9 @@ beforeEach(() => {
   h.userId = SARA;
   h.open = true;
   h.signedUp = true;
+  // The payment itself, as it works once Plus is on sale.
+  h.onSale = true;
+  h.status = null;
 });
 
 describe('startPlusCheckout (AIV-P4-004)', () => {
@@ -67,5 +83,22 @@ describe('startPlusCheckout (AIV-P4-004)', () => {
     h.startCheckout.mockRejectedValue(new Error('No such customer: cus_1'));
     expect(await startPlusCheckout()).toBe('failed');
     expect(JSON.stringify(h.error.mock.calls)).not.toContain('cus_1');
+  });
+
+  // SAFETY: mutation check: removed the PLUS_ON_SALE refusal in startPlusCheckout -> these five cases failed
+  it.each([null, 'pending', 'ended', 'active', 'cancel_at_period_end'])(
+    'sells nothing new while no Plus tool is built: a plan that is %s gets no payment page (AIV-P1-802)',
+    async (status) => {
+      h.onSale = null;
+      h.status = status;
+      await expect(startPlusCheckout()).rejects.toThrow('redirect /candidates/plans');
+      expect(h.startCheckout).not.toHaveBeenCalled();
+    },
+  );
+  it('a renewal that failed is still paid while Plus is not on sale', async () => {
+    h.onSale = null;
+    h.status = 'past_due';
+    h.startCheckout.mockResolvedValue({ url: 'https://invoice.stripe.example/i/1' });
+    expect(await startPlusCheckout()).toEqual({ url: 'https://invoice.stripe.example/i/1' });
   });
 });
