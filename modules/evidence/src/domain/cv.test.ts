@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { detectUnusualContent } from '@credalent/ai';
 import { readDocumentLinks } from '@credalent/documents';
 import { docx } from '@credalent/documents/fixtures';
@@ -20,6 +21,7 @@ import {
   repositoryLinks,
   cvWorkLinks,
   restoreSkills,
+  statedLanguages,
   type CvExtraction,
   type CvLayout,
 } from './cv.ts';
@@ -277,6 +279,10 @@ describe('the skill mention discriminator (AIV-P1-172)', () => {
   });
 });
 
+// What the model's answer gives: the languages code reads from the same CV have their own test (AIV-P1-800).
+const unspoken = (claims: ReturnType<typeof cvClaims>['claims']) =>
+  claims.filter((c) => !['Arabic', 'English', 'Tagalog'].includes(c.excerpt));
+
 describe('claims from the extraction', () => {
   it('records every statement as a cited claim, never above Supporting, on its page', () => {
     const { claims } = cvClaims(
@@ -284,7 +290,7 @@ describe('claims from the extraction', () => {
       SARA_CV,
       [],
     );
-    expect(claims).toEqual([
+    expect(unspoken(claims)).toEqual([
       {
         excerpt: 'cut cost per request by 40%',
         excerptSpan: 'page 2',
@@ -319,7 +325,7 @@ describe('claims from the extraction', () => {
     // marked as a role (AIV-P1-173) so it never becomes an evidence request item.
     const skill = 'Skill listed on the CV; a mention, not a claim to prove.';
     const row = (c: (typeof claims)[number]) => [c.excerpt, c.excerptSpan, c.provenance, c.strength, c.limit];
-    expect(claims.map(row)).toEqual([
+    expect(unspoken(claims).map(row)).toEqual([
       ['Python', 'page 1', 'claim', 'claim', skill],
       ['TypeScript', 'page 1', 'claim', 'claim', skill],
       ['PyTorch', 'page 1', 'claim', 'claim', skill],
@@ -340,7 +346,7 @@ describe('claims from the extraction', () => {
       SARA_CV,
       [],
     );
-    expect(claims).toEqual([]);
+    expect(unspoken(claims)).toEqual([]);
     for (const claim of cvClaims(
       extraction({
         skills: [
@@ -428,7 +434,7 @@ describe('claims from the extraction', () => {
       },
     ];
     const { claims } = cvClaims(extraction({ contact: { emails: [], phones: [] }, workHistory }), cv, []);
-    expect(claims).toEqual([
+    expect(unspoken(claims)).toEqual([
       {
         excerpt: 'QA Engineer',
         excerptSpan: 'page 1',
@@ -448,7 +454,9 @@ describe('claims from the extraction', () => {
     const role = [{ quote: 'QA Engineer', start, end: start + 11 }];
     const workHistory = [{ role: 'QA Engineer', dates: { text: '2016 – 2017', citations: role }, citations: role }];
     const { claims } = cvClaims(extraction({ contact: { emails: [], phones: [] }, workHistory }), cv, []);
-    expect(claims.map((c) => [c.excerpt, c.dateExcerpt, c.dateExcerptSpan])).toEqual([['QA Engineer', null, null]]);
+    expect(unspoken(claims).map((c) => [c.excerpt, c.dateExcerpt, c.dateExcerptSpan])).toEqual([
+      ['QA Engineer', null, null],
+    ]);
   });
 
   it('AIV-P1-251: a date inside text aimed at the AI is not stored with the role', () => {
@@ -463,7 +471,7 @@ describe('claims from the extraction', () => {
       cv,
       [{ start: 12, end: cv.content.length }],
     );
-    expect(claims.map((c) => [c.excerpt, c.dateExcerpt])).toEqual([['QA Engineer', null]]);
+    expect(unspoken(claims).map((c) => [c.excerpt, c.dateExcerpt])).toEqual([['QA Engineer', null]]);
   });
 
   it('drops anything inside text aimed at the AI', () => {
@@ -479,7 +487,7 @@ describe('claims from the extraction', () => {
       cv,
       [{ start: 0, end: 68 }],
     );
-    expect(claims).toEqual([]);
+    expect(unspoken(claims)).toEqual([]);
   });
 
   // SAFETY: mutation check: removed the statement-text contact filter from cvClaims -> this test failed
@@ -496,7 +504,7 @@ describe('claims from the extraction', () => {
       SARA_CV,
       [],
     );
-    expect(claims.map((c) => c.excerpt)).toEqual([cost]);
+    expect(unspoken(claims).map((c) => c.excerpt)).toEqual([cost]);
   });
 
   // SAFETY: mutation check: removed the contact filter from cvClaims -> this test failed (the email line became an item)
@@ -509,7 +517,7 @@ describe('claims from the extraction', () => {
       SARA_CV,
       [],
     );
-    expect(claims).toEqual([]);
+    expect(unspoken(claims)).toEqual([]);
     expect(contact).toEqual({ emails: ['sara.alqahtani@example.com'], phones: ['+971 50 000 0001'] });
     const referee = layoutOf([['References: Omar Haddad, 050 123 4567', 'Shipped the merchant assistant']]);
     const quote = (q: string) => [
@@ -1009,4 +1017,174 @@ describe('links behind words (AIV-P1-704)', () => {
     const many = Array.from({ length: 14 }, (_, i) => over(`https://site${i}.credalent.example/`, 1));
     expect(read(many)).toEqual(many.slice(0, 10).map((l) => l.url));
   });
+});
+
+// QA 1 Jan 2027, R16: the model is told spoken languages are no skill, so "Arabic (native)" was on no list at all.
+describe('a language the CV states is a claim, whatever the model lists', () => {
+  it.each([
+    [
+      ['Languages', 'Arabic (native), English (fluent)'],
+      ['Arabic (native)', 'English (fluent)'],
+    ],
+    [['Languages: English, Russian'], ['English', 'Russian']],
+    [
+      ['LANGUAGES', 'Arabic', 'Native', 'English', 'C1', 'Experience', 'Tester of French cheese'],
+      ['Arabic', 'English'],
+    ],
+    [
+      ['Languages', 'Arabic (native, written and spoken) and Urdu'],
+      ['Arabic (native, written and spoken)', 'Urdu'],
+    ],
+    [['Summary', 'Fluent in Arabic and English.'], ['Fluent in Arabic and English']],
+    [
+      ['LANGUAGES', 'ARABIC, ENGLISH'],
+      ['ARABIC', 'ENGLISH'],
+    ],
+    // A programming language, and a mention of a language that is not one the person speaks.
+    [['Languages: Python, Java, Go'], []],
+    [['Built search for Arabic text.'], []],
+  ])('%j', (lines, stated) => {
+    const layout = layoutOf([['Layla Haddad', 'layla.haddad@example.com', ...lines]]);
+    const nothing = { contact: { emails: [], phones: [] }, workHistory: [], skills: [], statements: [] };
+    const { claims } = cvClaims(nothing, layout, []);
+    // SAFETY: mutation check: dropped `statedLanguages` from cvClaims -> these rows failed (no claim at all)
+    expect(claims.map((c) => c.excerpt)).toEqual(stated);
+    // A claim counts zero (AGENTS.md 1.6), and never a skill mention, which the mapping does not read.
+    for (const claim of claims) expect([claim.provenance, isSkillMention(claim)]).toEqual(['claim', false]);
+  });
+
+  it('is not said twice when a statement holds it, and is left out of text aimed at the AI', () => {
+    const line = 'Arabic (native), English (fluent)';
+    const layout = layoutOf([['Languages', line]]);
+    const at = { start: layout.content.indexOf(line), end: layout.content.length };
+    const nothing = { contact: { emails: [], phones: [] }, workHistory: [], skills: [], statements: [] };
+    const stated = { ...nothing, statements: [{ text: line, citations: [{ quote: line, ...at }] }] };
+    expect(cvClaims(stated, layout, []).claims.map((c) => c.excerpt)).toEqual([line]);
+    expect(cvClaims(nothing, layout, [at]).claims).toEqual([]);
+  });
+
+  it('stays when a statement holds another part of its line', () => {
+    const led = 'Led 40 people across two sites.';
+    const layout = layoutOf([[`${led} Fluent in Arabic and English.`]]);
+    const cited = [{ quote: led, start: 0, end: led.length }];
+    const answer = {
+      contact: { emails: [], phones: [] },
+      workHistory: [],
+      skills: [],
+      statements: [{ text: led, citations: cited }],
+    };
+    expect(cvClaims(answer, layout, []).claims.map((c) => c.excerpt)).toEqual([led, 'Fluent in Arabic and English']);
+  });
+});
+
+// QA 1 Jan 2027, R15: a name with the contact line read onto it. Without this the job title below was taken for the name.
+describe('a name on line 1 is read with its contacts beside it', () => {
+  it.each(['Nadia Petrova nadia.petrova@example.com | +971 50 000 0103 | Abu Dhabi, UAE', 'Name: Nadia Petrova'])(
+    '%s',
+    (line) => {
+      const cv = `${line}\nExperience\nOffice Coordinator, Falcon Offices, 2019 to 2026`;
+      expect(nameFromCv(cv)).toBe('Nadia Petrova');
+      expect(namesFromCv(cv)).toEqual(['Nadia Petrova']);
+    },
+  );
+
+  // SAFETY: mutation check: the address no longer asked to confirm the name -> "Home Tower" failed: the wrong words were
+  // hidden and the real name went to the model (AGENTS.md 1.2)
+  it.each([
+    ['Phone Number +971 50 000 0103', 'Nadia Petrova'],
+    ['Email Address nadia.petrova@example.com', 'Nadia Petrova'],
+    ['DATE OF BIRTH 12-04-1990', 'Nadia Petrova'],
+    ['Marina Plaza 050 000 0103', 'Nadia Petrova'],
+    ['Phone Number +971 50 000 0103', null],
+    ['Curriculum Vitae\nnadia petrova', null],
+    // A name that cannot be told from a place asks a person: needs_name, never a guess.
+    ['Nadia Petrova +971 50 000 0103', null],
+    ['Marina Plaza 050 000 0103\nnadia petrova', null],
+    ['Falcon Offices +971 4 000 0103\nNadia', null],
+    ['Home Tower nadia.petrova@example.com\nPETROVA, Nadia', null],
+    ['Marina Plaza marina.costa@example.com\nmarina costa', null],
+    ['Petro House nadia.petrova@example.com\nPETROVA, Nadia', null],
+    ['Home Address nadia.home@example.com\nnadia petrova', null],
+    ['Al Nahda nahda@example.com\nnadia petrova', null],
+    ['Nadia Petrova npetrova77@example.com', 'Nadia Petrova'],
+    ['Sara Al Qahtani sara.alqahtani@example.com', 'Sara Al Qahtani'],
+    ['Sara Al Qahtani s.qahtani@example.com', 'Sara Al Qahtani'],
+    ['José Alvarez jose.alvarez@example.com', 'José Alvarez'],
+  ])('%j never stands in for the name', (header, name) => {
+    const below = name && !header.includes(name) ? name : 'Experience\nFalcon Offices 2019 - 2026';
+    expect(nameFromCv(`${header}\n${below}`)).toBe(name);
+  });
+
+  it('hides the name beside a contact too, when another line was taken for it', () => {
+    expect(namesFromCv('Nadia Petrova nadia.petrova@example.com\nFalcon Towers')).toContain('Nadia Petrova');
+  });
+
+  it('reads a crafted header quickly', () => {
+    const from = performance.now();
+    for (const line of [
+      'a'.repeat(80_000),
+      '('.repeat(80_000),
+      'a,'.repeat(40_000),
+      'Arabic '.repeat(12_000),
+      'native Arabic '.repeat(4_000),
+    ]) {
+      nameFromCv(line);
+      statedLanguages(`Languages\n${line}`);
+      statedLanguages(line);
+    }
+    expect(performance.now() - from).toBeLessThan(2000);
+  });
+});
+
+const languagesIn = (lines: string[]) => statedLanguages(lines.join('\n')).map((l) => l.value);
+describe('statedLanguages', () => {
+  // SAFETY: cv.ts runs in the browser, the candidate's pages included: an inline modifier fails the page on an older one.
+  it('uses no regular expression syntax an older browser refuses', () => {
+    expect(readFileSync(new URL('./cv.ts', import.meta.url), 'utf8')).not.toMatch(/\(\?[a-z]*-?[ims]+:(?!\)`)/);
+  });
+
+  it.each([
+    [['Languages Known: Arabic, English'], ['Arabic', 'English']],
+    [['Languages', 'I speak Arabic fluently'], ['I speak Arabic fluently']],
+    [['Languages', 'Excellent Arabic communication'], ['Excellent Arabic communication']],
+    [['Skills & Languages', 'Arabic, Excel'], ['Arabic']],
+    [['Led 40 people. Fluent in Arabic and English.'], ['Fluent in Arabic and English']],
+    [['+971 50 000 0103 | native Arabic speaker'], ['native Arabic speaker']],
+    [['Proficient in Arabic and English'], ['Proficient in Arabic and English']],
+    [['Native proficiency in Arabic'], ['Native proficiency in Arabic']],
+    [['Excellent command of Arabic'], ['command of Arabic']],
+    [['Bilingual (Arabic/English)'], ['Bilingual (Arabic/English)']],
+    [['ARABIC (NATIVE), ENGLISH (FLUENT)'], ['ARABIC (NATIVE)', 'ENGLISH (FLUENT)']],
+    [['References', 'Available on request', 'Fluent in Arabic and English'], ['Fluent in Arabic and English']],
+    [
+      ['Languages', 'Dubai, UAE', 'Arabic (native)', 'English'],
+      ['Arabic (native)', 'English'],
+    ],
+    [['Visa not required | Native Arabic speaker'], ['Native Arabic speaker']],
+    [['No visa needed. Fluent in Arabic and English.'], ['Fluent in Arabic and English']],
+    [['Native Arabic speaker based in Dubai'], ['Native Arabic speaker']],
+    [['Fluent in Arabic language'], ['Fluent in Arabic']],
+    // Only the language: a marital status or a religion on the line is stored nowhere.
+    [['Nationality: Jordanian | Married | Muslim | Native Arabic speaker'], ['Native Arabic speaker']],
+  ])('%j states %j', (lines, stated) => expect(languagesIn(lines)).toEqual(stated));
+
+  it.each([
+    [['Languages', 'Arabic', 'Training', 'English Literature, Cairo University', 'Polish the release process']],
+    [['LANGUAGES', 'Arabic', 'VOLUNTEERING', 'Taught English']],
+  ])('%j states Arabic alone', (lines) => expect(languagesIn(lines)).toEqual(['Arabic']));
+
+  it.each([
+    [['Languages: Python, SQL', 'Frameworks: React', 'English market launch']],
+    [['Built native iOS screens for Arabic right-to-left text']],
+    // SAFETY: mutation check: dropped the DENIED test -> the next two failed (the CV's opposite was stored)
+    [['Not fluent in Arabic']],
+    [['Languages', 'No Arabic']],
+    [['Led a team of native Arabic speakers']],
+    [['Hired fluent Arabic and English speakers for the help desk']],
+    [['Translated docs for bilingual Arabic/English users']],
+    [['Improved spoken English recognition by 12%']],
+    [['Took command of English sales']],
+    [['Referee: Omar Haddad, native Arabic speaker']],
+    [['References', 'Omar Haddad, native Arabic speaker']],
+  ])('%j states none', (lines) => expect(languagesIn(lines)).toEqual([]));
 });

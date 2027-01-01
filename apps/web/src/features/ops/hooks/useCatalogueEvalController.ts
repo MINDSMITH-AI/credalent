@@ -1,7 +1,7 @@
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 import { usePending } from '@/features/pending';
-import { usePolling } from '@/features/polling';
+import { useRefreshPolling } from '@/features/polling';
 import type { CatalogueSaveResult, Refusal } from '../domain/catalogueEditor.ts';
 import { EVAL_POLL_MS, type CatalogueEvalViewModel, type EvalView } from '../domain/catalogueEval.ts';
 import { runCatalogueEvalAction } from '../services/editCatalogue.ts';
@@ -19,7 +19,7 @@ export function useCatalogueEvalController(
   const [error, setError] = useState<Refusal | null>(null);
   const running = view.status === 'running';
 
-  usePolling(running, () => router.refresh(), EVAL_POLL_MS);
+  useRefreshPolling(running, EVAL_POLL_MS);
 
   return {
     view,

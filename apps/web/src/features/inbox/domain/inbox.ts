@@ -40,7 +40,7 @@ export type RowCv =
   /** `retrySourceId`: the CV whose read failed, for "Try again" (AIV-P1-134); absent when a retry would be refused. */
   /** `unreadable`: the file itself gave nothing to read (AIV-P1-776), so the step is to ask for another CV. */
   | { status: 'needs_look'; retrySourceId?: string; title?: string; unreadable?: true }
-  | { status: 'mentions'; mustHaves: { name: string; mention: 'mentioned' | 'not_mentioned' | 'cannot_tell' }[] };
+  | { status: 'mentions'; mustHaves: { name: string; mention: 'mentioned' | 'cannot_tell' }[] };
 
 export type InboxRow = {
   personId: string;

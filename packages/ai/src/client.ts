@@ -493,8 +493,9 @@ export function createAiClient(options: {
        * Extraction, and tasks whose list elements stand alone (assessment.suggestQuestions, AIV-P1-158): a list
        * element with an invalid citation is dropped and the run logged as a citation failure,
        * instead of rejecting the answer (citations.ts checkOutput). A missing citation or a schema error still rejects.
+       * `'last'` drops only from the second answer: the first is rejected, so the model may still mend its quote.
        */
-      dropInvalidCitations?: boolean;
+      dropInvalidCitations?: boolean | 'last';
       /** Show the model the sources without blank lines or space runs (AIV-P1-549): a mapping must not move on layout. */
       tidyLayout?: boolean;
       /** With `dropInvalidCitations`: told how many elements the accepted answer lost, so the caller can store it. */
@@ -615,7 +616,9 @@ export function createAiClient(options: {
               text,
               schema,
               sources,
-              input.dropInvalidCitations ? () => dropped++ : undefined,
+              input.dropInvalidCitations === true || (input.dropInvalidCitations && attempts > 1)
+                ? () => dropped++
+                : undefined,
               redaction,
             );
             outcome('ok', { 'credalent.ai.attempts': attempts, 'credalent.ai.citation_failures': dropped });

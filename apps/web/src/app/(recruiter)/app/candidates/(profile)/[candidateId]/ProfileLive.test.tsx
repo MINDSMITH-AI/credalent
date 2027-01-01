@@ -22,14 +22,17 @@ vi.mock('@/features/evidence-profile/components/CandidateProfile.tsx', () => ({
     actions,
     planNext,
     banner,
+    retry,
   }: {
     actions: { interview: { href: string } | null; nextRound: { round: number } | null };
     planNext: ReactNode;
     banner: ReactNode;
+    retry: { onRetry: (target: object) => void };
   }) => (
     <>
       {actions.interview && <a href={actions.interview.href}>Open scorecard</a>}
       {actions.nextRound && <p>Next: {actions.nextRound.round}</p>}
+      <button onClick={() => retry.onRetry({})}>Re-assess</button>
       {planNext}
       {banner}
     </>
@@ -38,6 +41,9 @@ vi.mock('@/features/evidence-profile/components/CandidateProfile.tsx', () => ({
 
 const plan = vi.hoisted(() => vi.fn());
 vi.mock('@/features/interviews/services/planNextRound.ts', () => ({ planNextRound: plan }));
+
+const retryCv = vi.hoisted(() => vi.fn());
+vi.mock('@/features/evidence-profile/services/retryCv.ts', () => ({ retryCv }));
 
 afterEach(cleanup);
 
@@ -76,4 +82,25 @@ it('AIV-P1-784: the round to plan reaches the summary and its button, and planni
   expect((await screen.findByRole('link', { name: 'Schedule it' })).getAttribute('href')).toBe(
     '/app/jobs/j1/interviews',
   );
+});
+
+// AIV-P1-800. SAFETY: mutation check: passed the plain `retry` -> this test failed (queued on the first press)
+it('a person named since their CV stopped is assessed only after the preview is confirmed', async () => {
+  retryCv.mockResolvedValue({ ok: true });
+  const cv = { state: 'needs_name', named: true, retry: { kind: 'reassess', candidateId: PERSON, jobId: 'j1' } };
+  const props = {
+    profile: { jobId: 'j1', jobTitle: 'Product Owner', name: 'Huda Al Mansoori', cv, applicationId: 'a1' },
+    candidateId: PERSON,
+    next: { row: null, rows: [], packs: [], offers: {}, interview: null },
+  } as unknown as ComponentProps<typeof ProfileLive>;
+  render(
+    <IntlProvider {...await intlConfig('en', 'Asia/Dubai')}>
+      <ProfileLive {...props} />
+    </IntlProvider>,
+  );
+  await userEvent.click(screen.getByRole('button', { name: 'Re-assess' }));
+  expect(screen.getByRole('dialog').textContent).toContain('Huda Al Mansoori');
+  expect(retryCv).not.toHaveBeenCalled();
+  await userEvent.click(screen.getByRole('button', { name: 'Assess fully' }));
+  expect(retryCv).toHaveBeenCalledExactlyOnceWith({ kind: 'reassess', candidateId: PERSON, jobId: 'j1' });
 });

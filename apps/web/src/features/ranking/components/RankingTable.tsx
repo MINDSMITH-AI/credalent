@@ -554,7 +554,7 @@ function AddCvLink({ row, jobId }: { row: CandidateRow; jobId: string }) {
   );
 }
 
-/** "1 of 3 must-haves mentioned in CV: …" (AIV-P2-159): the person's claim, never a score (AGENTS.md 1.6). */
+/** "At least 1 of 3 must-haves mentioned in CV: …" (AIV-P2-159): the person's claim, never a score (AGENTS.md 1.6). */
 function Mentions({ mentions }: { mentions: NonNullable<CandidateRow['mentions']> }) {
   const t = useTranslations('inbox');
   const named = mentions.filter((m) => m.mention === 'mentioned').map((m) => m.name);
@@ -562,7 +562,11 @@ function Mentions({ mentions }: { mentions: NonNullable<CandidateRow['mentions']
     <span className="text-meta text-text-2">
       {mentions.every((m) => m.mention === 'cannot_tell')
         ? t('mention.cannot_tell')
-        : t('cv.mentions', { mentioned: named.length, total: mentions.length })}
+        : t('cv.mentions', {
+            mentioned: named.length,
+            total: mentions.length,
+            rest: mentions.length - named.length,
+          })}
       {named.length > 0 && `: ${named.join(t('listSeparator'))}`}
     </span>
   );

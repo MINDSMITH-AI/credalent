@@ -120,6 +120,7 @@ export async function cvsOf(
               ...status,
               cvReceived: received.has(status.candidateId),
               arrivalStuck: arrivedTooLongAgo(arrived.get(status.candidateId) ?? new Date()),
+              unnamed: unnamed.has(status.candidateId),
               held: held.has(status.candidateId) || undefined,
             },
             job,

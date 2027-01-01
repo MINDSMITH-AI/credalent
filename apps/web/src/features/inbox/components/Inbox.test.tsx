@@ -530,7 +530,7 @@ const unassessed = (personId: string, name: string, cv?: InboxRow['cv']) => ({
   ...row(personId, name, { status: 'pending' }),
   ...(cv && { cv }),
 });
-const mentions = (...found: ('mentioned' | 'not_mentioned' | 'cannot_tell')[]): InboxRow['cv'] => ({
+const mentions = (...found: ('mentioned' | 'cannot_tell')[]): InboxRow['cv'] => ({
   status: 'mentions',
   mustHaves: found.map((mention, i) => ({ name: ['Playwright', 'Kubernetes'][i] ?? 'Communication', mention })),
 });
@@ -545,7 +545,7 @@ const retryView = (over: Partial<CvRetryView> = {}): CvRetryView => ({
 // AIV-P2-159: a row with no first pass says what its CV mentions.
 describe('Inbox CV mentions', () => {
   const list = [
-    unassessed('p-fatima', 'Fatima Al Hammadi', mentions('mentioned', 'not_mentioned', 'cannot_tell')),
+    unassessed('p-fatima', 'Fatima Al Hammadi', mentions('mentioned', 'cannot_tell', 'cannot_tell')),
     unassessed('p-mark', 'Mark Reyes', { status: 'reading' }),
     unassessed('p-anna', 'Anna Schmidt', { status: 'needs_look' }),
     unassessed('p-youssef', 'Youssef Aziz', mentions('cannot_tell')),
@@ -554,12 +554,12 @@ describe('Inbox CV mentions', () => {
   it('says what each CV mentions, by name in the details, with no score and no next step', async () => {
     show(<Inbox view={ready({ data: { rows: list, worth: [] }, rows: list, total: list.length })} />);
     const fatima = within(rowOf('Fatima Al Hammadi'));
-    expect(fatima.getByText('1 of 3 must-haves mentioned in CV')).toBeTruthy();
+    expect(fatima.getByText('At least 1 of 3 must-haves mentioned in CV')).toBeTruthy();
     expect(fatima.queryByRole('img')).toBeNull();
     expect(fatima.queryByRole('link')).toBeNull();
     await userEvent.click(fatima.getByRole('button', { name: 'Show details for Fatima Al Hammadi' }));
     expect(fatima.getByText('Playwright · Mentioned in CV')).toBeTruthy();
-    expect(fatima.getByText('Kubernetes · Not mentioned in CV')).toBeTruthy();
+    expect(fatima.getByText('Kubernetes · Cannot tell from the CV')).toBeTruthy();
     expect(fatima.getByText('Communication · Cannot tell from the CV')).toBeTruthy();
     expect(rowOf('Fatima Al Hammadi').textContent).not.toMatch(/backed|of 100/);
   });
@@ -597,11 +597,13 @@ describe('Inbox CV mentions', () => {
     const { container } = show(
       <Inbox view={ready({ data: { rows: stuck, worth: [] }, rows: stuck, total: 2 })} retry={retry} />,
     );
-    const stuckRow = within(rowOf('QA Engineer CV'));
+    const stuckRow = within(rowOf('Unnamed applicant, QA Engineer CV'));
     expect(stuckRow.getByText('CV not read yet')).toBeTruthy();
     expect(stuckRow.getByText('Score: not yet available')).toBeTruthy();
     expect(stuckRow.queryByRole('img')).toBeNull();
-    await userEvent.click(stuckRow.getByRole('button', { name: 'Try again to read the CV of QA Engineer CV' }));
+    await userEvent.click(
+      stuckRow.getByRole('button', { name: 'Try again to read the CV of Unnamed applicant, QA Engineer CV' }),
+    );
     expect(retry.onRetry).toHaveBeenCalledWith({ kind: 'cv', sourceId: 'src-9', jobId: stuck[0]?.jobId });
     const reading = within(rowOf('Unnamed applicant'));
     expect(reading.getByText('Reading CV…')).toBeTruthy();
@@ -625,7 +627,7 @@ describe('Inbox CV mentions', () => {
   it('names an unnamed row in the button label and draws no button for a role that may not retry', () => {
     const view = ready({ data: { rows: failed(null), worth: [] }, rows: failed(null), total: 1 });
     const { unmount } = show(<Inbox view={view} retry={retryView()} />);
-    expect(screen.getByRole('button', { name: 'Try again to read the CV of Name not read yet' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Try again to read the CV of Unnamed applicant' })).toBeTruthy();
     unmount();
     show(<Inbox view={view} />);
     expect(screen.queryByRole('button', { name: /Try again/ })).toBeNull();
@@ -640,4 +642,13 @@ describe('Inbox CV mentions', () => {
     for (const name of ['Mark Reyes', 'Anna Schmidt']) expect(rowOf(name).textContent).not.toContain('mentioned in CV');
     expect(within(rowOf('Youssef Aziz')).getByText('Cannot tell from the CV')).toBeTruthy();
   });
+});
+
+// QA 1 Jan 2027, R20: a skill the CV mentions was drawn as a warning, one it was said to lack as plain information.
+it('a mentioned must-have is no warning', async () => {
+  const list = [unassessed('p-fatima', 'Fatima Al Hammadi', mentions('mentioned', 'cannot_tell'))];
+  show(<Inbox view={ready({ data: { rows: list, worth: [] }, rows: list, total: 1 })} />);
+  const fatima = within(rowOf('Fatima Al Hammadi'));
+  await userEvent.click(fatima.getByRole('button', { name: 'Show details for Fatima Al Hammadi' }));
+  expect(fatima.getByText('Playwright · Mentioned in CV').closest('[class*="warn"]')).toBeNull();
 });

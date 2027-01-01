@@ -74,7 +74,12 @@ export function CvStatusLine({
     <span className="inline-flex flex-wrap items-center gap-2">
       <StatusBadge
         status={BADGE[cv.state]}
-        label={reading ?? (cv.uncited ? t('uncited', { count: cv.uncited }) : t(WORDS[cv.state]))}
+        label={
+          reading ??
+          (cv.uncited
+            ? t('uncited', { count: cv.uncited })
+            : t(cv.named ? (target ? 'named' : 'notAssessed') : WORDS[cv.state]))
+        }
       />
       {target && retry && (
         <IconButton

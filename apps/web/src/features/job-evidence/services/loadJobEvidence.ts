@@ -1,5 +1,6 @@
 import 'server-only';
 import { isSkillGap } from '@credalent/assessment';
+import { UNNAMED_APPLICANT } from '@credalent/candidates';
 import { log } from '@credalent/observability';
 import { ForbiddenError, JOB_SCOPED_ROLES, recruits } from '@credalent/workspaces';
 import { z } from 'zod';
@@ -48,7 +49,13 @@ export async function loadJobEvidence(jobId: string): Promise<JobEvidenceData | 
         personId,
         displayName,
         status,
-        cv: status && cvView({ ...status, cvReceived, arrivalStuck, held }, { jobId, rubricApproved }, mayRetry),
+        cv:
+          status &&
+          cvView(
+            { ...status, cvReceived, arrivalStuck, unnamed: displayName === UNNAMED_APPLICANT, held },
+            { jobId, rubricApproved },
+            mayRetry,
+          ),
       };
     });
     // Someone with a result is on the matrix, however their newest CV stands; everyone else on the job is listed beside
@@ -59,11 +66,10 @@ export async function loadJobEvidence(jobId: string): Promise<JobEvidenceData | 
         ctx,
         waiting.map((p) => ({ ...p, key: p.personId, fileId: p.status?.cv?.fileId, jobTitle: job?.title ?? '' })),
       );
-      return waiting.map(({ personId, displayName, cv }) => ({
-        personId,
-        name: titles.get(personId) ?? displayName,
-        cv,
-      }));
+      return waiting.map(({ personId, displayName, cv }) => {
+        const title = titles.get(personId);
+        return { personId, name: displayName, ...(title && { title }), cv };
+      });
     };
     if (matrix.status === 'awaiting_rubric')
       return { status: 'awaitingRubric', jobId, waiting: await waitingBeside(new Set()) };

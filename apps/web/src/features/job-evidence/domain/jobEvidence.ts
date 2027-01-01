@@ -40,7 +40,13 @@ export type EvidenceRow = {
 };
 
 /** An applicant whose CV has no finished read (AIV-P1-705): a state in words, never a score, a rank or a number. */
-export type WaitingCv = { personId: string; name: string | null; cv: CvView };
+export type WaitingCv = {
+  personId: string;
+  name: string | null;
+  /** What its file's name says of the job, for an applicant with no name: shown beside "Unnamed applicant". */
+  title?: string;
+  cv: CvView;
+};
 
 /** The page as it is handed to the browser. */
 export type JobEvidenceData =

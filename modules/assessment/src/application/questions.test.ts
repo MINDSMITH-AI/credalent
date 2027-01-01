@@ -766,3 +766,18 @@ describe('Scenario: A question cites the exact lines of the candidate’s own co
     expect(state.prompts[0]).not.toContain('Code:');
   });
 });
+
+// QA 1 Jan 2027, R25: "that client's merchant payments backlog" for an employer that is nobody's client.
+describe('a question never calls an employer a client', () => {
+  it('says "that organisation"', async () => {
+    const asked = q("How did you rank that client's backlog?", cite('S4', 'Arabic prompts by hand'));
+    const gaps = [
+      GOOD.gaps[0],
+      GOOD.gaps[1],
+      { ...GOOD.gaps[2], questions: [asked, ...(GOOD.gaps[2]?.questions ?? [])] },
+    ];
+    const result = await setup({ gaps }).useCases.suggestInterviewQuestions(run, 'daniel', JOB);
+    if (result?.status !== 'suggested') throw new Error(`not suggested: ${result?.status}`);
+    expect(JSON.stringify(result.gaps)).not.toMatch(/that client/i);
+  });
+});

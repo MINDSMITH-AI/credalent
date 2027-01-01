@@ -1,6 +1,7 @@
 import { isModelOutage } from '@credalent/db/consumer';
 import {
   CANDIDATE_PLACEHOLDER,
+  clientAsOrganisation,
   GENERATE_GUIDE_VERSION,
   generateGuideRequest,
   SchemaMismatch,
@@ -147,7 +148,7 @@ export function guidePrompt(
   return { listed, sources: [...sources, ...notes], labels };
 }
 
-const plain = (text: string) => text.replaceAll(CANDIDATE_PLACEHOLDER, 'the candidate');
+const plain = (text: string) => clientAsOrganisation(text.replaceAll(CANDIDATE_PLACEHOLDER, 'the candidate'));
 const reasonOf = (error: Error) =>
   error instanceof SchemaMismatch ? (error.rules[0]?.split(':')[1] ?? 'schema') : error.name;
 

@@ -482,7 +482,7 @@ describe('Scenario Outline: Arrival reads the CV only', () => {
     expect(await requested('EvidenceRecorded.v1', personId)).toBe(0);
     expect((await mentionsOf(personId))?.mustHaves.map((m) => m.mention)).toEqual([
       'mentioned',
-      'not_mentioned',
+      'cannot_tell',
       'cannot_tell',
     ]);
     expect(await reads(personId)).toEqual(NONE);

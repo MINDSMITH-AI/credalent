@@ -30,8 +30,6 @@ import { mentionedCount, reviewsAnswer, type InboxRow } from '../domain/inbox.ts
 // The profile's breadcrumb leads back to the Inbox when it was opened from here (AIV-P1-E23).
 const FROM_INBOX = encodeOrigin({ kind: 'inbox' });
 const BADGE = { backed: 'supported', claim: 'needsValidation', none: 'informational' } as const;
-// A mention is the person's claim, so it never takes the supported badge (AGENTS.md 1.6).
-const MENTION = { mentioned: 'needsValidation', not_mentioned: 'informational', cannot_tell: 'informational' } as const;
 
 /** One person: the Expandable row of R-Inbox (checkbox, initials, name and sources, Mix, flags, one action, details). */
 export function InboxRowItem({
@@ -54,7 +52,10 @@ export function InboxRowItem({
 }) {
   const t = useTranslations('inbox');
   const ts = useTranslations('addApplicants.sources');
-  const name = (row.cv && 'title' in row.cv && row.cv.title) || (row.name ?? t('bulk.unnamed'));
+  const tRank = useTranslations('ranking');
+  // The ranking and the profile name the person the same way; what the file says of the job tells two apart (AIV-P1-800).
+  const title = row.cv && 'title' in row.cv && row.cv.title;
+  const name = title ? tRank('nameNotReadFile', { file: title }) : (row.name ?? t('bulk.unnamed'));
   return (
     <Accordion
       toggleLabel={t('showDetails', { name })}
@@ -143,7 +144,11 @@ function CvBar({ row, name, retry }: BarProps) {
     <Chip>
       {cv.mustHaves.every((m) => m.mention === 'cannot_tell')
         ? t('mention.cannot_tell')
-        : t('cv.mentions', { mentioned: mentionedCount(row), total: cv.mustHaves.length })}
+        : t('cv.mentions', {
+            mentioned: mentionedCount(row),
+            total: cv.mustHaves.length,
+            rest: cv.mustHaves.length - mentionedCount(row),
+          })}
     </Chip>
   );
 }
@@ -261,7 +266,8 @@ function Details({ row }: { row: InboxRow }) {
           {cv.mustHaves.map(({ name, mention }) => (
             <StatusBadge
               key={name}
-              status={MENTION[mention]}
+              // A mention is the person's claim: neither supported (AGENTS.md 1.6) nor a warning.
+              status="informational"
               label={t('inbox.mustHave', { name, status: t(`inbox.mention.${mention}`) })}
             />
           ))}

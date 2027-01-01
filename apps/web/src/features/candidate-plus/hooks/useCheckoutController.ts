@@ -2,7 +2,7 @@ import type { Route } from 'next';
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 import { usePending } from '@/features/pending';
-import { usePolling } from '@/features/polling';
+import { useRefreshPolling } from '@/features/polling';
 import { ALREADY_PLUS, PLUS_PAID, type CheckoutFailure, type CheckoutStep } from '../domain/checkout.ts';
 import { startPlusCheckout } from '../services/startPlusCheckout.ts';
 
@@ -21,7 +21,7 @@ export function useCheckoutController(
   // Stripe says the failed renewal has just been paid. Not in the address: read again later, it might not be true.
   const [settled, setSettled] = useState(false);
   const shown = settled && step === 'past_due' ? 'confirming' : step;
-  usePolling(shown === 'confirming', () => router.refresh(), POLL_MS);
+  useRefreshPolling(shown === 'confirming', POLL_MS);
   return {
     step: shown,
     pending: pending || leaving,

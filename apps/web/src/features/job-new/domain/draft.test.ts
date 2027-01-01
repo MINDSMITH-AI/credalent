@@ -621,6 +621,18 @@ describe('unusedLines lists what of the description nothing accounts for', () =>
     ['Handle 10,000 requests a day', ['Handle 10,000 requests']],
   ])('says nothing of the joining words left in %s', (text, cited) => expect(left(text, ...cited)).toEqual([]));
 
+  // AIV-P1-800: a need said twice is used once a competency is named for it, and only then.
+  it.each([
+    ['Stakeholder communication.', 'Stakeholder communication', true],
+    ['Arabic.', 'Arabic language skills', true],
+    ['Management experience required.', 'Stakeholder management', false],
+    ['Leadership.', 'Technical leadership', false],
+    ['Design systems.', 'Distributed systems design', false],
+    ['5 years required.', '5 years of product ownership', false],
+  ])('%s beside the competency "%s" is used: %s', (text, name, used) =>
+    expect(unusedLines(text, [], [name])).toHaveLength(used ? 0 : 1),
+  );
+
   it('lists an uncited line whole, and never a heading', () => {
     expect(left('Requirements:\n- Clear written English\n- Python', 'Python')).toEqual(['Clear written English']);
   });

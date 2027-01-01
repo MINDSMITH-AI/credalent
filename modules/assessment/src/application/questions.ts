@@ -1,6 +1,7 @@
 import {
   BudgetExceeded,
   CANDIDATE_PLACEHOLDER,
+  clientAsOrganisation,
   codeExcerptSource,
   redactSources,
   sourceLabel,
@@ -89,7 +90,7 @@ const reasonOf = (error: Error) =>
   error instanceof SchemaMismatch ? (error.rules[0]?.split(':')[1] ?? 'schema') : error.name;
 
 // A placeholder the model repeats in a question reads as words, as in a ranking explanation.
-const plain = (text: string) => text.replaceAll(CANDIDATE_PLACEHOLDER, 'the candidate');
+const plain = (text: string) => clientAsOrganisation(text.replaceAll(CANDIDATE_PLACEHOLDER, 'the candidate'));
 
 // A path is the candidate's own text too: the model is shown it with their name replaced, and code keeps the real one.
 const redactedPath = (path: string, identifiers: Identifiers) =>

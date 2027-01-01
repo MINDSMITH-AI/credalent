@@ -705,7 +705,7 @@ describe('CandidateProfile states', () => {
 
   it('a CV still being read says so with an icon and a word, and the file name stands in for the name (AIV-P1-165)', () => {
     show(ready({ status: 'not_scored' }, null, { cv: { state: 'reading', retry: null }, fileName: 'cv-0142.pdf' }));
-    expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('cv-0142.pdf');
+    expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Unnamed applicant, cv-0142.pdf');
     expect(screen.queryByText('Not yet scored')).toBeNull();
     const badge = screen.getByText('Reading the CV…');
     expect(badge.querySelector('svg[aria-hidden="true"]')).toBeTruthy();
@@ -1396,4 +1396,30 @@ describe('A profile on a closed job', () => {
     show({ ...ready(scored, null), closed: true } as CandidateProfileView);
     expect(screen.getByText('This job is closed. Reopen it to make changes.')).toBeTruthy();
   });
+});
+
+// QA 1 Jan 2027, R15: with no name read, the summary promised a score that could not come, and its way out was far below.
+it('a person whose CV gave no name is told in the summary what to do, with "Re-assess" there', () => {
+  const target = { kind: 'reassess', candidateId: 'p-nadia', jobId: 'j1' } as const;
+  const retry = { pending: false, problemFor: () => null, queuedFor: () => false, onRetry: vi.fn() };
+  show(
+    ready({ status: 'not_scored' }, null, { cv: { state: 'needs_name', retry: target, named: true } }),
+    false,
+    retry,
+  );
+  const summary = within(screen.getByRole('region', { name: 'At a glance' }));
+  expect(summary.queryByText(/follow once it is/)).toBeNull();
+  expect(summary.getByRole('button', { name: /^Re-assess/ })).toBeTruthy();
+});
+
+// SAFETY: mutation check: dropped `onAddName` from the summary -> this test failed (no way on but a closed menu)
+it('while no name is on record the summary opens "Correct name", and offers no "Re-assess" that would stop again', async () => {
+  const dialog = rename();
+  const cv = { state: 'needs_name', retry: null } as const;
+  show(ready({ status: 'not_scored' }, null, { cv, fileName: 'cv-0142.pdf' }), false, undefined, { rename: dialog });
+  const summary = within(screen.getByRole('region', { name: 'At a glance' }));
+  expect(summary.getByText(/^Not assessed yet: we found no name in this CV/)).toBeTruthy();
+  expect(screen.queryByRole('button', { name: /^Re-assess/ })).toBeNull();
+  await userEvent.click(summary.getByRole('button', { name: 'Add their name' }));
+  expect(dialog.onOpenChange).toHaveBeenCalledWith(true);
 });

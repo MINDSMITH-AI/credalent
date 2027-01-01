@@ -49,6 +49,12 @@ describe('CvStatusLine (AIV-P1-468)', () => {
     expect(screen.queryByText(/found nothing/)).toBeNull();
   });
 
+  it('AIV-P1-800: never asks for a "Re-assess" it does not offer, as on a closed job', () => {
+    show({ state: 'needs_name', named: true, retry: null }, retry());
+    expect(screen.getByText('Not assessed yet. Only the CV has been read.')).toBeTruthy();
+    expect(screen.queryByText(/Choose Re-assess/)).toBeNull();
+  });
+
   it('AIV-P2-251: a CV with no name asks for the name, with "Re-assess", and never says it could not be read', async () => {
     const r = retry();
     show({ state: 'needs_name', retry: reassess }, r);

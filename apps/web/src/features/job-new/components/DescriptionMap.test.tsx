@@ -228,3 +228,41 @@ describe('Feature: Left out, and why (AIV-P1-484, AIV-P1-697)', () => {
     ).toBeTruthy();
   });
 });
+
+// QA 1 Jan 2027, R12: the description says each need twice; the sentence that is a competency's own name was "not used",
+// and the years line was both a competency's highlight and left out.
+describe('the description never contradicts the draft', () => {
+  const prose = 'You lead discovery interviews with merchants every month.';
+  const years = 'Must have: 5 years as a product owner or product manager.';
+  const jd = `${prose} ${years} Customer discovery interviews. Stakeholder communication. Arabic.`;
+  const at = (quote: string, sourceId: string) => ({
+    start: jd.indexOf(quote),
+    end: jd.indexOf(quote) + quote.length,
+    sourceId,
+  });
+  const names = {
+    a: 'Backlog management',
+    b: 'Customer discovery interviews',
+    c: 'Stakeholder communication',
+    d: 'Arabic language skills',
+  };
+  const map = () =>
+    render(
+      <IntlProvider {...intl}>
+        <DescriptionMap
+          loading={false}
+          text={jd}
+          citations={[at(prose, 'b'), at(years, 'a')]}
+          numbers={{ a: 1, b: 2, c: 3, d: 4 }}
+          names={names}
+          leftOut={drafted({ leftOutNonSkill: true, leftOutLine: years })}
+        />
+      </IntlProvider>,
+    );
+  it('lists no line as not used that is a competency by name', () => {
+    expect([...map().container.querySelectorAll('details li')].map((li) => li.textContent)).toEqual([]);
+  });
+  it('never highlights a line it says was left out', () => {
+    expect([...map().container.querySelectorAll('mark')].some((m) => m.textContent?.includes('5 years'))).toBe(false);
+  });
+});

@@ -59,6 +59,13 @@ let catalogue: CatalogueVersion;
 const urlFor = (role: string) =>
   `postgres://${role}:local_dev_only@${container.getHost()}:${container.getPort()}/${container.getDatabase()}`;
 
+const draft = (completion: unknown) =>
+  drafting(completion).draftCompetencies(
+    '0190d4a2-0000-7000-8000-000000000691',
+    { jobType: FALLBACK_JOB_TYPE, title: 'Hotel Night Manager', description },
+    catalogue,
+  );
+
 beforeAll(async () => {
   container = await new PostgreSqlContainer('pgvector/pgvector:pg17').withDatabase('aivera').start();
   admin = createDb(container.getConnectionUri(), { max: 1 });
@@ -146,13 +153,12 @@ describe('Feature: Draft a job outside the pilot job types', () => {
     expect((await as(AYESHA, (ctx) => jobs.listRubricVersions(ctx, job.id)))?.[0]?.status).toBe('approved');
   });
 
-  it('rejects a competency citing a phrase the description does not say', async () => {
-    await expect(
-      drafting(answer('Five years in a luxury hotel group.')).draftCompetencies(
-        '0190d4a2-0000-7000-8000-000000000691',
-        { jobType: FALLBACK_JOB_TYPE, title: 'Hotel Night Manager', description },
-        catalogue,
-      ),
-    ).rejects.toBeInstanceOf(InvalidCitation);
+  // AIV-P1-800: one quote the model cannot mend loses its item, not the draft; a draft that keeps none is refused.
+  it('leaves out a competency citing a phrase the description does not say, and refuses a draft of nothing else', async () => {
+    const invented = answer('Five years in a luxury hotel group.');
+    expect((await draft(invented)).competencies.map((c) => c.name)).toEqual(['Overnight hotel operations']);
+    await expect(draft({ ...invented, competencies: invented.competencies.slice(1) })).rejects.toBeInstanceOf(
+      InvalidCitation,
+    );
   });
 });

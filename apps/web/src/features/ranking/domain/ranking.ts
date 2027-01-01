@@ -117,7 +117,7 @@ export type CandidateRow = {
   /** Held (AIV-P2-160): not assessed yet, only the CV has been read. */
   held?: true;
   /** A held person's must-haves as their CV mentions them (AIV-P2-159): a claim, never a score. */
-  mentions?: { name: string; mention: 'mentioned' | 'not_mentioned' | 'cannot_tell' }[];
+  mentions?: { name: string; mention: 'mentioned' | 'cannot_tell' }[];
   /** Scored, for an admin or recruiter: what "Re-assess" re-runs (the server decides who gets it, AGENTS.md 1.3). */
   reassess?: RetryTarget;
   /** The same people and those held, for "Re-read CV and links" (AIV-P1-703), when they have a CV. */
@@ -130,14 +130,14 @@ export type CandidateRow = {
 };
 
 /**
- * The name a row shows: `notRead` ("Name not read yet") while its CV's name is unread, never the file name, which is
+ * The name a row shows: `notRead` ("Unnamed applicant") while its CV's name is unread, never the file name, which is
  * the row's secondary line only (AIV-P1-172); else the person's, else `unnamed`.
  */
 export const rowName = (row: Pick<CandidateRow, 'name' | 'fileName'>, unnamed: string, notRead: string) =>
   row.fileName ? notRead : (row.name ?? unnamed);
 
 /**
- * The name a control's accessible label uses: an unread row adds its file name (`unreadFile`, "Name not read yet, {file}"),
+ * The name a control's accessible label uses: an unread row adds its file name (`unreadFile`, "Unnamed applicant, {file}"),
  * so several unread rows' checkboxes and "Try again" buttons stay distinguishable (WCAG 2.4.6). The page already shows it.
  */
 export const labelName = (row: Pick<CandidateRow, 'name' | 'fileName'>, unnamed: string, unreadFile: string) =>

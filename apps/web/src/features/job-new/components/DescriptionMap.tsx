@@ -24,7 +24,7 @@ type Props = {
   loading: boolean;
   text: string;
   citations: { start: number; end: number; sourceId: string }[];
-  /** Each numbered competency's number and name, by row id. */
+  /** Each numbered competency's number, and every kept competency's name, by row id. */
   numbers: Record<string, number>;
   names: Record<string, string>;
   leftOut: Pick<Drafted, 'leftOutNonSkill' | 'leftOutLine' | 'guardNotes'> | null;
@@ -37,7 +37,7 @@ type Props = {
 };
 
 export function DescriptionMap(props: Props) {
-  const { loading, text, citations, numbers, names, leftOut, selected, gaps = [], onSelect } = props;
+  const { loading, text, numbers, names, leftOut, selected, gaps = [], onSelect } = props;
   const t = useTranslations('jobDraft');
   const tf = useTranslations('fairWording');
   const format = useFormatter();
@@ -69,6 +69,8 @@ export function DescriptionMap(props: Props) {
     const start = line ? text.indexOf(line) : -1;
     return start < 0 ? [] : [{ start, end: start + line.length }];
   });
+  // A line said to be left out is never a competency's highlight too (AIV-P1-800).
+  const citations = props.citations.filter((c) => !struck.some((s) => s.start < c.end && c.start < s.end));
   // Each numbered line's link to its competency, drawn before its highlight.
   const leads = Object.fromEntries(
     Object.entries(numbers).map(([rowId, number]) => [
@@ -97,7 +99,7 @@ export function DescriptionMap(props: Props) {
     ]),
   );
   if (!text && !refused && lines.length === 0) return null;
-  const unused = unusedLines(text, [...citations, ...struck]);
+  const unused = unusedLines(text, [...citations, ...struck], Object.values(names));
   const asked = lines.filter((note) => note.kind === 'protected').length;
   return (
     <Card as="section" aria-labelledby="description-map" contentClassName="flex flex-col gap-3">

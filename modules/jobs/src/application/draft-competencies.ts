@@ -1,6 +1,7 @@
 import {
   draftCompetenciesRequest,
   draftWithoutProxies,
+  InvalidCitation,
   type AiClient,
   type Citation,
   type GuardNote,
@@ -128,11 +129,18 @@ export function competencyDrafting(ai: Pick<AiClient, 'generateStructured'>) {
         },
         [{ id: 'description', kind: 'job_description', text: input.description }],
       );
+      let lost = 0;
       const answer = await ai.generateStructured({
         ...request,
         catalogueVersion: catalogue.version,
         workspaceId,
+        // One quote the model cannot mend loses its item, never the whole draft (AIV-P1-800). Set here, not in the shared
+        // request, so the evals still fail an answer that misquotes.
+        dropInvalidCitations: 'last',
+        onDropped: (count) => (lost = count),
       });
+      // SAFETY: a draft that lost every item failed; empty, it would say the description states no competency.
+      if (lost && answer.competencies.length === 0) throw new InvalidCitation(request.task, '', 'quote not in source');
       // The prompt forbids a proxy (a kind of employer, a school, years on their own); code enforces it too
       // (AIV-P1-152), before the weights are scaled, so the kept ones still total 100.
       const { draft, dropped, notes } = draftWithoutProxies(answer, input.description);

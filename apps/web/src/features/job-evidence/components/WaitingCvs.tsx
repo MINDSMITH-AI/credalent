@@ -12,16 +12,17 @@ import { PAGE_SIZE, type WaitingCv } from '../domain/jobEvidence.ts';
 // Built outside the component, as the ranking's columns are.
 const columns = (
   t: ReturnType<typeof useTranslations<'jobEvidence'>>,
+  nameOf: (row: WaitingCv) => string,
   retry: CvRetryView,
 ): DataTableColumn<WaitingCv>[] => [
-  { id: 'applicant', header: t('waiting.applicant'), cell: (row) => row.name ?? t('unnamed') },
+  { id: 'applicant', header: t('waiting.applicant'), cell: nameOf },
   {
     id: 'cv',
     header: t('waiting.cv'),
     cell: (row) => (
       // The basis stays on the row, beside its status: there is no score to give a column to (AGENTS.md 1.7, 4).
       <span className="flex flex-wrap items-center gap-x-4 gap-y-1">
-        <CvStatusLine cv={row.cv} name={row.name ?? t('unnamed')} retry={retry} readingLabel={t('waiting.reading')} />
+        <CvStatusLine cv={row.cv} name={nameOf(row)} retry={retry} readingLabel={t('waiting.reading')} />
         <ValueBasis basis="not-available" label={t('waiting.basis')} />
       </span>
     ),
@@ -31,7 +32,10 @@ const columns = (
 /** The applicants not assessed yet, whatever the reason (AIV-P1-799): who, where their CV stands, and "Try again" where a person can act. */
 export function WaitingCvs({ rows, retry }: { rows: WaitingCv[]; retry: CvRetryView }) {
   const t = useTranslations('jobEvidence');
+  const tRank = useTranslations('ranking');
   const tp = useTranslations('pager');
+  const nameOf = (row: WaitingCv) =>
+    row.title ? tRank('nameNotReadFile', { file: row.title }) : (row.name ?? t('unnamed'));
   const [asked, setPage] = useState(0);
   if (rows.length === 0) return null;
   const pages = Math.ceil(rows.length / PAGE_SIZE);
@@ -46,7 +50,7 @@ export function WaitingCvs({ rows, retry }: { rows: WaitingCv[]; retry: CvRetryV
       </h2>
       <DataTable
         caption={t('waiting.caption')}
-        columns={columns(t, retry)}
+        columns={columns(t, nameOf, retry)}
         rows={shown}
         getRowId={(row) => row.personId}
         emptyMessage={null}

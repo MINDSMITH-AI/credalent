@@ -3,3 +3,4 @@
 // file itself, so the pages that only poll do not carry the toast's code.
 export { useArrivals } from './hooks/useArrivals.ts';
 export { usePolling } from './hooks/usePolling.ts';
+export { useRefreshPolling } from './hooks/useRefreshPolling.ts';

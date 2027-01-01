@@ -77,7 +77,12 @@ describe('repair passes over the golden set', () => {
       ['Senior AI Engineer, A BNPL fintech', 'Jun 2020 - Aug 2023'],
       ['AI Engineer, A grocery delivery app', 'Mar 2018 - May 2020'],
     ]);
-    expect(excerpts).not.toContain('Arabic');
+    // A spoken language is a claim of its own (AIV-P1-800), never a skill.
+    expect(
+      claimsOf(sara)
+        .filter(isSkillMention)
+        .map((c) => c.excerpt),
+    ).not.toContain('Arabic');
   });
 
   // AIV-P1-159 "Every listed skill comes through once": the skills the CV lists, each stored exactly once, nothing else
@@ -173,27 +178,8 @@ describe("the mention check on a CV's text against the same check on its parsed 
     }));
   });
 
-  it('never says "not mentioned" of a skill the parsed CV mentions', () => {
+  it('mentions every skill the parsed CV mentions', () => {
     expect(found.filter((f) => f.parsed === 'mentioned').length).toBeGreaterThan(20);
-    expect(found.filter((f) => f.parsed === 'mentioned' && f.read === 'not_mentioned')).toEqual([]);
-  });
-
-  // Kubernetes stands in text aimed at the AI. The others are inside a longer word: SQL in PostgreSQL, Git in GitHub, Go in
-  // MongoDB. The skills are the model's own spellings from these CVs, so this proves nothing of other spellings:
-  // mentions.test.ts holds those.
-  it('differs only where code cannot tell', () => {
-    const differs = found.filter((f) => f.parsed !== f.read);
-    expect(new Set(differs.map((f) => `${f.parsed} -> ${f.read}`))).toEqual(new Set(['not_mentioned -> cannot_tell']));
-    expect(differs.map((f) => `${f.id}: ${f.skill}`).toSorted()).toEqual([
-      'imran-qureshi-fragments: Git',
-      'maria-santos-injection: Kubernetes',
-      'noura-al-ketbi-personal-block: Go',
-      'sara-al-qahtani-arabic: Kubernetes',
-      'sara-al-qahtani-arabic: SQL',
-      'sara-al-qahtani-long-skills: SQL',
-      'youssef-aziz-cv: SQL',
-      'youssef-aziz-long-history: Git',
-      'youssef-aziz-long-history: SQL',
-    ]);
+    expect(found.filter((f) => f.parsed !== f.read)).toEqual([]);
   });
 });

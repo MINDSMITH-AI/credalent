@@ -107,6 +107,14 @@ describe('Scenario: A draft names only open claims', () => {
     expect(openClaims(JOB, [item('a', 'claim', 'c-cost'), item('b', 'claim', 'c-cost')])).toHaveLength(1);
   });
 
+  // AIV-P1-800. SAFETY: mutation check: read `open` in its own order -> this test failed (asked about "Arabic (native)")
+  it('asks about work before a bare language, and about the language when there is nothing else', () => {
+    const bare = { ...item('bare', 'claim', 'c-arabic'), excerpt: 'Arabic (native)' };
+    const work = { ...item('work', 'claim', 'c-arabic'), excerpt: 'Wrote 300 Arabic support prompts for a bank' };
+    expect(openClaims(JOB, [bare, work]).map((c) => c.itemId)).toEqual(['work']);
+    expect(openClaims(JOB, [bare]).map((c) => c.itemId)).toEqual(['bare']);
+  });
+
   // SAFETY: mutation check: removed `item.limit !== CV_ROLE_LIMIT` from openClaims -> this test failed
   it("a CV role line is not asked for: its competency's line is the work claim below it (AIV-P1-173)", () => {
     const role = 'Role listed on the CV; a job held, not work to inspect.';

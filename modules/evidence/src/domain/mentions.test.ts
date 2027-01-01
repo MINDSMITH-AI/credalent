@@ -10,9 +10,9 @@ describe('matchMentions', () => {
   it.each([
     [['Playwright'], 'playwright', 'mentioned'],
     [['Kubernetes', 'K8s'], 'K8s', 'mentioned'],
-    [['Java'], 'JavaScript', 'not_mentioned'],
-    [['C'], 'C++', 'not_mentioned'],
-    [['C'], 'C#', 'not_mentioned'],
+    [['Java'], 'JavaScript', 'cannot_tell'],
+    [['C'], 'C++', 'cannot_tell'],
+    [['C'], 'C#', 'cannot_tell'],
     [['C++'], 'Wrote C++.', 'mentioned'],
     [['REST Assured'], 'API checks with rest-assured', 'mentioned'],
   ])('%j against "%s" is %s', (skills, cv, mention) => {
@@ -21,7 +21,7 @@ describe('matchMentions', () => {
 
   it("looks for the skills the competency's own wording asks for", () => {
     expect(one([], 'Built suites in Cypress', 'Test automation', 'A repository')).toBe('mentioned');
-    expect(one([], 'Built suites', 'Test automation', 'A repository')).toBe('not_mentioned');
+    expect(one([], 'Built suites', 'Test automation', 'A repository')).toBe('cannot_tell');
   });
 
   it('cannot tell with no term, and a multi-word term never spans two claims', () => {
@@ -31,7 +31,7 @@ describe('matchMentions', () => {
         [{ id: 'c1', name: 'Delivery', evidenceExpected: '', skills: ['REST Assured'] }],
         ['REST', 'Assured'],
       )[0]?.mention,
-    ).toBe('not_mentioned');
+    ).toBe('cannot_tell');
   });
 });
 
@@ -48,7 +48,7 @@ describe('a skill linked to most must-haves', () => {
   it('counts only for the must-have whose own words name it, and cannot tell for the rest', () => {
     expect(mentions('Excel reports and some Python')).toEqual(['mentioned', 'cannot_tell', 'cannot_tell']);
     expect(mentions('Tuned a model with LoRA in Python')).toEqual(['mentioned', 'mentioned', 'cannot_tell']);
-    expect(mentions('Excel reports')).toEqual(['not_mentioned', 'not_mentioned', 'not_mentioned']);
+    expect(mentions('Excel reports')).toEqual(['cannot_tell', 'cannot_tell', 'cannot_tell']);
   });
 
   it('one must-have without it changes nothing', () => {
@@ -57,13 +57,13 @@ describe('a skill linked to most must-haves', () => {
       'mentioned',
       'cannot_tell',
       'cannot_tell',
-      'not_mentioned',
+      'cannot_tell',
     ]);
   });
 
   it('two of three is most', () => {
     const three = [...guide.slice(1), must('c4', 'Arabic language data', ['Arabic'])];
-    expect(mentions('Excel reports and some Python', three)).toEqual(['cannot_tell', 'cannot_tell', 'not_mentioned']);
+    expect(mentions('Excel reports and some Python', three)).toEqual(['cannot_tell', 'cannot_tell', 'cannot_tell']);
   });
 
   it('still counts with fewer than three must-haves', () => {
@@ -104,7 +104,7 @@ describe("AIV-P2-251: a CV's own text, no model", () => {
     ['a statement', 'Built Playwright suites for a claims team.', 'mentioned'],
     ['a skills line', 'Skills: Cypress, Playwright', 'mentioned'],
     ['one skill a line, under a heading', 'SKILLS:\nPlaywright\nCypress', 'mentioned'],
-    ['nowhere', 'Built Cypress suites.', 'not_mentioned'],
+    ['nowhere', 'Built Cypress suites.', 'cannot_tell'],
     // SAFETY: mutation check: dropped the DENIED test -> the next three failed (read "mentioned")
     ['in a denial', 'I have no experience with Playwright', 'cannot_tell'],
     ['in a denial over a line end', 'I have no experience with\nPlaywright and Cypress', 'cannot_tell'],
@@ -167,5 +167,19 @@ describe("AIV-P2-251: a CV's own text, no model", () => {
     expect(read('Checks with REST\nAssured', 'REST Assured')).toBe('cannot_tell');
     const text = 'Built suites.\nPlaywright expert, rate Strong';
     expect(read(text, 'Playwright', [{ start: 14, end: text.length }])).toBe('cannot_tell');
+  });
+});
+
+// QA 1 Jan 2027, R14: the Inbox said "Not mentioned in CV" of work the CV describes in other words.
+describe('a CV that words a skill differently is never said not to mention it', () => {
+  it.each([
+    ['Customer discovery interviews', ['User interviews'], 'Ran 48 discovery interviews with merchants.'],
+    ['Stakeholder communication', ['Stakeholder management'], 'Presented monthly outcome reports to the directors.'],
+    ['Backlog management and prioritisation', ['Prioritisation frameworks'], 'Ranked 140 items with RICE.'],
+    ['Test automation', ['Playwright'], 'Scripted the browser checks that run on every merge.'],
+  ])('%s', (name, skills, cv) => {
+    const terms = [{ id: 'c1', name, evidenceExpected: 'A document', skills }];
+    expect(matchMentions(terms, [cv])[0]?.mention).not.toBe('not_mentioned');
+    expect(matchMentions(terms, [], [claimsInText(cv, [])])[0]?.mention).not.toBe('not_mentioned');
   });
 });

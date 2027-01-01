@@ -95,8 +95,8 @@ describe('Scenario: Claims', () => {
     cleanup();
     const unread = (n: number) => ({ ...row(n, 'x', 40, 50), name: null, fileName: `cv-${n}.pdf` });
     show([unread(1), unread(2)]);
-    expect(screen.getByRole('img', { name: /^Name not read yet, cv-1\.pdf, 40/ })).toBeTruthy();
-    expect(screen.getByRole('img', { name: /^Name not read yet, cv-2\.pdf, 40/ })).toBeTruthy();
+    expect(screen.getByRole('img', { name: /^Unnamed applicant, cv-1\.pdf, 40/ })).toBeTruthy();
+    expect(screen.getByRole('img', { name: /^Unnamed applicant, cv-2\.pdf, 40/ })).toBeTruthy();
   });
 
   it('says the filters match nobody, not that no one is assessed', () => {

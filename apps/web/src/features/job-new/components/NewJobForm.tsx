@@ -155,6 +155,8 @@ type NewJobFormProps = {
   state: NewJobState;
   /** What reading the description does, above "Draft competencies" until there is a draft (AIV-P1-670). */
   draftHelp: string;
+  /** Why the last draft failed, beside the button that asked for it (AIV-P1-800); null when it did not. */
+  draftFailure?: string | null;
   /** "Draft competencies" also reads the description's details (the first draft only). */
   extract: boolean;
   /** The job card shows before there is a draft: a draft was tried (it needs a job type, or failed), so the recruiter fills the job in. */
@@ -293,6 +295,9 @@ function Notes({ labels, defaultValue }: { labels: NewJobLabels['paste']; defaul
     </div>
   );
 }
+
+/** The job fields open above the button when a draft fails, and would push the reason off the screen. */
+const intoView = (el: HTMLElement | null) => el?.scrollIntoView?.({ block: 'nearest' });
 
 /** Add a job: "Paste" the description, then "Review" the job card and competencies (Pilot-JobNew artboard, AIV-P1-670). */
 export function NewJobForm(props: NewJobFormProps) {
@@ -595,6 +600,11 @@ export function NewJobForm(props: NewJobFormProps) {
                 {props.drafting ? labels.drafting : labels.submit}
               </Button>
             </div>
+            {props.draftFailure && !props.drafting && (
+              <p role="alert" ref={intoView} className="mt-2 text-body font-bold text-text">
+                {props.draftFailure}
+              </p>
+            )}
             {/* Always there, so a screen reader hears it when drafting starts (AIV-P1-775). */}
             <output className="block text-meta text-text-2">{props.drafting && labels.draftingTime}</output>
           </form>

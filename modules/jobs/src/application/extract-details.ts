@@ -1,4 +1,10 @@
-import { extractDetailsRequest, type AiClient, type extractDetailsSchema, type Source } from '@credalent/ai';
+import {
+  extractDetailsRequest,
+  type AiClient,
+  type EXTRACT_LEVELS,
+  type extractDetailsSchema,
+  type Source,
+} from '@credalent/ai';
 import type { z } from 'zod';
 import { nameKey } from '../domain/catalogue.ts';
 import { WORK_PATTERNS, type WorkPattern } from '../domain/job.ts';
@@ -40,6 +46,38 @@ export function keepCited<T>(answer: Answered<T>, valid: (value: T) => boolean =
 
 const text = (value: string) => value.trim() !== '';
 
+/** What a quote must say for each level: never a number of years (AIV-P1-800). */
+// shortcut: English level words; add Arabic ones when Arabic descriptions name a level in Arabic only.
+const LEVEL_WORDS: Record<(typeof EXTRACT_LEVELS)[number], RegExp> = {
+  entry: /\b(?:entry[ -]level|graduate|trainee|intern(?:ship)?|fresher)\b/i,
+  junior: /\b(?:junior|jr|associate)\b/i,
+  mid: /\b(?:mid|middle|intermediate)\b/i,
+  senior: /\b(?:senior|sr)\b/i,
+  staff: /\bstaff\b/i,
+  principal: /\bprincipal\b/i,
+  lead: /\b(?:lead|leader)\b/i,
+  manager: /\b(?:manager|head)\b/i,
+  senior_manager: /\b(?:senior|sr)\b.*\bmanager\b/i,
+  director: /\b(?:director|head|vp|vice president|chief)\b/i,
+};
+
+const wordsOf = (value: string) => value.toLowerCase().match(/[\p{L}\p{M}\p{N}]+/gu) ?? [];
+
+/** "Full time, permanent" without the words its own quote lacks: the model adds a usual one the description does not say. */
+function statedWords(field: ExtractedField<string> | null): string | undefined {
+  if (!field) return undefined;
+  const quote = wordsOf(field.quote);
+  // "month" is stated by "months", and the other way round.
+  const states = (word: string) => quote.some((q) => q === word || q === `${word}s` || `${q}s` === word);
+  const parts = field.value.split(/[,;/]/).map((part) =>
+    part
+      .split(/\s+/)
+      .filter((token) => wordsOf(token).length > 0 && wordsOf(token).every(states))
+      .join(' '),
+  );
+  return parts.filter(text).join(', ') || undefined;
+}
+
 type Answer = z.infer<typeof extractDetailsSchema>;
 
 const trackOf = (level: string) =>
@@ -53,7 +91,7 @@ function factsOf(answer: Answer, description: string): JobFacts {
   const currency = salary?.currency ?? '';
   const per = /^[A-Z]{3}$/.test(currency) ? minorPerMajor(currency) : 0;
   const stated: Record<keyof JobFacts, unknown> = {
-    employmentType: value(answer.employmentType),
+    employmentType: statedWords(keepCited(answer.employmentType)),
     salary: salary &&
       per > 0 && {
         minMinor: Math.round(salary.min * per),
@@ -85,7 +123,8 @@ export function detailsExtraction(ai: Pick<AiClient, 'generateStructured'>) {
     async extractDetails(workspaceId: string, description: string): Promise<ExtractedDetails> {
       const sources: Source[] = [{ id: 'description', kind: 'job_description', text: description }];
       const answer = await ai.generateStructured({ ...extractDetailsRequest(sources), workspaceId });
-      const level = keepCited(answer.seniority);
+      const named = keepCited(answer.seniority);
+      const level = named && LEVEL_WORDS[named.value].test(named.quote) ? named : null;
       const company = keepCited(answer.company, text);
       const track = level && trackOf(level.value);
       const facts = factsOf(answer, description);

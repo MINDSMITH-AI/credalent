@@ -68,7 +68,7 @@ import { StageLine } from '@/features/ranking';
 import { offJob, rankOf, type CandidateRow } from '@/features/ranking/domain/ranking.ts';
 import { ARCHIVE_SHOWN } from '@/features/people/domain/archive.ts';
 import type { ProfileActions } from '../domain/actions.ts';
-import type { CvRetryView, CvView } from '../domain/cvStatus.ts';
+import { IN_PROGRESS, inProgressCv, type CvRetryView, type CvView } from '../domain/cvStatus.ts';
 import type { ContradictionView } from '../domain/contradictions.ts';
 import type { DuplicateView } from '../domain/duplicates.ts';
 import type { NameView } from '../domain/name.ts';
@@ -269,8 +269,19 @@ export function CandidateProfile({
         )}
       </>
     );
-  const name = view.fileName ?? view.name ?? t('ranking.unnamed');
+  // "Unnamed applicant" on every page; the file tells two such people apart (AIV-P1-800).
+  const name = view.fileName
+    ? t('ranking.nameNotReadFile', { file: view.fileName })
+    : (view.name ?? t('ranking.unnamed'));
   const score = glance.row?.score ?? null;
+  // No score is on its way by itself now: the summary says where the CV stopped, and the Fit card does not repeat it.
+  const stopped =
+    view.fit.status === 'not_scored' &&
+    !!view.cv &&
+    !view.cv.held &&
+    !IN_PROGRESS.includes(view.cv.state) &&
+    !view.hired &&
+    !glance.row?.noEvidence;
   const notShared = view.needs.some((need) => need.notShared && need.proven < need.needed);
   const hasLeft = Boolean(score || children || notes || facts);
   return (
@@ -407,6 +418,11 @@ export function CandidateProfile({
           name={name}
           hired={view.hired}
           cvFacts={view.cvFacts}
+          cv={stopped ? view.cv : null}
+          retry={retry}
+          onAddName={
+            rename && view.fileName && !(view.cv && inProgressCv(view.cv)) ? () => rename.onOpenChange(true) : undefined
+          }
           requestedAt={actions?.requestedAt}
           requestState={actions?.requestState}
           requestFailure={actions?.requestFailure}
@@ -492,7 +508,7 @@ export function CandidateProfile({
                 <h2 id="fit" tabIndex={-1} className="scroll-mt-6 font-display text-section text-text">
                   {t('candidateProfile.fitTitle', { job: view.jobTitle })}
                 </h2>
-                <FitBlock fit={view.fit} cv={view.cv} name={name} retry={retry} />
+                <FitBlock fit={view.fit} cv={stopped ? null : view.cv} name={name} retry={retry} />
                 {feedback && view.resultId && (
                   <AiFeedback view={feedback({ subjectKind: 'ranking', subjectId: view.resultId })} />
                 )}

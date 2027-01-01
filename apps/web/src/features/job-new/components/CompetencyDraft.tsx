@@ -212,8 +212,9 @@ export function CompetencyDraft(props: CompetencyDraftProps) {
     needsJobType: null,
     empty: t('empty'),
     drafted: drafted && !result.competencies.some((c) => c.origin === 'from_description') ? t('none') : null,
-    failed: t('failed'),
-    budget: t('budget'),
+    // Said beside "Draft competencies", the button that was pressed (AIV-P1-800).
+    failed: null,
+    budget: null,
     copied:
       result.status === 'copied'
         ? result.template
@@ -224,7 +225,7 @@ export function CompetencyDraft(props: CompetencyDraftProps) {
     saveFailed: ta('saveFailed'),
     saveForbidden: ta('saveForbidden'),
   }[result.status];
-  const alert = ['failed', 'budget', 'copyFailed', 'saveFailed', 'saveForbidden'].includes(result.status);
+  const alert = ['copyFailed', 'saveFailed', 'saveForbidden'].includes(result.status);
   const suggestions = (list: readonly DraftRow[], label: string) =>
     list.length > 0 && (
       <ul aria-label={label} className="flex flex-col gap-2">

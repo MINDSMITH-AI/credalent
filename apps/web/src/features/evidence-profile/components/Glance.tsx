@@ -62,7 +62,9 @@ import {
 import type { NextRoundOffer } from '@/features/interviews/domain/interviews.ts';
 import type { CvFacts as Facts } from '../domain/cvFacts.ts';
 import { compareWith, suggestionLine } from '../domain/simple.ts';
+import type { CvRetryView, CvView } from '../domain/cvStatus.ts';
 import { CvFacts } from './CvFacts.tsx';
+import { CvStatusLine } from './CvStatusLine.tsx';
 import { icon } from './icon.tsx';
 
 const check = <CheckIcon className="size-3.5 shrink-0" />;
@@ -116,6 +118,9 @@ export function GlanceSummary({
   name,
   hired = false,
   cvFacts,
+  cv = null,
+  retry,
+  onAddName,
   actions,
   requestedAt = null,
   requestState = null,
@@ -131,6 +136,11 @@ export function GlanceSummary({
   /** Their hire is recorded for the job: the headline, with no suggestion beside it. */
   hired?: boolean | undefined;
   cvFacts: Facts | null;
+  /** Where the CV stopped, when nothing runs that could bring a score: said instead of promising one (AIV-P1-800). */
+  cv?: CvView | null;
+  retry?: CvRetryView | undefined;
+  /** Opens "Correct name", while the CV was read and no name is on record. */
+  onAddName?: (() => void) | undefined;
   /** "Choose for interview", "Add to shortlist" and "Request evidence", as the page offers them. */
   actions: ReactNode;
   /** A request sent and still waiting for the candidate (AIV-P1-466), ISO: the summary says so instead of asking again. */
@@ -293,12 +303,15 @@ export function GlanceSummary({
                 <ReviewBadge review="moreEvidence" label={t('ranking.suggestion.moreEvidence')} />
                 {waiting || t('ranking.noEvidence')}
               </>
+            ) : cv ? (
+              <CvStatusLine cv={cv} name={name} retry={retry} />
             ) : (
               <>
                 {t(row?.held ? 'evidence.cvStatus.notAssessed' : 'evidenceProfile.simple.notReady')}
                 <ValueBasis basis="not-available" label={t('ranking.notYetAvailable')} />
               </>
             )}
+            {onAddName && <Button onClick={onAddName}>{t('candidateProfile.name.add')}</Button>}
           </p>
         </Card>
       )}
