@@ -1,7 +1,7 @@
 // Which must-haves a CV mentions (AIV-P2-159). A mention is the candidate's claim: never a score, never "backed", never
 // stored or written to assessment. Pure; AIV-P2-155 reuses it.
 import { normaliseAlias } from '@credalent/jobs';
-import { isSkillMention, listItems, namesFromCv, overlaps } from './cv.ts';
+import { DENIED, isSkillMention, listItems, namesFromCv, overlaps } from './cv.ts';
 import { besideContacts, REFEREE, withoutEmails } from './cvContact.ts';
 import { targetSkills } from './skill-signals/classify.ts';
 
@@ -64,7 +64,6 @@ export function matchMentions(
 }
 
 const escape = (value: string) => value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-const DENIED = /\b(?:no(?![.-])|not|never|nor|none|zero|except|without|lack(?:s|ing)?|unfamiliar)\b|n['’]t\b/iu;
 const ENDS = /[.!?;]\s*$/u;
 const REFERENCES = /^\P{L}*(?:references?|referees?)\P{L}*$/iu;
 /** "Test automation:" or "TEST AUTOMATION": names a section, not what the person did. */

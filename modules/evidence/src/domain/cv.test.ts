@@ -1102,8 +1102,13 @@ describe('a name on line 1 is read with its contacts beside it', () => {
     ['Marina Plaza 050 000 0103\nnadia petrova', null],
     ['Falcon Offices +971 4 000 0103\nNadia', null],
     ['Home Tower nadia.petrova@example.com\nPETROVA, Nadia', null],
+    ['Marina Plaza marina.costa@example.com\nmarina costa', null],
+    ['Petro House nadia.petrova@example.com\nPETROVA, Nadia', null],
+    ['Home Address nadia.home@example.com\nnadia petrova', null],
+    ['Al Nahda nahda@example.com\nnadia petrova', null],
+    ['Nadia Petrova npetrova77@example.com', 'Nadia Petrova'],
   ])('%j never stands in for the name', (header, name) => {
-    const below = name ?? 'Experience\nFalcon Offices 2019 - 2026';
+    const below = name && !header.includes(name) ? name : 'Experience\nFalcon Offices 2019 - 2026';
     expect(nameFromCv(`${header}\n${below}`)).toBe(name);
   });
 
@@ -1158,6 +1163,14 @@ describe('statedLanguages', () => {
   it.each([
     [['Languages: Python, SQL', 'Frameworks: React', 'English market launch']],
     [['Built native iOS screens for Arabic right-to-left text']],
+    // SAFETY: mutation check: dropped the DENIED test -> the next two failed (the CV's opposite was stored)
+    [['Not fluent in Arabic']],
+    [['Languages', 'No Arabic']],
+    [['Led a team of native Arabic speakers']],
+    [['Hired fluent Arabic and English speakers for the help desk']],
+    [['Translated docs for bilingual Arabic/English users']],
+    [['Improved spoken English recognition by 12%']],
+    [['Took command of English sales']],
     [['Referee: Omar Haddad, native Arabic speaker']],
     [['References', 'Omar Haddad, native Arabic speaker']],
   ])('%j states none', (lines) => expect(languagesIn(lines)).toEqual([]));

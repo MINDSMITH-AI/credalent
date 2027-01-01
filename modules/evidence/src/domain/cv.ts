@@ -126,13 +126,17 @@ export function nameFromCv(text: string): string | null {
  * The name on the CV's first line with an address joined after it ("Nadia Petrova nadia.petrova@example.com"),
  * AIV-P1-800. Asked only when no line is a name on its own.
  */
-// SAFETY: taken only when the address holds a part of it. A place beside a phone or an address is never the person: their
-// real name would then go to the model (AGENTS.md 1.2), where no name stops the parse and asks a person for it.
+// SAFETY: taken only when the address spells it: whole, first and last, or one of them as an initial. A place beside a
+// phone or an address is never the person: their real name would then go to the model (AGENTS.md 1.2), where no name
+// stops the parse and asks a person for it.
 function nameBesideContact(text: string): string | null {
   const [, before = '', address = ''] = ADDRESS_AFTER.exec(headerOf(text)[0] ?? '') ?? [];
   const name = latinNameIn(before, true);
-  const own = address.toLowerCase();
-  return name && partsOf(name).some((part) => part.length > 2 && own.includes(part)) ? name : null;
+  const parts = name ? partsOf(name) : [];
+  const [first, last] = [parts[0], parts.at(-1)];
+  if (!first || !last || parts.length < 2) return null;
+  const spelled = [parts.join(''), first + last, last + first, first.slice(0, 1) + last, first + last.slice(0, 1)];
+  return spelled.includes(address.toLowerCase().replace(/[^\p{L}]/gu, '')) ? name : null;
 }
 
 /**
@@ -546,6 +550,10 @@ const SPOKEN = new RegExp(
   String.raw`${LEADING}[ :(]{1,3}(?:${inCases(JOINING)} ){0,4}${LIST}(?: ${inCases(['speaker', 'fluently'])}|\))?|${LIST} ?[(:–—-]? ?${inCases(SPEAKING)}(?: ${inCases(['speaker'])})?\)?`,
   'gu',
 );
+/** Words that deny what follows them. */
+export const DENIED = /\b(?:no(?![.-])|not|never|nor|none|zero|except|without|lack(?:s|ing)?|unfamiliar)\b|n['’]t\b/iu;
+/** What may follow a statement of a language: another word makes it about something else ("native Arabic speakers"). */
+const GOES_ON = /^\s+(?!(?:and|or|but|with|for|in|at|to|from|as|since|well|\p{L}+ly)(?!\p{L}))\p{L}/iu;
 const REFERENCES = /^\P{L}*(?:references?|referees?)\P{L}*$/iu;
 const MAX_LANGUAGE_WORDS = 6;
 
@@ -576,11 +584,16 @@ export function statedLanguages(text: string): Located[] {
       : [];
     const listed = entries.filter(
       ({ value }) =>
-        NAMES_LANGUAGE.test(value) && value.replace(/\([^)]{0,80}\)/g, '').split(/\s+/).length <= MAX_LANGUAGE_WORDS,
+        NAMES_LANGUAGE.test(value) &&
+        !DENIED.test(value.slice(0, value.search(NAMES_LANGUAGE))) &&
+        value.replace(/\([^)]{0,80}\)/g, '').split(/\s+/).length <= MAX_LANGUAGE_WORDS,
     );
     found.push(...listed);
     if (listed.length === 0 && names && !REFEREE.test(line)) {
-      const spoken = [...line.matchAll(SPOKEN)];
+      // SAFETY: only the words of the language are stored, so what denies them or makes them someone else's is read first.
+      const spoken = [...line.matchAll(SPOKEN)].filter(
+        (m) => !DENIED.test(line.slice(0, m.index)) && !GOES_ON.test(line.slice(m.index + m[0].length)),
+      );
       // A line that is a language alone ("English"), as another column's lines can part it from its heading.
       const alone = spoken.length === 0 && !/\d/u.test(line) && isBareLanguage(line) ? line.matchAll(/\S.*\S/gu) : [];
       for (const m of [...spoken, ...alone])
