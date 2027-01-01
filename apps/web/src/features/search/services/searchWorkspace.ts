@@ -5,7 +5,7 @@ import { log } from '@credalent/observability';
 import { unstable_rethrow } from 'next/navigation';
 import { shownProvenance } from '@/features/evidence-profile/domain/evidenceCards.ts';
 import { evidenceAnchor, profileHref } from '@/features/evidence-profile/domain/profile.ts';
-import { apartOf } from '@/server/apart';
+import { tellApart } from '@/features/ranking/domain/tellApart.ts';
 import { getEvidence } from '@/server/evidence';
 import { getIntake } from '@/server/intake';
 import { getJobs } from '@/server/jobs';
@@ -44,13 +44,13 @@ export async function searchWorkspace(input: unknown): Promise<Omit<SearchResult
         job: (jobId) => `/app/jobs/${jobId}`,
         person: profileHref,
       });
-      // Of everyone the member can see: a namesake past the results shown still needs telling apart.
-      const apart = found.candidates.length
-        ? await apartOf(
-            ctx,
-            jobs.flatMap((job) => job.applicants),
-          )
-        : new Map();
+      // By when each was added, never an address: a result names no contact detail. Of everyone the member can see, as a
+      // namesake past the results shown still needs telling apart.
+      const apart = tellApart(
+        jobs.flatMap((job) =>
+          job.applicants.map((a) => ({ personId: a.personId, name: a.displayName, addedAt: a.receivedAt })),
+        ),
+      );
       return {
         ...found,
         candidates: found.candidates.map((c) => {

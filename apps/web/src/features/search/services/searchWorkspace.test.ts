@@ -12,7 +12,6 @@ const fake = vi.hoisted(() => ({
   evidence: vi.fn(),
   people: vi.fn(),
 }));
-vi.mock('@/server/people', () => ({ getCandidates: () => ({ getPeople: fake.people }) }));
 vi.mock('@/server/workspace', () => ({ inActiveWorkspace: fake.workspace }));
 vi.mock('@/server/jobs', () => ({ getJobs: () => ({ listJobs: fake.jobs }) }));
 vi.mock('@/server/intake', () => ({ getIntake: () => ({ listApplicationsForJob: fake.list }) }));
@@ -67,29 +66,19 @@ describe('searchWorkspace', () => {
   });
 
   // AIV-P1-799 (R5). mutation check: dropped `apart` from the results -> this test failed
-  it('tells two people of one name apart, as the lists do: by address for a recruiter, by date for a hiring owner', async () => {
-    fake.list.mockResolvedValue([arjun('p-1', '10'), arjun('p-2', '12')]);
-    fake.people.mockResolvedValue(
-      new Map([
-        ['p-1', { emails: ['arjun.menon@example.com'] }],
-        ['p-2', { emails: ['a.menon@example.com'] }],
-      ]),
-    );
-    expect((await searchWorkspace({ query: 'arjun' }))?.candidates.map((c) => c.apart)).toEqual([
-      { email: 'arjun.menon@example.com' },
-      { email: 'a.menon@example.com' },
-    ]);
-    fake.people.mockClear();
-    fake.workspace.mockImplementation(async (fn: (c: object) => Promise<unknown>) => ({
-      value: await fn({ ...ctx, role: 'hiring_owner' }),
-    }));
-    expect((await searchWorkspace({ query: 'arjun' }))?.candidates.map((c) => c.apart)).toEqual([
-      { addedAt: new Date('2026-11-10T08:00:00Z') },
-      { addedAt: new Date('2026-11-12T08:00:00Z') },
-    ]);
-    // SAFETY: an address is never read for a job-scoped member (AGENTS.md 1.9).
-    expect(fake.people).not.toHaveBeenCalled();
-  });
+  it.each(['recruiter', 'hiring_owner'])(
+    'tells a %s two people of one name apart by when each was added',
+    async (role) => {
+      fake.workspace.mockImplementation(async (fn: (c: object) => Promise<unknown>) => ({
+        value: await fn({ ...ctx, role }),
+      }));
+      fake.list.mockResolvedValue([arjun('p-1', '10'), arjun('p-2', '12')]);
+      expect((await searchWorkspace({ query: 'arjun' }))?.candidates.map((c) => c.apart)).toEqual([
+        { addedAt: new Date('2026-11-10T08:00:00Z') },
+        { addedAt: new Date('2026-11-12T08:00:00Z') },
+      ]);
+    },
+  );
 
   it('reads nothing for an empty query, and is null with no workspace', async () => {
     fake.workspace.mockReset();

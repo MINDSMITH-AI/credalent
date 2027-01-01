@@ -161,6 +161,24 @@ describe('listHiredCandidateIds for one job: the profile\'s "Hired"', () => {
   });
 });
 
+describe('listHiresForJobs: "Hired" on every list (AIV-P1-799)', () => {
+  it('tells of a hire only on jobs the member sees, and asks about no job without one', async () => {
+    const { useCases, store, ports } = setup({ jobsFor: vi.fn(async () => new Map([[JOB.jobId, JOB]])) });
+    store.listHired.mockResolvedValue([
+      { candidateId: SARA, jobId: JOB.jobId },
+      { candidateId: ARJUN, jobId: 'another-job' },
+      { candidateId: HUDA, jobId: 'not-asked' },
+    ]);
+    expect(await useCases.listHiresForJobs(ctxAs('hiring_owner'), [JOB.jobId, 'another-job', 'no-hire'])).toEqual(
+      new Map([[JOB.jobId, SARA]]),
+    );
+    expect(ports.jobsFor).toHaveBeenCalledExactlyOnceWith(ctxAs('hiring_owner'), 'candidate.view', [
+      JOB.jobId,
+      'another-job',
+    ]);
+  });
+});
+
 describe('createPack', () => {
   it('stores a ready pack on the approved rubric version with a snapshot per member, and announces it', async () => {
     const { useCases, store, ports } = setup();

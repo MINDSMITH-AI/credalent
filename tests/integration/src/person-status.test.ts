@@ -114,11 +114,15 @@ async function everyPage(id: string, packId?: string) {
   const inbox = await load<{ rows: { personId: string }[] }>('features/inbox/services/loadInbox.ts', 'loadInbox', {
     needsLook: true,
   });
-  const interviews = await load<{ completed: { candidateId: string; jobId: string; nextRound: unknown }[] }>(
+  const interviews = await load<{ completed: { applicationId: string; nextRound: unknown }[] }>(
     'features/interviews/services/loadInterviews.ts',
     'loadInterviews',
   );
-  const held = interviews.completed.filter((i) => i.candidateId === id && i.jobId === jobId);
+  // By application: an interview keeps the id of the person it was held with, a merged one's too.
+  const [application] = await admin.execute<{ id: string }>(
+    sql`select id from intake.application where job_id = ${jobId} and person_id = ${id}`,
+  );
+  const held = interviews.completed.filter((i) => i.applicationId === application?.id);
 
   const evidence = await load<Evidence>('features/job-evidence/services/loadJobEvidence.ts', 'loadJobEvidence', jobId);
   const groupOfRequest = await from<(row: unknown) => string | null>(
@@ -319,6 +323,16 @@ describe("Scenario: R2 A merged person's answered request", () => {
     await ask(omar, 'answered');
     await merge(maria, omar);
     expect(await pages(maria)).toEqual(answered);
+    // And through every page: her answer is the next thing to review, and nobody asks her again.
+    expect(await everyPage(maria)).toMatchObject({
+      candidates: 'in process: reviewAnswers',
+      ranking: 'in process: reviewAnswers',
+      pipeline: 'applied',
+      inbox: 'in process: new',
+      evidence: 'replied',
+      interviews: 'no next round',
+      profile: 'in process',
+    });
   });
 
   it.each(['draft', 'sent'] as const)(
@@ -335,4 +349,37 @@ describe("Scenario: R2 A merged person's answered request", () => {
       expect((await pages(daniel)).evidence).toBe('answered');
     },
   );
+
+  it('goes home on undo when the person who stayed was asked again since', async () => {
+    const [fatima, daniel] = [await personId('Fatima Al Hammadi'), await personId('Daniel Novak')];
+    await ask(fatima, 'sent');
+    await ask(daniel, 'answered');
+    const own = async (who: string) => [
+      ...(await admin.execute<{ id: string; status: string }>(
+        sql`select id, status from evidence.request where candidate_id = ${who} and job_id = ${jobId} order by created_at`,
+      )),
+    ];
+    const [[first], [theirs]] = [await own(fatima), await own(daniel)];
+    const { mergeId } = await merge(fatima, daniel);
+    // Daniel proves his GitHub account through his request while the two are one person.
+    await admin.execute(sql`insert into evidence.github_proof_state (workspace_id, request_id, state_hash, expires_at, used_at)
+      values (${gulf}, ${theirs?.id ?? ''}, ${'a'.repeat(64)}, '2026-11-22T09:00:00Z', '2026-11-22T09:00:00Z')`);
+    await admin.execute(sql`insert into evidence.github_proof (workspace_id, candidate_id, request_id, account_id, login, proven_at)
+      values (${gulf}, ${fatima}, ${theirs?.id ?? ''}, 4242, 'daniel-novak', '2026-11-22T09:00:00Z')`);
+    await admin.execute(sql`update evidence.request set status = 'closed' where id = ${theirs?.id ?? ''}`);
+    await admin.execute(sql`insert into evidence.request
+      (id, workspace_id, candidate_id, job_id, requested_by, status, sent_at, created_at)
+      values (gen_random_uuid(), ${gulf}, ${fatima}, ${jobId}, ${web.userId}, 'sent', '2026-11-22T09:00:00Z', '2026-11-22T08:00:00Z')`);
+    const candidates = await contract<CandidatesContract>('people', 'getCandidates');
+    await inWorkspace((ctx) => candidates.unmergePeople(ctx, mergeId, 'Synthetic: two people after all'));
+    expect(await own(daniel)).toEqual([{ id: theirs?.id, status: 'closed' }]);
+    const proofs = await admin.execute<{ candidate_id: string }>(
+      sql`select candidate_id from evidence.github_proof where request_id = ${theirs?.id ?? ''}`,
+    );
+    expect([...proofs]).toEqual([{ candidate_id: daniel }]);
+    expect(await own(fatima)).toEqual([
+      { id: first?.id, status: 'closed' },
+      { id: expect.any(String), status: 'sent' },
+    ]);
+  });
 });

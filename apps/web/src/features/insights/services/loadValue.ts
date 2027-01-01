@@ -28,13 +28,12 @@ async function loadMetrics(): Promise<Metrics | null> {
       const hires = await getDecisions().listHiresForJobs(ctx, [...new Set(dashboard.thin.map((t) => t.jobId))]);
       return {
         ...dashboard,
-        thin: dashboard.thin.map((t) => ({
-          ...t,
-          // Whom to ask: nobody asks the person hired (AIV-P1-799).
-          candidates: t.unbacked
-            .filter((candidateId) => candidateId !== hires.get(t.jobId))
-            .map((candidateId) => ({ candidateId, name: names.get(candidateId) ?? null })),
-        })),
+        // Whom to ask: nobody asks the person hired, and a row left with nobody to ask is not a gap to close (AIV-P1-799).
+        thin: dashboard.thin.flatMap((t) => {
+          const ask = t.unbacked.filter((candidateId) => candidateId !== hires.get(t.jobId));
+          const candidates = ask.map((candidateId) => ({ candidateId, name: names.get(candidateId) ?? null }));
+          return candidates.length ? [{ ...t, candidates }] : [];
+        }),
       };
     });
     return result && { status: 'ready', ...result.value };

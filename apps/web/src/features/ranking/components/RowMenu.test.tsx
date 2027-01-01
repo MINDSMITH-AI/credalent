@@ -64,3 +64,21 @@ describe('RowMenu: Re-read CV and links (AIV-P1-703)', () => {
     expect(view.onOpen).not.toHaveBeenCalled();
   });
 });
+
+// AIV-P1-799 (R34). mutation check: left `plan` out of the step's action -> this test failed (a link, nothing planned)
+describe('RowMenu: the next round', () => {
+  it('"Schedule Round 2" plans the round the person was advanced to', async () => {
+    const onPlan = vi.fn();
+    const interview = { id: 'i-1', round: 1, roundName: null, status: 'completed', scheduledAt: null, today: false };
+    const advanced = { ...row, reread: undefined, stage: 'round2_shortlist', interview } as unknown as CandidateRow;
+    render(
+      <IntlProvider {...intl}>
+        <RowMenu row={advanced} jobId="j1" planNext={{ pending: false, outcome: null, interviewId: null, onPlan }} />
+      </IntlProvider>,
+    );
+    const user = userEvent.setup();
+    await user.click(screen.getByRole('button', { name: /more actions for fatima/i }));
+    await user.click(await screen.findByRole('menuitem', { name: /^Schedule Round 2/ }));
+    expect(onPlan).toHaveBeenCalledExactlyOnceWith('i-1');
+  });
+});

@@ -7,6 +7,7 @@ import { offJob } from '@/features/ranking/domain/ranking.ts';
 import { getDecisions } from '@/server/decisions';
 import { getIntake } from '@/server/intake';
 import { getJobs } from '@/server/jobs';
+import { survivorsOf } from '@/server/people';
 import { getWorkspaces, inActiveWorkspace } from '@/server/workspace';
 import type { Undecided } from '../domain/closeJob.ts';
 
@@ -25,17 +26,25 @@ export async function loadUndecided(input: unknown): Promise<Undecided | null> {
       const job = await getJobs().getJob(ctx, parsed.data);
       if (!job) return null;
       await getWorkspaces().authorize(ctx, 'candidate.message', { jobId: job.id, clientId: job.clientId });
-      const hired = new Set<string>();
-      const latest = new Map<string, { decision: string; decidedAt: Date }>();
+      const hired = (await getDecisions().listHiresForJobs(ctx, [job.id])).get(job.id);
+      const decided: { candidateId: string; decision: string; decidedAt: Date }[] = [];
       // shortcut: reads each decided pack in full, as the job header does; add the decided ids to listPacks' summary when
       // the decisions contract next changes.
       for (const { id, status } of await getDecisions().listPacks(ctx, job.id)) {
         const pack = status === 'decided' ? await getDecisions().getPack(ctx, id) : null;
-        for (const h of pack?.hires ?? []) hired.add(h.candidateId);
-        for (const d of pack?.decisions ?? [])
-          if (d.decidedAt >= (latest.get(d.candidateId)?.decidedAt ?? d.decidedAt)) latest.set(d.candidateId, d);
+        decided.push(...(pack?.decisions ?? []));
       }
-      const answered = (personId: string) => hired.has(personId) || latest.get(personId)?.decision === 'do_not_advance';
+      // A decision keeps the id it was recorded with; it is read as the person's who holds it now (AIV-P1-799).
+      const now = await survivorsOf(
+        ctx,
+        decided.map((d) => d.candidateId),
+      );
+      const latest = new Map<string, (typeof decided)[number]>();
+      for (const d of decided) {
+        const who = now.get(d.candidateId) ?? d.candidateId;
+        if (d.decidedAt >= (latest.get(who)?.decidedAt ?? d.decidedAt)) latest.set(who, d);
+      }
+      const answered = (personId: string) => personId === hired || latest.get(personId)?.decision === 'do_not_advance';
       const waiting = (await getIntake().listApplicationsForJob(ctx, job.id)).filter(
         (a) => !offJob(a.stage) && !answered(a.personId),
       );

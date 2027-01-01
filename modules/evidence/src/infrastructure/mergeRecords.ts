@@ -103,6 +103,44 @@ async function exchange(tx: Tx, workspaceId: string, a: string, b: string) {
 }
 
 /**
+ * An exchange undone: each request goes back to its own person, whatever happened to it since. One that is open again
+ * for a person asked anew meanwhile goes back closed, as the newer request replaced it.
+ */
+// SAFETY: two people after an undo never hold each other's request (AIV-P1-799).
+// SAFETY: mutation check: left the pair exchanged when the survivor was asked again -> person-status.test.ts "asked
+// again since" failed (Daniel's request stayed on Fatima).
+async function giveBack(
+  tx: Tx,
+  workspaceId: string,
+  pair: Moved['exchangedRequests'][number],
+  fromId: string,
+  toId: string,
+) {
+  const one = (id: string) => and(eq(request.workspaceId, workspaceId), eq(request.id, id));
+  const [theirs] = await tx
+    .select({ status: request.status, jobId: request.jobId })
+    .from(request)
+    .where(one(pair.survivor))
+    .for('update');
+  await tx.update(request).set({ status: 'closed' }).where(one(pair.survivor));
+  await tx.update(request).set({ candidateId: fromId }).where(one(pair.merged));
+  await tx.update(request).set({ candidateId: toId }).where(one(pair.survivor));
+  if (!theirs || theirs.status === 'closed') return;
+  const [newer] = await tx
+    .select({ id: request.id })
+    .from(request)
+    .where(
+      and(
+        eq(request.workspaceId, workspaceId),
+        eq(request.candidateId, toId),
+        eq(request.jobId, theirs.jobId),
+        ne(request.status, 'closed'),
+      ),
+    );
+  if (!newer) await tx.update(request).set({ status: theirs.status }).where(one(pair.survivor));
+}
+
+/**
  * Where both people have an open request for one job, the survivor keeps the one that got further (AIV-P1-799): a draft
  * or an unanswered question of theirs never hides the other's answer. Theirs waits on the merged record for an undo.
  */
@@ -121,7 +159,9 @@ async function exchangeRequests(tx: Tx, workspaceId: string, fromId: string, toI
         ne(request.status, 'closed'),
       ),
     )
-    .orderBy(asc(request.id));
+    .orderBy(asc(request.id))
+    // An answer arriving now waits, so the two are compared as they are moved.
+    .for('update');
   const exchanged: Moved['exchangedRequests'] = [];
   for (const merged of open.filter((r) => r.candidateId === fromId)) {
     const survivor = open.find((r) => r.candidateId === toId && r.jobId === merged.jobId);
@@ -234,16 +274,14 @@ export function createEvidenceRecords(now: () => Date = () => new Date()) {
     async restore(tx: Tx, workspaceId: string, fromId: string, toId: string, stored: unknown, mergeId: string) {
       const moved = movedSchema.parse(stored);
       for (const id of moved.sourceIds) await moveSource(tx, workspaceId, id, toId, fromId);
-      for (const { merged, survivor } of moved.exchangedRequests)
-        try {
-          await tx.transaction((sp) => exchange(sp, workspaceId, survivor, merged));
-        } catch (error) {
-          // The survivor was asked again since: their new open request stays, and the two stay as the merge left them.
-          if (!kept(error)) throw error;
-        }
+      for (const pair of moved.exchangedRequests) await giveBack(tx, workspaceId, pair, fromId, toId);
       if (moved.requestIds.length > 0) await moveRequests(tx, workspaceId, toId, fromId, moved.requestIds);
       // Also a proof recorded after the merge through a request that goes back.
-      await moveProofs(tx, workspaceId, toId, fromId, [...moved.proofRequestIds, ...moved.requestIds]);
+      await moveProofs(tx, workspaceId, toId, fromId, [
+        ...moved.proofRequestIds,
+        ...moved.requestIds,
+        ...moved.exchangedRequests.map((e) => e.merged),
+      ]);
       await moveKept(tx, workspaceId, toId, fromId, moved.kept);
       await reassess(tx, workspaceId, fromId, `unmerge:${mergeId}:${fromId}`);
       await reassess(tx, workspaceId, toId, `unmerge:${mergeId}:${toId}`);

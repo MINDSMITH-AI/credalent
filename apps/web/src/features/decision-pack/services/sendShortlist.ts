@@ -156,7 +156,10 @@ async function reusablePack(ctx: WorkspaceContext, jobId: string, candidateIds: 
   const packs = [];
   for (const pack of await decisions.listPacks(ctx, jobId))
     packs.push({ ...pack, shared: (await decisions.listShares(ctx, pack.id)).length > 0 });
-  return reusablePackId(packs, candidateIds);
+  const found = reusablePackId(packs, candidateIds);
+  // A member merged since is stored under the id they joined with, which the shared view names: a new pack is made then.
+  const members = found ? ((await decisions.getPack(ctx, found))?.members ?? []) : [];
+  return members.every((m) => candidateIds.includes(m.candidateId)) ? found : null;
 }
 
 const previewInput = z.strictObject({

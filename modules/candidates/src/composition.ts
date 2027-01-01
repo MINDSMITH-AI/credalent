@@ -25,8 +25,6 @@ import { PersonCreatedV1, type CandidatesContract } from './contracts/index.ts';
 import { isEmailOnFile, UNNAMED_APPLICANT } from './domain/person.ts';
 import { checkCode, deletionCodeHash, issued, onOpen } from './domain/deletionCode.ts';
 import { candidateStore, deletionStore, noteStore, notWithdrawn } from './infrastructure/repository.ts';
-
-export { survivorsAsSystem } from './infrastructure/repository.ts';
 import { approveErasure, erasureStuck, readErasureProgress, rerunErasure } from './infrastructure/erasure.ts';
 import {
   duePrivacyLapses,
@@ -36,6 +34,8 @@ import {
   type CorrectionBell,
 } from './infrastructure/privacyRequests.ts';
 import { deletionRequest, outbox, person as personTable } from './infrastructure/schema.ts';
+
+export { survivorsAsSystem } from './infrastructure/repository.ts';
 
 export { approveErasure, candidatesErasure as personErasure, createErasureHandlers } from './infrastructure/erasure.ts';
 // AIV-P5-061: "Correct my data".
