@@ -159,12 +159,17 @@ async function jobItems(
   });
   const members = partlyShared.length ? await getDecisions().listPacksForJobs(ctx, partlyShared) : null;
   const applied = await getIntake().listApplicationsForJobs(ctx, ids);
+  // A hire is on a pack, so with none there is nobody to read.
+  const withHire = ids.filter((id) => packs.get(id)?.some((p) => p.hired));
+  const hires = withHire.length ? await getDecisions().listHiresForJobs(ctx, withHire) : new Map<string, string>();
   // The Inbox's applications: intake stage new or first pass done (it lists by stage, not by assessment).
   // An archived person is out of the Inbox and its count (listNewApplications), so out of this one too.
   const inboxOf = new Map(
     [...applied].map(([id, all]) => [
       id,
-      all.filter((a) => (a.stage === 'new' || a.stage === 'first_pass_done') && !a.archivedAt),
+      all.filter(
+        (a) => (a.stage === 'new' || a.stage === 'first_pass_done') && !a.archivedAt && hires.get(id) !== a.personId,
+      ),
     ]),
   );
   // AIV-P1-267: whose CV a person must read, as the Inbox reads it, so the two counts agree.
@@ -226,7 +231,7 @@ async function jobItems(
         : ranking,
       jobPacks,
       sends,
-      onJob.reduce((sum, p) => sum + (p.hired ?? 0), 0),
+      hires.get(job.id),
     );
     jobs.push(card);
     if (!sends) continue;
@@ -304,7 +309,7 @@ async function jobItems(
       ...(roundCard ? onRounds.map((i) => i.candidateId) : []),
       ...(applied.get(job.id) ?? []).flatMap((a) => (invited.has(a.applicationId) ? [a.personId] : [])),
     ]);
-    const waits = looksOnly ? null : undecidedItem(job, applied.get(job.id) ?? [], named);
+    const waits = looksOnly ? null : undecidedItem(job, applied.get(job.id) ?? [], named, hires.get(job.id));
     if (waits) undecided.push(waits);
   }
   const triage: Unaged<YouItem>[] = arrivals.length
@@ -358,23 +363,22 @@ async function scorecards(
   titles: Titles,
   ongoing: InterviewView[],
 ): Promise<Unaged<YouItem>[]> {
-  const mine = ongoing.filter((i) => i.interviewerUserId === ctx.userId);
+  // Before the rows are read: each one costs its job, names and rubric.
+  const mine = ongoing.filter((i) => i.interviewerUserId === ctx.userId && scorecardDue(i, ctx.userId));
   const created = new Map(mine.map((i) => [i.id, i.createdAt]));
-  return (await toInterviewRows(ctx, mine, now))
-    .filter((r) => scorecardDue(r, ctx.userId))
-    .map((r) => ({
-      kind: 'scorecard',
-      key: `scorecard-${r.id}`,
-      jobId: r.jobId,
-      interviewId: r.id,
-      job: titles.get(r.jobId) ?? r.job,
-      candidate: r.candidate,
-      round: r.round,
-      scheduledAt: r.scheduledAt,
-      today: r.today,
-      // One started with no booked time waits from when it was planned.
-      since: r.scheduledAt ? new Date(r.scheduledAt) : (created.get(r.id) ?? now),
-    }));
+  return (await toInterviewRows(ctx, mine, now)).map((r) => ({
+    kind: 'scorecard',
+    key: `scorecard-${r.id}`,
+    jobId: r.jobId,
+    interviewId: r.id,
+    job: titles.get(r.jobId) ?? r.job,
+    candidate: r.candidate,
+    round: r.round,
+    scheduledAt: r.scheduledAt,
+    today: r.today,
+    // One started with no booked time waits from when it was planned.
+    since: r.scheduledAt ? new Date(r.scheduledAt) : (created.get(r.id) ?? now),
+  }));
 }
 
 /**

@@ -66,13 +66,13 @@ describe('withNextRounds (AIV-P2-096)', () => {
     const last = held({ id: 'i3', applicationId: 'a3', round: 3 });
     const planned = held({ id: 'i4', applicationId: 'a4' });
     const rows = [first, last, planned, held({ id: 'i5', applicationId: 'a4', round: 2, status: 'to_schedule' })];
-    expect(withNextRounds([first, last, planned], rows, plans).map((r) => r.nextRound)).toEqual([
-      { round: 2, name: null },
-      null,
-      null,
-    ]);
+    expect(
+      withNextRounds([first, last, planned], rows, plans, new Set(['a1', 'a3', 'a4'])).map((r) => r.nextRound),
+    ).toEqual([{ round: 2, name: null }, null, null]);
     // No plan read (a member who cannot plan rounds): nothing is offered.
-    expect(withNextRounds([first], [first], new Map())[0]?.nextRound).toBeNull();
+    expect(withNextRounds([first], [first], new Map(), new Set(['a1']))[0]?.nextRound).toBeNull();
+    // AIV-P1-799: hired, decided against or off the job: no round is offered.
+    expect(withNextRounds([first], [first], plans, new Set())[0]?.nextRound).toBeNull();
   });
 });
 

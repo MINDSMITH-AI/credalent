@@ -15,6 +15,7 @@ import { getTeams } from '@/server/teams';
 import { getWorkspaces, inActiveWorkspace, workspaceTimeZone } from '@/server/workspace';
 import {
   inListOrder,
+  mayMeetAgain,
   scorecardDue,
   sameDay,
   withNextRounds,
@@ -37,8 +38,8 @@ export async function toInterviewRows(
   interviews: InterviewView[],
   now: Date,
 ): Promise<InterviewRow[]> {
-  const timeZone = await workspaceTimeZone(ctx);
   if (!interviews.length) return [];
+  const timeZone = await workspaceTimeZone(ctx);
   // One after another: they share the request's one transaction.
   const jobIds = [...new Set(interviews.map((i) => i.jobId))];
   // shortcut: reads the workspace's jobs whole for a few titles; add the title to the jobs contract's `jobsFor` if a
@@ -153,6 +154,17 @@ async function nextRoundPlans(ctx: WorkspaceContext, completed: InterviewView[])
       );
   }
   return plans;
+}
+
+/** The applications on these jobs another round may still be offered to (`mayMeetAgain`, AIV-P1-799). */
+async function openToRounds(ctx: WorkspaceContext, completed: InterviewView[]) {
+  const jobIds = [...new Set(completed.map((i) => i.jobId))];
+  const hires = await getDecisions().listHiresForJobs(ctx, jobIds);
+  return new Set(
+    [...(await getIntake().listApplicationsForJobs(ctx, jobIds))].flatMap(([jobId, applications]) =>
+      applications.flatMap((a) => (mayMeetAgain(a.stage, hires.get(jobId) === a.personId) ? [a.applicationId] : [])),
+    ),
+  );
 }
 
 /**
@@ -299,6 +311,7 @@ export async function loadInterviews(jobId?: string, now = new Date()): Promise<
     const held = await toInterviewRows(ctx, completed, now);
     const joins = recruits(ctx.role) ? await ownerJoins(ctx, waiting) : new Map();
     const plans = recruits(ctx.role) ? await nextRoundPlans(ctx, completed) : new Map();
+    const openTo = plans.size ? await openToRounds(ctx, completed) : new Set<string>();
     const cancelled = await toInterviewRows(ctx, await list('cancelled'), now);
     const all = [...ongoing, ...held];
     const facts = jobId ? (row: InterviewRow) => row : await calendarFacts(ctx, [...all, ...cancelled]);
@@ -306,7 +319,7 @@ export async function loadInterviews(jobId?: string, now = new Date()): Promise<
       now: now.toISOString(),
       // "2 of 3 scorecards in" on a round with several interviewers (AIV-P1-281).
       ongoing: inListOrder(withPanels(ongoing, all)).map((r) => facts({ ...r, ownerJoin: joins.get(r.id) ?? null })),
-      completed: withNextRounds(withPanels(held, all), all, plans).map(facts),
+      completed: withNextRounds(withPanels(held, all), all, plans, openTo).map(facts),
       cancelled: cancelled.map((r) =>
         facts({
           ...r,

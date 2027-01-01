@@ -35,6 +35,8 @@ import {
 } from './infrastructure/privacyRequests.ts';
 import { deletionRequest, outbox, person as personTable } from './infrastructure/schema.ts';
 
+export { survivorsAsSystem } from './infrastructure/repository.ts';
+
 export { approveErasure, candidatesErasure as personErasure, createErasureHandlers } from './infrastructure/erasure.ts';
 // AIV-P5-061: "Correct my data".
 export {

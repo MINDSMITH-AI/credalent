@@ -207,18 +207,60 @@ describe('People', () => {
     expect(screen.queryByRole('columnheader', { name: 'Next step' })).toBeNull();
   });
 
-  it("counts the status tabs and the pipeline from the job's people, and Hired has no figure", () => {
+  it("counts the status tabs and the pipeline from the job's people", () => {
     show(ready());
     expect(screen.getByRole('radio', { name: 'All 1' })).toBeTruthy();
     expect(screen.getByRole('radio', { name: 'Awaiting evidence 1' })).toBeTruthy();
     expect(screen.getByRole('radio', { name: 'Ready 0' })).toBeTruthy();
-    const pipeline = screen.getByText('Hired · not yet available').closest('ol') as HTMLElement;
+    const pipeline = screen.getByText('Hired').closest('ol') as HTMLElement;
     expect(within(pipeline).getByText('New').parentElement?.textContent).toContain('1');
     // The counts carry their basis (AGENTS.md 1.7), and the list can be searched by name.
     expect(screen.getByText('Observed')).toBeTruthy();
     expect(screen.getByRole('searchbox', { name: 'Search by name' })).toBeTruthy();
-    expect(within(pipeline).getByText('Hired · not yet available').parentElement?.textContent).toContain('—');
+    expect(within(pipeline).getByText('Hired').parentElement?.textContent).toContain('0');
     expect(screen.getByRole('button', { name: 'Who has been waiting longest?' })).toBeTruthy();
+  });
+
+  // AIV-P1-799 (R1)
+  it('reads a hired person as hired: counted in the pipeline, with no next step', () => {
+    show(
+      view(
+        toPeople([
+          {
+            id: 'j-ai',
+            title: 'Senior AI Engineer',
+            rows: [{ ...sara('a1', 68), stage: 'round2_shortlist', hired: true }],
+          },
+        ]),
+      ),
+    );
+    const pipeline = screen.getByRole('link', { name: /Hired/ });
+    expect(pipeline.textContent).toContain('1');
+    expect(screen.getByRole('cell', { name: 'Hired' })).toBeTruthy();
+    expect(screen.queryByText(/Schedule Round/)).toBeNull();
+  });
+
+  // AIV-P1-799 (R34). mutation check: rendered the step as its link, as it was -> this test failed
+  it('"Schedule Round 2" plans the round the person was advanced to, in one press', async () => {
+    const onPlan = vi.fn();
+    const interview = {
+      id: 'i-1',
+      round: 1,
+      roundName: null,
+      status: 'completed',
+      scheduledAt: null,
+      today: false,
+    } as const;
+    const people = toPeople([
+      { id: 'j-ai', title: 'Senior AI Engineer', rows: [{ ...sara('a1', 68), stage: 'round2_shortlist', interview }] },
+    ]);
+    render(
+      <IntlProvider {...intl}>
+        <People view={view(people)} planNext={{ pending: false, outcome: null, interviewId: null, onPlan }} />
+      </IntlProvider>,
+    );
+    await userEvent.click(screen.getByRole('button', { name: /^Schedule Round 2/ }));
+    expect(onPlan).toHaveBeenCalledExactlyOnceWith('i-1');
   });
 
   it('draws no assistant strip for a member who may not ask, and asks the suggested question for one who may', async () => {

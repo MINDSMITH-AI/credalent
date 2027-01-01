@@ -49,6 +49,39 @@ export { decisionsErasure as personErasure } from './infrastructure/erasure.ts';
 // (infra/modules/messaging.bicep) with the first consumer of DecisionsRecorded.v1.
 export const PACK_SUMMARY_QUEUE = 'assessment';
 
+/**
+ * The store with a hire and a pack's place read as the person's who holds them now: both keep the id they were recorded
+ * with, so a merge never rewrites a decision (AIV-P1-799). Every list of who is hired or in a pack goes through these two.
+ */
+// SAFETY: mutation check: returned packStore(tx) alone -> person-status.test.ts "once her record is merged" failed.
+function followingMerges(
+  tx: Tx,
+  survivors: NonNullable<Parameters<typeof createDecisions>[5]>,
+): ReturnType<typeof packStore> {
+  const store = packStore(tx);
+  return {
+    ...store,
+    async listHired(workspaceId) {
+      const hired = await store.listHired(workspaceId);
+      const now = await survivors(
+        tx,
+        workspaceId,
+        hired.map((h) => h.candidateId),
+      );
+      return hired.map((h) => ({ ...h, candidateId: now.get(h.candidateId) ?? h.candidateId }));
+    },
+    async listForJobs(workspaceId, jobIds) {
+      const packs = await store.listForJobs(workspaceId, jobIds);
+      const now = await survivors(
+        tx,
+        workspaceId,
+        packs.flatMap((p) => p.candidateIds),
+      );
+      return packs.map((p) => ({ ...p, candidateIds: [...new Set(p.candidateIds.map((id) => now.get(id) ?? id))] }));
+    },
+  };
+}
+
 /** `now` is the injected clock (AGENTS.md 3.9); tests pass a fixed one. */
 export function createDecisions(
   workspaces: Pick<WorkspacesContract, 'authorize' | 'getWorkspace' | 'getSettings'>,
@@ -56,9 +89,11 @@ export function createDecisions(
   assessment: Pick<AssessmentContract, 'listRanking' | 'getLatestAssessment'>,
   audit: Pick<AuditContract, 'record'>,
   now: () => Date = () => new Date(),
+  /** The candidates composition's `survivorsAsSystem` (AIV-P1-799); without it nobody was merged. */
+  survivors?: (tx: Tx, workspaceId: string, personIds: readonly string[]) => Promise<ReadonlyMap<string, string>>,
 ): DecisionsContract {
   const ports: Ports = {
-    storeFor: packStore,
+    storeFor: (tx) => (survivors ? followingMerges(tx, survivors) : packStore(tx)),
     publishPackReady: (tx, pack) =>
       enqueue(tx, outbox, PackReadyV1, {
         workspaceId: pack.workspaceId,

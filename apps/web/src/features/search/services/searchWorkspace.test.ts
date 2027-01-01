@@ -5,7 +5,12 @@ import { searchEvidence, searchWorkspace } from './searchWorkspace.ts';
 // Workspace isolation and job scope are the contracts' (RLS, the repository filter, per-hit authorisation), proven in
 // tests/integration (search, evidence-search) and tests/e2e/src/search.spec.ts. Synthetic cast only.
 const ctx = { userId: 'u1', workspaceId: '0190d4a2-0000-7000-8000-000000000001', role: 'recruiter', tx: {} };
-const fake = vi.hoisted(() => ({ workspace: vi.fn(), jobs: vi.fn(), list: vi.fn(), evidence: vi.fn() }));
+const fake = vi.hoisted(() => ({
+  workspace: vi.fn(),
+  jobs: vi.fn(),
+  list: vi.fn(),
+  evidence: vi.fn(),
+}));
 vi.mock('@/server/workspace', () => ({ inActiveWorkspace: fake.workspace }));
 vi.mock('@/server/jobs', () => ({ getJobs: () => ({ listJobs: fake.jobs }) }));
 vi.mock('@/server/intake', () => ({ getIntake: () => ({ listApplicationsForJob: fake.list }) }));
@@ -31,6 +36,12 @@ const hit = (anchorItemId: string | null) => ({
 });
 const logged = (write: { mock: { calls: unknown[][] } }) => write.mock.calls.map(([line]) => String(line)).join('');
 
+const arjun = (personId: string, day: string) => ({
+  personId,
+  displayName: 'Arjun Menon',
+  receivedAt: new Date(`2026-11-${day}T08:00:00Z`),
+});
+
 describe('searchWorkspace', () => {
   // SAFETY: mutation check: logged parsed.data.query under the allowlisted `credalent.search.jobs` key -> this test failed (the line contained "Sara")
   it("finds the member's jobs and applicants, and logs counts only, never the query or a name", async () => {
@@ -52,6 +63,21 @@ describe('searchWorkspace', () => {
     expect(logged(write)).toContain('workspace searched');
     expect(logged(write)).not.toContain('Sara');
   });
+
+  // AIV-P1-799 (R5). mutation check: dropped `apart` from the results -> this test failed
+  it.each(['recruiter', 'hiring_owner'])(
+    'tells a %s two people of one name apart by when each was added',
+    async (role) => {
+      fake.workspace.mockImplementation(async (fn: (c: object) => Promise<unknown>) => ({
+        value: await fn({ ...ctx, role }),
+      }));
+      fake.list.mockResolvedValue([arjun('p-1', '10'), arjun('p-2', '12')]);
+      expect((await searchWorkspace({ query: 'arjun' }))?.candidates.map((c) => c.apart)).toEqual([
+        { addedAt: new Date('2026-11-10T08:00:00Z') },
+        { addedAt: new Date('2026-11-12T08:00:00Z') },
+      ]);
+    },
+  );
 
   it('reads nothing for an empty query, and is null with no workspace', async () => {
     fake.workspace.mockReset();

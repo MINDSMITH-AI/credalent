@@ -197,7 +197,7 @@ test('Scenario: The ranking and an open profile refresh on their own when CV A f
   // AIV-P1-705: the Evidence step shows who is waiting, apart from the assessed.
   const evidence = await context.newPage();
   await evidence.goto(`/app/jobs/${jobId}/evidence`);
-  const unread = evidence.getByRole('table', { name: 'Applicants whose CV is not read yet' });
+  const unread = evidence.getByRole('table', { name: 'Applicants not assessed yet, and where each stands' });
   await expect(unread.getByText('Reading CV…')).toHaveCount(1);
 
   // The worker reads the CV, names the applicant and assesses them, while both pages stay open.

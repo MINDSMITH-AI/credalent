@@ -6,7 +6,12 @@ import { MatchError } from '@credalent/assessment';
 import { createAssessment, createMatching, createMatchRuns } from '@credalent/assessment/composition';
 import { createAudit } from '@credalent/audit/composition';
 import { CandidateError, type CandidatesContract } from '@credalent/candidates';
-import { createCandidates, displayNamesInWorkspace, readPersonAsSystem } from '@credalent/candidates/composition';
+import {
+  createCandidates,
+  displayNamesInWorkspace,
+  readPersonAsSystem,
+  survivorsAsSystem,
+} from '@credalent/candidates/composition';
 import { createDb, migrateModules, MODULES, withWorkspace, type Db } from '@credalent/db';
 import type { DecisionsContract } from '@credalent/decisions';
 import { createDecisions } from '@credalent/decisions/composition';
@@ -426,6 +431,38 @@ describe('Feature: "Add from your candidates" offers a recruiter in a group the 
     );
     expect((await as(OMAR, (ctx) => decisions.listHiredCandidateIds(ctx))).toSorted()).toEqual(
       [sami, tarek].toSorted(),
+    );
+  });
+
+  it('Scenario: hired, by job (AIV-P1-799). Only the jobs a member sees, and never another workspace’s', async () => {
+    const hires = (userId: string) => as(userId, (ctx) => decisions.listHiresForJobs(ctx, [f1, d1]));
+    expect(await hires(OMAR)).toEqual(
+      new Map([
+        [f1, sami],
+        [d1, tarek],
+      ]),
+    );
+    expect(await hires(LAYLA)).toEqual(new Map([[f1, sami]]));
+    const [owner, interviewer, stranger] = [user(951), user(952), user(953)];
+    await addMember(owner, 'hiring_owner');
+    await addMember(interviewer, 'interviewer');
+    for (const ungranted of [owner, interviewer]) expect(await hires(ungranted)).toEqual(new Map());
+    await as(OMAR, (ctx) => workspaces.grantJobAccess(ctx, { userId: owner, jobId: d1 }));
+    expect(await hires(owner)).toEqual(new Map([[d1, tarek]]));
+    const other = await workspaces.createWorkspace({
+      name: 'Falcon Hiring',
+      company: 'Falcon Hiring',
+      hiringFocus: 'AI',
+      synthetic: true,
+      creatorUserId: stranger,
+    });
+    const theirs = { userId: stranger, secondFactor: true };
+    expect(
+      await workspaces.withWorkspace(theirs, other.id, (ctx) => decisions.listHiresForJobs(ctx, [f1, d1])),
+    ).toEqual(new Map());
+    // Nor does following a merge cross into another workspace.
+    expect(await withWorkspace(app, other.id, (tx) => survivorsAsSystem(tx, other.id, [tarek, sami]))).toEqual(
+      new Map(),
     );
   });
 

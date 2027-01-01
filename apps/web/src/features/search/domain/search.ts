@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import type { Apart } from '@/features/ranking/domain/ranking.ts';
 import type { ShownProvenance } from '@/features/evidence-profile/domain/evidenceCards.ts';
 
 // AIV-P1-049: the top-bar search over the workspace's jobs and candidates; AIV-P1-162: and evidence.
@@ -11,7 +12,14 @@ export const MAX_PER_GROUP = 5;
 
 export type JobResult = { id: string; title: string; href: string };
 /** One person, on the first of their jobs that matched: "Sara Al Qahtani · Senior AI Engineer". */
-export type CandidateResult = { personId: string; name: string; job: string; href: string };
+export type CandidateResult = {
+  personId: string;
+  name: string;
+  job: string;
+  href: string;
+  /** What tells them from someone else of the same name, as the lists say it (AIV-P1-799). */
+  apart?: Apart;
+};
 /**
  * One evidence item found by its words (AIV-P1-162): its source label, its own excerpt (`preview`), its provenance, whose it is
  * (null for an applicant not named yet), and the link to it on their evidence profile.

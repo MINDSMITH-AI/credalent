@@ -9,6 +9,7 @@ import { createAudit } from '@credalent/audit/composition';
 import { createCandidates, displayNamesInWorkspace } from '@credalent/candidates/composition';
 import { createDb, withWorkspace, type Db } from '@credalent/db';
 import type { EvidenceContract } from '@credalent/evidence';
+import { createDecisions } from '@credalent/decisions/composition';
 import { createEvidence } from '@credalent/evidence/composition';
 import type { IntakeContract } from '@credalent/intake';
 import { createApplicationReads, createCandidateJobResolver, createIntake } from '@credalent/intake/composition';
@@ -29,6 +30,7 @@ vi.mock('@/server/workspace', () => ({
       (wired['run'] as (a: Action, h: typeof handler, i: unknown) => Promise<unknown>)(action, handler, input),
 }));
 vi.mock('@/server/assessment', () => ({ getAssessment: () => wired['assessment'] }));
+vi.mock('@/server/decisions', () => ({ getDecisions: () => wired['decisions'] }));
 vi.mock('@/server/evidence', () => ({ getEvidence: () => wired['evidence'] }));
 vi.mock('@/server/intake', () => ({ getIntake: () => wired['intake'] }));
 vi.mock('@/server/jobs', () => ({ getApprovedRubricReads: () => wired['rubrics'] }));
@@ -96,6 +98,7 @@ beforeAll(async () => {
   );
   Object.assign(wired, {
     assessment,
+    decisions: createDecisions(workspaces, jobs, assessment, audit, () => NOW),
     evidence,
     intake,
     rubrics,

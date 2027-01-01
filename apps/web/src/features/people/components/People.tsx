@@ -22,6 +22,7 @@ import Link from 'next/link';
 import { ArrowRight } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { profileHref } from '@/features/evidence-profile/domain/profile.ts';
+import type { PlanNextView } from '@/features/interviews/domain/interviews.ts';
 import { ApartLine, NextActionCell, ScoreCell, StageLine } from '@/features/ranking';
 import { shownStage } from '@/features/ranking/domain/ranking.ts';
 import { nextAction } from '@/features/ranking/domain/nextAction.ts';
@@ -46,9 +47,8 @@ import {
 //   for), not people with an open request; the tab is a gap to close, never a verdict;
 // - "Ready" is a person's step to take (invite, record a decision, the decision pack) and "Awaiting evidence" a gap to
 //   close; a person whose step is a round to book is in All only. Neither is a verdict (AGENTS.md 1.5);
-// - the Pipeline counts where people stand now, not the artboard's running totals (a person is in one stage), and
-//   "Hired" is not a stage Credalent records, so it shows "—" and "not yet available" (AGENTS.md 1.7), linking to the
-//   decision packs;
+// - the Pipeline counts where people stand now, not the artboard's running totals (a person is in one stage); "Hired"
+//   counts those hired on an open job (AIV-P1-799);
 // - the column reads "Score backed by evidence", where the artboard says "Evidence score" (the copy lint's one notation);
 // - the artboard's header line counts people and jobs; "Score backed by evidence" is the backed score with its "up to" range, as
 //   on every page (AIV-P1-328);
@@ -98,16 +98,23 @@ const cells: (Omit<DataTableColumn<PersonRow>, 'header'> & { id: keyof Messages[
   { id: 'open', cell: (row) => <OpenCell row={row} />, actions: true },
 ];
 
+const nextStepCell = (planNext: PlanNextView | undefined) => (row: PersonRow) => (
+  <NextActionCell row={row.job.row} jobId={row.job.jobId} planNext={planNext} />
+);
+
 /** Everyone in a live process, one row per person: the scored first, then furthest along. Ranking orders attention (AGENTS.md 1.5). */
 export function People({
   view,
   onAsk,
   show,
+  planNext,
 }: {
   view: PeopleView;
   onAsk?: ((question: string) => void) | undefined;
   /** Which of Candidates' two views, the page's switch. */
   show?: ReactNode;
+  /** Plans the round a row's next step names (AIV-P1-799); the app opens Interviews after. */
+  planNext?: PlanNextView;
 }) {
   const t = useTranslations('people');
   const tc = useTranslations('tableCards');
@@ -116,7 +123,11 @@ export function People({
   const anyNext = ready?.rows.some((row) => nextAction(row.job.row) !== null) ?? false;
   const columns = cells
     .filter((column) => column.id !== 'nextStep' || anyNext)
-    .map((column) => ({ ...column, header: t(`columns.${column.id}`) }));
+    .map((column) => ({
+      ...column,
+      header: t(`columns.${column.id}`),
+      ...(column.id === 'nextStep' && { cell: nextStepCell(planNext) }),
+    }));
   const people = ready?.data.people.length ?? 0;
   return (
     <div className="flex flex-col gap-6">
@@ -232,7 +243,7 @@ function PeopleFooter({ view }: { view: Extract<PeopleView, { status: 'ready' }>
 
 const count = (rows: PersonRow[], group: StageGroup) => rows.filter((row) => stageGroup(row) === group).length;
 
-/** Where the shown people stand now. Each stage links to the list narrowed to it; Hired has no figure yet. */
+/** Where the shown people stand now. Each stage links to the list narrowed to it. */
 function PeoplePipeline({ view }: { view: Extract<PeopleView, { status: 'ready' }> }) {
   const t = useTranslations('people.pipeline');
   const keep = new URLSearchParams();
@@ -241,14 +252,11 @@ function PeoplePipeline({ view }: { view: Extract<PeopleView, { status: 'ready' 
   const kept = keep.size > 0 ? `&${keep}` : '';
   const current = view.stage ? STAGES.indexOf(view.stage) : undefined;
   const basis = useTranslations('insights.basis');
-  const stages = [
-    ...STAGES.map((stage) => ({
-      label: t(stage),
-      count: String(count(view.ofJob, stage)),
-      href: `/app/candidates?stage=${stage}${kept}`,
-    })),
-    { label: t('hired'), count: '—', href: '/app/packs' },
-  ];
+  const stages = STAGES.map((stage) => ({
+    label: t(stage),
+    count: String(count(view.ofJob, stage)),
+    href: `/app/candidates?stage=${stage}${kept}`,
+  }));
   return (
     <div className="flex flex-col items-start gap-2">
       <ValueBasis basis="observed" label={basis('observed')} />

@@ -9,8 +9,11 @@ export type NextAction =
   | { kind: 'openPack' }
   /** An interview under way or with its scorecard due (AIV-P2-007). */
   | { kind: 'openScorecard'; interviewId: string }
-  /** Chosen, or a round to schedule: "Schedule Round 1". */
-  | { kind: 'schedule'; round: number; roundName: string | null }
+  /**
+   * Chosen, or a round to schedule: "Schedule Round 1". `after` is the held interview the round still has to be planned
+   * from (AIV-P1-799); without it the round is already on the Interviews page.
+   */
+  | { kind: 'schedule'; round: number; roundName: string | null; after?: string }
   /** A booked round: "Open Round 2". */
   | { kind: 'openRound'; interviewId: string; round: number; roundName: string | null }
   /** A held round with no decision yet: "Record Round 1 decision", in the decision pack. */
@@ -23,13 +26,15 @@ export type NextAction =
   | { kind: 'invite' };
 
 /**
- * The row's next step, or null when there is none for a person to take here: not assessed yet (the Inbox's first pass),
+ * The row's next step, or null when there is none for a person to take here: hired, not assessed yet (the Inbox's first pass),
  * withdrawn, saved for later, removed from the job, or not advanced after their round.
  */
 export function nextAction(
-  row: Pick<CandidateRow, 'stage' | 'score' | 'inPack' | 'interview' | 'noEvidence' | 'request'>,
+  row: Pick<CandidateRow, 'stage' | 'score' | 'inPack' | 'interview' | 'noEvidence' | 'request' | 'hired'>,
 ): NextAction | null {
   const { stage, interview } = row;
+  // SAFETY: mutation check: removed this line -> person-status.test.ts "every page reads the hire" failed ("schedule").
+  if (row.hired) return null;
   if (stage === 'not_advanced' || stage === 'withdrawn' || stage === 'in_pool' || stage === 'removed') return null;
   if (row.inPack) return { kind: 'openPack' };
   if (interview?.status === 'in_progress' || interview?.status === 'scorecard_due')
@@ -41,7 +46,13 @@ export function nextAction(
   if (interview?.status === 'scheduled')
     return { kind: 'openRound', interviewId: interview.id, round: interview.round, roundName: interview.roundName };
   // A Round 2 shortlist is a recorded decision: the next round is scheduled next.
-  if (stage === 'round2_shortlist') return { kind: 'schedule', round: (interview?.round ?? 1) + 1, roundName: null };
+  if (stage === 'round2_shortlist')
+    return {
+      kind: 'schedule',
+      round: (interview?.round ?? 1) + 1,
+      roundName: null,
+      ...(interview && { after: interview.id }),
+    };
   if (interview?.status === 'completed')
     return { kind: 'recordDecision', round: interview.round, roundName: interview.roundName };
   // Chosen for interview (AIV-P1-114), no round booked yet.

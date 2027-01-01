@@ -9,6 +9,7 @@ import { needsPerson } from '@/features/mcp/domain/progress.ts';
 import { archiveNoteSince } from '@/features/people/domain/allPeople.ts';
 import { liveJobCounts } from '@/features/ranking/domain/ranking.ts';
 import { getAssessment } from '@/server/assessment';
+import { getDecisions } from '@/server/decisions';
 import { cvTitles } from '@/server/cvTitles';
 import { env } from '@/server/env';
 import { getEvidence } from '@/server/evidence';
@@ -56,6 +57,12 @@ export async function loadInbox({ needsLook = false } = {}): Promise<InboxData |
     // the recruiter app since the sidebar counts it, and twice on the Inbox page; add a cursor-paged read to intake and
     // assessment (and a count-only read for the sidebar) when a workspace holds thousands of new applications.
     const applied = await getIntake().listNewApplicationsForJobs(ctx, jobIds);
+    // A hire stands whatever the stage of the record it was merged into (AIV-P1-799).
+    for (const [jobId, hired] of await getDecisions().listHiresForJobs(ctx, [...applied.keys()]))
+      applied.set(
+        jobId,
+        (applied.get(jobId) ?? []).filter((a) => a.personId !== hired),
+      );
     // AIV-P2-219: a recruiter in a group is not told of an archive from before the first application she sees.
     if (ctx.reach) await dropEarlierArchives(ctx, applied);
     // AIV-P1-267: whose CV a person must read, for "CV needs a look", linked from Add CVs.
@@ -72,11 +79,12 @@ export async function loadInbox({ needsLook = false } = {}): Promise<InboxData |
     const requests = needsLook ? await getEvidence().listOpenRequestsForJobs(ctx, jobIds) : null;
     // The must-haves' names, from the approved scoring guide (the page's read; the sidebar's count skips it).
     const rubrics = needsLook ? await getJobs().listApprovedRubrics(ctx, jobIds) : null;
-    const firstPasses = await getAssessment().listFirstPassesForJobs(ctx, jobIds);
+    // The sidebar counts people, whatever their first pass says.
+    const firstPasses = needsLook ? await getAssessment().listFirstPassesForJobs(ctx, jobIds) : null;
     // AIV-P2-159: what the unassessed people's CVs mention, against each approved guide's must-haves.
     const terms = needsLook ? await getJobs().listMustHaveTerms(ctx, jobIds) : null;
     const unassessed = (jobId: string) => {
-      const passes = firstPasses.get(jobId);
+      const passes = firstPasses?.get(jobId);
       const done = new Set(passes?.status === 'ready' ? passes.firstPasses.map((f) => f.candidateId) : []);
       return (applied.get(jobId) ?? []).map((a) => a.personId).filter((id) => !done.has(id));
     };
@@ -146,7 +154,7 @@ export async function loadInbox({ needsLook = false } = {}): Promise<InboxData |
         id: job.id,
         title: job.title,
         applications: applied.get(job.id) ?? [],
-        firstPasses: firstPasses.get(job.id) ?? { status: 'awaiting_rubric' },
+        firstPasses: firstPasses?.get(job.id) ?? { status: 'awaiting_rubric' },
         needsLook: new Set((statuses?.get(job.id) ?? []).filter(needsPerson).map((s) => s.candidateId)),
         answered: new Set(
           (requests?.get(job.id) ?? []).filter((r) => r.status === 'answered').map((r) => r.candidateId),

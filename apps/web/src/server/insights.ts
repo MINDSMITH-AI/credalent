@@ -44,10 +44,12 @@ export async function rolesEvidence(ctx: WorkspaceContext): Promise<RoleEvidence
     ctx,
     roles.map((role) => role.jobId),
   );
-  return roles.map((role) => ({
-    ...role,
-    found: evidenceFound((assessed.get(role.jobId) ?? []).filter((r) => people.get(role.jobId)?.has(r.candidateId))),
-  }));
+  return roles.map((role) => {
+    const counted = (assessed.get(role.jobId) ?? []).filter((r) => people.get(role.jobId)?.has(r.candidateId));
+    const ids = new Set(counted.map((r) => r.candidateId));
+    // One set of people under every figure of the job: "1 of 7" and the thin list's "of 7" (AIV-P1-799).
+    return { ...role, ranked: role.ranked.filter((r) => ids.has(r.candidateId)), found: evidenceFound(counted) };
+  });
 }
 
 let insights: InsightsContract | undefined;

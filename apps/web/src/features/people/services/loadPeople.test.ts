@@ -41,7 +41,10 @@ vi.mock('@/server/assessment', () => ({
   }),
 }));
 vi.mock('@/server/decisions', () => ({
-  getDecisions: () => ({ listPacksForJobs: (c: unknown, ids: string[]) => forJobs(fake.packs, c, ids) }),
+  getDecisions: () => ({
+    listPacksForJobs: (c: unknown, ids: string[]) => forJobs(fake.packs, c, ids),
+    listHiresForJobs: async () => new Map(),
+  }),
 }));
 // AIV-P2-007: each application's current round; none unless a test sets them.
 vi.mock('@/server/interviews', () => ({ getInterviews: () => ({ listInterviews: fake.interviews }) }));

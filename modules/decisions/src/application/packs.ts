@@ -366,6 +366,23 @@ export function packUseCases(ports: Ports) {
       return [...new Set(hired.filter((h) => !seen || seen.has(h.jobId)).map((h) => h.candidateId))];
     },
 
+    async listHiresForJobs(ctx: WorkspaceContext, jobIds: readonly string[]): Promise<Map<string, string>> {
+      // Every list page asks, and few jobs have a hire: access is checked for those alone.
+      const asked = new Set(jobIds.map((id) => id.toLowerCase()));
+      if (asked.size === 0) return new Map();
+      const hired = (await storeFor(ctx.tx).listHired(ctx.workspaceId)).filter((h) => asked.has(h.jobId));
+      if (hired.length === 0) return new Map();
+      // SAFETY: only a hire on a job the context may see the candidates of is returned (AGENTS.md 1.3).
+      // The second layer is the database's hire_job_scope policy (group-people.test.ts "hired, by job").
+      // SAFETY: mutation check: returned every hire asked for -> packs.test.ts "only on jobs the member sees" failed
+      const seen = await ports.jobsFor(
+        ctx,
+        'candidate.view',
+        hired.map((h) => h.jobId),
+      );
+      return new Map(hired.flatMap((h) => (seen.has(h.jobId) ? [[h.jobId, h.candidateId] as const] : [])));
+    },
+
     async listPacks(ctx: WorkspaceContext, jobId: string): Promise<PackSummary[]> {
       const job = z.uuid().safeParse(jobId).success ? await ports.job(ctx, jobId) : null;
       if (!job) throw new PackError('job_not_found');

@@ -18,6 +18,7 @@ const fake = vi.hoisted(() => ({
   cvs: vi.fn(),
   skills: vi.fn(async () => [] as unknown[]),
 }));
+vi.mock('@/server/decisions', () => ({ getDecisions: () => ({ listHiresForJobs: async () => new Map() }) }));
 vi.mock('@/server/workspace', () => ({
   inActiveWorkspace: async (fn: (c: typeof ctx) => Promise<unknown>) => ({ value: await fn(ctx) }),
 }));
@@ -194,6 +195,32 @@ describe('loadJobEvidence', () => {
       })),
     );
     expect(await loadJobEvidence(JOB)).toMatchObject({ read: { count: 3, total: 4, unread: 1, all: 'no' } });
+  });
+
+  // AIV-P1-799 (R7). mutation check: listed only the CVs not read, as it was -> this test failed (omar was nowhere)
+  it('lists someone whose CV was read and who is not assessed beside the matrix, so everyone on the job is there', async () => {
+    ready();
+    fake.list.mockResolvedValue(
+      ['sara', 'omar'].map((personId) => ({
+        personId,
+        displayName: personId,
+        cvReceived: true,
+        receivedAt: new Date(),
+        ...(personId === 'omar' && { held: true }),
+      })),
+    );
+    fake.cvs.mockResolvedValue(
+      ['sara', 'omar'].map((candidateId) => ({
+        candidateId,
+        cv: cv('parsed'),
+        mappingFailed: null,
+        nothingFound: false,
+      })),
+    );
+    expect(await loadJobEvidence(JOB)).toMatchObject({
+      rows: [{ personId: 'sara' }],
+      waiting: [{ personId: 'omar', cv: { state: 'notAssessed' } }],
+    });
   });
 
   it('AIV-P1-776: a scored person whose newest CV is corrupt still counts as read', async () => {

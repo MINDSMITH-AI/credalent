@@ -1386,3 +1386,14 @@ it('Scenario: Ambiguous names are not guessed: an unresolved skill says so, neve
   expect(region.queryByText(/Claimed only|Demonstrated/)).toBeNull();
   expect(region.queryByRole('button', { name: /Ask for/ })).toBeNull();
 });
+
+// AIV-P1-799 (R37)
+describe('A profile on a closed job', () => {
+  it('says the job is closed, in the words every tab of the job uses', () => {
+    const { unmount } = show(ready(scored, null));
+    expect(screen.queryByText('This job is closed. Reopen it to make changes.')).toBeNull();
+    unmount();
+    show({ ...ready(scored, null), closed: true } as CandidateProfileView);
+    expect(screen.getByText('This job is closed. Reopen it to make changes.')).toBeTruthy();
+  });
+});

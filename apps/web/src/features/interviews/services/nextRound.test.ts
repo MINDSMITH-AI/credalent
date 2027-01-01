@@ -9,7 +9,9 @@ const fake = vi.hoisted(() => ({
   recommendations: {} as Record<string, string>,
   stage: 'interview',
   jobStage: 'interviewing',
+  hires: new Map<string, string>(),
 }));
+vi.mock('@/server/decisions', () => ({ getDecisions: () => ({ listHiresForJobs: async () => fake.hires }) }));
 vi.mock('@/server/interviews', () => ({
   getInterviews: () => ({
     listInterviews: async (_ctx: object, filter: 'ongoing' | 'completed') => fake[filter],
@@ -20,7 +22,9 @@ vi.mock('@/server/interviews', () => ({
 }));
 vi.mock('@/server/jobs', () => ({ getJobs: () => ({ getJob: async () => ({ stage: fake.jobStage }) }) }));
 vi.mock('@/server/intake', () => ({
-  getIntake: () => ({ listApplicationsForJob: async () => [{ applicationId: 'a-huda', stage: fake.stage }] }),
+  getIntake: () => ({
+    listApplicationsForJob: async () => [{ applicationId: 'a-huda', personId: 'p-huda', stage: fake.stage }],
+  }),
 }));
 
 const round = (id: string, n = 1) => ({ id, applicationId: 'a-huda', round: n });
@@ -31,7 +35,7 @@ beforeEach(() => {
   fake.recommendations = { 'i-1': 'shortlist' };
 });
 afterEach(() => {
-  Object.assign(fake, { ongoing: [], pending: {}, stage: 'interview', jobStage: 'interviewing' });
+  Object.assign(fake, { ongoing: [], pending: {}, stage: 'interview', jobStage: 'interviewing', hires: new Map() });
 });
 
 describe('nextRoundOffer', () => {
@@ -61,6 +65,7 @@ describe('nextRoundOffer', () => {
     ['the plan has no further round', () => void (fake.completed = [round('i-1', 2)])],
     ['the job is closed', () => void (fake.jobStage = 'closed')],
     ['they were not advanced', () => void (fake.stage = 'not_advanced')],
+    ['they were hired (AIV-P1-799)', () => void (fake.hires = new Map([['j-ai', 'p-huda']]))],
     ['they withdrew', () => void (fake.stage = 'withdrawn')],
     ['an invited guest has not accepted yet', () => void (fake.pending = { 'i-1': ['inv-1'] })],
     ['nothing is held yet', () => void (fake.completed = [])],

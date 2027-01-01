@@ -7,6 +7,7 @@ import { revalidatePath } from 'next/cache';
 import { forbidden, unstable_rethrow } from 'next/navigation';
 import { z } from 'zod';
 import { getAssessment } from '@/server/assessment';
+import { getDecisions } from '@/server/decisions';
 import { getEvidence } from '@/server/evidence';
 import { getIntake } from '@/server/intake';
 import { getApprovedRubricReads } from '@/server/jobs';
@@ -18,13 +19,15 @@ const failed = (area: string, error: unknown) =>
   // The name only: an error's detail could repeat a name or a claim (AGENTS.md 1.2).
   log.warn({ area: 'job-evidence', 'error.type': error instanceof Error ? error.name : 'unknown' }, area);
 
-/** The job's applicants who may be asked: not removed, not archived. */
-const askable = async (ctx: WorkspaceContext, jobId: string) =>
-  new Map(
+/** The job's applicants who may be asked: not removed, not archived, not hired. */
+const askable = async (ctx: WorkspaceContext, jobId: string) => {
+  const hired = (await getDecisions().listHiresForJobs(ctx, [jobId])).get(jobId.toLowerCase());
+  return new Map(
     (await getIntake().listApplicationsForJob(ctx, jobId))
-      .filter((a) => a.stage !== 'removed' && !a.archivedAt)
+      .filter((a) => a.stage !== 'removed' && !a.archivedAt && a.personId !== hired)
       .map((a) => [a.personId, a.displayName] as const),
   );
+};
 
 const preview = workspaceAction(
   'candidate.create',

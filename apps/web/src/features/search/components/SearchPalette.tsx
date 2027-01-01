@@ -18,6 +18,7 @@ import { Dialog, EvidenceHighlight, Input, Label, ProvenanceTag } from '@credale
 import type { Route } from 'next';
 import Link from 'next/link';
 import { useId } from 'react';
+import { ApartLine } from '@/features/ranking';
 import { evidenceMarks, MAX_PER_GROUP, resultHrefs, type SearchView } from '../domain/search.ts';
 
 const icon = (
@@ -147,7 +148,10 @@ export function SearchPalette({ view }: { view: SearchView }) {
               {candidates.map((person) => (
                 <li key={person.personId}>
                   <Link href={person.href as Route} className={result} onClick={view.onChosen}>
-                    {t('candidate', { name: person.name, job: person.job })}
+                    <span>
+                      {t('candidate', { name: person.name, job: person.job })}
+                      {person.apart && <ApartLine apart={person.apart} />}
+                    </span>
                   </Link>
                 </li>
               ))}

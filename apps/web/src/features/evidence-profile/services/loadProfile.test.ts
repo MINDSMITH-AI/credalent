@@ -95,8 +95,8 @@ vi.mock('@/server/files', () => ({
 vi.mock('@/server/intake', () => ({
   getIntake: () => ({ listApplicationsForJob: fake.list, listAddedLinks: fake.added, filesOfPerson: fake.files }),
 }));
-const hired = vi.hoisted(() => vi.fn(async (): Promise<string[]> => []));
-vi.mock('@/server/decisions', () => ({ getDecisions: () => ({ listHiredCandidateIds: hired }) }));
+const hired = vi.hoisted(() => vi.fn(async () => new Map<string, string>()));
+vi.mock('@/server/decisions', () => ({ getDecisions: () => ({ listHiresForJobs: hired }) }));
 vi.mock('@/server/auth', () => ({ getIdentity: () => ({ getUser: fake.user }) }));
 vi.mock('@/server/assessment', () => ({
   getAssessment: () => ({ listRanking: fake.ranking, getLatestAssessment: fake.latest, explainRanking: fake.explain }),
@@ -832,16 +832,28 @@ describe('loadProfile', () => {
 // AIV-P1-256: the Fit card's status is computed by the ranking's own rule from the ranking's own rows.
 describe('loadProfile: a recorded hire', () => {
   // mutation check: dropped `hired` from the profile's base -> this test failed
-  it('is on the profile of the person hired for this job, and asked only of someone advanced', async () => {
+  it('is on the profile of the person hired for this job, whatever their stage, and on nobody else’s', async () => {
     assessed();
-    hired.mockResolvedValue([SARA]);
+    hired.mockResolvedValue(new Map([[JOB, SARA]]));
     fake.list.mockResolvedValue([{ ...sara, stage: 'round2_shortlist' }]);
     expect(await loadProfile(SARA, JOB)).toMatchObject({ hired: true });
-    expect(hired).toHaveBeenCalledWith(ctx, JOB);
-    hired.mockClear();
+    expect(hired).toHaveBeenCalledWith(ctx, [JOB]);
+    // A merge can leave the surviving record at an earlier stage than the hire (AIV-P1-799).
     fake.list.mockResolvedValue([sara]);
+    expect(await loadProfile(SARA, JOB)).toMatchObject({ hired: true });
+    hired.mockResolvedValue(new Map([[JOB, 'someone-else']]));
     expect(await loadProfile(SARA, JOB)).not.toHaveProperty('hired');
-    expect(hired).not.toHaveBeenCalled();
+    hired.mockResolvedValue(new Map());
+  });
+});
+
+// AIV-P1-799 (R37). mutation check: dropped the closed check from canRequestEvidence, as it was -> this test failed
+describe('loadProfile: a closed job', () => {
+  it('says so and offers no evidence request, which its server action would refuse', async () => {
+    assessed();
+    expect(await loadProfile(SARA, JOB)).toMatchObject({ canRequestEvidence: true });
+    fake.job.mockResolvedValue({ id: JOB, title: 'Senior AI Engineer', stage: 'closed' });
+    expect(await loadProfile(SARA, JOB)).toMatchObject({ closed: true, canRequestEvidence: false });
   });
 });
 

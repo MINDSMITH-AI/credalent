@@ -15,6 +15,7 @@ const fake = vi.hoisted(() => ({
   reach: undefined as object | undefined,
 }));
 vi.mock('next/cache', () => ({ revalidatePath: vi.fn() }));
+vi.mock('@/server/decisions', () => ({ getDecisions: () => ({ listHiresForJobs: async () => new Map() }) }));
 vi.mock('@/server/workspace', () => ({
   // As the real one: the job the action names goes to the policy, then the handler runs.
   workspaceAction:

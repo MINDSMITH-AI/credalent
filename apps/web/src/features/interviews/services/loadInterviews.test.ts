@@ -81,7 +81,13 @@ vi.mock('@/server/notifications', () => ({
     new Map(ids.flatMap((id) => (id === 'i-asked' ? [[id, 'queued']] : id === 'i-sent' ? [[id, 'sent']] : []))),
 }));
 // The shortlist links' answers (AIV-P1-282): none unless a test says so.
-vi.mock('@/server/decisions', () => ({ getDecisions: () => ({ listPacks: fake.packs, listShares: fake.shares }) }));
+vi.mock('@/server/decisions', () => ({
+  getDecisions: () => ({
+    listPacks: fake.packs,
+    listShares: fake.shares,
+    listHiresForJobs: async () => new Map(),
+  }),
+}));
 
 const interview = (over: Partial<InterviewView>): InterviewView => ({
   scorecardEarly: false,

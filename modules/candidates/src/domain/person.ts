@@ -52,7 +52,7 @@ const MESSAGES = {
   ask_admin: 'Ask an admin to do this.',
   merge_not_found: 'That merge was not found or is already undone.',
   undo_expired: 'This merge can no longer be undone.',
-  undo_blocked: 'The person this one was merged into has been merged since; undo that merge first.',
+  undo_blocked: 'A later merge moved some of this person’s records; undo that merge first.',
   note_body: 'A note can be up to 2,000 characters, and cannot be empty.',
   note_not_found: 'That note was not found.',
   archive_reason: 'Give a reason, in at most 500 characters.',

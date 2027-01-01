@@ -5,7 +5,9 @@ import { useTranslations } from '@credalent/i18n/react';
 import { buttonClassName } from '@credalent/ui';
 import type { Route } from 'next';
 import Link from 'next/link';
-import { useSearchParams } from 'next/navigation';
+import { useRouter, useSearchParams } from 'next/navigation';
+import { PlanNextProblem } from '@/features/interviews/components/PlanNextRound.tsx';
+import { usePlanNextController } from '@/features/interviews/hooks/usePlanNextController.ts';
 import { useEffect } from 'react';
 import { useAskAssistant } from '@/features/assistant';
 import type { CalibrateCard } from '@/features/calibrate/domain/calibrate.ts';
@@ -88,6 +90,8 @@ export function Ranking({
   const retry = useCvRetryController(scoredAtOf(data.rows));
   const reread = useRereadController(data.rows.flatMap((row) => row.reread ?? []));
   const removal = useRemoveFromJobController();
+  const router = useRouter();
+  const planNext = usePlanNextController(() => router.push('/app/interviews'));
   const assess = useAssessFullyController();
   // Removed applications (AIV-P1-465) leave the summary and its counts; the table's Stage filter shows them.
   const live = liveRows(data.rows);
@@ -172,8 +176,10 @@ export function Ranking({
       {canCalibrate && <CalibrateWithAi six={drafted(live, draft.cards)} draft={draft} />}
       {data.canRemove && <RemoveFromJob view={removal} />}
       <AssessPreview view={assess} themHref={view.notAssessed.length > 0 ? '#not-assessed' : '#ranking-table-title'} />
+      <PlanNextProblem view={planNext} />
       <RankingTable
         view={view}
+        planNext={data.canRemove ? planNext : undefined}
         duplicates={duplicates}
         choose={
           canChoose

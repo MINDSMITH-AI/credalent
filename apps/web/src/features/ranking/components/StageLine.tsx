@@ -11,7 +11,7 @@ export function StageLine({
   row,
   assessed,
 }: {
-  row: Pick<CandidateRow, 'stage' | 'interview'> & Partial<Pick<CandidateRow, 'score' | 'noEvidence'>>;
+  row: Pick<CandidateRow, 'stage' | 'interview' | 'hired'> & Partial<Pick<CandidateRow, 'score' | 'noEvidence'>>;
   /** Set where the row carries no score to tell by (the profile). */
   assessed?: boolean;
 }) {

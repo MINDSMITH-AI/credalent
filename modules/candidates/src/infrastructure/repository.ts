@@ -644,3 +644,29 @@ export function deletionStore(tx: Tx, workspaceId: string, candidateId: string) 
     },
   };
 }
+
+/**
+ * Who each merged-away record among `personIds` is now, the whole chain followed: its id to the survivor's. Anyone not
+ * merged is absent. For a record another module keeps under the id it was made with, as a hire is (AIV-P1-799). Not
+ * authorised itself.
+ */
+export async function survivorsAsSystem(
+  tx: Tx,
+  workspaceId: string,
+  personIds: readonly string[],
+): Promise<ReadonlyMap<string, string>> {
+  if (personIds.length === 0) return new Map();
+  const rows = await tx.execute<{ id: string; survivor: string }>(sql`
+    with recursive up (id, survivor) as (
+      select ${person.id}, ${person.mergedIntoId} from ${person}
+        where ${person.workspaceId} = ${workspaceId} and ${person.mergedIntoId} is not null
+          and ${anyOf(person.id, personIds)}
+      union
+      select up.id, p.merged_into_id from up
+        join candidates.person p on p.workspace_id = ${workspaceId} and p.id = up.survivor
+        where p.merged_into_id is not null
+    )
+    select up.id, up.survivor from up
+      join candidates.person p on p.workspace_id = ${workspaceId} and p.id = up.survivor and p.merged_into_id is null`);
+  return new Map([...rows].map((r) => [r.id, r.survivor]));
+}
